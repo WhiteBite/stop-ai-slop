@@ -35,6 +35,9 @@ jobs:
       - run: node skill/scripts/rust/gen-profiles.mjs --check
       - run: node skill/scripts/rust/gen-io-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-unicode-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-format-rules.mjs --check
+      - run: node skill/scripts/rust/gen-format-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-format-catalog.mjs --check
 
   typecheck:
     runs-on: ubuntu-latest

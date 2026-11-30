@@ -5,3 +5,10 @@ version = 4
 [[package]]
 name = "slop-core"
 version = "2.1.2"
+
+[[package]]
+name = "slop-format"
+version = "2.1.2"
+dependencies = [
+ "slop-core",
+]

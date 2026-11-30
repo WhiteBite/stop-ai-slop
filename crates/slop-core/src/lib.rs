@@ -46,6 +46,8 @@ pub struct Finding {
     pub line_no: usize,
     pub lines: Vec<String>,
     pub reason: Option<String>,
+    pub fix_hint: Option<String>,
+    pub picture: Option<String>,
     pub related: Vec<RelatedLocation>,
 }
 
@@ -64,6 +66,8 @@ impl Finding {
             line_no: line_no.max(1),
             lines,
             reason: None,
+            fix_hint: None,
+            picture: None,
             related: Vec::new(),
         }
     }
