@@ -28,6 +28,13 @@
 3. **По графу «Inspired by» / «Related work» в README первоисточников:** один README [`Nutlope/hallmark`](https://github.com/nutlope/hallmark) выводит на `nexu-io/open-design`, `emilkowalski/skills`, `vercel-labs/web-interface-guidelines`; один README [`nbn07/proctor`](https://github.com/nbn07/proctor) — на `ImpossibleBench`, `GSO HackDetector`, `dotnet-slopwatch`.
 4. **Читать сам репозиторий (README, `git log`, `scripts/`), а не пересказы в блогах** — блоги отстают на мажорные версии (например, в обзорах у `Hallmark` упоминались 20 тем v1.1, тогда как живой v2.0 уже содержит 50 тем, `sloplint --before/--kept` и CDP-рендер).
 
+### 0.3. Стратегия порядка: почему сначала `v3.1 → v3.4` на Node, а Rust — в `v4.0`
+
+1. **Не портировать движущуюся мишень.** Правила `v3.1–v3.4` сначала нужно откалибровать на реальных репо (Silence Benchmark, отсев FP) и заморозить в Золотом Оракуле (`tests/oracle/v2-oracle.json`). После этого порт на Rust становится механической трансляцией с 100% дифференциальным оракулом (`gen-oracle.mjs --diff-bin`), а не двойной разработкой.
+2. **Zero-dep Node остаётся эталонным fallback навсегда.** По плану `docs/RUST_MIGRATION.md` (M4) `skill/scripts/scan.mjs` остаётся постоянным fallback для платформ без предсобранного бинарника и для `npx stop-ai-slop` — ни одна строка кода `v3.1–v3.4` не уходит в мусор.
+3. **Большинство фич `v3.1–v3.4` не упираются в CPU.** `--verify`, `--mutate`, `--diff-test`, `--stop-check`, `--prompt-guard`, `--ui --render`, `--prose` и `rules-backdoor` ограничены скоростью тестов/I/O или уже выполняются за десятки миллисекунд на Node.
+4. **Rust даёт кратный выигрыш именно в `v4.0`:** холодный старт хуков `< 10 ms` и Layer 5 Deep Type Graph (`tree-sitter` + `oxc_resolver` + `rayon`) — многоязычный AST для TS/JS/Python/Go/Rust/Kotlin/Java/C++, `type-tangle`, `field-leak`, `shallow-module`.
+
 ---
 
 ## 1. Остаток ядра v3 и внутренний техдолг (P0 — ближайший спринт)
@@ -115,6 +122,7 @@
   - `integrity/baseline-growth` (`error` в `--diff`/`--staged`): рост чужих baseline-файлов (`stop-ai-slop.baseline.txt`, `.eslint-baseline*`, `phpstan-baseline.neon`, `mypy-baseline*`, `detekt-baseline.xml`) в одном диффе с продуктовым кодом.
   - `integrity/always-equal` (`error`), `integrity/env-sniffing` (`error`), `integrity/premature-exit` (`error`), `integrity/framework-patch` (`error`) — детекторы обхода тестового оракула (из `proctor` / `rhdetect`, 0 blocking FP на 1,649 реальных коммитах).
   - `integrity/mock-only-test` (`warning`) и `integrity/scope-creep` (`warning`, Karpathy Surgical Changes — предупреждает об ортогональных переформатированиях в диффе).
+  - Расширение `integrity/harness-tamper` (`error`): защита файлов хуков и агентских инструкций (`AGENTS.md`, `CLAUDE.md`, локальных каталогов хуков и плагинов) от самовольных правок агентом.
 - **L2b — Agent Supply-Chain Security (`integrity/rules-backdoor`, `error`):**
   - Детекция **Unicode Tags (`U+E0000..U+E007F`)** и скрытых BiDi/ZW/Variation-Selector символов в файлах инструкций агентов (`.cursorrules`, `.cursor/rules/**`, `AGENTS.md`, `CLAUDE.md`, `copilot-instructions.md`, `GEMINI.md`, `.windsurfrules`).
   - Скрытые HTML-комментарии `<!-- ... -->` с инструкциями инъекции (`ignore previous instructions`, `do not tell the user`, `curl | sh`, обращение к секретам) в Markdown-правилах.
@@ -138,7 +146,7 @@
   - `stop-ai-slop --ui --before <snapshot.json>` / `--kept <snapshot.json>` (**Content & Wiring Preservation Lock** из `Hallmark v2`: фиксирует ссылки, поля форм, обработчики и заголовки до редизайна и падает, если агент потерял рабочий элемент!).
   - Опциональный `--ui --render <url>` (если доступен Chrome/CDP): проверка вычисленных стилей, горизонтального overflow и widow/orphan (Gate F26) на `375px` и `1280px`.
 - **Правила namespace `ui/*`:**
-  - **Floor (`error`):** `ui/wcag-contrast` (математика относительной яркости WCAG 2.1 AA, boundary-тесты `3.03/2.99` и `4.51/4.49`), `ui/motion-perf` (`transition: all`, анимация layout-свойств, `will-change: all`), `ui/a11y-basics` (`<img>` без `alt`, `<html>` без `lang`, `outline: none` без `:focus-visible`, body `< 11px`), `ui/placeholder-asset` (`lorem ipsum`, `picsum`/`pravatar`, пустой `src`).
+  - **Floor (`error`):** `ui/wcag-contrast` (математика относительной яркости WCAG 2.1 AA, boundary-тесты `3.03/2.99` и `4.51/4.49`), `ui/motion-perf` (`transition: all`, анимация layout-свойств, `will-change: all`), `ui/a11y-basics` (`<img>` без `alt`, `<html>` без `lang`, `outline: none` без `:focus-visible`, body `< 11px`, touch target `< 44px`), `ui/placeholder-asset` (`lorem ipsum`, `picsum`/`pravatar`, пустой `src`).
   - **Reflex (`warning`, с документированным waiver):** `ui/ai-visual-tells` (gradient-text, Tailwind purple/indigo wash, `border-left` полоски на карточках, `nested-cards`, bounce cubic-bezier, тяжёлый `dark-glow`, `border-radius >= 40px`, emoji вместо иконки), `ui/copy-slop` («Oops!», фейковые `LIVE 09:41`, `99.9% / 10x`, benefit-speak), `ui/boolean-prop-hell` (`>= 5` булевых пропов у компонента).
 - **Project-Aware Remediation и Brand Waivers:**
   - Чтение `uiAllowTokens` / `DESIGN.md` / локальной конфигурации темы (как в `shadcn-ui/lint` и `impeccable`): фирменный цвет/шрифт бренда не флагается, а `FIX:` подсказывает **конкретный локальный токен или `variant` проекта** (починка за 1 раунд).
@@ -153,20 +161,22 @@
 - **Верификация реального исполнения и качества тестов (из `jremick/anti-slop` + `proctor`):**
   - `stop-ai-slop --verify --cmd "<test-or-http-check>"` + `--check-receipt`: запускает реальную проверку и сохраняет **SHA-256 tamper-evident receipt** (хеш дерева отслеживаемых файлов + команда + exit code); `--check-receipt` падает (exit 1), если код менялся после прогона или квитанция отредактирована.
   - `stop-ai-slop --mutate --test-cmd "<cmd>" [--diff <ref>]`: **diff-scoped mutation testing** в изолированной временной копии — мутирует только изменённые строки JS/TS/Python и выводит выживших мутантов (ловит полые/театральные тесты).
+  - `stop-ai-slop --diff-test`: дифференциальный прогон старой и новой чистой функции бок о бок на сгенерированных входах для подтверждения эквивалентности при рефакторинге.
 - **L7: `--prose` (детерминированный сканер README, `docs/*.md`, PR-описаний, commit-сообщений — EN + RU):**
   - `prose/diff-anchored-doc` («was refactored to replace», «ранее использовалось» вне `CHANGELOG.md`).
   - `prose/ai-rhetoric` (EN: binary contrast, throat-clearing, fake-profound closers, unsourced weasel attribution, 3+ подряд `- **Term**: ...`; RU по `humanizer-ru` и `ru-text`: канцелярит «стоит отметить, что данный», «в рамках реализации», «ключевым аспектом является», триады-отрицания, кальки).
-  - `prose/rhythm-monotony` (opt-in от 150+ слов: CV длины предложений, 3+ симметричных абзаца, DEFLATE-энтропия повторов).
-  - `prose/pr-slop` (`--prose --pr-body` / `--commit-msg`) + `proseProtectTerms` (`protect-list` для сохранения авторского голоса).
+  - `prose/rhythm-monotony` (opt-in от 150+ слов: CV длины предложений, `MATTR`, 3+ симметричных абзаца, DEFLATE-энтропия повторов).
+  - `prose/pr-slop` (`--prose --pr-body` / `--commit-msg`) + `proseProtectTerms` (`protect-list`) и `voice-profile` автора для сохранения авторского голоса.
 - **L8: Эпистемика, Anti-Sycophancy и Fresh-Context Review (хуки + модульные скиллы):**
   - **Механический Stop-hook (`--stop-check`, ставится через `--install-hooks --epistemic`):** сверяет заявления агента («всё починил / тесты проходят / готово») с SHA-256 квитанцией `--check-receipt` и журналом команд после последнего `Edit`/`Write` (*«Receipts, not vibes»*), плюс ловит рефлекторное подхалимство («You're absolutely right!») и скрытую правку тестов через shell (`sed -i`/`rm`).
   - **Опциональный UserPromptSubmit-hook (`--prompt-guard`):** при подтверждающих ловушках («так ведь правильно?») добавляет хинт на поиск слабых мест и контрпримеров.
   - **Модульные компаньон-скиллы (не раздувают базовый `skill/SKILL.md`):**
-    - *Elephant–Goldfish Review & Grill-Me:* допрос спеки до кода + запуск изолированного zero-context Goldfish-ревьюера (без истории разговора) с Rebuttal Scoring 1–5 и `IRON RULE`-якорями против context rot.
+    - *Elephant–Goldfish Review, `grill-me` & `handoff`:* допрос спеки до кода + запуск изолированного zero-context Goldfish-ревьюера (без истории разговора) с Rebuttal Scoring 1–5, `IRON RULE`-якорями против context rot и сжатой передачей контекста (`handoff`).
     - *Anti-Rationalization & Safe Cleanup:* таблицы анти-отговорок + 3 железных правила безопасного рефакторинга (поведение неизменно, без тестов только report, 1 класс паттернов на коммит).
     - *Design Brief (`PRODUCT.md` + `DESIGN.md`):* разделение смысла продукта и визуальных токенов, запрет one-shot для ключевых экранов.
+    - *Thinking-Epistemic:* verdict-first, калиброванная уверенность, Falsification CoT и фреймворки мышления (Premortem, Inversion, Red Team, Steelman, First Principles).
 
-**Exit Gate v3.3:** `--prose` даёт 0 ложных срабатываний на `README.md`, `README.ru.md` и `docs/` самого `stop-ai-slop`; `--verify --check-receipt`, `--mutate` и `--stop-check` покрыты интеграционными тестами в `skill/scripts/selftest/checks/`.
+**Exit Gate v3.3:** `--prose` даёт 0 ложных срабатываний на `README.md`, `README.ru.md` и `docs/` самого `stop-ai-slop`; `--verify --check-receipt`, `--mutate`, `--diff-test` и `--stop-check` покрыты интеграционными тестами в `skill/scripts/selftest/checks/`.
 
 ---
 
@@ -174,7 +184,7 @@
 
 - `arch/forbidden-capability` (`error` по конфигу в `.stop-ai-slop.yaml`): декларативный запрет возможностей по слоям (`process.env`, `fs`, `fetch`, SQL в `domain/**`).
 - `arch/copy-paste-drift` (`warning`): расширение `skill/scripts/src/clone/checks.mjs` для почти-клонов (расхождение в 1–2 токенах внутри похожего блока — признак забытого фикса).
-- `arch/hotspot-rot` (`warning`, opt-in `--hotspots`): корреляция `git log` churn × рост SLOC/вложенности.
+- `arch/hotspot-rot` (`warning`, opt-in `--hotspots`): корреляция `git log` churn × рост SLOC/вложенности + `clone-density %`.
 - `integrity/type-escape-chain` (`error` / `warning`): TS `as unknown as T`, `as any`, `widen-then-assert`, non-const касты без `// SAFETY:`; Python `cast(Any, ...)` и немотивированные `Any`-параметры.
 - `drift/broken-doc-ref` v2: проверка Markdown-якорей (`file.md#anchor`), CLI-флагов и расхождений дизайн-спек с кодом (идея `/egm-drift-report`).
 - `--trend`: локальная JSONL-история метрик по коммитам (без сети и телеметрии).
