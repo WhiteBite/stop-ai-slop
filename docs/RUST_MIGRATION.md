@@ -18,20 +18,30 @@ comment classification, scoped suppressions, generated-file handling, source
 decoding, multiset edit deltas, L1 Unicode/security checks and a **partial**
 comment detector. The latter covers comment runs and summary headers, long
 comments, numbered steps, dividers, Markdown, opener and TODO markers, cross-file
-references, AI vocabulary density, and unsafe diff suppressions. `detect_selected` combines
-those checks with security findings in Node order; it does not implement all
-comment rules. Profile and rule metadata are generated from the Node source.
-Rust tests compare these components against Node-derived fixtures, including
-suppression, diff and report formatting. `slop-format` implements text, RDJSON,
+references, changelog and plan narration, research citations, ticket patterns,
+obvious comments, AI vocabulary density, and unsafe diff suppressions.
+`detect_selected` combines these checks with security findings in Node order;
+its behavior is tested against Node fixtures, but full scanner parity is not yet
+established. Profile and rule metadata are generated from the Node source.
+The ECMAScript patterns are generated from the Node source and evaluated with
+`regress` over UTF-16 code units. Rust tests compare these components against
+Node-derived fixtures, including suppression, diff and report formatting. `slop-format` implements text, RDJSON,
 SARIF and agent reports.
 
-These components do **not** constitute a complete scanner or demonstrate CLI
-parity. The remaining detection rules, native executable and other planned
-crates, hooks, deep graph, benchmarks, and packaging are still unfinished. The
-Node CLI remains the only supported runtime.
+An experimental `stop-ai-slop` executable now supports `scan`, `--staged`,
+`--diff`, the four report formats, baseline masking, and selected scan
+configuration keys (including per-path rule overrides). It rejects
+unimplemented modes and configuration sections rather than silently passing.
+`test-native-l1.mjs` compares its output and exit codes with Node on the comment
+oracle cases and selected configuration scenarios. It is not a replacement for
+the Node CLI: full CLI parity, fixes, hooks, other layers,
+MCP, Deep Type Graph, benchmarks, and packaging are unfinished. The Node CLI
+remains the only supported runtime.
 
-Run `cargo test --workspace --locked` and
-`cargo clippy --workspace --all-targets --locked -- -D warnings`. The generators
+Run `cargo test --workspace --locked`,
+`cargo clippy --workspace --all-targets --locked -- -D warnings`, and
+`cargo build -p slop-cli --release --locked` followed by
+`node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop`. The generators
 `gen-rust-rules.mjs`, `gen-rust-fingerprints.mjs`, and the scripts under
 `skill/scripts/rust/` support `--check` and `--write`.
 

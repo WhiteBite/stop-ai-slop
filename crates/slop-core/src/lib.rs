@@ -1,10 +1,13 @@
 pub mod baseline;
 pub mod classify;
+mod comment_regex;
+mod comment_regex_data;
 pub mod cross_reference;
 pub mod diff;
 pub mod diskio;
 pub mod generated;
 pub mod marker_scan;
+mod obvious;
 mod profile_data;
 pub mod profiles;
 mod rules;
