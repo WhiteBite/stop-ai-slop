@@ -14,9 +14,9 @@ The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-depende
 
 The workspace currently contains `slop-core`: baseline v2 fingerprinting and
 masking, SHA-256, Unicode marker/fix primitives, language profile tables and
-comment classification, generated-file handling, source decoding, and multiset edit deltas. Profile and
+comment classification, scoped suppressions, generated-file handling, source decoding, and multiset edit deltas. Profile and
 rule metadata are generated from the Node source. Rust tests compare fingerprints,
-profile behavior, generated exemptions, file decoding, edit deltas and Unicode markers against Node
+profile behavior, suppressions, generated exemptions, file decoding, edit deltas and Unicode markers against Node
 fixtures. `slop-format` implements text, RDJSON, SARIF and agent reports, with
 Node-derived differential fixtures for every rule. These components do **not**
 constitute a scanner or demonstrate CLI
