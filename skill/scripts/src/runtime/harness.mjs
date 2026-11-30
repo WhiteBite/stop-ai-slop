@@ -15,6 +15,11 @@ import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
 import { checkUi, collectUiFiles } from "../layers/ui/checks.mjs"
 import { captureUiSnapshot, compareUiSnapshots, loadUiSnapshot, writeUiSnapshot } from "../layers/ui/snapshot.mjs"
 import { runCdpRenderAudit } from "../layers/ui/render.mjs"
+import { checkReceipt, runVerifyCommand } from "../layers/verify/receipt.mjs"
+import { runMutationTest } from "../layers/verify/mutate.mjs"
+import { runDiffTest } from "../layers/verify/difftest.mjs"
+import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
+import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/checks.mjs"
 import { T } from "./i18n.mjs"
 
 function resolveDiffInput(root, { staged = false, diffRef = null } = {}) {
@@ -229,6 +234,144 @@ export function cmdUi(paths, opts = {}) {
       })
   }
   return finishHarness(findings, ctx.config, opts)
+}
+
+export function cmdVerify(opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  if (!opts.verifyCmd) {
+    console.error('slop-gate: --verify requires --cmd "<command>"')
+    return 2
+  }
+  try {
+    const res = runVerifyCommand(opts.verifyCmd, ctx.root, {
+      excludePaths: ctx.excludePaths,
+      receiptPath: opts.receiptPath ?? null,
+    })
+    if (res.stdout) process.stdout.write(res.stdout)
+    if (res.stderr) process.stderr.write(res.stderr)
+    console.log(
+      `slop-gate: verify receipt ${res.exitCode === 0 ? "PASS" : "FAIL"} (exit=${res.exitCode}, tree=${res.receipt.treeHash.slice(0, 12)}, files=${res.receipt.fileCount}) -> ${opts.receiptPath ?? ".stop-ai-slop/receipt.json"}`,
+    )
+    return res.exitCode === 0 ? 0 : 1
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdCheckReceipt(opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  try {
+    const res = checkReceipt(ctx.root, {
+      excludePaths: ctx.excludePaths,
+      receiptPath: opts.receiptPath ?? null,
+      maxAgeSec: opts.maxAgeSec,
+    })
+    return finishHarness(res.findings, ctx.config, opts)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdMutate(paths, opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  try {
+    const res = runMutationTest(paths, ctx.root, {
+      testCmd: opts.testCmd,
+      maxMutants: opts.maxMutants,
+      excludePaths: ctx.excludePaths,
+      diffText: ctx.diffInfo.diff,
+    })
+    if (opts.format === "text" || opts.format === undefined) {
+      console.log(`slop-gate: mutate: killed ${res.killed}/${res.total} (${res.score}%), survived ${res.survived}`)
+    }
+    return finishHarness(res.findings, ctx.config, opts)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdDiffTest(opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  if (!opts.diffOld || !opts.diffNew) {
+    console.error("slop-gate: --diff-test requires --old <file.mjs#fn> and --new <file.mjs#fn>")
+    return 2
+  }
+  return runDiffTest(opts.diffOld, opts.diffNew, ctx.root, { casesFile: opts.casesFile ?? null })
+    .then((res) => finishHarness(res.findings, ctx.config, opts))
+    .catch((error) => {
+      console.error(error instanceof Error ? error.message : String(error))
+      return 2
+    })
+}
+
+export function cmdProse(paths, opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  const proseOpts = {
+    excludePaths: ctx.excludePaths,
+    genCtx: ctx.genCtx,
+    changedFiles: ctx.diffInfo.changedFiles,
+    protectTerms: ctx.config?.proseProtectTerms ?? [],
+    rhythm: opts.proseRhythm === true || ctx.config?.proseRhythm === true,
+    prBody: opts.prBody === true,
+    commitMsg: opts.commitMsg === true,
+  }
+  try {
+    let findings
+    if ((opts.prBody || opts.commitMsg) && opts.inputPath) {
+      const abs = resolve(ctx.root, opts.inputPath)
+      findings = checkProseText(opts.inputPath, readFileSync(abs, "utf8"), proseOpts)
+    } else if ((opts.prBody || opts.commitMsg) && paths.length === 1 && paths[0] === ".") {
+      const stdinText = readFileSync(0, "utf8")
+      findings = checkProseText(opts.prBody ? "<pr-body>" : "<commit-msg>", stdinText, proseOpts)
+    } else {
+      findings = checkProse(paths, ctx.root, proseOpts)
+    }
+    return finishHarness(findings, ctx.config, opts)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdStopCheck(opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  try {
+    const raw = opts.inputPath ? readFileSync(resolve(ctx.root, opts.inputPath), "utf8") : readFileSync(0, "utf8")
+    const res = evaluateStopCheck(raw, ctx.root, {
+      excludePaths: ctx.excludePaths,
+      receiptPath: opts.receiptPath ?? null,
+      maxAgeSec: opts.maxAgeSec,
+      requireReceipt: opts.noReceiptRequired !== true,
+    })
+    return finishHarness(res.findings, ctx.config, opts)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdPromptGuard(opts = {}) {
+  try {
+    const raw = opts.inputPath ? readFileSync(resolve(process.cwd(), opts.inputPath), "utf8") : readFileSync(0, "utf8")
+    const res = evaluatePromptGuard(raw)
+    if (res.triggered) {
+      if (res.isJson) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: res.additionalContext } }))
+      else console.log(res.additionalContext)
+    }
+    return 0
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
 }
 
 export function cmdHarness(paths, opts = {}) {

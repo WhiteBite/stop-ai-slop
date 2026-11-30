@@ -17,7 +17,22 @@ import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { cmdBench } from "../ops/bench.mjs"
 import { cmdDetBench } from "../ops/detbench.mjs"
 import { cmdDoctor } from "../ops/doctor.mjs"
-import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity, cmdUi, cmdUnusedIgnores } from "./harness.mjs"
+import {
+  cmdArch,
+  cmdCheckReceipt,
+  cmdClones,
+  cmdDiffTest,
+  cmdDrift,
+  cmdHarness,
+  cmdIntegrity,
+  cmdMutate,
+  cmdPromptGuard,
+  cmdProse,
+  cmdStopCheck,
+  cmdUi,
+  cmdUnusedIgnores,
+  cmdVerify,
+} from "./harness.mjs"
 import { scanFilesCached } from "../ops/cache.mjs"
 
 const VALUE_FLAGS = new Set([
@@ -35,6 +50,15 @@ const VALUE_FLAGS = new Set([
   "--kept",
   "--render",
   "--cdp",
+  "--cmd",
+  "--receipt",
+  "--max-age",
+  "--test-cmd",
+  "--max-mutants",
+  "--old",
+  "--new",
+  "--cases",
+  "--input",
 ])
 
 export function normalizeArgv(argv) {
@@ -212,6 +236,27 @@ export const KNOWN_FLAGS = new Set([
   "--kept",
   "--render",
   "--cdp",
+  "--verify",
+  "--cmd",
+  "--check-receipt",
+  "--receipt",
+  "--max-age",
+  "--mutate",
+  "--test-cmd",
+  "--max-mutants",
+  "--diff-test",
+  "--old",
+  "--new",
+  "--cases",
+  "--prose",
+  "--rhythm",
+  "--pr-body",
+  "--commit-msg",
+  "--stop-check",
+  "--no-receipt-required",
+  "--prompt-guard",
+  "--epistemic",
+  "--input",
   "--cache",
   "--terse",
   "--report-unused-ignores",
@@ -277,13 +322,45 @@ const HARNESS_FLAG_SPECS = [
   { flag: "--kept", key: "uiKept", fallback: null, msg: () => "slop-gate: --kept требует путь к JSON-файлу снапшота" },
   { flag: "--render", key: "uiRender", fallback: null, msg: () => "slop-gate: --render требует http(s) URL" },
   { flag: "--cdp", key: "uiCdp", fallback: null, msg: () => "slop-gate: --cdp требует ws:// URL" },
+  { flag: "--cmd", key: "verifyCmd", fallback: null, msg: () => 'slop-gate: --cmd требует команду ("npm test")' },
+  { flag: "--receipt", key: "receiptPath", fallback: null, msg: () => "slop-gate: --receipt требует путь к файлу квитанции" },
+  {
+    flag: "--max-age",
+    key: "maxAgeSec",
+    parse: Number,
+    valid: (v) => Number.isFinite(Number(v)) && Number(v) > 0,
+    msg: () => "slop-gate: --max-age требует положительное число секунд",
+  },
+  { flag: "--test-cmd", key: "testCmd", fallback: null, msg: () => 'slop-gate: --test-cmd требует команду тестов' },
+  {
+    flag: "--max-mutants",
+    key: "maxMutants",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) > 0,
+    msg: () => "slop-gate: --max-mutants требует положительное целое число",
+  },
+  { flag: "--old", key: "diffOld", fallback: null, msg: () => "slop-gate: --old требует <file.mjs#exportName>" },
+  { flag: "--new", key: "diffNew", fallback: null, msg: () => "slop-gate: --new требует <file.mjs#exportName>" },
+  { flag: "--cases", key: "casesFile", fallback: null, msg: () => "slop-gate: --cases требует путь к JSON-файлу кейсов" },
+  { flag: "--input", key: "inputPath", fallback: null, msg: () => "slop-gate: --input требует путь к файлу" },
+]
+
+const HARNESS_BOOL_FLAGS = [
+  ["--staged", "staged"],
+  ["--rhythm", "proseRhythm"],
+  ["--pr-body", "prBody"],
+  ["--commit-msg", "commitMsg"],
+  ["--no-receipt-required", "noReceiptRequired"],
 ]
 
 function parseHarnessOpts(argv, base) {
   let rest = argv
-  const staged = rest.includes("--staged")
-  if (staged) rest = rest.filter((a) => a !== "--staged")
-  const opts = { ...base, staged }
+  const opts = { ...base }
+  for (const [flag, key] of HARNESS_BOOL_FLAGS) {
+    const present = rest.includes(flag)
+    opts[key] = present
+    if (present) rest = rest.filter((a) => a !== flag)
+  }
   for (const spec of HARNESS_FLAG_SPECS) {
     const res = consumeFlagValue(rest, spec.flag)
     if (res.found) {
@@ -311,61 +388,33 @@ export const positionalPaths = (argv) => {
   return paths.length > 0 ? paths : ["."]
 }
 
+const harnessMode =
+  (fn, withPaths = true) =>
+  (argv, base) => {
+    const parsed = parseHarnessOpts(argv, base)
+    return parsed === null ? 2 : withPaths ? fn(positionalPaths(parsed.rest), parsed.opts) : fn(parsed.opts)
+  }
+
 export const MODES = [
   ["--version", () => (console.log(toolVersion()), 0)],
   ["--install", (argv, { strict }) => cmdInstall(strict)],
-  ["--install-hooks", () => cmdInstallHooks()],
+  ["--install-hooks", (argv) => cmdInstallHooks(argv.includes("--epistemic"))],
   ["--install-rules", () => cmdInstallRules()],
   ["--fix", (argv, { strict }) => cmdFix(positionalPaths(argv), { dryRun: argv.includes("--dry-run"), strict })],
-  [
-    "--harness",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdHarness(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
-  [
-    "--arch",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdArch(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
-  [
-    "--integrity",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdIntegrity(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
-  [
-    "--drift",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdDrift(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
-  [
-    "--clones",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdClones(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
-  [
-    "--report-unused-ignores",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdUnusedIgnores(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
-  [
-    "--ui",
-    (argv, base) => {
-      const parsed = parseHarnessOpts(argv, base)
-      return parsed === null ? 2 : cmdUi(positionalPaths(parsed.rest), parsed.opts)
-    },
-  ],
+  ["--harness", harnessMode(cmdHarness)],
+  ["--arch", harnessMode(cmdArch)],
+  ["--integrity", harnessMode(cmdIntegrity)],
+  ["--drift", harnessMode(cmdDrift)],
+  ["--clones", harnessMode(cmdClones)],
+  ["--report-unused-ignores", harnessMode(cmdUnusedIgnores)],
+  ["--ui", harnessMode(cmdUi)],
+  ["--verify", harnessMode(cmdVerify, false)],
+  ["--check-receipt", harnessMode(cmdCheckReceipt, false)],
+  ["--mutate", harnessMode(cmdMutate)],
+  ["--diff-test", harnessMode(cmdDiffTest, false)],
+  ["--prose", harnessMode(cmdProse)],
+  ["--stop-check", harnessMode(cmdStopCheck, false)],
+  ["--prompt-guard", harnessMode(cmdPromptGuard, false)],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse }) => cmdStaged(strict, format, annotations, fixSuggestions, terse)],
   [
     "--diff",
