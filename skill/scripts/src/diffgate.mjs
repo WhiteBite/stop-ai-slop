@@ -37,9 +37,9 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
   return maskBaselined(baseline, applyRuleConfig(findings, config))
 }
 
-export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false) {
+export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false) {
   const fresh = collectDiffFindings(diffText, root, config, genCtx)
-  printFindings(fresh, format, strict, annotations)
+  printFindings(fresh, format, strict, annotations, { terse })
   if (fixSuggestions) printFixSuggestions(root, fresh, format)
   return failsGate(fresh, strict) ? 1 : 0
 }

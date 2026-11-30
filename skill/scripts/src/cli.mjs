@@ -17,7 +17,7 @@ import { cmdPreTool, cmdStdinPath } from "./pretool.mjs"
 import { cmdBench } from "./bench.mjs"
 import { cmdDetBench } from "./detbench.mjs"
 import { cmdDoctor } from "./doctor.mjs"
-import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity } from "./harness.mjs"
+import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity, cmdUnusedIgnores } from "./harness.mjs"
 import { scanFilesCached } from "./cache.mjs"
 
 const VALUE_FLAGS = new Set([
@@ -73,7 +73,7 @@ function countStaleBaseline(baseline, findings) {
   return 0
 }
 
-export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false } = {}) {
+export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false, terse = false } = {}) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -115,7 +115,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   }
   const baseline = loadBaseline(root)
   const fresh = maskBaselined(baseline, findings)
-  printFindings(fresh, format, strict, annotations)
+  printFindings(fresh, format, strict, annotations, { terse })
   if (format === "text" && paths.length === 1 && paths[0] === ".") {
     const stale = countStaleBaseline(baseline, findings)
     if (stale > 0) console.log(T("baselineStale", stale))
@@ -124,7 +124,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   return failsGate(fresh, strict) ? 1 : 0
 }
 
-export function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false) {
+export function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -144,10 +144,10 @@ export function cmdStaged(strict = false, format = "text", annotations = false, 
     console.log(T("notGitStaged"))
     return 0
   }
-  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions)
+  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse)
 }
 
-export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false) {
+export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -167,7 +167,7 @@ export function cmdDiff(ref, strict = false, format = "text", annotations = fals
     console.log(T("notGitDiff"))
     return 0
   }
-  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions)
+  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse)
 }
 
 export const KNOWN_FLAGS = new Set([
@@ -204,6 +204,8 @@ export const KNOWN_FLAGS = new Set([
   "--clones",
   "--harness",
   "--cache",
+  "--terse",
+  "--report-unused-ignores",
   "--max-file-lines",
   "--max-dir-entries",
   "--arch-engine",
@@ -345,16 +347,23 @@ export const MODES = [
       return parsed === null ? 2 : cmdClones(positionalPaths(parsed.rest), parsed.opts)
     },
   ],
-  ["--staged", (argv, { strict, format, annotations, fixSuggestions }) => cmdStaged(strict, format, annotations, fixSuggestions)],
+  [
+    "--report-unused-ignores",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdUnusedIgnores(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
+  ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse }) => cmdStaged(strict, format, annotations, fixSuggestions, terse)],
   [
     "--diff",
-    (argv, { strict, format, annotations, fixSuggestions }) => {
+    (argv, { strict, format, annotations, fixSuggestions, terse }) => {
       const ref = argv[argv.indexOf("--diff") + 1]
       if (ref === undefined || ref.startsWith("--")) {
         console.error("slop-gate: --diff требует ref (например, main)")
         return 2
       }
-      return cmdDiff(ref, strict, format, annotations, fixSuggestions)
+      return cmdDiff(ref, strict, format, annotations, fixSuggestions, terse)
     },
   ],
   ["--help", () => cmdUsage()],
@@ -399,6 +408,7 @@ export function main(argv) {
   const strict = argv.includes("--strict")
   const annotations = argv.includes("--annotations")
   const fixSuggestions = argv.includes("--fix-suggestions")
+  const terse = argv.includes("--terse")
   const parsed = parseFormat(argv)
   if (parsed === null) return 2
   const { format } = parsed
@@ -415,7 +425,7 @@ export function main(argv) {
     }
   }
   for (const [flag, run] of MODES) {
-    if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions })
+    if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions, terse })
   }
   return cmdScan(positionalPaths(argv), {
     writeBaseline: argv.includes("--baseline-write"),
@@ -424,5 +434,6 @@ export function main(argv) {
     annotations,
     fixSuggestions,
     cache: argv.includes("--cache"),
+    terse,
   })
 }

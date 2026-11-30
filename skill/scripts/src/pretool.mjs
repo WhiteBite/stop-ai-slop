@@ -2,14 +2,14 @@ import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { toRel } from "./paths.mjs"
 import { profileFor } from "./profiles.mjs"
-import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, loadConfigCached, locateViolations, normalizeToolArgs, shapeTool } from "./gate.mjs"
+import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, loadConfigCached, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "./gate.mjs"
+import { isCodePath } from "./detect.mjs"
 import { readScannable } from "./diskio.mjs"
 import { gitToplevel } from "./git.mjs"
 import { loadBaseline, maskBaselined } from "./baseline.mjs"
 import { failsGate, findingsToText, printFindings } from "./report.mjs"
 import { printFixSuggestions } from "./fixsuggest.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
-import { checkIntegrityFile } from "./integrity/checks.mjs"
 import { T } from "./i18n.mjs"
 
 function loadConfigOrNull(root) {
@@ -18,11 +18,6 @@ function loadConfigOrNull(root) {
   } catch {
     return null
   }
-}
-
-function integrityErrorsForAdded(filePath, added) {
-  if (process.env.STOP_AI_SLOP_INTEGRITY !== "1") return []
-  return checkIntegrityFile(filePath, added).filter((v) => v.severity === "error")
 }
 
 export function cmdStdinPath(fixSuggestions = false) {
@@ -63,10 +58,8 @@ export function preToolPatch(ti) {
   const config = loadConfigOrNull(root)
   let blocked = false
   for (const { filePath, added } of deltas) {
-    const violations = [
-      ...configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error"),
-      ...integrityErrorsForAdded(filePath, added),
-    ]
+    const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
+    const violations = [...commentErrors, ...preToolExtraErrors(filePath, added)]
     if (violations.length > 0) {
       // V4A patches carry no line numbers, so an index would be a false anchor
       const msg = formatFindings(filePath, violations.map((v) => ({ ...v, lineNo: null })), "slop-gate")
@@ -99,10 +92,10 @@ export function cmdPreTool() {
     keepGenerated: true,
   })
   if (extracted === null) return 0
-  const rawViolations = [
-    ...configFindings(root, extracted.filePath, extracted.added, true, config).filter((v) => v.severity === "error"),
-    ...integrityErrorsForAdded(extracted.filePath, extracted.added),
-  ]
+  const commentErrors = isCodePath(extracted.filePath)
+    ? configFindings(root, extracted.filePath, extracted.added, true, config).filter((v) => v.severity === "error")
+    : []
+  const rawViolations = [...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)]
   const violations = locateViolations(rawViolations, extracted.lineNos)
   if (violations.length === 0) {
     recordPass(extracted.filePath, { root })

@@ -8,6 +8,7 @@ import { loadBaseline, maskBaselined } from "./baseline.mjs"
 import { failsGate, printFindings } from "./report.mjs"
 import { supportsColor } from "./picture.mjs"
 import { checkIntegrityDiff, checkIntegrityFiles, parseDiffChanges } from "./integrity/checks.mjs"
+import { checkUnusedIgnores } from "./integrity/unused-ignores.mjs"
 import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, isDeslopPleaseAvailable, runDeslopPleaseBridge } from "./arch/checks.mjs"
 import { checkDrift } from "./drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "./clone/checks.mjs"
@@ -74,7 +75,7 @@ function prepareContext(opts, needLayers = false) {
 
 function finishHarness(findings, config, opts) {
   const configured = applyRuleConfig(findings, config)
-  printFindings(configured, opts.format ?? "text", opts.strict === true, opts.annotations === true)
+  printFindings(configured, opts.format ?? "text", opts.strict === true, opts.annotations === true, { terse: opts.terse === true })
   return failsGate(configured, opts.strict === true) ? 1 : 0
 }
 
@@ -155,6 +156,22 @@ export function cmdClones(paths, opts = {}) {
       genCtx: ctx.genCtx,
       minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
       changedFiles: ctx.diffInfo.changedFiles,
+    })
+    return finishHarness(findings, ctx.config, opts)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdUnusedIgnores(paths, opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  try {
+    const findings = checkUnusedIgnores(paths, ctx.root, {
+      excludePaths: ctx.excludePaths,
+      genCtx: ctx.genCtx,
+      commentOptions: configOptions(ctx.config),
     })
     return finishHarness(findings, ctx.config, opts)
   } catch (error) {

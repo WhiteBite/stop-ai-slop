@@ -1,6 +1,7 @@
 import { currentLang } from "./i18n.mjs"
+import { INTEGRITY_EXTRA_EN, INTEGRITY_EXTRA_RULES } from "./integrity/rules.mjs"
 
-export const HARNESS_RULES = [
+const CORE_HARNESS_RULES = [
   {
     id: "integrity/test-skip",
     layer: "integrity",
@@ -159,7 +160,7 @@ export const HARNESS_RULES = [
   },
 ]
 
-export const HARNESS_RULE_EN = {
+const CORE_HARNESS_RULE_EN = {
   "integrity/test-skip": {
     message: "test skip or focus marker added (.skip / .only / #[ignore] / pytest.mark.skip / t.Skip)",
     why: "Agents frequently skip failing tests instead of fixing the root cause, turning CI green with a dead check.",
@@ -278,6 +279,10 @@ export const HARNESS_RULE_EN = {
     ifBlocked: "If duplication is intentionally kept to decouple modules, explain the boundary to the user.",
   },
 }
+
+export const HARNESS_RULES = [...CORE_HARNESS_RULES, ...INTEGRITY_EXTRA_RULES]
+
+export const HARNESS_RULE_EN = { ...CORE_HARNESS_RULE_EN, ...INTEGRITY_EXTRA_EN }
 
 export const HARNESS_RULE_MAP = new Map(HARNESS_RULES.map((r) => [r.id, r]))
 

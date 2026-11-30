@@ -11,6 +11,8 @@ import { toRel } from "./paths.mjs"
 import { gitToplevel } from "./git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "./integrity/checks.mjs"
+import { checkRulesBackdoorFile, isSupplyChainTarget } from "./integrity/security.mjs"
+import { sanitizeQuotedSnippet } from "./report.mjs"
 
 const CONFIG_CACHE = new Map()
 const ROOT_CACHE = new Map()
@@ -60,11 +62,12 @@ function lineOf(haystack, needle) {
 }
 export function addedFromToolArgs(tool, args, opts) {
   const filePath = typeof args.filePath === "string" ? args.filePath : null
-  if (filePath === null || !isCodePath(filePath)) return null
+  const supply = filePath !== null && isSupplyChainTarget(filePath)
+  if (filePath === null || (!isCodePath(filePath) && !supply)) return null
   const genExtra = { gitattr: null, cfgPaths: [], scanGenerated: opts?.includeGenerated === true }
-  if (opts?.keepGenerated !== true && isGeneratedFile(filePath, "", genExtra)) return null
+  if (!supply && opts?.keepGenerated !== true && isGeneratedFile(filePath, "", genExtra)) return null
   if (tool === "write") {
-    if (typeof args.content !== "string" || (opts?.keepGenerated !== true && isGeneratedFile(filePath, args.content, genExtra))) return null
+    if (typeof args.content !== "string" || (!supply && opts?.keepGenerated !== true && isGeneratedFile(filePath, args.content, genExtra))) return null
     const disk = readDisk(filePath)
     return { filePath, ...multisetDiffLines(disk ?? "", args.content) }
   }
@@ -106,7 +109,9 @@ export function formatFindings(filePath, violations, prefix = "comment-gate") {
     const at = v.lineNo === null || v.lineNo === undefined ? filePath : `${filePath}:${v.lineNo}`
     const hr = findHarnessRule(v.rule)
     const instead = hr !== null ? harnessRuleField(hr, "instead") : (rt(v.rule, "instead") ?? "")
-    const lines = [`${prefix}: ${v.rule} [${v.severity}] at ${at}`, v.lines.join("\n"), `instead: ${instead}`]
+    const rawLines = Array.isArray(v.lines) ? v.lines : []
+    const snippet = sanitizeQuotedSnippet(rawLines.slice(0, 3).join(" | "), 80)
+    const lines = [`${prefix}: ${v.rule} [${v.severity}] at ${at}`, snippet, `instead: ${instead}`]
     if (hr !== null) {
       lines.push(`DO NOT: ${harnessRuleField(hr, "doNot")}`)
       lines.push(`IF BLOCKED: ${harnessRuleField(hr, "ifBlocked")}`)
@@ -151,6 +156,13 @@ export function normalizeToolArgs(args) {
   }
 }
 
+export function preToolExtraErrors(filePath, added) {
+  if (process.env.STOP_AI_SLOP_INTEGRITY === "1") {
+    return checkIntegrityFile(filePath, added).filter((v) => v.severity === "error")
+  }
+  return checkRulesBackdoorFile(filePath, added)
+}
+
 export function evaluateEdit(tool, args, opts) {
   const raw = args ?? {}
   const filePathArg = typeof raw.filePath === "string" ? raw.filePath : typeof raw.file_path === "string" ? raw.file_path : null
@@ -169,14 +181,8 @@ export function evaluateEdit(tool, args, opts) {
     for (const { filePath, added } of deltas) {
       addedCount += added.length
       const root = typeof opts?.root === "string" ? opts.root : resolveConfigRoot(filePath)
-      const extraIntegrity =
-        process.env.STOP_AI_SLOP_INTEGRITY === "1"
-          ? checkIntegrityFile(filePath, added).filter((v) => v.severity === "error")
-          : []
-      const violations = [
-        ...configFindings(root, filePath, added, true).filter((v) => v.severity === "error"),
-        ...extraIntegrity,
-      ]
+      const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true).filter((v) => v.severity === "error") : []
+      const violations = [...commentErrors, ...preToolExtraErrors(filePath, added)]
       if (violations.length > 0) {
         const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root, disabled: opts?.disableBreaker })
         groups.push({ filePath, violations: violations.map((v) => ({ ...v, lineNo: null })), banner: breaker.tripped ? breaker.banner : "" })
@@ -203,17 +209,13 @@ export function evaluateEdit(tool, args, opts) {
   const root = typeof opts?.root === "string" ? opts.root : filePathArg === null ? null : resolveConfigRoot(filePathArg)
   const extracted = addedFromToolArgs(shaped, normalizeToolArgs(raw), root === null ? opts : { ...opts, keepGenerated: true })
   if (extracted === null) {
-    const reason = filePathArg !== null && !isCodePath(filePathArg) ? "no-target" : "unparsed"
+    const reason = filePathArg !== null && !isCodePath(filePathArg) && !isSupplyChainTarget(filePathArg) ? "no-target" : "unparsed"
     return { tool: shaped, evaluated: false, blocked: false, reason, filePath: filePathArg, addedCount: 0, violations: [], message: null }
   }
-  const extraIntegrity =
-    process.env.STOP_AI_SLOP_INTEGRITY === "1"
-      ? checkIntegrityFile(extracted.filePath, extracted.added).filter((v) => v.severity === "error")
-      : []
-  const violations = locateViolations(
-    [...configFindings(root, extracted.filePath, extracted.added, true).filter((v) => v.severity === "error"), ...extraIntegrity],
-    extracted.lineNos,
-  )
+  const commentErrors = isCodePath(extracted.filePath)
+    ? configFindings(root, extracted.filePath, extracted.added, true).filter((v) => v.severity === "error")
+    : []
+  const violations = locateViolations([...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)], extracted.lineNos)
   const result = {
     tool: shaped,
     evaluated: true,
@@ -249,7 +251,7 @@ export function extractPatchDeltas(patchText) {
   }
   const out = []
   for (const [filePath, added] of byFile) {
-    if (filePath === "" || added.length === 0 || !isCodePath(filePath)) continue
+    if (filePath === "" || added.length === 0 || (!isCodePath(filePath) && !isSupplyChainTarget(filePath))) continue
     out.push({ filePath, added })
   }
   return out
