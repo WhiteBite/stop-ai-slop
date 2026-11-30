@@ -2,6 +2,7 @@
 
 use crate::{
     baseline::{js_trim, js_whitespace},
+    cross_reference::is_cross_file_ref,
     profiles::{inline_comment, Profile},
     runs::{check_runs, RunOptions},
     security_scan::{detect_security, SecurityOptions},
@@ -400,6 +401,9 @@ fn detect_selected_impl(
         }
         if todo_word(body) && !has_ticket(comment) && !has_issue_link(comment) {
             add("vend/generic-todo", Severity::Warning, None);
+        }
+        if !class.doc && is_cross_file_ref(body) {
+            add("vend/cross-file-ref", Severity::Warning, None);
         }
         if !class.doc && add_vocabulary(comment, &mut vocabulary) && first_vocabulary.is_none() {
             first_vocabulary = Some(i);

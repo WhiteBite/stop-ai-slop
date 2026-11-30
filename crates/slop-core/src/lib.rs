@@ -1,5 +1,6 @@
 pub mod baseline;
 pub mod classify;
+pub mod cross_reference;
 pub mod diff;
 pub mod diskio;
 pub mod generated;

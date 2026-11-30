@@ -9,12 +9,12 @@ import { fingerprint } from "../src/baseline.mjs"
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-marker-scan.tsv", import.meta.url))
 const combinedTarget = fileURLToPath(new URL("../../../tests/oracle/v2-selected-scan.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
-const supported = new Set(["long-comment", "multi-line-comment", "vend/file-summary-header", "vend/step-numbered", "vend/section-divider", "vend/markdown-in-comment", "vend/generic-todo", "vend/self-suppression", "vend/this-function-opener", "vend/ai-vocab-density"])
+const supported = new Set(["long-comment", "multi-line-comment", "vend/file-summary-header", "vend/step-numbered", "vend/section-divider", "vend/markdown-in-comment", "vend/generic-todo", "vend/self-suppression", "vend/this-function-opener", "vend/ai-vocab-density", "vend/cross-file-ref"])
 const securityRules = ["vend/zero-width-chars", "vend/bidi-controls", "vend/cjk-noise"]
 function generate(combined = false) {
   const rows = ["# path(hex)\tlines(hex)\tdiff\tmax-length\tfile-suppressed\tline~rule~severity~reason(hex)~fingerprint"]
   const cases = COMMENT_CASES.map((c) => [c.file, c.lines])
-  const texts = ["Step 1: check", "step 30abc", "Step1: nope", "Шаг 3: test", "Schritt 9", "Étape 3", "Paso 4", "1. check", "11.9 version", "123.a", "= = = = = =", "------", "──────", "**note**", "- bullet", "-no bullet", "|a|b|", "|a||b|", "|a||", "TODO later", "todoé", "FIXME(#42) later", "FIXME(ABC-42) later", "XXX issue", "abcXXXdef", "4XXX4", "TODO: https://example.com", "TODO: https://", "NOTE ABC-1 TODO", "This function computes", "This functional value", "Эта функция считает", "Данный метод считает", "Diese Funktion rechnet", "Cette fonction calcule", "Esta función calcula", "meticulous intricate pivotal", "normal"]
+  const texts = ["Step 1: check", "step 30abc", "Step1: nope", "Шаг 3: test", "Schritt 9", "Étape 3", "Paso 4", "1. check", "11.9 version", "123.a", "= = = = = =", "------", "──────", "**note**", "- bullet", "-no bullet", "|a|b|", "|a||b|", "|a||", "TODO later", "todoé", "FIXME(#42) later", "FIXME(ABC-42) later", "XXX issue", "abcXXXdef", "4XXX4", "TODO: https://example.com", "TODO: https://", "NOTE ABC-1 TODO", "This function computes", "This functional value", "Эта функция считает", "Данный метод считает", "Diese Funktion rechnet", "Cette fonction calcule", "Esta función calcula", "meticulous intricate pivotal", "file.ts:42", "path/to/file.abc:17", "host.local:123", "host.local:123 file.ts:7", "https://host/a.ts:42", "foo\\bar.py:5", "x/file.abcdef:2", "./x.rs:8", "bad@file.ts:3", "a.b/file.cs:123", "normal"]
   const profiles = [["a.ts", "//"], ["a.rs", "//"], ["a.go", "//"], ["a.py", "#"], ["a.yaml", "#"], ["a.sql", "--"], ["a.lua", "--"], ["a.md", "<!--"], ["a.feature", "#"]]
   for (const [file, prefix] of profiles) for (const text of texts) {
     cases.push([file, [`${prefix} ${text}`, "code"]])
