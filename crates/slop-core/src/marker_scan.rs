@@ -1,8 +1,12 @@
-//! Selected L1 comment markers; not a complete comment detector.
+//! L1 comment and security checks; scanner-level parity is not yet established.
 
 use crate::{
     baseline::{js_trim, js_whitespace},
+    comment_regex::{
+        blank_quoted_spans, has_strong_marker, is_citation, plan_reason, weak_marker_hits,
+    },
     cross_reference::is_cross_file_ref,
+    obvious::is_obvious_comment,
     profiles::{inline_comment, Profile},
     runs::{check_runs, RunOptions},
     security_scan::{detect_security, SecurityOptions},
@@ -17,6 +21,8 @@ use std::collections::HashSet;
 pub struct MarkerOptions<'a> {
     pub diff_mode: bool,
     pub max_length: Option<usize>,
+    /// Precompiled ECMAScript ticket pattern; invalid patterns must be rejected by the caller.
+    pub ticket_pattern: Option<&'a regress::Regex>,
     pub file_suppressed: Option<&'a HashSet<String>>,
 }
 
@@ -248,8 +254,46 @@ fn todo_word(text: &str) -> bool {
     })
 }
 
-/// Detects comment runs, long comments, selected markers, generic TODOs and unsafe diff suppressions.
-/// This intentionally omits the remaining comment rules and is not a complete scanner.
+fn flush_weak(
+    rel: &str,
+    lines: &[String],
+    suppression: &crate::suppression::Suppressions,
+    options: &MarkerOptions<'_>,
+    count: &mut usize,
+    first: &mut Option<usize>,
+    findings: &mut Vec<Finding>,
+) {
+    if *count >= 2 {
+        if let Some(i) = *first {
+            let rule = "changelog-marker";
+            if !suppression.suppresses(rule, i + 1)
+                && !options
+                    .file_suppressed
+                    .is_some_and(|set| set.contains(rule))
+            {
+                findings.push(
+                    Finding::new(rel, rule, Severity::Error, i + 1, vec![lines[i].clone()])
+                        .with_reason("weak-marker-pair"),
+                );
+            }
+        }
+    }
+    *count = 0;
+    *first = None;
+}
+
+fn has_advisory(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    ["cve-", "ghsa-"].iter().any(|token| {
+        lower.match_indices(token).any(|(i, _)| {
+            i == 0
+                || !lower.as_bytes()[i - 1].is_ascii_alphanumeric()
+                    && lower.as_bytes()[i - 1] != b'_'
+        })
+    })
+}
+
+/// Detects comment rules without the separate Unicode/security checks.
 pub fn detect_markers(
     rel: &str,
     raw: &[&str],
@@ -259,8 +303,8 @@ pub fn detect_markers(
     detect_selected_impl(rel, raw, profile, options, false)
 }
 
-/// Combines the supported comment and security rules in Node detector order.
-/// This is still a partial detector, not a replacement for the Node scanner.
+/// Combines comment and security findings in Node detector order.
+/// CLI and scanner-level parity require additional integration work.
 pub fn detect_selected(
     rel: &str,
     raw: &[&str],
@@ -342,16 +386,34 @@ fn detect_selected_impl(
     let mut security = security.into_iter().peekable();
     let mut vocabulary = HashSet::new();
     let mut first_vocabulary = None;
+    let mut weak_count = 0;
+    let mut weak_first = None;
+    let mut obvious = Vec::new();
+    let mut code_lines = 0;
     for (i, line) in lines.iter().enumerate() {
         while security.peek().is_some_and(|f| f.line_no == i + 1) {
             findings.push(security.next().expect("peeked finding"));
         }
         let class = classes[i];
+        if !class.comment && !class.doc && !js_trim(line).is_empty() {
+            code_lines += 1;
+        }
         if class.literal
             || userscript.contains(&i)
             || is_directive(line, suppress_classes[i], profile)
         {
             continue;
+        }
+        if !class.comment && !class.doc {
+            flush_weak(
+                rel,
+                &lines,
+                &suppression,
+                options,
+                &mut weak_count,
+                &mut weak_first,
+                &mut findings,
+            );
         }
         let inline;
         let comment = if class.comment || class.doc {
@@ -376,6 +438,10 @@ fn detect_selected_impl(
                 findings.push(finding);
             }
         };
+        let unquoted = blank_quoted_spans(comment);
+        if has_strong_marker(&unquoted) {
+            add("changelog-marker", Severity::Error, Some("strong-marker"));
+        }
         if !class.doc
             && comment.encode_utf16().count() > options.max_length.unwrap_or(120)
             && !has_long_link(comment)
@@ -399,14 +465,91 @@ fn detect_selected_impl(
         if this_opener(body) {
             add("vend/this-function-opener", Severity::Warning, None);
         }
+        if let Some(reason) = plan_reason(body) {
+            if !(todo_word(body) && (has_ticket(comment) || has_issue_link(comment))) {
+                add("vend/ai-plan-narration", Severity::Warning, Some(reason));
+            }
+        }
         if todo_word(body) && !has_ticket(comment) && !has_issue_link(comment) {
             add("vend/generic-todo", Severity::Warning, None);
+        }
+        if !class.doc
+            && !todo_word(body)
+            && !has_issue_link(comment)
+            && !has_advisory(comment)
+            && options.ticket_pattern.is_some_and(|pattern| {
+                let units: Vec<_> = body.encode_utf16().collect();
+                pattern.find_from_ucs2(&units, 0).next().is_some()
+            })
+        {
+            add("vend/ticket-ref", Severity::Warning, None);
         }
         if !class.doc && is_cross_file_ref(body) {
             add("vend/cross-file-ref", Severity::Warning, None);
         }
+        if !class.doc && is_citation(body) {
+            add("vend/research-citation", Severity::Warning, None);
+        }
+        let weak = weak_marker_hits(&unquoted);
+        if class.comment || class.doc {
+            if weak > 0 {
+                weak_count += weak;
+                if weak_first.is_none() {
+                    weak_first = Some(i);
+                }
+            }
+            if class.comment && !class.doc && !profile.prose && !todo_word(body) {
+                let next = (i + 1..lines.len()).find(|j| !js_trim(&lines[*j]).is_empty());
+                let prev_ok = i == 0 || (!classes[i - 1].comment && !classes[i - 1].doc);
+                if let Some(j) = next {
+                    let next_class = classes[j];
+                    if prev_ok
+                        && !next_class.comment
+                        && !next_class.doc
+                        && !next_class.literal
+                        && is_obvious_comment(body, &lines[j])
+                    {
+                        obvious.push(i);
+                    }
+                }
+            }
+        } else if weak >= 2 {
+            add(
+                "changelog-marker",
+                Severity::Error,
+                Some("inline-weak-marker-pair"),
+            );
+        }
         if !class.doc && add_vocabulary(comment, &mut vocabulary) && first_vocabulary.is_none() {
             first_vocabulary = Some(i);
+        }
+    }
+    flush_weak(
+        rel,
+        &lines,
+        &suppression,
+        options,
+        &mut weak_count,
+        &mut weak_first,
+        &mut findings,
+    );
+    if !obvious.is_empty() && code_lines > 0 && (obvious.len() as f64) / (code_lines as f64) >= 0.02
+    {
+        let rule = "vend/obvious-comment";
+        for i in obvious {
+            if !suppression.suppresses(rule, i + 1)
+                && !options
+                    .file_suppressed
+                    .is_some_and(|set| set.contains(rule))
+            {
+                findings.push(Finding::new(
+                    rel,
+                    rule,
+                    Severity::Warning,
+                    i + 1,
+                    vec![lines[i].clone()],
+                ));
+            }
         }
     }
     if vocabulary.len() >= 3 {

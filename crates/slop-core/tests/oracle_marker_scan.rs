@@ -24,7 +24,7 @@ fn compare(fixtures: &str, combined: bool) {
     let mut count = 0;
     for row in fixtures.lines().filter(|s| !s.starts_with('#')) {
         let fields: Vec<_> = row.split('\t').collect();
-        assert_eq!(fields.len(), 6);
+        assert_eq!(fields.len(), 7);
         let file = decode(fields[0]);
         let text = decode(fields[1]);
         let lines: Vec<_> = text.split('\n').collect();
@@ -35,6 +35,8 @@ fn compare(fixtures: &str, combined: bool) {
                 .collect::<HashSet<_>>()
         });
         let max_length = (fields[3] != "-").then(|| fields[3].parse().unwrap());
+        let ticket_pattern =
+            (fields[5] != "-").then(|| regress::Regex::new(&decode(fields[5])).unwrap());
         let detector = if combined {
             detect_selected
         } else {
@@ -48,6 +50,7 @@ fn compare(fixtures: &str, combined: bool) {
                 diff_mode: fields[2] == "1",
                 file_suppressed: suppressed.as_ref(),
                 max_length,
+                ticket_pattern: ticket_pattern.as_ref(),
             },
         );
         let actual = findings
@@ -67,7 +70,7 @@ fn compare(fixtures: &str, combined: bool) {
             .join(";");
         assert_eq!(
             if actual.is_empty() { "-" } else { &actual },
-            fields[5],
+            fields[6],
             "{file} {text:?} diff={} max={} suppress={}",
             fields[2],
             fields[3],

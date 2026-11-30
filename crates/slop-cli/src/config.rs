@@ -1,0 +1,279 @@
+//! Supported native scan configuration. Unported sections fail closed.
+
+use slop_core::{find_core_rule, Finding, Severity};
+use std::{collections::HashMap, fs, io, path::Path};
+
+#[derive(Default)]
+struct Override {
+    paths: Vec<String>,
+    rules: HashMap<String, Option<Severity>>,
+}
+
+#[derive(Default)]
+pub struct Config {
+    pub max_length: Option<usize>,
+    pub exclude_paths: Vec<String>,
+    pub generated_paths: Vec<String>,
+    pub scan_generated: bool,
+    pub ticket_pattern: Option<regress::Regex>,
+    rules: HashMap<String, Option<Severity>>,
+    overrides: Vec<Override>,
+}
+
+fn unquote(value: &str) -> &str {
+    let value = value.trim();
+    if value.len() >= 2
+        && ((value.starts_with('"') && value.ends_with('"'))
+            || (value.starts_with('\'') && value.ends_with('\'')))
+    {
+        &value[1..value.len() - 1]
+    } else {
+        value
+    }
+}
+
+fn normalized(value: &str) -> String {
+    value
+        .strip_prefix("./")
+        .unwrap_or(value)
+        .trim_end_matches('/')
+        .to_owned()
+}
+
+fn severity(id: &str, value: &str) -> Result<Option<Severity>, String> {
+    if find_core_rule(id).is_none() {
+        return Err(format!("unknown rule: {id}"));
+    }
+    match unquote(value) {
+        "off" => Ok(None),
+        "warning" => Ok(Some(Severity::Warning)),
+        "error" => Ok(Some(Severity::Error)),
+        _ => Err("invalid rule severity".into()),
+    }
+}
+
+fn path_matches(rel: &str, pattern: &str) -> bool {
+    let rel = normalized(rel);
+    let pattern = normalized(pattern);
+    if rel.is_empty() || pattern.is_empty() {
+        return false;
+    }
+    if !pattern.contains('*') {
+        return rel == pattern
+            || rel
+                .strip_prefix(&pattern)
+                .is_some_and(|tail| tail.starts_with('/'));
+    }
+    let p: Vec<u16> = pattern.encode_utf16().collect();
+    let text: Vec<u16> = rel.encode_utf16().collect();
+    let mut prev = vec![false; text.len() + 1];
+    prev[0] = true;
+    let mut i = 0;
+    while i < p.len() {
+        let mut next = vec![false; text.len() + 1];
+        if p[i] == b'*' as u16 {
+            let recursive = p.get(i + 1) == Some(&(b'*' as u16));
+            if recursive {
+                i += 1;
+            }
+            next[0] = prev[0];
+            for j in 1..=text.len() {
+                let matches = if recursive {
+                    !matches!(text[j - 1], 10 | 13 | 0x2028 | 0x2029)
+                } else {
+                    text[j - 1] != b'/' as u16
+                };
+                next[j] = prev[j] || (matches && next[j - 1]);
+            }
+        } else {
+            for j in 1..=text.len() {
+                next[j] = prev[j - 1] && p[i] == text[j - 1];
+            }
+        }
+        prev = next;
+        i += 1;
+    }
+    prev[text.len()]
+}
+
+impl Config {
+    pub fn load(root: &Path) -> Result<Self, String> {
+        let path = root.join(".stop-ai-slop.yaml");
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        };
+        let mut config = Self::default();
+        let mut section = "";
+        let mut entry_indent = 0;
+        let mut sub = "";
+        for (index, raw) in text.split('\n').enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let err = |message: &str| format!("{}:{}: {message}", path.display(), index + 1);
+            if (section == "excludePaths" || section == "generatedPaths") && line.starts_with('-') {
+                let value = normalized(unquote(line[1..].trim()));
+                if !value.is_empty() {
+                    if section == "excludePaths" {
+                        config.exclude_paths.push(value);
+                    } else {
+                        config.generated_paths.push(value);
+                    }
+                }
+                continue;
+            }
+            if section == "rules" && raw.starts_with(char::is_whitespace) {
+                if let Some((key, val)) = line.split_once(':') {
+                    let id = key.trim();
+                    let value = severity(id, val).map_err(|e| err(&e))?;
+                    config.rules.insert(id.to_owned(), value);
+                }
+                continue;
+            }
+            if section == "overrides"
+                && (line.starts_with('-') || raw.starts_with(char::is_whitespace))
+            {
+                let indent = raw.len() - raw.trim_start().len();
+                let mut body = line;
+                if let Some(rest) = body.strip_prefix('-') {
+                    if config.overrides.is_empty() || indent <= entry_indent {
+                        config.overrides.push(Override::default());
+                        entry_indent = indent;
+                        sub = "";
+                        body = rest.trim();
+                    } else {
+                        let entry = config.overrides.last_mut().unwrap();
+                        if sub == "paths" {
+                            let value = normalized(unquote(rest));
+                            if !value.is_empty() {
+                                entry.paths.push(value);
+                            }
+                        }
+                        continue;
+                    }
+                }
+                if let Some(entry) = config.overrides.last_mut() {
+                    if let Some((key, val)) = body.split_once(':') {
+                        let key = key.trim();
+                        match key {
+                            "paths" => {
+                                sub = "paths";
+                                let value = normalized(unquote(val));
+                                if !value.is_empty() {
+                                    entry.paths.push(value);
+                                }
+                            }
+                            "rules" => sub = "rules",
+                            _ => {
+                                entry.rules.insert(
+                                    key.to_owned(),
+                                    severity(key, val).map_err(|e| err(&e))?,
+                                );
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            if raw.starts_with(char::is_whitespace) {
+                return Err(err("unsupported configuration structure; use the Node CLI"));
+            }
+            let Some((key, value)) = raw.split_once(':') else {
+                section = "";
+                continue;
+            };
+            let key = key.trim();
+            let value = unquote(value);
+            section = "";
+            match key {
+                "maxCommentLength" => {
+                    config.max_length = Some(
+                        value
+                            .parse::<usize>()
+                            .ok()
+                            .filter(|n| *n > 0)
+                            .ok_or_else(|| err("maxCommentLength must be a positive integer"))?,
+                    );
+                }
+                "scanGenerated" => {
+                    config.scan_generated = match value {
+                        "true" => true,
+                        "false" => false,
+                        _ => return Err(err("scanGenerated must be true or false")),
+                    }
+                }
+                "ticketPattern" => {
+                    if value.is_empty() {
+                        return Err(err("ticketPattern must not be empty"));
+                    }
+                    config.ticket_pattern = Some(
+                        regress::Regex::new(value)
+                            .map_err(|e| err(&format!("invalid ticketPattern: {e}")))?,
+                    );
+                }
+                "excludePaths" | "generatedPaths" => {
+                    section = key;
+                    if !value.is_empty() {
+                        let value = normalized(value);
+                        if key == "excludePaths" {
+                            config.exclude_paths.push(value);
+                        } else {
+                            config.generated_paths.push(value);
+                        }
+                    }
+                }
+                "rules" => section = "rules",
+                "overrides" => {
+                    section = "overrides";
+                    sub = "";
+                }
+                _ => {
+                    return Err(err(&format!(
+                        "unsupported native config key {key}; use the Node CLI"
+                    )))
+                }
+            }
+        }
+        Ok(config)
+    }
+
+    pub fn excluded(&self, rel: &str) -> bool {
+        self.exclude_paths.iter().any(|p| {
+            rel == p
+                || rel
+                    .strip_prefix(p)
+                    .is_some_and(|rest| rest.starts_with('/'))
+        })
+    }
+
+    pub fn apply(&self, findings: Vec<Finding>) -> Vec<Finding> {
+        findings
+            .into_iter()
+            .filter_map(|mut finding| {
+                let mut configured = self.rules.get(&finding.rule);
+                for entry in &self.overrides {
+                    if entry
+                        .paths
+                        .iter()
+                        .any(|pattern| path_matches(&finding.rel, pattern))
+                    {
+                        if let Some(severity) = entry.rules.get(&finding.rule) {
+                            configured = Some(severity);
+                        }
+                    }
+                }
+                match configured {
+                    Some(None) => None,
+                    Some(Some(severity)) => {
+                        finding.severity = *severity;
+                        Some(finding)
+                    }
+                    None => Some(finding),
+                }
+            })
+            .collect()
+    }
+}
