@@ -1,0 +1,165 @@
+use slop_core::{Finding, RelatedLocation, Severity};
+use slop_format::{findings_to_text, to_agent, to_rdjson, to_sarif, AgentOptions, Language};
+
+fn samples() -> Vec<Finding> {
+    let a = Finding::new(
+        "src/a b.ts",
+        "changelog-marker",
+        Severity::Error,
+        3,
+        vec!["// was x, now y".into()],
+    )
+    .with_reason("bad\n\u{202e} detail");
+    let b = Finding::new(
+        "src/c.ts",
+        "multi-line-comment",
+        Severity::Error,
+        1,
+        vec!["// a".into(), "// b".into()],
+    );
+    let c = Finding::new(
+        "src/a b.ts",
+        "vend/generic-todo",
+        Severity::Warning,
+        3,
+        vec!["// TODO".into()],
+    );
+    let mut d = Finding::new(
+        "src/ёж.ts",
+        "integrity/empty-catch",
+        Severity::Error,
+        5,
+        vec![],
+    )
+    .with_reason("catch {}")
+    .with_related(vec![RelatedLocation {
+        rel: "src/a b.ts".into(),
+        line_no: 3,
+        message: "source".into(),
+    }]);
+    d.fix_hint = Some("rethrow it".into());
+    d.picture = Some("A -> B".into());
+    let e = Finding::new(
+        "c:\\w\\foo.ts",
+        "unknown/custom",
+        Severity::Warning,
+        2,
+        vec!["raw".into()],
+    );
+    let f = Finding::new(
+        "z.ts",
+        "ui/wcag-contrast",
+        Severity::Error,
+        7,
+        vec!["color".into()],
+    )
+    .with_reason("a".repeat(83));
+    let mut g = Finding::new("zz.ts", "integrity/stub-todo", Severity::Error, 8, vec![])
+        .with_reason(format!("{}😀abc", "a".repeat(76)));
+    g.fix_hint = Some(format!("{}😀xyz", "b".repeat(66)));
+    vec![a, b, c, d, e, f, g]
+}
+
+fn decode(s: &str) -> String {
+    if s == "-" {
+        return String::new();
+    }
+    String::from_utf8(
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn formatting_matches_node() {
+    let sample = samples();
+    let fixture = include_str!("../../../tests/oracle/v2-format.tsv");
+    let mut count = 0;
+    for line in fixture.lines().filter(|s| !s.starts_with('#')) {
+        let f: Vec<_> = line.split('\t').collect();
+        assert_eq!(f.len(), 5);
+        let findings = match f[0] {
+            "empty" => vec![],
+            "sample" => sample.clone(),
+            "warnings" => vec![sample[2].clone(), sample[4].clone()],
+            _ => panic!("unknown case"),
+        };
+        let lang = if f[2] == "en" {
+            Language::En
+        } else {
+            Language::Ru
+        };
+        let strict = f[3].starts_with("strict");
+        let actual = match f[1] {
+            "json" => to_rdjson(&findings),
+            "sarif" => to_sarif(&findings),
+            "text" => findings_to_text(&findings, strict, lang),
+            "agent" => to_agent(
+                &findings,
+                AgentOptions {
+                    strict,
+                    terse: f[3].ends_with("terse"),
+                    max_items: 5,
+                    language: lang,
+                },
+            ),
+            _ => panic!("unknown format"),
+        };
+        assert_eq!(
+            actual,
+            decode(f[4]),
+            "case={} format={} lang={} options={}",
+            f[0],
+            f[1],
+            f[2],
+            f[3]
+        );
+        count += 1;
+    }
+    assert_eq!(count, 42);
+}
+
+#[test]
+fn every_rule_matches_node_in_each_report_format() {
+    let fixture = include_str!("../../../tests/oracle/v2-format-catalog.tsv");
+    let mut count = 0;
+    for line in fixture.lines().filter(|s| !s.starts_with('#')) {
+        let f: Vec<_> = line.split('\t').collect();
+        assert_eq!(f.len(), 5);
+        let severity = if f[1] == "error" {
+            Severity::Error
+        } else {
+            Severity::Warning
+        };
+        let finding = Finding::new("src/ёж a.ts", f[0], severity, 4, vec!["line".into()])
+            .with_reason("context");
+        let lang = if f[3] == "en" {
+            Language::En
+        } else {
+            Language::Ru
+        };
+        let findings = [finding];
+        let actual = match f[2] {
+            "json" => to_rdjson(&findings),
+            "sarif" => to_sarif(&findings),
+            "text" => findings_to_text(&findings, false, lang),
+            "agent" | "terse" => to_agent(
+                &findings,
+                AgentOptions {
+                    strict: false,
+                    terse: f[2] == "terse",
+                    max_items: 5,
+                    language: lang,
+                },
+            ),
+            _ => panic!("unknown format"),
+        };
+        let hash = slop_core::sha256::hex(&slop_core::sha256::digest(actual.as_bytes()));
+        assert_eq!(hash, f[4], "{} {} {}", f[0], f[2], f[3]);
+        count += 1;
+    }
+    assert!(count >= 500);
+}
