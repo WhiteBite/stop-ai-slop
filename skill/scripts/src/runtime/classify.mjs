@@ -1,4 +1,4 @@
-import { isCommentLine } from "./profiles.mjs"
+import { isCommentLine } from "../profiles.mjs"
 
 export function makeLineClassifier(profile) {
   let blockClose = null

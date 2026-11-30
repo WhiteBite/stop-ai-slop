@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { collectFiles, gitToplevel, scanFiles } from "./git.mjs"
-import { loadGitattributesGenerated } from "./generated.mjs"
-import { T } from "./i18n.mjs"
+import { collectFiles, gitToplevel, scanFiles } from "../runtime/git.mjs"
+import { loadGitattributesGenerated } from "../generated.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 export const BENCH_COHORT = [
   { repo: "expressjs/express", sha: "43020ff2753477a5abc75a72931a807503d31bbf" },

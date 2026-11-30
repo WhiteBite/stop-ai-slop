@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
-import { SECURITY_RULES } from "./rules.mjs"
+import { SECURITY_RULES } from "../rules.mjs"
 import { isExcludedPath, toRel } from "./paths.mjs"
-import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "./profiles.mjs"
-import { detectCommentSlop, isCodePath } from "./detect.mjs"
+import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
+import { detectCommentSlop, isCodePath } from "../detect.mjs"
 import { readScannable } from "./diskio.mjs"
-import { isGeneratedFile } from "./generated.mjs"
+import { isGeneratedFile } from "../generated.mjs"
 import { T } from "./i18n.mjs"
 
 export function gitListedFiles(root) {
@@ -100,10 +100,10 @@ export function gitErrorText(error) {
   return stderr === "" ? String(error.message ?? error) : stderr
 }
 
-export function gitStagedDiff(root) {
+function runGitDiff(root, diffArgs) {
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "diff", "--cached", "-U0", "--no-color"], {
+    return execFileSync("git", ["-c", "core.quotepath=false", "diff", ...diffArgs, "-U0", "--no-color"], {
       cwd: root,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
@@ -113,6 +113,10 @@ export function gitStagedDiff(root) {
     if (isNotARepoError(error)) return null
     throw new Error(gitErrorText(error))
   }
+}
+
+export function gitStagedDiff(root) {
+  return runGitDiff(root, ["--cached"])
 }
 
 const C_ESCAPES = { a: "\a", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
@@ -196,16 +200,5 @@ export function consecutiveRuns(lines) {
 }
 
 export function gitDiffRef(ref, root) {
-  try {
-    execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "diff", ref, "-U0", "--no-color"], {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-  } catch (error) {
-    if (isNotARepoError(error)) return null
-    throw new Error(gitErrorText(error))
-  }
+  return runGitDiff(root, [ref])
 }

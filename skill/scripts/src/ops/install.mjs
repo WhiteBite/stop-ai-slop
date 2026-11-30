@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
-import { T } from "./i18n.mjs"
-import { RULES } from "./rules.mjs"
+import { T } from "../runtime/i18n.mjs"
+import { RULES } from "../rules.mjs"
 import {
   ConfigParseError,
   collectCommands,
@@ -14,7 +14,7 @@ import {
   resolveHooksDir,
   writeJsonAtomic,
   writeMarkerBlock,
-} from "../vendor/harness-kit/src/index.mjs"
+} from "../../vendor/harness-kit/src/index.mjs"
 
 export const SLOP_GATE_ID = "slop-gate"
 
@@ -38,7 +38,7 @@ export function hooksDirFor(root) {
 
 export function cmdInstall(strict = false) {
   const root = process.cwd()
-  const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "scan.mjs").split(sep).join("/")
+  const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
   const stagedCmd = `node "${abs}" --staged${strict ? " --strict" : ""}`
   const allCmd = `node "${abs}" scan`
   const pkgPath = join(root, "package.json")
@@ -100,7 +100,7 @@ export function cmdInstall(strict = false) {
 
 export function cmdInstallHooks() {
   const root = process.cwd()
-  const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "scan.mjs").split(sep).join("/")
+  const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
   const command = `node "${abs}" --pre-tool`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
   const isMine = (cmd) => typeof cmd === "string" && cmd.includes("--pre-tool")

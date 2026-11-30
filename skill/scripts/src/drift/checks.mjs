@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { builtinModules } from "node:module"
 import { dirname, extname, join, posix, resolve } from "node:path"
-import { isExcludedPath, toRel } from "../paths.mjs"
-import { readScannable } from "../diskio.mjs"
+import { isExcludedPath, toRel } from "../runtime/paths.mjs"
+import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { collectFiles } from "../git.mjs"
+import { collectFiles } from "../runtime/git.mjs"
 import { buildImportContext, extractRawImports, resolveLocalImport } from "../arch/imports.mjs"
 
 const NODE_BUILTINS = new Set([

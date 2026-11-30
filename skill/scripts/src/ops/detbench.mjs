@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
-import { auditLogPath } from "./audit.mjs"
-import { gitToplevel } from "./git.mjs"
-import { detectCommentSlop } from "./detect.mjs"
-import { profileFor } from "./profiles.mjs"
-import { T } from "./i18n.mjs"
+import { auditLogPath } from "../gate/audit.mjs"
+import { gitToplevel } from "../runtime/git.mjs"
+import { detectCommentSlop } from "../detect.mjs"
+import { profileFor } from "../profiles.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 export const DETBENCH_FILENAME = "detbench-corpus.json"
 

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { RULE_BY_ID } from "./rules.mjs"
+import { RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 
 export const CONFIG_KEYS = [

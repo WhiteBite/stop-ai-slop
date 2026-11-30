@@ -1,11 +1,11 @@
-import { toRel } from "../paths.mjs"
+import { toRel } from "../runtime/paths.mjs"
 import { PROFILES, inlineMarkerAt, isCommentLine, profileFor, stripCommentMarker } from "../profiles.mjs"
-import { makeLineClassifier } from "../classify.mjs"
+import { makeLineClassifier } from "../runtime/classify.mjs"
 import { directiveHead, rulesOfTail } from "../markers.mjs"
 import { detectCommentSlop } from "../detect.mjs"
-import { readScannable } from "../diskio.mjs"
+import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { collectFiles } from "../git.mjs"
+import { collectFiles } from "../runtime/git.mjs"
 import { checkIntegrityFile } from "./checks.mjs"
 
 function extractDirectives(lines, profile) {

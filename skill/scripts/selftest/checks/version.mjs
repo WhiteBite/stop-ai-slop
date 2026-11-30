@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { packageVersion, versionSurfaces } from "../../src/version.mjs"
+import { packageVersion, versionSurfaces } from "../../src/runtime/version.mjs"
 
 export default async function ({ check, selfRoot, dir }) {
   let surfaces = null

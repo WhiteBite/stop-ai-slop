@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto"
-import { isExcludedPath, toRel } from "../paths.mjs"
+import { isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { PROFILES, PROSE_PROFILES, profileFor } from "../profiles.mjs"
-import { makeLineClassifier } from "../classify.mjs"
-import { readScannable } from "../diskio.mjs"
+import { makeLineClassifier } from "../runtime/classify.mjs"
+import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { collectFiles } from "../git.mjs"
+import { collectFiles } from "../runtime/git.mjs"
 import { isTestFile } from "../integrity/checks.mjs"
 
 export const DEFAULT_CLONE_MIN_LINES = 10
