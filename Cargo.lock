@@ -25,6 +25,7 @@ dependencies = [
  "slop-core",
  "slop-format",
  "slop-integrity",
+ "slop-prose",
 ]
 
 [[package]]
@@ -43,6 +44,22 @@ dependencies = [
 
 [[package]]
 name = "slop-integrity"
+version = "2.1.2"
+dependencies = [
+ "regress",
+ "slop-core",
+]
+
+[[package]]
+name = "slop-prose"
+version = "2.1.2"
+dependencies = [
+ "regress",
+ "slop-core",
+]
+
+[[package]]
+name = "slop-ui"
 version = "2.1.2"
 dependencies = [
  "regress",

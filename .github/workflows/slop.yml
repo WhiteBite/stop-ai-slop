@@ -19,6 +19,9 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: node skill/scripts/scan.mjs --self-test
       - run: node skill/scripts/gen-oracle.mjs --check
+      - run: node skill/scripts/rust/gen-skill-version.mjs --check
+      - run: node tests/skill-install/test.mjs
+      - run: node tests/pr-triage/test.mjs
 
   rust-core:
     runs-on: ubuntu-latest
@@ -32,10 +35,15 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
-      - run: node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity target/release/stop-ai-slop
+      - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity-prose target/release/stop-ai-slop
       - run: node skill/scripts/gen-rust-rules.mjs --check
       - run: node skill/scripts/gen-rust-fingerprints.mjs --check
       - run: node skill/scripts/rust/gen-profiles.mjs --check
+      - run: node skill/scripts/rust/gen-prose-patterns.mjs --check
+      - run: node skill/scripts/rust/gen-prose-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
+      - run: node skill/scripts/rust/gen-ui-color-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-io-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-unicode-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-format-rules.mjs --check
@@ -58,6 +66,26 @@ jobs:
       - run: node skill/scripts/rust/gen-type-discipline-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-cross-reference-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-why-fixtures.mjs --check
+
+  rust-platform-smoke:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: cargo test --workspace --locked
+      - run: cargo build -p slop-cli --release --locked
+      - name: Compare native scanner against Node
+        shell: bash
+        run: |
+          bin=target/release/stop-ai-slop
+          if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
+          node skill/scripts/rust/test-native-prose.mjs "$bin"
+          node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity-prose "$bin"
 
   typecheck:
     runs-on: ubuntu-latest

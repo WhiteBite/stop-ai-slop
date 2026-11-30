@@ -16,6 +16,7 @@ pub struct Config {
     pub exclude_paths: Vec<String>,
     pub generated_paths: Vec<String>,
     pub scan_generated: bool,
+    pub prose_protect_terms: Vec<String>,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
     harness_rules: HashMap<String, Option<Severity>>,
@@ -120,6 +121,13 @@ impl Config {
                 continue;
             }
             let err = |message: &str| format!("{}:{}: {message}", path.display(), index + 1);
+            if section == "proseProtectTerms" && line.starts_with('-') {
+                let value = unquote(line[1..].trim());
+                if !value.is_empty() {
+                    config.prose_protect_terms.push(value.to_owned());
+                }
+                continue;
+            }
             if (section == "excludePaths" || section == "generatedPaths") && line.starts_with('-') {
                 let value = normalized(unquote(line[1..].trim()));
                 if !value.is_empty() {
@@ -236,6 +244,19 @@ impl Config {
                         } else {
                             config.generated_paths.push(value);
                         }
+                    }
+                }
+                "proseProtectTerms" => {
+                    section = key;
+                    if !value.is_empty() {
+                        config.prose_protect_terms.push(value.to_owned());
+                    }
+                }
+                "proseRhythm" => {
+                    if value != "false" {
+                        return Err(err(
+                            "proseRhythm is unsupported by the native CLI; use the Node CLI",
+                        ));
                     }
                 }
                 "rules" | "harnessRules" => section = key,

@@ -8,7 +8,18 @@ let cachedVersion = null
 
 export function packageVersion(root = ROOT) {
   if (root === ROOT && cachedVersion !== null) return cachedVersion
-  const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version
+  let version
+  try {
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+    if (root === ROOT && pkg.name !== "stop-ai-slop") throw Object.assign(new Error("not the scanner package"), { code: "ENOENT" })
+    version = pkg.version
+  } catch (error) {
+    if (root !== ROOT || error?.code !== "ENOENT") throw error
+    const skillRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..")
+    const bundled = JSON.parse(readFileSync(join(skillRoot, "version.json"), "utf8"))
+    if (bundled.name !== "stop-ai-slop" || typeof bundled.version !== "string" || bundled.version === "") throw new Error("invalid bundled skill version")
+    version = bundled.version
+  }
   if (root === ROOT) cachedVersion = version
   return version
 }

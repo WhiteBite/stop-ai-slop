@@ -1,0 +1,322 @@
+//! Node-compatible prose checks, excluding the optional rhythm analysis.
+mod patterns;
+
+use regress::Regex;
+use slop_core::{
+    baseline::{js_trim, js_whitespace},
+    Finding, Severity,
+};
+use std::{collections::HashSet, sync::OnceLock};
+
+macro_rules! pattern {
+    ($name:ident, $data:ident) => {
+        fn $name() -> &'static Regex {
+            static RE: OnceLock<Regex> = OnceLock::new();
+            RE.get_or_init(|| {
+                Regex::with_flags(patterns::$data.0, patterns::$data.1)
+                    .expect("invalid generated regex")
+            })
+        }
+    };
+}
+macro_rules! local {
+    ($name:ident, $source:literal) => {
+        fn $name() -> &'static Regex {
+            static RE: OnceLock<Regex> = OnceLock::new();
+            RE.get_or_init(|| Regex::new($source).expect("invalid prose regex"))
+        }
+    };
+}
+pattern!(extension, PROSE_EXT_RE);
+pattern!(changelog, CHANGELOG_FILE_RE);
+pattern!(allow, ALLOW_PROSE_RE);
+pattern!(diff_anchored, DIFF_ANCHORED_RE);
+pattern!(hype, HYPE_WORDS_RE);
+pattern!(pr_template, PR_TEMPLATE_RE);
+pattern!(pr_filler, PR_FILLER_RE);
+pattern!(pr_unverified, PR_UNVERIFIED_PASS_RE);
+pattern!(pr_evidence, PR_CMD_EVIDENCE_RE);
+local!(inline_code, r"`[^`]*`");
+local!(inline_code_nonempty, r"`[^`]+`");
+local!(url, r"https?://\S+");
+local!(html_comment, r"<!--[\s\S]*?-->");
+local!(guillemet, r"«[^»]{1,120}»");
+local!(quotes, r#""[^"\n]{1,120}""#);
+local!(bold_bullet, r"^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]");
+
+fn rhetoric() -> &'static [(String, Regex)] {
+    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+    RES.get_or_init(|| {
+        patterns::EN_RHETORIC_PATTERNS
+            .iter()
+            .chain(patterns::RU_RHETORIC_PATTERNS.iter())
+            .map(|(tag, re, flags)| {
+                (
+                    (*tag).into(),
+                    Regex::with_flags(re, *flags).expect("invalid generated regex"),
+                )
+            })
+            .collect()
+    })
+}
+fn matches(re: &Regex, text: &str) -> bool {
+    re.find_from_ucs2(&text.encode_utf16().collect::<Vec<_>>(), 0)
+        .next()
+        .is_some()
+}
+fn matched(re: &Regex, text: &str) -> Option<String> {
+    let units: Vec<_> = text.encode_utf16().collect();
+    let m = re.find_from_ucs2(&units, 0).next()?;
+    Some(String::from_utf16_lossy(&units[m.range]))
+}
+fn replace_matches(re: &Regex, text: &str) -> String {
+    let units: Vec<_> = text.encode_utf16().collect();
+    let mut out = Vec::new();
+    let mut offset = 0;
+    for m in re.find_from_ucs2(&units, 0) {
+        out.extend_from_slice(&units[offset..m.range.start]);
+        out.push(b' ' as u16);
+        offset = m.range.end;
+    }
+    out.extend_from_slice(&units[offset..]);
+    String::from_utf16_lossy(&out)
+}
+fn mask(line: &str, protect_terms: &[String]) -> String {
+    let mut out = line.to_owned();
+    for re in [inline_code(), url(), html_comment(), guillemet(), quotes()] {
+        out = replace_matches(re, &out);
+    }
+    for term in protect_terms {
+        if !term.is_empty() {
+            out = out.replace(term, " ");
+        }
+    }
+    out
+}
+fn parse_allow(line: &str) -> Option<HashSet<String>> {
+    let units: Vec<_> = line.encode_utf16().collect();
+    let m = allow().find_from_ucs2(&units, 0).next()?;
+    let body = m
+        .captures
+        .into_iter()
+        .flatten()
+        .next()
+        .map(|r| String::from_utf16_lossy(&units[r]))
+        .unwrap_or_default();
+    let body = js_trim(&body);
+    if body.is_empty() {
+        return Some(HashSet::from(["*".to_owned()]));
+    }
+    Some(
+        body.split(|ch| js_whitespace(ch) || ch == ',')
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+fn allowed(lines: &[&str], i: usize, rule: &str, file: &HashSet<String>) -> bool {
+    let includes = |set: &HashSet<String>| set.contains("*") || set.contains(rule);
+    includes(file)
+        || parse_allow(lines[i]).is_some_and(|set| includes(&set))
+        || (i > 0 && parse_allow(lines[i - 1]).is_some_and(|set| includes(&set)))
+}
+fn push(
+    findings: &mut Vec<Finding>,
+    rel: &str,
+    lines: &[&str],
+    file: &HashSet<String>,
+    rule: &str,
+    idx: usize,
+    reason: String,
+) {
+    if !allowed(lines, idx, rule, file) {
+        findings.push(
+            Finding::new(
+                rel,
+                rule,
+                Severity::Warning,
+                idx + 1,
+                vec![lines[idx].to_owned()],
+            )
+            .with_reason(reason),
+        );
+    }
+}
+fn flush_bullets(
+    run: &mut Vec<(usize, String)>,
+    findings: &mut Vec<Finding>,
+    rel: &str,
+    lines: &[&str],
+    file: &HashSet<String>,
+) {
+    if run.len() >= 4 {
+        let inline = run
+            .iter()
+            .any(|(i, _)| matches(inline_code_nonempty(), lines[*i]));
+        let count: usize = run
+            .iter()
+            .map(|(_, masked)| {
+                hype()
+                    .find_from_ucs2(&masked.encode_utf16().collect::<Vec<_>>(), 0)
+                    .count()
+            })
+            .sum();
+        if !inline && count >= 2 {
+            push(
+                findings,
+                rel,
+                lines,
+                file,
+                "prose/ai-rhetoric",
+                run[0].0,
+                format!("{} consecutive AI hype bold-leadin bullets", run.len()),
+            );
+        }
+    }
+    run.clear();
+}
+
+#[derive(Default)]
+pub struct Options<'a> {
+    pub protect_terms: &'a [String],
+    pub pr_body: bool,
+    pub commit_message: bool,
+}
+
+pub fn is_prose_file(rel: &str) -> bool {
+    matches(extension(), &rel.replace('\\', "/"))
+}
+
+/// Scans text without rhythm heuristics; callers must reject rhythm rather than omit it silently.
+pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Finding> {
+    let rel = rel.replace('\\', "/");
+    let normalized = text.replace("\r\n", "\n");
+    let lines: Vec<_> = normalized.split('\n').collect();
+    let basename = rel.rsplit('/').next().unwrap_or(&rel);
+    let is_changelog = matches(changelog(), &rel)
+        || basename
+            .get(..9)
+            .is_some_and(|s| s.eq_ignore_ascii_case("changelog"));
+    let mut file = HashSet::new();
+    for line in lines.iter().take(10) {
+        if line
+            .to_ascii_lowercase()
+            .contains("stop-ai-slop-ignore-file")
+        {
+            if let Some(tokens) = parse_allow(line) {
+                file.extend(tokens);
+            }
+        }
+    }
+    let mut findings = Vec::new();
+    let mut fence = None;
+    let mut frontmatter = js_trim(lines[0]) == "---";
+    let mut bullets = Vec::new();
+    for (i, raw) in lines.iter().enumerate() {
+        let trimmed = js_trim(raw);
+        if frontmatter {
+            if i > 0 && trimmed == "---" {
+                frontmatter = false;
+            }
+            continue;
+        }
+        let fence_char = if trimmed.starts_with("```") {
+            Some('`')
+        } else if trimmed.starts_with("~~~") {
+            Some('~')
+        } else {
+            None
+        };
+        if let Some(ch) = fence_char {
+            flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
+            if fence.is_none() {
+                fence = Some(ch);
+            } else if fence == Some(ch) {
+                fence = None;
+            }
+            continue;
+        }
+        if fence.is_some() {
+            continue;
+        }
+        let masked = mask(raw, opts.protect_terms);
+        if matches(bold_bullet(), raw) {
+            bullets.push((i, masked.clone()));
+        } else {
+            flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
+        }
+        if !is_changelog {
+            if let Some(hit) = matched(diff_anchored(), &masked) {
+                push(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/diff-anchored-doc",
+                    i,
+                    hit,
+                );
+            }
+        }
+        for (tag, re) in rhetoric() {
+            if let Some(hit) = matched(re, &masked) {
+                let snippet = String::from_utf16_lossy(
+                    &js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>(),
+                );
+                push(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/ai-rhetoric",
+                    i,
+                    format!("{tag}: {snippet}"),
+                );
+                break;
+            }
+        }
+        if opts.pr_body || opts.commit_message {
+            if matches(pr_template(), raw) {
+                push(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/pr-slop",
+                    i,
+                    "unfilled PR template placeholder".into(),
+                );
+            } else if let Some(hit) = matched(pr_filler(), &masked) {
+                push(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/pr-slop",
+                    i,
+                    format!("generic PR filler: {hit}"),
+                );
+            }
+        }
+    }
+    flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
+    if (opts.pr_body || opts.commit_message)
+        && matches(pr_unverified(), text)
+        && !matches(pr_evidence(), text)
+    {
+        let idx = lines
+            .iter()
+            .position(|line| matches(pr_unverified(), line))
+            .unwrap_or(0);
+        push(
+            &mut findings,
+            &rel,
+            &lines,
+            &file,
+            "prose/pr-slop",
+            idx,
+            "unverified 'All tests pass' claim without test command or output".into(),
+        );
+    }
+    findings
+}

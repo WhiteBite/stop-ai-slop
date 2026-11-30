@@ -1,4 +1,4 @@
-const NAMED_COLORS = {
+export const NAMED_COLORS = {
   white: [255, 255, 255, 1],
   black: [0, 0, 0, 1],
   transparent: [0, 0, 0, 0],
@@ -33,6 +33,12 @@ const NAMED_COLORS = {
   ivory: [255, 255, 240, 1],
 }
 
+export const CSS_IMPORTANT_RE = /\s*!important\s*$/i
+export const CSS_VAR_RE = /^var\(\s*(--[A-Za-z0-9_-]+)(?:\s*,\s*([^)]+))?\s*\)$/
+export const CSS_HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
+export const CSS_RGB_RE = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i
+export const CSS_HSL_RE = /^hsla?\(\s*([\d.]+)(?:deg)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i
+
 function clamp255(n) {
   return Math.max(0, Math.min(255, n))
 }
@@ -58,8 +64,8 @@ function hslToRgb(h, s, l) {
 
 export function parseColor(raw, cssVars = null) {
   if (typeof raw !== "string") return null
-  let s = raw.trim().replace(/\s*!important\s*$/i, "").trim()
-  const varMatch = /^var\(\s*(--[A-Za-z0-9_-]+)(?:\s*,\s*([^)]+))?\s*\)$/.exec(s)
+  let s = raw.trim().replace(CSS_IMPORTANT_RE, "").trim()
+  const varMatch = CSS_VAR_RE.exec(s)
   if (varMatch !== null) {
     const resolved = cssVars?.get(varMatch[1])
     if (resolved) return parseColor(resolved, cssVars)
@@ -71,7 +77,7 @@ export function parseColor(raw, cssVars = null) {
     const [r, g, b, a] = NAMED_COLORS[lower]
     return { r, g, b, a }
   }
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(lower)
+  const hex = CSS_HEX_RE.exec(lower)
   if (hex !== null) {
     const h = hex[1]
     if (h.length === 3 || h.length === 4) {
@@ -87,14 +93,14 @@ export function parseColor(raw, cssVars = null) {
     const a = h.length === 8 ? Number.parseInt(h.slice(6, 8), 16) / 255 : 1
     return { r, g, b, a }
   }
-  const rgb = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(lower)
+  const rgb = CSS_RGB_RE.exec(lower)
   if (rgb !== null) {
     const aRaw = rgb[4]
     const a = aRaw === undefined ? 1 : aRaw.endsWith("%") ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw)
     if (Number.isNaN(a)) return null
     return { r: clamp255(Number(rgb[1])), g: clamp255(Number(rgb[2])), b: clamp255(Number(rgb[3])), a: Math.max(0, Math.min(1, a)) }
   }
-  const hsl = /^hsla?\(\s*([\d.]+)(?:deg)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(lower)
+  const hsl = CSS_HSL_RE.exec(lower)
   if (hsl !== null) {
     const [r, g, b] = hslToRgb(Number(hsl[1]), Number(hsl[2]), Number(hsl[3]))
     const aRaw = hsl[4]

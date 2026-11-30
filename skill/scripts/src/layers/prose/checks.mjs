@@ -6,13 +6,13 @@ import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
 
 export const PROSE_EXT_RE = /\.(?:md|mdx|txt|rst)$/i
-const CHANGELOG_FILE_RE = /(?:^|\/)(?:changelog|history|releases)(?:\.[a-z]+)?\.md$/i
+export const CHANGELOG_FILE_RE = /(?:^|\/)(?:changelog|history|releases)(?:\.[a-z]+)?\.md$/i
 
-const ALLOW_PROSE_RE = /(?:slop-allow\s*:\s*([^->*\n]+)|stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?)/i
+export const ALLOW_PROSE_RE = /(?:slop-allow\s*:\s*([^->*\n]+)|stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?)/i
 
-const DIFF_ANCHORED_RE = /\b(?:was\s+refactored\s+to\s+replace|has\s+been\s+refactored\s+to\s+replace|previously\s+used\s+instead\s+of|no\s+longer\s+relies\s+on\s+the\s+old|replaced\s+the\s+legacy\s+implementation\s+with)\b|(?:ранее\s+использовал(?:ось|ась|ся|ись)\s+вместо|было\s+переработано\s+вместо|вместо\s+старой\s+реализации)/i
+export const DIFF_ANCHORED_RE = /\b(?:was\s+refactored\s+to\s+replace|has\s+been\s+refactored\s+to\s+replace|previously\s+used\s+instead\s+of|no\s+longer\s+relies\s+on\s+the\s+old|replaced\s+the\s+legacy\s+implementation\s+with)\b|(?:ранее\s+использовал(?:ось|ась|ся|ись)\s+вместо|было\s+переработано\s+вместо|вместо\s+старой\s+реализации)/i
 
-const EN_RHETORIC_PATTERNS = [
+export const EN_RHETORIC_PATTERNS = [
   { tag: "binary-contrast", re: /\b(?:it'?s|this\s+is)\s+not\s+just\s+[^.!?\n]{3,60}\s*(?:—|--|–|,)\s*it'?s\s+/i },
   { tag: "not-only-but-also", re: /\bnot\s+only\s+does\s+it\s+[^.!?\n]{3,70},\s+(?:it\s+also|but\s+it\s+also)\b/i },
   { tag: "throat-clearing", re: /\b(?:it\s+is\s+worth\s+noting\s+that|in\s+today'?s\s+fast-paced\s+\w+|let'?s\s+(?:dive|delve)\s+into|let\s+us\s+(?:dive|delve)\s+into)\b/i },
@@ -20,17 +20,17 @@ const EN_RHETORIC_PATTERNS = [
   { tag: "unsourced-weasel", re: /\b(?:experts\s+agree\s+that|industry\s+leaders\s+(?:agree|note)\s+that|studies\s+have\s+shown\s+that)\b/i },
 ]
 
-const RU_RHETORIC_PATTERNS = [
+export const RU_RHETORIC_PATTERNS = [
   { tag: "ru-kancelyarit", re: /(?:стоит\s+отметить,\s+что\s+данн|в\s+рамках\s+реализации\s+данн|ключевым\s+аспектом\s+является|в\s+современном\s+мире\s+технологий|давайте\s+погрузимся\s+в|подводя\s+итоги,\s+можно\s+(?:отметить|сказать)|является\s+критически\s+важным\s+для)/i },
   { tag: "ru-triad-negation", re: /(?:это\s+не\s+просто\s+[^.!?\n]{3,60}\s*(?:—|--|–)\s*это\s+)/i },
 ]
 
-const HYPE_WORDS_RE = /\b(?:seamless|seamlessly|robust|comprehensive|streamlined|elevate|empower|leverage|effortless|cutting-edge|game-changer)\b|(?:обеспечивает\s+максимальную|позволяет\s+эффективно|комплексный\s+подход|повышает\s+эффективность)/gi
+export const HYPE_WORDS_RE = /\b(?:seamless|seamlessly|robust|comprehensive|streamlined|elevate|empower|leverage|effortless|cutting-edge|game-changer)\b|(?:обеспечивает\s+максимальную|позволяет\s+эффективно|комплексный\s+подход|повышает\s+эффективность)/gi
 
-const PR_TEMPLATE_RE = /\[(?:describe\s+changes|insert\s+summary|add\s+description)[^\]]*\]|^\s*(?:TBD|TODO:\s*fill\s+PR)\s*$/i
-const PR_FILLER_RE = /\b(?:this\s+pr\s+makes\s+various\s+improvements|updated\s+files\s+as\s+requested|various\s+bug\s+fixes\s+and\s+improvements|comprehensive\s+overhaul\s+of)\b/i
-const PR_UNVERIFIED_PASS_RE = /\ball\s+tests\s+pass(?:ed|ing)?\b/i
-const PR_CMD_EVIDENCE_RE = /```|`[^`]*(?:test|jest|vitest|pytest|cargo|npm|node|go\s+test|selftest)[^`]*`|\b(?:npm\s+test|pytest|cargo\s+test|go\s+test|vitest|jest|--self-test)\b/i
+export const PR_TEMPLATE_RE = /\[(?:describe\s+changes|insert\s+summary|add\s+description)[^\]]*\]|^\s*(?:TBD|TODO:\s*fill\s+PR)\s*$/i
+export const PR_FILLER_RE = /\b(?:this\s+pr\s+makes\s+various\s+improvements|updated\s+files\s+as\s+requested|various\s+bug\s+fixes\s+and\s+improvements|comprehensive\s+overhaul\s+of)\b/i
+export const PR_UNVERIFIED_PASS_RE = /\ball\s+tests\s+pass(?:ed|ing)?\b/i
+export const PR_CMD_EVIDENCE_RE = /```|`[^`]*(?:test|jest|vitest|pytest|cargo|npm|node|go\s+test|selftest)[^`]*`|\b(?:npm\s+test|pytest|cargo\s+test|go\s+test|vitest|jest|--self-test)\b/i
 
 export function isProseFile(rel) {
   return PROSE_EXT_RE.test(String(rel).replaceAll("\\", "/"))

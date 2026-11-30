@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/slop-core", "crates/slop-format", "crates/slop-cli", "crates/slop-integrity"]
+members = ["crates/slop-core", "crates/slop-format", "crates/slop-cli", "crates/slop-integrity", "crates/slop-prose", "crates/slop-ui"]
 
 [workspace.package]
 version = "2.1.2"

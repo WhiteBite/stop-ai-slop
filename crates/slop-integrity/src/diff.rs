@@ -320,3 +320,8 @@ pub fn check_integrity_diff(
     }
     findings
 }
+
+/// Paths with a new-side entry in a unified diff, including files without added lines.
+pub fn changed_paths(diff: &str) -> HashSet<String> {
+    parse(diff).into_iter().map(|entry| entry.rel).collect()
+}
