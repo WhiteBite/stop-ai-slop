@@ -14,15 +14,21 @@ The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-depende
 
 The workspace currently contains `slop-core`: baseline v2 fingerprinting and
 masking, SHA-256, Unicode marker/fix primitives, language profile tables and
-comment classification, scoped suppressions, generated-file handling, source decoding, multiset edit deltas, and the three L1 Unicode/security checks. Profile and
-rule metadata are generated from the Node source. Rust tests compare fingerprints,
-profile behavior, suppressions, generated exemptions, file decoding, edit deltas and Unicode/security findings against Node
-fixtures. `slop-format` implements text, RDJSON, SARIF and agent reports, with
-Node-derived differential fixtures for every rule. These components do **not**
-constitute a scanner or demonstrate CLI
-parity. The remaining crates, scanning rules, formats, hooks, deep graph,
-benchmarks, and packaging are still planned. The Node CLI remains the only
-supported runtime.
+comment classification, scoped suppressions, generated-file handling, source
+decoding, multiset edit deltas, L1 Unicode/security checks and a **partial**
+comment detector. The latter covers comment runs and summary headers, long
+comments, numbered steps, dividers, Markdown, opener and TODO markers, AI
+vocabulary density, and unsafe diff suppressions. `detect_selected` combines
+those checks with security findings in Node order; it does not implement all
+comment rules. Profile and rule metadata are generated from the Node source.
+Rust tests compare these components against Node-derived fixtures, including
+suppression, diff and report formatting. `slop-format` implements text, RDJSON,
+SARIF and agent reports.
+
+These components do **not** constitute a complete scanner or demonstrate CLI
+parity. The remaining detection rules, native executable and other planned
+crates, hooks, deep graph, benchmarks, and packaging are still unfinished. The
+Node CLI remains the only supported runtime.
 
 Run `cargo test --workspace --locked` and
 `cargo clippy --workspace --all-targets --locked -- -D warnings`. The generators
