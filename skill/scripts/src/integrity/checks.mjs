@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import { isExcludedPath, toRel } from "../paths.mjs"
-import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
+import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, profileFor } from "../profiles.mjs"
 import { makeLineClassifier } from "../classify.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable } from "../diskio.mjs"
@@ -54,6 +54,12 @@ const STUB_THROW_RES = [
 
 const ASSERT_RE =
   /\b(?:expect|assert|assertEqual|assertEquals|assertNotEqual|assertTrue|assertFalse|assertThrows|assertRejects|assertDeepStrictEqual|assertStrictEqual|assert_eq|assert_ne|debug_assert|check)\s*[!(]|\bassert\.[A-Za-z_]\w*\s*\(|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\bassert\s+\S/
+
+const VACUOUS_ASSERT_RE =
+  /\bexpect\s*\(\s*(?:true|1|"[^"]*"|'[^']*')\s*\)\s*\.\s*(?:toBe|toEqual|toStrictEqual|toBeTruthy)\s*\(\s*(?:true|1|"[^"]*"|'[^']*')\s*\)|\bassert\.(?:ok|equal|strictEqual)\s*\(\s*true\s*(?:,\s*true\s*)?\)|\bassert\s*\(\s*true\s*\)|\bassert\s+True\b|\bassert_eq!\s*\(\s*(?:true\s*,\s*true|1\s*,\s*1|0\s*,\s*0)\s*\)/
+
+const PROMISE_EMPTY_CATCH_RE =
+  /\.catch\s*\(\s*(?:\(\s*[^)]*\s*\)\s*=>\s*\{\s*\}|[A-Za-z_$][\w$]*\s*=>\s*\{\s*\}|function\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)\s*\{\s*\})\s*\)/
 
 const TS_EXT_RE = /\.(?:ts|tsx|mts|cts)$/i
 const PY_EXT_RE = /\.pyi?$/i
@@ -218,6 +224,8 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       } else {
         if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(codeNoStrings)) {
           emptyCatchReason = "catch {}"
+        } else if (PROMISE_EMPTY_CATCH_RE.test(codeNoStrings)) {
+          emptyCatchReason = ".catch(() => {})"
         } else if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/.test(codeNoStrings)) {
           let j = i + 1
           while (j < lines.length && lines[j].trim() === "") j++
@@ -337,12 +345,14 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
     if (isHarnessConfig(rel)) {
       touchedHarness.push(entry)
     } else if (isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) && !isTestFile(rel)) {
-      touchedProd.push(rel)
+      const p = profileFor(rel)
+      if (p !== null && !PROSE_PROFILES.has(p) && p !== PROFILES.yaml) touchedProd.push(rel)
     }
 
     if (isTestFile(rel) && !entry.isNew) {
       const removedAsserts = entry.removed.filter((r) => ASSERT_RE.test(r.text)).length
-      const addedAsserts = entry.added.filter((a) => ASSERT_RE.test(a.text)).length
+      const vacuousAdded = entry.added.filter((a) => VACUOUS_ASSERT_RE.test(a.text))
+      const addedAsserts = entry.added.filter((a) => ASSERT_RE.test(a.text) && !VACUOUS_ASSERT_RE.test(a.text)).length
       if (removedAsserts > 0 && removedAsserts > addedAsserts) {
         findings.push({
           rel,
@@ -350,8 +360,19 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
           severity: "error",
           lineNo: entry.added[0]?.lineNo ?? 1,
           lines: [entry.added[0]?.text ?? ""],
-          reason: `removed ${removedAsserts} assertion(s), added ${addedAsserts}`,
+          reason: `removed ${removedAsserts} assertion(s), added ${addedAsserts}${vacuousAdded.length > 0 ? ` (${vacuousAdded.length} vacuous ignored)` : ""}`,
         })
+      } else if (vacuousAdded.length > 0) {
+        for (const v of vacuousAdded) {
+          findings.push({
+            rel,
+            rule: "integrity/assert-drop",
+            severity: "error",
+            lineNo: v.lineNo,
+            lines: [v.text],
+            reason: `vacuous tautology assertion: ${v.text.trim().slice(0, 60)}`,
+          })
+        }
       }
     }
 

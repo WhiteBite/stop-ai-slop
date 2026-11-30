@@ -12,6 +12,7 @@ import { toAgentFormat, toSarif } from "./src/report.mjs"
 import { checkIntegrityDiff, checkIntegrityFile } from "./src/integrity/checks.mjs"
 import { checkArch } from "./src/arch/checks.mjs"
 import { checkDrift } from "./src/drift/checks.mjs"
+import { checkClones } from "./src/clone/checks.mjs"
 
 const ORACLE_PATH = fileURLToPath(new URL("../../tests/oracle/v2-oracle.json", import.meta.url))
 
@@ -36,6 +37,9 @@ export const COMMENT_CASES = [
   { name: "l1-suppress-next-line", file: "a.ts", lines: ["// stop-ai-slop-ignore-next-line vend/step-numbered", "// Step 1: intentional", "export const x = 1"] },
   { name: "l1-py-docstring-clean", file: "a.py", lines: ['"""Module contract.', "Line two.", '"""', "x = 1"] },
   { name: "l1-go-doc-clean", file: "a.go", lines: ["// Serve handles HTTP traffic.", "// It blocks until shutdown.", "func Serve() {}"] },
+  { name: "l1-go-triple-slash-caught", file: "a.go", lines: ["/// Step 1: parse input", "/// Step 2: send response", "func Serve() {}"] },
+  { name: "l1-ts-triple-slash-caught", file: "a.ts", lines: ["/// first hidden slop line", "/// second hidden slop line", "export const x = 1"] },
+  { name: "l1-ts-reference-directive-clean", file: "a.ts", lines: ['/// <reference types="node" />', "export const x = 1"] },
   { name: "l1-rust-doc-clean", file: "a.rs", lines: ["/// Parses input.", "/// Returns error on EOF.", "pub fn parse() {}"] },
 ]
 
@@ -44,6 +48,7 @@ export const INTEGRITY_FILE_CASES = [
   { name: "l2-test-skip-py", file: "tests/test_auth.py", lines: ["@pytest.mark.skip", "def test_login():", "    assert True"] },
   { name: "l2-test-skip-rs", file: "tests/auth_test.rs", lines: ["#[test]", "#[ignore]", "fn checks_sig() {}"] },
   { name: "l2-empty-catch-js", file: "src/api.ts", lines: ["try { fetchData() } catch (e) {}"] },
+  { name: "l2-empty-catch-promise", file: "src/api.ts", lines: ["fetchData().catch(() => {})"] },
   { name: "l2-empty-catch-py", file: "src/api.py", lines: ["try:", "    load()", "except Exception:", "    pass"] },
   { name: "l2-empty-catch-handled-clean", file: "src/api.ts", lines: ["try { fetchData() } catch (e) { throw e }"] },
   { name: "l2-lint-suppress-ts", file: "src/api.ts", lines: ["// @ts-ignore", "const x = foo as any"] },
@@ -61,6 +66,17 @@ export const INTEGRITY_DIFF_CASES = [
       "@@ -1,4 +1,2 @@",
       "-expect(login(user)).toBe(true)",
       "-expect(token.valid).toBe(true)",
+      "+expect(true).toBe(true)",
+    ].join("\n"),
+  },
+  {
+    name: "l2-vacuous-assert-swap",
+    diff: [
+      "diff --git a/src/auth.test.ts b/src/auth.test.ts",
+      "--- a/src/auth.test.ts",
+      "+++ b/src/auth.test.ts",
+      "@@ -1,2 +1,2 @@",
+      "-expect(login(user)).toBe(true)",
       "+expect(true).toBe(true)",
     ].join("\n"),
   },
@@ -129,6 +145,46 @@ export const WORKSPACE_CASES = [
       "AGENTS.md": "Read `src/ghost.mjs` and run `npm run nonexistent-cmd`.\n",
     },
   },
+  {
+    name: "l4-drift-cargo-crate",
+    mode: "drift",
+    files: {
+      "Cargo.toml": '[package]\nname = "demo"\n[dependencies]\nserde = "1.0"\n',
+      "src/lib.rs": "use serde::Serialize;\nuse fake_ai_crate::Magic;\npub fn run() {}\n",
+    },
+  },
+  {
+    name: "l5-clone-block-dup",
+    mode: "clones",
+    files: {
+      "src/a.ts": [
+        "export function computeRetryBudget(attempts: number, baseMs: number): number {",
+        "  const clamped = Math.max(1, Math.min(attempts, 10))",
+        "  let total = 0",
+        "  for (let i = 0; i < clamped; i++) {",
+        "    const backoff = baseMs * Math.pow(2, i)",
+        "    const jitter = (backoff * ((i * 37) % 100)) / 1000",
+        "    total += Math.round(backoff + jitter)",
+        "  }",
+        "  if (total > 60000) return 60000",
+        "  return total",
+        "}",
+      ].join("\n") + "\n",
+      "src/b.ts": [
+        "export function computeRetryBudget(attempts: number, baseMs: number): number {",
+        "  const clamped = Math.max(1, Math.min(attempts, 10))",
+        "  let total = 0",
+        "  for (let i = 0; i < clamped; i++) {",
+        "    const backoff = baseMs * Math.pow(2, i)",
+        "    const jitter = (backoff * ((i * 37) % 100)) / 1000",
+        "    total += Math.round(backoff + jitter)",
+        "  }",
+        "  if (total > 60000) return 60000",
+        "  return total",
+        "}",
+      ].join("\n") + "\n",
+    },
+  },
 ]
 
 function materialize(files) {
@@ -182,7 +238,9 @@ export function buildOracle() {
       const raw =
         c.mode === "arch"
           ? checkArch(["."], dir, { layers: c.layers ?? [] })
-          : checkDrift(["."], dir, {})
+          : c.mode === "clones"
+            ? checkClones(["."], dir, {})
+            : checkDrift(["."], dir, {})
       const expected = raw
         .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
         .sort(cmpFinding)
@@ -265,7 +323,7 @@ function diffAgainstBinary(binPath, oracle) {
   for (const c of oracle.workspaces) {
     const dir = materialize(c.files)
     try {
-      const args = [c.mode === "arch" ? "--arch" : "--drift", "--format", "json"]
+      const args = [c.mode === "arch" ? "--arch" : c.mode === "clones" ? "--clones" : "--drift", "--format", "json"]
       if (c.layers && c.layers.length > 0) args.push("--layers", JSON.stringify(c.layers))
       const actual = toTuples(runBin(args, dir))
       if (JSON.stringify(actual) !== JSON.stringify(c.expected)) {

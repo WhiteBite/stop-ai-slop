@@ -97,7 +97,7 @@ export default async function ({ check, runCli, dir }) {
     const fields = ["message", "why", "instead", "write", "ignoreWhen", "doNot", "ifBlocked"]
     return fields.every((k) => typeof r[k] === "string" && r[k].length > 0 && typeof en[k] === "string" && en[k].length > 0) && explainText(r.id) !== null
   })
-  check("harness-rules-i18n: все 12 HARNESS_RULES имеют полные RU+EN поля и --explain", allHarnessI18n, `${HARNESS_RULES.length} rules`)
+  check("harness-rules-i18n: все HARNESS_RULES имеют полные RU+EN поля и --explain", allHarnessI18n, `${HARNESS_RULES.length} rules`)
 
   const staleDir = join(dir, "stale-baseline-case")
   mkdirSync(staleDir, { recursive: true })

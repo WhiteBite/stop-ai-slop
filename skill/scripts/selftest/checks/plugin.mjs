@@ -254,7 +254,9 @@ try {
   } finally {
     try {
       process.chdir(startCwd)
-    } catch {}
+    } catch {
+      process.chdir(dir)
+    }
     for (const d of dirs) rmSync(d, { recursive: true, force: true })
   }
 }

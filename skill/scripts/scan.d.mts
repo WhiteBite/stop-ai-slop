@@ -95,6 +95,11 @@ export interface OverrideEntry {
   paths: string[]
   rules: Map<string, string>
 }
+export interface ArchLayerConfig {
+  name: string
+  match: string[]
+  allow: string[]
+}
 export interface SlopConfig {
   maxCommentLength: number | null
   excludePaths: string[]
@@ -103,6 +108,11 @@ export interface SlopConfig {
   rules: Map<string, string>
   overrides: OverrideEntry[]
   ticketPattern: string | null
+  archMaxFileLines: number | null
+  archMaxDirEntries: number | null
+  archAllowCycles: string[]
+  archLayers: ArchLayerConfig[]
+  cloneMinLines: number | null
 }
 export declare const CONFIG_KEYS: string[]
 export declare function loadConfig(root: string): SlopConfig | null

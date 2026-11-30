@@ -10,8 +10,9 @@ import { loadBaseline, maskBaselined } from "./baseline.mjs"
 import { explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "./report.mjs"
 import { genContext } from "./generated.mjs"
 import { checkIntegrityFiles } from "./integrity/checks.mjs"
-import { checkArch } from "./arch/checks.mjs"
+import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC } from "./arch/checks.mjs"
 import { checkDrift } from "./drift/checks.mjs"
+import { checkClones, DEFAULT_CLONE_MIN_LINES } from "./clone/checks.mjs"
 import { T } from "./i18n.mjs"
 
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
@@ -37,12 +38,12 @@ export const MCP_TOOLS = [
   },
   {
     name: "slop_harness",
-    description: "Запуск v3-слоёв верификации (integrity / arch / drift / all) в компактном формате для агента",
+    description: "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all) в компактном формате для агента",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" },
-        layer: { type: "string", enum: ["all", "integrity", "arch", "drift"], description: "Слой проверки (по умолчанию all)" },
+        layer: { type: "string", enum: ["all", "integrity", "arch", "drift", "clones"], description: "Слой проверки (по умолчанию all)" },
         format: { type: "string", enum: ["agent", "text", "json"], description: "Формат вывода (по умолчанию agent)" },
       },
       required: [],
@@ -102,11 +103,20 @@ export function mcpCallTool(name, args, protocolVersion) {
     } catch (error) {
       return mcpToolResult(`ошибка конфига: ${error.message}`, true, protocolVersion)
     }
-    const opts = { excludePaths: config?.excludePaths ?? [], genCtx: genContext(root, config) }
+    const opts = {
+      excludePaths: config?.excludePaths ?? [],
+      genCtx: genContext(root, config),
+      maxFileLines: config?.archMaxFileLines ?? DEFAULT_MAX_FILE_SLOC,
+      maxDirEntries: config?.archMaxDirEntries ?? DEFAULT_MAX_DIR_ENTRIES,
+      allowCycles: config?.archAllowCycles ?? [],
+      layers: config?.archLayers ?? [],
+      minLines: config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
+    }
     const findings = []
     if (layer === "all" || layer === "integrity") findings.push(...checkIntegrityFiles([abs], root, opts))
     if (layer === "all" || layer === "arch") findings.push(...checkArch([abs], root, opts))
     if (layer === "all" || layer === "drift") findings.push(...checkDrift([abs], root, opts))
+    if (layer === "all" || layer === "clones") findings.push(...checkClones([abs], root, opts))
     const text = format === "json" ? toRdjson(findings) : format === "text" ? findingsToText(findings, false, false) : toAgentFormat(findings)
     return mcpToolResult(text, false, protocolVersion)
   }

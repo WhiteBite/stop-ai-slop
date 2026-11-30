@@ -145,6 +145,18 @@ export const HARNESS_RULES = [
     doNot: "Не создавайте фиктивные пустые файлы ради того, чтобы старая ссылка в документации сошлась.",
     ifBlocked: "Если неясно, был ли файл переименован или удалён, проверьте `git log` и уточните у пользователя.",
   },
+  {
+    id: "clone/block-dup",
+    layer: "clone",
+    severity: "warning",
+    message: "дубликат блока кода (копипаста вместо переиспользования существующей функции)",
+    why: "Агенты часто копируют существующий блок вместо переиспользования — баги затем чинятся только в одной копии.",
+    instead: "переиспользовать существующую реализацию или вынести общий блок в один хелпер",
+    write: "вызов общего хелпера вместо дублирования логики",
+    ignoreWhen: "независимые доменные правила, чьё совпадение случайно и которые будут расходиться",
+    doNot: "Не переименовывайте локальные переменные или пробелы ради обхода детектора клонов — вынесите общую логику.",
+    ifBlocked: "Если дублирование нужно ради развязки модулей, сообщите пользователю и обоснуйте границу.",
+  },
 ]
 
 export const HARNESS_RULE_EN = {
@@ -255,6 +267,15 @@ export const HARNESS_RULE_EN = {
     ignoreWhen: "illustrative hypothetical paths inside configuration examples",
     doNot: "Do not create dummy files just to make an outdated documentation link resolve.",
     ifBlocked: "If it is unclear whether the referenced file was renamed or deleted, check `git log` and ask the user.",
+  },
+  "clone/block-dup": {
+    message: "duplicated code block detected (copy-paste instead of reusing an existing helper)",
+    why: "Agents routinely duplicate existing logic instead of reusing it, causing future bug fixes to miss cloned copies.",
+    instead: "reuse the existing implementation or extract the shared block into a single helper",
+    write: "a call to a shared helper instead of duplicated logic",
+    ignoreWhen: "independent domain rules whose similarity is coincidental and expected to diverge",
+    doNot: "Do not rename whitespace or rearrange formatting to hide the duplicate — reuse or extract the shared logic.",
+    ifBlocked: "If duplication is intentionally kept to decouple modules, explain the boundary to the user.",
   },
 }
 

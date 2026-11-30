@@ -128,6 +128,69 @@ function loadPythonDeps(root) {
   return { hasManifest, deps }
 }
 
+const RUST_STD_CRATES = new Set(["std", "core", "alloc", "proc_macro", "test"])
+
+function loadCargoDeps(root) {
+  const p = join(root, "Cargo.toml")
+  if (!existsSync(p)) return { hasManifest: false, crates: new Set() }
+  const crates = new Set()
+  try {
+    const lines = readFileSync(p, "utf8").split(/\r?\n/)
+    let section = ""
+    for (const raw of lines) {
+      const line = raw.split("#")[0].trim()
+      if (line === "") continue
+      const secM = /^\[([^\]]+)\]$/.exec(line)
+      if (secM) {
+        section = secM[1].trim()
+        continue
+      }
+      if (section === "package") {
+        const nameM = /^name\s*=\s*"([^"]+)"/.exec(line)
+        if (nameM) crates.add(nameM[1].replaceAll("-", "_"))
+      } else if (/(?:^|\.)(?:dependencies|dev-dependencies|build-dependencies)$/.test(section)) {
+        const depM = /^([A-Za-z0-9_-]+)\s*=/.exec(line)
+        if (depM) crates.add(depM[1].replaceAll("-", "_"))
+      }
+    }
+  } catch {
+    return { hasManifest: true, crates }
+  }
+  return { hasManifest: true, crates }
+}
+
+function loadGoRequires(root) {
+  const p = join(root, "go.mod")
+  if (!existsSync(p)) return { hasManifest: false, requires: [] }
+  const requires = []
+  try {
+    const lines = readFileSync(p, "utf8").split(/\r?\n/)
+    let inBlock = false
+    for (const raw of lines) {
+      const line = raw.split("//")[0].trim()
+      if (line === "") continue
+      if (!inBlock) {
+        if (/^require\s*\($/.test(line)) {
+          inBlock = true
+          continue
+        }
+        const single = /^require\s+(\S+)\s+\S+/.exec(line)
+        if (single) requires.push(single[1])
+      } else {
+        if (line.startsWith(")")) {
+          inBlock = false
+          continue
+        }
+        const entry = /^(\S+)\s+\S+/.exec(line)
+        if (entry) requires.push(entry[1])
+      }
+    }
+  } catch {
+    return { hasManifest: true, requires }
+  }
+  return { hasManifest: true, requires }
+}
+
 function checkUnresolvedImports(paths, root, opts) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
@@ -146,6 +209,8 @@ function checkUnresolvedImports(paths, root, opts) {
   const relFiles = records.map((r) => r.rel)
   const ctx = buildImportContext(root, relFiles)
   const pyManifest = loadPythonDeps(root)
+  const cargoManifest = loadCargoDeps(root)
+  const goManifest = loadGoRequires(root)
   const pkgCache = new Map()
   const findings = []
 
@@ -267,11 +332,24 @@ function checkUnresolvedImports(paths, root, opts) {
             reason: `Rust module "${spec.slice(5)}" has no matching .rs or mod.rs file`,
             fixHint: `create or fix the module path for \`mod ${spec.slice(5)};\``,
           })
+        } else if (spec.startsWith("ext::") && cargoManifest.hasManifest) {
+          const crateName = spec.slice(5)
+          if (!RUST_STD_CRATES.has(crateName) && !cargoManifest.crates.has(crateName)) {
+            findings.push({
+              rel: r.rel,
+              rule: "drift/unresolved-import",
+              severity: "error",
+              lineNo: imp.lineNo,
+              lines: [crateName],
+              reason: `Rust crate "${crateName}" is not declared in Cargo.toml`,
+              fixHint: `replace "${crateName}" with a declared crate or ask the user before adding it to Cargo.toml`,
+            })
+          }
         }
       } else if (lang === "go") {
-        if (ctx.goModule && spec.startsWith(ctx.goModule + "/")) {
-          const sub = spec.slice(ctx.goModule.length + 1)
-          if (!existsSync(join(root, sub))) {
+        if (ctx.goModule && (spec === ctx.goModule || spec.startsWith(ctx.goModule + "/"))) {
+          const sub = spec === ctx.goModule ? "." : spec.slice(ctx.goModule.length + 1)
+          if (sub !== "." && !existsSync(join(root, sub))) {
             findings.push({
               rel: r.rel,
               rule: "drift/unresolved-import",
@@ -280,6 +358,19 @@ function checkUnresolvedImports(paths, root, opts) {
               lines: [spec],
               reason: `Go intra-module package "${spec}" directory does not exist`,
               fixHint: `fix the Go import path "${spec}"`,
+            })
+          }
+        } else if (goManifest.hasManifest && spec.split("/")[0].includes(".")) {
+          const declared = goManifest.requires.some((req) => spec === req || spec.startsWith(req + "/"))
+          if (!declared) {
+            findings.push({
+              rel: r.rel,
+              rule: "drift/unresolved-import",
+              severity: "error",
+              lineNo: imp.lineNo,
+              lines: [spec],
+              reason: `Go module "${spec}" is not listed in go.mod require`,
+              fixHint: `use a module from go.mod or ask the user before adding "${spec}"`,
             })
           }
         }

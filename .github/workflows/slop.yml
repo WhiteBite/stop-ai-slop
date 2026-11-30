@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - run: node skill/scripts/scan.mjs --self-test
+      - run: node skill/scripts/gen-oracle.mjs --check
 
   typecheck:
     runs-on: ubuntu-latest

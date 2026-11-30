@@ -4,12 +4,15 @@ export const P = (prefixes, blocks = [], doc = [], suffixes = [], regexPrefixes 
 export const JSDOC = { openRe: /^\/\*\*/, close: "*/" }
 // close "" always matches the rest of the line, so each /// line is a self-contained doc line (dartdoc/rustdoc/XML doc)
 export const TRIPLE_SLASH_DOC = { openRe: /^\/\/\//, close: "" }
+// TS compiler directives (/// <reference .../>) stay exempt without letting arbitrary /// slop bypass js/ts checks
+export const TS_REFERENCE_DOC = { openRe: /^\/\/\/\s*<reference\b/i, close: "" }
 export const PYDOC_DQ = { openRe: /^[rbf]?"""/, close: '"""' }
 export const PYDOC_SQ = { openRe: /^[rbf]?'''/, close: "'''" }
 export const PROFILES = {
   legacy: P(["//", "#", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TRIPLE_SLASH_DOC, PYDOC_DQ], ["*/"]),
   cfamily: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TRIPLE_SLASH_DOC], ["*/"], [], { templates: true }),
-  golang: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TRIPLE_SLASH_DOC], ["*/"], [], { goDoc: true, templates: true }),
+  jsfamily: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TS_REFERENCE_DOC], ["*/"], [], { templates: true }),
+  golang: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC], ["*/"], [], { goDoc: true, templates: true }),
   css: P(["//", "/*", "*"], [["/*", "*/"]], [], ["*/"]),
   py: P(["#"], [], [PYDOC_DQ, PYDOC_SQ]),
   php: P(["//", "#", "/*", "*"], [["/*", "*/"]], [JSDOC], ["*/"]),
@@ -46,13 +49,13 @@ export const PROFILES = {
 }
 export const PROSE_PROFILES = new Set([PROFILES.markup, PROFILES.mdxblock, PROFILES.rst, PROFILES.adoc])
 export const EXT_PROFILE = {
-  ".ts": "cfamily", ".tsx": "cfamily", ".js": "cfamily", ".jsx": "cfamily", ".mjs": "cfamily", ".cjs": "cfamily",
+  ".ts": "jsfamily", ".tsx": "jsfamily", ".js": "jsfamily", ".jsx": "jsfamily", ".mjs": "jsfamily", ".cjs": "jsfamily",
   ".kt": "cfamily", ".kts": "cfamily", ".java": "cfamily", ".rs": "cfamily", ".cs": "cfamily",
   ".c": "cfamily", ".h": "cfamily", ".cc": "cfamily", ".cpp": "cfamily", ".hh": "cfamily", ".hpp": "cfamily",
   ".go": "golang",
   ".swift": "cfamily", ".dart": "cfamily", ".zig": "cfamily", ".scala": "cfamily", ".sc": "cfamily",
   ".groovy": "cfamily", ".gradle": "cfamily", ".proto": "cfamily", ".jsonc": "cfamily",
-  ".mts": "cfamily", ".cts": "cfamily", ".sol": "cfamily", ".d": "cfamily", ".v": "cfamily", ".sv": "cfamily",
+  ".mts": "jsfamily", ".cts": "jsfamily", ".sol": "cfamily", ".d": "cfamily", ".v": "cfamily", ".sv": "cfamily",
   ".svh": "cfamily", ".qml": "cfamily", ".res": "cfamily", ".resi": "cfamily", ".styl": "cfamily",
   ".css": "css", ".scss": "css", ".less": "css", ".sass": "css",
   ".py": "py", ".vy": "py",

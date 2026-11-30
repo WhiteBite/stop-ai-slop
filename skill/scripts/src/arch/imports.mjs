@@ -279,7 +279,7 @@ function extractJsImports(text) {
       }
       const clauseParts = []
       let foundFrom = -1
-      for (let k = cursor; k < Math.min(tokens.length, cursor + 80); k++) {
+      for (let k = cursor; k < Math.min(tokens.length, cursor + 500); k++) {
         const cur = tokens[k]
         if (cur.value === ";") break
         if (cur.type === "id" && cur.value === "from" && tokens[k + 1]?.type === "str") {
@@ -399,6 +399,16 @@ function extractRustImports(text) {
     const useM = /^(?:pub(?:\([^)]*\))?\s+)?use\s+((?:crate|super|self)(?:::[A-Za-z_]\w*)+)/.exec(trimmed)
     if (useM) {
       out.push({ spec: useM[1], lineNo: i + 1, kind: "use", weight: 1, symbols: [useM[1].split("::").pop()] })
+      continue
+    }
+    const extUseM = /^(?:pub(?:\([^)]*\))?\s+)?use\s+(?:::)?([A-Za-z_]\w*)::/.exec(trimmed)
+    if (extUseM && !["crate", "super", "self"].includes(extUseM[1])) {
+      out.push({ spec: `ext::${extUseM[1]}`, lineNo: i + 1, kind: "ext-use", weight: 1, symbols: [extUseM[1]] })
+      continue
+    }
+    const extCrateM = /^extern\s+crate\s+([A-Za-z_]\w*)\s*;/.exec(trimmed)
+    if (extCrateM) {
+      out.push({ spec: `ext::${extCrateM[1]}`, lineNo: i + 1, kind: "ext-use", weight: 1, symbols: [extCrateM[1]] })
     }
   }
   return out
