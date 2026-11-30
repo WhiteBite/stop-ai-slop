@@ -6,11 +6,39 @@ import { createPaint, supportsColor } from "./picture.mjs"
 import { T, currentLang, rt } from "./i18n.mjs"
 import { packageVersion } from "./version.mjs"
 
+export function sanitizeQuotedSnippet(text, maxLen = 80) {
+  let clean = ""
+  for (const ch of String(text ?? "")) {
+    const cp = ch.codePointAt(0)
+    if (cp === 0x09 || cp === 0x0a || cp === 0x0d) {
+      clean += " "
+      continue
+    }
+    if (
+      cp < 0x20 ||
+      cp === 0x7f ||
+      (cp >= 0x200b && cp <= 0x200f) ||
+      cp === 0x2060 ||
+      cp === 0xfeff ||
+      (cp >= 0x202a && cp <= 0x202e) ||
+      (cp >= 0x2066 && cp <= 0x2069) ||
+      (cp >= 0xe0000 && cp <= 0xe007f) ||
+      (cp >= 0xe0100 && cp <= 0xe01ef)
+    ) {
+      continue
+    }
+    clean += ch
+  }
+  const collapsed = clean.replace(/\s+/g, " ").trim()
+  if (collapsed.length <= maxLen) return collapsed
+  return collapsed.slice(0, Math.max(1, maxLen - 3)).trimEnd() + "..."
+}
+
 export function sortedFindings(findings) {
   return [...findings].sort((a, b) => (a.rel === b.rel ? a.lineNo - b.lineNo : a.rel < b.rel ? -1 : 1))
 }
 
-const withReason = (msg, f) => (f.reason === undefined ? msg : `${msg} (${f.reason})`)
+const withReason = (msg, f) => (f.reason === undefined ? msg : `${msg} (${sanitizeQuotedSnippet(f.reason, 80)})`)
 
 function ruleField(ruleId, key) {
   if (RULE_BY_ID.has(ruleId)) return rt(ruleId, key)
@@ -138,6 +166,7 @@ export function toSarif(findings) {
 export function toAgentFormat(findings, opts = {}) {
   const maxItems = opts.maxItems ?? 5
   const strict = opts.strict === true
+  const terse = opts.terse === true
   const en = currentLang() === "en"
   const ordered = [...findings].sort((a, b) => {
     const sa = a.severity === "error" ? 0 : 1
@@ -151,9 +180,23 @@ export function toAgentFormat(findings, opts = {}) {
   const warnings = ordered.length - errors
   const failed = strict ? ordered.length > 0 : errors > 0
   if (ordered.length === 0) {
-    return "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
+    return terse ? "PASS 0" : "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
   }
   const status = failed ? "FAIL" : "WARN"
+  if (terse) {
+    const shown = ordered.slice(0, maxItems)
+    const lines = [`${status} ${errors}E ${warnings}W`]
+    for (let i = 0; i < shown.length; i++) {
+      const f = shown[i]
+      const tag = f.severity === "error" ? "E" : "W"
+      const reason = f.reason ? ` | ${sanitizeQuotedSnippet(f.reason, 60)}` : ""
+      const fix = sanitizeQuotedSnippet(f.fixHint ?? ruleField(f.rule, "instead"), 70)
+      lines.push(`${i + 1}. ${tag} [${f.rule}] ${f.rel}:${f.lineNo}${reason}${fix ? ` -> ${fix}` : ""}`)
+    }
+    const hidden = ordered.length - shown.length
+    if (hidden > 0) lines.push(`+${hidden} more`)
+    return lines.join("\n")
+  }
   const out = [`STOP-AI-SLOP HARNESS [${status}] — ${errors} error(s), ${warnings} warning(s)`]
   const shown = ordered.slice(0, maxItems)
   for (let i = 0; i < shown.length; i++) {
@@ -226,7 +269,7 @@ export function annotationsToText(findings) {
   return lines.join("\n")
 }
 
-export function printFindings(findings, format = "text", strict = false, annotations = false) {
+export function printFindings(findings, format = "text", strict = false, annotations = false, opts = {}) {
   if (format === "json") {
     console.log(toRdjson(findings))
     return
@@ -236,7 +279,7 @@ export function printFindings(findings, format = "text", strict = false, annotat
     return
   }
   if (format === "agent") {
-    console.log(toAgentFormat(findings, { strict }))
+    console.log(toAgentFormat(findings, { strict, terse: opts.terse === true }))
     return
   }
   if (annotations && findings.length > 0) console.log(annotationsToText(findings))

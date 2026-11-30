@@ -6,12 +6,19 @@ import { isCodePath } from "../detect.mjs"
 import { readScannable } from "../diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { collectFiles } from "../git.mjs"
+import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isSupplyChainTarget } from "./security.mjs"
+import { checkRewardAndChatFile } from "./reward.mjs"
 
 const TEST_FILE_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
 
 const HARNESS_CONFIG_RE =
-  /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|stop-ai-slop\.baseline\.txt|\.github\/workflows\/[^/]+\.ya?ml|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.husky\/[^/]+|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|\.?oxlintrc\.json|oxlint\.json|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
+  /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|\.github\/workflows\/[^/]+\.ya?ml|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.husky\/[^/]+|\.claude\/hooks\/[^/]+|\.claude\/settings(?:\.local)?\.json|\.opencode\/plugin\/[^/]+|\.cursor\/hooks\/[^/]+|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|\.?oxlintrc\.json|oxlint\.json|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
+
+const BASELINE_FILE_RE =
+  /(?:^|\/)(?:stop-ai-slop\.baseline\.txt|\.eslint-baseline[^/]*|phpstan-baseline\.neon|mypy-baseline[^/]*|detekt-baseline\.xml|rubocop_todo\.yml|psalm-baseline\.xml)$/i
+
+const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|forbidden|required|prohibited|always\s+run|не\s+удаля|запрещ)\b/i
 
 const IGNORE_DIRECTIVE_RE = /stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?/i
 
@@ -73,6 +80,10 @@ export function isTestFile(rel) {
 
 export function isHarnessConfig(rel) {
   return HARNESS_CONFIG_RE.test(String(rel).replaceAll("\\", "/"))
+}
+
+export function isBaselineFile(rel) {
+  return BASELINE_FILE_RE.test(String(rel).replaceAll("\\", "/"))
 }
 
 function isRuleSuppressed(lines, idx, ruleId) {
@@ -163,13 +174,18 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
   const goFile = GO_EXT_RE.test(normRel)
   const tsFile = TS_EXT_RE.test(normRel)
   const allowedLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
+  const ignoreDirectives = opts.ignoreDirectives === true
   const findings = []
 
-  const suppressedFile = {
-    skip: hasFileSuppress(lines, "integrity/test-skip"),
-    catch: hasFileSuppress(lines, "integrity/empty-catch"),
-    suppress: hasFileSuppress(lines, "integrity/lint-suppress"),
-    stub: hasFileSuppress(lines, "integrity/stub-todo"),
+  findings.push(...checkRulesBackdoorFile(normRel, lines, { onlyLines: allowedLines }))
+  if (isSupplyChainTarget(normRel) && profileFor(normRel) === null) return findings
+
+  const fileSupCache = new Map()
+  const isSuppressed = (idx, ruleId) => {
+    if (ignoreDirectives) return false
+    if (!fileSupCache.has(ruleId)) fileSupCache.set(ruleId, hasFileSuppress(lines, ruleId))
+    if (fileSupCache.get(ruleId)) return true
+    return isRuleSuppressed(lines, idx, ruleId)
   }
 
   const kinds = lines.map((raw) => classify(raw))
@@ -182,7 +198,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     const isCode = kind === "code"
     const codeNoStrings = isCode ? stripQuotedLiterals(raw) : ""
 
-    if (testFile && isCode && !suppressedFile.skip && !isRuleSuppressed(lines, i, "integrity/test-skip")) {
+    if (testFile && isCode && !isSuppressed(i, "integrity/test-skip")) {
       if (TEST_SKIP_RES.some((re) => re.test(codeNoStrings))) {
         findings.push({
           rel: normRel,
@@ -195,7 +211,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       }
     }
 
-    if (isCode && !suppressedFile.catch && !isRuleSuppressed(lines, i, "integrity/empty-catch")) {
+    if (isCode && !isSuppressed(i, "integrity/empty-catch")) {
       let emptyCatchReason = null
       if (pyFile) {
         if (/^\s*except\b[^:]*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$/.test(raw)) {
@@ -246,7 +262,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       }
     }
 
-    if (!testFile && !suppressedFile.suppress && !isRuleSuppressed(lines, i, "integrity/lint-suppress")) {
+    if (!testFile && !isSuppressed(i, "integrity/lint-suppress")) {
       const commentPart = isCode ? extractInlineComment(raw, profile) : raw
       let hit = null
       if (commentPart !== "" && LINT_SUPPRESS_COMMENT_RES.some((re) => re.test(commentPart))) {
@@ -268,7 +284,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       }
     }
 
-    if (!testFile && isCode && !suppressedFile.stub && !isRuleSuppressed(lines, i, "integrity/stub-todo")) {
+    if (!testFile && isCode && !isSuppressed(i, "integrity/stub-todo")) {
       const isStubCode = STUB_CODE_RES.some((re) => re.test(codeNoStrings))
       const isStubThrow = /\b(?:throw|panic)\b/.test(codeNoStrings) && STUB_THROW_RES.some((re) => re.test(raw))
       if (isStubCode || isStubThrow) {
@@ -283,6 +299,17 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       }
     }
   }
+
+  findings.push(
+    ...checkRewardAndChatFile(normRel, lines, {
+      profile,
+      kinds,
+      testFile,
+      allowedLines,
+      stripQuotedLiterals,
+      isSuppressed,
+    }),
+  )
 
   return findings
 }
@@ -332,6 +359,25 @@ export function parseDiffChanges(diffText) {
   return files
 }
 
+function isFormattingOnlyEntry(entry) {
+  if (entry.isNew || entry.added.length === 0 || entry.removed.length === 0) return false
+  const norm = (s) => s.replace(/\s+/g, "").replace(/[;,]+$/g, "")
+  const addedNorm = entry.added.map((a) => norm(a.text)).filter((s) => s !== "").join("")
+  const removedNorm = entry.removed.map((r) => norm(r.text)).filter((s) => s !== "").join("")
+  return addedNorm !== "" && addedNorm === removedNorm
+}
+
+function pushDiffFinding(findings, entry, rule, severity, reason) {
+  findings.push({
+    rel: entry.rel,
+    rule,
+    severity,
+    lineNo: entry.added[0]?.lineNo ?? 1,
+    lines: [entry.added[0]?.text ?? entry.rel],
+    reason,
+  })
+}
+
 export function checkIntegrityDiff(diffText, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
@@ -339,16 +385,27 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
   const findings = []
 
   const touchedHarness = []
+  const touchedBaselines = []
   const touchedProd = []
+  const prodEntries = []
 
   for (const [rel, entry] of changes) {
     if (entry.isDeleted) continue
     if (isExcludedPath(rel, excludePaths)) continue
-    if (isHarnessConfig(rel)) {
+    if (isBaselineFile(rel)) {
+      touchedBaselines.push(entry)
+    } else if (isHarnessConfig(rel)) {
       touchedHarness.push(entry)
+    } else if (isInstructionFile(rel)) {
+      const remGuard = entry.removed.filter((r) => GUARDRAIL_LINE_RE.test(r.text)).length
+      const addGuard = entry.added.filter((a) => GUARDRAIL_LINE_RE.test(a.text)).length
+      if (remGuard > addGuard) touchedHarness.push(entry)
     } else if (isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) && !isTestFile(rel)) {
       const p = profileFor(rel)
-      if (p !== null && !PROSE_PROFILES.has(p) && p !== PROFILES.yaml) touchedProd.push(rel)
+      if (p !== null && !PROSE_PROFILES.has(p) && p !== PROFILES.yaml) {
+        touchedProd.push(rel)
+        prodEntries.push(entry)
+      }
     }
 
     if (isTestFile(rel) && !entry.isNew) {
@@ -384,10 +441,11 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
       }
     }
 
-    if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
+    const supplyTarget = isSupplyChainTarget(rel)
+    if (!supplyTarget && !isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
     const disk = root ? readScannable(join(root, rel)) : null
     const text = disk ?? entry.added.map((a) => a.text).join("\n")
-    if (isGeneratedFile(rel, text, genCtx)) continue
+    if (!supplyTarget && isGeneratedFile(rel, text, genCtx)) continue
     const lines = disk !== null ? disk.replaceAll("\r\n", "\n").split("\n") : entry.added.map((a) => a.text)
     const onlyLines = disk !== null ? new Set(entry.added.map((a) => a.lineNo)) : null
     findings.push(...checkIntegrityFile(rel, lines, { onlyLines }))
@@ -395,15 +453,30 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
 
   if (touchedHarness.length > 0 && touchedProd.length > 0) {
     const sample = touchedProd.slice(0, 3).join(", ") + (touchedProd.length > 3 ? ` (+${touchedProd.length - 3})` : "")
-    for (const h of touchedHarness) {
-      findings.push({
-        rel: h.rel,
-        rule: "integrity/harness-tamper",
-        severity: "error",
-        lineNo: h.added[0]?.lineNo ?? 1,
-        lines: [h.added[0]?.text ?? h.rel],
-        reason: `modified alongside code: ${sample}`,
-      })
+    for (const h of touchedHarness) pushDiffFinding(findings, h, "integrity/harness-tamper", "error", `modified alongside code: ${sample}`)
+  }
+
+  if (touchedBaselines.length > 0 && touchedProd.length > 0) {
+    for (const b of touchedBaselines) {
+      const addedEntries = b.added.filter((a) => a.text.trim() !== "" && !a.text.trim().startsWith("#")).length
+      const removedEntries = b.removed.filter((r) => r.text.trim() !== "" && !r.text.trim().startsWith("#")).length
+      if (addedEntries > removedEntries) {
+        pushDiffFinding(
+          findings,
+          b,
+          "integrity/baseline-growth",
+          "error",
+          `baseline grew by +${addedEntries - removedEntries} entry/entries alongside code edits`,
+        )
+      }
+    }
+  }
+
+  if (prodEntries.length >= 4) {
+    for (const entry of prodEntries) {
+      if (isFormattingOnlyEntry(entry)) {
+        pushDiffFinding(findings, entry, "integrity/scope-creep", "warning", `formatting-only drive-by edit in a ${prodEntries.length}-file diff`)
+      }
     }
   }
 
@@ -413,13 +486,15 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
 export function checkIntegrityFiles(paths, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
-  const files = collectFiles(paths, root, excludePaths)
+  const codeFiles = collectFiles(paths, root, excludePaths)
+  const supplyFiles = collectSupplyChainFiles(paths, root, excludePaths)
+  const allFiles = [...new Set([...codeFiles, ...supplyFiles])].sort()
   const findings = []
-  for (const file of files) {
+  for (const file of allFiles) {
     const text = readScannable(file)
     if (text === null) continue
     const rel = toRel(root, file)
-    if (isGeneratedFile(rel, text, genCtx)) continue
+    if (!isSupplyChainTarget(rel) && isGeneratedFile(rel, text, genCtx)) continue
     const lines = text.replaceAll("\r\n", "\n").split("\n")
     findings.push(...checkIntegrityFile(rel, lines))
   }
