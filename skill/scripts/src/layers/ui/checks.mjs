@@ -1,6 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
-import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
+import { collectMatchingFiles, toRel } from "../../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
@@ -36,32 +34,7 @@ export function isUiFile(rel) {
 }
 
 export function collectUiFiles(paths, root, excludePaths = []) {
-  const out = new Set()
-  const walk = (dir) => {
-    let entries
-    try {
-      entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      const full = join(dir, entry.name)
-      const rel = toRel(root, full)
-      if (entry.isDirectory()) {
-        if (CLI_SKIPPED_SEGMENTS.has(entry.name) || isExcludedPath(rel, excludePaths)) continue
-        walk(full)
-      } else if (isUiFile(rel) && !isExcludedPath(rel, excludePaths)) {
-        out.add(full)
-      }
-    }
-  }
-  for (const p of paths) {
-    const abs = resolve(root, p)
-    if (!existsSync(abs)) continue
-    if (statSync(abs).isDirectory()) walk(abs)
-    else if (isUiFile(toRel(root, abs)) && !isExcludedPath(toRel(root, abs), excludePaths)) out.add(abs)
-  }
-  return [...out].sort()
+  return collectMatchingFiles(paths, root, isUiFile, excludePaths, CLI_SKIPPED_SEGMENTS)
 }
 
 function parseAllowTokens(line) {

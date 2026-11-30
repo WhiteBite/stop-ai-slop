@@ -98,12 +98,15 @@ export function cmdInstall(strict = false) {
   return 0
 }
 
-export function cmdInstallHooks() {
+export function cmdInstallHooks(epistemic = false) {
   const root = process.cwd()
   const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
   const command = `node "${abs}" --pre-tool`
+  const stopCmd = `node "${abs}" --stop-check`
+  const promptCmd = `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
-  const isMine = (cmd) => typeof cmd === "string" && cmd.includes("--pre-tool")
+  const isMine = (cmd) =>
+    typeof cmd === "string" && (cmd.includes("--pre-tool") || (epistemic && (cmd.includes("--stop-check") || cmd.includes("--prompt-guard"))))
   const mergeHook = (rel, template, shape) => {
     const file = join(root, rel)
     let existing
@@ -156,6 +159,18 @@ export function cmdInstallHooks() {
   console.log(`"hooks": ${JSON.stringify({ BeforeTool: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool", timeout: 60000 }] }] }, null, 2)}`)
   console.log(`slop-gate: добавьте в ${hookTarget("qwen")}:`)
   console.log(`"hooks": ${JSON.stringify({ PreToolUse: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool" }] }] }, null, 2)}`)
+  if (epistemic) {
+    mergeHook(
+      ".claude/settings.json",
+      {
+        hooks: {
+          Stop: [{ hooks: [{ type: "command", command: stopCmd }] }],
+          UserPromptSubmit: [{ hooks: [{ type: "command", command: promptCmd }] }],
+        },
+      },
+      hooksOf("codex").shape,
+    )
+  }
   return 0
 }
 

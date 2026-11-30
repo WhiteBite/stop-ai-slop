@@ -1,0 +1,21 @@
+# Companion Skill: Product & Design Brief Separation
+
+Use this module before creating or redesigning user-facing screens to prevent generic AI templates and lost wiring.
+
+## Separate Meaning From Visual Tokens
+
+Keep two distinct files in UI repositories:
+- **Product brief** (`PRODUCT.md`): user jobs, navigation flows, required form fields, domain terminology, and real data examples.
+- **Design tokens** (`DESIGN.md` + CSS custom properties / theme config): approved palette, contrast pairs, typography scale, spacing rhythm, radii, motion curves, and explicit brand waivers.
+
+Never mix generic marketing filler into either file.
+
+## Three-Tier Gate Workflow (`--ui`)
+
+1. **Snapshot before redesign:** run `stop-ai-slop --ui --before ui-before.json <ui-dir>` so links, inputs, buttons, headings, and event handlers are locked.
+2. **Avoid one-shot redesigns on key screens:** establish layout structure and typography tokens first, then refine interactive states.
+3. **Verify Floor, Reflex, and Wiring after edits:**
+   - Run `stop-ai-slop --ui --kept ui-before.json <ui-dir>`.
+   - **Floor errors** (`ui/wcag-contrast`, `ui/motion-perf`, `ui/a11y-basics`, `ui/placeholder-asset`, `ui/wiring-lost`) must reach zero and cannot be bypassed via `reflex-override`.
+   - **Reflex warnings** (`ui/ai-visual-tells`, `ui/copy-slop`, `ui/boolean-prop-hell`) must either use project tokens or carry an explicit brand token in `DESIGN.md` / `uiAllowTokens` or a justified `/* reflex-override: <rule> — <reason> */`.
+   - When a live dev server and Chrome CDP are available, run `--ui --render <url>` to verify 375px and 1280px overflow and heading balance.

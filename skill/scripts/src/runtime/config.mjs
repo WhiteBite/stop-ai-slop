@@ -18,6 +18,8 @@ export const CONFIG_KEYS = [
   "cloneMinLines",
   "harnessRules",
   "uiAllowTokens",
+  "proseProtectTerms",
+  "proseRhythm",
 ]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -52,6 +54,8 @@ export function loadConfig(root) {
     cloneMinLines: null,
     harnessRules: new Map(),
     uiAllowTokens: [],
+    proseProtectTerms: [],
+    proseRhythm: false,
   }
   const unquote = (v) => {
     if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
@@ -91,6 +95,11 @@ export function loadConfig(root) {
     if (section === "uiAllowTokens" && t.startsWith("-")) {
       const item = unquote(t.slice(1).trim())
       if (item !== "") config.uiAllowTokens.push(item)
+      continue
+    }
+    if (section === "proseProtectTerms" && t.startsWith("-")) {
+      const item = unquote(t.slice(1).trim())
+      if (item !== "") config.proseProtectTerms.push(item)
       continue
     }
     if (section === "archLayers" && (t.startsWith("-") || /^\s/.test(raw))) {
@@ -250,6 +259,15 @@ export function loadConfig(root) {
     } else if (key === "uiAllowTokens") {
       section = "uiAllowTokens"
       if (value !== "") config.uiAllowTokens.push(value)
+    } else if (key === "proseProtectTerms") {
+      section = "proseProtectTerms"
+      if (value !== "") config.proseProtectTerms.push(value)
+    } else if (key === "proseRhythm") {
+      if (value !== "true" && value !== "false") {
+        throw new Error(`slop-gate: ${path}:${i + 1}: proseRhythm должен быть true или false`)
+      }
+      config.proseRhythm = value === "true"
+      section = null
     } else if (key === "archLayers") {
       section = "archLayers"
       layerEntry = null
