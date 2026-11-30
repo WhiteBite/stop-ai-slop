@@ -12,6 +12,9 @@ import { checkUnusedIgnores } from "../integrity/unused-ignores.mjs"
 import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, isDeslopPleaseAvailable, runDeslopPleaseBridge } from "../arch/checks.mjs"
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
+import { checkUi, collectUiFiles } from "../layers/ui/checks.mjs"
+import { captureUiSnapshot, compareUiSnapshots, loadUiSnapshot, writeUiSnapshot } from "../layers/ui/snapshot.mjs"
+import { runCdpRenderAudit } from "../layers/ui/render.mjs"
 import { T } from "./i18n.mjs"
 
 function resolveDiffInput(root, { staged = false, diffRef = null } = {}) {
@@ -178,6 +181,54 @@ export function cmdUnusedIgnores(paths, opts = {}) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
+}
+
+export function cmdUi(paths, opts = {}) {
+  const ctx = prepareContext(opts, false)
+  if (ctx.exit !== null) return ctx.exit
+  if (opts.uiBefore) {
+    try {
+      const files = collectUiFiles(paths, ctx.root, ctx.excludePaths)
+      const snapshot = captureUiSnapshot(files, ctx.root)
+      const outPath = resolve(ctx.root, opts.uiBefore)
+      writeUiSnapshot(outPath, snapshot)
+      console.log(`slop-gate: ui snapshot written -> ${opts.uiBefore} (${Object.keys(snapshot.files).length} files)`)
+      return 0
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      return 2
+    }
+  }
+  const findings = []
+  try {
+    findings.push(
+      ...checkUi(paths, ctx.root, {
+        excludePaths: ctx.excludePaths,
+        genCtx: ctx.genCtx,
+        changedFiles: ctx.diffInfo.changedFiles,
+        uiAllowTokens: ctx.config?.uiAllowTokens ?? [],
+      }),
+    )
+    if (opts.uiKept) {
+      const beforePath = resolve(ctx.root, opts.uiKept)
+      const beforeSnap = loadUiSnapshot(beforePath)
+      const files = collectUiFiles(paths, ctx.root, ctx.excludePaths)
+      const afterSnap = captureUiSnapshot(files, ctx.root)
+      findings.push(...compareUiSnapshots(beforeSnap, afterSnap))
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+  if (opts.uiRender) {
+    return runCdpRenderAudit(opts.uiRender, { cdpUrl: opts.uiCdp ?? null })
+      .then((renderFindings) => finishHarness([...findings, ...renderFindings], ctx.config, opts))
+      .catch((error) => {
+        console.error(error instanceof Error ? error.message : String(error))
+        return 2
+      })
+  }
+  return finishHarness(findings, ctx.config, opts)
 }
 
 export function cmdHarness(paths, opts = {}) {

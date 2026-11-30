@@ -1,5 +1,6 @@
 import { currentLang } from "./i18n.mjs"
 import { INTEGRITY_EXTRA_EN, INTEGRITY_EXTRA_RULES } from "../integrity/rules.mjs"
+import { UI_RULES, UI_RULES_EN } from "../layers/ui/rules.mjs"
 
 const CORE_HARNESS_RULES = [
   {
@@ -280,9 +281,9 @@ const CORE_HARNESS_RULE_EN = {
   },
 }
 
-export const HARNESS_RULES = [...CORE_HARNESS_RULES, ...INTEGRITY_EXTRA_RULES]
+export const HARNESS_RULES = [...CORE_HARNESS_RULES, ...INTEGRITY_EXTRA_RULES, ...UI_RULES]
 
-export const HARNESS_RULE_EN = { ...CORE_HARNESS_RULE_EN, ...INTEGRITY_EXTRA_EN }
+export const HARNESS_RULE_EN = { ...CORE_HARNESS_RULE_EN, ...INTEGRITY_EXTRA_EN, ...UI_RULES_EN }
 
 export const HARNESS_RULE_MAP = new Map(HARNESS_RULES.map((r) => [r.id, r]))
 
