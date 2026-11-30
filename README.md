@@ -141,7 +141,7 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
 
 ## Agent-First Harness (v3 layers)
 
-Beyond comment slop, v3 adds four deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md` and `docs/RUST_MIGRATION.md`):
+Beyond comment slop, v3 adds four deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md`, `docs/RUST_MIGRATION.md`, and `docs/ROADMAP.md`):
 
 ```
 npx stop-ai-slop --integrity --staged        # anti-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)

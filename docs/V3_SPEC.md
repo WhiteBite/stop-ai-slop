@@ -94,7 +94,7 @@ The Rust port is accepted **only** when `node skill/scripts/gen-oracle.mjs --dif
 - Baseline v2 fingerprints, autofix diffs, pre-tool shape-gating, and SARIF/agent output contracts
 - Integrity, Arch, and Drift test vectors
 
-See `docs/RUST_MIGRATION.md` for step-by-step migration milestones, crate dependencies, and benchmarks.
+See `docs/RUST_MIGRATION.md` for step-by-step migration milestones, crate dependencies, and benchmarks, and `docs/ROADMAP.md` for the multi-domain v3.1 → v4.0 roadmap (code, architecture, deterministic UI/design, prose/RU, and epistemic/anti-sycophancy hooks).
 
 ## 7. Kill Criteria & Non-Goals
 
