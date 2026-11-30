@@ -413,14 +413,58 @@ function topLevelDirs(root) {
   return dirs
 }
 
+function slugifyHeading(title) {
+  return String(title)
+    .toLowerCase()
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-")
+}
+
+function extractMarkdownAnchors(filePath, cache) {
+  if (cache.has(filePath)) return cache.get(filePath)
+  const anchors = new Set()
+  const text = readScannable(filePath)
+  if (text !== null) {
+    const counts = new Map()
+    let inFence = false
+    for (const raw of text.replaceAll("\r\n", "\n").split("\n")) {
+      if (/^\s*```/.test(raw)) {
+        inFence = !inFence
+        continue
+      }
+      if (inFence) continue
+      const hm = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(raw)
+      if (hm !== null) {
+        const base = slugifyHeading(hm[1])
+        if (base === "") continue
+        const n = counts.get(base) ?? 0
+        counts.set(base, n + 1)
+        anchors.add(n === 0 ? base : `${base}-${n}`)
+      }
+    }
+  }
+  cache.set(filePath, anchors)
+  return anchors
+}
+
 export function checkBrokenDocRefs(root, opts = {}) {
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
+  const knownFlags = opts.knownFlags instanceof Set ? opts.knownFlags : null
   const docs = collectDocTargets(root)
   if (docs.length === 0) return []
   const topDirs = topLevelDirs(root)
   const rootPkg = readJsonSafe(join(root, "package.json"))
   const rootScripts = rootPkg && typeof rootPkg.scripts === "object" && rootPkg.scripts !== null ? rootPkg.scripts : null
+  const anchorCache = new Map()
+  const symbolTextCache = new Map()
   const findings = []
+
+  const pushDocRef = (rel, lineNo, token, reason, fixHint) => {
+    findings.push({ rel, rule: "drift/broken-doc-ref", severity: "warning", lineNo, lines: [token], reason, fixHint })
+  }
 
   for (const doc of docs) {
     if (changedFiles !== null && !changedFiles.has(doc.rel)) continue
@@ -438,21 +482,37 @@ export function checkBrokenDocRefs(root, opts = {}) {
       if (inFence) continue
       if (/stop-ai-slop-ignore-line/i.test(raw)) continue
 
+      // Drift v2: verify Markdown [label](file.md#anchor) and [label](#anchor) links
+      for (const lm of raw.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
+        const href = lm[1]
+        if (/^https?:\/\/|^mailto:/.test(href) || !href.includes("#")) continue
+        const hashIdx = href.indexOf("#")
+        const targetPart = href.slice(0, hashIdx)
+        const anchor = decodeURIComponent(href.slice(hashIdx + 1)).toLowerCase()
+        if (anchor === "") continue
+        const targetAbs = targetPart === "" ? doc.abs : resolve(dirname(doc.abs), targetPart)
+        if (!existsSync(targetAbs)) continue
+        if (!targetAbs.endsWith(".md")) continue
+        const anchors = extractMarkdownAnchors(targetAbs, anchorCache)
+        if (!anchors.has(anchor)) {
+          pushDocRef(doc.rel, i + 1, href, `markdown anchor "#${anchor}" not found in ${targetPart || doc.rel}`, `update or remove broken heading anchor "${href}" in ${doc.rel}`)
+        }
+      }
+
       for (const m of raw.matchAll(/`([^`\n]+)`/g)) {
         const token = m[1].trim()
-        if (token === "" || token.includes(" ") && !token.startsWith("npm run ")) {
+        if (knownFlags !== null && /^(?:npx\s+)?(?:stop-ai-slop|node\s+skill\/scripts\/scan\.mjs)\s+--[a-z0-9-]+/.test(token)) {
+          for (const fm of token.matchAll(/(?:^|\s)(--[a-z][a-z0-9-]*)(?==|\s|$)/g)) {
+            if (!knownFlags.has(fm[1])) {
+              pushDocRef(doc.rel, i + 1, token, `documented CLI flag "${fm[1]}" is not recognized by CLI`, `update or remove stale CLI flag "${fm[1]}" in ${doc.rel}`)
+            }
+          }
+        }
+        if (token === "" || (token.includes(" ") && !token.startsWith("npm run "))) {
           if (rootScripts !== null) {
             const runM = /\bnpm\s+run\s+([A-Za-z0-9:_-]+)/.exec(token)
             if (runM && !Object.prototype.hasOwnProperty.call(rootScripts, runM[1])) {
-              findings.push({
-                rel: doc.rel,
-                rule: "drift/broken-doc-ref",
-                severity: "warning",
-                lineNo: i + 1,
-                lines: [token],
-                reason: `script "npm run ${runM[1]}" does not exist in package.json`,
-                fixHint: `update or remove "npm run ${runM[1]}" in ${doc.rel}`,
-              })
+              pushDocRef(doc.rel, i + 1, token, `script "npm run ${runM[1]}" does not exist in package.json`, `update or remove "npm run ${runM[1]}" in ${doc.rel}`)
             }
           }
           continue
@@ -461,15 +521,7 @@ export function checkBrokenDocRefs(root, opts = {}) {
         if (rootScripts !== null && token.startsWith("npm run ")) {
           const scriptName = token.slice("npm run ".length).trim().split(/\s+/)[0]
           if (scriptName && !Object.prototype.hasOwnProperty.call(rootScripts, scriptName)) {
-            findings.push({
-              rel: doc.rel,
-              rule: "drift/broken-doc-ref",
-              severity: "warning",
-              lineNo: i + 1,
-              lines: [token],
-              reason: `script "npm run ${scriptName}" does not exist in package.json`,
-              fixHint: `update or remove "npm run ${scriptName}" in ${doc.rel}`,
-            })
+            pushDocRef(doc.rel, i + 1, token, `script "npm run ${scriptName}" does not exist in package.json`, `update or remove "npm run ${scriptName}" in ${doc.rel}`)
           }
           continue
         }
@@ -477,20 +529,30 @@ export function checkBrokenDocRefs(root, opts = {}) {
         if (!token.includes("/") || token.includes(" ")) continue
         if (/[*?{}<>[\]$~]|\.\.\.|:\/\//.test(token)) continue
         if (token.startsWith("/") || token.startsWith("./") || token.startsWith("../")) continue
-        const cleanPath = token.replace(/:\d+(?::\d+)?$/, "")
+        const hashIdx = token.indexOf("#")
+        const pathPart = hashIdx !== -1 ? token.slice(0, hashIdx) : token
+        const symbolOrAnchor = hashIdx !== -1 ? token.slice(hashIdx + 1) : null
+        const cleanPath = pathPart.replace(/:\d+(?::\d+)?$/, "")
         if (!DOC_PATH_EXT_RE.test(cleanPath)) continue
         const firstSeg = cleanPath.split("/")[0]
         if (!topDirs.has(firstSeg)) continue
-        if (!existsSync(join(root, cleanPath))) {
-          findings.push({
-            rel: doc.rel,
-            rule: "drift/broken-doc-ref",
-            severity: "warning",
-            lineNo: i + 1,
-            lines: [cleanPath],
-            reason: `referenced path "${cleanPath}" does not exist`,
-            fixHint: `update or remove stale path "${cleanPath}" in ${doc.rel}`,
-          })
+        const absTarget = join(root, cleanPath)
+        if (!existsSync(absTarget)) {
+          pushDocRef(doc.rel, i + 1, cleanPath, `referenced path "${cleanPath}" does not exist`, `update or remove stale path "${cleanPath}" in ${doc.rel}`)
+        } else if (symbolOrAnchor && /^[A-Za-z_$][A-Za-z0-9_$-]*$/.test(symbolOrAnchor)) {
+          if (cleanPath.endsWith(".md")) {
+            const anchors = extractMarkdownAnchors(absTarget, anchorCache)
+            if (!anchors.has(symbolOrAnchor.toLowerCase())) {
+              pushDocRef(doc.rel, i + 1, token, `markdown anchor "#${symbolOrAnchor}" not found in ${cleanPath}`, `update or remove stale anchor "${token}" in ${doc.rel}`)
+            }
+          } else {
+            if (!symbolTextCache.has(absTarget)) symbolTextCache.set(absTarget, readScannable(absTarget) ?? "")
+            const body = symbolTextCache.get(absTarget)
+            const symRe = new RegExp(`\\b${symbolOrAnchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)
+            if (!symRe.test(body)) {
+              pushDocRef(doc.rel, i + 1, token, `symbol "${symbolOrAnchor}" not found in ${cleanPath}`, `update spec reference "${token}" in ${doc.rel}`)
+            }
+          }
         }
       }
     }

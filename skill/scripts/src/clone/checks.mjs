@@ -69,7 +69,7 @@ function tokenizeCodeLine(raw) {
   return tokens
 }
 
-function windowFingerprint(slice) {
+function normalizeWindowLines(slice) {
   const idSlots = new Map()
   let nextSlot = 0
   const lines = []
@@ -89,7 +89,11 @@ function windowFingerprint(slice) {
     }
     lines.push(parts.join(" "))
   }
-  return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16)
+  return lines
+}
+
+function windowFingerprint(slice) {
+  return createHash("sha256").update(normalizeWindowLines(slice).join("\n")).digest("hex").slice(0, 16)
 }
 
 function extractNormalizedSloc(text, profile) {
@@ -126,7 +130,68 @@ function isTrivialWindow(slice) {
   return false
 }
 
-export function checkClones(paths, root, opts = {}) {
+function detectCopyPasteDrift(records, minLines, exactKeys, changedFiles) {
+  const half = Math.max(3, Math.floor(minLines / 2))
+  const byHalf = new Map()
+  const findings = []
+  const reported = new Set()
+
+  for (const rec of records) {
+    const { rel, sloc } = rec
+    for (let i = 0; i <= sloc.length - minLines; i++) {
+      const slice = sloc.slice(i, i + minLines)
+      if (isTrivialWindow(slice)) continue
+      const fullKey = windowFingerprint(slice)
+      if (exactKeys.has(fullKey)) continue
+      const normLines = normalizeWindowLines(slice)
+      const h1 = createHash("sha256").update(normLines.slice(0, half).join("\n")).digest("hex").slice(0, 12)
+      const h2 = createHash("sha256").update(normLines.slice(minLines - half).join("\n")).digest("hex").slice(0, 12)
+      const cur = { rel, startIdx: i, lineNo: slice[0].lineNo, fullKey, normLines }
+
+      for (const anchorKey of [h1, h2]) {
+        const bucket = byHalf.get(anchorKey)
+        if (bucket !== undefined) {
+          for (const prev of bucket) {
+            if (prev.fullKey === fullKey) continue
+            if (prev.rel === rel && Math.abs(prev.startIdx - i) < minLines) continue
+            let diffCount = 0
+            let firstDiffOffset = -1
+            for (let k = 0; k < minLines; k++) {
+              if (prev.normLines[k] !== normLines[k]) {
+                diffCount++
+                if (firstDiffOffset === -1) firstDiffOffset = k
+                if (diffCount > 2) break
+              }
+            }
+            if (diffCount >= 1 && diffCount <= 2) {
+              if (changedFiles !== null && !changedFiles.has(rel) && !changedFiles.has(prev.rel)) continue
+              const driftLine = slice[firstDiffOffset]?.lineNo ?? cur.lineNo
+              const pairId = `${prev.rel}|${rel}|${driftLine}`
+              if (reported.has(pairId)) continue
+              reported.add(pairId)
+              findings.push({
+                rel,
+                rule: "arch/copy-paste-drift",
+                severity: "warning",
+                lineNo: driftLine,
+                lines: [slice[firstDiffOffset]?.norm ?? ""],
+                reason: `${minLines}-SLOC near-duplicate of ${prev.rel}:${prev.lineNo} with ${diffCount} drifted line(s)`,
+                fixHint: `check whether the ${diffCount}-line difference vs ${prev.rel}:${prev.lineNo} is a missed fix, then extract a shared helper`,
+                related: [{ rel: prev.rel, lineNo: prev.lineNo, message: `near-twin (${diffCount} drifted line(s))` }],
+              })
+            }
+          }
+          if (bucket.length < 6) bucket.push(cur)
+        } else {
+          byHalf.set(anchorKey, [cur])
+        }
+      }
+    }
+  }
+  return findings
+}
+
+export function computeCloneMetrics(paths, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
   const minLines = Math.max(4, opts.minLines ?? DEFAULT_CLONE_MIN_LINES)
@@ -134,6 +199,7 @@ export function checkClones(paths, root, opts = {}) {
   const files = collectFiles(paths, root, excludePaths)
 
   const records = []
+  let totalSloc = 0
   for (const abs of files) {
     const rel = toRel(root, abs)
     if (isExcludedPath(rel, excludePaths) || isTestFile(rel)) continue
@@ -142,11 +208,13 @@ export function checkClones(paths, root, opts = {}) {
     const profile = profileFor(rel)
     if (profile === null || NON_CODE_CLONE_PROFILES.has(profile)) continue
     const sloc = extractNormalizedSloc(text, profile)
+    totalSloc += sloc.length
     if (sloc.length >= minLines) records.push({ rel, sloc })
   }
   records.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0))
 
   const seen = new Map()
+  const exactKeys = new Set()
   const rawClones = []
 
   for (const rec of records) {
@@ -161,6 +229,7 @@ export function checkClones(paths, root, opts = {}) {
         continue
       }
       if (first.rel === rel && i < first.startIdx + minLines) continue
+      exactKeys.add(key)
       rawClones.push({
         rel,
         startIdx: i,
@@ -195,8 +264,10 @@ export function checkClones(paths, root, opts = {}) {
     }
   }
 
+  let duplicatedSloc = 0
   const findings = []
   for (const m of merged) {
+    duplicatedSloc += m.spanSloc
     if (changedFiles !== null && !changedFiles.has(m.rel) && !changedFiles.has(m.orig.rel)) continue
     const targetRel = changedFiles !== null && !changedFiles.has(m.rel) ? m.orig.rel : m.rel
     const otherRel = targetRel === m.rel ? m.orig.rel : m.rel
@@ -214,5 +285,12 @@ export function checkClones(paths, root, opts = {}) {
       related: [{ rel: otherRel, lineNo: otherLine, message: `existing copy (${m.spanSloc} SLOC)` }],
     })
   }
-  return findings
+  const nearFindings = opts.detectDrift === true ? detectCopyPasteDrift(records, minLines, exactKeys, changedFiles) : []
+  const cloneDensityPct = totalSloc > 0 ? Math.min(100, (duplicatedSloc / totalSloc) * 100) : 0
+  return { findings, nearFindings, totalSloc, duplicatedSloc, cloneDensityPct }
+}
+
+export function checkClones(paths, root, opts = {}) {
+  const { findings, nearFindings } = computeCloneMetrics(paths, root, opts)
+  return [...findings, ...nearFindings]
 }

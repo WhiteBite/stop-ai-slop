@@ -220,10 +220,10 @@
 
 ## 5. Приоритетная сводка
 
-| Порядок | Версия | Главный результат |
-| --- | --- | --- |
-| **1** | `v3.0.0` + `v3.1` | Релиз v3, закрытый dogfood-долг, защита от **Rules File Backdoor / Unicode Tags / Miasma**, prompt-injection санитизация, `--report-unused-ignores`, `--terse`, усиленный L2 (`elision-comment`, `chat-leak`, `placeholder-secret`, `baseline-growth`, `always-equal`, `env-sniffing`, `premature-exit`, `scope-creep`) |
-| **2** | `v3.2` | Детерминированный `--ui` (`Floor/Reflex/Finish`, WCAG-математика, project-aware `FIX:` как в `shadcn-ui/lint`, Content & Wiring Lock `--before`/`--kept` как в `Hallmark v2`, `DESIGN.md` waivers, опциональный CDP `--render`) |
-| **3** | `v3.3` | `--verify --check-receipt` (SHA-256 квитанции), `--mutate` (diff-scoped мутационное тестирование), `--prose` (EN+RU канцелярит, diff-anchored docs, ритм, PR-гейт), Stop-hook `--stop-check` + модульные скиллы (Elephant–Goldfish fresh-context review, `grill-me`, anti-sycophancy, anti-rationalization) |
-| **4** | `v3.4` | `arch/forbidden-capability`, `arch/copy-paste-drift`, `arch/hotspot-rot`, `integrity/type-escape-chain`, `drift` v2 (якоря/флаги/спеки), `--trend`, Silence Benchmark + mutation-тест собственных правил |
-| **5** | `v4.0` | Нативное Rust-ядро (`< 10 ms` хуки, `tree-sitter` + `oxc_resolver`), Layer 5 Deep Type Graph (`type-tangle`, `field-leak`, `shallow-module`), `optionalDependencies` + `skills.sh` |
+| Порядок | Версия | Статус (Node engine) | Главный результат |
+| --- | --- | --- | --- |
+| **1** | `v3.0.0` + `v3.1` | Готово | Релиз v3, закрытый dogfood-долг, защита от **Rules File Backdoor / Unicode Tags / Miasma**, prompt-injection санитизация, `--report-unused-ignores`, `--terse`, усиленный L2 (`elision-comment`, `chat-leak`, `placeholder-secret`, `baseline-growth`, `always-equal`, `env-sniffing`, `premature-exit`, `scope-creep`) |
+| **2** | `v3.2` | Готово | Детерминированный `--ui` (`Floor/Reflex/Finish`, WCAG-математика, project-aware `FIX:` как в `shadcn-ui/lint`, Content & Wiring Lock `--before`/`--kept` как в `Hallmark v2`, `DESIGN.md` waivers, опциональный CDP `--render`) |
+| **3** | `v3.3` | Готово | `--verify --check-receipt` (SHA-256 квитанции), `--mutate` (diff-scoped мутационное тестирование), `--diff-test`, `--prose` (EN+RU канцелярит, diff-anchored docs, ритм, PR-гейт), Stop-hook `--stop-check` + `--prompt-guard` + модульные скиллы (`skill/companions/`) |
+| **4** | `v3.4` | Готово | `arch/forbidden-capability`, `arch/copy-paste-drift`, `arch/hotspot-rot`, `integrity/type-escape-chain`, `drift` v2 (якоря/флаги/спеки), `--trend`, Silence Benchmark + mutation-тест собственных правил |
+| **5** | `v4.0` | Ожидает Rust-toolchain | Нативное Rust-ядро (`< 10 ms` хуки, `tree-sitter` + `oxc_resolver`), Layer 5 Deep Type Graph (`type-tangle`, `field-leak`, `shallow-module`), `optionalDependencies` + `skills.sh` |

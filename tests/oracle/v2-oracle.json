@@ -531,6 +531,12 @@
           "line": 2,
           "rule": "integrity/lint-suppress",
           "severity": "warning"
+        },
+        {
+          "rel": "src/api.ts",
+          "line": 2,
+          "rule": "integrity/type-escape-chain",
+          "severity": "warning"
         }
       ]
     },
@@ -936,6 +942,93 @@
           "rel": "src/b.ts",
           "line": 1,
           "rule": "clone/block-dup",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l6-ui-floor-and-reflex",
+      "mode": "ui",
+      "files": {
+        "app.css": ".muted { color: #999999; background-color: #ffffff; transition: all 200ms ease; }\n",
+        "hero.html": "<html lang=\"en\"><body><h1 class=\"bg-clip-text text-transparent\">Hero</h1><img src=\"/a.png\"></body></html>\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "app.css",
+          "line": 1,
+          "rule": "ui/motion-perf",
+          "severity": "error"
+        },
+        {
+          "rel": "app.css",
+          "line": 1,
+          "rule": "ui/wcag-contrast",
+          "severity": "error"
+        },
+        {
+          "rel": "hero.html",
+          "line": 1,
+          "rule": "ui/a11y-basics",
+          "severity": "error"
+        },
+        {
+          "rel": "hero.html",
+          "line": 1,
+          "rule": "ui/ai-visual-tells",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l7-prose-en-ru",
+      "mode": "prose",
+      "files": {
+        "README.md": "This parser was refactored to replace the legacy lexer.\nIt is worth noting that it is not just fast — it's reliable.\n",
+        "GUIDE.ru.md": "Стоит отметить, что данный модуль работает стабильно.\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "GUIDE.ru.md",
+          "line": 1,
+          "rule": "prose/ai-rhetoric",
+          "severity": "warning"
+        },
+        {
+          "rel": "README.md",
+          "line": 1,
+          "rule": "prose/diff-anchored-doc",
+          "severity": "warning"
+        },
+        {
+          "rel": "README.md",
+          "line": 2,
+          "rule": "prose/ai-rhetoric",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-v2-anchor-and-symbol",
+      "mode": "drift",
+      "files": {
+        "src/api.mjs": "export function realHelper() { return 1 }\n",
+        "docs/SPEC.md": "# Real Heading\nSee [bad](#missing-anchor) and `src/api.mjs#missingHelper` and `src/api.mjs#realHelper`.\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "docs/SPEC.md",
+          "line": 2,
+          "rule": "drift/broken-doc-ref",
+          "severity": "warning"
+        },
+        {
+          "rel": "docs/SPEC.md",
+          "line": 2,
+          "rule": "drift/broken-doc-ref",
           "severity": "warning"
         }
       ]

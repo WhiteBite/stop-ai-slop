@@ -15,6 +15,7 @@ export const CONFIG_KEYS = [
   "archMaxDirEntries",
   "archAllowCycles",
   "archLayers",
+  "archForbiddenCapabilities",
   "cloneMinLines",
   "harnessRules",
   "uiAllowTokens",
@@ -51,6 +52,7 @@ export function loadConfig(root) {
     archMaxDirEntries: null,
     archAllowCycles: [],
     archLayers: [],
+    archForbiddenCapabilities: [],
     cloneMinLines: null,
     harnessRules: new Map(),
     uiAllowTokens: [],
@@ -87,34 +89,26 @@ export function loadConfig(root) {
       if (item !== "") config[section].push(normalizePattern(item))
       continue
     }
-    if (section === "archAllowCycles" && t.startsWith("-")) {
+    if ((section === "archAllowCycles" || section === "uiAllowTokens" || section === "proseProtectTerms") && t.startsWith("-")) {
       const item = unquote(t.slice(1).trim())
-      if (item !== "") config.archAllowCycles.push(item)
+      if (item !== "") config[section].push(item)
       continue
     }
-    if (section === "uiAllowTokens" && t.startsWith("-")) {
-      const item = unquote(t.slice(1).trim())
-      if (item !== "") config.uiAllowTokens.push(item)
-      continue
-    }
-    if (section === "proseProtectTerms" && t.startsWith("-")) {
-      const item = unquote(t.slice(1).trim())
-      if (item !== "") config.proseProtectTerms.push(item)
-      continue
-    }
-    if (section === "archLayers" && (t.startsWith("-") || /^\s/.test(raw))) {
+    if ((section === "archLayers" || section === "archForbiddenCapabilities") && (t.startsWith("-") || /^\s/.test(raw))) {
+      const isCap = section === "archForbiddenCapabilities"
+      const listKey = isCap ? "forbid" : "allow"
       const indent = raw.length - raw.trimStart().length
       let body = t
       if (body.startsWith("-")) {
         if (layerEntry === null || indent <= layerIndent) {
-          layerEntry = { name: "", match: [], allow: [] }
+          layerEntry = isCap ? { name: "", match: [], forbid: [] } : { name: "", match: [], allow: [] }
           layerIndent = indent
           layerSub = null
-          config.archLayers.push(layerEntry)
+          config[section].push(layerEntry)
           body = body.slice(1).trim()
         } else {
           const item = unquote(body.slice(1).trim())
-          if (item !== "" && (layerSub === "match" || layerSub === "allow")) layerEntry[layerSub].push(item)
+          if (item !== "" && (layerSub === "match" || layerSub === listKey)) layerEntry[layerSub].push(item)
           continue
         }
       }
@@ -126,12 +120,9 @@ export function loadConfig(root) {
           if (key === "name") {
             layerEntry.name = value
             layerSub = null
-          } else if (key === "match") {
-            layerSub = "match"
-            if (value !== "") layerEntry.match.push(...parseInlineList(m[2]))
-          } else if (key === "allow") {
-            layerSub = "allow"
-            if (value !== "") layerEntry.allow.push(...parseInlineList(m[2]))
+          } else if (key === "match" || key === listKey) {
+            layerSub = key
+            if (value !== "") layerEntry[key].push(...parseInlineList(m[2]))
           }
         }
       }
@@ -268,8 +259,8 @@ export function loadConfig(root) {
       }
       config.proseRhythm = value === "true"
       section = null
-    } else if (key === "archLayers") {
-      section = "archLayers"
+    } else if (key === "archLayers" || key === "archForbiddenCapabilities") {
+      section = key
       layerEntry = null
       layerSub = null
     } else if (key === "harnessRules") {

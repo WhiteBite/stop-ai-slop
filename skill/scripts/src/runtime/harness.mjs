@@ -11,7 +11,8 @@ import { checkIntegrityDiff, checkIntegrityFiles, parseDiffChanges } from "../in
 import { checkUnusedIgnores } from "../integrity/unused-ignores.mjs"
 import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, isDeslopPleaseAvailable, runDeslopPleaseBridge } from "../arch/checks.mjs"
 import { checkDrift } from "../drift/checks.mjs"
-import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
+import { checkClones, computeCloneMetrics, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
+import { appendTrendEntry, formatTrendHistory, readTrendHistory, resolveTrendPath } from "../ops/trend.mjs"
 import { checkUi, collectUiFiles } from "../layers/ui/checks.mjs"
 import { captureUiSnapshot, compareUiSnapshots, loadUiSnapshot, writeUiSnapshot } from "../layers/ui/snapshot.mjs"
 import { runCdpRenderAudit } from "../layers/ui/render.mjs"
@@ -96,6 +97,8 @@ function archOptions(ctx, opts) {
     allowCycles: ctx.config?.archAllowCycles ?? [],
     changedFiles: ctx.diffInfo.changedFiles,
     layers: ctx.layers,
+    forbiddenCapabilities: ctx.config?.archForbiddenCapabilities ?? [],
+    hotspots: opts.hotspots === true,
     color: opts.format === "text" && supportsColor(),
   }
 }
@@ -115,7 +118,16 @@ export function cmdArch(paths, opts = {}) {
   }
   if (findings.length === 0 && engine !== "deslop-please") {
     try {
-      findings = checkArch(paths, ctx.root, archOptions(ctx, opts))
+      const aOpts = archOptions(ctx, opts)
+      if (opts.hotspots === true) {
+        const cm = computeCloneMetrics(paths, ctx.root, {
+          excludePaths: ctx.excludePaths,
+          genCtx: ctx.genCtx,
+          minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
+        })
+        aOpts.cloneDensityPct = cm.cloneDensityPct
+      }
+      findings = checkArch(paths, ctx.root, aOpts)
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error))
       return 2
@@ -147,6 +159,7 @@ export function cmdDrift(paths, opts = {}) {
       excludePaths: ctx.excludePaths,
       genCtx: ctx.genCtx,
       changedFiles: ctx.diffInfo.changedFiles,
+      knownFlags: opts.knownFlags,
     })
     return finishHarness(findings, ctx.config, opts)
   } catch (error) {
@@ -164,8 +177,48 @@ export function cmdClones(paths, opts = {}) {
       genCtx: ctx.genCtx,
       minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
       changedFiles: ctx.diffInfo.changedFiles,
+      detectDrift: opts.nearClones === true,
     })
     return finishHarness(findings, ctx.config, opts)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+}
+
+export function cmdTrend(paths, opts = {}) {
+  const ctx = prepareContext(opts, true)
+  if (ctx.exit !== null) return ctx.exit
+  try {
+    const trendPath = resolveTrendPath(ctx.root, opts.trendFile ?? null)
+    if (opts.trendRecord === true) {
+      const files = collectFiles(paths, ctx.root, ctx.excludePaths)
+      const slop = applyRuleConfig(scanFiles(files, ctx.root, configOptions(ctx.config), ctx.genCtx), ctx.config)
+      const integrity = checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx })
+      const arch = checkArch(paths, ctx.root, archOptions(ctx, opts))
+      const cm = computeCloneMetrics(paths, ctx.root, {
+        excludePaths: ctx.excludePaths,
+        genCtx: ctx.genCtx,
+        minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
+      })
+      const drift = checkDrift(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx })
+      appendTrendEntry(
+        ctx.root,
+        {
+          slop: slop.length,
+          integrity: integrity.length,
+          arch: arch.length,
+          clones: cm.findings.length,
+          cloneDensityPct: cm.cloneDensityPct,
+          drift: drift.length,
+          totalSloc: cm.totalSloc,
+        },
+        opts.trendFile ?? null,
+      )
+    }
+    const entries = readTrendHistory(trendPath)
+    console.log(formatTrendHistory(entries, opts.format === "json" ? "json" : "text"))
+    return 0
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
@@ -389,7 +442,14 @@ export function cmdHarness(paths, opts = {}) {
       findings.push(...checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx }))
     }
     findings.push(...checkArch(paths, ctx.root, archOptions(ctx, opts)))
-    findings.push(...checkDrift(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, changedFiles: ctx.diffInfo.changedFiles }))
+    findings.push(
+      ...checkDrift(paths, ctx.root, {
+        excludePaths: ctx.excludePaths,
+        genCtx: ctx.genCtx,
+        changedFiles: ctx.diffInfo.changedFiles,
+        knownFlags: opts.knownFlags,
+      }),
+    )
     findings.push(
       ...checkClones(paths, ctx.root, {
         excludePaths: ctx.excludePaths,
