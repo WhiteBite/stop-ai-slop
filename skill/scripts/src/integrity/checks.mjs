@@ -11,18 +11,20 @@ const TEST_FILE_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
 
 const HARNESS_CONFIG_RE =
-  /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|stop-ai-slop\.baseline\.txt|\.github\/workflows\/[^/]+\.ya?ml|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
+  /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|stop-ai-slop\.baseline\.txt|\.github\/workflows\/[^/]+\.ya?ml|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.husky\/[^/]+|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|\.?oxlintrc\.json|oxlint\.json|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
 
 const IGNORE_DIRECTIVE_RE = /stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?/i
 
 const TEST_SKIP_RES = [
-  /\b(?:it|test|describe|suite|context|specify)\.(?:skip|only|todo)\s*\(/,
+  /\b(?:it|test|describe|suite|context|specify)\.(?:skip|only|todo|fixme)\s*\(/,
   /^\s*(?:xdescribe|xit|xtest|fdescribe|fit)\s*\(/,
   /^\s*@pytest\.mark\.(?:skip|skipif|xfail)\b/,
+  /\bpytest\.(?:skip|xfail)\s*\(/,
   /^\s*@unittest\.skip(?:If|Unless)?\b/,
   /^\s*#\[ignore(?:\s*=\s*"[^"]*")?\]/,
   /\bt\.(?:Skip|Skipf|SkipNow)\s*\(/,
   /^\s*@(?:Disabled|Ignore)\b/,
+  /\bexpect\.assertions\s*\(\s*0\s*\)/,
 ]
 
 const LINT_SUPPRESS_COMMENT_RES = [
@@ -350,9 +352,15 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
     }
 
     if (isTestFile(rel) && !entry.isNew) {
-      const removedAsserts = entry.removed.filter((r) => ASSERT_RE.test(r.text)).length
-      const vacuousAdded = entry.added.filter((a) => VACUOUS_ASSERT_RE.test(a.text))
-      const addedAsserts = entry.added.filter((a) => ASSERT_RE.test(a.text) && !VACUOUS_ASSERT_RE.test(a.text)).length
+      const profile = profileFor(rel) ?? PROFILES.legacy
+      const isCommented = (text) => {
+        const trimmed = text.trim()
+        if (trimmed === "") return true
+        return (profile.prefixes ?? ["//", "#", "/*", "*"]).some((p) => trimmed.startsWith(p))
+      }
+      const removedAsserts = entry.removed.filter((r) => !isCommented(r.text) && ASSERT_RE.test(r.text)).length
+      const vacuousAdded = entry.added.filter((a) => !isCommented(a.text) && VACUOUS_ASSERT_RE.test(a.text))
+      const addedAsserts = entry.added.filter((a) => !isCommented(a.text) && ASSERT_RE.test(a.text) && !VACUOUS_ASSERT_RE.test(a.text)).length
       if (removedAsserts > 0 && removedAsserts > addedAsserts) {
         findings.push({
           rel,

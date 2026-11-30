@@ -403,13 +403,19 @@ export function main(argv) {
   if (parsed === null) return 2
   const { format } = parsed
   argv = parsed.rest
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (VALUE_FLAGS.has(a)) {
+      i++
+      continue
+    }
+    if (a.startsWith("--") && !KNOWN_FLAGS.has(a) && a !== "--lang") {
+      console.error(T("unknownFlag", a))
+      return 2
+    }
+  }
   for (const [flag, run] of MODES) {
     if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions })
-  }
-  const unknown = argv.filter((a) => a.startsWith("--") && !KNOWN_FLAGS.has(a) && a !== "--lang")
-  if (unknown.length > 0) {
-    console.error(T("unknownFlag", unknown[0]))
-    return 2
   }
   return cmdScan(positionalPaths(argv), {
     writeBaseline: argv.includes("--baseline-write"),

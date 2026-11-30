@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { RULE_BY_ID } from "./rules.mjs"
+import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 
 export const CONFIG_KEYS = [
   "maxCommentLength",
@@ -15,6 +16,7 @@ export const CONFIG_KEYS = [
   "archAllowCycles",
   "archLayers",
   "cloneMinLines",
+  "harnessRules",
 ]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -47,6 +49,7 @@ export function loadConfig(root) {
     archAllowCycles: [],
     archLayers: [],
     cloneMinLines: null,
+    harnessRules: new Map(),
   }
   const unquote = (v) => {
     if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
@@ -118,7 +121,7 @@ export function loadConfig(root) {
       }
       continue
     }
-    if (section === "rules" && /^\s/.test(raw)) {
+    if ((section === "rules" || section === "harnessRules") && /^\s/.test(raw)) {
       const m = /^([^:]+):\s*(.*)$/.exec(t)
       if (m !== null) {
         const id = m[1].trim()
@@ -126,10 +129,13 @@ export function loadConfig(root) {
         if (sev !== "off" && sev !== "warning" && sev !== "error") {
           throw new Error(`slop-gate: ${path}:${i + 1}: недопустимое severity "${sev}" (ожидается off, warning или error)`)
         }
-        if (!RULE_BY_ID.has(id)) {
-          throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное правило "${id}"`)
+        const isHarness = section === "harnessRules"
+        const known = isHarness ? HARNESS_RULE_MAP.has(id) : RULE_BY_ID.has(id)
+        if (!known) {
+          const kind = isHarness ? "harness-правило" : "правило"
+          throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное ${kind} "${id}"`)
         }
-        config.rules.set(id, sev)
+        ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
       }
       continue
     }
@@ -238,6 +244,8 @@ export function loadConfig(root) {
       section = "archLayers"
       layerEntry = null
       layerSub = null
+    } else if (key === "harnessRules") {
+      section = "harnessRules"
     } else if (key === "rules") {
       section = "rules"
     } else if (key === "overrides") {
@@ -260,10 +268,10 @@ export function configOptions(config) {
   return Object.keys(opts).length === 0 ? null : opts
 }
 export function applyRuleConfig(findings, config) {
-  if (config === null || (config.rules.size === 0 && config.overrides.length === 0)) return findings
+  if (config === null || (config.rules.size === 0 && config.overrides.length === 0 && (config.harnessRules?.size ?? 0) === 0)) return findings
   const out = []
   for (const f of findings) {
-    let sev = config.rules.get(f.rule)
+    let sev = config.rules.get(f.rule) ?? config.harnessRules?.get(f.rule)
     for (const o of config.overrides) {
       if (!o.paths.some((p) => pathMatches(f.rel, p))) continue
       const oSev = o.rules.get(f.rule)

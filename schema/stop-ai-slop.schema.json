@@ -95,6 +95,17 @@
       "type": "integer",
       "minimum": 4,
       "description": "Минимальный размер дубликата в исполняемых строках (SLOC) для правила clone/block-dup (по умолчанию 10)."
+    },
+    "harnessRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(integrity/test-skip|integrity/empty-catch|integrity/lint-suppress|integrity/stub-todo|integrity/assert-drop|integrity/harness-tamper|arch/module-cycle|arch/layer-boundary|arch/long-file|arch/wide-directory|drift/unresolved-import|drift/broken-doc-ref|clone/block-dup)$": {
+          "type": "string",
+          "enum": ["error", "warning", "off"]
+        }
+      },
+      "description": "Переопределение severity по id v3 harness-правила: error, warning или off."
     }
   }
 }

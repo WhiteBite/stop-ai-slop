@@ -118,7 +118,9 @@ Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 �
 
 ## Форматы вывода
 
-По умолчанию — человекочитаемый текст с итоговой строкой `slop-gate: …`. Флаг `--format <text|json|sarif>` (режимы `scan`, `--staged`, `--diff`) переключает stdout на машиночитаемый формат: печатается только JSON, итоговая строка не выводится. Коды выхода от формата не зависят — по-прежнему 0/1/2.
+По умолчанию — человекочитаемый текст с итоговой строкой `slop-gate: …` (цвет на TTY; учитывает `NO_COLOR` / `FORCE_COLOR`). Флаг `--format <text|json|sarif|agent>` переключает stdout на машиночитаемый или агентский формат. Коды выхода от формата не зависят — по-прежнему 0/1/2.
+
+`--format agent` — компактный протокол для AI-агентов: ограничивает вывод топ-5 находками (сначала ошибки), без ANSI-шума, с полями `GRAPH` (где применимо), `WHY`, `FIX`, `DO NOT` и каналом эскалации `IF BLOCKED`.
 
 `--format json` — Reviewdog RDFormat: один JSON-объект в одну строку (pipe-friendly), `diagnostics` отсортированы по пути и строке, пустой результат — `diagnostics: []`:
 
@@ -126,7 +128,7 @@ Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 �
 npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporter=github-pr-review
 ```
 
-`--format sarif` — SARIF 2.1.0 с отступом в два пробела; массив `rules` перечисляет все правила независимо от находок, `results` — только реальные находки. Загрузка в GitHub code scanning:
+`--format sarif` — SARIF 2.1.0 с отступом в два пробела, `partialFingerprints`, `ruleIndex`, RFC-3986 URI, `startColumn`/`endLine` и `relatedLocations`; `rules` перечисляет все L1-правила плюс активные harness-правила. Загрузка в GitHub code scanning:
 
 ```yaml
 - run: npx stop-ai-slop --diff origin/${{ github.base_ref }} --format sarif > results.sarif
@@ -134,6 +136,21 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
   with:
     sarif_file: results.sarif
 ```
+
+## Agent-First Harness (v3-слои)
+
+Помимо slop-комментариев, v3 добавляет четыре детерминированных слоя верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`):
+
+```
+npx stop-ai-slop --integrity --staged        # анти-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
+npx stop-ai-slop --arch --diff main          # циклы импортов Tarjan SCC (+ Unicode-схема), границы слоёв, SLOC-лимит, широкие каталоги
+npx stop-ai-slop --drift                     # галлюцинированные импорты (JS/TS/Py/Go/Rust) + битые пути/скрипты в AGENTS.md/docs/*.md
+npx stop-ai-slop --clones --diff main        # структурный детектор копипасты (с нормализацией имён переменных, clone/block-dup)
+npx stop-ai-slop --harness --format agent    # все слои вместе в одном компактном проходе
+npx stop-ai-slop scan . --cache              # инкрементальный кэш скана по mtime/size (или STOP_AI_SLOP_CACHE=1)
+```
+
+В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
 
 ## Язык вывода
 
@@ -218,7 +235,7 @@ npx stop-ai-slop --mcp
 
 Сервер поддерживает протоколы `2024-11-05`, `2025-11-25`, `2026-07-28` — версия согласуется на `initialize`. Пакетные JSON-RPC-запросы (массив на входе) получают ответ массивом. stdout несёт только сообщения протокола, логи пишутся в stderr. `slop_scan` резолвит `.stop-ai-slop.yaml` и baseline из git-корня сканируемого пути, а не из cwd сервера.
 
-Три инструмента:
+Четыре инструмента (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — запуск v3-слоёв `integrity`/`arch`/`drift`/`clones`/`all` в формате `agent` по умолчанию):
 
 | Инструмент | Аргументы | Описание |
 | --- | --- | --- |

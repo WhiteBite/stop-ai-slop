@@ -72,9 +72,10 @@ function prepareContext(opts, needLayers = false) {
   return { exit: null, root, config, layers, diffInfo, excludePaths: config?.excludePaths ?? [], genCtx: genContext(root, config) }
 }
 
-function finishHarness(findings, opts) {
-  printFindings(findings, opts.format ?? "text", opts.strict === true, opts.annotations === true)
-  return failsGate(findings, opts.strict === true) ? 1 : 0
+function finishHarness(findings, config, opts) {
+  const configured = applyRuleConfig(findings, config)
+  printFindings(configured, opts.format ?? "text", opts.strict === true, opts.annotations === true)
+  return failsGate(configured, opts.strict === true) ? 1 : 0
 }
 
 function archOptions(ctx, opts) {
@@ -111,7 +112,7 @@ export function cmdArch(paths, opts = {}) {
       return 2
     }
   }
-  return finishHarness(findings, opts)
+  return finishHarness(findings, ctx.config, opts)
 }
 
 export function cmdIntegrity(paths, opts = {}) {
@@ -122,7 +123,7 @@ export function cmdIntegrity(paths, opts = {}) {
       ctx.diffInfo.diff !== null
         ? checkIntegrityDiff(ctx.diffInfo.diff, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx })
         : checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx })
-    return finishHarness(findings, opts)
+    return finishHarness(findings, ctx.config, opts)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
@@ -138,7 +139,7 @@ export function cmdDrift(paths, opts = {}) {
       genCtx: ctx.genCtx,
       changedFiles: ctx.diffInfo.changedFiles,
     })
-    return finishHarness(findings, opts)
+    return finishHarness(findings, ctx.config, opts)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
@@ -155,7 +156,7 @@ export function cmdClones(paths, opts = {}) {
       minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
       changedFiles: ctx.diffInfo.changedFiles,
     })
-    return finishHarness(findings, opts)
+    return finishHarness(findings, ctx.config, opts)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
@@ -190,5 +191,5 @@ export function cmdHarness(paths, opts = {}) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-  return finishHarness(findings, opts)
+  return finishHarness(findings, ctx.config, opts)
 }

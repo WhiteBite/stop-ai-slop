@@ -113,6 +113,7 @@ export interface SlopConfig {
   archAllowCycles: string[]
   archLayers: ArchLayerConfig[]
   cloneMinLines: number | null
+  harnessRules: Map<string, string>
 }
 export declare const CONFIG_KEYS: string[]
 export declare function loadConfig(root: string): SlopConfig | null

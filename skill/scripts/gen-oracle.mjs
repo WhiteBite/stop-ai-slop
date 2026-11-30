@@ -81,6 +81,17 @@ export const INTEGRITY_DIFF_CASES = [
     ].join("\n"),
   },
   {
+    name: "l2-commented-out-assert-drop",
+    diff: [
+      "diff --git a/src/auth.test.ts b/src/auth.test.ts",
+      "--- a/src/auth.test.ts",
+      "+++ b/src/auth.test.ts",
+      "@@ -1,2 +1,2 @@",
+      "-expect(login(user)).toBe(true)",
+      "+// expect(login(user)).toBe(true)",
+    ].join("\n"),
+  },
+  {
     name: "l2-harness-tamper",
     diff: [
       "diff --git a/.stop-ai-slop.yaml b/.stop-ai-slop.yaml",

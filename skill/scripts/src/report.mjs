@@ -249,9 +249,11 @@ export function failsGate(findings, strict) {
 
 export function resolveRuleId(ruleId) {
   if (RULE_BY_ID.has(ruleId)) return ruleId
-  const prefixed = `vend/${ruleId}`
-  if (RULE_BY_ID.has(prefixed)) return prefixed
   if (findHarnessRule(ruleId) !== null) return ruleId
+  for (const prefix of ["vend/", "integrity/", "arch/", "drift/", "clone/"]) {
+    const candidate = prefix + ruleId
+    if (RULE_BY_ID.has(candidate) || findHarnessRule(candidate) !== null) return candidate
+  }
   return null
 }
 
