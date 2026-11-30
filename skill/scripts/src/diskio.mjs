@@ -12,3 +12,13 @@ export function readDisk(filePath) {
     return error instanceof Error && "code" in error && error.code === "ENOENT" ? null : undefined
   }
 }
+export function readScannable(file) {
+  let text
+  try {
+    text = decodeText(readFileSync(file))
+  } catch {
+    return null
+  }
+  if (text.slice(0, 8192).includes("\u0000")) return null
+  return text
+}

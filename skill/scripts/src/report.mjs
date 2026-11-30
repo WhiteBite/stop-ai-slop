@@ -1,11 +1,46 @@
+import { createHash } from "node:crypto"
 import { RULES, RULE_BY_ID } from "./rules.mjs"
-import { T, rt } from "./i18n.mjs"
+import { HARNESS_RULES, findHarnessRule, harnessRuleField } from "./harness-rules.mjs"
+import { fingerprint } from "./baseline.mjs"
+import { createPaint, supportsColor } from "./picture.mjs"
+import { T, currentLang, rt } from "./i18n.mjs"
 import { packageVersion } from "./version.mjs"
 
 export function sortedFindings(findings) {
   return [...findings].sort((a, b) => (a.rel === b.rel ? a.lineNo - b.lineNo : a.rel < b.rel ? -1 : 1))
 }
+
 const withReason = (msg, f) => (f.reason === undefined ? msg : `${msg} (${f.reason})`)
+
+function ruleField(ruleId, key) {
+  if (RULE_BY_ID.has(ruleId)) return rt(ruleId, key)
+  const hr = findHarnessRule(ruleId)
+  if (hr !== null) return harnessRuleField(hr, key)
+  return ""
+}
+
+function ruleMessageRaw(ruleId) {
+  if (RULE_BY_ID.has(ruleId)) return RULE_BY_ID.get(ruleId).message
+  const hr = findHarnessRule(ruleId)
+  return hr !== null ? hr.message : ruleId
+}
+
+export function artifactUri(rel) {
+  return String(rel)
+    .replaceAll("\\", "/")
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/")
+}
+
+function resultFingerprint(f) {
+  if (Array.isArray(f.lines) && f.lines.length > 0) return fingerprint(f)
+  return createHash("sha256")
+    .update(`${f.rel}\0${f.rule}\0${f.lineNo}\0${f.reason ?? ""}`)
+    .digest("hex")
+    .slice(0, 16)
+}
+
 export function toolVersion() {
   try {
     return packageVersion()
@@ -13,12 +48,13 @@ export function toolVersion() {
     return "0.0.0"
   }
 }
+
 export function toRdjson(findings) {
   const sorted = sortedFindings(findings)
   const out = {
     source: { name: "stop-ai-slop", url: "https://github.com/WhiteBite/stop-ai-slop" },
     diagnostics: sorted.map((f) => ({
-      message: withReason(RULE_BY_ID.get(f.rule).message, f),
+      message: withReason(ruleMessageRaw(f.rule), f),
       location: { path: f.rel, range: { start: { line: f.lineNo } } },
       code: { value: f.rule },
       ruleId: f.rule,
@@ -30,6 +66,23 @@ export function toRdjson(findings) {
 }
 
 export function toSarif(findings) {
+  const sorted = sortedFindings(findings)
+  const driverRules = RULES.map((r) => ({
+    id: r.id,
+    shortDescription: { text: r.message },
+    defaultConfiguration: { level: r.severity },
+  }))
+  const indexById = new Map(driverRules.map((r, i) => [r.id, i]))
+  for (const f of sorted) {
+    if (indexById.has(f.rule)) continue
+    const hr = findHarnessRule(f.rule)
+    indexById.set(f.rule, driverRules.length)
+    driverRules.push({
+      id: f.rule,
+      shortDescription: { text: hr ? hr.message : f.rule },
+      defaultConfiguration: { level: hr ? hr.severity : f.severity },
+    })
+  }
   return JSON.stringify(
     {
       $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
@@ -41,26 +94,39 @@ export function toSarif(findings) {
               name: "stop-ai-slop",
               version: toolVersion(),
               informationUri: "https://github.com/WhiteBite/stop-ai-slop",
-              rules: RULES.map((r) => ({
-                id: r.id,
-                shortDescription: { text: r.message },
-                defaultConfiguration: { level: r.severity },
-              })),
+              rules: driverRules,
             },
           },
-          results: sortedFindings(findings).map((f) => ({
-            ruleId: f.rule,
-            level: f.severity,
-            message: { text: withReason(RULE_BY_ID.get(f.rule).message, f) },
-            locations: [
-              {
-                physicalLocation: {
-                  artifactLocation: { uri: f.rel, uriBaseId: "SRCROOT" },
-                  region: { startLine: f.lineNo },
+          results: sorted.map((f) => {
+            const region = { startLine: Math.max(1, f.lineNo || 1), startColumn: 1 }
+            if (Array.isArray(f.lines) && f.lines.length > 1) region.endLine = region.startLine + f.lines.length - 1
+            const res = {
+              ruleId: f.rule,
+              ruleIndex: indexById.get(f.rule),
+              level: f.severity,
+              message: { text: withReason(ruleMessageRaw(f.rule), f) },
+              partialFingerprints: { "stop-ai-slop/v2": resultFingerprint(f) },
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: artifactUri(f.rel), uriBaseId: "SRCROOT" },
+                    region,
+                  },
                 },
-              },
-            ],
-          })),
+              ],
+            }
+            if (Array.isArray(f.related) && f.related.length > 0) {
+              res.relatedLocations = f.related.map((relLoc, idx) => ({
+                id: idx + 1,
+                message: { text: relLoc.message ?? relLoc.rel },
+                physicalLocation: {
+                  artifactLocation: { uri: artifactUri(relLoc.rel), uriBaseId: "SRCROOT" },
+                  region: { startLine: Math.max(1, relLoc.lineNo || 1), startColumn: 1 },
+                },
+              }))
+            }
+            return res
+          }),
         },
       ],
     },
@@ -68,16 +134,82 @@ export function toSarif(findings) {
     2,
   )
 }
-export function findingsToText(findings, strict = false) {
+
+export function toAgentFormat(findings, opts = {}) {
+  const maxItems = opts.maxItems ?? 5
+  const strict = opts.strict === true
+  const en = currentLang() === "en"
+  const ordered = [...findings].sort((a, b) => {
+    const sa = a.severity === "error" ? 0 : 1
+    const sb = b.severity === "error" ? 0 : 1
+    if (sa !== sb) return sa - sb
+    if (a.rel !== b.rel) return a.rel < b.rel ? -1 : 1
+    if (a.lineNo !== b.lineNo) return a.lineNo - b.lineNo
+    return a.rule < b.rule ? -1 : a.rule > b.rule ? 1 : 0
+  })
+  const errors = ordered.filter((f) => f.severity === "error").length
+  const warnings = ordered.length - errors
+  const failed = strict ? ordered.length > 0 : errors > 0
+  if (ordered.length === 0) {
+    return "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
+  }
+  const status = failed ? "FAIL" : "WARN"
+  const out = [`STOP-AI-SLOP HARNESS [${status}] — ${errors} error(s), ${warnings} warning(s)`]
+  const shown = ordered.slice(0, maxItems)
+  for (let i = 0; i < shown.length; i++) {
+    const f = shown[i]
+    const sev = f.severity === "error" ? "ERROR" : "WARN"
+    const why = ruleField(f.rule, "why")
+    const fix = f.fixHint ?? ruleField(f.rule, "instead")
+    const hr = findHarnessRule(f.rule)
+    const doNot =
+      (hr ? harnessRuleField(hr, "doNot") : "") ||
+      (en
+        ? "Do not rephrase the slop comment or add a blind ignore directive to bypass this rule."
+        : "Не перефразируйте мусорный комментарий и не добавляйте слепое подавление ради обхода.")
+    const ifBlocked =
+      (hr ? harnessRuleField(hr, "ifBlocked") : "") ||
+      (en
+        ? "If this finding blocks a required invariant, pause and ask the user instead of working around the gate."
+        : "Если правило мешает обязательному требованию, остановитесь и спросите пользователя вместо обхода.")
+    out.push("")
+    out.push(`[${i + 1}/${ordered.length}] ${sev} [${f.rule}] ${f.rel}:${f.lineNo}`)
+    out.push(`MSG: ${withReason(ruleField(f.rule, "message"), f)}`)
+    if (f.picture) {
+      out.push("GRAPH:")
+      out.push(f.picture)
+    }
+    if (why) out.push(`WHY: ${why}`)
+    if (fix) out.push(`FIX: ${fix}`)
+    out.push(`DO NOT: ${doNot}`)
+    out.push(`IF BLOCKED: ${ifBlocked}`)
+  }
+  const hidden = ordered.length - shown.length
+  if (hidden > 0) {
+    out.push("")
+    out.push(
+      en
+        ? `... +${hidden} more finding(s) hidden to protect context budget; fix the above first and re-run.`
+        : `... ещё ${hidden} находок скрыто для экономии контекста; исправьте верхние и перезапустите проверку.`,
+    )
+  }
+  return out.join("\n")
+}
+
+export function findingsToText(findings, strict = false, color = supportsColor()) {
+  const paint = createPaint(color)
   const lines = []
   for (const f of sortedFindings(findings)) {
-    lines.push(`${f.rel}:${f.lineNo} ${f.rule} [${f.severity}] ${withReason(rt(f.rule, "message"), f)}`)
-    lines.push(`  instead: ${rt(f.rule, "instead")}`)
+    const sevTag = f.severity === "error" ? paint.red(`[${f.severity}]`) : paint.yellow(`[${f.severity}]`)
+    const loc = paint.bold(`${f.rel}:${f.lineNo}`)
+    lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withReason(ruleField(f.rule, "message"), f)}`)
+    lines.push(paint.dim(`  instead: ${f.fixHint ?? ruleField(f.rule, "instead")}`))
+    if (f.picture) lines.push(f.picture)
   }
   const errors = findings.filter((f) => f.severity === "error").length
-  if (findings.length === 0) lines.push(T("clean"))
-  else if (strict && errors === 0) lines.push(T("findingsStrict", findings.length))
-  else lines.push(T("findingsCount", findings.length, errors))
+  if (findings.length === 0) lines.push(paint.green(T("clean")))
+  else if (strict && errors === 0) lines.push(paint.yellow(T("findingsStrict", findings.length)))
+  else lines.push(errors > 0 ? paint.red(T("findingsCount", findings.length, errors)) : paint.yellow(T("findingsCount", findings.length, errors)))
   return lines.join("\n")
 }
 
@@ -89,7 +221,7 @@ export function annotationsToText(findings) {
   const lines = []
   for (const f of sortedFindings(findings)) {
     const level = f.severity === "error" ? "error" : "warning"
-    lines.push(`::${level} file=${f.rel},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withReason(rt(f.rule, "message"), f)}`)}`)
+    lines.push(`::${level} file=${f.rel},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withReason(ruleField(f.rule, "message"), f)}`)}`)
   }
   return lines.join("\n")
 }
@@ -103,29 +235,44 @@ export function printFindings(findings, format = "text", strict = false, annotat
     console.log(toSarif(findings))
     return
   }
+  if (format === "agent") {
+    console.log(toAgentFormat(findings, { strict }))
+    return
+  }
   if (annotations && findings.length > 0) console.log(annotationsToText(findings))
   console.log(findingsToText(findings, strict))
 }
+
 export function failsGate(findings, strict) {
   return strict ? findings.length > 0 : findings.some((f) => f.severity === "error")
 }
+
 export function resolveRuleId(ruleId) {
   if (RULE_BY_ID.has(ruleId)) return ruleId
   const prefixed = `vend/${ruleId}`
-  return RULE_BY_ID.has(prefixed) ? prefixed : null
+  if (RULE_BY_ID.has(prefixed)) return prefixed
+  if (findHarnessRule(ruleId) !== null) return ruleId
+  return null
 }
+
 export function explainText(ruleId) {
   const id = resolveRuleId(ruleId)
   if (id === null) return null
-  const rule = RULE_BY_ID.get(id)
-  return [
-    `${rt(id, "id") ?? rule.id} [${rule.severity}]`,
-    `Message: ${rt(id, "message")}`,
-    `Why: ${rt(id, "why")}`,
-    `Instead of: ${rt(id, "instead")}`,
-    `Write: ${rt(id, "write")}`,
-    `Ignore it when: ${rt(id, "ignoreWhen")}`,
-  ].join("\n")
+  const rule = RULE_BY_ID.get(id) ?? findHarnessRule(id)
+  const lines = [
+    `${rule.id} [${rule.severity}]`,
+    `Message: ${ruleField(id, "message")}`,
+    `Why: ${ruleField(id, "why")}`,
+    `Instead of: ${ruleField(id, "instead")}`,
+    `Write: ${ruleField(id, "write")}`,
+    `Ignore it when: ${ruleField(id, "ignoreWhen")}`,
+  ]
+  const hr = findHarnessRule(id)
+  if (hr !== null) {
+    lines.push(`Do not: ${harnessRuleField(hr, "doNot")}`)
+    lines.push(`If blocked: ${harnessRuleField(hr, "ifBlocked")}`)
+  }
+  return lines.join("\n")
 }
 
 export function cmdPolicy() {
@@ -138,7 +285,8 @@ export function cmdPolicy() {
 export function cmdExplain(ruleId) {
   const text = explainText(ruleId)
   if (text === null) {
-    console.error(T("unknownRule", ruleId, RULES.map((r) => r.id).join(", ")))
+    const allIds = [...RULES.map((r) => r.id), ...HARNESS_RULES.map((r) => r.id)]
+    console.error(T("unknownRule", ruleId, allIds.join(", ")))
     return 2
   }
   console.log(text)

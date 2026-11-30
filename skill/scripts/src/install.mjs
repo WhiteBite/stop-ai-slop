@@ -171,7 +171,16 @@ export function generateRulesContent() {
   for (const rule of RULES) {
     lines.push(`- \`${rule.id}\` (${rule.severity}): ${rule.message}${rule.instead ? ` Вместо: ${rule.instead}` : ""}`)
   }
-  lines.push("", "## Проверка", "", "npx stop-ai-slop scan . — полный скан; npx stop-ai-slop --staged — только staged-строки.")
+  lines.push(
+    "",
+    "## Анти-обход",
+    "",
+    "Не обходите гейт косметическим перефразированием, пропусками тестов (.skip/#[ignore]), пустыми catch {} или ослаблением конфига; при конфликте остановитесь и спросите пользователя.",
+    "",
+    "## Проверка",
+    "",
+    "npx stop-ai-slop scan . — полный скан; npx stop-ai-slop --staged — staged-строки; npx stop-ai-slop --harness --format agent — все слои (comments + integrity + arch + drift).",
+  )
   return lines.join("\n") + "\n"
 }
 

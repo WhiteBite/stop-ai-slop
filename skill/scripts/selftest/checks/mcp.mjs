@@ -60,7 +60,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   )
   const listClean = [3, 6, 9, 12].every((id) => {
     const result = byId.get(id)?.result
-    return Array.isArray(result?.tools) && result.tools.length === 3 && result.resultType === undefined
+    return Array.isArray(result?.tools) && result.tools.length === 4 && result.resultType === undefined
   })
   check(
     "mcp-resulttype-tools-list: tools/list без resultType при любой negotiate-версии",
@@ -156,7 +156,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
       batchFirst.every((r) => r.jsonrpc === "2.0") &&
       batchFirst[0].result?.protocolVersion === "2024-11-05" &&
       Array.isArray(batchFirst[1].result?.tools) &&
-      batchFirst[1].result.tools.length === 3 &&
+      batchFirst[1].result.tools.length === 4 &&
       JSON.stringify(batchFirst[2].result) === "{}" &&
       batchFirst[3].result?.content?.[0]?.type === "text" &&
       batchFirst[3].result?.isError !== true,

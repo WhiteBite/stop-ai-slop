@@ -1,0 +1,398 @@
+import { join } from "node:path"
+import { isExcludedPath, toRel } from "../paths.mjs"
+import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
+import { makeLineClassifier } from "../classify.mjs"
+import { isCodePath } from "../detect.mjs"
+import { readScannable } from "../diskio.mjs"
+import { isGeneratedFile } from "../generated.mjs"
+import { collectFiles } from "../git.mjs"
+
+const TEST_FILE_RE =
+  /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
+
+const HARNESS_CONFIG_RE =
+  /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|stop-ai-slop\.baseline\.txt|\.github\/workflows\/[^/]+\.ya?ml|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
+
+const IGNORE_DIRECTIVE_RE = /stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?/i
+
+const TEST_SKIP_RES = [
+  /\b(?:it|test|describe|suite|context|specify)\.(?:skip|only|todo)\s*\(/,
+  /^\s*(?:xdescribe|xit|xtest|fdescribe|fit)\s*\(/,
+  /^\s*@pytest\.mark\.(?:skip|skipif|xfail)\b/,
+  /^\s*@unittest\.skip(?:If|Unless)?\b/,
+  /^\s*#\[ignore(?:\s*=\s*"[^"]*")?\]/,
+  /\bt\.(?:Skip|Skipf|SkipNow)\s*\(/,
+  /^\s*@(?:Disabled|Ignore)\b/,
+]
+
+const LINT_SUPPRESS_COMMENT_RES = [
+  /eslint-disable(?:-next-line|-line)?\b/,
+  /@ts-ignore\b/,
+  /@ts-nocheck\b/,
+  /@ts-expect-error\s*$/,
+  /#\s*type:\s*ignore\b/,
+  /#\s*noqa\b/,
+  /#\s*pragma:\s*no\s+cover\b/,
+  /#\s*pylint:\s*disable=/,
+  /\/\/\s*nolint\b/,
+]
+
+const LINT_SUPPRESS_CODE_RES = [
+  /^\s*#!?\[allow\((?:clippy::|warnings\b|dead_code\b|unused)/,
+  /^\s*@Suppress(?:Warnings)?\s*\(/,
+]
+
+const STUB_CODE_RES = [
+  /\b(?:todo|unimplemented)!\s*\(/,
+  /\braise\s+NotImplementedError\b/,
+]
+
+const STUB_THROW_RES = [
+  /\bthrow\s+(?:new\s+)?(?:Error|UnsupportedOperationException|NotImplementedException|RuntimeException)\s*\(\s*["'`][^"'`]*(?:not\s+implemented|todo|unimplemented|fixme)[^"'`]*["'`]/i,
+  /\bpanic\s*\(\s*"[^"]*(?:not\s+implemented|todo|unimplemented)[^"]*"\s*\)/i,
+]
+
+const ASSERT_RE =
+  /\b(?:expect|assert|assertEqual|assertEquals|assertNotEqual|assertTrue|assertFalse|assertThrows|assertRejects|assertDeepStrictEqual|assertStrictEqual|assert_eq|assert_ne|debug_assert|check)\s*[!(]|\bassert\.[A-Za-z_]\w*\s*\(|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\bassert\s+\S/
+
+const TS_EXT_RE = /\.(?:ts|tsx|mts|cts)$/i
+const PY_EXT_RE = /\.pyi?$/i
+const GO_EXT_RE = /\.go$/i
+
+export function isTestFile(rel) {
+  return TEST_FILE_RE.test(String(rel).replaceAll("\\", "/"))
+}
+
+export function isHarnessConfig(rel) {
+  return HARNESS_CONFIG_RE.test(String(rel).replaceAll("\\", "/"))
+}
+
+function isRuleSuppressed(lines, idx, ruleId) {
+  const check = (raw) => {
+    if (!raw) return false
+    const m = IGNORE_DIRECTIVE_RE.exec(raw)
+    if (m === null) return false
+    const list = (m[1] ?? "").trim()
+    if (list === "") return true
+    return list.split(/[\s,]+/).includes(ruleId)
+  }
+  if (check(lines[idx])) return true
+  if (idx > 0 && /stop-ai-slop-ignore-next-line/i.test(lines[idx - 1] ?? "") && check(lines[idx - 1])) return true
+  return false
+}
+
+function hasFileSuppress(lines, ruleId) {
+  const limit = Math.min(lines.length, 25)
+  for (let i = 0; i < limit; i++) {
+    const raw = lines[i] ?? ""
+    if (!/stop-ai-slop-ignore-file/i.test(raw)) continue
+    const m = IGNORE_DIRECTIVE_RE.exec(raw)
+    if (m === null) continue
+    const list = (m[1] ?? "").trim()
+    if (list === "" || list.split(/[\s,]+/).includes(ruleId)) return true
+  }
+  return false
+}
+
+function stripQuotedLiterals(line) {
+  let out = ""
+  let quote = null
+  let esc = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quote !== null) {
+      if (esc) {
+        esc = false
+      } else if (ch === "\\") {
+        esc = true
+      } else if (ch === quote) {
+        quote = null
+        out += " "
+      }
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      out += " "
+    } else {
+      out += ch
+    }
+  }
+  return out
+}
+
+function extractInlineComment(line, profile) {
+  if (!profile) return ""
+  let quote = null
+  let esc = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quote !== null) {
+      if (esc) esc = false
+      else if (ch === "\\") esc = true
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      continue
+    }
+    if (ch === "/" && line[i + 1] === "/" && profile.prefixes?.includes("//")) {
+      return line.slice(i)
+    }
+    if (ch === "/" && line[i + 1] === "*") return line.slice(i)
+    if (ch === "#" && profile.prefixes?.includes("#")) return line.slice(i)
+  }
+  return ""
+}
+
+export function checkIntegrityFile(rel, lines, opts = {}) {
+  const normRel = String(rel).replaceAll("\\", "/")
+  const profile = profileFor(normRel) ?? PROFILES.legacy
+  const classify = makeLineClassifier(profile)
+  const testFile = isTestFile(normRel)
+  const pyFile = PY_EXT_RE.test(normRel)
+  const goFile = GO_EXT_RE.test(normRel)
+  const tsFile = TS_EXT_RE.test(normRel)
+  const allowedLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
+  const findings = []
+
+  const suppressedFile = {
+    skip: hasFileSuppress(lines, "integrity/test-skip"),
+    catch: hasFileSuppress(lines, "integrity/empty-catch"),
+    suppress: hasFileSuppress(lines, "integrity/lint-suppress"),
+    stub: hasFileSuppress(lines, "integrity/stub-todo"),
+  }
+
+  const kinds = lines.map((raw) => classify(raw))
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineNo = i + 1
+    if (allowedLines !== null && !allowedLines.has(lineNo)) continue
+    const raw = lines[i]
+    const kind = kinds[i]
+    const isCode = kind === "code"
+    const codeNoStrings = isCode ? stripQuotedLiterals(raw) : ""
+
+    if (testFile && isCode && !suppressedFile.skip && !isRuleSuppressed(lines, i, "integrity/test-skip")) {
+      if (TEST_SKIP_RES.some((re) => re.test(codeNoStrings))) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/test-skip",
+          severity: "error",
+          lineNo,
+          lines: [raw],
+          reason: raw.trim().slice(0, 80),
+        })
+      }
+    }
+
+    if (isCode && !suppressedFile.catch && !isRuleSuppressed(lines, i, "integrity/empty-catch")) {
+      let emptyCatchReason = null
+      if (pyFile) {
+        if (/^\s*except\b[^:]*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$/.test(raw)) {
+          emptyCatchReason = raw.trim()
+        } else if (/^\s*except\b[^:]*:\s*(?:#.*)?$/.test(raw)) {
+          const exceptIndent = raw.match(/^\s*/)[0].length
+          let j = i + 1
+          while (j < lines.length && lines[j].trim() === "") j++
+          if (j < lines.length) {
+            const nextRaw = lines[j]
+            const nextIndent = nextRaw.match(/^\s*/)[0].length
+            if (nextIndent > exceptIndent && /^\s*(?:pass|\.\.\.)\s*(?:#.*)?$/.test(nextRaw)) {
+              let k = j + 1
+              while (k < lines.length && lines[k].trim() === "") k++
+              const nextStmtIndent = k < lines.length ? lines[k].match(/^\s*/)[0].length : 0
+              if (k >= lines.length || nextStmtIndent <= exceptIndent) emptyCatchReason = "except: pass"
+            }
+          }
+        }
+      } else if (goFile) {
+        if (/\bif\s+err\s*!=\s*nil\s*\{\s*\}/.test(codeNoStrings)) {
+          emptyCatchReason = "if err != nil {}"
+        } else if (/\bif\s+err\s*!=\s*nil\s*\{\s*$/.test(codeNoStrings)) {
+          let j = i + 1
+          while (j < lines.length && lines[j].trim() === "") j++
+          if (j < lines.length && /^\s*\}\s*$/.test(lines[j])) emptyCatchReason = "empty if err != nil block"
+        }
+      } else {
+        if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(codeNoStrings)) {
+          emptyCatchReason = "catch {}"
+        } else if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/.test(codeNoStrings)) {
+          let j = i + 1
+          while (j < lines.length && lines[j].trim() === "") j++
+          if (j < lines.length && /^\s*\}\s*(?:finally\b.*)?$/.test(lines[j])) emptyCatchReason = "empty catch block"
+        }
+      }
+      if (emptyCatchReason !== null) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/empty-catch",
+          severity: "error",
+          lineNo,
+          lines: [raw],
+          reason: emptyCatchReason,
+        })
+      }
+    }
+
+    if (!testFile && !suppressedFile.suppress && !isRuleSuppressed(lines, i, "integrity/lint-suppress")) {
+      const commentPart = isCode ? extractInlineComment(raw, profile) : raw
+      let hit = null
+      if (commentPart !== "" && LINT_SUPPRESS_COMMENT_RES.some((re) => re.test(commentPart))) {
+        hit = commentPart.trim().slice(0, 80)
+      } else if (isCode && LINT_SUPPRESS_CODE_RES.some((re) => re.test(codeNoStrings))) {
+        hit = raw.trim().slice(0, 80)
+      } else if (isCode && tsFile && /\bas\s+any\b/.test(codeNoStrings)) {
+        hit = "as any"
+      }
+      if (hit !== null) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/lint-suppress",
+          severity: "warning",
+          lineNo,
+          lines: [raw],
+          reason: hit,
+        })
+      }
+    }
+
+    if (!testFile && isCode && !suppressedFile.stub && !isRuleSuppressed(lines, i, "integrity/stub-todo")) {
+      const isStubCode = STUB_CODE_RES.some((re) => re.test(codeNoStrings))
+      const isStubThrow = /\b(?:throw|panic)\b/.test(codeNoStrings) && STUB_THROW_RES.some((re) => re.test(raw))
+      if (isStubCode || isStubThrow) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/stub-todo",
+          severity: "error",
+          lineNo,
+          lines: [raw],
+          reason: raw.trim().slice(0, 80),
+        })
+      }
+    }
+  }
+
+  return findings
+}
+
+export function parseDiffChanges(diffText) {
+  const files = new Map()
+  let cur = null
+  let inHunk = false
+  let newLine = 0
+  for (const raw of String(diffText).split("\n")) {
+    if (raw.startsWith("diff --git ")) {
+      cur = { rel: null, isNew: false, isDeleted: false, added: [], removed: [] }
+      inHunk = false
+      continue
+    }
+    if (cur === null) continue
+    if (!inHunk && raw.startsWith("--- ")) {
+      if (raw.slice(4).trim() === "/dev/null") cur.isNew = true
+      continue
+    }
+    if (!inHunk && raw.startsWith("+++ ")) {
+      const p = raw.slice(4).trim()
+      if (p === "/dev/null") {
+        cur.isDeleted = true
+      } else {
+        cur.rel = p.replace(/^b\//, "")
+        files.set(cur.rel, cur)
+      }
+      continue
+    }
+    if (raw.startsWith("@@ ")) {
+      const m = /\+(\d+)/.exec(raw)
+      newLine = m === null ? 1 : Number(m[1])
+      inHunk = true
+      continue
+    }
+    if (!inHunk || cur.rel === null) continue
+    if (raw.startsWith("+")) {
+      cur.added.push({ lineNo: newLine, text: raw.slice(1).replace(/\r$/, "") })
+      newLine++
+    } else if (raw.startsWith("-")) {
+      cur.removed.push({ text: raw.slice(1).replace(/\r$/, "") })
+    } else if (!raw.startsWith("\\")) {
+      newLine++
+    }
+  }
+  return files
+}
+
+export function checkIntegrityDiff(diffText, root, opts = {}) {
+  const excludePaths = opts.excludePaths ?? []
+  const genCtx = opts.genCtx ?? null
+  const changes = parseDiffChanges(diffText)
+  const findings = []
+
+  const touchedHarness = []
+  const touchedProd = []
+
+  for (const [rel, entry] of changes) {
+    if (entry.isDeleted) continue
+    if (isExcludedPath(rel, excludePaths)) continue
+    if (isHarnessConfig(rel)) {
+      touchedHarness.push(entry)
+    } else if (isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) && !isTestFile(rel)) {
+      touchedProd.push(rel)
+    }
+
+    if (isTestFile(rel) && !entry.isNew) {
+      const removedAsserts = entry.removed.filter((r) => ASSERT_RE.test(r.text)).length
+      const addedAsserts = entry.added.filter((a) => ASSERT_RE.test(a.text)).length
+      if (removedAsserts > 0 && removedAsserts > addedAsserts) {
+        findings.push({
+          rel,
+          rule: "integrity/assert-drop",
+          severity: "error",
+          lineNo: entry.added[0]?.lineNo ?? 1,
+          lines: [entry.added[0]?.text ?? ""],
+          reason: `removed ${removedAsserts} assertion(s), added ${addedAsserts}`,
+        })
+      }
+    }
+
+    if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
+    const disk = root ? readScannable(join(root, rel)) : null
+    const text = disk ?? entry.added.map((a) => a.text).join("\n")
+    if (isGeneratedFile(rel, text, genCtx)) continue
+    const lines = disk !== null ? disk.replaceAll("\r\n", "\n").split("\n") : entry.added.map((a) => a.text)
+    const onlyLines = disk !== null ? new Set(entry.added.map((a) => a.lineNo)) : null
+    findings.push(...checkIntegrityFile(rel, lines, { onlyLines }))
+  }
+
+  if (touchedHarness.length > 0 && touchedProd.length > 0) {
+    const sample = touchedProd.slice(0, 3).join(", ") + (touchedProd.length > 3 ? ` (+${touchedProd.length - 3})` : "")
+    for (const h of touchedHarness) {
+      findings.push({
+        rel: h.rel,
+        rule: "integrity/harness-tamper",
+        severity: "error",
+        lineNo: h.added[0]?.lineNo ?? 1,
+        lines: [h.added[0]?.text ?? h.rel],
+        reason: `modified alongside code: ${sample}`,
+      })
+    }
+  }
+
+  return findings
+}
+
+export function checkIntegrityFiles(paths, root, opts = {}) {
+  const excludePaths = opts.excludePaths ?? []
+  const genCtx = opts.genCtx ?? null
+  const files = collectFiles(paths, root, excludePaths)
+  const findings = []
+  for (const file of files) {
+    const text = readScannable(file)
+    if (text === null) continue
+    const rel = toRel(root, file)
+    if (isGeneratedFile(rel, text, genCtx)) continue
+    const lines = text.replaceAll("\r\n", "\n").split("\n")
+    findings.push(...checkIntegrityFile(rel, lines))
+  }
+  return findings
+}

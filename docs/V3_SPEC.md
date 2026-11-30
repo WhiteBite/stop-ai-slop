@@ -1,0 +1,103 @@
+# `stop-ai-slop` v3 — Agent-First Deterministic Verification Harness
+
+> **Core thesis:** AI coding agents — not humans — are the primary users of `stop-ai-slop`. Agents lose context across turns, hallucinate imports and paths, spin in no-progress edit loops, and reward-hack tests or linters when blocked. Prompts alone do not reliably prevent this; deterministic gates with token-budgeted, machine-actionable remediation messages do.
+
+## 1. Design Principles
+
+1. **Same repository, zero breaking changes.** v3 evolves `WhiteBite/stop-ai-slop` in place. Every v2 CLI flag, `.stop-ai-slop.yaml` key, `stop-ai-slop.baseline.txt` v2 fingerprint, MCP tool, hook, and exit code (`0` clean, `1` gate fail, `2` usage/pre-tool block) remains valid.
+2. **Evidence-backed layers over linter bloat.** Every rule targets a failure mode empirically documented in autonomous AI coding sessions (reward hacking, hallucinated deps, spec/doc drift, dependency cycles, monolithic files, comment slop, invisible-char supply-chain attacks).
+3. **Agent-first diagnostics (`--format agent`).** Default human output stays readable; `--format agent` emits strictly bounded diagnostics (top 5 findings, errors first) with:
+   - `ERROR` / `WARN` location + rule ID
+   - `GRAPH` (optional compact Unicode box-drawing diagram for cycles/thresholds)
+   - `WHY` (concrete failure mode)
+   - `FIX` (exact mechanical action)
+   - `DO NOT` (anti-evasion prohibition targeting known agent shortcuts)
+   - `IF BLOCKED` (explicit escalation channel — converts silent reward hacking into transparent reporting)
+4. **Circuit breaker for spinning loops.** Repeated blocks on the same `(file, rules)` within a rolling window trigger a `LOOP DETECTED` banner instructing the agent to stop cosmetic rewrites and either delete the offending construct or escalate to the user.
+5. **Two-speed language strategy.**
+   - **Layers 1–2 & 5 (text / diff / regex / manifest checks):** top-10 languages via profile lexers (and lightweight tree-sitter queries in the Rust core).
+   - **Layer 4 (module graph & architecture):** `TS/JS`, `Python`, `Go`, `Rust` first (plus `Kotlin` in the Rust/tree-sitter milestone).
+6. **Zero-cycle self-dogfooding.** `skill/scripts/src/` itself must maintain 0 module cycles (`arch-dogfood` check in `--self-test`).
+
+## 2. Five-Layer Rule Architecture
+
+The canonical 19 comment & security rules (`RULES` in `src/rules.mjs`) remain untouched for v2 parity (`detekt-rules`, `playground`, JSON Schema, `llms.txt`). New v3 harness layers live in dedicated rule namespaces (`HARNESS_RULES` in `src/harness-rules.mjs`) and are invocable independently or together via `--harness`.
+
+| Layer | CLI Flag | Rule Namespace | Purpose | Default Scope |
+|---|---|---|---|---|
+| **L1. Comment & Security** | `scan` / `--staged` / `--diff` / `--pre-tool` | `multi-line-comment`, `changelog-marker`, `vend/*` (19 rules) | Stop AI narration comments, stale changelogs, bidi/ZW/homoglyph Trojans | Diff or full repo |
+| **L2. Anti-Reward-Hacking** | `--integrity` (or `STOP_AI_SLOP_INTEGRITY=1` in `--pre-tool`) | `integrity/test-skip`, `integrity/empty-catch`, `integrity/lint-suppress`, `integrity/stub-todo`, `integrity/assert-drop`, `integrity/harness-tamper` | Catch agents cheating tests, swallowing errors, disabling linters, leaving fake-done stubs, or weakening harness config | Staged/ref diff or full scan |
+| **L3. Structural Architecture** | `--arch` | `arch/module-cycle`, `arch/layer-boundary`, `arch/long-file`, `arch/wide-directory` | Tarjan SCC cycles with cheapest cut + box-drawing diagram, layer boundaries, SLOC file limit (blank-line gaming immune), directory fan-out | Full repo or diff-scoped (`--diff` / `--staged`) |
+| **L4. Hallucination & Doc Drift** | `--drift` | `drift/unresolved-import`, `drift/broken-doc-ref` | Catch nonexistent relative imports, unlisted/hallucinated packages (`package.json`/`Cargo.toml`/`pyproject.toml`/`go.mod`), and stale paths / `npm run` scripts in `AGENTS.md`/`CLAUDE.md`/`SKILL.md`/`docs/*.md` | Full repo or diff-scoped |
+| **L5. Deep Graph & Clones (Rust core)** | Planned (Milestone 2–3) | `arch/type-tangle`, `arch/field-leak`, `arch/shallow-module`, `clone/block-dup` | Cross-file type graph via in-process `tree-sitter` + `oxc_resolver` + structural AST clone/reuse hints | Full repo (incremental cache) |
+
+Combined entry point: `stop-ai-slop --harness [--diff <ref> | --staged] [--format agent|text|json|sarif]`.
+
+## 3. Agent Output Protocol (`--format agent`)
+
+```text
+STOP-AI-SLOP HARNESS [FAIL] — 2 error(s), 1 warning(s) (showing top 5 max)
+
+[1/3] ERROR [arch/module-cycle] skill/scripts/src/fix.mjs:9
+GRAPH:
+  fix.mjs
+   └─▶ fixsuggest.mjs
+        └─▶ git.mjs
+  ━━━▶ fix.mjs  (cheapest cut: 1 import)
+WHY: Circular module imports break tree-shaking, load order, and agent localization.
+FIX: Extract shared symbol (`readScannable`) into a leaf module (e.g. `diskio.mjs`) to cut the dashed edge.
+DO NOT: Do not suppress this rule or inline duplicate code across both files to hide the import.
+IF BLOCKED: Report the exact circular dependency and ask which module owns the boundary.
+```
+
+Budget guarantees:
+- Hard cap of **5 findings** per output (sorted `error` before `warning`, then deterministic `rel`, `lineNo`, `rule`).
+- Suppressed tail prints a single count line (`... +N more finding(s) hidden; fix the above first and re-run`).
+- Zero ANSI escape sequences in `--format agent` (clean tokens for LLM context windows).
+
+## 4. No-Progress Spinning Circuit Breaker (`src/spinner.mjs`)
+
+- Triggered inside `--pre-tool` (can be disabled via `STOP_AI_SLOP_NO_BREAKER=1`; state path overrideable via `STOP_AI_SLOP_STATE`).
+- Key: normalized `(filePath, sortedRuleIds.join(","))`.
+- Rolling TTL: 10 minutes; bounded to 200 entries; clean writes to `filePath` reset all strike counters for that file.
+- Threshold: **3 consecutive blocks** on the same `(filePath, rules)` appends a `LOOP DETECTED` escalation directive:
+  - Instructs the agent to stop making cosmetic rewrites, delete the offending block cleanly, or pause and ask the human for clarification.
+
+## 5. SARIF 2.1.0 Contract
+
+`toSarif()` emits GitHub Code Scanning–compliant SARIF 2.1.0 with:
+- RFC-3986 percent-encoded forward-slash `artifactLocation.uri`
+- `ruleIndex` pointing into `tool.driver.rules` (covering both `RULES` and `HARNESS_RULES`)
+- `partialFingerprints["stop-ai-slop/v2"]` reusing canonical v2 fingerprints
+- `region.startLine`, `region.startColumn: 1`, and `region.endLine` for multi-line findings
+- `relatedLocations` for cross-file findings (`arch/module-cycle`, etc.)
+
+## 6. Rust Native Core & Differential Migration Plan
+
+Node remains the zero-install, zero-compile portable runtime (`>= 18`), while the Rust binary (`stop-ai-slop-rs`) becomes the sub-10ms native engine for heavy repos and tree-sitter-backed Layer 5 checks.
+
+### Workspace Layout (Rust Milestone)
+```text
+crates/
+  slop-core/       # 19 L1 rules, profiles, invisible-char scanner, baseline v2, config YAML
+  slop-integrity/  # L2 anti-reward-hacking diff & file rules
+  slop-arch/       # L3+L5 Tarjan SCC, tree-sitter (TS/JS/Py/Go/Rs/Kt), oxc_resolver, layer boundaries
+  slop-drift/      # L4 manifest/import resolver + markdown doc-ref verifier
+  slop-format/     # text, agent, json, sarif, rdjson, box-drawing picture renderer
+  slop-cli/        # CLI + MCP stdio server + PreToolUse/PostToolUse hook binary
+```
+
+### Parity Gate (`rust-anything` Differential Oracle)
+The Rust port is accepted **only** when `node skill/scripts/gen-oracle.mjs --diff-bin ./target/release/stop-ai-slop` passes **100%** against `tests/oracle/v2-oracle.json` across:
+- All 19 comment & security rules (positive, negative, multilingual, directives, generated files)
+- Baseline v2 fingerprints, autofix diffs, pre-tool shape-gating, and SARIF/agent output contracts
+- Integrity, Arch, and Drift test vectors
+
+See `docs/RUST_MIGRATION.md` for step-by-step migration milestones, crate dependencies, and benchmarks.
+
+## 7. Kill Criteria & Non-Goals
+
+- **No LLM calls inside the scanner.** Every check must stay 100% deterministic, offline, and fast.
+- **No external runtime npm dependencies** in the Node package (`package.json` stays zero-dep).
+- **Co-ship gate remains enforced.** Never alter detector semantics and baseline semantics in the same PR (`check-coship.mjs`).
+- **False-positive discipline.** Any new rule whose precision drops below 95% on real repos must be demoted to `warning` or tightened before enabling in default gates.

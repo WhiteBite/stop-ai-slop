@@ -1,12 +1,17 @@
 import { createInterface } from "node:readline"
 import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { gitToplevel, collectFiles, readScannable } from "./git.mjs"
+import { readScannable } from "./diskio.mjs"
+import { gitToplevel, collectFiles } from "./git.mjs"
 import { loadConfig } from "./config.mjs"
 import { configFindings } from "./gate.mjs"
 import { toRel } from "./paths.mjs"
 import { loadBaseline, maskBaselined } from "./baseline.mjs"
-import { explainText, findingsToText, toolVersion } from "./report.mjs"
+import { explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "./report.mjs"
+import { genContext } from "./generated.mjs"
+import { checkIntegrityFiles } from "./integrity/checks.mjs"
+import { checkArch } from "./arch/checks.mjs"
+import { checkDrift } from "./drift/checks.mjs"
 import { T } from "./i18n.mjs"
 
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
@@ -29,6 +34,19 @@ export const MCP_TOOLS = [
     name: "slop_baseline",
     description: "Записи baseline текущего git-корня",
     inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "slop_harness",
+    description: "Запуск v3-слоёв верификации (integrity / arch / drift / all) в компактном формате для агента",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" },
+        layer: { type: "string", enum: ["all", "integrity", "arch", "drift"], description: "Слой проверки (по умолчанию all)" },
+        format: { type: "string", enum: ["agent", "text", "json"], description: "Формат вывода (по умолчанию agent)" },
+      },
+      required: [],
+    },
   },
 ]
 export function mcpToolResult(text, isError = false, protocolVersion) {
@@ -70,6 +88,27 @@ export function mcpCallTool(name, args, protocolVersion) {
     const baseline = loadBaseline(gitToplevel(process.cwd()))
     const entries = [...baseline.legacy, ...[...baseline.fp].map((p) => `fp:${p}`)]
     return mcpToolResult(entries.length === 0 ? "baseline пуст" : entries.join("\n"), false, protocolVersion)
+  }
+  if (name === "slop_harness") {
+    const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
+    const layer = typeof args?.layer === "string" ? args.layer : "all"
+    const format = typeof args?.format === "string" ? args.format : "agent"
+    const abs = resolve(path)
+    const entry = statSync(abs, { throwIfNoEntry: false })
+    const root = gitToplevel(entry !== undefined && entry.isFile() ? dirname(abs) : abs)
+    let config
+    try {
+      config = loadConfig(root)
+    } catch (error) {
+      return mcpToolResult(`ошибка конфига: ${error.message}`, true, protocolVersion)
+    }
+    const opts = { excludePaths: config?.excludePaths ?? [], genCtx: genContext(root, config) }
+    const findings = []
+    if (layer === "all" || layer === "integrity") findings.push(...checkIntegrityFiles([abs], root, opts))
+    if (layer === "all" || layer === "arch") findings.push(...checkArch([abs], root, opts))
+    if (layer === "all" || layer === "drift") findings.push(...checkDrift([abs], root, opts))
+    const text = format === "json" ? toRdjson(findings) : format === "text" ? findingsToText(findings, false, false) : toAgentFormat(findings)
+    return mcpToolResult(text, false, protocolVersion)
   }
   return mcpToolResult(T("mcpUnknownTool", name), true, protocolVersion)
 }
