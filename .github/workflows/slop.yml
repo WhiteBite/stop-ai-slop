@@ -39,6 +39,7 @@ jobs:
       - run: node skill/scripts/rust/gen-format-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-format-catalog.mjs --check
       - run: node skill/scripts/rust/gen-generated-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-suppression-fixtures.mjs --check
 
   typecheck:
     runs-on: ubuntu-latest

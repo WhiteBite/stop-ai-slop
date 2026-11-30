@@ -7,6 +7,7 @@ mod profile_data;
 pub mod profiles;
 mod rules;
 pub mod sha256;
+pub mod suppression;
 pub mod unicode;
 pub use crate::rules::RULES;
 
