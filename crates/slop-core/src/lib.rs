@@ -2,6 +2,7 @@ pub mod baseline;
 pub mod classify;
 pub mod diff;
 pub mod diskio;
+pub mod generated;
 mod profile_data;
 pub mod profiles;
 mod rules;
