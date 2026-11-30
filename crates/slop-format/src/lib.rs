@@ -13,6 +13,8 @@ pub struct TextFields {
     message: &'static str,
     why: &'static str,
     instead: &'static str,
+    write: &'static str,
+    ignore_when: &'static str,
     do_not: &'static str,
     if_blocked: &'static str,
 }
@@ -20,6 +22,7 @@ pub struct TextFields {
 pub struct RuleText {
     id: &'static str,
     severity: &'static str,
+    harness: bool,
     ru: TextFields,
     en: TextFields,
 }
@@ -39,6 +42,70 @@ fn fields(id: &str, lang: Language) -> Option<&'static TextFields> {
         Language::En => &r.en,
         Language::Ru => &r.ru,
     })
+}
+
+/// Formats the documented rule, including Node-compatible unqualified IDs.
+pub fn explain_rule(id: &str, lang: Language) -> Option<String> {
+    let found = rule(id).or_else(|| {
+        [
+            "vend/",
+            "integrity/",
+            "arch/",
+            "drift/",
+            "clone/",
+            "ui/",
+            "prose/",
+            "verify/",
+            "epistemic/",
+        ]
+        .iter()
+        .find_map(|prefix| rule(&format!("{prefix}{id}")))
+    })?;
+    let text = match lang {
+        Language::En => &found.en,
+        Language::Ru => &found.ru,
+    };
+    let mut out = format!(
+        "{} [{}]\nMessage: {}\nWhy: {}\nInstead of: {}\nWrite: {}\nIgnore it when: {}",
+        found.id,
+        found.severity,
+        text.message,
+        text.why,
+        text.instead,
+        text.write,
+        text.ignore_when
+    );
+    if found.harness {
+        out.push_str(&format!(
+            "\nDo not: {}\nIf blocked: {}",
+            text.do_not, text.if_blocked
+        ));
+    }
+    Some(out)
+}
+
+pub fn policy(lang: Language) -> String {
+    let first = match lang {
+        Language::En => metadata::POLICY_EN,
+        Language::Ru => metadata::POLICY_RU,
+    };
+    let mut lines = vec![first.to_owned()];
+    lines.extend(RULE_TEXTS.iter().filter(|r| !r.harness).map(|r| {
+        let text = match lang {
+            Language::En => &r.en,
+            Language::Ru => &r.ru,
+        };
+        format!("{} [{}] {}", r.id, r.severity, text.message)
+    }));
+    lines.join("\n")
+}
+
+pub fn known_rule_ids() -> String {
+    RULE_TEXTS
+        .iter()
+        .map(|r| r.id)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn raw_message(id: &str) -> &str {
