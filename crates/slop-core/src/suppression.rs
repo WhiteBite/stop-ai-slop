@@ -40,7 +40,7 @@ enum Kind {
     File,
 }
 
-fn strip_marker(line: &str) -> &str {
+pub(crate) fn strip_marker(line: &str) -> &str {
     let mut body = js_trim(line);
     let prefix = if body.starts_with("//") {
         body.chars().take_while(|c| *c == '/').count()
@@ -125,6 +125,10 @@ fn directive<'a>(line: &'a str, class: LineClass, profile: &Profile) -> Option<(
         }
     }
     None
+}
+
+pub(crate) fn is_directive(line: &str, class: LineClass, profile: &Profile) -> bool {
+    directive(line, class, profile).is_some()
 }
 
 fn ids(tail: &str) -> Option<HashSet<String>> {

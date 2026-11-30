@@ -41,6 +41,8 @@ jobs:
       - run: node skill/scripts/rust/gen-generated-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-suppression-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-security-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-marker-scan-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-why-fixtures.mjs --check
 
   typecheck:
     runs-on: ubuntu-latest

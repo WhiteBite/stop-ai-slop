@@ -3,14 +3,17 @@ pub mod classify;
 pub mod diff;
 pub mod diskio;
 pub mod generated;
+pub mod marker_scan;
 mod profile_data;
 pub mod profiles;
 mod rules;
+mod runs;
 pub mod security_scan;
 pub mod sha256;
 pub mod slop_classify;
 pub mod suppression;
 pub mod unicode;
+pub mod why;
 pub use crate::rules::RULES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
