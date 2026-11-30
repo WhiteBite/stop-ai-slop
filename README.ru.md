@@ -139,7 +139,7 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
 
 ## Agent-First Harness (v3-слои)
 
-Помимо slop-комментариев, v3 добавляет четыре детерминированных слоя верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`):
+Помимо slop-комментариев, v3 добавляет четыре детерминированных слоя верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`, план v3.1→v4.0 в `docs/ROADMAP.md`):
 
 ```
 npx stop-ai-slop --integrity --staged        # анти-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
