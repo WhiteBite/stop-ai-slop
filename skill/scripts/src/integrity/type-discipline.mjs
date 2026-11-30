@@ -1,11 +1,11 @@
-const TS_EXT_RE = /\.(?:[cm]?ts|tsx)$/i
-const PY_EXT_RE = /\.py$/i
-const SAFETY_RE = /(?:\/\/|#)\s*SAFETY\s*:\s*\S/i
+export const TS_EXT_RE = /\.(?:[cm]?ts|tsx)$/i
+export const PY_EXT_RE = /\.py$/i
+export const SAFETY_RE = /(?:\/\/|#)\s*SAFETY\s*:\s*\S/i
 
-const TS_DOUBLE_CAST_RE = /\bas\s+(?:unknown|any)\s+as\s+[A-Za-z_$][A-Za-z0-9_$<>,.\s|&[\]]*/
-const TS_AS_ANY_RE = /\bas\s+any\b/
-const PY_CAST_ANY_RE = /\bcast\s*\(\s*Any\s*,/
-const PY_DEF_RE = /^\s*(?:async\s+)?def\s+\w+\s*\(([^)]*)\)/
+export const TS_DOUBLE_CAST_RE = /\bas\s+(?:unknown|any)\s+as\s+[A-Za-z_$][A-Za-z0-9_$<>,.\s|&[\]]*/
+export const TS_AS_ANY_RE = /\bas\s+any\b/
+export const PY_CAST_ANY_RE = /\bcast\s*\(\s*Any\s*,/
+export const PY_DEF_RE = /^\s*(?:async\s+)?def\s+\w+\s*\(([^)]*)\)/
 
 function stripStringsForTypes(line) {
   return line

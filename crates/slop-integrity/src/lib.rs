@@ -1,6 +1,8 @@
 //! Partial integrity port: agent instruction and configuration backdoor checks.
 
 mod patterns;
+pub mod type_discipline;
+mod type_patterns;
 
 use regress::Regex;
 use slop_core::{Finding, Severity};

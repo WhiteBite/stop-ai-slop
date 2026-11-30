@@ -48,6 +48,8 @@ jobs:
       - run: node skill/scripts/rust/gen-explain-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-integrity-security-patterns.mjs --check
       - run: node skill/scripts/rust/gen-integrity-security-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-type-discipline-patterns.mjs --check
+      - run: node skill/scripts/rust/gen-type-discipline-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-cross-reference-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-why-fixtures.mjs --check
 
