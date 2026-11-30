@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 slop-core = { path = "../slop-core" }
+slop-ui = { path = "../slop-ui" }
 slop-prose = { path = "../slop-prose" }
 slop-integrity = { path = "../slop-integrity" }
 slop-format = { path = "../slop-format" }

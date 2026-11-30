@@ -17,7 +17,7 @@ const THEME_CANDIDATES = [
   "app/globals.css",
 ]
 
-const CSS_VAR_DEF_RE = /(--[A-Za-z0-9_-]+)\s*:\s*([^;}\n]+);/g
+export const CSS_VAR_DEF_RE = /(--[A-Za-z0-9_-]+)\s*:\s*([^;}\n]+);/g
 
 export function extractCssVarsFromText(text, targetMap = new Map()) {
   for (const m of text.matchAll(CSS_VAR_DEF_RE)) {

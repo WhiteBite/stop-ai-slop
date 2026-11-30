@@ -17,7 +17,7 @@ use slop_format::{
     to_sarif, AgentOptions, Language,
 };
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashSet},
     env, fs,
     io::{self, Read},
     path::{Component, Path, PathBuf},
@@ -30,6 +30,7 @@ struct Options {
     strict: bool,
     integrity: bool,
     prose: bool,
+    ui: bool,
     pr_body: bool,
     commit_message: bool,
     input: Option<String>,
@@ -81,6 +82,7 @@ fn parse_options() -> Result<Options, String> {
         strict: false,
         integrity: false,
         prose: false,
+        ui: false,
         pr_body: false,
         commit_message: false,
         input: None,
@@ -118,6 +120,7 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
             "--integrity" => options.integrity = true,
             "--prose" => options.prose = true,
+            "--ui" => options.ui = true,
             "--pr-body" => options.pr_body = true,
             "--commit-msg" => options.commit_message = true,
             "--input" => options.input = Some(args.next().ok_or("--input requires a value")?),
@@ -131,8 +134,13 @@ fn parse_options() -> Result<Options, String> {
     if !["text", "json", "sarif", "agent"].contains(&options.format.as_str()) {
         return Err(format!("unsupported format: {}", options.format));
     }
-    if options.prose && options.integrity {
-        return Err("combining --prose and --integrity is not supported; use the Node CLI".into());
+    if [options.prose, options.integrity, options.ui]
+        .into_iter()
+        .filter(|v| *v)
+        .count()
+        > 1
+    {
+        return Err("combining scan modes is not supported; use the Node CLI".into());
     }
     if !options.prose && (options.pr_body || options.commit_message || options.input.is_some()) {
         return Err("prose options require --prose".into());
@@ -258,6 +266,9 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
     let config = config::Config::load(&root)?;
+    if options.ui {
+        return ui_scan(&root, options, &config);
+    }
     if options.prose {
         return prose_scan(&root, options, &config);
     }
@@ -449,6 +460,109 @@ fn collect_prose(root: &Path, path: &Path, config: &config::Config, out: &mut BT
     }
 }
 
+fn changed_for_mode(
+    root: &Path,
+    mode: &ScanMode,
+) -> Result<Option<Option<HashSet<String>>>, String> {
+    if !matches!(mode, ScanMode::Staged | ScanMode::Diff(_)) {
+        return Ok(Some(None));
+    }
+    let in_git = Command::new("git")
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .current_dir(root)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    if !in_git.is_ok_and(|status| status.success()) {
+        return Ok(None);
+    }
+    let mut command = Command::new("git");
+    command.args(["-c", "core.quotepath=false", "diff"]);
+    match mode {
+        ScanMode::Staged => {
+            command.arg("--cached");
+        }
+        ScanMode::Diff(reference) => {
+            command.arg(reference);
+        }
+        _ => unreachable!(),
+    }
+    let output = command
+        .args(["-U0", "--no-color"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    Ok(Some(Some(slop_integrity::diff::changed_paths(
+        &String::from_utf8_lossy(&output.stdout),
+    ))))
+}
+
+fn collect_ui(root: &Path, path: &Path, config: &config::Config, out: &mut BTreeSet<PathBuf>) {
+    let rel = relative(root, path);
+    if config.excluded(&rel) {
+        return;
+    }
+    if path.is_dir() {
+        let Ok(entries) = fs::read_dir(path) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let rel = relative(root, &path);
+            if entry.file_type().is_ok_and(|f| f.is_dir()) {
+                if is_code_path(&format!("{rel}/placeholder.ts"), true) {
+                    collect_ui(root, &path, config, out);
+                }
+            } else if slop_ui::checks::is_ui_file(&rel) && !config.excluded(&rel) {
+                out.insert(path);
+            }
+        }
+    } else if path.exists() && slop_ui::checks::is_ui_file(&rel) {
+        out.insert(path.to_path_buf());
+    }
+}
+
+fn ui_scan(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Option<Vec<Finding>>, String> {
+    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+        return Ok(None);
+    };
+    let project = slop_ui::project::load_project(root, &config.ui_allow_tokens)?;
+    let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
+    let generated = GeneratedOptions {
+        git_attributes: &attributes,
+        generated_paths: &config.generated_paths,
+        scan_generated: config.scan_generated,
+    };
+    let mut files = BTreeSet::new();
+    for path in &options.paths {
+        collect_ui(root, &normalize(&root.join(path)), config, &mut files);
+    }
+    let mut files: Vec<_> = files.into_iter().collect();
+    files.sort_by(|a, b| slop_core::cmp_js_strings(&a.to_string_lossy(), &b.to_string_lossy()));
+    let mut findings = Vec::new();
+    for path in files {
+        let rel = relative(root, &path);
+        if changed.as_ref().is_some_and(|paths| !paths.contains(&rel)) {
+            continue;
+        }
+        let Ok(Some(text)) = read_scannable(&path) else {
+            continue;
+        };
+        if is_generated_file(&rel, &text, &generated) {
+            continue;
+        }
+        findings.extend(slop_ui::checks::check_ui_file(&rel, &text, Some(&project)));
+    }
+    Ok(Some(config.apply(findings)))
+}
+
 fn prose_scan(
     root: &Path,
     options: &Options,
@@ -460,40 +574,8 @@ fn prose_scan(
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
-    let changed = if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) {
-        let in_git = Command::new("git")
-            .args(["rev-parse", "--is-inside-work-tree"])
-            .current_dir(root)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        if !in_git.is_ok_and(|status| status.success()) {
-            return Ok(None);
-        }
-        let mut command = Command::new("git");
-        command.args(["-c", "core.quotepath=false", "diff"]);
-        match &options.mode {
-            ScanMode::Staged => {
-                command.arg("--cached");
-            }
-            ScanMode::Diff(reference) => {
-                command.arg(reference);
-            }
-            _ => unreachable!(),
-        }
-        let output = command
-            .args(["-U0", "--no-color"])
-            .current_dir(root)
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !output.status.success() {
-            return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
-        }
-        Some(slop_integrity::diff::changed_paths(
-            &String::from_utf8_lossy(&output.stdout),
-        ))
-    } else {
-        None
+    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+        return Ok(None);
     };
     let prose_options = slop_prose::Options {
         protect_terms: &config.prose_protect_terms,

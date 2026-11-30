@@ -16,6 +16,7 @@ pub struct Config {
     pub exclude_paths: Vec<String>,
     pub generated_paths: Vec<String>,
     pub scan_generated: bool,
+    pub ui_allow_tokens: Vec<String>,
     pub prose_protect_terms: Vec<String>,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
@@ -121,10 +122,16 @@ impl Config {
                 continue;
             }
             let err = |message: &str| format!("{}:{}: {message}", path.display(), index + 1);
-            if section == "proseProtectTerms" && line.starts_with('-') {
+            if (section == "proseProtectTerms" || section == "uiAllowTokens")
+                && line.starts_with('-')
+            {
                 let value = unquote(line[1..].trim());
                 if !value.is_empty() {
-                    config.prose_protect_terms.push(value.to_owned());
+                    if section == "proseProtectTerms" {
+                        config.prose_protect_terms.push(value.to_owned());
+                    } else {
+                        config.ui_allow_tokens.push(value.to_owned());
+                    }
                 }
                 continue;
             }
@@ -246,10 +253,14 @@ impl Config {
                         }
                     }
                 }
-                "proseProtectTerms" => {
+                "proseProtectTerms" | "uiAllowTokens" => {
                     section = key;
                     if !value.is_empty() {
-                        config.prose_protect_terms.push(value.to_owned());
+                        if key == "proseProtectTerms" {
+                            config.prose_protect_terms.push(value.to_owned());
+                        } else {
+                            config.ui_allow_tokens.push(value.to_owned());
+                        }
                     }
                 }
                 "proseRhythm" => {

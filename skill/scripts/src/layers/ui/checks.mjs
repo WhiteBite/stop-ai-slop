@@ -7,27 +7,27 @@ import { buildProjectFixHint, extractCssVarsFromText, loadProjectDesignContext }
 
 export const UI_EXT_RE = /\.(?:html|htm|css|scss|jsx|tsx|vue|svelte|astro|svg)$/i
 
-const ALLOW_DIRECTIVE_RE = /(?:data-slop-allow=["']([^"']+)["']|--slop-allow\s*:\s*([^;}\n]+)|slop-allow\s*:\s*([^*\n]+)|stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?)/i
-const REFLEX_OVERRIDE_RE = /reflex-override\s*:\s*([a-z0-9_/,-]+(?:\s*,\s*[a-z0-9_/,-]+)*)\s+(?:—|--|-|:)\s*(\S.+?)(?:\*\/|$)/i
+export const ALLOW_DIRECTIVE_RE = /(?:data-slop-allow=["']([^"']+)["']|--slop-allow\s*:\s*([^;}\n]+)|slop-allow\s*:\s*([^*\n]+)|stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?)/i
+export const REFLEX_OVERRIDE_RE = /reflex-override\s*:\s*([a-z0-9_/,-]+(?:\s*,\s*[a-z0-9_/,-]+)*)\s+(?:—|--|-|:)\s*(\S.+?)(?:\*\/|$)/i
 
-const PLACEHOLDER_RE = /\blorem\s+ipsum\b|picsum\.photos|pravatar\.cc|via\.placeholder\.com|placehold\.co\b|<img\b[^>]*\bsrc\s*=\s*["']\s*["']/i
-const MOTION_ALL_RE = /\b(?:transition(?:-property)?|will-change)\s*:\s*all\b/i
-const MOTION_LAYOUT_RE = /\btransition(?:-property)?\s*:[^;}\n]*\b(?:width|height|top|left|right|bottom|margin|padding)\b/i
+export const PLACEHOLDER_RE = /\blorem\s+ipsum\b|picsum\.photos|pravatar\.cc|via\.placeholder\.com|placehold\.co\b|<img\b[^>]*\bsrc\s*=\s*["']\s*["']/i
+export const MOTION_ALL_RE = /\b(?:transition(?:-property)?|will-change)\s*:\s*all\b/i
+export const MOTION_LAYOUT_RE = /\btransition(?:-property)?\s*:[^;}\n]*\b(?:width|height|top|left|right|bottom|margin|padding)\b/i
 
-const GRADIENT_TEXT_RE = /(?:bg-clip-text[^"'\n]*text-transparent|text-transparent[^"'\n]*bg-clip-text|-webkit-background-clip\s*:\s*text)/i
-const PURPLE_WASH_RE = /\b(?:from-(?:purple|indigo|violet)-[4-7]00[^"'\n]*to-(?:indigo|purple|fuchsia|pink)-[4-7]00|linear-gradient\([^)]*(?:#(?:6366f1|8b5cf6|a855f7|7c3aed|4f46e5)|purple|indigo)[^)]*(?:#(?:6366f1|8b5cf6|a855f7|7c3aed|4f46e5|ec4899)|indigo|violet|fuchsia))/i
-const CARD_STRIPE_RE = /\bborder-l-[248]\b[^"'\n]*\brounded\b|\brounded\b[^"'\n]*\bborder-l-[248]\b/
-const BOUNCE_BEZIER_RE = /cubic-bezier\(\s*[\d.]+\s*,\s*(?:-0\.\d+|1\.[2-9]\d*)\s*,/
-const NEON_GLOW_RE = /box-shadow\s*:[^;}\n]*\b0(?:px)?\s+0(?:px)?\s+(?:[3-9]\d|\d{3,})px\b/i
-const BIG_RADIUS_RE = /border-radius\s*:\s*([4-9]\d|\d{3,})px\b/i
-const EMOJI_ICON_RE = /<(?:span|i|div)\b[^>]*class=["'][^"']*icon[^"']*["'][^>]*>\s*[\u{1F300}-\u{1FAFF}]/u
+export const GRADIENT_TEXT_RE = /(?:bg-clip-text[^"'\n]*text-transparent|text-transparent[^"'\n]*bg-clip-text|-webkit-background-clip\s*:\s*text)/i
+export const PURPLE_WASH_RE = /\b(?:from-(?:purple|indigo|violet)-[4-7]00[^"'\n]*to-(?:indigo|purple|fuchsia|pink)-[4-7]00|linear-gradient\([^)]*(?:#(?:6366f1|8b5cf6|a855f7|7c3aed|4f46e5)|purple|indigo)[^)]*(?:#(?:6366f1|8b5cf6|a855f7|7c3aed|4f46e5|ec4899)|indigo|violet|fuchsia))/i
+export const CARD_STRIPE_RE = /\bborder-l-[248]\b[^"'\n]*\brounded\b|\brounded\b[^"'\n]*\bborder-l-[248]\b/
+export const BOUNCE_BEZIER_RE = /cubic-bezier\(\s*[\d.]+\s*,\s*(?:-0\.\d+|1\.[2-9]\d*)\s*,/
+export const NEON_GLOW_RE = /box-shadow\s*:[^;}\n]*\b0(?:px)?\s+0(?:px)?\s+(?:[3-9]\d|\d{3,})px\b/i
+export const BIG_RADIUS_RE = /border-radius\s*:\s*([4-9]\d|\d{3,})px\b/i
+export const EMOJI_ICON_RE = /<(?:span|i|div)\b[^>]*class=["'][^"']*icon[^"']*["'][^>]*>\s*[\u{1F300}-\u{1FAFF}]/u
 
-const COPY_OOPS_RE = />\s*Oops!\s*(?:Something went wrong)?/i
-const COPY_LIVE_CLOCK_RE = /\bLIVE\s+09:41\b/
-const COPY_BENEFIT_RE = /\b(?:supercharge\s+your\s+workflow|unlock\s+the\s+power\s+of|revolutionize\s+your|seamless\s+experience|elevate\s+your\s+(?:productivity|workflow|experience))\b/i
-const COPY_FAKE_STAT_RE = /\b(?:99\.9%|10x\s+(?:faster|better)|10,000\+\s+(?:users|teams|customers))\b/i
+export const COPY_OOPS_RE = />\s*Oops!\s*(?:Something went wrong)?/i
+export const COPY_LIVE_CLOCK_RE = /\bLIVE\s+09:41\b/
+export const COPY_BENEFIT_RE = /\b(?:supercharge\s+your\s+workflow|unlock\s+the\s+power\s+of|revolutionize\s+your|seamless\s+experience|elevate\s+your\s+(?:productivity|workflow|experience))\b/i
+export const COPY_FAKE_STAT_RE = /\b(?:99\.9%|10x\s+(?:faster|better)|10,000\+\s+(?:users|teams|customers))\b/i
 
-const PROP_BOOL_NAME_RE = /\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*/g
+export const PROP_BOOL_NAME_RE = /\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*/g
 
 export function isUiFile(rel) {
   return UI_EXT_RE.test(String(rel).replaceAll("\\", "/"))
