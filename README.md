@@ -120,7 +120,9 @@ Exit 1 — there are error findings outside the baseline; otherwise 0. Exit 2 �
 
 ## Output formats
 
-By default — human-readable text with a final `slop-gate: …` line. The `--format <text|json|sarif>` flag (modes `scan`, `--staged`, `--diff`) switches stdout to a machine-readable format: only JSON is printed, the summary line is omitted. Exit codes do not depend on the format — still 0/1/2.
+By default — human-readable text with a final `slop-gate: …` line (colorized automatically on a TTY; respects `NO_COLOR` / `FORCE_COLOR`). The `--format <text|json|sarif|agent>` flag switches stdout to a machine- or agent-readable format. Exit codes do not depend on the format — still 0/1/2.
+
+`--format agent` — token-budgeted protocol for AI coding agents: caps output at the top 5 findings (errors first), strips ANSI noise, and renders `GRAPH` (when available), `WHY`, `FIX`, `DO NOT`, and `IF BLOCKED` escalation guidance.
 
 `--format json` — Reviewdog RDFormat: a single JSON object on one line (pipe-friendly), `diagnostics` sorted by path and line, an empty result is `diagnostics: []`:
 
@@ -128,7 +130,7 @@ By default — human-readable text with a final `slop-gate: …` line. The `--fo
 npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporter=github-pr-review
 ```
 
-`--format sarif` — SARIF 2.1.0 with two-space indent; the `rules` array lists every rule regardless of findings, `results` only the real findings. Upload to GitHub code scanning:
+`--format sarif` — SARIF 2.1.0 with two-space indent, `partialFingerprints`, `ruleIndex`, RFC-3986 URIs, `startColumn`/`endLine`, and `relatedLocations`; `rules` lists every L1 rule plus any active harness rules. Upload to GitHub code scanning:
 
 ```yaml
 - run: npx stop-ai-slop --diff origin/${{ github.base_ref }} --format sarif > results.sarif
@@ -136,6 +138,21 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
   with:
     sarif_file: results.sarif
 ```
+
+## Agent-First Harness (v3 layers)
+
+Beyond comment slop, v3 adds four deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md` and `docs/RUST_MIGRATION.md`):
+
+```
+npx stop-ai-slop --integrity --staged        # anti-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
+npx stop-ai-slop --arch --diff main          # Tarjan SCC import cycles (+ Unicode diagram), layer boundaries, SLOC file limit, wide directories
+npx stop-ai-slop --drift                     # hallucinated/unresolved imports (JS/TS/Py/Go/Rust) + broken paths/scripts in AGENTS.md/docs/*.md
+npx stop-ai-slop --clones --diff main        # structural copy-paste block detector (Type-2 identifier-normalized, clone/block-dup)
+npx stop-ai-slop --harness --format agent    # all layers together in one agent-budgeted pass
+npx stop-ai-slop scan . --cache              # opt-in mtime/size incremental scan cache (or STOP_AI_SLOP_CACHE=1)
+```
+
+In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker appends `LOOP DETECTED` after 3 consecutive blocks on the same `(file, rules)` (disable with `STOP_AI_SLOP_NO_BREAKER=1`); set `STOP_AI_SLOP_INTEGRITY=1` to also block `integrity/*` errors at write time. All v3 settings are configurable in `.stop-ai-slop.yaml` via `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (monotone cycle allowlist), `archLayers`, and `cloneMinLines`.
 
 ## Output language
 
@@ -220,7 +237,7 @@ npx stop-ai-slop --mcp
 
 The server supports protocols `2024-11-05`, `2025-11-25` and `2026-07-28` — the version is negotiated on `initialize`. JSON-RPC batch requests (an array in) are answered with an array of responses. stdout carries only protocol messages; logs go to stderr. `slop_scan` resolves `.stop-ai-slop.yaml` and the baseline from the git root of the scanned path, not from the server's cwd.
 
-Three tools:
+Four tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — runs v3 `integrity`/`arch`/`drift`/`clones`/`all` layers in `agent` format by default):
 
 | Tool | Arguments | Description |
 | --- | --- | --- |

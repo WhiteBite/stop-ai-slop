@@ -277,11 +277,16 @@ function extractJsImports(text) {
         isType = true
         cursor++
       }
+      // JS/TS re-exports (`export ... from "..."`) only begin with `export *` or `export {`
+      if (tok.value === "export") {
+        const firstAfter = tokens[cursor]?.value
+        if (firstAfter !== "*" && firstAfter !== "{") continue
+      }
       const clauseParts = []
       let foundFrom = -1
       for (let k = cursor; k < Math.min(tokens.length, cursor + 500); k++) {
         const cur = tokens[k]
-        if (cur.value === ";") break
+        if (cur.value === ";" || cur.value === "=") break
         if (cur.type === "id" && cur.value === "from" && tokens[k + 1]?.type === "str") {
           foundFrom = k
           break

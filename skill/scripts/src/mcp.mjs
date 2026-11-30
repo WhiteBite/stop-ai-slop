@@ -3,7 +3,7 @@ import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { readScannable } from "./diskio.mjs"
 import { gitToplevel, collectFiles } from "./git.mjs"
-import { loadConfig } from "./config.mjs"
+import { applyRuleConfig, loadConfig } from "./config.mjs"
 import { configFindings } from "./gate.mjs"
 import { toRel } from "./paths.mjs"
 import { loadBaseline, maskBaselined } from "./baseline.mjs"
@@ -117,7 +117,8 @@ export function mcpCallTool(name, args, protocolVersion) {
     if (layer === "all" || layer === "arch") findings.push(...checkArch([abs], root, opts))
     if (layer === "all" || layer === "drift") findings.push(...checkDrift([abs], root, opts))
     if (layer === "all" || layer === "clones") findings.push(...checkClones([abs], root, opts))
-    const text = format === "json" ? toRdjson(findings) : format === "text" ? findingsToText(findings, false, false) : toAgentFormat(findings)
+    const configured = applyRuleConfig(findings, config)
+    const text = format === "json" ? toRdjson(configured) : format === "text" ? findingsToText(configured, false, false) : toAgentFormat(configured)
     return mcpToolResult(text, false, protocolVersion)
   }
   return mcpToolResult(T("mcpUnknownTool", name), true, protocolVersion)

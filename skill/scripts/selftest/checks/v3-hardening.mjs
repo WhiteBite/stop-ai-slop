@@ -185,4 +185,99 @@ export default async function ({ check, runCli, dir }) {
     JSON.stringify({ run1: { h: run1.hits, m: run1.misses, f: run1.findings.length }, run2: { h: run2.hits, m: run2.misses, f: run2.findings.length } }),
   )
   rmSync(cacheDir, { recursive: true, force: true })
+
+  const commentedDrop = checkIntegrityDiff(
+    [
+      "diff --git a/src/auth.test.ts b/src/auth.test.ts",
+      "--- a/src/auth.test.ts",
+      "+++ b/src/auth.test.ts",
+      "@@ -1,2 +1,2 @@",
+      "-expect(auth.ok).toBe(true)",
+      "+// expect(auth.ok).toBe(true)",
+    ].join("\n"),
+    null,
+  )
+  const pyBodySkip = checkIntegrityFile("tests/test_x.py", ['def test_a():', '    pytest.skip("flaky")'])
+  const pwFixme = checkIntegrityFile("tests/a.spec.ts", ['test.fixme("broken", () => {})'])
+  const zeroAssert = checkIntegrityFile("tests/b.test.ts", ['expect.assertions(0)'])
+  check(
+    "v3-second-audit-integrity: комментирование assert, pytest.skip(), test.fixme() и expect.assertions(0) ловятся",
+    commentedDrop.some((f) => f.rule === "integrity/assert-drop") &&
+      pyBodySkip.some((f) => f.rule === "integrity/test-skip") &&
+      pwFixme.some((f) => f.rule === "integrity/test-skip") &&
+      zeroAssert.some((f) => f.rule === "integrity/test-skip"),
+    JSON.stringify({ commentedDrop: commentedDrop.length, pyBodySkip: pyBodySkip.length, pwFixme: pwFixme.length, zeroAssert: zeroAssert.length }),
+  )
+
+  const exportNoSemiDir = join(dir, "v3-export-no-semi")
+  writeTree(exportNoSemiDir, {
+    "package.json": '{"name":"demo"}\n',
+    "src/a.ts": 'export const x = 1\nconst obj = { from: "not-a-package" }\nexport const y = obj\n',
+  })
+  const exportNoSemiDrift = checkDrift(["."], exportNoSemiDir, {})
+  check(
+    "v3-export-no-semi: export const + { from: 'str' } без точек с запятой не парсится как re-export",
+    exportNoSemiDrift.length === 0,
+    JSON.stringify(exportNoSemiDrift),
+  )
+  rmSync(exportNoSemiDir, { recursive: true, force: true })
+
+  const type2Dir = join(dir, "v3-type2-clone")
+  writeTree(type2Dir, {
+    "src/orders.ts": [
+      "export function calcOrderWait(retries: number, delayMs: number): number {",
+      "  const capped = Math.max(1, Math.min(retries, 8))",
+      "  let sum = 0",
+      "  for (let i = 0; i < capped; i++) {",
+      "    const wait = delayMs * Math.pow(2, i)",
+      "    sum += Math.round(wait * 1.15)",
+      "  }",
+      "  if (sum > 30000) return 30000",
+      "  return sum",
+      "}",
+    ].join("\n") + "\n",
+    "src/billing.ts": [
+      "export function calcInvoiceWait(attempts: number, baseMs: number): number {",
+      "  const bounded = Math.max(1, Math.min(attempts, 12))",
+      "  let total = 0",
+      "  for (let k = 0; k < bounded; k++) {",
+      "    const step = baseMs * Math.pow(2, k)",
+      "    total += Math.round(step * 1.25)",
+      "  }",
+      "  if (total > 60000) return 60000",
+      "  return total",
+      "}",
+    ].join("\n") + "\n",
+  })
+  const type2Clones = checkClones(["."], type2Dir, { minLines: 8 })
+  check(
+    "v3-type2-clone-evasion: переименование всех локальных переменных и чисел не обходит clone/block-dup",
+    type2Clones.length === 1 && type2Clones[0].rule === "clone/block-dup",
+    JSON.stringify(type2Clones),
+  )
+  rmSync(type2Dir, { recursive: true, force: true })
+
+  const hrDir = join(dir, "v3-harness-rules-yaml")
+  writeTree(hrDir, {
+    ".stop-ai-slop.yaml": "harnessRules:\n  integrity/stub-todo: off\n  integrity/lint-suppress: error\n",
+    "src/a.ts": "// @ts-ignore\nexport function f() { throw new Error('TODO') }\n",
+  })
+  const hrInt = runCli(["--integrity", ".", "--format=json"], hrDir)
+  const hrParsed = JSON.parse(hrInt.out)
+  check(
+    "v3-harness-rules-yaml: harnessRules в YAML отключает stub-todo и повышает lint-suppress до error [exit 1]",
+    hrInt.status === 1 &&
+      hrParsed.diagnostics.some((d) => d.ruleId === "integrity/lint-suppress" && d.severity === "ERROR") &&
+      !hrParsed.diagnostics.some((d) => d.ruleId === "integrity/stub-todo"),
+    `exit ${hrInt.status}: ${hrInt.out.slice(0, 200)}`,
+  )
+  rmSync(hrDir, { recursive: true, force: true })
+
+  const badFlagMode = runCli(["--arch", "--bogus-flag-xyz"], dir)
+  const shortExplain = runCli(["--explain", "module-cycle"], dir)
+  check(
+    "v3-cli-unknown-flag-in-mode-and-short-explain: --arch --bogus → exit 2, --explain module-cycle → exit 0",
+    badFlagMode.status === 2 && shortExplain.status === 0 && shortExplain.out.includes("arch/module-cycle"),
+    `bad=${badFlagMode.status} explain=${shortExplain.status}`,
+  )
 }
