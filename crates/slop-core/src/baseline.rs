@@ -1,0 +1,171 @@
+//! Baseline v2 fingerprints and masking, shared with the Node engine.
+
+use std::collections::HashSet;
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use crate::{cmp_js_strings, sha256, Finding};
+
+// JavaScript's String.trim differs from Rust's Unicode whitespace at U+FEFF.
+fn js_whitespace(c: char) -> bool {
+    matches!(c, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}' |
+        '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' |
+        '\u{3000}' | '\u{feff}')
+}
+
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(js_whitespace)
+}
+
+/// Fingerprints the rule and trimmed source lines, not the file path or line number.
+pub fn fingerprint(finding: &Finding) -> String {
+    let mut input = finding.rule.clone();
+    input.push('\n');
+    for (i, line) in finding.lines.iter().enumerate() {
+        if i != 0 {
+            input.push('\n');
+        }
+        input.push_str(js_trim(line));
+    }
+    sha256::hex(&sha256::digest(input.as_bytes())[..8])
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Baseline {
+    pub legacy: HashSet<String>,
+    pub fingerprints: HashSet<String>,
+}
+
+impl Baseline {
+    pub fn parse(text: &str) -> Self {
+        let mut result = Self::default();
+        for raw in text.split('\n') {
+            let line = js_trim(raw);
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(fp) = line.strip_prefix("fp:") {
+                result.fingerprints.insert(fp.to_owned());
+            } else if let Some((path, number)) = line.rsplit_once(':') {
+                if !path.is_empty()
+                    && !number.is_empty()
+                    && number.bytes().all(|b| b.is_ascii_digit())
+                {
+                    result.legacy.insert(line.to_owned());
+                }
+            }
+        }
+        result
+    }
+
+    /// Missing baseline files are treated as empty; other I/O failures are reported.
+    pub fn load(root: &Path) -> io::Result<Self> {
+        match fs::read_to_string(root.join("stop-ai-slop.baseline.txt")) {
+            Ok(text) => Ok(Self::parse(&text)),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(err) => Err(err),
+        }
+    }
+
+    pub fn contains(&self, finding: &Finding) -> bool {
+        if self.fingerprints.is_empty() {
+            self.legacy
+                .contains(&format!("{}:{}", finding.rel, finding.line_no))
+        } else {
+            self.fingerprints.contains(&fingerprint(finding))
+        }
+    }
+
+    /// Each fingerprint suppresses at most one finding, in input order.
+    pub fn mask(&self, findings: Vec<Finding>) -> Vec<Finding> {
+        if self.fingerprints.is_empty() {
+            return findings.into_iter().filter(|f| !self.contains(f)).collect();
+        }
+        let mut remaining = self.fingerprints.clone();
+        findings
+            .into_iter()
+            .filter(|f| !remaining.remove(&fingerprint(f)))
+            .collect()
+    }
+
+    /// Produces the same stable v2 representation as the Node writer.
+    pub fn serialize_findings(findings: &[Finding]) -> String {
+        let mut pairs: Vec<_> = findings
+            .iter()
+            .map(|f| (format!("{}:{}", f.rel, f.line_no), fingerprint(f)))
+            .collect();
+        pairs.sort_by(|a, b| cmp_js_strings(&a.0, &b.0).then_with(|| cmp_js_strings(&a.1, &b.1)));
+        pairs.dedup();
+        let mut text = String::from("# slop-gate baseline v2: relpath:line + fp:<hash>\n");
+        for (key, fp) in pairs {
+            text.push_str(&key);
+            text.push_str("\nfp:");
+            text.push_str(&fp);
+            text.push('\n');
+        }
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fingerprint, Baseline};
+    use crate::{Finding, Severity};
+
+    fn finding(rel: &str, line: usize, text: &str) -> Finding {
+        Finding::new(
+            rel,
+            "changelog-marker",
+            Severity::Error,
+            line,
+            vec![text.to_owned()],
+        )
+    }
+
+    #[test]
+    fn node_compatible_fingerprint_and_whitespace() {
+        let f = finding("x.ts", 2, "\u{feff}  // was x, now y \u{feff}");
+        assert_eq!(
+            fingerprint(&f),
+            fingerprint(&finding("y.ts", 9, "// was x, now y"))
+        );
+        assert_eq!(fingerprint(&f), "15ef8e00eba39f93");
+    }
+
+    #[test]
+    fn legacy_and_fingerprint_masking() {
+        let a = finding("x.ts", 2, "// was x, now y");
+        let b = finding("y.ts", 3, "// was x, now y");
+        let legacy = Baseline::parse("# header\r\nx.ts:2\r\nnot-a-key\n");
+        assert_eq!(legacy.mask(vec![a.clone(), b.clone()]), vec![b.clone()]);
+        let current = Baseline::parse(&format!(
+            "x.ts:2\nfp:{}\nfp:{}\n",
+            fingerprint(&a),
+            fingerprint(&a)
+        ));
+        assert!(current.contains(&a));
+        assert_eq!(current.mask(vec![a, b.clone()]), vec![b]);
+    }
+
+    #[test]
+    fn serialization_uses_javascript_utf16_order() {
+        let private_use = finding("\u{e000}.ts", 1, "x");
+        let astral = finding("😀.ts", 1, "x");
+        let text = Baseline::serialize_findings(&[private_use, astral]);
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines[1], "😀.ts:1");
+        assert_eq!(lines[3], "\u{e000}.ts:1");
+    }
+
+    #[test]
+    fn serialize_sorts_and_deduplicates_pairs() {
+        let a = finding("z.ts", 2, "// was x, now y");
+        let b = finding("a.ts", 1, "// was x, now y");
+        let text = Baseline::serialize_findings(&[a.clone(), b, a]);
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), 5);
+        assert_eq!(lines[1], "a.ts:1");
+        assert_eq!(lines[3], "z.ts:2");
+    }
+}

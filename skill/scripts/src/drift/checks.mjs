@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { builtinModules } from "node:module"
-import { dirname, extname, join, posix, resolve } from "node:path"
+import { dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path"
 import { isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
@@ -145,11 +145,11 @@ function loadCargoDeps(root) {
         section = secM[1].trim()
         continue
       }
-      if (section === "package") {
+      if (section === "package" || section === "lib") {
         const nameM = /^name\s*=\s*"([^"]+)"/.exec(line)
         if (nameM) crates.add(nameM[1].replaceAll("-", "_"))
       } else if (/(?:^|\.)(?:dependencies|dev-dependencies|build-dependencies)$/.test(section)) {
-        const depM = /^([A-Za-z0-9_-]+)\s*=/.exec(line)
+        const depM = /^([A-Za-z0-9_-]+)(?:\.workspace)?\s*=/.exec(line)
         if (depM) crates.add(depM[1].replaceAll("-", "_"))
       }
     }
@@ -157,6 +157,20 @@ function loadCargoDeps(root) {
     return { hasManifest: true, crates }
   }
   return { hasManifest: true, crates }
+}
+
+function nearestCargoDeps(root, relFile) {
+  const boundary = resolve(root)
+  let dir = resolve(root, dirname(relFile))
+  while (true) {
+    const fromRoot = relative(boundary, dir)
+    if (fromRoot === ".." || fromRoot.startsWith(".." + sep) || isAbsolute(fromRoot)) break
+    const manifest = loadCargoDeps(dir)
+    if (manifest.hasManifest) return manifest
+    if (dir === boundary) break
+    dir = dirname(dir)
+  }
+  return { hasManifest: false, crates: new Set() }
 }
 
 function loadGoRequires(root) {
@@ -206,10 +220,10 @@ function checkUnresolvedImports(paths, root, opts) {
     records.push({ abs, rel, text })
   }
 
-  const relFiles = records.map((r) => r.rel)
+  const relFiles = allFiles.map((file) => toRel(root, file))
   const ctx = buildImportContext(root, relFiles)
   const pyManifest = loadPythonDeps(root)
-  const cargoManifest = loadCargoDeps(root)
+  const cargoCache = new Map()
   const goManifest = loadGoRequires(root)
   const pkgCache = new Map()
   const findings = []
@@ -322,6 +336,9 @@ function checkUnresolvedImports(paths, root, opts) {
           })
         }
       } else if (lang === "rs") {
+        const dir = posix.dirname(r.rel)
+        if (!cargoCache.has(dir)) cargoCache.set(dir, nearestCargoDeps(root, r.rel))
+        const cargoManifest = cargoCache.get(dir)
         if (spec.startsWith("mod::") && resolveLocalImport(r.rel, "rs", spec, ctx) === null) {
           findings.push({
             rel: r.rel,

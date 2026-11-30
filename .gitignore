@@ -6,4 +6,6 @@ Thumbs.db
 dist/
 !playground/dist/
 build/
+target/
+.stop-ai-slop/
 .env

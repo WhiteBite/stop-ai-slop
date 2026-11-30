@@ -20,6 +20,19 @@ jobs:
       - run: node skill/scripts/scan.mjs --self-test
       - run: node skill/scripts/gen-oracle.mjs --check
 
+  rust-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: cargo fmt --all -- --check
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: node skill/scripts/gen-rust-rules.mjs --check
+      - run: node skill/scripts/gen-rust-fingerprints.mjs --check
+
   typecheck:
     runs-on: ubuntu-latest
     steps:
