@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import { checkUiFile } from "../src/layers/ui/checks.mjs"
+import { fingerprint } from "../src/baseline.mjs"
+
+const target = fileURLToPath(new URL("../../../tests/oracle/v2-ui-file.tsv", import.meta.url))
+const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
+const paths = ["app.css", "src/page.html", "src/App.tsx", "icon.svg", "README.md"]
+const samples = [
+  ".muted { color: #999999; background-color: #ffffff; transition: all 200ms ease; }",
+  "body { font-size: 10px; }\nbutton { width: 20px; height: 20px; }",
+  ".x { color: #767676; background: white; font-size: 24px; }",
+  ".x { color: rgba(0,0,0,.4); background-color: #fff; }",
+  "@media (min-width: 300px) {\n body { color: #777; background: #fff; }\n}",
+  "<style>\nbody { color: #999; background: white; }\n</style>",
+  '<html><img src="/a.png"></html>', '<html lang="en"><img alt="" src="/a.png"></html>',
+  '<img\n src="/a.png"\n alt="clean">', '<img aria-hidden="true" src="/a.png">', '<img {...props}>',
+  '<div style="color: #999; background: #fff">text</div>',
+  '<div style={{color: "#999", backgroundColor: "#fff"}}>text</div>',
+  '<div class="bg-clip-text text-transparent">Hero</div>',
+  '<div class="from-purple-500 to-pink-500">Hero</div>',
+  '<div class="border-l-4 rounded">Hero</div>',
+  '<span class="icon">🚀</span>',
+  "a { border-radius: 45px; }", ".badge { border-radius: 45px; }",
+  ".x { transition: width 0.2s; }", ".x { will-change: all; }", ".x { outline: none; }", ".x:focus-visible { outline: auto; }\n.x { outline: none; }",
+  '<p>Oops! Something went wrong</p>', '<span>LIVE 09:41</span>', '<h1>Unlock the power of your workflow</h1>',
+  '<i>99.9%</i>\n<i>10x faster</i>', '<img src="https://picsum.photos/200">', 'lorem ipsum',
+  "interface ButtonProps { isOpen: boolean; hasText: boolean; showIcon: boolean; canEdit: boolean; disabled: boolean }",
+  "type ButtonProps = { a: boolean; b: boolean; c: boolean; d: boolean; e: boolean }",
+  "/* reflex-override: ui/ai-visual-tells -- approved brand */\n<div class=\"bg-clip-text text-transparent\">x</div>",
+  "<!-- stop-ai-slop-ignore-file ui/a11y-basics -->\n<html><img></html>",
+  "<!-- slop-allow: ui/placeholder-asset -->\n<img src=\"\">",
+  ':root { --text-color: #999; --bg-color: white; }\n.x { color: var(--text-color); background: var(--bg-color); }',
+  "safe text", "", "😀 text\n<img>",
+]
+const projects = [null, { cssVars: new Map([["--text-color", "#999"], ["--bg-color", "white"], ["--radius-card", "8px"]]), allowTokens: new Set(), sources: ["tokens.css"], designMd: null },
+  { cssVars: new Map(), allowTokens: new Set(["purple", "gradient-text"]), sources: ["DESIGN.md"], designMd: "DESIGN.md" }]
+const rows = ["# path(hex)\ttext(hex)\tproject\tline~rule~severity~reason(hex)~fix(hex)~fingerprint"]
+for (const path of paths) for (const text of samples) for (let project = 0; project < projects.length; project++) {
+  const findings = checkUiFile(path, text, { projectCtx: projects[project] })
+  const result = findings.map((f) => [f.lineNo, f.rule, f.severity, hex(f.reason ?? ""), hex(f.fixHint ?? ""), fingerprint(f)].join("~")).join(";") || "-"
+  rows.push([hex(path), hex(text), project, result].join("\t"))
+}
+const content = rows.join("\n") + "\n"
+if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-ui-file-fixtures: wrote fixtures") }
+else if (process.argv[2] === "--check") {
+  if (readFileSync(target, "utf8") !== content) { console.error("gen-ui-file-fixtures: out of sync"); process.exitCode = 1 }
+  else console.log("gen-ui-file-fixtures: in sync")
+} else { console.error("usage: gen-ui-file-fixtures.mjs --write | --check"); process.exitCode = 2 }
