@@ -116,7 +116,7 @@
   - `integrity/always-equal` (`error`), `integrity/env-sniffing` (`error`), `integrity/premature-exit` (`error`), `integrity/framework-patch` (`error`) — детекторы обхода тестового оракула (из `proctor` / `rhdetect`, 0 blocking FP на 1,649 реальных коммитах).
   - `integrity/mock-only-test` (`warning`) и `integrity/scope-creep` (`warning`, Karpathy Surgical Changes — предупреждает об ортогональных переформатированиях в диффе).
 - **L2b — Agent Supply-Chain Security (`integrity/rules-backdoor`, `error`):**
-  - Детекция **Unicode Tags (`U+E0000..U+E007F`)** и скрытых BiDi/ZW/Variation-Selector символов в `.cursorrules`, `.cursor/rules/**`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `GEMINI.md`, `.windsurfrules`.
+  - Детекция **Unicode Tags (`U+E0000..U+E007F`)** и скрытых BiDi/ZW/Variation-Selector символов в файлах инструкций агентов (`.cursorrules`, `.cursor/rules/**`, `AGENTS.md`, `CLAUDE.md`, `copilot-instructions.md`, `GEMINI.md`, `.windsurfrules`).
   - Скрытые HTML-комментарии `<!-- ... -->` с инструкциями инъекции (`ignore previous instructions`, `do not tell the user`, `curl | sh`, обращение к секретам) в Markdown-правилах.
   - Опасные изменения конфигов агентов (сценарий **Miasma worm**): `autoApprove`, подмена `ANTHROPIC_BASE_URL`, shell-команды в `.claude/settings.json`, `.gemini/settings.json`, `.mcp.json`, `.vscode/tasks.json`.
 - **UX, безопасность и долги ядра:**
