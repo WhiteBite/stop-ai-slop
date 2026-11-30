@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { escapeAnnotationMessage } from "../../src/report.mjs"
+import { escapeAnnotationMessage } from "../../src/runtime/report.mjs"
 
 export default async function ({ check, runCli }) {
   check(

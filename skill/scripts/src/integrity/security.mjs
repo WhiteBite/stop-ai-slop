@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { isExcludedPath, toRel } from "../paths.mjs"
+import { isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS } from "../profiles.mjs"
 
 const INSTRUCTION_FILE_RE =

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { GEN_HEADER_LAX, GEN_HEADER_STRICT, GEN_NAME_SAFE } from "./markers.mjs"
-import { isExcludedPath } from "./paths.mjs"
+import { isExcludedPath } from "./runtime/paths.mjs"
 import { commentLines, profileFor } from "./profiles.mjs"
 
 // header markers are comments; matching raw source would exempt any file that merely quotes the patterns

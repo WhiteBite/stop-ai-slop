@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { currentLang } from "./i18n.mjs"
+import { currentLang } from "../runtime/i18n.mjs"
 
 const DEFAULT_TTL_MS = 10 * 60 * 1000
 const DEFAULT_THRESHOLD = 3

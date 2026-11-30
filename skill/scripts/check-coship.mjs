@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { gitDiffRef, gitStagedDiff, gitToplevel } from "./src/git.mjs"
+import { gitDiffRef, gitStagedDiff, gitToplevel } from "./src/runtime/git.mjs"
 
 const DETECTOR_SEMANTICS = [
   "skill/scripts/src/markers.mjs",

@@ -1,8 +1,8 @@
 import { resolve } from "node:path"
-import { FIXABLE_RULES } from "./rules.mjs"
-import { PROFILES, profileFor } from "./profiles.mjs"
+import { FIXABLE_RULES } from "../rules.mjs"
+import { PROFILES, profileFor } from "../profiles.mjs"
 import { planFixes } from "./fix.mjs"
-import { readScannable } from "./diskio.mjs"
+import { readScannable } from "../runtime/diskio.mjs"
 
 export function fixSuggestions(root, findings) {
   const byRel = new Map()

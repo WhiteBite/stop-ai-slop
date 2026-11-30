@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process"
 import { rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { recordBlock, recordPass } from "../../src/spinner.mjs"
-import { setLang } from "../../src/i18n.mjs"
+import { recordBlock, recordPass } from "../../src/gate/spinner.mjs"
+import { setLang } from "../../src/runtime/i18n.mjs"
 
 export default async function ({ check, selfPath, dir }) {
   const statePath = join(dir, "breaker-unit.json")

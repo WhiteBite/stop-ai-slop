@@ -1,5 +1,5 @@
 import { currentLang } from "./i18n.mjs"
-import { INTEGRITY_EXTRA_EN, INTEGRITY_EXTRA_RULES } from "./integrity/rules.mjs"
+import { INTEGRITY_EXTRA_EN, INTEGRITY_EXTRA_RULES } from "../integrity/rules.mjs"
 
 const CORE_HARNESS_RULES = [
   {

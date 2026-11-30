@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { detbenchEntryFromFileFinding, detbenchLogPath, entryFires, mineAuditLog, normalizeDetBench } from "./src/detbench.mjs"
+import { detbenchEntryFromFileFinding, detbenchLogPath, entryFires, mineAuditLog, normalizeDetBench } from "./src/ops/detbench.mjs"
 
 const CORPUS_PATH = fileURLToPath(new URL("../../detbench-corpus.json", import.meta.url))
 

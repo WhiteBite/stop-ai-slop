@@ -1,6 +1,6 @@
 import { detectCommentSlop } from "../../skill/scripts/src/detect.mjs"
 import { PROFILES, profileFor } from "../../skill/scripts/src/profiles.mjs"
-import { rt, setLang } from "../../skill/scripts/src/i18n.mjs"
+import { rt, setLang } from "../../skill/scripts/src/runtime/i18n.mjs"
 
 const SLOP_SAMPLE = [
   "const LIMIT = 42",

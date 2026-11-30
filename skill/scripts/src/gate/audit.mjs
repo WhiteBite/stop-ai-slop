@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { T } from "./i18n.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 const ROTATE_AT_BYTES = 512 * 1024
 const KEEP_BYTES = 256 * 1024

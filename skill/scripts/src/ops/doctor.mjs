@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { T } from "./i18n.mjs"
-import { loadConfig } from "./config.mjs"
-import { loadBaseline } from "./baseline.mjs"
+import { T } from "../runtime/i18n.mjs"
+import { loadConfig } from "../runtime/config.mjs"
+import { loadBaseline } from "../baseline.mjs"
 import { hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
-import { isDeslopPleaseAvailable } from "./arch/checks.mjs"
-import { checkInstall, extractCliPath } from "../vendor/harness-kit/src/index.mjs"
+import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
+import { checkInstall, extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
 
 const HOOK_INVOCATION_RE = /node\s+"([^"]+)"\s+--staged/
 

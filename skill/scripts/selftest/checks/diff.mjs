@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseUnifiedDiff } from "../../src/git.mjs"
+import { parseUnifiedDiff } from "../../src/runtime/git.mjs"
 
 const git = (cwd, args) =>
   execFileSync("git", ["-c", "user.email=slop@test", "-c", "user.name=slop", "-c", "commit.gpgsign=false", ...args], {

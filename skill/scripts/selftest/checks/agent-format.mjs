@@ -1,9 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { HARNESS_RULES, HARNESS_RULE_EN } from "../../src/harness-rules.mjs"
-import { artifactUri, explainText, toAgentFormat, toSarif } from "../../src/report.mjs"
-import { setLang } from "../../src/i18n.mjs"
-import { packageVersion } from "../../src/version.mjs"
+import { HARNESS_RULES, HARNESS_RULE_EN } from "../../src/runtime/harness-rules.mjs"
+import { artifactUri, explainText, toAgentFormat, toSarif } from "../../src/runtime/report.mjs"
+import { setLang } from "../../src/runtime/i18n.mjs"
+import { packageVersion } from "../../src/runtime/version.mjs"
 
 export default async function ({ check, runCli, dir }) {
   const many = Array.from({ length: 8 }, (_, i) => ({

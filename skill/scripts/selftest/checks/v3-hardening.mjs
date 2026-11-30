@@ -1,12 +1,12 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { detectCommentSlop, evaluateEdit, loadConfig, profileFor } from "../../scan.mjs"
-import { formatFindings } from "../../src/gate.mjs"
+import { formatFindings } from "../../src/gate/gate.mjs"
 import { checkIntegrityDiff, checkIntegrityFile } from "../../src/integrity/checks.mjs"
 import { checkArch } from "../../src/arch/checks.mjs"
 import { checkDrift } from "../../src/drift/checks.mjs"
 import { checkClones } from "../../src/clone/checks.mjs"
-import { scanFilesCached } from "../../src/cache.mjs"
+import { scanFilesCached } from "../../src/ops/cache.mjs"
 
 function writeTree(base, files) {
   for (const [rel, content] of Object.entries(files)) {

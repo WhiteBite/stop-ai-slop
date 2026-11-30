@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, extname, join, posix, resolve } from "node:path"
-import { toRel } from "../paths.mjs"
+import { toRel } from "../runtime/paths.mjs"
 
 const JS_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]
 const JS_EXT_SET = new Set(JS_EXTS)

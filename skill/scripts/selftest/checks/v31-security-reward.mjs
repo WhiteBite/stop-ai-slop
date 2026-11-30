@@ -3,8 +3,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { checkIntegrityDiff, checkIntegrityFile } from "../../src/integrity/checks.mjs"
 import { checkUnusedIgnoresFile } from "../../src/integrity/unused-ignores.mjs"
-import { sanitizeQuotedSnippet, toAgentFormat } from "../../src/report.mjs"
-import { formatFindings } from "../../src/gate.mjs"
+import { sanitizeQuotedSnippet, toAgentFormat } from "../../src/runtime/report.mjs"
+import { formatFindings } from "../../src/gate/gate.mjs"
 
 const TAG_A = String.fromCodePoint(0xe0041)
 const VS_SUPP = String.fromCodePoint(0xe0100)

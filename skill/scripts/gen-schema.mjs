@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { RULES } from "./scan.mjs"
-import { packageVersion } from "./src/version.mjs"
+import { packageVersion } from "./src/runtime/version.mjs"
 
 // $id pins a version-tagged raw GitHub URL — consumers fetch the committed file, so generation writes into the repo
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")

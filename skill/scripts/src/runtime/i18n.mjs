@@ -1,5 +1,5 @@
-import { MESSAGES, RULE_TEXT_EN } from "../messages.mjs"
-import { RULE_BY_ID } from "./rules.mjs"
+import { MESSAGES, RULE_TEXT_EN } from "../../messages.mjs"
+import { RULE_BY_ID } from "../rules.mjs"
 
 export let LANG = "ru"
 export function resolveLang(argv, env = process.env) {

@@ -1,24 +1,24 @@
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { HELP_EN, HELP_RU } from "../messages.mjs"
+import { HELP_EN, HELP_RU } from "../../messages.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
-import { runDiffGate } from "./diffgate.mjs"
+import { runDiffGate } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
-import { genContext } from "./generated.mjs"
-import { baselineKey, fingerprint, loadBaseline, maskBaselined, writeBaselineFile } from "./baseline.mjs"
+import { genContext } from "../generated.mjs"
+import { baselineKey, fingerprint, loadBaseline, maskBaselined, writeBaselineFile } from "../baseline.mjs"
 import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
-import { printFixSuggestions } from "./fixsuggest.mjs"
+import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
-import { cmdInstall, cmdInstallHooks, cmdInstallRules } from "./install.mjs"
-import { cmdFix } from "./fix.mjs"
-import { cmdAudit } from "./audit.mjs"
-import { cmdMcp } from "./mcp.mjs"
-import { cmdPreTool, cmdStdinPath } from "./pretool.mjs"
-import { cmdBench } from "./bench.mjs"
-import { cmdDetBench } from "./detbench.mjs"
-import { cmdDoctor } from "./doctor.mjs"
+import { cmdInstall, cmdInstallHooks, cmdInstallRules } from "../ops/install.mjs"
+import { cmdFix } from "../ops/fix.mjs"
+import { cmdAudit } from "../gate/audit.mjs"
+import { cmdMcp } from "../gate/mcp.mjs"
+import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
+import { cmdBench } from "../ops/bench.mjs"
+import { cmdDetBench } from "../ops/detbench.mjs"
+import { cmdDoctor } from "../ops/doctor.mjs"
 import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity, cmdUnusedIgnores } from "./harness.mjs"
-import { scanFilesCached } from "./cache.mjs"
+import { scanFilesCached } from "../ops/cache.mjs"
 
 const VALUE_FLAGS = new Set([
   "--format",
@@ -387,7 +387,7 @@ export const MODES = [
 
 export function main(argv) {
   argv = normalizeArgv(argv)
-  if (argv.includes("--self-test")) return import("../selftest.mjs").then((m) => m.cmdSelfTest())
+  if (argv.includes("--self-test")) return import("../../selftest.mjs").then((m) => m.cmdSelfTest())
   const lang = resolveLang(argv)
   if (lang.error) {
     console.error(T("langNeedsValue"))
