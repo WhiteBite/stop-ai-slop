@@ -13,6 +13,8 @@ import { checkIntegrityDiff, checkIntegrityFile } from "./src/integrity/checks.m
 import { checkArch } from "./src/arch/checks.mjs"
 import { checkDrift } from "./src/drift/checks.mjs"
 import { checkClones } from "./src/clone/checks.mjs"
+import { checkUi } from "./src/layers/ui/checks.mjs"
+import { checkProse } from "./src/layers/prose/checks.mjs"
 
 const ORACLE_PATH = fileURLToPath(new URL("../../tests/oracle/v2-oracle.json", import.meta.url))
 
@@ -223,6 +225,30 @@ export const WORKSPACE_CASES = [
       ].join("\n") + "\n",
     },
   },
+  {
+    name: "l6-ui-floor-and-reflex",
+    mode: "ui",
+    files: {
+      "app.css": ".muted { color: #999999; background-color: #ffffff; transition: all 200ms ease; }\n",
+      "hero.html": '<html lang="en"><body><h1 class="bg-clip-text text-transparent">Hero</h1><img src="/a.png"></body></html>\n',
+    },
+  },
+  {
+    name: "l7-prose-en-ru",
+    mode: "prose",
+    files: {
+      "README.md": "This parser was refactored to replace the legacy lexer.\nIt is worth noting that it is not just fast — it's reliable.\n",
+      "GUIDE.ru.md": "Стоит отметить, что данный модуль работает стабильно.\n",
+    },
+  },
+  {
+    name: "l4-drift-v2-anchor-and-symbol",
+    mode: "drift",
+    files: {
+      "src/api.mjs": "export function realHelper() { return 1 }\n",
+      "docs/SPEC.md": "# Real Heading\nSee [bad](#missing-anchor) and `src/api.mjs#missingHelper` and `src/api.mjs#realHelper`.\n",
+    },
+  },
 ]
 
 function materialize(files) {
@@ -278,7 +304,11 @@ export function buildOracle() {
           ? checkArch(["."], dir, { layers: c.layers ?? [] })
           : c.mode === "clones"
             ? checkClones(["."], dir, {})
-            : checkDrift(["."], dir, {})
+            : c.mode === "ui"
+              ? checkUi(["."], dir, {})
+              : c.mode === "prose"
+                ? checkProse(["."], dir, {})
+                : checkDrift(["."], dir, {})
       const expected = raw
         .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
         .sort(cmpFinding)
@@ -359,10 +389,11 @@ function diffAgainstBinary(binPath, oracle) {
     }
   }
 
+  const modeFlag = { arch: "--arch", clones: "--clones", ui: "--ui", prose: "--prose", drift: "--drift" }
   for (const c of oracle.workspaces) {
     const dir = materialize(c.files)
     try {
-      const args = [c.mode === "arch" ? "--arch" : c.mode === "clones" ? "--clones" : "--drift", "--format", "json"]
+      const args = [modeFlag[c.mode] ?? "--drift", "--format", "json"]
       if (c.layers && c.layers.length > 0) args.push("--layers", JSON.stringify(c.layers))
       const actual = toTuples(runBin(args, dir))
       if (JSON.stringify(actual) !== JSON.stringify(c.expected)) {

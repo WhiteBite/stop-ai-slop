@@ -8,6 +8,7 @@ import { isGeneratedFile } from "../generated.mjs"
 import { collectFiles } from "../runtime/git.mjs"
 import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isSupplyChainTarget } from "./security.mjs"
 import { checkRewardAndChatFile } from "./reward.mjs"
+import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 
 const TEST_FILE_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
@@ -186,6 +187,10 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     if (!fileSupCache.has(ruleId)) fileSupCache.set(ruleId, hasFileSuppress(lines, ruleId))
     if (fileSupCache.get(ruleId)) return true
     return isRuleSuppressed(lines, idx, ruleId)
+  }
+
+  for (const tf of checkTypeDisciplineLines(normRel, lines, { targetLines: allowedLines })) {
+    if (!isSuppressed(tf.lineNo - 1, tf.rule)) findings.push(tf)
   }
 
   const kinds = lines.map((raw) => classify(raw))

@@ -9,6 +9,7 @@ import { collectFiles } from "../runtime/git.mjs"
 import { createPaint, drawBar, drawCircle } from "../runtime/picture.mjs"
 import { coversCycleKey, findSccs, shortestCycle } from "./graph.mjs"
 import { buildImportContext, detectBarrelTarget, extractRawImports, resolveLocalImport } from "./imports.mjs"
+import { checkForbiddenCapabilities, checkHotspotRot, globToRe } from "./advanced.mjs"
 
 export const DEFAULT_MAX_FILE_SLOC = 1000
 export const DEFAULT_MAX_DIR_ENTRIES = 15
@@ -20,17 +21,6 @@ export function countSloc(lines, profile) {
     if (classify(raw) === "code" && raw.trim() !== "") sloc++
   }
   return sloc
-}
-
-function globToRe(glob) {
-  const escaped = String(glob)
-    .replaceAll("\\", "/")
-    .replace(/[.+^${}()|[\]]/g, "\\$&")
-    .replace(/\*\*/g, "\u0000")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\?/g, "[^/]")
-    .replace(/\u0000/g, ".*")
-  return new RegExp(`^${escaped}$`)
 }
 
 function matchLayer(rel, layers) {
@@ -294,6 +284,22 @@ export function checkArch(paths, root, opts = {}) {
         picture: drawBar([{ label: dir === "." ? "./" : dir, value: total }], maxDirEntries, paint),
       })
     }
+  }
+
+  if (Array.isArray(opts.forbiddenCapabilities) && opts.forbiddenCapabilities.length > 0) {
+    findings.push(...checkForbiddenCapabilities(records, opts.forbiddenCapabilities, changedFiles))
+  }
+  if (opts.hotspots === true) {
+    findings.push(
+      ...checkHotspotRot(records, root, {
+        countSloc,
+        churnMap: opts.churnMap,
+        minChurn: opts.minChurn,
+        minSloc: opts.minHotspotSloc,
+        minDepth: opts.minHotspotDepth,
+        cloneDensityPct: opts.cloneDensityPct,
+      }),
+    )
   }
 
   return findings

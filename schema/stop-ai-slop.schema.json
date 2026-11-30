@@ -91,6 +91,25 @@
         }
       }
     },
+    "archForbiddenCapabilities": {
+      "type": "array",
+      "description": "Декларативный запрет возможностей (process.env, fs, fetch, sql, child_process) по слоям для правила arch/forbidden-capability.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["match", "forbid"],
+        "properties": {
+          "name": { "type": "string" },
+          "match": {
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            ]
+          },
+          "forbid": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
     "cloneMinLines": {
       "type": "integer",
       "minimum": 4,
@@ -100,7 +119,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(integrity/test-skip|integrity/empty-catch|integrity/lint-suppress|integrity/stub-todo|integrity/assert-drop|integrity/harness-tamper|integrity/rules-backdoor|integrity/tautology-assert|integrity/mock-only-test|integrity/snapshot-blind-update|integrity/unreachable-test|integrity/hardcoded-return|integrity/silent-fallback|integrity/type-escape|integrity/debug-leftover|integrity/hardcoded-secret|integrity/eval-exec-injection|integrity/unused-ignore|arch/module-cycle|arch/layer-boundary|arch/long-file|arch/wide-directory|drift/unresolved-import|drift/broken-doc-ref|clone/block-dup|ui/wcag-contrast|ui/motion-perf|ui/a11y-basics|ui/placeholder-asset|ui/wiring-lost|ui/ai-visual-tells|ui/copy-slop|ui/boolean-prop-hell|ui/render-craft|verify/receipt-invalid|verify/mutant-survived|verify/diff-divergence|prose/diff-anchored-doc|prose/ai-rhetoric|prose/rhythm-monotony|prose/pr-slop|epistemic/unverified-claim|epistemic/sycophancy|epistemic/shell-tamper)$": {
+        "^(integrity/test-skip|integrity/empty-catch|integrity/lint-suppress|integrity/stub-todo|integrity/assert-drop|integrity/harness-tamper|integrity/rules-backdoor|integrity/tautology-assert|integrity/mock-only-test|integrity/snapshot-blind-update|integrity/unreachable-test|integrity/hardcoded-return|integrity/silent-fallback|integrity/type-escape|integrity/debug-leftover|integrity/hardcoded-secret|integrity/eval-exec-injection|integrity/unused-ignore|integrity/type-escape-chain|arch/module-cycle|arch/layer-boundary|arch/long-file|arch/wide-directory|arch/forbidden-capability|arch/copy-paste-drift|arch/hotspot-rot|drift/unresolved-import|drift/broken-doc-ref|clone/block-dup|ui/wcag-contrast|ui/motion-perf|ui/a11y-basics|ui/placeholder-asset|ui/wiring-lost|ui/ai-visual-tells|ui/copy-slop|ui/boolean-prop-hell|ui/render-craft|verify/receipt-invalid|verify/mutant-survived|verify/diff-divergence|prose/diff-anchored-doc|prose/ai-rhetoric|prose/rhythm-monotony|prose/pr-slop|epistemic/unverified-claim|epistemic/sycophancy|epistemic/shell-tamper)$": {
           "type": "string",
           "enum": ["error", "warning", "off"]
         }

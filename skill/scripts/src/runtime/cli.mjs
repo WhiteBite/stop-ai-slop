@@ -29,6 +29,7 @@ import {
   cmdPromptGuard,
   cmdProse,
   cmdStopCheck,
+  cmdTrend,
   cmdUi,
   cmdUnusedIgnores,
   cmdVerify,
@@ -59,6 +60,7 @@ const VALUE_FLAGS = new Set([
   "--new",
   "--cases",
   "--input",
+  "--trend-file",
 ])
 
 export function normalizeArgv(argv) {
@@ -257,6 +259,11 @@ export const KNOWN_FLAGS = new Set([
   "--prompt-guard",
   "--epistemic",
   "--input",
+  "--hotspots",
+  "--near-clones",
+  "--trend",
+  "--record",
+  "--trend-file",
   "--cache",
   "--terse",
   "--report-unused-ignores",
@@ -343,6 +350,7 @@ const HARNESS_FLAG_SPECS = [
   { flag: "--new", key: "diffNew", fallback: null, msg: () => "slop-gate: --new требует <file.mjs#exportName>" },
   { flag: "--cases", key: "casesFile", fallback: null, msg: () => "slop-gate: --cases требует путь к JSON-файлу кейсов" },
   { flag: "--input", key: "inputPath", fallback: null, msg: () => "slop-gate: --input требует путь к файлу" },
+  { flag: "--trend-file", key: "trendFile", fallback: null, msg: () => "slop-gate: --trend-file требует путь к JSONL-файлу" },
 ]
 
 const HARNESS_BOOL_FLAGS = [
@@ -351,6 +359,9 @@ const HARNESS_BOOL_FLAGS = [
   ["--pr-body", "prBody"],
   ["--commit-msg", "commitMsg"],
   ["--no-receipt-required", "noReceiptRequired"],
+  ["--hotspots", "hotspots"],
+  ["--near-clones", "nearClones"],
+  ["--record", "trendRecord"],
 ]
 
 function parseHarnessOpts(argv, base) {
@@ -415,6 +426,7 @@ export const MODES = [
   ["--prose", harnessMode(cmdProse)],
   ["--stop-check", harnessMode(cmdStopCheck, false)],
   ["--prompt-guard", harnessMode(cmdPromptGuard, false)],
+  ["--trend", harnessMode(cmdTrend)],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse }) => cmdStaged(strict, format, annotations, fixSuggestions, terse)],
   [
     "--diff",
@@ -486,7 +498,7 @@ export function main(argv) {
     }
   }
   for (const [flag, run] of MODES) {
-    if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions, terse })
+    if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions, terse, knownFlags: KNOWN_FLAGS })
   }
   return cmdScan(positionalPaths(argv), {
     writeBaseline: argv.includes("--baseline-write"),
