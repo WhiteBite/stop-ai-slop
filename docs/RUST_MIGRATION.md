@@ -13,15 +13,19 @@ The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-depende
 ## Current implementation status
 
 The workspace currently contains only `slop-core`: baseline v2 fingerprinting and
-masking, SHA-256, Unicode marker primitives, and rule metadata generated from the
-Node source. Rust tests compare fingerprint vectors against the Node oracle.
-These primitives do **not** constitute a scanner or demonstrate CLI parity. The
-remaining crates, scanning rules, formats, hooks, deep graph, benchmarks, and
-packaging are still planned. The Node CLI remains the only supported runtime.
+masking, SHA-256, Unicode marker/fix primitives, language profile tables and
+comment classification, source decoding, and multiset edit deltas. Profile and
+rule metadata are generated from the Node source. Rust tests compare fingerprints,
+profile behavior, file decoding, edit deltas and Unicode markers against Node
+fixtures. These components do **not** constitute a scanner or demonstrate CLI
+parity. The remaining crates, scanning rules, formats, hooks, deep graph,
+benchmarks, and packaging are still planned. The Node CLI remains the only
+supported runtime.
 
-Run the current checks with `cargo test --workspace --locked`,
-`cargo clippy --workspace --all-targets --locked -- -D warnings`, and the
-`gen-rust-rules.mjs` and `gen-rust-fingerprints.mjs` generators in `--check` mode.
+Run `cargo test --workspace --locked` and
+`cargo clippy --workspace --all-targets --locked -- -D warnings`. The generators
+`gen-rust-rules.mjs`, `gen-rust-fingerprints.mjs`, and the scripts under
+`skill/scripts/rust/` support `--check` and `--write`.
 
 ## 2. Crate Architecture & Module Mapping
 

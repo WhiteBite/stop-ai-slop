@@ -1,0 +1,72 @@
+//! Node-compatible decoding for scanner input.
+
+use std::{fs, io, path::Path};
+
+pub fn decode_text(bytes: &[u8]) -> String {
+    if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
+        let little = bytes[0] == 0xff;
+        let mut chunks = bytes[2..].chunks_exact(2);
+        let mut units: Vec<u16> = chunks
+            .by_ref()
+            .map(|pair| {
+                if little {
+                    u16::from_le_bytes([pair[0], pair[1]])
+                } else {
+                    u16::from_be_bytes([pair[0], pair[1]])
+                }
+            })
+            .collect();
+        if units.first() == Some(&0xfeff) {
+            units.remove(0);
+        }
+        let mut text = String::from_utf16_lossy(&units);
+        if !chunks.remainder().is_empty() {
+            text.push('\u{fffd}');
+        }
+        text
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+}
+
+/// Node checks the first 8192 UTF-16 code units, rather than bytes or Unicode scalars.
+pub fn is_scannable(text: &str) -> bool {
+    !text.encode_utf16().take(8192).any(|unit| unit == 0)
+}
+
+/// Returns `None` for a binary input; I/O errors remain distinguishable.
+pub fn read_scannable(path: &Path) -> io::Result<Option<String>> {
+    let text = decode_text(&fs::read(path)?);
+    Ok(is_scannable(&text).then_some(text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decoding_boms_and_invalid_sequences() {
+        assert_eq!(decode_text(b"a\xffb"), "a\u{fffd}b");
+        assert_eq!(
+            decode_text(&[0xff, 0xfe, 0x41, 0, 0x3d, 0xd8, 0, 0xde]),
+            "A😀"
+        );
+        assert_eq!(
+            decode_text(&[0xfe, 0xff, 0, 0x41, 0xd8, 0x3d, 0xde, 0]),
+            "A😀"
+        );
+        assert_eq!(
+            decode_text(&[0xff, 0xfe, 0xff, 0xfe, 0x41, 0, 0x42]),
+            "A\u{fffd}"
+        );
+        assert_eq!(decode_text(&[0xff, 0xfe, 0x00, 0xd8]), "\u{fffd}");
+    }
+
+    #[test]
+    fn binary_limit_uses_utf16_units() {
+        assert!(!is_scannable(&format!("{}\0", "😀".repeat(4095))));
+        assert!(is_scannable(&format!("{}\0", "😀".repeat(4096))));
+        assert!(!is_scannable(&format!("{}\0", "a".repeat(8191))));
+        assert!(is_scannable(&format!("{}\0", "a".repeat(8192))));
+    }
+}

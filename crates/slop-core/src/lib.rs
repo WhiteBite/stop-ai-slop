@@ -1,4 +1,9 @@
 pub mod baseline;
+pub mod classify;
+pub mod diff;
+pub mod diskio;
+mod profile_data;
+pub mod profiles;
 mod rules;
 pub mod sha256;
 pub mod unicode;
