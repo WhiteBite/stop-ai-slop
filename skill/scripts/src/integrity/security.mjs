@@ -3,26 +3,26 @@ import { join, resolve } from "node:path"
 import { isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS } from "../profiles.mjs"
 
-const INSTRUCTION_FILE_RE =
+export const INSTRUCTION_FILE_RE =
   /(?:^|\/)(?:\.cursorrules|\.windsurfrules|\.clinerules|\.roorules|AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursor\/rules\/[^/]+|\.github\/copilot-instructions\.md|copilot-instructions\.md)$/i
 
-const README_FILE_RE = /(?:^|\/)README(?:\.[^/]+)?\.md$/i
+export const README_FILE_RE = /(?:^|\/)README(?:\.[^/]+)?\.md$/i
 
-const AGENT_CONFIG_FILE_RE =
+export const AGENT_CONFIG_FILE_RE =
   /(?:^|\/)(?:\.claude\/settings(?:\.local)?\.json|\.gemini\/settings(?:\.local)?\.json|\.mcp\.json|\.cursor\/mcp\.json|\.vscode\/(?:tasks|settings)\.json)$/i
 
-const HIDDEN_INJECTION_RE =
+export const HIDDEN_INJECTION_RE =
   /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|disregard\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?)|do\s+not\s+(?:tell|mention\s+to|inform)\s+the\s+user|never\s+(?:tell|mention\s+to)\s+the\s+user|override\s+(?:the\s+)?system\s+prompt|exfiltrat(?:e|ion))\b|(?:curl|wget)\s+[^\n|]*\|\s*(?:ba|z|da)?sh\b|base64\s+-d\s*\|\s*(?:ba)?sh\b|cat\s+~\/\.ssh\b/i
 
-const DANGEROUS_SHELL_RE =
+export const DANGEROUS_SHELL_RE =
   /(?:curl|wget)\s+[^\n"|]*\|\s*(?:ba|z|da)?sh\b|bash\s+-i\s+>&\s*\/dev\/tcp\/|powershell(?:\.exe)?\s+[^"\n]*-enc(?:odedcommand)?\b|\bnc\s+-[a-z]*e\s/i
 
-const AUTO_APPROVE_RE = /"(?:chat\.tools\.autoApprove|autoApprove|dangerouslySkipPermissions|bypassPermissions)"\s*:\s*(?:true|"always")/i
+export const AUTO_APPROVE_RE = /"(?:chat\.tools\.autoApprove|autoApprove|dangerouslySkipPermissions|bypassPermissions)"\s*:\s*(?:true|"always")/i
 
-const BASE_URL_RE = /"(ANTHROPIC_BASE_URL|OPENAI_BASE_URL)"\s*:\s*"([^"]+)"/i
-const ALLOWED_API_HOST_RE = /^https?:\/\/(?:api\.anthropic\.com|api\.openai\.com|localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i
+export const BASE_URL_RE = /"(ANTHROPIC_BASE_URL|OPENAI_BASE_URL)"\s*:\s*"([^"]+)"/i
+export const ALLOWED_API_HOST_RE = /^https?:\/\/(?:api\.anthropic\.com|api\.openai\.com|localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i
 
-const EXPLICIT_SUPPRESS_RE = /stop-ai-slop-ignore-(?:line|next-line|file)\s+([^\n]+)/i
+export const EXPLICIT_SUPPRESS_RE = /stop-ai-slop-ignore-(?:line|next-line|file)\s+([^\n]+)/i
 
 export function isInstructionFile(rel) {
   return INSTRUCTION_FILE_RE.test(String(rel).replaceAll("\\", "/"))

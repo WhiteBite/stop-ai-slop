@@ -26,7 +26,11 @@ established. Profile and rule metadata are generated from the Node source.
 The ECMAScript patterns are generated from the Node source and evaluated with
 `regress` over UTF-16 code units. Rust tests compare these components against
 Node-derived fixtures, including suppression, diff and report formatting. `slop-format` implements text, RDJSON,
-SARIF and agent reports.
+SARIF and agent reports. `slop-integrity` currently implements only the
+`integrity/rules-backdoor` component, including instruction/config path
+classification, invisible characters, hidden HTML instructions and unsafe
+agent settings. It is tested against Node fixtures but is not yet wired into
+the native CLI; other integrity checks are not ported.
 
 An experimental `stop-ai-slop` executable now supports `scan`, `--staged`,
 `--diff`, `--explain`, `--policy`, `--version`, the four report formats,
