@@ -17,6 +17,7 @@ export const CONFIG_KEYS = [
   "archLayers",
   "cloneMinLines",
   "harnessRules",
+  "uiAllowTokens",
 ]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -50,6 +51,7 @@ export function loadConfig(root) {
     archLayers: [],
     cloneMinLines: null,
     harnessRules: new Map(),
+    uiAllowTokens: [],
   }
   const unquote = (v) => {
     if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
@@ -84,6 +86,11 @@ export function loadConfig(root) {
     if (section === "archAllowCycles" && t.startsWith("-")) {
       const item = unquote(t.slice(1).trim())
       if (item !== "") config.archAllowCycles.push(item)
+      continue
+    }
+    if (section === "uiAllowTokens" && t.startsWith("-")) {
+      const item = unquote(t.slice(1).trim())
+      if (item !== "") config.uiAllowTokens.push(item)
       continue
     }
     if (section === "archLayers" && (t.startsWith("-") || /^\s/.test(raw))) {
@@ -240,6 +247,9 @@ export function loadConfig(root) {
     } else if (key === "archAllowCycles") {
       section = "archAllowCycles"
       if (value !== "") config.archAllowCycles.push(value)
+    } else if (key === "uiAllowTokens") {
+      section = "uiAllowTokens"
+      if (value !== "") config.uiAllowTokens.push(value)
     } else if (key === "archLayers") {
       section = "archLayers"
       layerEntry = null

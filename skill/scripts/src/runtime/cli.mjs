@@ -17,7 +17,7 @@ import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { cmdBench } from "../ops/bench.mjs"
 import { cmdDetBench } from "../ops/detbench.mjs"
 import { cmdDoctor } from "../ops/doctor.mjs"
-import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity, cmdUnusedIgnores } from "./harness.mjs"
+import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity, cmdUi, cmdUnusedIgnores } from "./harness.mjs"
 import { scanFilesCached } from "../ops/cache.mjs"
 
 const VALUE_FLAGS = new Set([
@@ -31,6 +31,10 @@ const VALUE_FLAGS = new Set([
   "--arch-engine",
   "--layers",
   "--clone-min-lines",
+  "--before",
+  "--kept",
+  "--render",
+  "--cdp",
 ])
 
 export function normalizeArgv(argv) {
@@ -203,6 +207,11 @@ export const KNOWN_FLAGS = new Set([
   "--drift",
   "--clones",
   "--harness",
+  "--ui",
+  "--before",
+  "--kept",
+  "--render",
+  "--cdp",
   "--cache",
   "--terse",
   "--report-unused-ignores",
@@ -234,66 +243,62 @@ function consumeFlagValue(argv, flag) {
   return { found: true, value, rest: [...argv.slice(0, idx), ...argv.slice(idx + 2)] }
 }
 
+const HARNESS_FLAG_SPECS = [
+  { flag: "--diff", key: "diffRef", fallback: null, msg: () => T("diffNeedsRef") },
+  {
+    flag: "--max-file-lines",
+    key: "maxFileLines",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) > 0,
+    msg: () => "slop-gate: --max-file-lines требует положительное целое число",
+  },
+  {
+    flag: "--max-dir-entries",
+    key: "maxDirEntries",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) > 0,
+    msg: () => "slop-gate: --max-dir-entries требует положительное целое число",
+  },
+  {
+    flag: "--arch-engine",
+    key: "archEngine",
+    valid: (v) => ["native", "auto", "deslop-please"].includes(v),
+    msg: () => "slop-gate: --arch-engine требует native, auto или deslop-please",
+  },
+  { flag: "--layers", key: "layers", msg: () => "slop-gate: --layers требует JSON-массив или путь к файлу" },
+  {
+    flag: "--clone-min-lines",
+    key: "cloneMinLines",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 4,
+    msg: () => "slop-gate: --clone-min-lines требует целое число >= 4",
+  },
+  { flag: "--before", key: "uiBefore", fallback: null, msg: () => "slop-gate: --before требует путь к JSON-файлу снапшота" },
+  { flag: "--kept", key: "uiKept", fallback: null, msg: () => "slop-gate: --kept требует путь к JSON-файлу снапшота" },
+  { flag: "--render", key: "uiRender", fallback: null, msg: () => "slop-gate: --render требует http(s) URL" },
+  { flag: "--cdp", key: "uiCdp", fallback: null, msg: () => "slop-gate: --cdp требует ws:// URL" },
+]
+
 function parseHarnessOpts(argv, base) {
   let rest = argv
   const staged = rest.includes("--staged")
   if (staged) rest = rest.filter((a) => a !== "--staged")
-
-  const diffOpt = consumeFlagValue(rest, "--diff")
-  if (diffOpt.found && diffOpt.value === undefined) {
-    console.error(T("diffNeedsRef"))
-    return null
+  const opts = { ...base, staged }
+  for (const spec of HARNESS_FLAG_SPECS) {
+    const res = consumeFlagValue(rest, spec.flag)
+    if (res.found) {
+      const ok = res.value !== undefined && (spec.valid ? spec.valid(res.value) : true)
+      if (!ok) {
+        console.error(spec.msg())
+        return null
+      }
+      opts[spec.key] = spec.parse ? spec.parse(res.value) : res.value
+    } else if ("fallback" in spec) {
+      opts[spec.key] = spec.fallback
+    }
+    rest = res.rest
   }
-  rest = diffOpt.rest
-
-  const maxLinesOpt = consumeFlagValue(rest, "--max-file-lines")
-  if (maxLinesOpt.found && (!Number.isInteger(Number(maxLinesOpt.value)) || Number(maxLinesOpt.value) <= 0)) {
-    console.error("slop-gate: --max-file-lines требует положительное целое число")
-    return null
-  }
-  rest = maxLinesOpt.rest
-
-  const maxDirOpt = consumeFlagValue(rest, "--max-dir-entries")
-  if (maxDirOpt.found && (!Number.isInteger(Number(maxDirOpt.value)) || Number(maxDirOpt.value) <= 0)) {
-    console.error("slop-gate: --max-dir-entries требует положительное целое число")
-    return null
-  }
-  rest = maxDirOpt.rest
-
-  const engineOpt = consumeFlagValue(rest, "--arch-engine")
-  if (engineOpt.found && !["native", "auto", "deslop-please"].includes(engineOpt.value)) {
-    console.error("slop-gate: --arch-engine требует native, auto или deslop-please")
-    return null
-  }
-  rest = engineOpt.rest
-
-  const layersOpt = consumeFlagValue(rest, "--layers")
-  if (layersOpt.found && layersOpt.value === undefined) {
-    console.error("slop-gate: --layers требует JSON-массив или путь к файлу")
-    return null
-  }
-  rest = layersOpt.rest
-
-  const cloneMinOpt = consumeFlagValue(rest, "--clone-min-lines")
-  if (cloneMinOpt.found && (!Number.isInteger(Number(cloneMinOpt.value)) || Number(cloneMinOpt.value) < 4)) {
-    console.error("slop-gate: --clone-min-lines требует целое число >= 4")
-    return null
-  }
-  rest = cloneMinOpt.rest
-
-  return {
-    rest,
-    opts: {
-      ...base,
-      staged,
-      diffRef: diffOpt.found ? diffOpt.value : null,
-      maxFileLines: maxLinesOpt.found ? Number(maxLinesOpt.value) : undefined,
-      maxDirEntries: maxDirOpt.found ? Number(maxDirOpt.value) : undefined,
-      archEngine: engineOpt.found ? engineOpt.value : undefined,
-      layers: layersOpt.found ? layersOpt.value : undefined,
-      cloneMinLines: cloneMinOpt.found ? Number(cloneMinOpt.value) : undefined,
-    },
-  }
+  return { rest, opts }
 }
 
 export function cmdUsage() {
@@ -352,6 +357,13 @@ export const MODES = [
     (argv, base) => {
       const parsed = parseHarnessOpts(argv, base)
       return parsed === null ? 2 : cmdUnusedIgnores(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
+  [
+    "--ui",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdUi(positionalPaths(parsed.rest), parsed.opts)
     },
   ],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse }) => cmdStaged(strict, format, annotations, fixSuggestions, terse)],
