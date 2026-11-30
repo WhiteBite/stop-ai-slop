@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { posix } from "node:path"
+import { posix, resolve } from "node:path"
 import { isExcludedPath, toRel } from "../paths.mjs"
 import { PROFILES, profileFor } from "../profiles.mjs"
 import { makeLineClassifier } from "../classify.mjs"
@@ -7,7 +7,7 @@ import { readScannable } from "../diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { collectFiles } from "../git.mjs"
 import { createPaint, drawBar, drawCircle } from "../picture.mjs"
-import { findSccs, shortestCycle } from "./graph.mjs"
+import { coversCycleKey, findSccs, shortestCycle } from "./graph.mjs"
 import { buildImportContext, detectBarrelTarget, extractRawImports, resolveLocalImport } from "./imports.mjs"
 
 export const DEFAULT_MAX_FILE_SLOC = 1000
@@ -97,6 +97,17 @@ function parseExternalSarif(jsonText) {
   }
 }
 
+function normalizeAllowCycles(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return []
+  return raw
+    .map((entry) => {
+      if (Array.isArray(entry)) return entry.map((s) => String(s).trim()).filter(Boolean)
+      if (typeof entry === "string") return entry.split(/\s*(?:<->|->|,)\s*/).map((s) => s.trim()).filter(Boolean)
+      return []
+    })
+    .filter((members) => members.length >= 2)
+}
+
 export function checkArch(paths, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
@@ -104,6 +115,7 @@ export function checkArch(paths, root, opts = {}) {
   const maxDirEntries = opts.maxDirEntries ?? DEFAULT_MAX_DIR_ENTRIES
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
   const layers = normalizeLayers(opts.layers)
+  const allowCycles = normalizeAllowCycles(opts.allowCycles)
   const paint = createPaint(Boolean(opts.color))
   const findings = []
 
@@ -184,6 +196,7 @@ export function checkArch(paths, root, opts = {}) {
 
   const sccs = findSccs(relFiles, adj)
   for (const scc of sccs) {
+    if (allowCycles.some((allowed) => coversCycleKey(allowed, scc))) continue
     if (changedFiles !== null && !scc.some((m) => changedFiles.has(m))) continue
     const cycle = shortestCycle(scc, edgeInfo)
     if (!cycle) continue
@@ -253,8 +266,18 @@ export function checkArch(paths, root, opts = {}) {
       ? null
       : new Set([...changedFiles].map((f) => posix.dirname(f)))
 
+  const scopePrefixes = paths.map((p) => {
+    const rel = toRel(root, resolve(root, p)).replace(/\/+$/, "")
+    return rel === "" ? "." : rel
+  })
+  const inRequestedScope = (dir) => {
+    if (scopePrefixes.includes(".")) return true
+    return scopePrefixes.some((p) => dir === p || dir.startsWith(p + "/"))
+  }
+
   const allDirs = new Set([...dirEntries.keys(), ...dirCodeSubdirs.keys()])
   for (const dir of [...allDirs].sort()) {
+    if (!inRequestedScope(dir)) continue
     if (changedDirs !== null && !changedDirs.has(dir)) continue
     const fileCount = dirEntries.get(dir)?.size ?? 0
     const subCount = dirCodeSubdirs.get(dir)?.size ?? 0

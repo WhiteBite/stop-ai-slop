@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path"
 import { SECURITY_RULES } from "./rules.mjs"
+import { findHarnessRule, harnessRuleField } from "./harness-rules.mjs"
 import { T, rt } from "./i18n.mjs"
 import { detectCommentSlop, isCodePath, multisetDiffLines } from "./detect.mjs"
 import { readDisk } from "./diskio.mjs"
@@ -8,6 +9,8 @@ import { profileFor } from "./profiles.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { toRel } from "./paths.mjs"
 import { gitToplevel } from "./git.mjs"
+import { recordBlock, recordPass } from "./spinner.mjs"
+import { checkIntegrityFile } from "./integrity/checks.mjs"
 
 const CONFIG_CACHE = new Map()
 const ROOT_CACHE = new Map()
@@ -101,7 +104,14 @@ export function locateViolations(violations, lineNos) {
 export function formatFindings(filePath, violations, prefix = "comment-gate") {
   const blocks = violations.map((v) => {
     const at = v.lineNo === null || v.lineNo === undefined ? filePath : `${filePath}:${v.lineNo}`
-    return `${prefix}: ${v.rule} [${v.severity}] at ${at}\n${v.lines.join("\n")}\ninstead: ${rt(v.rule, "instead") ?? ""}`
+    const hr = findHarnessRule(v.rule)
+    const instead = hr !== null ? harnessRuleField(hr, "instead") : (rt(v.rule, "instead") ?? "")
+    const lines = [`${prefix}: ${v.rule} [${v.severity}] at ${at}`, v.lines.join("\n"), `instead: ${instead}`]
+    if (hr !== null) {
+      lines.push(`DO NOT: ${harnessRuleField(hr, "doNot")}`)
+      lines.push(`IF BLOCKED: ${harnessRuleField(hr, "ifBlocked")}`)
+    }
+    return lines.join("\n")
   })
   return `${blocks.join("\n\n")}\nPolicy: ${T("gatePolicy")}`
 }
@@ -159,8 +169,20 @@ export function evaluateEdit(tool, args, opts) {
     for (const { filePath, added } of deltas) {
       addedCount += added.length
       const root = typeof opts?.root === "string" ? opts.root : resolveConfigRoot(filePath)
-      const violations = configFindings(root, filePath, added, true).filter((v) => v.severity === "error")
-      if (violations.length > 0) groups.push({ filePath, violations: violations.map((v) => ({ ...v, lineNo: null })) })
+      const extraIntegrity =
+        process.env.STOP_AI_SLOP_INTEGRITY === "1"
+          ? checkIntegrityFile(filePath, added).filter((v) => v.severity === "error")
+          : []
+      const violations = [
+        ...configFindings(root, filePath, added, true).filter((v) => v.severity === "error"),
+        ...extraIntegrity,
+      ]
+      if (violations.length > 0) {
+        const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root, disabled: opts?.disableBreaker })
+        groups.push({ filePath, violations: violations.map((v) => ({ ...v, lineNo: null })), banner: breaker.tripped ? breaker.banner : "" })
+      } else {
+        recordPass(filePath, { root, disabled: opts?.disableBreaker })
+      }
     }
     const merged = groups.flatMap((g) => g.violations)
     const result = {
@@ -173,7 +195,9 @@ export function evaluateEdit(tool, args, opts) {
       violations: merged,
       message: null,
     }
-    if (merged.length > 0) result.message = groups.map((g) => formatFindings(g.filePath, g.violations)).join("\n")
+    if (merged.length > 0) {
+      result.message = groups.map((g) => formatFindings(g.filePath, g.violations) + (g.banner ? "\n" + g.banner : "")).join("\n")
+    }
     return result
   }
   const root = typeof opts?.root === "string" ? opts.root : filePathArg === null ? null : resolveConfigRoot(filePathArg)
@@ -182,8 +206,12 @@ export function evaluateEdit(tool, args, opts) {
     const reason = filePathArg !== null && !isCodePath(filePathArg) ? "no-target" : "unparsed"
     return { tool: shaped, evaluated: false, blocked: false, reason, filePath: filePathArg, addedCount: 0, violations: [], message: null }
   }
+  const extraIntegrity =
+    process.env.STOP_AI_SLOP_INTEGRITY === "1"
+      ? checkIntegrityFile(extracted.filePath, extracted.added).filter((v) => v.severity === "error")
+      : []
   const violations = locateViolations(
-    configFindings(root, extracted.filePath, extracted.added, true).filter((v) => v.severity === "error"),
+    [...configFindings(root, extracted.filePath, extracted.added, true).filter((v) => v.severity === "error"), ...extraIntegrity],
     extracted.lineNos,
   )
   const result = {
@@ -196,7 +224,12 @@ export function evaluateEdit(tool, args, opts) {
     violations,
     message: null,
   }
-  if (violations.length > 0) result.message = formatFindings(extracted.filePath, violations)
+  if (violations.length > 0) {
+    const breaker = recordBlock(extracted.filePath, violations.map((v) => v.rule), { root, disabled: opts?.disableBreaker })
+    result.message = formatFindings(extracted.filePath, violations) + (breaker.tripped ? "\n" + breaker.banner : "")
+  } else {
+    recordPass(extracted.filePath, { root, disabled: opts?.disableBreaker })
+  }
   return result
 }
 export function extractPatchDeltas(patchText) {

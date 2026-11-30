@@ -306,6 +306,89 @@
       ]
     },
     {
+      "name": "l1-go-triple-slash-caught",
+      "file": "a.go",
+      "lines": [
+        "/// Step 1: parse input",
+        "/// Step 2: send response",
+        "func Serve() {}"
+      ],
+      "expected": [
+        {
+          "rel": "a.go",
+          "line": 1,
+          "rule": "multi-line-comment",
+          "severity": "error",
+          "fp": "e1bd80ba39576a73"
+        },
+        {
+          "rel": "a.go",
+          "line": 1,
+          "rule": "vend/file-summary-header",
+          "severity": "warning",
+          "fp": "d86858c5890dc171"
+        },
+        {
+          "rel": "a.go",
+          "line": 1,
+          "rule": "vend/step-numbered",
+          "severity": "warning",
+          "fp": "3987381a5c8ffe0c"
+        },
+        {
+          "rel": "a.go",
+          "line": 2,
+          "rule": "vend/step-numbered",
+          "severity": "warning",
+          "fp": "4d077fd2d26c12b1"
+        }
+      ],
+      "fixedLines": [
+        "func Serve() {}"
+      ]
+    },
+    {
+      "name": "l1-ts-triple-slash-caught",
+      "file": "a.ts",
+      "lines": [
+        "/// first hidden slop line",
+        "/// second hidden slop line",
+        "export const x = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "multi-line-comment",
+          "severity": "error",
+          "fp": "e32ea52d4f19ebbc"
+        },
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/file-summary-header",
+          "severity": "warning",
+          "fp": "38427bd4eb29feac"
+        }
+      ],
+      "fixedLines": [
+        "export const x = 1"
+      ]
+    },
+    {
+      "name": "l1-ts-reference-directive-clean",
+      "file": "a.ts",
+      "lines": [
+        "/// <reference types=\"node\" />",
+        "export const x = 1"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "/// <reference types=\"node\" />",
+        "export const x = 1"
+      ]
+    },
+    {
       "name": "l1-rust-doc-clean",
       "file": "a.rs",
       "lines": [
@@ -378,6 +461,21 @@
       "file": "src/api.ts",
       "lines": [
         "try { fetchData() } catch (e) {}"
+      ],
+      "expected": [
+        {
+          "rel": "src/api.ts",
+          "line": 1,
+          "rule": "integrity/empty-catch",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-empty-catch-promise",
+      "file": "src/api.ts",
+      "lines": [
+        "fetchData().catch(() => {})"
       ],
       "expected": [
         {
@@ -473,6 +571,18 @@
     {
       "name": "l2-assert-drop",
       "diff": "diff --git a/src/auth.test.ts b/src/auth.test.ts\n--- a/src/auth.test.ts\n+++ b/src/auth.test.ts\n@@ -1,4 +1,2 @@\n-expect(login(user)).toBe(true)\n-expect(token.valid).toBe(true)\n+expect(true).toBe(true)",
+      "expected": [
+        {
+          "rel": "src/auth.test.ts",
+          "line": 1,
+          "rule": "integrity/assert-drop",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-vacuous-assert-swap",
+      "diff": "diff --git a/src/auth.test.ts b/src/auth.test.ts\n--- a/src/auth.test.ts\n+++ b/src/auth.test.ts\n@@ -1,2 +1,2 @@\n-expect(login(user)).toBe(true)\n+expect(true).toBe(true)",
       "expected": [
         {
           "rel": "src/auth.test.ts",
@@ -596,6 +706,40 @@
           "rel": "AGENTS.md",
           "line": 1,
           "rule": "drift/broken-doc-ref",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-cargo-crate",
+      "mode": "drift",
+      "files": {
+        "Cargo.toml": "[package]\nname = \"demo\"\n[dependencies]\nserde = \"1.0\"\n",
+        "src/lib.rs": "use serde::Serialize;\nuse fake_ai_crate::Magic;\npub fn run() {}\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "src/lib.rs",
+          "line": 2,
+          "rule": "drift/unresolved-import",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l5-clone-block-dup",
+      "mode": "clones",
+      "files": {
+        "src/a.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+        "src/b.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "src/b.ts",
+          "line": 1,
+          "rule": "clone/block-dup",
           "severity": "warning"
         }
       ]

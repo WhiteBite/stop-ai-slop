@@ -2,7 +2,20 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { RULE_BY_ID } from "./rules.mjs"
 
-export const CONFIG_KEYS = ["maxCommentLength", "excludePaths", "generatedPaths", "scanGenerated", "rules", "overrides", "ticketPattern"]
+export const CONFIG_KEYS = [
+  "maxCommentLength",
+  "excludePaths",
+  "generatedPaths",
+  "scanGenerated",
+  "rules",
+  "overrides",
+  "ticketPattern",
+  "archMaxFileLines",
+  "archMaxDirEntries",
+  "archAllowCycles",
+  "archLayers",
+  "cloneMinLines",
+]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
 
@@ -21,15 +34,40 @@ export function pathMatches(rel, pattern) {
 export function loadConfig(root) {
   const path = join(root, ".stop-ai-slop.yaml")
   if (!existsSync(path)) return null
-  const config = { maxCommentLength: null, excludePaths: [], rules: new Map(), scanGenerated: null, generatedPaths: [], overrides: [], ticketPattern: null }
+  const config = {
+    maxCommentLength: null,
+    excludePaths: [],
+    rules: new Map(),
+    scanGenerated: null,
+    generatedPaths: [],
+    overrides: [],
+    ticketPattern: null,
+    archMaxFileLines: null,
+    archMaxDirEntries: null,
+    archAllowCycles: [],
+    archLayers: [],
+    cloneMinLines: null,
+  }
   const unquote = (v) => {
     if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
     return v
+  }
+  const parseInlineList = (v) => {
+    const trimmed = v.trim()
+    if (trimmed === "" || trimmed === "[]") return []
+    const body = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed
+    return body
+      .split(",")
+      .map((s) => unquote(s.trim()))
+      .filter((s) => s !== "")
   }
   let section = null
   let entry = null
   let entryIndent = 0
   let sub = null
+  let layerEntry = null
+  let layerIndent = 0
+  let layerSub = null
   const lines = readFileSync(path, "utf8").split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
@@ -38,6 +76,46 @@ export function loadConfig(root) {
     if ((section === "excludePaths" || section === "generatedPaths") && t.startsWith("-")) {
       const item = unquote(t.slice(1).trim())
       if (item !== "") config[section].push(normalizePattern(item))
+      continue
+    }
+    if (section === "archAllowCycles" && t.startsWith("-")) {
+      const item = unquote(t.slice(1).trim())
+      if (item !== "") config.archAllowCycles.push(item)
+      continue
+    }
+    if (section === "archLayers" && (t.startsWith("-") || /^\s/.test(raw))) {
+      const indent = raw.length - raw.trimStart().length
+      let body = t
+      if (body.startsWith("-")) {
+        if (layerEntry === null || indent <= layerIndent) {
+          layerEntry = { name: "", match: [], allow: [] }
+          layerIndent = indent
+          layerSub = null
+          config.archLayers.push(layerEntry)
+          body = body.slice(1).trim()
+        } else {
+          const item = unquote(body.slice(1).trim())
+          if (item !== "" && (layerSub === "match" || layerSub === "allow")) layerEntry[layerSub].push(item)
+          continue
+        }
+      }
+      if (layerEntry !== null && (body !== t || indent > layerIndent)) {
+        const m = /^([^:]+):\s*(.*)$/.exec(body)
+        if (m !== null) {
+          const key = m[1].trim()
+          const value = unquote(m[2].trim())
+          if (key === "name") {
+            layerEntry.name = value
+            layerSub = null
+          } else if (key === "match") {
+            layerSub = "match"
+            if (value !== "") layerEntry.match.push(...parseInlineList(m[2]))
+          } else if (key === "allow") {
+            layerSub = "allow"
+            if (value !== "") layerEntry.allow.push(...parseInlineList(m[2]))
+          }
+        }
+      }
       continue
     }
     if (section === "rules" && /^\s/.test(raw)) {
@@ -132,6 +210,34 @@ export function loadConfig(root) {
         throw new Error(`slop-gate: ${path}:${i + 1}: ticketPattern не компилируется как RegExp: ${String(error.message ?? error)}`)
       }
       section = null
+    } else if (key === "archMaxFileLines") {
+      const n = Number(value)
+      if (!Number.isInteger(n) || n <= 0) {
+        throw new Error(`slop-gate: ${path}:${i + 1}: archMaxFileLines должен быть положительным целым`)
+      }
+      config.archMaxFileLines = n
+      section = null
+    } else if (key === "archMaxDirEntries") {
+      const n = Number(value)
+      if (!Number.isInteger(n) || n <= 0) {
+        throw new Error(`slop-gate: ${path}:${i + 1}: archMaxDirEntries должен быть положительным целым`)
+      }
+      config.archMaxDirEntries = n
+      section = null
+    } else if (key === "cloneMinLines") {
+      const n = Number(value)
+      if (!Number.isInteger(n) || n < 4) {
+        throw new Error(`slop-gate: ${path}:${i + 1}: cloneMinLines должен быть целым >= 4`)
+      }
+      config.cloneMinLines = n
+      section = null
+    } else if (key === "archAllowCycles") {
+      section = "archAllowCycles"
+      if (value !== "") config.archAllowCycles.push(value)
+    } else if (key === "archLayers") {
+      section = "archLayers"
+      layerEntry = null
+      layerSub = null
     } else if (key === "rules") {
       section = "rules"
     } else if (key === "overrides") {

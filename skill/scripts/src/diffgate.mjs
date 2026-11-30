@@ -11,7 +11,7 @@ import { failsGate, printFindings } from "./report.mjs"
 import { printFixSuggestions } from "./fixsuggest.mjs"
 import { consecutiveRuns, parseUnifiedDiff } from "./git.mjs"
 
-export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false) {
+export function collectDiffFindings(diffText, root, config = null, genCtx = null) {
   const findings = []
   const excludePaths = config?.excludePaths ?? []
   const options = configOptions(config)
@@ -34,7 +34,11 @@ export function runDiffGate(diffText, root, strict, format = "text", config = nu
     }
   }
   const baseline = loadBaseline(root)
-  const fresh = maskBaselined(baseline, applyRuleConfig(findings, config))
+  return maskBaselined(baseline, applyRuleConfig(findings, config))
+}
+
+export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false) {
+  const fresh = collectDiffFindings(diffText, root, config, genCtx)
   printFindings(fresh, format, strict, annotations)
   if (fixSuggestions) printFixSuggestions(root, fresh, format)
   return failsGate(fresh, strict) ? 1 : 0

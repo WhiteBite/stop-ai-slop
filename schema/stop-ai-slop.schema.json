@@ -56,6 +56,45 @@
           "rules": { "$ref": "#/properties/rules" }
         }
       }
+    },
+    "archMaxFileLines": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Порог исполняемых строк кода (SLOC) для правила arch/long-file (по умолчанию 1000)."
+    },
+    "archMaxDirEntries": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Порог файлов и подкаталогов в каталоге для правила arch/wide-directory (по умолчанию 15)."
+    },
+    "archAllowCycles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Монотонный allowlist циклов импортов в формате \"a.ts <-> b.ts\": сжатие цикла разрешено, расширение — ошибка."
+    },
+    "archLayers": {
+      "type": "array",
+      "description": "Матрица архитектурных слоёв для правила arch/layer-boundary: [{ name, match, allow }].",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "match"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "match": {
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            ]
+          },
+          "allow": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "cloneMinLines": {
+      "type": "integer",
+      "minimum": 4,
+      "description": "Минимальный размер дубликата в исполняемых строках (SLOC) для правила clone/block-dup (по умолчанию 10)."
     }
   }
 }

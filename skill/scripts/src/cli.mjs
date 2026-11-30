@@ -17,7 +17,8 @@ import { cmdPreTool, cmdStdinPath } from "./pretool.mjs"
 import { cmdBench } from "./bench.mjs"
 import { cmdDetBench } from "./detbench.mjs"
 import { cmdDoctor } from "./doctor.mjs"
-import { cmdArch, cmdDrift, cmdHarness, cmdIntegrity } from "./harness.mjs"
+import { cmdArch, cmdClones, cmdDrift, cmdHarness, cmdIntegrity } from "./harness.mjs"
+import { scanFilesCached } from "./cache.mjs"
 
 const VALUE_FLAGS = new Set([
   "--format",
@@ -29,6 +30,7 @@ const VALUE_FLAGS = new Set([
   "--max-dir-entries",
   "--arch-engine",
   "--layers",
+  "--clone-min-lines",
 ])
 
 export function normalizeArgv(argv) {
@@ -71,7 +73,7 @@ function countStaleBaseline(baseline, findings) {
   return 0
 }
 
-export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false } = {}) {
+export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false } = {}) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -87,7 +89,11 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-  const findings = applyRuleConfig(scanFiles(files, root, configOptions(config), genContext(root, config)), config)
+  const useCache = cache || process.env.STOP_AI_SLOP_CACHE === "1"
+  const rawFindings = useCache
+    ? scanFilesCached(files, root, configOptions(config), genContext(root, config)).findings
+    : scanFiles(files, root, configOptions(config), genContext(root, config))
+  const findings = applyRuleConfig(rawFindings, config)
   if (writeBaseline) {
     const n = writeBaselineFile(root, findings)
     console.log(T("baselineWritten", n))
@@ -195,11 +201,14 @@ export const KNOWN_FLAGS = new Set([
   "--arch",
   "--integrity",
   "--drift",
+  "--clones",
   "--harness",
+  "--cache",
   "--max-file-lines",
   "--max-dir-entries",
   "--arch-engine",
   "--layers",
+  "--clone-min-lines",
 ])
 
 export const FORMATS = new Set(["text", "json", "sarif", "agent"])
@@ -263,6 +272,13 @@ function parseHarnessOpts(argv, base) {
   }
   rest = layersOpt.rest
 
+  const cloneMinOpt = consumeFlagValue(rest, "--clone-min-lines")
+  if (cloneMinOpt.found && (!Number.isInteger(Number(cloneMinOpt.value)) || Number(cloneMinOpt.value) < 4)) {
+    console.error("slop-gate: --clone-min-lines требует целое число >= 4")
+    return null
+  }
+  rest = cloneMinOpt.rest
+
   return {
     rest,
     opts: {
@@ -273,6 +289,7 @@ function parseHarnessOpts(argv, base) {
       maxDirEntries: maxDirOpt.found ? Number(maxDirOpt.value) : undefined,
       archEngine: engineOpt.found ? engineOpt.value : undefined,
       layers: layersOpt.found ? layersOpt.value : undefined,
+      cloneMinLines: cloneMinOpt.found ? Number(cloneMinOpt.value) : undefined,
     },
   }
 }
@@ -319,6 +336,13 @@ export const MODES = [
     (argv, base) => {
       const parsed = parseHarnessOpts(argv, base)
       return parsed === null ? 2 : cmdDrift(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
+  [
+    "--clones",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdClones(positionalPaths(parsed.rest), parsed.opts)
     },
   ],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions }) => cmdStaged(strict, format, annotations, fixSuggestions)],
@@ -387,5 +411,12 @@ export function main(argv) {
     console.error(T("unknownFlag", unknown[0]))
     return 2
   }
-  return cmdScan(positionalPaths(argv), { writeBaseline: argv.includes("--baseline-write"), strict, format, annotations, fixSuggestions })
+  return cmdScan(positionalPaths(argv), {
+    writeBaseline: argv.includes("--baseline-write"),
+    strict,
+    format,
+    annotations,
+    fixSuggestions,
+    cache: argv.includes("--cache"),
+  })
 }

@@ -29,7 +29,9 @@ export function cmdDoctor() {
     gitVersion = execFileSync("git", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
       .trim()
       .replace(/^git version /, "")
-  } catch {}
+  } catch {
+    gitVersion = null
+  }
   if (gitVersion === null) bad(T("doctorGitMissing"))
   else ok(T("doctorGitOk", gitVersion))
 
@@ -40,7 +42,9 @@ export function cmdDoctor() {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim()
-  } catch {}
+  } catch {
+    toplevel = null
+  }
   if (toplevel === null) info(T("doctorRepoNone"))
   else ok(T("doctorRepoOk", toplevel))
   const root = toplevel ?? process.cwd()
@@ -79,7 +83,9 @@ export function cmdDoctor() {
       if (typeof pkg === "object" && pkg !== null && !Array.isArray(pkg) && typeof pkg.scripts === "object" && pkg.scripts !== null) {
         scripts = pkg.scripts
       }
-    } catch {}
+    } catch {
+      scripts = null
+    }
     if (scripts !== null && typeof scripts["stop-ai-slop"] === "string" && typeof scripts["stop-ai-slop:all"] === "string") ok(T("doctorPkgOk"))
     else bad(T("doctorPkgMissing"))
   }
