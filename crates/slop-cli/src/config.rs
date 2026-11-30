@@ -1,6 +1,7 @@
 //! Supported native scan configuration. Unported sections fail closed.
 
 use slop_core::{find_core_rule, Finding, Severity};
+use slop_format::is_harness_rule;
 use std::{collections::HashMap, fs, io, path::Path};
 
 #[derive(Default)]
@@ -17,6 +18,7 @@ pub struct Config {
     pub scan_generated: bool,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
+    harness_rules: HashMap<String, Option<Severity>>,
     overrides: Vec<Override>,
 }
 
@@ -40,8 +42,12 @@ fn normalized(value: &str) -> String {
         .to_owned()
 }
 
-fn severity(id: &str, value: &str) -> Result<Option<Severity>, String> {
-    if find_core_rule(id).is_none() {
+fn severity(id: &str, value: &str, harness: bool) -> Result<Option<Severity>, String> {
+    if !(if harness {
+        is_harness_rule(id)
+    } else {
+        find_core_rule(id).is_some()
+    }) {
         return Err(format!("unknown rule: {id}"));
     }
     match unquote(value) {
@@ -125,11 +131,18 @@ impl Config {
                 }
                 continue;
             }
-            if section == "rules" && raw.starts_with(char::is_whitespace) {
+            if (section == "rules" || section == "harnessRules")
+                && raw.starts_with(char::is_whitespace)
+            {
                 if let Some((key, val)) = line.split_once(':') {
                     let id = key.trim();
-                    let value = severity(id, val).map_err(|e| err(&e))?;
-                    config.rules.insert(id.to_owned(), value);
+                    let is_harness = section == "harnessRules";
+                    let value = severity(id, val, is_harness).map_err(|e| err(&e))?;
+                    if is_harness {
+                        config.harness_rules.insert(id.to_owned(), value);
+                    } else {
+                        config.rules.insert(id.to_owned(), value);
+                    }
                 }
                 continue;
             }
@@ -170,7 +183,7 @@ impl Config {
                             _ => {
                                 entry.rules.insert(
                                     key.to_owned(),
-                                    severity(key, val).map_err(|e| err(&e))?,
+                                    severity(key, val, false).map_err(|e| err(&e))?,
                                 );
                             }
                         }
@@ -225,7 +238,7 @@ impl Config {
                         }
                     }
                 }
-                "rules" => section = "rules",
+                "rules" | "harnessRules" => section = key,
                 "overrides" => {
                     section = "overrides";
                     sub = "";
@@ -253,7 +266,10 @@ impl Config {
         findings
             .into_iter()
             .filter_map(|mut finding| {
-                let mut configured = self.rules.get(&finding.rule);
+                let mut configured = self
+                    .rules
+                    .get(&finding.rule)
+                    .or_else(|| self.harness_rules.get(&finding.rule));
                 for entry in &self.overrides {
                     if entry
                         .paths

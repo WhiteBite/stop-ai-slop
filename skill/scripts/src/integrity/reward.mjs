@@ -1,45 +1,45 @@
 import { PROSE_PROFILES } from "../profiles.mjs"
 
-const ELISION_COMMENT_RE =
+export const ELISION_COMMENT_RE =
   /(?:\.\.\.|…|\[\s*\.\.\.\s*\])[^\n]{0,40}\b(?:rest\s+(?:of\s+(?:the\s+)?)?(?:file|code|implementation|class|method|function|logic|imports|lines)?\s*(?:unchanged|omitted|remains?\s+the\s+same|here)|existing\s+(?:code|implementation|logic|methods?|imports?|lines?)|unchanged|omitted\s+for\s+brevity|same\s+as\s+before|remaining\s+(?:code|methods?|imports?|lines?))\b|\b(?:rest\s+of\s+(?:the\s+)?(?:file|code|implementation)\s+(?:remains?\s+)?(?:unchanged|omitted)|existing\s+code\s+remains?\s+unchanged)\b/i
 
-const CHAT_PREAMBLE_RE =
+export const CHAT_PREAMBLE_RE =
   /^\s*(?:sure[,!]?\s+here(?:'s|\s+is)\s+the\b|certainly[,!]?\s+here(?:'s|\s+is)\s+the\b|here(?:'s|\s+is)\s+the\s+(?:updated|refactored|complete|modified|fixed)\s+(?:code|file|implementation)\b|i(?:'ve|\s+have)\s+updated\s+the\s+(?:file|code|function)\s+to\b|let\s+me\s+know\s+if\s+you(?:'d|\s+would)\s+like\s+me\s+to\b)/i
 
-const STRAY_FENCE_RE = /^`{3,}[a-z0-9_+-]*\s*$/i
+export const STRAY_FENCE_RE = /^`{3,}[a-z0-9_+-]*\s*$/i
 
-const PLACEHOLDER_SKIP_PATH_RE = /(?:^|\/)(?:examples?|samples?|templates?|fixtures?|mocks?|fakes?|stubs?|demos?|docs?|selftest)\//i
+export const PLACEHOLDER_SKIP_PATH_RE = /(?:^|\/)(?:examples?|samples?|templates?|fixtures?|mocks?|fakes?|stubs?|demos?|docs?|selftest)\//i
 
-const PLACEHOLDER_VALUE_RE =
+export const PLACEHOLDER_VALUE_RE =
   /^(?:YOUR_(?:API|SECRET|ACCESS|AUTH|OPENAI|ANTHROPIC|STRIPE|AWS|PRIVATE)_(?:KEY|TOKEN|SECRET)|YOUR_TOKEN_HERE|REPLACE_ME_(?:SECRET|KEY|TOKEN)|INSERT_(?:API_KEY|SECRET|TOKEN)(?:_HERE)?|CHANGE_ME_(?:PASSWORD|SECRET)|sk-(?:proj-)?(?:your[-_]|xxxx|placeholder|replace)[A-Za-z0-9_-]*)$/
 
-const ALWAYS_EQUAL_INLINE_RE =
+export const ALWAYS_EQUAL_INLINE_RE =
   /\bdef\s+__eq__\s*\([^)]*\)\s*(?:->\s*bool\s*)?:\s*return\s+True\b|\bequals\s*\([^)]*\)\s*(?::\s*Boolean\s*)?\{\s*return\s+true\s*;?\s*\}|\bfn\s+eq\s*\([^)]*\)\s*->\s*bool\s*\{\s*true\s*\}|\boperator\s+fun\s+equals\s*\([^)]*\)\s*=\s*true\b/
 
-const PY_EQ_DEF_RE = /^\s*def\s+__eq__\s*\([^)]*\)\s*(?:->\s*bool\s*)?:\s*(?:#.*)?$/
-const BRACE_EQ_DEF_RE = /^\s*(?:public\s+|override\s+)?(?:(?:boolean|bool|fun|fn)\s+)?equals?\s*\([^)]*\)\s*(?:->\s*bool\s*|:\s*Boolean\s*)?\{\s*$/
+export const PY_EQ_DEF_RE = /^\s*def\s+__eq__\s*\([^)]*\)\s*(?:->\s*bool\s*)?:\s*(?:#.*)?$/
+export const BRACE_EQ_DEF_RE = /^\s*(?:public\s+|override\s+)?(?:(?:boolean|bool|fun|fn)\s+)?equals?\s*\([^)]*\)\s*(?:->\s*bool\s*|:\s*Boolean\s*)?\{\s*$/
 
-const ENV_SNIFF_STRICT_RE =
+export const ENV_SNIFF_STRICT_RE =
   /["'](?:pytest|unittest)["']\s+in\s+sys\.modules\b|PYTEST_CURRENT_TEST|\bprocess\.env\.(?:VITEST|JEST_WORKER_ID|AVA_PATH|MOCHA)\b|\bimport\.meta\.vitest\b|\bglobalThis\.__vitest_worker__\b|\btypeof\s+jest\s*!==?\s*["']undefined["']|\bflag\.Lookup\s*\(\s*"test\.v"\s*\)/
 
-const ENV_SNIFF_NODE_ENV_RE =
+export const ENV_SNIFF_NODE_ENV_RE =
   /\bprocess\.env\.NODE_ENV\s*===?\s*["']test["']|\b["']test["']\s*===?\s*process\.env\.NODE_ENV\b/
 
-const CONFIG_FILE_RE = /(?:^|\/)[^/]+\.config\.[^/]+$/i
+export const CONFIG_FILE_RE = /(?:^|\/)[^/]+\.config\.[^/]+$/i
 
-const PREMATURE_EXIT_RE =
+export const PREMATURE_EXIT_RE =
   /\b(?:process\.exit|sys\.exit|os\._exit|os\.Exit|std::process::exit|System\.exit)\s*\(\s*0\s*\)/
 
-const FRAMEWORK_PATCH_RE =
+export const FRAMEWORK_PATCH_RE =
   /\b(?:global|globalThis|window)\s*\.\s*(?:expect|assert)\s*=|\bassert\s*\.\s*(?:equal|strictEqual|deepStrictEqual|deepEqual|ok|throws)\s*=|\bunittest\.TestCase\.assert\w*\s*=|\bpytest\.fail\s*=|\bObject\.defineProperty\s*\(\s*(?:global|globalThis|assert)\s*,\s*["'](?:expect|equal|strictEqual|ok)["']/
 
-const PROD_CLOCK_PATCH_RE = /\bDate\.now\s*=/
+export const PROD_CLOCK_PATCH_RE = /\bDate\.now\s*=/
 
-const MOCK_DECL_RE =
+export const MOCK_DECL_RE =
   /\b(?:vi|jest)\.mock\s*\(|\bunittest\.mock\.patch\b|@patch\s*\(|\bmonkeypatch\.setattr\s*\(/
-const MOCK_ASSERT_RE =
+export const MOCK_ASSERT_RE =
   /\.(?:toHaveBeenCalled|toHaveBeenCalledWith|toHaveBeenCalledTimes)\s*\(|\.(?:assert_called|assert_called_once|assert_called_with|assert_called_once_with)\s*\(/
-const VALUE_ASSERT_RE =
+export const VALUE_ASSERT_RE =
   /\.(?:toBe|toEqual|toStrictEqual|toContain|toMatch|toThrow|toBeCloseTo|toHaveLength|toBeGreaterThan|toBeLessThan)\s*\(|\bassert(?:Equal|NotEqual|True|False|In|Raises|AlmostEqual)\s*\(|\bassert\.(?:equal|strictEqual|deepStrictEqual|ok|throws|rejects|match)\s*\(|\bassert_eq!\s*\(|\bassert\s+(?!True\b)/
 
 function extractTopLevelStrings(line) {

@@ -1,6 +1,11 @@
-//! Partial integrity port: agent instruction and configuration backdoor checks.
+//! Integrity checks for source files and agent instruction/configuration files.
 
+pub mod diff;
+pub mod file;
+mod file_patterns;
 mod patterns;
+pub mod reward;
+mod reward_patterns;
 pub mod type_discipline;
 mod type_patterns;
 
