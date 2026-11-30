@@ -1,0 +1,21 @@
+# kind	input	output	extra
+decode			1
+decode	616263	616263	1
+decode	61ff62	61efbfbd62	1
+decode	efbbbf6162	efbbbf6162	1
+decode	fffe41003dd800de	41f09f9880	1
+decode	feff0041d83dde00	41f09f9880	1
+decode	fffefffe410042	41efbfbd	1
+decode	fffe00d8	efbfbd	1
+decode	feffdc00	efbfbd	1
+decode	fffe00d84100	efbfbd41	1
+decode	f09f988000	f09f988000	0
+decode	610062	610062	0
+diff	610a620a610a	610a620a610a610a6e65770a	61,6e6577:4,5
+diff			:
+diff	61	610a	:2
+diff	610d0a62	620a61	:
+diff	610a620a	620a610a	:
+diff	780a780a79	780a790a780a78	78:4
+diff	610d62	610a62	61,62:1,2
+diff	d191d0b60af09f9880	f09f98800ad191d0b60af09f9880	f09f9880:3

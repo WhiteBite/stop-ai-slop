@@ -32,6 +32,9 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: node skill/scripts/gen-rust-rules.mjs --check
       - run: node skill/scripts/gen-rust-fingerprints.mjs --check
+      - run: node skill/scripts/rust/gen-profiles.mjs --check
+      - run: node skill/scripts/rust/gen-io-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-unicode-fixtures.mjs --check
 
   typecheck:
     runs-on: ubuntu-latest

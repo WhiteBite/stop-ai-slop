@@ -52,6 +52,58 @@ pub fn bidi_mark_hit(code: &str) -> bool {
             .any(|w| w[0..5] == *b"\\u200" && matches!(w[5], b'e' | b'E' | b'f' | b'F'))
 }
 
+/// Detects CJK characters directly adjacent to an ASCII identifier character.
+pub fn cjk_adjacent(line: &str) -> bool {
+    fn cjk(c: char) -> bool {
+        matches!(c as u32, 0x2e80..=0x2eff | 0x3400..=0x4dbf | 0x4e00..=0x9fff |
+            0xf900..=0xfaff | 0x3040..=0x30ff | 0xac00..=0xd7af)
+    }
+    fn latin(c: char) -> bool {
+        c.is_ascii_alphanumeric() || c == '_'
+    }
+    let mut previous = None;
+    for c in line.chars() {
+        if previous.is_some_and(|p| (cjk(p) && latin(c)) || (latin(p) && cjk(c))) {
+            return true;
+        }
+        previous = Some(c);
+    }
+    false
+}
+
+/// Removes actual dangerous code points, preserving valid emoji ZWJ and an initial BOM.
+/// `comment_start` is an optional UTF-16 code-unit offset, as in the Node implementation.
+pub fn strip_bad_invisibles(line: &str, line_index: usize, comment_start: Option<usize>) -> String {
+    let chars: Vec<_> = line.chars().collect();
+    let bom_count = chars.iter().filter(|c| **c == '\u{feff}').count();
+    let mut out = String::with_capacity(line.len());
+    let mut pos = 0;
+    for (idx, &ch) in chars.iter().enumerate() {
+        let in_code = comment_start.is_none_or(|start| pos < start);
+        pos += ch.len_utf16();
+        if ch == '\u{200d}'
+            && idx
+                .checked_sub(1)
+                .and_then(|i| chars.get(i))
+                .is_some_and(|c| emoji(*c))
+            && chars.get(idx + 1).is_some_and(|c| emoji(*c))
+        {
+            out.push(ch);
+            continue;
+        }
+        if ch == '\u{feff}' && line_index == 0 && idx == 0 && bom_count == 1 {
+            out.push(ch);
+            continue;
+        }
+        let bad = matches!(ch as u32, 0x200b..=0x200d | 0x2060 | 0xfeff | 0x202a..=0x202e | 0x2066..=0x2069)
+            || (in_code && matches!(ch, '\u{200e}' | '\u{200f}'));
+        if !bad {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::{bidi_hit, bidi_mark_hit, zero_width_hit};

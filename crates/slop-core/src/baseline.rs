@@ -8,13 +8,13 @@ use std::path::Path;
 use crate::{cmp_js_strings, sha256, Finding};
 
 // JavaScript's String.trim differs from Rust's Unicode whitespace at U+FEFF.
-fn js_whitespace(c: char) -> bool {
+pub(crate) fn js_whitespace(c: char) -> bool {
     matches!(c, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}' |
         '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' |
         '\u{3000}' | '\u{feff}')
 }
 
-fn js_trim(s: &str) -> &str {
+pub(crate) fn js_trim(s: &str) -> &str {
     s.trim_matches(js_whitespace)
 }
 
