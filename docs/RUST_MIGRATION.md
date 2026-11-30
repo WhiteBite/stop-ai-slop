@@ -29,8 +29,9 @@ Node-derived fixtures, including suppression, diff and report formatting. `slop-
 SARIF and agent reports.
 
 An experimental `stop-ai-slop` executable now supports `scan`, `--staged`,
-`--diff`, the four report formats, baseline masking, and selected scan
-configuration keys (including per-path rule overrides). It rejects
+`--diff`, `--explain`, `--policy`, `--version`, the four report formats,
+baseline masking, and selected scan configuration keys (including per-path
+rule overrides). It rejects
 unimplemented modes and configuration sections rather than silently passing.
 `test-native-l1.mjs` compares its output and exit codes with Node on the comment
 oracle cases and selected configuration scenarios. It is not a replacement for

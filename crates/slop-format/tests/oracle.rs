@@ -163,3 +163,26 @@ fn every_rule_matches_node_in_each_report_format() {
     }
     assert!(count >= 500);
 }
+
+#[test]
+fn explanations_match_node_for_all_rules() {
+    let fixtures = include_str!("../../../tests/oracle/v2-explain.tsv");
+    let mut count = 0;
+    for line in fixtures.lines().filter(|s| !s.starts_with('#')) {
+        let parts: Vec<_> = line.split('\t').collect();
+        let language = if parts[1] == "en" {
+            Language::En
+        } else {
+            Language::Ru
+        };
+        assert_eq!(
+            slop_format::explain_rule(parts[0], language).unwrap(),
+            decode(parts[2]),
+            "{} {}",
+            parts[0],
+            parts[1]
+        );
+        count += 1;
+    }
+    assert!(count >= 100);
+}

@@ -109,4 +109,17 @@ materialize({}, (dir) => {
   compare(dir, ["--staged", "--format", "json"], "staged outside git")
   compare(dir, ["--diff", "HEAD", "--format", "json", "--lang", "en"], "diff outside git")
 })
+materialize({}, (dir) => {
+  for (const lang of ["en", "ru"]) {
+    for (const id of ["multi-line-comment", "step-numbered", "integrity/test-skip", "empty-catch", "ui/wcag-contrast", "prose/pr-slop"]) {
+      compare(dir, ["--explain", id, "--lang", lang], `explain ${id}/${lang}`)
+    }
+    compare(dir, ["--policy", "--lang", lang], `policy/${lang}`)
+  }
+  compare(dir, ["--version"], "version")
+  const native = run(candidate, ["--explain", "no-such-rule", "--lang", "en"], dir)
+  const reference = run(process.execPath, [nodeCli, "--explain", "no-such-rule", "--lang", "en"], dir)
+  if (native.status !== reference.status || native.stderr !== reference.stderr) throw new Error("unknown rule mismatch")
+  checks++
+})
 console.log(`native L1 CLI: ${checks} checks passed; other modes remain unsupported`)

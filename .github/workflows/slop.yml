@@ -45,6 +45,7 @@ jobs:
       - run: node skill/scripts/rust/gen-security-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-marker-scan-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-comment-regex.mjs --check
+      - run: node skill/scripts/rust/gen-explain-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-cross-reference-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-why-fixtures.mjs --check
 

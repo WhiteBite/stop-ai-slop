@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { RULES } from "../src/rules.mjs"
+import { MESSAGES } from "../messages.mjs"
 import { HARNESS_RULES, HARNESS_RULE_EN } from "../src/runtime/harness-rules.mjs"
 
 const target = fileURLToPath(new URL("../../../crates/slop-format/src/metadata.rs", import.meta.url))
@@ -25,17 +26,20 @@ function generate() {
     out.push("    RuleText {")
     out.push(`        id: ${rustString(rule.id)},`)
     out.push(`        severity: ${rustString(rule.severity)},`)
+    out.push(`        harness: ${harness},`)
     for (const [name, values] of [["ru", rule], ["en", en]]) {
       out.push(`        ${name}: TextFields {`)
-      for (const field of ["message", "why", "instead", "doNot", "ifBlocked"]) {
-        const key = { doNot: "do_not", ifBlocked: "if_blocked" }[field] ?? field
+      for (const field of ["message", "why", "instead", "write", "ignoreWhen", "doNot", "ifBlocked"]) {
+        const key = { ignoreWhen: "ignore_when", doNot: "do_not", ifBlocked: "if_blocked" }[field] ?? field
         out.push(`            ${key}: ${rustString(values[field] ?? rule[field] ?? "")},`)
       }
       out.push("        },")
     }
     out.push("    },")
   }
-  return out.concat("];", "").join("\n")
+  out.push("];", "")
+  for (const lang of ["en", "ru"]) out.push(`pub const POLICY_${lang.toUpperCase()}: &str = ${rustString(MESSAGES[lang].gatePolicy)};`)
+  return out.concat("").join("\n")
 }
 const content = generate()
 if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-format-rules: wrote metadata") }

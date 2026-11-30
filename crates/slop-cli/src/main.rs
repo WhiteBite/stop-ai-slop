@@ -13,7 +13,8 @@ use slop_core::{
     Finding,
 };
 use slop_format::{
-    fails_gate, findings_to_text, to_agent, to_rdjson, to_sarif, AgentOptions, Language,
+    explain_rule, fails_gate, findings_to_text, known_rule_ids, policy, to_agent, to_rdjson,
+    to_sarif, AgentOptions, Language,
 };
 use std::{
     collections::BTreeSet,
@@ -35,6 +36,32 @@ enum ScanMode {
     Files,
     Staged,
     Diff(String),
+    Explain(String),
+    Policy,
+    Version,
+}
+
+fn default_language() -> Language {
+    if let Ok(lang) = env::var("STOP_AI_SLOP_LANG") {
+        if lang == "en" {
+            return Language::En;
+        }
+        if lang == "ru" {
+            return Language::Ru;
+        }
+    }
+    if let Ok(locale) = env::var("LC_ALL").or_else(|_| env::var("LANG")) {
+        let locale = locale.to_ascii_lowercase();
+        if !locale.is_empty()
+            && locale != "c"
+            && locale != "posix"
+            && !locale.starts_with("c.")
+            && !locale.starts_with("ru")
+        {
+            return Language::En;
+        }
+    }
+    Language::Ru
 }
 
 fn parse_options() -> Result<Options, String> {
@@ -47,7 +74,7 @@ fn parse_options() -> Result<Options, String> {
         format: "text".into(),
         strict: false,
         terse: false,
-        language: Language::Ru,
+        language: default_language(),
         mode: ScanMode::Files,
     };
     while let Some(arg) = args.next() {
@@ -60,6 +87,15 @@ fn parse_options() -> Result<Options, String> {
                     _ => return Err("--lang must be en or ru".into()),
                 }
             }
+            "--explain" => {
+                options.mode = ScanMode::Explain(
+                    args.next()
+                        .filter(|s| !s.starts_with("--"))
+                        .ok_or("--explain requires a rule id")?,
+                )
+            }
+            "--policy" => options.mode = ScanMode::Policy,
+            "--version" | "-V" => options.mode = ScanMode::Version,
             "--staged" => options.mode = ScanMode::Staged,
             "--diff" => {
                 let reference = args
@@ -204,6 +240,7 @@ fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
         ScanMode::Staged => return diff_scan::scan_diff(&root, None, &config),
         ScanMode::Diff(reference) => return diff_scan::scan_diff(&root, Some(reference), &config),
         ScanMode::Files => (),
+        _ => unreachable!("non-scan modes are handled before scanning"),
     }
     let attributes = load_gitattributes(&root).map_err(|e| e.to_string())?;
     let gen = GeneratedOptions {
@@ -297,9 +334,43 @@ fn pretty_json(compact: &str) -> String {
 }
 
 fn main() -> ExitCode {
-    let result = parse_options().and_then(|opts| scan(&opts).map(|findings| (opts, findings)));
-    let (opts, findings) = match result {
-        Ok(result) => result,
+    let opts = match parse_options() {
+        Ok(options) => options,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
+    match &opts.mode {
+        ScanMode::Explain(id) => {
+            if let Some(text) = explain_rule(id, opts.language) {
+                println!("{text}");
+                return ExitCode::SUCCESS;
+            }
+            match opts.language {
+                Language::En => eprintln!(
+                    "slop-gate: unknown rule \"{id}\". Known: {}",
+                    known_rule_ids()
+                ),
+                Language::Ru => eprintln!(
+                    "slop-gate: неизвестное правило \"{id}\". Известные: {}",
+                    known_rule_ids()
+                ),
+            }
+            return ExitCode::from(2);
+        }
+        ScanMode::Policy => {
+            println!("{}", policy(opts.language));
+            return ExitCode::SUCCESS;
+        }
+        ScanMode::Version => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        _ => (),
+    }
+    let findings = match scan(&opts) {
+        Ok(findings) => findings,
         Err(message) => {
             eprintln!("{message}");
             return ExitCode::from(2);
