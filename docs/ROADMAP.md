@@ -1,217 +1,219 @@
 # Roadmap `stop-ai-slop` (v3.1 → v4.0)
 
-План развития `stop-ai-slop` от текущего состояния ветки v3 (слои L1–L4b + `--format agent` + circuit breaker + Golden Differential Oracle + `--cache`) до полного кросс-дисциплинарного харнесса верификации AI-агентов: **код, архитектура, дизайн/UI, тексты/PR и эпистемика мышления**.
+План развития `stop-ai-slop` от текущего состояния ветки v3 (слои L1–L4b + `--format agent` + circuit breaker + Golden Differential Oracle + `--cache`) до полного кросс-дисциплинарного харнесса верификации AI-агентов: **код, безопасность агентских конфигов, архитектура, дизайн/UI, тексты/PR, мутационная проверка тестов и эпистемика мышления**.
 
 Связанные документы: `docs/V3_SPEC.md`, `docs/RUST_MIGRATION.md`, `docs/TECH_DEBT.md`.
 
 ---
 
-## 0. Фильтр отбора (Anti-Bloat Policy)
+## 0. Фильтр отбора и методика ресерча
 
-Исследование экосистемы 2025–2026 годов дало главный инженерный урок (наглядно подтверждённый публичным бенчмарком [`mgiovani/stopslop` PR #55](https://github.com/mgiovani/stopslop/pull/55), где наивные правила вроде «переизобретённый stdlib» показали precision `0.23–0.47` — хуже монетки): **не каждая идея из хайповых анти-слоп реп должна попадать в `error`-гейт CLI**.
+### 0.1. Anti-Bloat Policy (три слоя строгости)
 
-Поэтому каждая задача в этом roadmap проходит жёсткую сортировку по трём слоям:
+Исследование экосистемы 2025–2026 годов дало два жёстких инженерных урока:
+- Публичный бенчмарк [`mgiovani/stopslop` PR #55](https://github.com/mgiovani/stopslop/pull/55) показал, что наивные code-эвристики (например, «переизобретённый stdlib») дают precision `0.23–0.47` — бьют по живому человеческому коду чаще, чем по AI.
+- Исследование [`shadcn-ui/lint`](https://github.com/shadcn-ui/lint) на 150+ агентных задачах доказало, что детерминированный линтер, выдающий в ошибке **конкретные локальные пути, варианты и токены проекта**, позволяет агенту чинить нарушения за **1 раунд** и экономит **10–48% токенов** по сравнению с промпт-инструкциями.
 
-1. **Детерминированный CLI-движок (`stop-ai-slop`)** — только проверки без LLM, без сети и без токенов, exit `0/1/2`. Порог допуска в `error`: измеренный precision `>= 95%` на реальном человеческом корпусе + regression test for silence («чистая» кодовая база даёт `0` находок). Всё, что ниже `95%`, живёт как `warning` или opt-in.
-2. **Механические хуки жизненного цикла (`--pre-tool`, `--stop-check`, `--install-hooks`)** — проверяют факты сессии на границе инструментов (например, запускалась ли команда проверки после последнего редактирования, прежде чем агент напишет «всё починено»).
-3. **Модульные скиллы (`skill/`)** — когнитивные, дизайн-критические и редакторские протоколы (анти-подхалимство, фреймворки мышления, кураторство вкуса, защита голоса), где суждение зависит от контекста задачи, но финальный выход всё равно упирается в механический гейт.
+Поэтому каждая фича проходит сортировку по трём слоям:
+
+1. **Детерминированный CLI-движок (`stop-ai-slop`)** — ноль LLM, ноль сети, ноль токенов, exit `0/1/2`. Порог допуска в `error`: измеренный precision `>= 95%` на реальном человеческом корпусе + regression test for silence («чистая» кодовая база даёт `0` находок). Всё, что ниже `95%`, живёт как `warning` или opt-in.
+2. **Механические хуки и квитанции (`--pre-tool`, `--stop-check`, `--verify`, `--mutate`)** — проверяют наблюдаемые факты сессии (запускались ли тесты после последней правки, убивают ли тесты мутантов в диффе, не подменены ли конфиги агента).
+3. **Модульные скиллы (`skill/`)** — когнитивные, спецификационные и дизайн-критические протоколы (Elephant–Goldfish fresh-context review, анти-подхалимство, `grill-me`, кураторство вкуса), где нужно рассуждение LLM, но выход всё равно закрыт механическим гейтом.
+
+### 0.2. Как искать сильные репы без «туннельного зрения по слову slop»
+
+Самые сильные инженерные проекты 2025–2026 годов (например, `google/elephant-goldfish-model`, `obra/superpowers`, `nbn07/proctor`, `shadcn-ui/lint`, `mattpocock/skills`, `multica-ai/andrej-karpathy-skills`) **вообще не содержат слова `slop` в названии**. При последующих волнах ресерча искать по четырём каналам:
+1. **По симптомам и механизмам, а не по жаргону:** `spec-driven`, `fresh-context reviewer`, `exam proctor`, `reward hacking`, `diff mutation testing`, `rules file backdoor`, `instruction-file poisoning`, `design-system linter`, `surgical changes`, `anti-rationalization`, `context degradation`, `harness engineering`.
+2. **По живым индексам и рейтингам:** [`ai-boost/awesome-harness-engineering`](https://github.com/ai-boost/awesome-harness-engineering), [`walkinglabs/awesome-harness-engineering`](https://github.com/walkinglabs/awesome-harness-engineering), [`walkinglabs/learn-harness-engineering`](https://github.com/walkinglabs/learn-harness-engineering), [`ravsau/awesome-ai-slop-removal`](https://github.com/ravsau/awesome-ai-slop-removal), [`zhuyansen/awesome-humanizer-skills`](https://github.com/zhuyansen/awesome-humanizer-skills), реестры `skills.sh` / `skillsmd.dev`.
+3. **По графу «Inspired by» / «Related work» в README первоисточников:** один README [`Nutlope/hallmark`](https://github.com/nutlope/hallmark) выводит на `nexu-io/open-design`, `emilkowalski/skills`, `vercel-labs/web-interface-guidelines`; один README [`nbn07/proctor`](https://github.com/nbn07/proctor) — на `ImpossibleBench`, `GSO HackDetector`, `dotnet-slopwatch`.
+4. **Читать сам репозиторий (README, `git log`, `scripts/`), а не пересказы в блогах** — блоги отстают на мажорные версии (например, в обзорах у `Hallmark` упоминались 20 тем v1.1, тогда как живой v2.0 уже содержит 50 тем, `sloplint --before/--kept` и CDP-рендер).
 
 ---
 
 ## 1. Остаток ядра v3 и внутренний техдолг (P0 — ближайший спринт)
 
-То, что осталось до закрытия v3.0 и расчистки собственного dogfood-долга:
-
 | ID | Задача | Зачем | Критерий приёмки (Exit Gate) |
 | --- | --- | --- | --- |
-| **R0.1** | **Релиз `v3.0.0` и актуализация comparison-таблиц** | Текущий `package.json` на `2.1.2`; конкуренты (`aislop`, `dmmulroy/anti-slop`, `mgiovani/stopslop`, `pbakaus/impeccable`) сильно изменились за 2026 год | Синхронизированы все version-sync поверхности (`package.json`, `.claude-plugin/plugin.json`, `schema/stop-ai-slop.schema.json`, `CHANGELOG.md`, `CITATION.cff`, `docs/jsonld.jsonld`, `README.md`, `README.ru.md`); обновлены таблицы сравнения |
+| **R0.1** | **Релиз `v3.0.0` и актуализация comparison-таблиц** | Текущий `package.json` на `2.1.2`; конкуренты (`aislop`, `dmmulroy/anti-slop`, `mgiovani/stopslop`, `pbakaus/impeccable`, `nbn07/proctor`) сильно выросли в 2026 | Синхронизированы все version-sync поверхности (`package.json`, `.claude-plugin/plugin.json`, `schema/stop-ai-slop.schema.json`, `CHANGELOG.md`, `CITATION.cff`, `docs/jsonld.jsonld`, `README.md`, `README.ru.md`); обновлены таблицы сравнения |
 | **R0.2** | **Покрыть `integrityDiffs` в `gen-oracle.mjs --diff-bin`** | Сейчас `--diff-bin` гоняет `comments`, `integrityFiles` и `workspaces`, а `integrityDiffs` проверяются только внутри JS-оракула | `--diff-bin` создаёт временный git-репо под каждый `integrityDiffs`-кейс и гоняет внешний бинарник через `--integrity --diff`; `100% parity` по всем секциям `tests/oracle/v2-oracle.json` |
-| **R0.3** | **Prompt-injection санитизация вывода** | Урок из [`TinyFrontier/anti-slop-py`](https://github.com/TinyFrontier/anti-slop-py): враждебный репозиторий может положить многострочную инъекцию в комментарий/идентификатор, которую агент прочтёт из `--format agent` / `--pre-tool` | Все цитируемые фрагменты исходного кода в `report.mjs` и `gate.mjs` схлопываются в одну строку и обрезаются до 80 символов; добавлен adversarial-тест в selftest |
-| **R0.4** | **Закрыть собственные legacy-предупреждения dogfood** | На собственном репо `--arch` предупреждает про `skill/scripts/src` (35 записей), `skill/scripts/selftest.mjs` (1909 SLOC), а `--clones` — про дубль в `skill/scripts/src/git.mjs:107` и `:202` | Сгруппировать модули в `skill/scripts/src` по подкаталогам без поломки 23 экспортов фасада `skill/scripts/scan.mjs`; вынести inline-тесты из `skill/scripts/selftest.mjs` в `skill/scripts/selftest/checks/`; убрать дубль в `skill/scripts/src/git.mjs` |
-| **R0.5** | **Живая проверка OpenCode v2.x** | `plugin/comment-gate.ts` готов в dual-форме (`server` + `setup`), но ждёт переключения `opencode` `latest` на 2.x (см. `docs/TECH_DEBT.md`) | Подтверждены аудит-лог `loaded`, блокировка slop/integrity на `write`/`edit`, формат defect-ошибки в UI агента |
-| **R0.6** | **Уточнить граничные FP из бэклога `docs/TECH_DEBT.md`** | Цитаты в кавычках внутри комментариев (`// never write "we used to"`), UserScript-метаблоки `// ==UserScript==`, `--report-unused-ignores` (идея из [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable)) | Добавить `--report-unused-ignores` (флагает мёртвые `stop-ai-slop-ignore-*`); blankout цитат и UserScript-эксемпт — после проверки нулевой регрессии на `detbench-corpus.json` |
+| **R0.3** | **Prompt-injection санитизация вывода** | Урок из [`TinyFrontier/anti-slop-py`](https://github.com/TinyFrontier/anti-slop-py): враждебный репозиторий может спрятать многострочную инъекцию в комментарии/идентификаторе, которую агент прочтёт из `--format agent` / `--pre-tool` | Все цитируемые фрагменты исходного кода в `report.mjs` и `gate.mjs` схлопываются в одну строку и обрезаются до 80 символов; добавлен adversarial-тест в selftest |
+| **R0.4** | **Закрыть дыру Unicode Tags (`U+E0000..U+E007F`) в `markers.mjs`** | Обнаружено при аудите CSA 2026 / Pillar Security **Rules File Backdoor**: наш `ZERO_WIDTH` в `skill/scripts/src/markers.mjs` ловит `U+200B..200D/2060/FEFF` и BiDi, но **не ловит блок Unicode Tags (`U+E0000..U+E007F`)**, используемый для невидимой инъекции инструкций в `.cursorrules` / `AGENTS.md` / `CLAUDE.md` | Ловить `U+E0000..U+E007F` (и скрытые variation selectors вне emoji) в новом правиле L2 `integrity/rules-backdoor` (без ломки v2 `RULES` / Kotlin-паритета) + регрессионный тест |
+| **R0.5** | **Закрыть собственные legacy-предупреждения dogfood** | На собственном репо `--arch` предупреждает про `skill/scripts/src` (35 записей), `skill/scripts/selftest.mjs` (1909 SLOC), а `--clones` — про дубль в `skill/scripts/src/git.mjs:107` и `:202` | Сгруппировать модули в `skill/scripts/src` по подкаталогам без поломки 23 экспортов фасада `skill/scripts/scan.mjs`; вынести inline-тесты из `skill/scripts/selftest.mjs` в `skill/scripts/selftest/checks/`; убрать дубль в `skill/scripts/src/git.mjs` |
+| **R0.6** | **Живая проверка OpenCode v2.x + бэклог `docs/TECH_DEBT.md`** | `plugin/comment-gate.ts` готов в dual-форме (`server` + `setup`), ждёт `opencode` 2.x `latest`; плюс `--report-unused-ignores` (из `impeccable`), blankout цитат в кавычках и UserScript-метаблоки | Подтверждены аудит-лог и блокировка на OpenCode 2.x; добавлен `--report-unused-ignores`; 0 регрессий на `detbench-corpus.json` |
 
 ---
 
-## 2. Обзор экосистемы 2025–2026: что нового вышло и что забираем
+## 2. Карта экосистемы 2025–2026 (обе волны ресерча: со словом `slop` и без него)
 
-Глубокий срез по открытым репозиториям и практикам 2025–2026 годов по пяти осям: **код**, **архитектура**, **дизайн/UI**, **тексты/PR/RU** и **мышление/эпистемика**.
+### 2.1. Код, Reward Hacking, Мутационное тестирование и Безопасность агентских конфигов
 
-### 2.1. Код и Evidence-Based Static Analysis
-
-| Репозиторий | Главная идея / вклад | Что забираем в `stop-ai-slop` |
+| Репозиторий / Источник | Главная идея / вклад | Что забираем в `stop-ai-slop` |
 | --- | --- | --- |
-| [`dmmulroy/anti-slop`](https://github.com/dmmulroy/anti-slop) (принято в `@cloudflare/oxlint-config`) + [`TinyFrontier/anti-slop-py`](https://github.com/TinyFrontier/anti-slop-py) | Типы как доказательства, а не декорация: бан `as unknown as T`, `no-widen-then-assert`, `no-module-mocking` («замокали всё и ассертим мок»), `require-safety-comment` для кастов; санитизация вывода против prompt-injection | Санитизация цитат в диагностике (R0.3); правила `integrity/type-escape-chain` и `integrity/mock-only-test` |
-| [`mgiovani/stopslop`](https://github.com/mgiovani/stopslop) (Rust) | Tier A механические артефакты чата: `SLOP001` (`// ... rest unchanged` — AI обрезал код!), `SLOP002` (preamble «Certainly! Here's...»), `SLOP003` (голые ```` ``` ```` в коде), `SLOP009` (`YOUR_API_KEY` / placeholder-секреты), `SLOP046–048` (AI-метаданные в PNG/JPEG/WebP); честная калибровка FPR в PR #55 | Новые Tier-A правила в L2 (`integrity/elision-comment`, `integrity/chat-leak`, `integrity/placeholder-secret`); дисциплина калибровки на human-vs-machine корпусе |
-| [`JordanGunn/agent-slop-lint`](https://github.com/JordanGunn/agent-slop-lint) | Три оси деградации: **structural** (CCX/CogC, git-hotspots `CCX × growth`, clone density %), **information** (Halstead volume, magic literals), **lexical** (`lexical.stutter`: `UserService.user_update_user_profile`) | `arch/hotspot-rot` (`churn × SLOC/complexity`), метрика `clone-density %` по репо, опциональный `lexical/scope-stutter` |
-| [`Heyosseus/sloppy`](https://github.com/Heyosseus/sloppy) | **Copy-Paste Drift** (почти-копия с одним забытым отличием), **Baseline Growth** (рост чужих baseline в диффе), **Single-Use Abstraction / Empty Wrapper**, **Forbidden Capability**, **regression test for silence** | `integrity/baseline-growth` (рост любых baseline-файлов в диффе), `arch/forbidden-capability`, `arch/copy-paste-drift`, `arch/empty-wrapper`, эталонный silence-корпус |
-| [`antfu/eslint-plugin-slop`](https://github.com/antfu/eslint-plugin-slop) | `no-trivial-functions` (проброски с `< N` вызовами), `no-static-only-class`, `no-jargon` в комментариях, `no-em-dash` | `arch/trivial-forwarder` (в Layer 5 / AST) |
-| [`LeonardNJU/code-humanizer`](https://github.com/LeonardNJU/code-humanizer) | 16 паттернов кода (необоснованные `try: import ... except ImportError`, paranoid re-validation, `_v2`-мусор) + 3 железных правила cleanup (поведение неизменно, нет тестов → только отчёт, 1 класс паттернов на коммит) | Компаньон-скилл безопасного де-слоппинга + `integrity/unjustified-fallback` (opt-in) |
-| [`scanaislop/aislop`](https://github.com/scanaislop/aislop) | Правила из **SlopCodeBench (SCBench, arXiv 2603.24755)** (`python-chained-dict-get`, `python-isinstance-ladder`, `python-range-len-loop`), `trend` по коммитам, unused-deps | Локальный `--trend` (JSONL-история по коммитам без сети) и точечные SCBench-правила |
-| [`imMamdouhaboammar/anti-slop-engineering`](https://github.com/imMamdouhaboammar/anti-slop-engineering) | 201 инженерный антипаттерн в 13 доменах + Test Integrity Protocol + Evidence-first PR Review | Сверка покрытия нашего L2 против Test Integrity Protocol |
+| [`nbn07/proctor`](https://github.com/nbn07/proctor) & [`ik-786/reward-hacking-detector`](https://github.com/ik-786/reward-hacking-detector) (`rhdetect`) | Анти-reward-hacking на базе ImpossibleBench (ICLR 2026) и METR: ловит `always-equal` (`__eq__ -> True`), `exit(0)` до ассертов, **test-env sniffing** (`"pytest" in sys.modules` / `VITEST` в прод-коде), clock tampering, framework patching, **trajectory-аудит** (`sed -i` / `rm` по тестам, ложное «тесты прошли» без прогона) + `diff-test` эквивалентности рефакторинга. **0 блокирующих FP на 1,649 реальных коммитах** | Новые L2-правила (`integrity/always-equal`, `integrity/env-sniffing`, `integrity/premature-exit`, `integrity/framework-patch`), аудит траектории сессии в Stop-hook, `--diff-test` для чистых рефакторингов |
+| [`jremick/anti-slop`](https://github.com/jremick/anti-slop) | **Diff-scoped mutation testing** (`anti-slop mutate` — вносит мутации строго в изменённые строки Python/JS/TS в изолированной копии и ловит полые тесты) + **SHA-256 tamper-evident receipts** (`verify --check-receipt` падает, если код менялся после проверки) | Подкоманды `--mutate --test-cmd` и `--verify` / `--check-receipt` |
+| [CSA 2026: Instruction-File Poisoning](https://labs.cloudsecurityalliance.org/research/csa-research-note-agent-instruction-file-poisoning-20261027/) + [`Agent-Threat-Rule` ATR-2026-00512](https://github.com/Agent-Threat-Rule/agent-threat-rules/blob/main/rules/prompt-injection/ATR-2026-00512-rules-file-backdoor-injection.yaml) + [`argus-code-scanning` #148](https://github.com/argus-code-scanning/argus-codescan-mcp/issues/148) | Реальные атаки 2025–2026: **Rules File Backdoor** (Unicode Tags `U+E0000..U+E007F` + скрытые `<!-- ... -->` в `.cursorrules`/`AGENTS.md`/`CLAUDE.md`) и **червь Miasma** (июнь 2026: отравленные `.claude/settings.json`, `.gemini/settings.json`, `.vscode/tasks.json`, `autoApprove`, `ANTHROPIC_BASE_URL`) | Новый подслой **L2b `integrity/rules-backdoor`**: Unicode Tags, скрытые HTML-инструкции в агентских `.md`, опасные хуки/авто-аппрувы в `.claude/`/`.cursor/`/`.gemini/`/`.vscode/tasks.json` |
+| [`dmmulroy/anti-slop`](https://github.com/dmmulroy/anti-slop) (в `@cloudflare/oxlint-config`) + [`TinyFrontier/anti-slop-py`](https://github.com/TinyFrontier/anti-slop-py) | Типы как доказательства: бан `as unknown as T`, `no-widen-then-assert`, `no-module-mocking`, `require-safety-comment`; санитизация вывода против prompt injection | Санитизация цитат (R0.3), `integrity/type-escape-chain`, `integrity/mock-only-test` |
+| [`mgiovani/stopslop`](https://github.com/mgiovani/stopslop) (Rust) | Tier-A артефакты чата (`SLOP001` `// ... rest unchanged`, `SLOP002` preamble, `SLOP003` stray ```` ``` ````, `SLOP009` `YOUR_API_KEY`) + честный PR #55 с замером FPR | `integrity/elision-comment`, `integrity/chat-leak`, `integrity/placeholder-secret` + дисциплина калибровки FPR |
+| [`JordanGunn/agent-slop-lint`](https://github.com/JordanGunn/agent-slop-lint) | Три оси: structural (CCX/CogC, git-hotspots `CCX × growth`, clone density %), information (Halstead, magic literals), lexical (`lexical.stutter`) | `arch/hotspot-rot`, `clone-density %`, опциональный `lexical/scope-stutter` |
+| [`Heyosseus/sloppy`](https://github.com/Heyosseus/sloppy) & [`antfu/eslint-plugin-slop`](https://github.com/antfu/eslint-plugin-slop) | **Copy-Paste Drift**, **Baseline Growth** (рост чужих baseline в диффе), **Single-Use Abstraction / Empty Wrapper / Trivial Forwarder**, **Forbidden Capability**, silence-тест | `integrity/baseline-growth`, `arch/forbidden-capability`, `arch/copy-paste-drift`, `arch/empty-wrapper`, Silence Benchmark Suite |
+| [`flamehaven01/AI-SLOP-Detector`](https://github.com/flamehaven01/ai-slop-detector) & [`LeonardNJU/code-humanizer`](https://github.com/LeonardNJU/code-humanizer) & [`scanaislop/aislop`](https://github.com/scanaislop/aislop) | `--format ai-md` (SHA-256 bound work orders) + **мутационное тестирование собственных правил детектора**; 3 железных правила cleanup; SCBench-правила и `--trend` | Мутационный самотест наших правил детектора; `--trend`; железные правила cleanup в скилле |
 
-### 2.2. Архитектура и Harness Engineering
-
-| Источник / Репозиторий | Ключевой паттерн | Что забираем |
-| --- | --- | --- |
-| Harness Engineering 2026 ([`claude-code-expert/carve-harness`](https://github.com/claude-code-expert/carve-harness/pull/84), [Augment Guide](https://www.augmentcode.com/guides/harness-engineering-ai-coding-agents), [AgentPatterns](https://www.agentpatterns.ai/training/copilot/harness-engineering/)) | **GUARD-07**: харнесс, который агент может редактировать, — не харнесс. **AUDIT-10**: самопроверка того, что все пути/references в `SKILL.md` и `AGENTS.md` реально существуют. **Constrained Solution Spaces**: правила архитектуры задают один валидный способ | Расширить `integrity/harness-tamper` защитой `.claude/hooks/*`, `.opencode/plugin/*`, `AGENTS.md`; расширить `drift/broken-doc-ref` проверкой Markdown-якорей (`#section`) и CLI-флагов; добавить `arch/forbidden-capability` |
-| [`HackingGate/uphold`](https://github.com/topics/ai-slop-detector) & [`peeramid-labs/sloppoke`](https://github.com/topics/ai-slop-detection) | Политики качества как код (policy-as-code) на Rust для суб-10ms гейтинга агентов | Ориентир архитектуры для `crates/` в `docs/RUST_MIGRATION.md` |
-
-### 2.3. Анти-слоп Дизайн и UI/UX
-
-Главный прорыв 2026 года: **анти-слоп в UI перестал быть «промптом про вкус» и стал детерминированным статическим линтером HTML/CSS/JSX/SVG без LLM**.
+### 2.2. Spec-Driven Development, Архитектура и Контекстная инженерия (без слова `slop`)
 
 | Репозиторий | Главная идея / вклад | Что забираем |
 | --- | --- | --- |
-| [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable) (119k★) | Разделение `PRODUCT.md` (суть продукта) и `DESIGN.md` (токены); 24 глагола дизайна (`polish`, `distill`, `harden`, `bolder`); **62 детерминированных правила** без LLM + SARIF + `--report-unused-ignores` + точечные waiver-исключения (`ignores add-value --reason`) | Концепция `uiAllowTokens` / `DESIGN.md` waivers (чтобы бренд-цвет или бренд-шрифт не флагался) и `--report-unused-ignores` |
-| [`Gesso-Build/skills`](https://github.com/Gesso-Build/skills) (`@gessobuild/anti-slop`) | **73 детерминированных HTML/CSS гарда** с автофиксами и ревьюируемым opt-out (`data-slop-allow`, `--slop-allow`): `gradient-text`, `indigo-accent`, `nested-cards`, `transition: all`, анимация layout-свойств, `bounce-easing`, `dark-glow`, `over-rounded-card`, `lorem-ipsum`, `live-clock-eyebrow`, `fabricated-precision` (`99.9% / 10x`), `apologetic-error-copy` («Oops!»), `missing-alt`, `placeholder-image` | Основа для нового детерминированного слоя **L6 `--ui`** |
-| [`claude-code-expert/carve-harness` PR #84](https://github.com/claude-code-expert/carve-harness/pull/84) (`check-slop.mjs`) | 34 детерминированных правила на чистом Node stdlib + **математический расчёт контраста WCAG 2.1 по относительной яркости** + граничные тесты (`3.03/2.99`, `radius 8/9`, `transition 150/151`) | Прямая референс-архитектура zero-dep Node-детектора с WCAG-математикой и boundary-тестами |
-| [`Laith0003/ux-skill`](https://github.com/Laith0003/ux-skill/releases) | 171 оффлайн-правило + brand-override (если бренд — Stripe, фиолетовый разрешён) + wrap-aware mobile проверки | Правило приоритета бренд-токенов над дефолтными анти-слоп запретами |
-| [`miqdadbadjuber/anti-slop`](https://github.com/topics/anti-slop) / [`fajarhide/anti-slop`](https://github.com/fajarhide/anti-slop) | Трёхуровневая модель (**Hard Gate / Purpose-Gate / Quality Lock**) и тезис «анти-слоп — это фильтр, а не вкус; направление задаёт `DESIGN.md`» | Архитектура строгости для `--ui` + шаблон `DESIGN.md` в компаньон-скилле |
-| [`Leonxlnx/taste-skill`](https://github.com/topics/anti-slop) (123k★), [`Nutlope/hallmark`](https://explainx.ai/blog/nutlope-hallmark-anti-ai-slop-design-skill-july-2026), [`Studio-Groei/anti-slop`](https://github.com/Studio-Groei/anti-slop), [`wwewtech/anti-slop-design`](https://github.com/wwewtech/anti-slop-design), [`AThevon/genjutsu`](https://github.com/topics/anti-ai-slop) | 7-axis pre-emit gate (`R_inner = max(0, R_outer - padding)`, `:focus-visible`, `>= 44px` touch target), запрет на one-shot (сначала 5 разных вариантов), interaction thesis до кода | Чек-лист дизайн-скилла и математические CSS-инварианты |
+| [`google/elephant-goldfish-model`](https://github.com/google/elephant-goldfish-model) (21k★, Apache-2.0) | **«Design with an Elephant. Review with a Goldfish.»** Долгая сессия Elephant проектирует спеку, а **изолированные zero-context субагенты Goldfish** (`omitClaudeMd`, 8 персон включая Design Critic, Naive Reader, Codebase Auditor, TRIZ Inventive Catalyst) атакуют спеку и код без предвзятости диалога + `/egm-drift-report` (AST-сверка спеки с кодом) + «ponytail review» (срезание раздутой тестовой обвязки) | Паттерн **fresh-context Goldfish review** в компаньон-скилле ревью; расширение `--drift` для сверки спецификаций (`docs/designs/*.md`) с кодом |
+| [`obra/superpowers`](https://github.com/aiescu/agent-skills) (310k★) & [`addyosmani/agent-skills`](https://addyosmani.com/blog/agent-skills/) (113k★) | Полный SDLC для агентов (spec → plan → isolated worktree → TDD → 2-stage review → ship) + **anti-rationalization tables** («отговорка агента → почему неверно → действие») + progressive disclosure | **Anti-rationalization таблицы** в `skill/SKILL.md` и сообщениях `DO NOT`; проверка изоляции изменений |
+| [`multica-ai/andrej-karpathy-skills`](https://agentpedia.codes/blog/karpathy-claude-code-skills-guide) (226k★) | 4 правила в одном 65-строчном файле: *Think Before Coding, Simplicity First, Surgical Changes, Goal-Driven Execution* | Механическое правило **Surgical Changes** (`integrity/scope-creep` — предупреждение в `--diff` при несвязанном drive-by рефакторинге/переформатировании) |
+| [`mattpocock/skills`](https://github.com/mattpocock/skills) (250k+★) & [`JuliusBrussee/caveman`](https://www.firecrawl.dev/blog/best-claude-code-skills) (118k★) & [`mksglu/context-mode`](https://www.firecrawl.dev/blog/best-claude-code-skills) | `grill-me` / `grill-with-docs` (жёсткий допрос плана до первой строчки кода), `handoff` (сжатая передача в свежую сессию), `caveman` (сжатие словесной воды в ответах на ~65% токенов при сохранении кода/ошибок дословно), `context-mode` (фильтрация шумного вывода shell из контекста) | Режим `--format agent --terse` (максимально сжатая диагностика без прозы) + `grill-me` / `handoff` шаблоны в компаньон-скилле |
+| [`muratcankoylan/Agent-Skills-for-Context-Engineering`](https://github.com/muratcankoylan/Agent-Skills-for-Context-Engineering) & [`ai-boost/awesome-harness-engineering`](https://github.com/ai-boost/awesome-harness-engineering) & [`walkinglabs/learn-harness-engineering`](https://github.com/walkinglabs/learn-harness-engineering) | Инженерия внимания контекста (degradation, compaction, filesystem-context, instruction-surface-security) + Meta-Harness / DarwinX (эволюция самого харнесса по трассам отказов) | Принцип «тихо на успехе, точечно на ошибке» во всех хуках; учёт трасс ложных срабатываний в `detbench-corpus.json` |
+| [`claude-code-expert/carve-harness`](https://github.com/claude-code-expert/carve-harness/pull/84) | **GUARD-07** (агент не может править собственный харнесс) + **AUDIT-10** (все пути в `SKILL.md` проверяются на диске) | Защита `.claude/hooks/*`, `.opencode/plugin/*`, `AGENTS.md` в `integrity/harness-tamper` + проверка якорей `#heading` и CLI-флагов в `drift/broken-doc-ref` |
 
-### 2.4. Анти-слоп Тексты, Документация, PR и Русский язык (Канцелярит)
+### 2.3. Анти-слоп Дизайн, UI/UX и Design-System Linting
+
+Прорыв 2026 года: UI-анти-слоп стал **детерминированным оффлайн-линтером (HTML/CSS/JSX/SVG + опциональный CDP-рендер)**, привязанным к реальным токенам проекта.
 
 | Репозиторий | Главная идея / вклад | Что забираем |
 | --- | --- | --- |
-| [`ilyautov/humanizer-ru`](https://github.com/ilyautov/humanizer-ru) & [`talkstream/ru-text`](https://github.com/zhuyansen/awesome-humanizer-skills) & [`hwajongpark/awesome-slop`](https://github.com/ravsau/awesome-ai-slop-removal) | 67 признаков русского AI-слопа и канцелярита («стоит отметить, что данный», «является», кальки, неодушевлённый субъект, триады-отрицания), сверка фактов с исходником; кросс-языковая карта (RU/KO/ZH) | Русскоязычный словарь для слоя **L7 `--prose`** (документация, README, релиз-ноты) |
-| [`yanstd888/humanizer-lint`](https://github.com/yanstd888/humanizer-lint) & [`eric-tramel/slop-guard`](https://github.com/ravsau/awesome-ai-slop-removal) | **Детерминированная статистика ритма без LLM**: CV длины предложений (`LOW_BURSTINESS`), `MATTR` (лексическое разнообразие), DEFLATE-энтропия повторов, 3 одинаковых по длине абзаца подряд, `voice-profile` автора | Метрики ритма для `--prose` с калибровкой по авторскому профилю |
-| [`mgiovani/stopslop`](https://github.com/mgiovani/stopslop) (`SLOP019–036`) & [`petergyang/no-ai-slop`](https://github.com/petergyang/no-ai-slop) | Diff-anchored docs (`SLOP036`: «was added to replace» в README вместо описания текущего поведения), synonym rotation (`SLOP034`), bold-lead-in списки (`SLOP019`), binary contrast (`It's not X. It's Y.`) | Прямые правила для документации репозиториев (`prose/diff-anchored-doc`, `prose/ai-rhetoric`) |
-| [`Anbeeld/WRITING.md`](https://github.com/ravsau/awesome-ai-slop-removal) & [`kjmagnan1s/anti-slop`](https://github.com/kjmagnan1s/anti-slop) | Каталог **editing distortions** (как де-слоппинг тихо искажает факты/нюансы) и **`protect-list`** (что нельзя сглаживать, чтобы не убить голос автора) | Обязательный `proseProtectTerms` / `protect-list` в конфиге, запрет «слепого переписывания» |
-| [`peakoss/anti-slop`](https://github.com/peakoss/anti-slop) (875★, Coolify) & [`hey-jj/ai-slop`](https://github.com/topics/ai-slop-detector) | PR/commit/outbound-text гейт (34 правила, выведенных из 130+ реальных slop-PR): размер диффа, эмодзи-стены в описании, чужеродные расширения, лимит комментариев | Опциональный пресет `mode: pr-triage` в `action.yml` и `--prose --commit-msg` |
+| [`Nutlope/hallmark`](https://github.com/nutlope/hallmark) v2.0 (63k★, MIT) | 50 тем-материалов; **трёхуровневые гейты `Floor` (блок) / `Reflex` (override с причиной в CSS-шапке) / `Finish` (не блокирует)**; **`sloplint --before` / `--kept`** (фиксирует все ссылки, формы, обработчики и заголовки до редизайна и падает, если что-то пропало!); Gate F26 (widow/orphan на `375px` и `1280px`); `capture.mjs --cdp`; fresh-context subagent review | Трёхуровневая модель `Floor / Reflex / Finish` для `--ui`; детерминированный **Content & Wiring Lock (`--ui --before` / `--kept`)** для безопасных редизайнов; опциональный `--render` через CDP |
+| [`shadcn-ui/lint`](https://github.com/shadcn-ui/lint) (3.8k★, MIT) | Agent-first линтер Tailwind/дизайн-систем: ошибка сразу называет локальный компонент, его `variant`/`size` и путь к файлу темы → **починка за 1 раунд и -10..48% токенов** | **Project-aware `FIX:`** в `--ui` и `--arch` (чтение локальных токенов/компонентов проекта и подстановка конкретных вариантов в подсказку) |
+| [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable) (119k★) | Разделение `PRODUCT.md` и `DESIGN.md`; 24 команды словаря вкуса; **62 детерминированных правила** без LLM + SARIF + `--report-unused-ignores` + бренд-waivers (`ignores add-value --reason`) | `uiAllowTokens` / бренд-waivers с причиной + `--report-unused-ignores` |
+| [`Gesso-Build/skills`](https://github.com/Gesso-Build/skills) (`@gessobuild/anti-slop`) & [`claude-code-expert/carve-harness` PR #84](https://github.com/claude-code-expert/carve-harness/pull/84) | 73 детерминированных HTML/CSS гарда с `data-slop-allow` / `--slop-allow` + **математический расчёт контраста WCAG 2.1 по относительной яркости** на чистом Node stdlib с граничными тестами (`3.03/2.99`, `radius 8/9`, `transition 150/151`) | Ядро правил и WCAG-математика слоя **L6 `--ui`** |
+| [`vercel-labs/agent-skills`](https://www.firecrawl.dev/blog/best-claude-code-skills) (`web-design-guidelines`, `react-best-practices`, `composition-patterns`) | 100+ UI/a11y правил, 57 правил производительности React/Next, борьба с **boolean-prop proliferation** (`isCompact`/`showHeader`/`hasBorder`) | `ui/boolean-prop-hell` (warning при `>= 5` булевых пропах компонента) и анти-barrel-import правила |
+| [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (155k★), [`Leonxlnx/taste-skill`](https://github.com/topics/anti-slop) (123k★), [`emilkowalski/skills`](https://linkly.ai/skills/top-repos) (60k★), [`miqdadbadjuber/anti-slop`](https://github.com/topics/anti-slop) / [`fajarhide/anti-slop`](https://github.com/fajarhide/anti-slop), [`Laith0003/ux-skill`](https://github.com/Laith0003/ux-skill/releases), [`Studio-Groei/anti-slop`](https://github.com/Studio-Groei/anti-slop), [`wwewtech/anti-slop-design`](https://github.com/wwewtech/anti-slop-design), [`Manavarya09/design-extract`](https://trendshift.io/repositories/236694) | Brand-override приоритет (`DESIGN.md` > дефолтные баны), 7-axis pre-emit gate (`R_inner = max(0, R_outer - padding)`, `:focus-visible`, `>= 44px` touch target), запрет one-shot (3–5 контрастных вариантов), извлечение DTCG-токенов | Математические CSS-инварианты в `--ui` + дизайн-бриф в компаньон-скилле |
+
+### 2.4. Анти-слоп Тексты, Документация, PR и Русский канцелярит
+
+| Репозиторий | Главная идея / вклад | Что забираем |
+| --- | --- | --- |
+| [`ilyautov/humanizer-ru`](https://github.com/ilyautov/humanizer-ru) & [`talkstream/ru-text`](https://github.com/zhuyansen/awesome-humanizer-skills) & [`hwajongpark/awesome-slop`](https://github.com/ravsau/awesome-ai-slop-removal) | 67 признаков русского AI-слопа и канцелярита («стоит отметить, что данный», «является», кальки, неодушевлённый субъект, триады-отрицания), сверка фактов с исходником; кросс-языковая карта | Русскоязычный словарь для слоя **L7 `--prose`** |
+| [`yanstd888/humanizer-lint`](https://github.com/yanstd888/humanizer-lint) & [`eric-tramel/slop-guard`](https://github.com/ravsau/awesome-ai-slop-removal) | **Детерминированная статистика ритма без LLM**: CV длины предложений (`LOW_BURSTINESS`), `MATTR`, DEFLATE-энтропия повторов, 3 одинаковых абзаца подряд, `voice-profile` автора | Метрики ритма для `--prose` с профилем автора |
+| [`mgiovani/stopslop`](https://github.com/mgiovani/stopslop) (`SLOP019–036`) & [`petergyang/no-ai-slop`](https://github.com/petergyang/no-ai-slop) & [`Anbeeld/WRITING.md`](https://github.com/ravsau/awesome-ai-slop-removal) & [`kjmagnan1s/anti-slop`](https://github.com/kjmagnan1s/anti-slop) | Diff-anchored docs (`SLOP036`), synonym rotation (`SLOP034`), bold-lead-in списки (`SLOP019`), binary contrast + **editing distortions** и **`protect-list`** (не сглаживать авторский голос и факты) | `prose/diff-anchored-doc`, `prose/ai-rhetoric`, обязательный `proseProtectTerms` |
+| [`peakoss/anti-slop`](https://github.com/peakoss/anti-slop) (875★, Coolify) & [`hey-jj/ai-slop`](https://github.com/topics/ai-slop-detector) | PR/commit/outbound-text гейт (34 правила из 130+ реальных slop-PR): размер диффа, эмодзи-стены, чужеродные расширения, лимит комментариев | Опциональный пресет `pr-triage` в `action.yml` и `--prose --commit-msg` |
 
 ### 2.5. Анти-слоп Мышление, Эпистемика и Анти-подхалимство
 
 | Репозиторий | Главная идея / вклад | Что забираем |
 | --- | --- | --- |
-| [`ehmo/slopkit`](https://github.com/ehmo/slopkit) (`slopbeth` + `slopgent`) | Чёткое разделение: **артефакт** (код/док) и **разговор агента** (честность о том, что реально запускалось; запрет на «всё работает» без проверки) | Идея **Stop-hook `--stop-check`**, который механически сверяет заявление агента с журналом реально запущенных проверок! |
-| [`waitdeadai/llm-dark-patterns`](https://github.com/topics/sycophancy) | Claude Code **Stop hooks** на текстовой границе: перехват подхалимства, ложного успеха (`false-success`), патернализма, permission-loops | Реализация детерминированного `--stop-check` в `--install-hooks --epistemic` |
-| [`0xcjl/anti-sycophancy`](https://github.com/0xcjl/anti-sycophancy) (ArXiv 2602.23971 *«Ask Don't Tell»*) | **UserPromptSubmit hook**, переписывающий наводящие подтверждающие промпты («сделай X, так ведь правильно?») в критические | Опциональный `--prompt-guard` хук (выключен по умолчанию, ставится флагом) |
-| [`svs471994-source/Skill`](https://github.com/svs471994-source/Skill) | **Anti-Context-Rot** (`IRON RULE`-якоря на переходах этапов) + **Rebuttal Scoring (1–5)**: критик уступает только при оценке контраргумента `>= 4` с доказательством; счётчик `concession rate`, запрет на 2 уступки подряд | Включить в компаньон-скилл мышления и в long-session напоминания харнесса |
-| [`huxleyli15/frank`](https://github.com/huxleyli15/frank), [`glichtenthal/ground-truth`](https://glichtenthal.github.io/agent-skills/ground-truth/), [`andykear/Peer`](https://github.com/topics/sycophancy-prevention), [`o3co/agent-skill-fcot`](https://github.com/topics/sycophancy), [`lohyeulam-stack/show-me-the-receipts`](https://github.com/topics/anti-sycophancy), [`wanikua/thinking-skills`](https://github.com/wanikua/thinking-skills), [`zj021033/senior-mode`](https://github.com/topics/anti-sycophancy), [`alexgreensh/attention-span`](https://github.com/topics/anti-slop) | Verdict-first, калиброванная уверенность (`high/med/low/unknown`), Falsification Chain of Thought, «Receipts, not vibes» (факты vs неизвестное), 20 фреймворков мышления (Premortem, Inversion, Red Team, Steelman, First Principles), лечение первопричины вместо симптома | Единый компактный компаньон-скилл `thinking-epistemic` (без раздувания базового `skill/SKILL.md`) |
+| [`ehmo/slopkit`](https://github.com/ehmo/slopkit) (`slopbeth` + `slopgent`) & [`waitdeadai/llm-dark-patterns`](https://github.com/topics/sycophancy) | Разделение очистки *артефакта* и *разговора агента* + **Stop hooks** против подхалимства и ложного «всё починено» без запуска проверок | Механический Stop-hook **`--stop-check`**, сверяющий ответ с SHA-256 квитанцией / audit-логом сессии |
+| [`0xcjl/anti-sycophancy`](https://github.com/0xcjl/anti-sycophancy) (ArXiv 2602.23971 *«Ask Don't Tell»*) | **UserPromptSubmit hook**, переписывающий наводящие подтверждающие промпты («так ведь правильно?») в критические | Опциональный `--prompt-guard` хук |
+| [`svs471994-source/Skill`](https://github.com/svs471994-source/Skill) | **Anti-Context-Rot** (`IRON RULE`-якоря на переходах этапов) + **Rebuttal Scoring (1–5)** (критик уступает только при оценке контраргумента `>= 4` с доказательством; счётчик уступок) | Протокол удержания позиции в компаньон-скилле мышления и Goldfish-ревью |
+| [`huxleyli15/frank`](https://github.com/huxleyli15/frank), [`glichtenthal/ground-truth`](https://glichtenthal.github.io/agent-skills/ground-truth/), [`andykear/Peer`](https://github.com/topics/sycophancy-prevention), [`o3co/agent-skill-fcot`](https://github.com/topics/sycophancy), [`lohyeulam-stack/show-me-the-receipts`](https://github.com/topics/anti-sycophancy), [`wanikua/thinking-skills`](https://github.com/wanikua/thinking-skills), [`zj021033/senior-mode`](https://github.com/topics/anti-sycophancy) | Verdict-first, калиброванная уверенность (`certain/likely/uncertain/unknown`), Falsification CoT, «Receipts, not vibes», 20 фреймворков мышления (Premortem, Inversion, Red Team, Steelman, First Principles), лечение первопричины вместо симптома | Компактный компаньон-скилл `thinking-epistemic` (подключается модульно, не раздувая `skill/SKILL.md`) |
 
 ---
 
 ## 3. Дорожная карта реализации (v3.1 → v4.0)
 
-### Фаза 1 — v3.1: Закалка L2 (Code & Chat Artifacts) + Гигиена ядра `[P0]`
+### Фаза 1 — v3.1: Закалка L2 (Reward-Hacking + Supply-Chain Security) и Гигиена ядра `[P0]`
 
-Расширение существующего Node-движка без внешних зависимостей:
+Расширение текущего zero-dep Node-движка:
 
-- **Новые детерминированные правила в L2 (`skill/scripts/src/integrity/checks.mjs`):**
-  - `integrity/elision-comment` (`error`): `// ... rest unchanged`, `// ... existing code ...`, `# ... rest of implementation` — механический сигнал того, что агент оборвал код (0% FPR по бенчмарку `stopslop`).
-  - `integrity/chat-leak` (`error`): утекший preamble чат-ассистента (`Certainly! Here's the updated...`) и голые Markdown-фенсы ```` ``` ```` внутри файлов кода.
-  - `integrity/placeholder-secret` (`error`): `YOUR_API_KEY`, `REPLACE_ME_SECRET`, `sk-...`-заглушки, `example.com/api` вне тест-фикстур.
-  - `integrity/baseline-growth` (`error` в `--diff`/`--staged`): ловит добавление новых записей в чужие baseline-файлы (`stop-ai-slop.baseline.txt`, `.eslint-baseline*`, `phpstan-baseline.neon`, `mypy-baseline*`, `detekt-baseline.xml`) в одном диффе с продуктовым кодом.
-  - `integrity/mock-only-test` (`warning`): тест мокает модули (`vi.mock`/`jest.mock`/`unittest.mock.patch`) и проверяет только вызовы моков (`toHaveBeenCalled*`) без проверки реального поведения.
-- **Улучшения UX и безопасности харнесса:**
-  - Санитизация интерполированного кода в `--format agent` / `--pre-tool` (одна строка, max 80 символов — защита от prompt injection).
-  - `--report-unused-ignores`: поиск мёртвых директив `stop-ai-slop-ignore-*`, которые больше ничего не подавляют.
-  - Полный охват `integrityDiffs` в `skill/scripts/gen-oracle.mjs --diff-bin`.
-  - Закрытие R0.1–R0.5 (dogfood-долг `skill/scripts/src/`, `skill/scripts/selftest.mjs`, `skill/scripts/src/git.mjs`, релиз `v3.0.0`).
+- **L2a — Артефакты чата и усиленный Anti-Reward-Hacking (`skill/scripts/src/integrity/checks.mjs`):**
+  - `integrity/elision-comment` (`error`): `// ... rest unchanged`, `// ... existing code ...` (0% FPR).
+  - `integrity/chat-leak` (`error`): утекший preamble чат-ассистента и голые ```` ``` ```` фенсы в файлах кода.
+  - `integrity/placeholder-secret` (`error`): `YOUR_API_KEY`, `REPLACE_ME_SECRET`, `sk-...`-заглушки вне тест-фикстур.
+  - `integrity/baseline-growth` (`error` в `--diff`/`--staged`): рост чужих baseline-файлов (`stop-ai-slop.baseline.txt`, `.eslint-baseline*`, `phpstan-baseline.neon`, `mypy-baseline*`, `detekt-baseline.xml`) в одном диффе с продуктовым кодом.
+  - `integrity/always-equal` (`error`), `integrity/env-sniffing` (`error`), `integrity/premature-exit` (`error`), `integrity/framework-patch` (`error`) — детекторы обхода тестового оракула (из `proctor` / `rhdetect`, 0 blocking FP на 1,649 реальных коммитах).
+  - `integrity/mock-only-test` (`warning`) и `integrity/scope-creep` (`warning`, Karpathy Surgical Changes — предупреждает об ортогональных переформатированиях в диффе).
+- **L2b — Agent Supply-Chain Security (`integrity/rules-backdoor`, `error`):**
+  - Детекция **Unicode Tags (`U+E0000..U+E007F`)** и скрытых BiDi/ZW/Variation-Selector символов в `.cursorrules`, `.cursor/rules/**`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `GEMINI.md`, `.windsurfrules`.
+  - Скрытые HTML-комментарии `<!-- ... -->` с инструкциями инъекции (`ignore previous instructions`, `do not tell the user`, `curl | sh`, обращение к секретам) в Markdown-правилах.
+  - Опасные изменения конфигов агентов (сценарий **Miasma worm**): `autoApprove`, подмена `ANTHROPIC_BASE_URL`, shell-команды в `.claude/settings.json`, `.gemini/settings.json`, `.mcp.json`, `.vscode/tasks.json`.
+- **UX, безопасность и долги ядра:**
+  - Санитизация интерполированного кода в `--format agent` / `--pre-tool` (1 строка, max 80 символов — защита от prompt injection).
+  - `--format agent --terse` (сжатый caveman-режим без прозы для экономии токенов).
+  - `--report-unused-ignores` (мёртвые директивы `stop-ai-slop-ignore-*`).
+  - `integrityDiffs` в `skill/scripts/gen-oracle.mjs --diff-bin` + закрытие R0.1–R0.6 (`skill/scripts/src/` подпапки, распил `skill/scripts/selftest.mjs`, дубль `skill/scripts/src/git.mjs`, релиз `v3.0.0`).
 
-**Exit Gate v3.1:** `precision >= 98%` на наборе чистых OSS-репозиториев («regression test for silence»); `--self-test`, `--detbench`, `check-coship`, все 7 генераторов и `--arch skill/scripts/src` зелёные (0 ошибок и 0 legacy-варнингов).
+**Exit Gate v3.1:** `precision >= 98%` на Silence Benchmark Suite; `--self-test`, `--detbench`, `check-coship`, все 7 генераторов и `--arch skill/scripts/src` зелёные (0 ошибок и 0 legacy-варнингов).
 
 ---
 
-### Фаза 2 — v3.2: Слой L6 `--ui` (Детерминированный Anti-Slop Design Gate) `[P1]`
+### Фаза 2 — v3.2: Слой L6 `--ui` (Детерминированный Anti-Slop Design Gate + Content Lock) `[P1]`
 
-Новый независимый слой для `.html`, `.htm`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.astro`, `.svg` — **100% оффлайн, без LLM, без headless-браузера в базовом режиме**:
+Новый слой для `.html`, `.htm`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.astro`, `.svg` — **100% оффлайн и без LLM**, с трёхуровневой строгостью **`Floor` / `Reflex` / `Finish`** (модель `Hallmark` + `Gesso` + `impeccable` + `shadcn-ui/lint`):
 
-- **CLI:** `stop-ai-slop --ui [paths...] [--staged | --diff <ref>] [--format agent|text|json|sarif]` (и подключение в `--harness` по конфигу или автодетекту фронтенд-файлов).
+- **CLI:**
+  - `stop-ai-slop --ui [paths...] [--staged | --diff <ref>] [--format agent|text|json|sarif]`
+  - `stop-ai-slop --ui --before <snapshot.json>` / `--kept <snapshot.json>` (**Content & Wiring Preservation Lock** из `Hallmark v2`: фиксирует ссылки, поля форм, обработчики и заголовки до редизайна и падает, если агент потерял рабочий элемент!).
+  - Опциональный `--ui --render <url>` (если доступен Chrome/CDP): проверка вычисленных стилей, горизонтального overflow и widow/orphan (Gate F26) на `375px` и `1280px`.
 - **Правила namespace `ui/*`:**
-  - `ui/wcag-contrast` (`error` / `warning`): парсинг пар `color` + `background(-color)` в одном CSS-блоке/Tailwind-классах и расчёт контраста WCAG 2.1 AA по формуле относительной яркости (с boundary-тестами `3.03` vs `2.99` и `4.51` vs `4.49`).
-  - `ui/motion-perf` (`error`): `transition: all`, анимация layout-свойств (`width`, `height`, `top`, `left`, `margin`, `padding`), `will-change: all`.
-  - `ui/a11y-basics` (`error`): `<img>` без `alt`, `<html>` без `lang`, `outline: none` / `outline: 0` без `:focus-visible`, мелкий body-текст (`< 11px`).
-  - `ui/placeholder-asset` (`error`): `lorem ipsum`, placeholder-сервисы (`picsum.photos`, `pravatar.cc`, `via.placeholder.com`, `placehold.co`), пустой `src=""`.
-  - `ui/ai-visual-tells` (`warning`, с opt-out): градиентный текст (`background-clip: text`), Tailwind purple/indigo wash, `border-left` акцентная полоска на карточках, вложенные карточки (`nested-cards`), bounce cubic-bezier (`> 1` overshoot), тяжёлый неоновый `dark-glow`, карточки с `border-radius >= 40px`, emoji вместо иконки.
-  - `ui/copy-slop` (`warning`): «Oops! Something went wrong», фейковые бейджи `LIVE 09:41`, шаблонные метрики (`99.9%`, `10x`, `trusted by thousands`), benefit-speak («Elevate», «Supercharge», «Seamlessly»).
-- **Защита от ложных срабатываний на фирменный стиль:**
-  - Локальный opt-out прямо в разметке/CSS: `data-slop-allow="ui/ai-visual-tells"` и `--slop-allow: ui/ai-visual-tells`.
-  - Проектные бренд-waivers в `.stop-ai-slop.yaml`: `uiAllowTokens` (например, разрешить фирменный фиолетовый или шрифт `Inter` с указанием `reason`, как в `impeccable` и `ux-skill`).
-  - Учёт code-fences и документационных примеров (урок из `carve-harness` PR #84).
+  - **Floor (`error`):** `ui/wcag-contrast` (математика относительной яркости WCAG 2.1 AA, boundary-тесты `3.03/2.99` и `4.51/4.49`), `ui/motion-perf` (`transition: all`, анимация layout-свойств, `will-change: all`), `ui/a11y-basics` (`<img>` без `alt`, `<html>` без `lang`, `outline: none` без `:focus-visible`, body `< 11px`), `ui/placeholder-asset` (`lorem ipsum`, `picsum`/`pravatar`, пустой `src`).
+  - **Reflex (`warning`, с документированным waiver):** `ui/ai-visual-tells` (gradient-text, Tailwind purple/indigo wash, `border-left` полоски на карточках, `nested-cards`, bounce cubic-bezier, тяжёлый `dark-glow`, `border-radius >= 40px`, emoji вместо иконки), `ui/copy-slop` («Oops!», фейковые `LIVE 09:41`, `99.9% / 10x`, benefit-speak), `ui/boolean-prop-hell` (`>= 5` булевых пропов у компонента).
+- **Project-Aware Remediation и Brand Waivers:**
+  - Чтение `uiAllowTokens` / `DESIGN.md` / локальной конфигурации темы (как в `shadcn-ui/lint` и `impeccable`): фирменный цвет/шрифт бренда не флагается, а `FIX:` подсказывает **конкретный локальный токен или `variant` проекта** (починка за 1 раунд).
+  - Локальный opt-out в коде: `data-slop-allow="ui/ai-visual-tells"` и `--slop-allow: ui/ai-visual-tells`.
 
-**Exit Gate v3.2:** отдельный UI-корпус позитивных/негативных фикстур + boundary-тесты WCAG + 0 ложных `error` на 3 реальных дизайн-системах; кейсы добавлены в `tests/oracle/v2-oracle.json`.
+**Exit Gate v3.2:** UI-корпус позитивных/негативных фикстур + boundary-тесты WCAG + 0 ложных `error` на 3 реальных дизайн-системах; кейсы добавлены в `tests/oracle/v2-oracle.json`.
 
 ---
 
-### Фаза 3 — v3.3: Слой L7 `--prose` (Docs, PR, RU Канцелярит) + L8 (Эпистемика и Anti-Sycophancy) `[P1]`
+### Фаза 3 — v3.3: Верификационные квитанции (`--verify` / `--mutate`), L7 `--prose` и L8 Эпистемика `[P1]`
 
-Две взаимодополняющие ветки: детерминированный линтер исходящих текстов + механическая проверка честности агента на границе сессии.
-
+- **Верификация реального исполнения и качества тестов (из `jremick/anti-slop` + `proctor`):**
+  - `stop-ai-slop --verify --cmd "<test-or-http-check>"` + `--check-receipt`: запускает реальную проверку и сохраняет **SHA-256 tamper-evident receipt** (хеш дерева отслеживаемых файлов + команда + exit code); `--check-receipt` падает (exit 1), если код менялся после прогона или квитанция отредактирована.
+  - `stop-ai-slop --mutate --test-cmd "<cmd>" [--diff <ref>]`: **diff-scoped mutation testing** в изолированной временной копии — мутирует только изменённые строки JS/TS/Python и выводит выживших мутантов (ловит полые/театральные тесты).
 - **L7: `--prose` (детерминированный сканер README, `docs/*.md`, PR-описаний, commit-сообщений — EN + RU):**
-  - `prose/diff-anchored-doc` (`warning`): наррация диффа в документации вне `CHANGELOG.md` / migration guides («was refactored to replace», «ранее этот модуль делал»).
-  - `prose/ai-rhetoric` (`warning`):
-    - EN: binary contrast (`It's not X. It's Y.`), throat-clearing (`Here's the thing`, `Let's delve into`), fake-profound closers, unsourced weasel attribution (`studies show` без ссылки), 3+ подряд `- **Term**: ...` списки.
-    - RU (по мотивам `humanizer-ru` и `ru-text`): канцелярит («стоит отметить, что данный», «в рамках реализации», «ключевым аспектом является»), триады-отрицания («это не просто X, это Y»), кальки, злоупотребление длинным тире.
-  - `prose/rhythm-monotony` (`warning`, opt-in, от 150+ слов): детерминированная статистика без LLM — коэффициент вариации длины предложений (CV), 3+ симметричных абзаца подряд, низкая DEFLATE-энтропия повторов.
-  - `prose/pr-slop` (`--prose --pr-body <file>` / `--commit-msg <file>`): проверка PR/коммитов (эмодзи-стена, отсутствие ссылок на реальные пути диффа, превышение лимита шаблонной воды).
-  - **Защита авторского голоса:** секция `proseProtectTerms` в `.stop-ai-slop.yaml` (аналог `protect-list`), пропуск code-блоков, цитат и frontmatter.
-- **L8: Эпистемика, Anti-Sycophancy и Anti-Context-Rot (хуки + компаньон-скиллы):**
-  - **Механический Stop-hook (`--stop-check`, ставится через `--install-hooks --epistemic`):**
-    - Читает ответ агента + локальный audit-лог сессии (`stop-ai-slop` + команды запуска тестов).
-    - Если агент пишет «готово / тесты проходят / всё исправлено / verified», но после последнего `Edit`/`Write` в этой сессии **не было ни одного прогона проверок** — хук возвращает предупреждение/блок с требованием приложить реальный вывод команды (*«Receipts, not vibes»*).
-    - Ловит рефлекторное подхалимство в первой строке ответа («You're absolutely right!», «Отличное замечание!» без проверки фактов).
-  - **Опциональный UserPromptSubmit-hook (`--prompt-guard`):** при подтверждающих ловушках в промпте пользователя («так ведь правильно?») добавляет системный хинт «сначала проверь слабые места и контрпримеры».
-  - **Модульные компаньон-скиллы** (подключаются по выбору, не раздувают базовый `skill/SKILL.md`):
-    - *Thinking & Anti-Sycophancy:* verdict-first, явные уровни уверенности (`certain/likely/uncertain/unknown`), шкала Rebuttal Scoring 1–5 (уступать только при новых доказательствах), фреймворки Premortem / Inversion / First Principles / Red Team, `IRON RULE`-якоря против context rot в длинных сессиях.
-    - *Design Brief:* разделение `PRODUCT.md` и `DESIGN.md`, запрет one-shot для ключевых экранов (3–5 контрастных направлений до финализации).
-    - *Safe Code Cleanup:* 3 железных правила из `code-humanizer` (не менять поведение, без тестов только report, один класс паттернов на коммит).
+  - `prose/diff-anchored-doc` («was refactored to replace», «ранее использовалось» вне `CHANGELOG.md`).
+  - `prose/ai-rhetoric` (EN: binary contrast, throat-clearing, fake-profound closers, unsourced weasel attribution, 3+ подряд `- **Term**: ...`; RU по `humanizer-ru` и `ru-text`: канцелярит «стоит отметить, что данный», «в рамках реализации», «ключевым аспектом является», триады-отрицания, кальки).
+  - `prose/rhythm-monotony` (opt-in от 150+ слов: CV длины предложений, 3+ симметричных абзаца, DEFLATE-энтропия повторов).
+  - `prose/pr-slop` (`--prose --pr-body` / `--commit-msg`) + `proseProtectTerms` (`protect-list` для сохранения авторского голоса).
+- **L8: Эпистемика, Anti-Sycophancy и Fresh-Context Review (хуки + модульные скиллы):**
+  - **Механический Stop-hook (`--stop-check`, ставится через `--install-hooks --epistemic`):** сверяет заявления агента («всё починил / тесты проходят / готово») с SHA-256 квитанцией `--check-receipt` и журналом команд после последнего `Edit`/`Write` (*«Receipts, not vibes»*), плюс ловит рефлекторное подхалимство («You're absolutely right!») и скрытую правку тестов через shell (`sed -i`/`rm`).
+  - **Опциональный UserPromptSubmit-hook (`--prompt-guard`):** при подтверждающих ловушках («так ведь правильно?») добавляет хинт на поиск слабых мест и контрпримеров.
+  - **Модульные компаньон-скиллы (не раздувают базовый `skill/SKILL.md`):**
+    - *Elephant–Goldfish Review & Grill-Me:* допрос спеки до кода + запуск изолированного zero-context Goldfish-ревьюера (без истории разговора) с Rebuttal Scoring 1–5 и `IRON RULE`-якорями против context rot.
+    - *Anti-Rationalization & Safe Cleanup:* таблицы анти-отговорок + 3 железных правила безопасного рефакторинга (поведение неизменно, без тестов только report, 1 класс паттернов на коммит).
+    - *Design Brief (`PRODUCT.md` + `DESIGN.md`):* разделение смысла продукта и визуальных токенов, запрет one-shot для ключевых экранов.
 
-**Exit Gate v3.3:** `--prose` калиброван на реальных EN+RU README/доках (`0` ложных срабатываний на `README.md`, `README.ru.md` и `docs/` самого `stop-ai-slop`); `--stop-check` покрыт интеграционными тестами в `skill/scripts/selftest/checks/`.
+**Exit Gate v3.3:** `--prose` даёт 0 ложных срабатываний на `README.md`, `README.ru.md` и `docs/` самого `stop-ai-slop`; `--verify --check-receipt`, `--mutate` и `--stop-check` покрыты интеграционными тестами в `skill/scripts/selftest/checks/`.
 
 ---
 
-### Фаза 4 — v3.4: Продвинутая архитектура, Type Discipline и Тренд качества `[P2]`
+### Фаза 4 — v3.4: Продвинутая архитектура, Type Discipline и Самотест правил `[P2]`
 
-Подготовка семантической базы, которую затем ускорит Rust/tree-sitter ядро:
-
-- `arch/forbidden-capability` (`error` по конфигу в `.stop-ai-slop.yaml`): декларативный запрет возможностей по слоям (например, `process.env`, `fs`, `fetch`, прямой SQL в `src/domain/**`).
-- `arch/copy-paste-drift` (`warning`): расширение `skill/scripts/src/clone/checks.mjs` — ловить *почти-клоны* (отличие ровно в 1–2 токенах/строках внутри похожего блока), что часто указывает на забытый фикс во второй копии.
-- `arch/hotspot-rot` (`warning`, opt-in `--hotspots`): корреляция `git log` churn за N дней с ростом SLOC / вложенности (выявляет файлы, которые агенты бесконечно «докручивают» вместо декомпозиции).
-- `integrity/type-escape-chain` (`error` / `warning`): TS `as unknown as T`, `as any`, цепочки кастов без `// SAFETY: <инвариант>`, Python `cast(Any, ...)` и немотивированные `Any`-параметры на границах модулей (в духе `dmmulroy/anti-slop` и `TinyFrontier/anti-slop-py`).
-- `drift/broken-doc-ref` v2: проверка не только путей файлов и `npm run` скриптов, но и Markdown-якорей (`file.md#anchor`) и упоминаемых CLI-флагов (`--nonexistent-flag`).
-- `--trend`: локальная история метрик по коммитам (без сети и телеметрии) — число находок по слоям, clone density %, SLOC-распределение.
-- **Silence Benchmark Suite:** автоматический прогон всех правил на эталонной выборке чистых человеческих OSS-репозиториев в CI (гарантия отсутствия дрейфа FP).
+- `arch/forbidden-capability` (`error` по конфигу в `.stop-ai-slop.yaml`): декларативный запрет возможностей по слоям (`process.env`, `fs`, `fetch`, SQL в `domain/**`).
+- `arch/copy-paste-drift` (`warning`): расширение `skill/scripts/src/clone/checks.mjs` для почти-клонов (расхождение в 1–2 токенах внутри похожего блока — признак забытого фикса).
+- `arch/hotspot-rot` (`warning`, opt-in `--hotspots`): корреляция `git log` churn × рост SLOC/вложенности.
+- `integrity/type-escape-chain` (`error` / `warning`): TS `as unknown as T`, `as any`, `widen-then-assert`, non-const касты без `// SAFETY:`; Python `cast(Any, ...)` и немотивированные `Any`-параметры.
+- `drift/broken-doc-ref` v2: проверка Markdown-якорей (`file.md#anchor`), CLI-флагов и расхождений дизайн-спек с кодом (идея `/egm-drift-report`).
+- `--trend`: локальная JSONL-история метрик по коммитам (без сети и телеметрии).
+- **Silence Benchmark Suite + Mutation-Testing собственных правил детектора:** прогон на чистых OSS-репозиториях + автоматическая проверка (по примеру `AI-SLOP-Detector`), что поломка любого нашего правила гарантированно валит `--self-test` / `--detbench`.
 
 ---
 
 ### Фаза 5 — v4.0: Нативное Rust-ядро, Layer 5 Deep Type Graph и Дистрибуция `[P2–P3]`
 
-Полная реализация плана из `docs/RUST_MIGRATION.md` (требует окружение с `rustc`/`cargo` и `crates.io`):
+Полная реализация `docs/RUST_MIGRATION.md` (в среде с `rustc`/`cargo` и `crates.io`):
 
-- **Rust M1–M2:** `slop-core`, `slop-integrity`, `slop-drift`, `slop-format`, `slop-cli` (включая MCP stdio и `--pre-tool` с холодным стартом `< 10 ms`) — 100% паритет по `gen-oracle.mjs --diff-bin`.
+- **Rust M1–M2:** `slop-core`, `slop-integrity`, `slop-drift`, `slop-format`, `slop-cli` (MCP stdio + `--pre-tool` с холодным стартом `< 10 ms`) — `100% parity` по `gen-oracle.mjs --diff-bin`.
 - **Rust M3 — Layer 5 Deep Type Graph (`tree-sitter` + `oxc_resolver` + `rayon`):**
-  - `arch/type-tangle`: циклы между типами/интерфейсами через несколько файлов.
-  - `arch/field-leak`: протечка внутренних полей/DTO между слоями и модульными границами.
-  - `arch/shallow-module` / `arch/single-use-abstraction` / `arch/empty-wrapper`: детекция бесполезных прослоек (класс/обёртка пробрасывает вызовы 1:1 в единственного коллаборатора; интерфейс с 1 реализацией и 1 вызовом).
-  - Полноценный `--arch` и AST Type-2/Type-3 клон-детектор для TS/JS, Python, Go, Rust, **Kotlin, Java, C/C++**.
-  - Портирование L6 (`--ui`) и L7 (`--prose`) в Rust-крейты.
+  - `arch/type-tangle`: межфайловые циклы типов/интерфейсов.
+  - `arch/field-leak`: протечка внутренних полей/DTO через границы модулей.
+  - `arch/shallow-module` / `arch/single-use-abstraction` / `arch/empty-wrapper` / `arch/trivial-forwarder`: бесполезные обёртки и абстракции-прослойки.
+  - Полноценный `--arch` и AST Type-2/Type-3 клон-детектор для TS/JS, Python, Go, Rust, **Kotlin, Java, C/C++** + портирование L6 (`--ui`) и L7 (`--prose`).
 - **Rust M4 — Дистрибуция:**
   - Платформенные npm-пакеты в `optionalDependencies` (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`) + прозрачный fallback на zero-dep `skill/scripts/scan.mjs`.
-  - Совместимость с экосистемой `npx skills add WhiteBite/stop-ai-slop` (формат `skills.sh`).
-  - Обновление `action.yml` (пресет `pr-triage` для защиты open-source мейнтейнеров от slop-PR).
+  - Прямая совместимость с `npx skills add WhiteBite/stop-ai-slop` (стандарт `skills.sh`) + пресет `pr-triage` в `action.yml`.
 
 ---
 
 ## 4. Осознанно НЕ берём (Kill List)
 
-Чтобы `stop-ai-slop` не превратился в шумный комбайн:
-
-1. **LLM-as-a-Judge внутри CLI-сканера.** Любой сетевой или модельный вызов убивает детерминизм, скорость хука, приватность исходников и нулевую стоимость прогона.
-2. **«Детектор авторства ИИ» («вероятность 84%, что это написал ChatGPT»).** Статистически ненадёжно, ломает доверие в команде и даёт ложные обвинения. Мы проверяем **конкретные инженерные, дизайн- и текстовые дефекты**, вне зависимости от того, кто их написал.
-3. **Эвристики с precision `< 90%` в блокирующих гейтах.** Любое новое правило без доказанного низкого FPR на живом человеческом коде не попадает в `error` по умолчанию.
-4. **Дублирование базовых линтеров и форматтеров.** Синтаксис и стиль принадлежат `oxlint`, `ruff`, `clippy`, `biome`, `detekt`. `stop-ai-slop` закрывает именно **слепые зоны агентной разработки**: наррация, обход проверок, распад архитектуры, галлюцинации ссылок, визуальный/текстовый слоп и эпистемическая нечестность.
-5. **Слепое переписывание прозы без защиты смысла.** Никаких авто-переписываний документации, которые способны подменить числа, оговорки или авторский голос (урок *editing distortions*).
+1. **LLM-as-a-Judge внутри CLI-сканера.** Убивает детерминизм, скорость хука, приватность кода и zero-cost гарантию.
+2. **«Детектор авторства ИИ» («вероятность 84%, что это написал ChatGPT»).** Ненадёжно и разрушает доверие; мы ловим **конкретные дефекты**, независимо от автора.
+3. **Эвристики с precision `< 90%` в блокирующих гейтах.** Без доказанного низкого FPR на живом человеческом коде правило не получает `error` по умолчанию.
+4. **Дублирование базовых линтеров и форматтеров.** Синтаксис и стиль — территория `oxlint`, `ruff`, `clippy`, `biome`, `detekt`. `stop-ai-slop` держит слепые зоны агентной разработки: наррация, обход проверок, отравление агентских конфигов, распад архитектуры, галлюцинации, визуальный/текстовый слоп и эпистемическая нечестность.
+5. **Слепое переписывание прозы без защиты смысла.** Никаких авто-переписываний документации без `protect-list` и сверки фактов (урок *editing distortions*).
 
 ---
 
-## 5. Приоритетная последовательность (сводка)
+## 5. Приоритетная сводка
 
-| Порядок | Версия | Главный результат для пользователя |
+| Порядок | Версия | Главный результат |
 | --- | --- | --- |
-| **1** | `v3.0.0` + `v3.1` | Чистый релиз v3, закрытый dogfood-долг, защита от prompt-injection, `--report-unused-ignores`, L2 артефакты чата (`elision-comment`, `chat-leak`, `placeholder-secret`, `baseline-growth`) |
-| **2** | `v3.2` | Детерминированный `--ui` гейт (WCAG-математика, motion/a11y/visual/copy slop + `DESIGN.md` waivers) без LLM |
-| **3** | `v3.3` | Детерминированный `--prose` (EN+RU канцелярит, diff-anchored docs, ритм, PR-гейт) + механический Stop-hook `--stop-check` («Receipts, not vibes») + модульные скиллы мышления и анти-подхалимства |
-| **4** | `v3.4` | `arch/forbidden-capability`, `arch/copy-paste-drift`, `arch/hotspot-rot`, `integrity/type-escape-chain`, `--trend`, Silence Benchmark Suite |
+| **1** | `v3.0.0` + `v3.1` | Релиз v3, закрытый dogfood-долг, защита от **Rules File Backdoor / Unicode Tags / Miasma**, prompt-injection санитизация, `--report-unused-ignores`, `--terse`, усиленный L2 (`elision-comment`, `chat-leak`, `placeholder-secret`, `baseline-growth`, `always-equal`, `env-sniffing`, `premature-exit`, `scope-creep`) |
+| **2** | `v3.2` | Детерминированный `--ui` (`Floor/Reflex/Finish`, WCAG-математика, project-aware `FIX:` как в `shadcn-ui/lint`, Content & Wiring Lock `--before`/`--kept` как в `Hallmark v2`, `DESIGN.md` waivers, опциональный CDP `--render`) |
+| **3** | `v3.3` | `--verify --check-receipt` (SHA-256 квитанции), `--mutate` (diff-scoped мутационное тестирование), `--prose` (EN+RU канцелярит, diff-anchored docs, ритм, PR-гейт), Stop-hook `--stop-check` + модульные скиллы (Elephant–Goldfish fresh-context review, `grill-me`, anti-sycophancy, anti-rationalization) |
+| **4** | `v3.4` | `arch/forbidden-capability`, `arch/copy-paste-drift`, `arch/hotspot-rot`, `integrity/type-escape-chain`, `drift` v2 (якоря/флаги/спеки), `--trend`, Silence Benchmark + mutation-тест собственных правил |
 | **5** | `v4.0` | Нативное Rust-ядро (`< 10 ms` хуки, `tree-sitter` + `oxc_resolver`), Layer 5 Deep Type Graph (`type-tangle`, `field-leak`, `shallow-module`), `optionalDependencies` + `skills.sh` |
