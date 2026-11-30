@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/slop-core"]
+
+[workspace.package]
+version = "2.1.2"
+edition = "2021"
+license = "MIT"
+authors = ["WhiteBite"]
+repository = "https://github.com/WhiteBite/stop-ai-slop"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true

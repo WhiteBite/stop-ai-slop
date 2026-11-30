@@ -10,6 +10,19 @@ The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-depende
 2. **In-process AST & resolver stack:** Deep Layer 5 checks (`arch/type-tangle`, `arch/field-leak`, `arch/shallow-module`, structural AST clones) require embedded `tree-sitter` grammars, `oxc_resolver`, and parallel `rayon` traversal without spawning external processes.
 3. **Single-binary distribution:** Standalone binaries distributed via GitHub Releases, Homebrew, and npm platform `optionalDependencies` (`@stop-ai-slop/linux-x64`, `@stop-ai-slop/darwin-arm64`, `@stop-ai-slop/win32-x64`) with transparent fallback to `skill/scripts/scan.mjs`.
 
+## Current implementation status
+
+The workspace currently contains only `slop-core`: baseline v2 fingerprinting and
+masking, SHA-256, Unicode marker primitives, and rule metadata generated from the
+Node source. Rust tests compare fingerprint vectors against the Node oracle.
+These primitives do **not** constitute a scanner or demonstrate CLI parity. The
+remaining crates, scanning rules, formats, hooks, deep graph, benchmarks, and
+packaging are still planned. The Node CLI remains the only supported runtime.
+
+Run the current checks with `cargo test --workspace --locked`,
+`cargo clippy --workspace --all-targets --locked -- -D warnings`, and the
+`gen-rust-rules.mjs` and `gen-rust-fingerprints.mjs` generators in `--check` mode.
+
 ## 2. Crate Architecture & Module Mapping
 
 ```text
