@@ -336,7 +336,8 @@ export function buildOracle() {
   return { schemaVersion: 1, comments, integrityFiles, integrityDiffs, workspaces, formats }
 }
 
-function diffAgainstBinary(binPath, oracle, includeWorkspaces = true) {
+function diffAgainstBinary(binPath, oracle, workspaceModes = null) {
+  const workspaces = workspaceModes === null ? oracle.workspaces : oracle.workspaces.filter((c) => workspaceModes.includes(c.mode))
   const absBin = resolve(binPath)
   let failed = 0
   const isNodeScript = /\.(?:m?js|cjs)$/.test(absBin)
@@ -392,7 +393,7 @@ function diffAgainstBinary(binPath, oracle, includeWorkspaces = true) {
   }
 
   const modeFlag = { arch: "--arch", clones: "--clones", ui: "--ui", prose: "--prose", drift: "--drift" }
-  for (const c of includeWorkspaces ? oracle.workspaces : []) {
+  for (const c of workspaces) {
     const dir = materialize(c.files)
     try {
       const args = [modeFlag[c.mode] ?? "--drift", "--format", "json"]
@@ -473,8 +474,8 @@ function diffAgainstBinary(binPath, oracle, includeWorkspaces = true) {
     console.error(`oracle diff-bin: ${failed} mismatch(es)`)
     process.exit(1)
   }
-  const total = oracle.comments.length + oracle.integrityFiles.length + oracle.integrityDiffs.length + (includeWorkspaces ? oracle.workspaces.length : 0)
-  console.log(`oracle diff-bin: 100% parity (${total} ${includeWorkspaces ? "cases" : "L1/integrity cases; other layers not tested"})`)
+  const total = oracle.comments.length + oracle.integrityFiles.length + oracle.integrityDiffs.length + workspaces.length
+  console.log(`oracle diff-bin: 100% parity (${total} ${workspaceModes === null ? "cases" : "selected cases; other layers not tested"})`)
 }
 
 function main(argv) {
@@ -495,17 +496,18 @@ function main(argv) {
     console.log("gen-oracle: in sync")
     return
   }
-  if (mode === "--diff-bin" || mode === "--diff-bin-l1-integrity") {
+  if (mode === "--diff-bin" || mode === "--diff-bin-l1-integrity" || mode === "--diff-bin-l1-integrity-prose") {
     const bin = argv[1]
     if (!bin) {
-      console.error("usage: gen-oracle.mjs --diff-bin|--diff-bin-l1-integrity <binary-path>")
+      console.error("usage: gen-oracle.mjs --diff-bin|--diff-bin-l1-integrity|--diff-bin-l1-integrity-prose <binary-path>")
       process.exit(2)
     }
     const oracle = JSON.parse(readFileSync(ORACLE_PATH, "utf8"))
-    diffAgainstBinary(bin, oracle, mode === "--diff-bin")
+    const workspaceModes = mode === "--diff-bin" ? null : mode === "--diff-bin-l1-integrity-prose" ? ["prose"] : []
+    diffAgainstBinary(bin, oracle, workspaceModes)
     return
   }
-  console.error("usage: gen-oracle.mjs --write | --check | --diff-bin <bin> | --diff-bin-l1-integrity <bin>")
+  console.error("usage: gen-oracle.mjs --write | --check | --diff-bin <bin> | --diff-bin-l1-integrity <bin> | --diff-bin-l1-integrity-prose <bin>")
   process.exit(2)
 }
 

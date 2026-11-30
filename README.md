@@ -415,6 +415,13 @@ pipelines:
             - npx stop-ai-slop --diff origin/$BITBUCKET_PR_DESTINATION_BRANCH
 ```
 
+## Agent skill installation
+
+Install the bundled skill with `npx skills add WhiteBite/stop-ai-slop`. The skill
+includes the zero-dependency Node scanner; the standalone skill carries its own
+version metadata so `--version` and SARIF remain accurate when copied outside
+this repository. Use a release ref when you need a pinned installation.
+
 ## CI (GitHub Actions)
 
 ```yaml
@@ -430,6 +437,22 @@ on: pull_request:
 ```
 
 The action fetches the base ref itself, so a standard shallow checkout is enough; `strict: "true"` enables warnings-as-errors; `format: "json"` or `format: "sarif"` switches the action output to a machine-readable format (see "Output formats"). The action fails when no base ref is resolvable (a push event without the `base` input) instead of scanning an empty diff — use `pull_request` or pass `base` explicitly. The `annotations` input (default `"true"`) adds `--annotations` to the text-format scan: every finding is also emitted as a GitHub Actions workflow command (`::error file=<rel>,line=<n>::…` / `::warning …`) and shows up inline on the PR diff; with `format: "json"` or `"sarif"` the flag is a no-op.
+
+For a pull request, the opt-in `mode: pr-triage` runs the diff-scoped code
+harness, changed UI, changed prose, and PR-description prose checks. It requires
+a `pull_request` event and reads its description from the event JSON as data;
+it does not run content from the PR. As with the individual commands, warnings
+fail only with `strict: "true"`. The four reports are printed separately (for
+`json` and `sarif`, this means four individual JSON documents, not one combined
+report):
+
+```yaml
+- uses: WhiteBite/stop-ai-slop@main
+  with:
+    mode: pr-triage
+    strict: "true"
+```
+
 
 ## Publishing to npm
 
