@@ -1,0 +1,62 @@
+# Rust Native Core Migration Guide (`stop-ai-slop` v3)
+
+This document defines the incremental Rust port of `stop-ai-slop` following the differential-oracle methodology: every milestone must prove byte-level / finding-level behavioral parity against `tests/oracle/v2-oracle.json` before replacing or shipping alongside the Node runtime.
+
+## 1. Why Full-Core Rust (Not Single-Function FFI)
+
+The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-dependency and runs everywhere Node >= 18 exists. Moving the engine to a native Rust binary addresses three bottlenecks that partial FFI cannot solve:
+
+1. **Hook cold-start latency:** `PreToolUse` / `PostToolUse` hooks spawn on every agent file edit. Node startup (~50–90 ms) adds up across hundreds of tool calls; a static Rust binary runs in < 5 ms.
+2. **In-process AST & resolver stack:** Deep Layer 5 checks (`arch/type-tangle`, `arch/field-leak`, `arch/shallow-module`, structural AST clones) require embedded `tree-sitter` grammars, `oxc_resolver`, and parallel `rayon` traversal without spawning external processes.
+3. **Single-binary distribution:** Standalone binaries distributed via GitHub Releases, Homebrew, and npm platform `optionalDependencies` (`@stop-ai-slop/linux-x64`, `@stop-ai-slop/darwin-arm64`, `@stop-ai-slop/win32-x64`) with transparent fallback to `skill/scripts/scan.mjs`.
+
+## 2. Crate Architecture & Module Mapping
+
+```text
+Cargo.toml (workspace)
+crates/
+  slop-core/       <- skill/scripts/src/{rules,markers,profiles,detect,generated,baseline,config,fix,paths}.mjs
+  slop-integrity/  <- skill/scripts/src/integrity/checks.mjs
+  slop-arch/       <- skill/scripts/src/arch/{graph,imports,checks}.mjs + tree-sitter Layer 5
+  slop-drift/      <- skill/scripts/src/drift/checks.mjs
+  slop-format/     <- skill/scripts/src/{report,picture,harness-rules}.mjs
+  slop-cli/        <- skill/scripts/src/{cli,harness,pretool,gate,spinner,mcp,doctor,git,diffgate}.mjs
+```
+
+Recommended crates (MIT / Apache-2.0):
+- CLI & serialization: `clap` (derive), `serde`, `serde_json`, `serde_yml`, `sha2`
+- File discovery & parallelism: `ignore`, `rayon`, `globset`
+- Regex & Unicode: `regex`, `unicode-normalization`
+- Architecture & AST (M3+): `tree-sitter`, `tree-sitter-typescript`, `tree-sitter-javascript`, `tree-sitter-python`, `tree-sitter-go`, `tree-sitter-rust`, `tree-sitter-kotlin-ng`, `oxc_resolver`
+
+## 3. Differential Oracle Contract
+
+The canonical behavioral oracle lives in `tests/oracle/v2-oracle.json`, generated and verified by `skill/scripts/gen-oracle.mjs`:
+
+```bash
+# Regenerate oracle after intentional behavior changes
+node skill/scripts/gen-oracle.mjs --write
+
+# Verify Node implementation matches oracle (runs in CI and --self-test)
+node skill/scripts/gen-oracle.mjs --check
+
+# Differential-test a candidate Rust binary against every oracle case
+node skill/scripts/gen-oracle.mjs --diff-bin ./target/release/stop-ai-slop
+```
+
+Acceptance rule for every Rust milestone: **0 finding mismatches** (same `(rel, line, rule, severity)` tuples and exit codes across all oracle cases) AND **0 recall regressions** on `detbench-corpus.json`.
+
+## 4. Incremental Milestones
+
+| Milestone | Scope | Exit Gate |
+|---|---|---|
+| **M1: Core Parity** | `slop-core` + `slop-format` + `slop-cli` (`scan`, `--staged`, `--diff`, `--pre-tool`, `--fix`, `--explain`, `--format text/json/sarif/agent`, baseline v2, `.stop-ai-slop.yaml`, circuit breaker) | `gen-oracle.mjs --diff-bin` 100% green on all L1 + format + pre-tool cases; `--detbench` 100% recall; cold-start < 10 ms |
+| **M2: Integrity & Drift** | `slop-integrity` (6 rules) + `slop-drift` (unresolved imports & doc refs) + MCP stdio server (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness`) | `gen-oracle.mjs --diff-bin` 100% green on L2 + L4 cases + MCP protocol suite (2024-11-05 / 2025-11-25 / 2026-07-28) |
+| **M3: Tree-Sitter Arch & Clones** | `slop-arch` with `tree-sitter` + `oxc_resolver` + `rayon` (`module-cycle`, `layer-boundary`, SLOC `long-file`, `wide-directory`, plus Layer 5 `type-tangle`, `field-leak`, `shallow-module`, `clone/block-dup`) + incremental cache | `gen-oracle.mjs --diff-bin` 100% green on L3 cases + adversarial evasion suite + < 200 ms on 2,000-file TS monorepo |
+| **M4: Packaging & Rollout** | Cross-compiled release artifacts (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`) + Node launcher wrapper that execs native binary when present and falls back to `skill/scripts/scan.mjs` | Zero-regression install on Node-only environments; co-ship gate intact |
+
+## 5. Co-Ship & Compatibility Invariants
+
+- Never break `stop-ai-slop.baseline.txt` v2 SHA-256 fingerprint format (`fp:<16-hex>`).
+- Keep `skill/scripts/scan.mjs` as the portable fallback runtime so environments without prebuilt binaries continue working with zero setup.
+- Keep `schema/stop-ai-slop.schema.json`, `detbench-corpus.json`, and `tests/oracle/v2-oracle.json` as the shared single source of truth across Node and Rust.

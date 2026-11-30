@@ -6,6 +6,7 @@ import { T } from "./i18n.mjs"
 import { loadConfig } from "./config.mjs"
 import { loadBaseline } from "./baseline.mjs"
 import { hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
+import { isDeslopPleaseAvailable } from "./arch/checks.mjs"
 import { checkInstall, extractCliPath } from "../vendor/harness-kit/src/index.mjs"
 
 const HOOK_INVOCATION_RE = /node\s+"([^"]+)"\s+--staged/
@@ -105,6 +106,9 @@ export function cmdDoctor() {
     if (stub === undefined) info(T("doctorPluginNone"))
     else info(T("doctorPluginFound", stub.name))
   }
+
+  if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))
+  else info(T("doctorDeslopNone"))
 
   return failed ? 1 : 0
 }

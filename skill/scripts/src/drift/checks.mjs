@@ -1,0 +1,415 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { builtinModules } from "node:module"
+import { dirname, extname, join, posix, resolve } from "node:path"
+import { isExcludedPath, toRel } from "../paths.mjs"
+import { readScannable } from "../diskio.mjs"
+import { isGeneratedFile } from "../generated.mjs"
+import { collectFiles } from "../git.mjs"
+import { buildImportContext, extractRawImports, resolveLocalImport } from "../arch/imports.mjs"
+
+const NODE_BUILTINS = new Set([
+  ...builtinModules,
+  ...builtinModules.map((m) => (m.startsWith("node:") ? m.slice(5) : `node:${m}`)),
+])
+
+const VIRTUAL_PREFIXES = ["node:", "virtual:", "bun:", "cloudflare:", "astro:", "deno:", "jsr:", "npm:", "http://", "https://", "data:"]
+
+const ASSET_EXTS = new Set([
+  ".json", ".css", ".scss", ".less", ".sass", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp",
+  ".wasm", ".txt", ".md", ".yaml", ".yml", ".toml", ".html", ".xml", ".csv", ".ico", ".woff", ".woff2", ".ttf",
+])
+
+const DOC_PATH_EXT_RE = /\.(?:m?js|c?js|m?ts|c?ts|tsx|jsx|json|ya?ml|md|py|go|rs|kt|kts|java|sh|toml|html|css|txt|sql)$/i
+
+const PY_STDLIB = new Set([
+  "abc", "aifc", "argparse", "array", "ast", "asyncio", "atexit", "base64", "bdb", "binascii",
+  "bisect", "builtins", "bz2", "calendar", "cgi", "cmath", "cmd", "code", "codecs", "collections",
+  "colorsys", "compileall", "concurrent", "configparser", "contextlib", "contextvars", "copy",
+  "copyreg", "cProfile", "csv", "ctypes", "curses", "dataclasses", "datetime", "dbm", "decimal",
+  "difflib", "dis", "doctest", "email", "encodings", "enum", "errno", "faulthandler", "fcntl",
+  "filecmp", "fileinput", "fnmatch", "fractions", "ftplib", "functools", "gc", "getopt", "getpass",
+  "gettext", "glob", "graphlib", "grp", "gzip", "hashlib", "heapq", "hmac", "html", "http", "imaplib",
+  "importlib", "inspect", "io", "ipaddress", "itertools", "json", "keyword", "linecache", "locale",
+  "logging", "lzma", "mailbox", "marshal", "math", "mimetypes", "mmap", "modulefinder", "multiprocessing",
+  "netrc", "numbers", "operator", "optparse", "os", "pathlib", "pdb", "pickle", "pickletools", "pkgutil",
+  "platform", "plistlib", "poplib", "posix", "posixpath", "pprint", "profile", "pstats", "pty", "pwd",
+  "py_compile", "pyclbr", "pydoc", "queue", "quopri", "random", "re", "readline", "reprlib", "resource",
+  "rlcompleter", "runpy", "sched", "secrets", "select", "selectors", "shelve", "shlex", "shutil", "signal",
+  "site", "smtplib", "socket", "socketserver", "sqlite3", "ssl", "stat", "statistics", "string",
+  "stringprep", "struct", "subprocess", "sys", "sysconfig", "syslog", "tarfile", "tempfile", "termios",
+  "test", "textwrap", "threading", "time", "timeit", "tkinter", "token", "tokenize", "tomllib", "trace",
+  "traceback", "tracemalloc", "tty", "turtle", "types", "typing", "unicodedata", "unittest", "urllib",
+  "uuid", "venv", "warnings", "wave", "weakref", "webbrowser", "winreg", "wsgiref", "xml", "xmlrpc",
+  "zipapp", "zipfile", "zipimport", "zlib", "zoneinfo", "__future__",
+])
+
+function readJsonSafe(path) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"))
+  } catch {
+    return null
+  }
+}
+
+function findNearestPackageJson(root, relFile) {
+  let dir = resolve(root, dirname(relFile))
+  const normRoot = resolve(root)
+  const pkgs = []
+  while (true) {
+    const candidate = join(dir, "package.json")
+    if (existsSync(candidate)) {
+      const parsed = readJsonSafe(candidate)
+      if (parsed) pkgs.push({ dir, pkg: parsed })
+    }
+    if (dir === normRoot) break
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return pkgs
+}
+
+function collectDeclaredJsPackages(pkgs) {
+  const names = new Set()
+  for (const { pkg } of pkgs) {
+    if (typeof pkg.name === "string") names.add(pkg.name)
+    if (typeof pkg.engines?.vscode === "string") names.add("vscode")
+    for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+      const obj = pkg[field]
+      if (obj && typeof obj === "object") {
+        for (const k of Object.keys(obj)) names.add(k)
+      }
+    }
+  }
+  return names
+}
+
+function barePackageName(spec) {
+  if (spec.startsWith("@")) {
+    const parts = spec.split("/")
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : spec
+  }
+  return spec.split("/")[0]
+}
+
+function matchesTsAlias(spec, tsPaths) {
+  if (!tsPaths || tsPaths.entries.length === 0) return false
+  for (const entry of tsPaths.entries) {
+    if (entry.hasWildcard) {
+      if (spec.startsWith(entry.prefix) && spec.endsWith(entry.suffix)) return true
+    } else if (spec === entry.prefix) {
+      return true
+    }
+  }
+  return false
+}
+
+function loadPythonDeps(root) {
+  const deps = new Set()
+  let hasManifest = false
+  const pyproject = join(root, "pyproject.toml")
+  if (existsSync(pyproject)) {
+    hasManifest = true
+    const text = readFileSync(pyproject, "utf8")
+    for (const m of text.matchAll(/["']([A-Za-z0-9_.-]+)(?:\[[^\]]*\])?\s*(?:[><=!~;]|["'])/g)) {
+      const norm = m[1].toLowerCase().replaceAll("-", "_")
+      deps.add(norm)
+    }
+  }
+  const reqs = join(root, "requirements.txt")
+  if (existsSync(reqs)) {
+    hasManifest = true
+    for (const line of readFileSync(reqs, "utf8").split("\n")) {
+      const clean = line.split("#")[0].trim()
+      const m = /^([A-Za-z0-9_.-]+)/.exec(clean)
+      if (m) deps.add(m[1].toLowerCase().replaceAll("-", "_"))
+    }
+  }
+  return { hasManifest, deps }
+}
+
+function checkUnresolvedImports(paths, root, opts) {
+  const excludePaths = opts.excludePaths ?? []
+  const genCtx = opts.genCtx ?? null
+  const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
+  const allFiles = collectFiles(paths, root, excludePaths)
+  const records = []
+  for (const abs of allFiles) {
+    const text = readScannable(abs)
+    if (text === null) continue
+    const rel = toRel(root, abs)
+    if (isExcludedPath(rel, excludePaths)) continue
+    if (isGeneratedFile(rel, text, genCtx)) continue
+    records.push({ abs, rel, text })
+  }
+
+  const relFiles = records.map((r) => r.rel)
+  const ctx = buildImportContext(root, relFiles)
+  const pyManifest = loadPythonDeps(root)
+  const pkgCache = new Map()
+  const findings = []
+
+  const getDeclaredJs = (rel) => {
+    const dir = posix.dirname(rel)
+    if (!pkgCache.has(dir)) {
+      const pkgs = findNearestPackageJson(root, rel)
+      pkgCache.set(dir, { hasPkg: pkgs.length > 0, names: collectDeclaredJsPackages(pkgs), pkgs })
+    }
+    return pkgCache.get(dir)
+  }
+
+  for (const r of records) {
+    if (changedFiles !== null && !changedFiles.has(r.rel)) continue
+    const { lang, imports } = extractRawImports(r.rel, r.text)
+    if (lang === null) continue
+
+    for (const imp of imports) {
+      const spec = imp.spec.trim()
+      if (spec === "") continue
+
+      if (lang === "js") {
+        if (VIRTUAL_PREFIXES.some((p) => spec.startsWith(p))) continue
+        if (spec.startsWith("#")) continue
+
+        if (spec.startsWith("./") || spec.startsWith("../") || spec === "." || spec === "..") {
+          const cleanSpec = spec.split("?")[0].split("#")[0]
+          const resolved = resolveLocalImport(r.rel, "js", cleanSpec, ctx)
+          if (resolved !== null) continue
+          const absDirect = resolve(root, dirname(r.rel), cleanSpec)
+          if (existsSync(absDirect)) continue
+          const ext = extname(cleanSpec).toLowerCase()
+          if (ASSET_EXTS.has(ext) && existsSync(absDirect)) continue
+          findings.push({
+            rel: r.rel,
+            rule: "drift/unresolved-import",
+            severity: "error",
+            lineNo: imp.lineNo,
+            lines: [spec],
+            reason: `relative import "${spec}" does not resolve to an existing file`,
+            fixHint: `fix the import path "${spec}" to point to a real file in ${posix.dirname(r.rel)}`,
+          })
+          continue
+        }
+
+        if (matchesTsAlias(spec, ctx.tsPaths)) {
+          const resolved = resolveLocalImport(r.rel, "js", spec, ctx)
+          if (resolved === null) {
+            findings.push({
+              rel: r.rel,
+              rule: "drift/unresolved-import",
+              severity: "error",
+              lineNo: imp.lineNo,
+              lines: [spec],
+              reason: `tsconfig path alias "${spec}" does not resolve to an existing file`,
+              fixHint: `verify "${spec}" against tsconfig.json paths and existing files`,
+            })
+          }
+          continue
+        }
+
+        if (NODE_BUILTINS.has(spec)) continue
+        const pkgName = barePackageName(spec)
+        if (NODE_BUILTINS.has(pkgName)) continue
+
+        const pkgInfo = getDeclaredJs(r.rel)
+        if (!pkgInfo.hasPkg) continue
+        if (pkgInfo.names.has(pkgName)) continue
+        const inNodeModules = pkgInfo.pkgs.some((p) => existsSync(join(p.dir, "node_modules", pkgName)))
+        if (inNodeModules) continue
+        findings.push({
+          rel: r.rel,
+          rule: "drift/unresolved-import",
+          severity: "error",
+          lineNo: imp.lineNo,
+          lines: [spec],
+          reason: `package "${pkgName}" is not declared in package.json`,
+          fixHint: `replace "${pkgName}" with an installed dependency or ask the user before adding it to package.json`,
+        })
+      } else if (lang === "py") {
+        if (spec.startsWith(".")) {
+          if (resolveLocalImport(r.rel, "py", spec, ctx) === null) {
+            findings.push({
+              rel: r.rel,
+              rule: "drift/unresolved-import",
+              severity: "error",
+              lineNo: imp.lineNo,
+              lines: [spec],
+              reason: `relative Python import "${spec}" does not resolve`,
+              fixHint: `fix relative import "${spec}" to match an existing module`,
+            })
+          }
+          continue
+        }
+        const top = spec.split(".")[0]
+        if (PY_STDLIB.has(top)) continue
+        if (resolveLocalImport(r.rel, "py", spec, ctx) !== null) continue
+        if (resolveLocalImport(r.rel, "py", top, ctx) !== null) continue
+        if (existsSync(join(root, top)) || existsSync(join(root, "src", top))) continue
+        if (pyManifest.hasManifest && !pyManifest.deps.has(top.toLowerCase())) {
+          findings.push({
+            rel: r.rel,
+            rule: "drift/unresolved-import",
+            severity: "error",
+            lineNo: imp.lineNo,
+            lines: [spec],
+            reason: `Python package "${top}" is not in stdlib, local modules, or pyproject.toml/requirements.txt`,
+            fixHint: `verify "${top}" is installed or ask the user before adding a new dependency`,
+          })
+        }
+      } else if (lang === "rs") {
+        if (spec.startsWith("mod::") && resolveLocalImport(r.rel, "rs", spec, ctx) === null) {
+          findings.push({
+            rel: r.rel,
+            rule: "drift/unresolved-import",
+            severity: "error",
+            lineNo: imp.lineNo,
+            lines: [spec],
+            reason: `Rust module "${spec.slice(5)}" has no matching .rs or mod.rs file`,
+            fixHint: `create or fix the module path for \`mod ${spec.slice(5)};\``,
+          })
+        }
+      } else if (lang === "go") {
+        if (ctx.goModule && spec.startsWith(ctx.goModule + "/")) {
+          const sub = spec.slice(ctx.goModule.length + 1)
+          if (!existsSync(join(root, sub))) {
+            findings.push({
+              rel: r.rel,
+              rule: "drift/unresolved-import",
+              severity: "error",
+              lineNo: imp.lineNo,
+              lines: [spec],
+              reason: `Go intra-module package "${spec}" directory does not exist`,
+              fixHint: `fix the Go import path "${spec}"`,
+            })
+          }
+        }
+      }
+    }
+  }
+
+  return findings
+}
+
+function collectDocTargets(root) {
+  const candidates = ["AGENTS.md", "CLAUDE.md", "SKILL.md", "skill/SKILL.md"]
+  const docs = []
+  for (const rel of candidates) {
+    const abs = join(root, rel)
+    if (existsSync(abs) && statSync(abs).isFile()) docs.push({ abs, rel })
+  }
+  const docsDir = join(root, "docs")
+  if (existsSync(docsDir) && statSync(docsDir).isDirectory()) {
+    for (const entry of readdirSync(docsDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith(".md")) {
+        docs.push({ abs: join(docsDir, entry.name), rel: `docs/${entry.name}` })
+      }
+    }
+  }
+  return docs
+}
+
+function topLevelDirs(root) {
+  const dirs = new Set()
+  try {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name !== ".git" && entry.name !== "node_modules") {
+        dirs.add(entry.name)
+      }
+    }
+  } catch {
+    return dirs
+  }
+  return dirs
+}
+
+export function checkBrokenDocRefs(root, opts = {}) {
+  const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
+  const docs = collectDocTargets(root)
+  if (docs.length === 0) return []
+  const topDirs = topLevelDirs(root)
+  const rootPkg = readJsonSafe(join(root, "package.json"))
+  const rootScripts = rootPkg && typeof rootPkg.scripts === "object" && rootPkg.scripts !== null ? rootPkg.scripts : null
+  const findings = []
+
+  for (const doc of docs) {
+    if (changedFiles !== null && !changedFiles.has(doc.rel)) continue
+    const text = readScannable(doc.abs)
+    if (text === null) continue
+    const lines = text.replaceAll("\r\n", "\n").split("\n")
+    let inFence = false
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i]
+      if (/^\s*```/.test(raw)) {
+        inFence = !inFence
+        continue
+      }
+      if (inFence) continue
+      if (/stop-ai-slop-ignore-line/i.test(raw)) continue
+
+      for (const m of raw.matchAll(/`([^`\n]+)`/g)) {
+        const token = m[1].trim()
+        if (token === "" || token.includes(" ") && !token.startsWith("npm run ")) {
+          if (rootScripts !== null) {
+            const runM = /\bnpm\s+run\s+([A-Za-z0-9:_-]+)/.exec(token)
+            if (runM && !Object.prototype.hasOwnProperty.call(rootScripts, runM[1])) {
+              findings.push({
+                rel: doc.rel,
+                rule: "drift/broken-doc-ref",
+                severity: "warning",
+                lineNo: i + 1,
+                lines: [token],
+                reason: `script "npm run ${runM[1]}" does not exist in package.json`,
+                fixHint: `update or remove "npm run ${runM[1]}" in ${doc.rel}`,
+              })
+            }
+          }
+          continue
+        }
+
+        if (rootScripts !== null && token.startsWith("npm run ")) {
+          const scriptName = token.slice("npm run ".length).trim().split(/\s+/)[0]
+          if (scriptName && !Object.prototype.hasOwnProperty.call(rootScripts, scriptName)) {
+            findings.push({
+              rel: doc.rel,
+              rule: "drift/broken-doc-ref",
+              severity: "warning",
+              lineNo: i + 1,
+              lines: [token],
+              reason: `script "npm run ${scriptName}" does not exist in package.json`,
+              fixHint: `update or remove "npm run ${scriptName}" in ${doc.rel}`,
+            })
+          }
+          continue
+        }
+
+        if (!token.includes("/") || token.includes(" ")) continue
+        if (/[*?{}<>[\]$~]|\.\.\.|:\/\//.test(token)) continue
+        if (token.startsWith("/") || token.startsWith("./") || token.startsWith("../")) continue
+        const cleanPath = token.replace(/:\d+(?::\d+)?$/, "")
+        if (!DOC_PATH_EXT_RE.test(cleanPath)) continue
+        const firstSeg = cleanPath.split("/")[0]
+        if (!topDirs.has(firstSeg)) continue
+        if (!existsSync(join(root, cleanPath))) {
+          findings.push({
+            rel: doc.rel,
+            rule: "drift/broken-doc-ref",
+            severity: "warning",
+            lineNo: i + 1,
+            lines: [cleanPath],
+            reason: `referenced path "${cleanPath}" does not exist`,
+            fixHint: `update or remove stale path "${cleanPath}" in ${doc.rel}`,
+          })
+        }
+      }
+    }
+  }
+
+  return findings
+}
+
+export function checkDrift(paths, root, opts = {}) {
+  const importFindings = checkUnresolvedImports(paths, root, opts)
+  const docFindings = opts.skipDocs === true ? [] : checkBrokenDocRefs(root, opts)
+  return [...importFindings, ...docFindings]
+}

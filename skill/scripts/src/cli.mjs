@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { HELP_EN, HELP_RU } from "../messages.mjs"
-import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, runDiffGate, scanFiles } from "./git.mjs"
+import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
+import { runDiffGate } from "./diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "./generated.mjs"
 import { baselineKey, fingerprint, loadBaseline, maskBaselined, writeBaselineFile } from "./baseline.mjs"
-import { cmdExplain, cmdPolicy, failsGate, printFindings } from "./report.mjs"
+import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
 import { printFixSuggestions } from "./fixsuggest.mjs"
 import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
 import { cmdInstall, cmdInstallHooks, cmdInstallRules } from "./install.mjs"
@@ -16,6 +17,59 @@ import { cmdPreTool, cmdStdinPath } from "./pretool.mjs"
 import { cmdBench } from "./bench.mjs"
 import { cmdDetBench } from "./detbench.mjs"
 import { cmdDoctor } from "./doctor.mjs"
+import { cmdArch, cmdDrift, cmdHarness, cmdIntegrity } from "./harness.mjs"
+
+const VALUE_FLAGS = new Set([
+  "--format",
+  "--lang",
+  "--diff",
+  "--explain",
+  "--audit",
+  "--max-file-lines",
+  "--max-dir-entries",
+  "--arch-engine",
+  "--layers",
+])
+
+export function normalizeArgv(argv) {
+  const out = []
+  for (const arg of argv) {
+    if (arg === "-V") {
+      out.push("--version")
+      continue
+    }
+    if (arg === "-h") {
+      out.push("--help")
+      continue
+    }
+    const eq = arg.indexOf("=")
+    if (eq > 2 && arg.startsWith("--")) {
+      const flag = arg.slice(0, eq)
+      if (VALUE_FLAGS.has(flag)) {
+        out.push(flag, arg.slice(eq + 1))
+        continue
+      }
+    }
+    out.push(arg)
+  }
+  return out
+}
+
+function countStaleBaseline(baseline, findings) {
+  if (baseline.fp.size > 0) {
+    const live = new Set(findings.map(fingerprint))
+    let stale = 0
+    for (const fp of baseline.fp) if (!live.has(fp)) stale++
+    return stale
+  }
+  if (baseline.legacy.size > 0) {
+    const live = new Set(findings.map(baselineKey))
+    let stale = 0
+    for (const k of baseline.legacy) if (!live.has(k)) stale++
+    return stale
+  }
+  return 0
+}
 
 export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false } = {}) {
   const root = gitToplevel(process.cwd())
@@ -56,9 +110,14 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   const baseline = loadBaseline(root)
   const fresh = maskBaselined(baseline, findings)
   printFindings(fresh, format, strict, annotations)
+  if (format === "text" && paths.length === 1 && paths[0] === ".") {
+    const stale = countStaleBaseline(baseline, findings)
+    if (stale > 0) console.log(T("baselineStale", stale))
+  }
   if (fixSuggestions) printFixSuggestions(root, fresh, format)
   return failsGate(fresh, strict) ? 1 : 0
 }
+
 export function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false) {
   const root = gitToplevel(process.cwd())
   let config
@@ -81,6 +140,7 @@ export function cmdStaged(strict = false, format = "text", annotations = false, 
   }
   return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions)
 }
+
 export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false) {
   const root = gitToplevel(process.cwd())
   let config
@@ -103,6 +163,7 @@ export function cmdDiff(ref, strict = false, format = "text", annotations = fals
   }
   return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions)
 }
+
 export const KNOWN_FLAGS = new Set([
   "--self-test",
   "--explain",
@@ -130,20 +191,92 @@ export const KNOWN_FLAGS = new Set([
   "--format",
   "--lang",
   "--help",
+  "--version",
+  "--arch",
+  "--integrity",
+  "--drift",
+  "--harness",
+  "--max-file-lines",
+  "--max-dir-entries",
+  "--arch-engine",
+  "--layers",
 ])
 
-export const FORMATS = new Set(["text", "json", "sarif"])
+export const FORMATS = new Set(["text", "json", "sarif", "agent"])
 
 export function parseFormat(argv) {
   const idx = argv.indexOf("--format")
   if (idx === -1) return { format: "text", rest: argv }
   const value = argv[idx + 1]
   if (value === undefined || value.startsWith("--") || !FORMATS.has(value)) {
-    console.error("slop-gate: --format требует значение text, json или sarif")
+    console.error("slop-gate: --format требует значение text, json, sarif или agent")
     return null
   }
   return { format: value, rest: [...argv.slice(0, idx), ...argv.slice(idx + 2)] }
 }
+
+function consumeFlagValue(argv, flag) {
+  const idx = argv.indexOf(flag)
+  if (idx === -1) return { found: false, value: null, rest: argv }
+  const value = argv[idx + 1]
+  if (value === undefined || value.startsWith("--")) return { found: true, value: undefined, rest: argv }
+  return { found: true, value, rest: [...argv.slice(0, idx), ...argv.slice(idx + 2)] }
+}
+
+function parseHarnessOpts(argv, base) {
+  let rest = argv
+  const staged = rest.includes("--staged")
+  if (staged) rest = rest.filter((a) => a !== "--staged")
+
+  const diffOpt = consumeFlagValue(rest, "--diff")
+  if (diffOpt.found && diffOpt.value === undefined) {
+    console.error(T("diffNeedsRef"))
+    return null
+  }
+  rest = diffOpt.rest
+
+  const maxLinesOpt = consumeFlagValue(rest, "--max-file-lines")
+  if (maxLinesOpt.found && (!Number.isInteger(Number(maxLinesOpt.value)) || Number(maxLinesOpt.value) <= 0)) {
+    console.error("slop-gate: --max-file-lines требует положительное целое число")
+    return null
+  }
+  rest = maxLinesOpt.rest
+
+  const maxDirOpt = consumeFlagValue(rest, "--max-dir-entries")
+  if (maxDirOpt.found && (!Number.isInteger(Number(maxDirOpt.value)) || Number(maxDirOpt.value) <= 0)) {
+    console.error("slop-gate: --max-dir-entries требует положительное целое число")
+    return null
+  }
+  rest = maxDirOpt.rest
+
+  const engineOpt = consumeFlagValue(rest, "--arch-engine")
+  if (engineOpt.found && !["native", "auto", "deslop-please"].includes(engineOpt.value)) {
+    console.error("slop-gate: --arch-engine требует native, auto или deslop-please")
+    return null
+  }
+  rest = engineOpt.rest
+
+  const layersOpt = consumeFlagValue(rest, "--layers")
+  if (layersOpt.found && layersOpt.value === undefined) {
+    console.error("slop-gate: --layers требует JSON-массив или путь к файлу")
+    return null
+  }
+  rest = layersOpt.rest
+
+  return {
+    rest,
+    opts: {
+      ...base,
+      staged,
+      diffRef: diffOpt.found ? diffOpt.value : null,
+      maxFileLines: maxLinesOpt.found ? Number(maxLinesOpt.value) : undefined,
+      maxDirEntries: maxDirOpt.found ? Number(maxDirOpt.value) : undefined,
+      archEngine: engineOpt.found ? engineOpt.value : undefined,
+      layers: layersOpt.found ? layersOpt.value : undefined,
+    },
+  }
+}
+
 export function cmdUsage() {
   console.log((currentLang() === "en" ? HELP_EN : HELP_RU).join("\n"))
   return 0
@@ -155,10 +288,39 @@ export const positionalPaths = (argv) => {
 }
 
 export const MODES = [
+  ["--version", () => (console.log(toolVersion()), 0)],
   ["--install", (argv, { strict }) => cmdInstall(strict)],
   ["--install-hooks", () => cmdInstallHooks()],
   ["--install-rules", () => cmdInstallRules()],
   ["--fix", (argv, { strict }) => cmdFix(positionalPaths(argv), { dryRun: argv.includes("--dry-run"), strict })],
+  [
+    "--harness",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdHarness(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
+  [
+    "--arch",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdArch(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
+  [
+    "--integrity",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdIntegrity(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
+  [
+    "--drift",
+    (argv, base) => {
+      const parsed = parseHarnessOpts(argv, base)
+      return parsed === null ? 2 : cmdDrift(positionalPaths(parsed.rest), parsed.opts)
+    },
+  ],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions }) => cmdStaged(strict, format, annotations, fixSuggestions)],
   [
     "--diff",
@@ -191,6 +353,7 @@ export const MODES = [
 ]
 
 export function main(argv) {
+  argv = normalizeArgv(argv)
   if (argv.includes("--self-test")) return import("../selftest.mjs").then((m) => m.cmdSelfTest())
   const lang = resolveLang(argv)
   if (lang.error) {

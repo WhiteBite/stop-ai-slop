@@ -1546,11 +1546,11 @@ export async function cmdSelfTest() {
     const toolsList = mcpById.get(2)?.result?.tools
     const toolNames = new Set((toolsList ?? []).map((t) => t.name))
     check(
-      "mcp-tools-list: ровно 3 инструмента с inputSchema.type object",
+      "mcp-tools-list: ровно 4 инструмента с inputSchema.type object",
       Array.isArray(toolsList) &&
-        toolsList.length === 3 &&
-        toolNames.size === 3 &&
-        ["slop_scan", "slop_explain", "slop_baseline"].every((n) => toolNames.has(n)) &&
+        toolsList.length === 4 &&
+        toolNames.size === 4 &&
+        ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"].every((n) => toolNames.has(n)) &&
         toolsList.every((t) => t.inputSchema?.type === "object"),
       String(JSON.stringify(mcpById.get(2))).slice(0, 300),
     )

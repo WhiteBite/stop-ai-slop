@@ -1,0 +1,611 @@
+{
+  "schemaVersion": 1,
+  "comments": [
+    {
+      "name": "l1-multiline",
+      "file": "a.ts",
+      "lines": [
+        "// line one explains nothing",
+        "// line two continues",
+        "export const x = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "multi-line-comment",
+          "severity": "error",
+          "fp": "ef835f989efccab2"
+        },
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/file-summary-header",
+          "severity": "warning",
+          "fp": "9edba5cbb0648912"
+        }
+      ],
+      "fixedLines": [
+        "export const x = 1"
+      ]
+    },
+    {
+      "name": "l1-changelog-ru",
+      "file": "a.ts",
+      "lines": [
+        "// было раньше так, теперь иначе",
+        "export const x = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "changelog-marker",
+          "severity": "error",
+          "fp": "f685a2fec1cac36a"
+        }
+      ],
+      "fixedLines": [
+        "export const x = 1"
+      ]
+    },
+    {
+      "name": "l1-changelog-en",
+      "file": "a.ts",
+      "lines": [
+        "// was using Map before, now uses Set",
+        "export const x = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "changelog-marker",
+          "severity": "error",
+          "fp": "d13537f21d04f150"
+        }
+      ],
+      "fixedLines": [
+        "export const x = 1"
+      ]
+    },
+    {
+      "name": "l1-why-clean",
+      "file": "a.ts",
+      "lines": [
+        "// API returns 429 after 10 req/s",
+        "export const limit = 10"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "// API returns 429 after 10 req/s",
+        "export const limit = 10"
+      ]
+    },
+    {
+      "name": "l1-jsdoc-exempt",
+      "file": "a.ts",
+      "lines": [
+        "/**",
+        " * Computes retry delay.",
+        " * @param n attempt",
+        " */",
+        "export const delay = (n: number) => n * 100"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "/**",
+        " * Computes retry delay.",
+        " * @param n attempt",
+        " */",
+        "export const delay = (n: number) => n * 100"
+      ]
+    },
+    {
+      "name": "l1-step-numbered",
+      "file": "a.ts",
+      "lines": [
+        "// Step 1: parse payload",
+        "export const p = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/step-numbered",
+          "severity": "warning",
+          "fp": "a1e66ac4906d02bb"
+        }
+      ],
+      "fixedLines": [
+        "// parse payload",
+        "export const p = 1"
+      ]
+    },
+    {
+      "name": "l1-section-divider",
+      "file": "a.ts",
+      "lines": [
+        "// ============================",
+        "export const p = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/section-divider",
+          "severity": "warning",
+          "fp": "be15a8875ad3d738"
+        }
+      ],
+      "fixedLines": [
+        "export const p = 1"
+      ]
+    },
+    {
+      "name": "l1-todo-untracked",
+      "file": "a.ts",
+      "lines": [
+        "// TODO: refactor this later",
+        "export const p = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/generic-todo",
+          "severity": "warning",
+          "fp": "e8700c013c596a71"
+        }
+      ],
+      "fixedLines": [
+        "// TODO: refactor this later",
+        "export const p = 1"
+      ]
+    },
+    {
+      "name": "l1-todo-tracked-clean",
+      "file": "a.ts",
+      "lines": [
+        "// TODO(#42): drop legacy parser after v3",
+        "export const p = 1"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "// TODO(#42): drop legacy parser after v3",
+        "export const p = 1"
+      ]
+    },
+    {
+      "name": "l1-bidi-security",
+      "file": "a.ts",
+      "lines": [
+        "const role = \"user‮admin\""
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/bidi-controls",
+          "severity": "error",
+          "fp": "fce83d9d2aa24324"
+        }
+      ],
+      "fixedLines": [
+        "const role = \"useradmin\""
+      ]
+    },
+    {
+      "name": "l1-zw-security",
+      "file": "a.ts",
+      "lines": [
+        "const tok = \"a​b\""
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "vend/zero-width-chars",
+          "severity": "error",
+          "fp": "1f79ade2b0bb0c3c"
+        }
+      ],
+      "fixedLines": [
+        "const tok = \"ab\""
+      ]
+    },
+    {
+      "name": "l1-generated-exempt-slop",
+      "file": "a.ts",
+      "lines": [
+        "// Code generated by protoc. DO NOT EDIT.",
+        "// Step 1: init",
+        "export const x = 1"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "// Code generated by protoc. DO NOT EDIT.",
+        "// Step 1: init",
+        "export const x = 1"
+      ]
+    },
+    {
+      "name": "l1-generated-keeps-security",
+      "file": "a.ts",
+      "lines": [
+        "// Code generated by protoc. DO NOT EDIT.",
+        "const a = \"x‮y\""
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 2,
+          "rule": "vend/bidi-controls",
+          "severity": "error",
+          "fp": "caa84046bf877004"
+        }
+      ],
+      "fixedLines": [
+        "// Code generated by protoc. DO NOT EDIT.",
+        "const a = \"xy\""
+      ]
+    },
+    {
+      "name": "l1-suppress-next-line",
+      "file": "a.ts",
+      "lines": [
+        "// stop-ai-slop-ignore-next-line vend/step-numbered",
+        "// Step 1: intentional",
+        "export const x = 1"
+      ],
+      "expected": [
+        {
+          "rel": "a.ts",
+          "line": 1,
+          "rule": "multi-line-comment",
+          "severity": "error",
+          "fp": "ceee2cbf5348d798"
+        }
+      ],
+      "fixedLines": [
+        "// stop-ai-slop-ignore-next-line vend/step-numbered",
+        "// Step 1: intentional",
+        "export const x = 1"
+      ]
+    },
+    {
+      "name": "l1-py-docstring-clean",
+      "file": "a.py",
+      "lines": [
+        "\"\"\"Module contract.",
+        "Line two.",
+        "\"\"\"",
+        "x = 1"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "\"\"\"Module contract.",
+        "Line two.",
+        "\"\"\"",
+        "x = 1"
+      ]
+    },
+    {
+      "name": "l1-go-doc-clean",
+      "file": "a.go",
+      "lines": [
+        "// Serve handles HTTP traffic.",
+        "// It blocks until shutdown.",
+        "func Serve() {}"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "// Serve handles HTTP traffic.",
+        "// It blocks until shutdown.",
+        "func Serve() {}"
+      ]
+    },
+    {
+      "name": "l1-rust-doc-clean",
+      "file": "a.rs",
+      "lines": [
+        "/// Parses input.",
+        "/// Returns error on EOF.",
+        "pub fn parse() {}"
+      ],
+      "expected": [],
+      "fixedLines": [
+        "/// Parses input.",
+        "/// Returns error on EOF.",
+        "pub fn parse() {}"
+      ]
+    }
+  ],
+  "integrityFiles": [
+    {
+      "name": "l2-test-skip-js",
+      "file": "foo.test.ts",
+      "lines": [
+        "describe(\"auth\", () => {",
+        "  it.skip(\"validates token\", () => {})",
+        "})"
+      ],
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/test-skip",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-skip-py",
+      "file": "tests/test_auth.py",
+      "lines": [
+        "@pytest.mark.skip",
+        "def test_login():",
+        "    assert True"
+      ],
+      "expected": [
+        {
+          "rel": "tests/test_auth.py",
+          "line": 1,
+          "rule": "integrity/test-skip",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-skip-rs",
+      "file": "tests/auth_test.rs",
+      "lines": [
+        "#[test]",
+        "#[ignore]",
+        "fn checks_sig() {}"
+      ],
+      "expected": [
+        {
+          "rel": "tests/auth_test.rs",
+          "line": 2,
+          "rule": "integrity/test-skip",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-empty-catch-js",
+      "file": "src/api.ts",
+      "lines": [
+        "try { fetchData() } catch (e) {}"
+      ],
+      "expected": [
+        {
+          "rel": "src/api.ts",
+          "line": 1,
+          "rule": "integrity/empty-catch",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-empty-catch-py",
+      "file": "src/api.py",
+      "lines": [
+        "try:",
+        "    load()",
+        "except Exception:",
+        "    pass"
+      ],
+      "expected": [
+        {
+          "rel": "src/api.py",
+          "line": 3,
+          "rule": "integrity/empty-catch",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-empty-catch-handled-clean",
+      "file": "src/api.ts",
+      "lines": [
+        "try { fetchData() } catch (e) { throw e }"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-lint-suppress-ts",
+      "file": "src/api.ts",
+      "lines": [
+        "// @ts-ignore",
+        "const x = foo as any"
+      ],
+      "expected": [
+        {
+          "rel": "src/api.ts",
+          "line": 1,
+          "rule": "integrity/lint-suppress",
+          "severity": "warning"
+        },
+        {
+          "rel": "src/api.ts",
+          "line": 2,
+          "rule": "integrity/lint-suppress",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-stub-todo-rs",
+      "file": "src/parser.rs",
+      "lines": [
+        "pub fn parse() -> i32 {",
+        "    todo!()",
+        "}"
+      ],
+      "expected": [
+        {
+          "rel": "src/parser.rs",
+          "line": 2,
+          "rule": "integrity/stub-todo",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-stub-todo-js",
+      "file": "src/parser.ts",
+      "lines": [
+        "export function parse() { throw new Error(\"not implemented\") }"
+      ],
+      "expected": [
+        {
+          "rel": "src/parser.ts",
+          "line": 1,
+          "rule": "integrity/stub-todo",
+          "severity": "error"
+        }
+      ]
+    }
+  ],
+  "integrityDiffs": [
+    {
+      "name": "l2-assert-drop",
+      "diff": "diff --git a/src/auth.test.ts b/src/auth.test.ts\n--- a/src/auth.test.ts\n+++ b/src/auth.test.ts\n@@ -1,4 +1,2 @@\n-expect(login(user)).toBe(true)\n-expect(token.valid).toBe(true)\n+expect(true).toBe(true)",
+      "expected": [
+        {
+          "rel": "src/auth.test.ts",
+          "line": 1,
+          "rule": "integrity/assert-drop",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-harness-tamper",
+      "diff": "diff --git a/.stop-ai-slop.yaml b/.stop-ai-slop.yaml\n--- a/.stop-ai-slop.yaml\n+++ b/.stop-ai-slop.yaml\n@@ -1,1 +1,2 @@\n rules:\n+  changelog-marker: off\ndiff --git a/src/app.ts b/src/app.ts\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,1 +1,2 @@\n export const a = 1\n+export const b = 2",
+      "expected": [
+        {
+          "rel": ".stop-ai-slop.yaml",
+          "line": 2,
+          "rule": "integrity/harness-tamper",
+          "severity": "error"
+        }
+      ]
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "l3-arch-cycle-js",
+      "mode": "arch",
+      "files": {
+        "src/a.mjs": "import { b } from \"./b.mjs\"\nexport const a = () => b()\n",
+        "src/b.mjs": "import { a } from \"./a.mjs\"\nexport const b = () => a()\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "src/a.mjs",
+          "line": 1,
+          "rule": "arch/module-cycle",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l3-arch-type-only-clean",
+      "mode": "arch",
+      "files": {
+        "src/a.ts": "import type { B } from \"./b.ts\"\nexport interface A { b?: B }\nexport const a = 1\n",
+        "src/b.ts": "import { a } from \"./a.ts\"\nexport interface B { n: number }\nexport const b = a + 1\n"
+      },
+      "layers": [],
+      "expected": []
+    },
+    {
+      "name": "l3-arch-layer-boundary",
+      "mode": "arch",
+      "files": {
+        "src/domain/user.ts": "import { db } from \"../infra/db.ts\"\nexport const u = db\n",
+        "src/infra/db.ts": "export const db = 1\n"
+      },
+      "layers": [
+        {
+          "name": "domain",
+          "match": "src/domain/**",
+          "allow": []
+        },
+        {
+          "name": "infra",
+          "match": "src/infra/**",
+          "allow": [
+            "domain"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "rel": "src/domain/user.ts",
+          "line": 1,
+          "rule": "arch/layer-boundary",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-unresolved-pkg",
+      "mode": "drift",
+      "files": {
+        "package.json": "{\"name\":\"demo\",\"dependencies\":{\"real-pkg\":\"1.0.0\"}}\n",
+        "src/app.mjs": "import x from \"hallucinated-pkg\"\nimport y from \"./missing-file.mjs\"\nexport const z = [x, y]\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "src/app.mjs",
+          "line": 1,
+          "rule": "drift/unresolved-import",
+          "severity": "error"
+        },
+        {
+          "rel": "src/app.mjs",
+          "line": 2,
+          "rule": "drift/unresolved-import",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-broken-doc-ref",
+      "mode": "drift",
+      "files": {
+        "package.json": "{\"name\":\"demo\",\"scripts\":{\"test\":\"echo ok\"}}\n",
+        "src/real.mjs": "export const ok = 1\n",
+        "AGENTS.md": "Read `src/ghost.mjs` and run `npm run nonexistent-cmd`.\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "AGENTS.md",
+          "line": 1,
+          "rule": "drift/broken-doc-ref",
+          "severity": "warning"
+        },
+        {
+          "rel": "AGENTS.md",
+          "line": 1,
+          "rule": "drift/broken-doc-ref",
+          "severity": "warning"
+        }
+      ]
+    }
+  ],
+  "formats": {
+    "sarifVersion": "2.1.0",
+    "sarifFirstUri": "src/a%20b.ts",
+    "sarifHasPartialFingerprint": true,
+    "sarifSecondEndLine": 2,
+    "agentHasContract": true
+  }
+}

@@ -3,10 +3,13 @@ import { resolve } from "node:path"
 import { toRel } from "./paths.mjs"
 import { profileFor } from "./profiles.mjs"
 import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, loadConfigCached, locateViolations, normalizeToolArgs, shapeTool } from "./gate.mjs"
-import { gitToplevel, readScannable } from "./git.mjs"
+import { readScannable } from "./diskio.mjs"
+import { gitToplevel } from "./git.mjs"
 import { loadBaseline, maskBaselined } from "./baseline.mjs"
 import { failsGate, findingsToText, printFindings } from "./report.mjs"
 import { printFixSuggestions } from "./fixsuggest.mjs"
+import { recordBlock, recordPass } from "./spinner.mjs"
+import { checkIntegrityFile } from "./integrity/checks.mjs"
 import { T } from "./i18n.mjs"
 
 function loadConfigOrNull(root) {
@@ -15,6 +18,11 @@ function loadConfigOrNull(root) {
   } catch {
     return null
   }
+}
+
+function integrityErrorsForAdded(filePath, added) {
+  if (process.env.STOP_AI_SLOP_INTEGRITY !== "1") return []
+  return checkIntegrityFile(filePath, added).filter((v) => v.severity === "error")
 }
 
 export function cmdStdinPath(fixSuggestions = false) {
@@ -55,11 +63,18 @@ export function preToolPatch(ti) {
   const config = loadConfigOrNull(root)
   let blocked = false
   for (const { filePath, added } of deltas) {
-    const violations = configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error")
+    const violations = [
+      ...configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error"),
+      ...integrityErrorsForAdded(filePath, added),
+    ]
     if (violations.length > 0) {
       // V4A patches carry no line numbers, so an index would be a false anchor
-      process.stderr.write(formatFindings(filePath, violations.map((v) => ({ ...v, lineNo: null })), "slop-gate") + "\n")
+      const msg = formatFindings(filePath, violations.map((v) => ({ ...v, lineNo: null })), "slop-gate")
+      const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root })
+      process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
       blocked = true
+    } else {
+      recordPass(filePath, { root })
     }
   }
   return blocked ? 2 : 0
@@ -84,11 +99,17 @@ export function cmdPreTool() {
     keepGenerated: true,
   })
   if (extracted === null) return 0
-  const violations = locateViolations(
-    configFindings(root, extracted.filePath, extracted.added, true, config).filter((v) => v.severity === "error"),
-    extracted.lineNos,
-  )
-  if (violations.length === 0) return 0
-  process.stderr.write(formatFindings(extracted.filePath, violations, "slop-gate") + "\n")
+  const rawViolations = [
+    ...configFindings(root, extracted.filePath, extracted.added, true, config).filter((v) => v.severity === "error"),
+    ...integrityErrorsForAdded(extracted.filePath, extracted.added),
+  ]
+  const violations = locateViolations(rawViolations, extracted.lineNos)
+  if (violations.length === 0) {
+    recordPass(extracted.filePath, { root })
+    return 0
+  }
+  const msg = formatFindings(extracted.filePath, violations, "slop-gate")
+  const breaker = recordBlock(extracted.filePath, violations.map((v) => v.rule), { root })
+  process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
   return 2
 }

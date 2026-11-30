@@ -1,16 +1,12 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { existsSync, readdirSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { SECURITY_RULES } from "./rules.mjs"
 import { isExcludedPath, toRel } from "./paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "./profiles.mjs"
-import { detectCommentSlop, fileSuppressIds, isCodePath } from "./detect.mjs"
-import { decodeText, readDisk } from "./diskio.mjs"
+import { detectCommentSlop, isCodePath } from "./detect.mjs"
+import { readScannable } from "./diskio.mjs"
 import { isGeneratedFile } from "./generated.mjs"
-import { applyRuleConfig, configOptions } from "./config.mjs"
-import { loadBaseline, maskBaselined } from "./baseline.mjs"
-import { failsGate, printFindings } from "./report.mjs"
-import { printFixSuggestions } from "./fixsuggest.mjs"
 import { T } from "./i18n.mjs"
 
 export function gitListedFiles(root) {
@@ -73,17 +69,6 @@ export function collectFiles(paths, root, excludePaths = []) {
   }
   for (const d of outsideDirs) walk(d)
   return [...new Set(out)]
-}
-
-export function readScannable(file) {
-  let text
-  try {
-    text = decodeText(readFileSync(file))
-  } catch {
-    return null
-  }
-  if (text.slice(0, 8192).includes("\u0000")) return null
-  return text
 }
 
 export function scanFiles(files, root, options = null, genCtx = null) {
@@ -210,34 +195,6 @@ export function consecutiveRuns(lines) {
   return runs
 }
 
-export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false) {
-  const findings = []
-  const excludePaths = config?.excludePaths ?? []
-  const options = configOptions(config)
-  for (const [file, lines] of parseUnifiedDiff(diffText)) {
-    if (!isCodePath(file, [...CLI_SKIPPED_SEGMENTS])) continue
-    if (isExcludedPath(file, excludePaths)) continue
-    const disk = readDisk(join(root, file))
-    if (typeof disk === "string" && disk.slice(0, 8192).includes("\u0000")) continue
-    const profile = profileFor(file) ?? PROFILES.legacy
-    const fileIds = fileSuppressIds(lines.map((l) => l.text), profile)
-    const visible = []
-    for (const run of consecutiveRuns(lines)) {
-      for (const v of detectCommentSlop(run.map((r) => r.text), profile, true, fileIds, options)) {
-        visible.push({ rel: file, ...v, lineNo: run[0].lineNo + v.lineNo - 1 })
-      }
-    }
-    const genText = typeof disk === "string" ? disk : lines.map((l) => l.text).join("\n")
-    for (const v of isGeneratedFile(file, genText, genCtx) ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible) {
-      findings.push(v)
-    }
-  }
-  const baseline = loadBaseline(root)
-  const fresh = maskBaselined(baseline, applyRuleConfig(findings, config))
-  printFindings(fresh, format, strict, annotations)
-  if (fixSuggestions) printFixSuggestions(root, fresh, format)
-  return failsGate(fresh, strict) ? 1 : 0
-}
 export function gitDiffRef(ref, root) {
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { cwd: root, stdio: "pipe" })
