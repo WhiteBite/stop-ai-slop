@@ -336,7 +336,7 @@ export function buildOracle() {
   return { schemaVersion: 1, comments, integrityFiles, integrityDiffs, workspaces, formats }
 }
 
-function diffAgainstBinary(binPath, oracle) {
+function diffAgainstBinary(binPath, oracle, includeWorkspaces = true) {
   const absBin = resolve(binPath)
   let failed = 0
   const isNodeScript = /\.(?:m?js|cjs)$/.test(absBin)
@@ -344,14 +344,16 @@ function diffAgainstBinary(binPath, oracle) {
     const cmd = isNodeScript ? process.execPath : absBin
     const fullArgs = isNodeScript ? [absBin, ...args] : args
     try {
-      return execFileSync(cmd, fullArgs, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+      return { stdout: execFileSync(cmd, fullArgs, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), status: 0 }
     } catch (err) {
-      if (err && typeof err.stdout === "string") return err.stdout
-      throw err
+      if (err && err.status === 1 && typeof err.stdout === "string") return { stdout: err.stdout, status: 1 }
+      throw new Error(`candidate failed with status ${err?.status ?? "unknown"}: ${String(err?.stderr ?? err)}`)
     }
   }
-  const toTuples = (rdjsonText) => {
-    const parsed = JSON.parse(rdjsonText)
+  const toTuples = ({ stdout, status }) => {
+    const parsed = JSON.parse(stdout)
+    const expectedStatus = (parsed.diagnostics ?? []).some((d) => d.severity === "ERROR") ? 1 : 0
+    if (status !== expectedStatus) throw new Error(`candidate exit ${status} does not match diagnostics (expected ${expectedStatus})`)
     return (parsed.diagnostics ?? [])
       .map((d) => ({
         rel: d.location.path,
@@ -390,7 +392,7 @@ function diffAgainstBinary(binPath, oracle) {
   }
 
   const modeFlag = { arch: "--arch", clones: "--clones", ui: "--ui", prose: "--prose", drift: "--drift" }
-  for (const c of oracle.workspaces) {
+  for (const c of includeWorkspaces ? oracle.workspaces : []) {
     const dir = materialize(c.files)
     try {
       const args = [modeFlag[c.mode] ?? "--drift", "--format", "json"]
@@ -471,8 +473,8 @@ function diffAgainstBinary(binPath, oracle) {
     console.error(`oracle diff-bin: ${failed} mismatch(es)`)
     process.exit(1)
   }
-  const total = oracle.comments.length + oracle.integrityFiles.length + oracle.integrityDiffs.length + oracle.workspaces.length
-  console.log(`oracle diff-bin: 100% parity (${total} cases)`)
+  const total = oracle.comments.length + oracle.integrityFiles.length + oracle.integrityDiffs.length + (includeWorkspaces ? oracle.workspaces.length : 0)
+  console.log(`oracle diff-bin: 100% parity (${total} ${includeWorkspaces ? "cases" : "L1/integrity cases; other layers not tested"})`)
 }
 
 function main(argv) {
@@ -493,17 +495,17 @@ function main(argv) {
     console.log("gen-oracle: in sync")
     return
   }
-  if (mode === "--diff-bin") {
+  if (mode === "--diff-bin" || mode === "--diff-bin-l1-integrity") {
     const bin = argv[1]
     if (!bin) {
-      console.error("usage: gen-oracle.mjs --diff-bin <binary-path>")
+      console.error("usage: gen-oracle.mjs --diff-bin|--diff-bin-l1-integrity <binary-path>")
       process.exit(2)
     }
     const oracle = JSON.parse(readFileSync(ORACLE_PATH, "utf8"))
-    diffAgainstBinary(bin, oracle)
+    diffAgainstBinary(bin, oracle, mode === "--diff-bin")
     return
   }
-  console.error("usage: gen-oracle.mjs --write | --check | --diff-bin <bin>")
+  console.error("usage: gen-oracle.mjs --write | --check | --diff-bin <bin> | --diff-bin-l1-integrity <bin>")
   process.exit(2)
 }
 

@@ -6,7 +6,7 @@ This document defines the incremental Rust port of `stop-ai-slop` following the 
 
 The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-dependency and runs everywhere Node >= 18 exists. Moving the engine to a native Rust binary addresses three bottlenecks that partial FFI cannot solve:
 
-1. **Hook cold-start latency:** `PreToolUse` / `PostToolUse` hooks spawn on every agent file edit. Node startup (~50–90 ms) adds up across hundreds of tool calls; a static Rust binary runs in < 5 ms.
+1. **Hook cold-start latency:** `PreToolUse` / `PostToolUse` hooks spawn on every agent file edit. Node startup adds up across hundreds of tool calls; a native binary is intended to reduce that overhead. The cold-start target remains unverified.
 2. **In-process AST & resolver stack:** Deep Layer 5 checks (`arch/type-tangle`, `arch/field-leak`, `arch/shallow-module`, structural AST clones) require embedded `tree-sitter` grammars, `oxc_resolver`, and parallel `rayon` traversal without spawning external processes.
 3. **Single-binary distribution:** Standalone binaries distributed via GitHub Releases, Homebrew, and npm platform `optionalDependencies` (`@stop-ai-slop/linux-x64`, `@stop-ai-slop/darwin-arm64`, `@stop-ai-slop/win32-x64`) with transparent fallback to `skill/scripts/scan.mjs`.
 
@@ -26,28 +26,26 @@ established. Profile and rule metadata are generated from the Node source.
 The ECMAScript patterns are generated from the Node source and evaluated with
 `regress` over UTF-16 code units. Rust tests compare these components against
 Node-derived fixtures, including suppression, diff and report formatting. `slop-format` implements text, RDJSON,
-SARIF and agent reports. `slop-integrity` currently implements the
-`integrity/rules-backdoor` component, including instruction/config path
-classification, invisible characters, hidden HTML instructions and unsafe
-agent settings, and the `integrity/type-escape-chain` component. Both are tested
-against Node fixtures but are not yet wired into the native CLI; other integrity
-checks are not ported.
+SARIF and agent reports. `slop-integrity` implements the file-local integrity
+checks and unified-diff checks (including assertion removal, harness tampering,
+baseline growth, and scope creep), with Node-derived component fixtures.
 
-An experimental `stop-ai-slop` executable now supports `scan`, `--staged`,
-`--diff`, `--explain`, `--policy`, `--version`, the four report formats,
-baseline masking, and selected scan configuration keys (including per-path
-rule overrides). It rejects
-unimplemented modes and configuration sections rather than silently passing.
-`test-native-l1.mjs` compares its output and exit codes with Node on the comment
-oracle cases and selected configuration scenarios. It is not a replacement for
-the Node CLI: full CLI parity, fixes, hooks, other layers,
-MCP, Deep Type Graph, benchmarks, and packaging are unfinished. The Node CLI
-remains the only supported runtime.
+The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
+`--staged`, `--diff`, `--explain`, `--policy`, `--version`, the four report
+formats, baseline masking for L1, and selected configuration keys (including
+`harnessRules`). Unimplemented modes and configuration sections are rejected.
+The 45 L1/integrity cases from the 55-case oracle are checked directly against
+the native executable; `test-native-l1.mjs` additionally compares output and
+exit codes across formats and selected configurations. These checks do not prove
+complete parity. It is not a replacement for the Node CLI: full CLI parity,
+fixes, hooks, other layers, MCP, Deep Type Graph, cold-start benchmarks, and
+packaging are unfinished. The Node CLI remains the only supported runtime.
 
 Run `cargo test --workspace --locked`,
 `cargo clippy --workspace --all-targets --locked -- -D warnings`, and
 `cargo build -p slop-cli --release --locked` followed by
-`node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop`. The generators
+`node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop` and
+`node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity target/release/stop-ai-slop`. The generators
 `gen-rust-rules.mjs`, `gen-rust-fingerprints.mjs`, and the scripts under
 `skill/scripts/rust/` support `--check` and `--write`.
 

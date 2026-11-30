@@ -10,20 +10,20 @@ import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isS
 import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 
-const TEST_FILE_RE =
+export const TEST_FILE_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
 
-const HARNESS_CONFIG_RE =
+export const HARNESS_CONFIG_RE =
   /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|\.github\/workflows\/[^/]+\.ya?ml|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.husky\/[^/]+|\.claude\/hooks\/[^/]+|\.claude\/settings(?:\.local)?\.json|\.opencode\/plugin\/[^/]+|\.cursor\/hooks\/[^/]+|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|\.?oxlintrc\.json|oxlint\.json|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
 
-const BASELINE_FILE_RE =
+export const BASELINE_FILE_RE =
   /(?:^|\/)(?:stop-ai-slop\.baseline\.txt|\.eslint-baseline[^/]*|phpstan-baseline\.neon|mypy-baseline[^/]*|detekt-baseline\.xml|rubocop_todo\.yml|psalm-baseline\.xml)$/i
 
-const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|forbidden|required|prohibited|always\s+run|не\s+удаля|запрещ)\b/i
+export const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|forbidden|required|prohibited|always\s+run|не\s+удаля|запрещ)\b/i
 
-const IGNORE_DIRECTIVE_RE = /stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?/i
+export const IGNORE_DIRECTIVE_RE = /stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?/i
 
-const TEST_SKIP_RES = [
+export const TEST_SKIP_RES = [
   /\b(?:it|test|describe|suite|context|specify)\.(?:skip|only|todo|fixme)\s*\(/,
   /^\s*(?:xdescribe|xit|xtest|fdescribe|fit)\s*\(/,
   /^\s*@pytest\.mark\.(?:skip|skipif|xfail)\b/,
@@ -35,7 +35,7 @@ const TEST_SKIP_RES = [
   /\bexpect\.assertions\s*\(\s*0\s*\)/,
 ]
 
-const LINT_SUPPRESS_COMMENT_RES = [
+export const LINT_SUPPRESS_COMMENT_RES = [
   /eslint-disable(?:-next-line|-line)?\b/,
   /@ts-ignore\b/,
   /@ts-nocheck\b/,
@@ -47,33 +47,33 @@ const LINT_SUPPRESS_COMMENT_RES = [
   /\/\/\s*nolint\b/,
 ]
 
-const LINT_SUPPRESS_CODE_RES = [
+export const LINT_SUPPRESS_CODE_RES = [
   /^\s*#!?\[allow\((?:clippy::|warnings\b|dead_code\b|unused)/,
   /^\s*@Suppress(?:Warnings)?\s*\(/,
 ]
 
-const STUB_CODE_RES = [
+export const STUB_CODE_RES = [
   /\b(?:todo|unimplemented)!\s*\(/,
   /\braise\s+NotImplementedError\b/,
 ]
 
-const STUB_THROW_RES = [
+export const STUB_THROW_RES = [
   /\bthrow\s+(?:new\s+)?(?:Error|UnsupportedOperationException|NotImplementedException|RuntimeException)\s*\(\s*["'`][^"'`]*(?:not\s+implemented|todo|unimplemented|fixme)[^"'`]*["'`]/i,
   /\bpanic\s*\(\s*"[^"]*(?:not\s+implemented|todo|unimplemented)[^"]*"\s*\)/i,
 ]
 
-const ASSERT_RE =
+export const ASSERT_RE =
   /\b(?:expect|assert|assertEqual|assertEquals|assertNotEqual|assertTrue|assertFalse|assertThrows|assertRejects|assertDeepStrictEqual|assertStrictEqual|assert_eq|assert_ne|debug_assert|check)\s*[!(]|\bassert\.[A-Za-z_]\w*\s*\(|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\bassert\s+\S/
 
-const VACUOUS_ASSERT_RE =
+export const VACUOUS_ASSERT_RE =
   /\bexpect\s*\(\s*(?:true|1|"[^"]*"|'[^']*')\s*\)\s*\.\s*(?:toBe|toEqual|toStrictEqual|toBeTruthy)\s*\(\s*(?:true|1|"[^"]*"|'[^']*')\s*\)|\bassert\.(?:ok|equal|strictEqual)\s*\(\s*true\s*(?:,\s*true\s*)?\)|\bassert\s*\(\s*true\s*\)|\bassert\s+True\b|\bassert_eq!\s*\(\s*(?:true\s*,\s*true|1\s*,\s*1|0\s*,\s*0)\s*\)/
 
-const PROMISE_EMPTY_CATCH_RE =
+export const PROMISE_EMPTY_CATCH_RE =
   /\.catch\s*\(\s*(?:\(\s*[^)]*\s*\)\s*=>\s*\{\s*\}|[A-Za-z_$][\w$]*\s*=>\s*\{\s*\}|function\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)\s*\{\s*\})\s*\)/
 
-const TS_EXT_RE = /\.(?:ts|tsx|mts|cts)$/i
-const PY_EXT_RE = /\.pyi?$/i
-const GO_EXT_RE = /\.go$/i
+export const TS_EXT_RE = /\.(?:ts|tsx|mts|cts)$/i
+export const PY_EXT_RE = /\.pyi?$/i
+export const GO_EXT_RE = /\.go$/i
 
 export function isTestFile(rel) {
   return TEST_FILE_RE.test(String(rel).replaceAll("\\", "/"))

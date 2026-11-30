@@ -27,6 +27,7 @@ struct Options {
     paths: Vec<String>,
     format: String,
     strict: bool,
+    integrity: bool,
     terse: bool,
     language: Language,
     mode: ScanMode,
@@ -73,6 +74,7 @@ fn parse_options() -> Result<Options, String> {
         paths: Vec::new(),
         format: "text".into(),
         strict: false,
+        integrity: false,
         terse: false,
         language: default_language(),
         mode: ScanMode::Files,
@@ -105,6 +107,7 @@ fn parse_options() -> Result<Options, String> {
                 options.mode = ScanMode::Diff(reference);
             }
             _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
+            "--integrity" => options.integrity = true,
             "--strict" => options.strict = true,
             "--terse" => options.terse = true,
             _ if arg.starts_with("--format=") => options.format = arg[9..].to_owned(),
@@ -236,6 +239,9 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
     let config = config::Config::load(&root)?;
+    if options.integrity {
+        return integrity_scan(&root, options, &config);
+    }
     match &options.mode {
         ScanMode::Staged => return diff_scan::scan_diff(&root, None, &config),
         ScanMode::Diff(reference) => return diff_scan::scan_diff(&root, Some(reference), &config),
@@ -278,6 +284,122 @@ fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     }
     let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
     Ok(Some(baseline.mask(config.apply(findings))))
+}
+
+fn collect_supply(
+    root: &Path,
+    path: &Path,
+    config: &config::Config,
+    out: &mut BTreeSet<PathBuf>,
+) -> io::Result<()> {
+    let rel = relative(root, path);
+    if config.excluded(&rel) {
+        return Ok(());
+    }
+    if path.is_dir() {
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type()?.is_dir() {
+                let special = [".claude", ".cursor", ".gemini", ".vscode", ".github"]
+                    .contains(&name.as_str());
+                let child_rel = relative(root, &entry.path());
+                if (!name.starts_with('.')
+                    && is_code_path(&format!("{child_rel}/placeholder.ts"), true))
+                    || special
+                {
+                    collect_supply(root, &entry.path(), config, out)?;
+                }
+            } else if slop_integrity::is_supply_chain_target(&relative(root, &entry.path()))
+                && !config.excluded(&relative(root, &entry.path()))
+            {
+                out.insert(entry.path());
+            }
+        }
+    } else if slop_integrity::is_supply_chain_target(&rel) {
+        out.insert(path.to_path_buf());
+    }
+    Ok(())
+}
+
+fn integrity_scan(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Option<Vec<Finding>>, String> {
+    let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
+    let generated = GeneratedOptions {
+        git_attributes: &attributes,
+        generated_paths: &config.generated_paths,
+        scan_generated: config.scan_generated,
+    };
+    if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) {
+        let in_git = Command::new("git")
+            .args(["rev-parse", "--is-inside-work-tree"])
+            .current_dir(root)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if !in_git.is_ok_and(|status| status.success()) {
+            return Ok(None);
+        }
+        let mut command = Command::new("git");
+        command.args(["-c", "core.quotepath=false", "diff"]);
+        match &options.mode {
+            ScanMode::Staged => {
+                command.arg("--cached");
+            }
+            ScanMode::Diff(reference) => {
+                command.arg(reference);
+            }
+            _ => unreachable!(),
+        }
+        let result = command
+            .args(["-U0", "--no-color"])
+            .current_dir(root)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !result.status.success() {
+            return Err(String::from_utf8_lossy(&result.stderr).trim().to_owned());
+        }
+        let findings = slop_integrity::diff::check_integrity_diff(
+            &String::from_utf8_lossy(&result.stdout),
+            Some(root),
+            &generated,
+            &|rel| config.excluded(rel),
+        );
+        return Ok(Some(config.apply(findings)));
+    }
+    let mut files: BTreeSet<_> = collect(root, &options.paths)?.into_iter().collect();
+    for path in &options.paths {
+        collect_supply(root, &normalize(&root.join(path)), config, &mut files)
+            .map_err(|e| e.to_string())?;
+    }
+    let mut files: Vec<_> = files.into_iter().collect();
+    files.sort_by(|a, b| slop_core::cmp_js_strings(&a.to_string_lossy(), &b.to_string_lossy()));
+    let mut findings = Vec::new();
+    for path in files {
+        let rel = relative(root, &path);
+        if config.excluded(&rel) {
+            continue;
+        }
+        let Some(text) = read_scannable(&path).map_err(|e| e.to_string())? else {
+            continue;
+        };
+        if !slop_integrity::is_supply_chain_target(&rel)
+            && is_generated_file(&rel, &text, &generated)
+        {
+            continue;
+        }
+        let text = text.replace("\r\n", "\n");
+        let lines: Vec<_> = text.split('\n').collect();
+        findings.extend(slop_integrity::file::check_integrity_file(
+            &rel,
+            &lines,
+            &Default::default(),
+        ));
+    }
+    Ok(Some(config.apply(findings)))
 }
 
 fn pretty_json(compact: &str) -> String {

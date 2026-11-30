@@ -33,6 +33,10 @@ pub enum Language {
     Ru,
 }
 
+pub fn is_harness_rule(id: &str) -> bool {
+    rule(id).is_some_and(|r| r.harness)
+}
+
 fn rule(id: &str) -> Option<&'static RuleText> {
     RULE_TEXTS.iter().find(|rule| rule.id == id)
 }

@@ -32,6 +32,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity target/release/stop-ai-slop
       - run: node skill/scripts/gen-rust-rules.mjs --check
       - run: node skill/scripts/gen-rust-fingerprints.mjs --check
       - run: node skill/scripts/rust/gen-profiles.mjs --check
@@ -46,6 +47,11 @@ jobs:
       - run: node skill/scripts/rust/gen-marker-scan-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-comment-regex.mjs --check
       - run: node skill/scripts/rust/gen-explain-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-integrity-file-patterns.mjs --check
+      - run: node skill/scripts/rust/gen-integrity-file-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-integrity-diff-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-integrity-reward-patterns.mjs --check
+      - run: node skill/scripts/rust/gen-integrity-reward-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-integrity-security-patterns.mjs --check
       - run: node skill/scripts/rust/gen-integrity-security-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-type-discipline-patterns.mjs --check
