@@ -39,3 +39,11 @@ version = "2.1.2"
 dependencies = [
  "slop-core",
 ]
+
+[[package]]
+name = "slop-integrity"
+version = "2.1.2"
+dependencies = [
+ "regress",
+ "slop-core",
+]
