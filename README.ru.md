@@ -315,6 +315,8 @@ fix-suggestions: [{"file":"src/a.ts","line":3,"rule":"changelog-marker","kind":"
 
 ### `--install-hooks`
 
+Установщик уже использует vendored [WhiteBite/harness-kit](https://github.com/WhiteBite/harness-kit): реестр путей, объединение конфигов и безопасную запись. Зафиксированная копия в `skill/scripts/vendor/harness-kit/` поставляется вместе со skill и не требует npm-зависимости во время работы. Запись в реестре сама по себе не означает автоматическую установку или проверенную поддержку этого харнесса. Оставшиеся интеграции и миграция на Rust перечислены в `docs/V4_REMAINING.md`.
+
 Пишет конфиги хуков агентов, вызывающие `node <abs>/scan.mjs --pre-tool`:
 
 - **`.codex/hooks.json`** — Codex CLI, конверт в стиле Claude; matcher `Write|Edit|MultiEdit|write_file|replace|apply_patch`; объединяется с существующими записями, никогда не затирает чужие хуки; сломанный JSON пропускается с предупреждением.
