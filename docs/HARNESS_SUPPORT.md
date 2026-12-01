@@ -1,6 +1,6 @@
 # Harness integration inventory
 
-Generated from vendored harness-kit 1.10.5; run `node skill/scripts/gen-harness-support.mjs --write` after registry or integration changes.
+Generated from vendored harness-kit 2.0.0; run `node skill/scripts/gen-harness-support.mjs --write` after registry or integration changes.
 
 Registry status and surfaces below are kit metadata, **not** evidence that stop-ai-slop has been tested with that harness or version. Only the final column describes this project's current integration. A dash or absent surface is not a statement about what the product itself supports.
 

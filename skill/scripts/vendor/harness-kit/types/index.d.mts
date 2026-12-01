@@ -59,6 +59,7 @@ export interface RegistryHarness {
   skills?: { global?: string[]; project?: string[] };
   rules?: RegistryRule[];
   manifests?: Record<string, string>;
+  envOverrides?: Record<string, string>;
   notes?: string;
 }
 
@@ -91,6 +92,17 @@ export function mergeHooks(
   template: Record<string, unknown>,
   options: { shape: MergeShape; isMine: (command: unknown) => boolean },
 ): Record<string, unknown>;
+
+export function locatorFor(shape: MergeShape, event: string | null, index: number): (string | number)[];
+
+export interface StripOwnedResult {
+  config: Record<string, unknown>;
+  removed: number;
+}
+export function stripOwned(
+  config: Record<string, unknown>,
+  options: { records: OwnershipRecord[]; isMine?: (command: unknown) => boolean },
+): StripOwnedResult;
 
 export function mergeMcpServers(
   existing: Record<string, unknown>,
@@ -179,7 +191,6 @@ export interface CheckDriftOpts {
   shape: MergeShape;
   identify: (command: unknown) => boolean;
   pathExists: (cliPath: string) => boolean;
-  isMine?: (command: unknown) => boolean;
   extract?: (command: unknown) => string | null;
 }
 
@@ -240,9 +251,11 @@ export function hashValue(value: unknown): string;
 export function resolveLocator(root: unknown, locator: (string | number)[]): unknown;
 export function readOwnership(root: string): { version: number; entries: OwnershipRecord[] };
 export function recordOwnership(root: string, owner: string, file: string, config: Record<string, unknown>, locators: (string | number)[][]): void;
+export function clearOwnership(root: string, owner: string, file?: string): void;
 export function ownedLocators(root: string, owner: string, file?: string): OwnershipRecord[];
 export function entryMatchesHash(config: Record<string, unknown>, record: OwnershipRecord): boolean;
 
-export function linkState(target: string, source: string): LinkResult['state'];
+export function linkState(source: string, target: string): LinkResult['state'];
 export function linkDir(source: string, target: string): LinkResult;
 export function unlinkDir(source: string, target: string): LinkResult;
+export function normalizeLinkTarget(raw: unknown): string;
