@@ -1,4 +1,6 @@
 //! Node-compatible prose checks, excluding the optional rhythm analysis.
+#[cfg(feature = "node-deflate")]
+pub mod node_deflate;
 mod patterns;
 pub mod rhythm;
 

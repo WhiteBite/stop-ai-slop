@@ -40,7 +40,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Architecture | Experimental native graph, cycles, layers, limits, capabilities and hotspots | Full parity and config, paths, diff, generated filtering, formats and performance; explicitly support or reject external engines |
 | Clones | Native exact and near-clone checks | Complete parity and adversarial checks; AST Type-2/Type-3 clone work remains separate |
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
-| Prose | Native non-rhythm checks; experimental rhythm components use injected compression lengths and match Node-derived fixtures; native CLI still rejects rhythm | Provide Node-compatible compression and prove fixture/CLI parity, including adversarial Unicode, thresholds and protected terms |
+| Prose | Native non-rhythm checks; experimental opt-in Node-derived compressor and rhythm components match fixtures and a local length corpus; native CLI still rejects rhythm | Validate the opt-in provider and rhythm parity across the platform/Node matrix, then integrate CLI with failure handling and broader adversarial tests |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
 | Fix and write-time hooks | Node remains the supported implementation | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
@@ -52,23 +52,32 @@ manual flows. Coverage must be established per harness and per surface.
 | Platform binaries and fallback | No native distribution/launcher yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
-### Rhythm compression blocker
+### Experimental rhythm compression
 
-The experimental `slop-prose::rhythm` components exercise cadence, MATTR and
-paragraph symmetry using Node-recorded compressed lengths; they are not wired
-to the CLI. `--rhythm` and `proseRhythm: true` remain fail-closed. Passing the
-fixture suite is not proof of general parity, and the injected compressor must
-return an error when it cannot meet the compatibility contract.
+The CLI still rejects `--rhythm` and `proseRhythm: true`. The optional
+`slop-prose` feature `node-deflate` builds a pinned subset of Node 22.22.3's
+Chromium-modified zlib with project-prefixed symbols. It is not linked by the
+default build or enabled in the CLI. Sources, licenses, provenance and hashes
+are under `crates/slop-prose/vendor/node-zlib/`; the offline integrity check
+and tamper tests guard the pin. Vendored source is excluded from this project's
+style scan, not from its integrity check or future security review.
 
-On Linux with Node 22.22.3 (`zlib` version `1.3.1-e00f703`), trial raw-DEFLATE
-implementations produced different compressed lengths from Node: zlib-rs 0.6.9
-on 109 of 200 mixed test inputs, and flate2 1.1.11 with statically built stock
-zlib 1.3.1 (libz-sys 1.1.24) on 158 of 300. These exploratory samples differ;
-counts are not a comparative benchmark. Exact output depends on Node's zlib build
-and can change across Node versions. Before enabling native rhythm, establish a
-supported Node/version contract and test the actual compression provider across
-platforms and inputs near the 0.36 cutoff; do not substitute an approximate
-compressor or assume a stock zlib version is equivalent.
+On Linux x64, the provider matched raw-DEFLATE lengths for all 369 deterministic
+inputs against Node 18.20.8, 20.19.6, 22.14.0, 22.22.3 and 24.13.0. Inputs
+include the 50 prose fixtures, binary data, chunk boundaries and prose examples
+on both sides of the 0.36 cutoff. Rhythm findings also match the recorded Node
+fixtures with this provider. `node-deflate-experiment` adds Linux, macOS and
+Windows CI jobs against Node 18/20/22; their results are not yet confirmed.
+This finite corpus is not proof of parity for other versions, architectures or
+inputs. The pinned copy also needs a security-update policy and review before
+distribution.
+
+The Chromium modification matters: on Linux, zlib-rs 0.6.9 had 109 different
+lengths in 200 exploratory inputs, and stock zlib 1.3.1 via flate2 had 158 in
+300; these samples differ and are not a comparative benchmark. Do not substitute
+an approximate compressor or assume matching stock zlib versions are equivalent.
+Before enabling native rhythm, establish a version contract, validate the CI
+matrix and extend end-to-end, Unicode, threshold and failure-path tests.
 
 Ordering: finish drift and parity first, then hook/MCP and harness-kit integration,
 then deep graph, packaging/performance and end-to-end release gates. Some work
