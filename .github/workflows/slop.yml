@@ -53,6 +53,9 @@ jobs:
       - run: node skill/scripts/rust/gen-arch-resolve-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-clone-data.mjs --check
       - run: node skill/scripts/rust/gen-clone-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-drift-manifest-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-drift-nearest-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-drift-import-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-prose-patterns.mjs --check
       - run: node skill/scripts/rust/gen-prose-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check

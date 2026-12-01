@@ -1,0 +1,11 @@
+[package]
+name = "slop-drift"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+regress = { version = "=0.12.0", features = ["utf16"] }
+serde_json = { version = "=1.0.108", features = ["preserve_order"] }
+slop-core = { path = "../slop-core" }
+slop-arch = { path = "../slop-arch" }
