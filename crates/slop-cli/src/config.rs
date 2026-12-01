@@ -28,6 +28,7 @@ pub struct Config {
     pub scan_generated: bool,
     pub ui_allow_tokens: Vec<String>,
     pub prose_protect_terms: Vec<String>,
+    pub prose_rhythm: bool,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
     harness_rules: HashMap<String, Option<Severity>>,
@@ -445,11 +446,15 @@ impl Config {
                     }
                 }
                 "proseRhythm" => {
-                    if value != "false" {
+                    if value != "true" && value != "false" {
+                        return Err(err("proseRhythm must be true or false"));
+                    }
+                    if value == "true" && !cfg!(feature = "node-deflate") {
                         return Err(err(
-                            "proseRhythm is unsupported by the native CLI; use the Node CLI",
+                            "proseRhythm is unsupported by this native build; use the Node CLI",
                         ));
                     }
+                    config.prose_rhythm = value == "true";
                 }
                 "rules" | "harnessRules" => section = key,
                 "overrides" => {

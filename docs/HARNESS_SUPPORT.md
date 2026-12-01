@@ -6,7 +6,7 @@ Registry status and surfaces below are kit metadata, **not** evidence that stop-
 
 Automatic installer tests exercise config generation, preservation of representative foreign hooks and idempotence. They do not launch the agents. The Node `--mcp` stdio server can be configured manually by compatible clients; client-by-client MCP setup and interoperability are not established by this table. Skill discovery, hook events, payloads and exits require testing against real product versions.
 
-For shared Codex, Devin and optional Claude hook files, the installer recognizes its current scanner command and legacy paths containing a `stop-ai-slop` directory. Ambiguous commands such as another `scan.mjs --pre-tool` are left untouched, even if they happen to be an old installation. The legacy path convention remains a heuristic, not cryptographic ownership; check the config when migrating. The Copilot file is tool-owned and rewritten.
+For shared Codex, Devin and optional Claude hook files, the installer recognizes its current scanner command and legacy paths containing a `stop-ai-slop` directory. Ambiguous commands such as another `scan.mjs --pre-tool` are left untouched, even if they happen to be an old installation. The legacy path convention remains a heuristic, not cryptographic ownership; check the config when migrating. The Copilot tool-specific file is refreshed only when its existing config matches the canonical owned shape; malformed, foreign or modified configs are preserved and reported as skipped. The installer may still update other surfaces.
 
 | Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |
 | --- | --- | --- | --- | --- |

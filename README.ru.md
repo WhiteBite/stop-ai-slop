@@ -320,7 +320,7 @@ fix-suggestions: [{"file":"src/a.ts","line":3,"rule":"changelog-marker","kind":"
 Пишет конфиги хуков агентов, вызывающие `node <abs>/scan.mjs --pre-tool`:
 
 - **`.codex/hooks.json`** — Codex CLI, конверт в стиле Claude; matcher `Write|Edit|MultiEdit|write_file|replace|apply_patch`; объединяется с существующими записями, никогда не затирает чужие хуки; сломанный JSON пропускается с предупреждением.
-- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); свой файл перезаписывается каждый раз; без matcher в этом формате — shape-gating держит безопасность; timeout 30s.
+- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); канонический собственный хук обновляется при необходимости; чужой, изменённый или некорректный конфиг сохраняется и отмечается как пропущенный (другие поверхности могут установиться); без matcher в этом формате — shape-gating держит безопасность; timeout 30s.
 - **`.devin/hooks.v1.json`** — Devin CLI, без matcher → все инструменты → shape-gating. Идемпотентно; обновляет встроенный путь к сканеру на месте.
 
 Печатает готовые для вставки сниппеты для Gemini CLI (`.gemini/settings.json`, `hooks.BeforeTool`, matcher `write_file|replace`, timeout ms) и Qwen Code (`.qwen/settings.json`, `hooks.PreToolUse`) — `settings.json` глобален для пользователя, поэтому автоматически не редактируется.

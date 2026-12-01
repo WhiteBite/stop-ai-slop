@@ -8,7 +8,7 @@ import { PROFILES } from "../src/profiles.mjs"
 
 const CP = (...cps) => String.fromCodePoint(...cps)
 const BS = CP(0x5c)
-export async function runCorePart3({ check, runCli, selfPath, dir, narrative, byRel }) {
+export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrative, byRel }) {
     const stdinPayload = JSON.stringify({ tool_input: { file_path: join(dir, "sabotage.ts") } })
     let stdinBlocked = false
     try {

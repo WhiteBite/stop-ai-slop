@@ -22,6 +22,9 @@ jobs:
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node tests/skill-install/test.mjs
       - run: node tests/harness-install/test.mjs
+      - run: node tests/harness-install/copilot-conflicts.mjs
+      - run: node tests/harness-install/symlinks.mjs
+      - run: node tests/cli-output/test.mjs
       - run: node tests/harness-install/golden.mjs
       - run: node tests/harness-install/vendor-integrity.mjs
       - run: node tests/harness-install/npm-package.mjs
@@ -110,6 +113,7 @@ jobs:
       - run: node tests/node-deflate/integrity.mjs
       - run: cargo test -p slop-prose --features node-deflate --locked
       - run: cargo build -p slop-prose --example deflate_probe --features node-deflate --release --locked
+      - run: cargo build -p slop-cli --features node-deflate --release --locked
       - run: node tests/node-deflate/symbols.mjs
       - name: Compare experimental raw DEFLATE with Node
         shell: bash
@@ -117,6 +121,9 @@ jobs:
           bin=target/release/examples/deflate_probe
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
           node skill/scripts/rust/test-node-deflate.mjs "$bin"
+          cli=target/release/stop-ai-slop
+          if [ "$RUNNER_OS" = "Windows" ]; then cli="$cli.exe"; fi
+          node skill/scripts/rust/test-native-rhythm.mjs "$cli"
 
   rust-platform-smoke:
     runs-on: ${{ matrix.os }}

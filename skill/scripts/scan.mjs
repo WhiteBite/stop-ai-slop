@@ -31,6 +31,9 @@ const isMain = (() => {
 })()
 if (isMain) {
   const exitCode = main(process.argv.slice(2))
-  if (exitCode instanceof Promise) exitCode.then((code) => process.exit(code), () => process.exit(2))
-  else process.exit(exitCode)
+  if (exitCode instanceof Promise) exitCode.then((code) => { process.exitCode = code }, (error) => {
+    console.error(`slop-gate: ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
+    process.exitCode = 2
+  })
+  else process.exitCode = exitCode
 }
