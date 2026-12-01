@@ -17,9 +17,9 @@ const NON_CODE_CLONE_PROFILES = new Set([
   PROFILES.gherkin,
 ])
 
-const BOILERPLATE_LINE_RE = /^(?:import\b|export\s+(?:type\s+)?\{|from\s+["']|package\s+\w|use\s+\w|#[a-z]|[\[\]{}(),;]+$)/
+export const BOILERPLATE_LINE_RE = /^(?:import\b|export\s+(?:type\s+)?\{|from\s+["']|package\s+\w|use\s+\w|#[a-z]|[\[\]{}(),;]+$)/
 
-const KEYWORDS = new Set([
+export const KEYWORDS = new Set([
   "async", "await", "break", "case", "catch", "class", "const", "continue", "def", "default", "defer",
   "delete", "do", "elif", "else", "enum", "err", "except", "export", "extends", "false", "finally", "fn",
   "for", "from", "func", "function", "go", "if", "impl", "import", "in", "instanceof", "interface", "is",

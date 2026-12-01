@@ -496,18 +496,18 @@ function main(argv) {
     console.log("gen-oracle: in sync")
     return
   }
-  if (mode === "--diff-bin" || mode === "--diff-bin-l1-integrity" || mode === "--diff-bin-l1-integrity-prose" || mode === "--diff-bin-l1-integrity-prose-ui") {
+  if (mode === "--diff-bin" || mode === "--diff-bin-l1-integrity" || mode === "--diff-bin-l1-integrity-prose" || mode === "--diff-bin-l1-integrity-prose-ui" || mode === "--diff-bin-implemented") {
     const bin = argv[1]
     if (!bin) {
-      console.error("usage: gen-oracle.mjs --diff-bin|--diff-bin-l1-integrity|--diff-bin-l1-integrity-prose|--diff-bin-l1-integrity-prose-ui <binary-path>")
+      console.error("usage: gen-oracle.mjs --diff-bin|--diff-bin-l1-integrity|--diff-bin-l1-integrity-prose|--diff-bin-l1-integrity-prose-ui|--diff-bin-implemented <binary-path>")
       process.exit(2)
     }
     const oracle = JSON.parse(readFileSync(ORACLE_PATH, "utf8"))
-    const workspaceModes = mode === "--diff-bin" ? null : mode === "--diff-bin-l1-integrity-prose-ui" ? ["prose", "ui"] : mode === "--diff-bin-l1-integrity-prose" ? ["prose"] : []
+    const workspaceModes = mode === "--diff-bin" ? null : mode === "--diff-bin-implemented" ? ["prose", "ui", "clones"] : mode === "--diff-bin-l1-integrity-prose-ui" ? ["prose", "ui"] : mode === "--diff-bin-l1-integrity-prose" ? ["prose"] : []
     diffAgainstBinary(bin, oracle, workspaceModes)
     return
   }
-  console.error("usage: gen-oracle.mjs --write | --check | --diff-bin <bin> | --diff-bin-l1-integrity <bin> | --diff-bin-l1-integrity-prose <bin> | --diff-bin-l1-integrity-prose-ui <bin>")
+  console.error("usage: gen-oracle.mjs --write | --check | --diff-bin <bin> | --diff-bin-l1-integrity <bin> | --diff-bin-l1-integrity-prose <bin> | --diff-bin-l1-integrity-prose-ui <bin> | --diff-bin-implemented <bin>")
   process.exit(2)
 }
 

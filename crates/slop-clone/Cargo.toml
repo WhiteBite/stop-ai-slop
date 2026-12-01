@@ -1,0 +1,13 @@
+[package]
+name = "slop-clone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+slop-core = { path = "../slop-core" }
+regress = { version = "=0.12.0", features = ["utf16"] }
+
+[dev-dependencies]
+serde_json = { version = "=1.0.108", features = ["preserve_order"] }
+slop-integrity = { path = "../slop-integrity" }

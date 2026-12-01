@@ -1,0 +1,3694 @@
+[
+  {
+    "name": "l5-clone-block-dup",
+    "files": {
+      "src/a.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "l5-clone-block-dup",
+    "files": {
+      "src/a.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/a.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/b.ts:1",
+          "fixHint": "reuse or extract shared helper with src/b.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/b.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "l5-clone-block-dup",
+    "files": {
+      "src/a.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "l5-clone-block-dup",
+    "files": {
+      "src/a.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function computeRetryBudget(attempts: number, baseMs: number): number {\n  const clamped = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < clamped; i++) {\n    const backoff = baseMs * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "renamed",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "renamed",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/a.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/b.ts:1",
+          "fixHint": "reuse or extract shared helper with src/b.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/b.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "renamed",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "renamed",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "near",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total -= Math.round(backoff + jitter)"
+          ],
+          "reason": "10-SLOC near-duplicate of src/a.ts:1 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs src/a.ts:1 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total -= Math.round(backoff + jitter)"
+          ],
+          "reason": "10-SLOC near-duplicate of src/a.ts:1 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs src/a.ts:1 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total -= Math.round(backoff + jitter)"
+          ],
+          "reason": "10-SLOC near-duplicate of src/a.ts:1 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs src/a.ts:1 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near-far",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.max(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  throw total\n}\n"
+    },
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near-far",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.max(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  throw total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near-far",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.max(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  throw total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near-far",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.max(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  throw total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "same-file",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n\nexport function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/a.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 13,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "same-file",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n\nexport function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/a.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 13,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "same-file",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n\nexport function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "same-file",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n\nexport function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "tests-excluded",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/a.test.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 11,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "tests-excluded",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/a.test.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 11,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "tests-excluded",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/a.test.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 11,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "tests-excluded",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/a.test.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 11,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "boilerplate-clean",
+    "files": {
+      "a.ts": "import { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'",
+      "b.ts": "import { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'"
+    },
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 28,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "boilerplate-clean",
+    "files": {
+      "a.ts": "import { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'",
+      "b.ts": "import { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'"
+    },
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 28,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "boilerplate-clean",
+    "files": {
+      "a.ts": "import { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'",
+      "b.ts": "import { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'"
+    },
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 28,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "boilerplate-clean",
+    "files": {
+      "a.ts": "import { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'\nimport { x } from 'pkg'",
+      "b.ts": "import { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'\nimport { y } from 'pkg'"
+    },
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 28,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "near-duplicates-and-exact",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/c.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 33,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 33.33333333333333
+    }
+  },
+  {
+    "name": "near-duplicates-and-exact",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/c.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/a.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/b.ts:1",
+          "fixHint": "reuse or extract shared helper with src/b.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/b.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 33,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 33.33333333333333
+    }
+  },
+  {
+    "name": "near-duplicates-and-exact",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/c.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/a.ts:1",
+          "fixHint": "reuse or extract shared helper with src/a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 33,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 33.33333333333333
+    }
+  },
+  {
+    "name": "near-duplicates-and-exact",
+    "files": {
+      "src/a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/c.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 33,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 33.33333333333333
+    }
+  },
+  {
+    "name": "reversed-utf",
+    "files": {
+      "src/Я.ts": "export function 🚀(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/😀.ts": "export function 🦉(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/😀.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of src/Я.ts:1",
+          "fixHint": "reuse or extract shared helper with src/Я.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "src/Я.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "reversed-utf",
+    "files": {
+      "src/Я.ts": "export function 🚀(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/😀.ts": "export function 🦉(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "reversed-utf",
+    "files": {
+      "src/Я.ts": "export function 🚀(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/😀.ts": "export function 🦉(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "reversed-utf",
+    "files": {
+      "src/Я.ts": "export function 🚀(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "src/😀.ts": "export function 🦉(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "python",
+    "files": {
+      "src/a.py": "def calc(n):\n    total = 0\n    for i in range(n):\n        total += i\n    if total > n:\n        return total\n    return n\n",
+      "src/b.py": "def run(x):\n    value = 3\n    for i in range(x):\n        value += i\n    if value > x:\n        return value\n    return x\n"
+    },
+    "min": 4,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "src/b.py",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 2,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "5-SLOC duplicate of src/a.py:2",
+          "fixHint": "reuse or extract shared helper with src/a.py:2 instead of duplicating 5 SLOC",
+          "related": [
+            {
+              "rel": "src/a.py",
+              "lineNo": 2,
+              "message": "existing copy (5 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 14,
+      "duplicatedSloc": 5,
+      "cloneDensityPct": 35.714285714285715
+    }
+  },
+  {
+    "name": "python",
+    "files": {
+      "src/a.py": "def calc(n):\n    total = 0\n    for i in range(n):\n        total += i\n    if total > n:\n        return total\n    return n\n",
+      "src/b.py": "def run(x):\n    value = 3\n    for i in range(x):\n        value += i\n    if value > x:\n        return value\n    return x\n"
+    },
+    "min": 4,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 14,
+      "duplicatedSloc": 5,
+      "cloneDensityPct": 35.714285714285715
+    }
+  },
+  {
+    "name": "python",
+    "files": {
+      "src/a.py": "def calc(n):\n    total = 0\n    for i in range(n):\n        total += i\n    if total > n:\n        return total\n    return n\n",
+      "src/b.py": "def run(x):\n    value = 3\n    for i in range(x):\n        value += i\n    if value > x:\n        return value\n    return x\n"
+    },
+    "min": 4,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 14,
+      "duplicatedSloc": 5,
+      "cloneDensityPct": 35.714285714285715
+    }
+  },
+  {
+    "name": "python",
+    "files": {
+      "src/a.py": "def calc(n):\n    total = 0\n    for i in range(n):\n        total += i\n    if total > n:\n        return total\n    return n\n",
+      "src/b.py": "def run(x):\n    value = 3\n    for i in range(x):\n        value += i\n    if value > x:\n        return value\n    return x\n"
+    },
+    "min": 4,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 14,
+      "duplicatedSloc": 5,
+      "cloneDensityPct": 35.714285714285715
+    }
+  },
+  {
+    "name": "matrix-4-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-4-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 4,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 4,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "7-SLOC duplicate of a.ts:4",
+          "fixHint": "reuse or extract shared helper with a.ts:4 instead of duplicating 7 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "existing copy (7 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 4,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "7-SLOC duplicate of a.ts:4",
+          "fixHint": "reuse or extract shared helper with a.ts:4 instead of duplicating 7 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "existing copy (7 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total -= Math.round(backoff + jitter)"
+          ],
+          "reason": "6-SLOC near-duplicate of a.ts:4 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs a.ts:4 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 4,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "7-SLOC duplicate of a.ts:4",
+          "fixHint": "reuse or extract shared helper with a.ts:4 instead of duplicating 7 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "existing copy (7 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 5,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "7-SLOC duplicate of a.ts:4",
+          "fixHint": "reuse or extract shared helper with a.ts:4 instead of duplicating 7 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "existing copy (7 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total *= Math.round(backoff + jitter)"
+          ],
+          "reason": "6-SLOC near-duplicate of a.ts:4 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs a.ts:4 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-6-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 4,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "7-SLOC duplicate of a.ts:4",
+          "fixHint": "reuse or extract shared helper with a.ts:4 instead of duplicating 7 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 4,
+              "message": "existing copy (7 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-6-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 6,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 7,
+      "cloneDensityPct": 31.818181818181817
+    }
+  },
+  {
+    "name": "matrix-8-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 2,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "9-SLOC duplicate of a.ts:2",
+          "fixHint": "reuse or extract shared helper with a.ts:2 instead of duplicating 9 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "existing copy (9 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 2,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "9-SLOC duplicate of a.ts:2",
+          "fixHint": "reuse or extract shared helper with a.ts:2 instead of duplicating 9 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "existing copy (9 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total -= Math.round(backoff + jitter)"
+          ],
+          "reason": "8-SLOC near-duplicate of a.ts:2 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs a.ts:2 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 2,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "9-SLOC duplicate of a.ts:2",
+          "fixHint": "reuse or extract shared helper with a.ts:2 instead of duplicating 9 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "existing copy (9 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 2,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "9-SLOC duplicate of a.ts:2",
+          "fixHint": "reuse or extract shared helper with a.ts:2 instead of duplicating 9 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "existing copy (9 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total *= Math.round(backoff + jitter)"
+          ],
+          "reason": "8-SLOC near-duplicate of a.ts:2 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs a.ts:2 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-8-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 2,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "9-SLOC duplicate of a.ts:2",
+          "fixHint": "reuse or extract shared helper with a.ts:2 instead of duplicating 9 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 2,
+              "message": "existing copy (9 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-8-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 8,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 9,
+      "cloneDensityPct": 40.909090909090914
+    }
+  },
+  {
+    "name": "matrix-10-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of a.ts:1",
+          "fixHint": "reuse or extract shared helper with a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-same",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of a.ts:1",
+          "fixHint": "reuse or extract shared helper with a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-renamed",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function calculate(tries: number, delay: number) {\n  const limit = Math.max(1, Math.min(tries, 10))\n  let sum = 0\n  for (let i = 0; i < limit; i++) {\n    const time = delay * Math.pow(2, i)\n    const noise = (time * ((i * 37) % 100)) / 1000\n    sum += Math.round(time + noise)\n  }\n  if (sum > 42) return 42\n  return sum\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total -= Math.round(backoff + jitter)"
+          ],
+          "reason": "10-SLOC near-duplicate of a.ts:1 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs a.ts:1 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-drift",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total -= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of a.ts:1",
+          "fixHint": "reuse or extract shared helper with a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-literal",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 16) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 0) return 0\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of a.ts:1",
+          "fixHint": "reuse or extract shared helper with a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-commented",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  // explanation\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [],
+      "nearFindings": [
+        {
+          "rel": "b.ts",
+          "rule": "arch/copy-paste-drift",
+          "severity": "warning",
+          "lineNo": 7,
+          "lines": [
+            "total *= Math.round(backoff + jitter)"
+          ],
+          "reason": "10-SLOC near-duplicate of a.ts:1 with 1 drifted line(s)",
+          "fixHint": "check whether the 1-line difference vs a.ts:1 is a missed fix, then extract a shared helper",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "near-twin (1 drifted line(s))"
+            }
+          ]
+        }
+      ],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-operator",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total *= Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 0,
+      "cloneDensityPct": 0
+    }
+  },
+  {
+    "name": "matrix-10-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": null,
+    "expected": {
+      "findings": [
+        {
+          "rel": "b.ts",
+          "rule": "clone/block-dup",
+          "severity": "warning",
+          "lineNo": 1,
+          "lines": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "reason": "11-SLOC duplicate of a.ts:1",
+          "fixHint": "reuse or extract shared helper with a.ts:1 instead of duplicating 11 SLOC",
+          "related": [
+            {
+              "rel": "a.ts",
+              "lineNo": 1,
+              "message": "existing copy (11 SLOC)"
+            }
+          ]
+        }
+      ],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/a.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "src/b.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  },
+  {
+    "name": "matrix-10-crlf",
+    "files": {
+      "a.ts": "export function retry(attempts: number, base: number) {\n  const count = Math.max(1, Math.min(attempts, 10))\n  let total = 0\n  for (let i = 0; i < count; i++) {\n    const backoff = base * Math.pow(2, i)\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\n    total += Math.round(backoff + jitter)\n  }\n  if (total > 60000) return 60000\n  return total\n}\n",
+      "b.ts": "export function retry(attempts: number, base: number) {\r\n  const count = Math.max(1, Math.min(attempts, 10))\r\n  let total = 0\r\n  for (let i = 0; i < count; i++) {\r\n    const backoff = base * Math.pow(2, i)\r\n    const jitter = (backoff * ((i * 37) % 100)) / 1000\r\n    total += Math.round(backoff + jitter)\r\n  }\r\n  if (total > 60000) return 60000\r\n  return total\r\n}\r\n"
+    },
+    "min": 10,
+    "near": true,
+    "changed": [
+      "other.ts"
+    ],
+    "expected": {
+      "findings": [],
+      "nearFindings": [],
+      "totalSloc": 22,
+      "duplicatedSloc": 11,
+      "cloneDensityPct": 50
+    }
+  }
+]
