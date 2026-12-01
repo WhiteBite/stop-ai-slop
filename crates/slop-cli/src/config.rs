@@ -1,6 +1,10 @@
 //! Supported native scan configuration. Unported sections fail closed.
 
-use slop_core::{find_core_rule, Finding, Severity};
+use slop_arch::{advanced::CapabilityRule, analysis::Layer};
+use slop_core::{
+    baseline::{js_trim, js_whitespace},
+    find_core_rule, Finding, Severity,
+};
 use slop_format::is_harness_rule;
 use std::{collections::HashMap, fs, io, path::Path};
 
@@ -15,6 +19,9 @@ pub struct Config {
     pub max_length: Option<usize>,
     pub arch_max_file_lines: Option<usize>,
     pub arch_max_dir_entries: Option<usize>,
+    pub arch_allow_cycles: Vec<Vec<String>>,
+    pub arch_layers: Vec<Layer>,
+    pub arch_forbidden_capabilities: Vec<CapabilityRule>,
     pub clone_min_lines: Option<usize>,
     pub exclude_paths: Vec<String>,
     pub generated_paths: Vec<String>,
@@ -28,7 +35,7 @@ pub struct Config {
 }
 
 fn unquote(value: &str) -> &str {
-    let value = value.trim();
+    let value = js_trim(value);
     if value.len() >= 2
         && ((value.starts_with('"') && value.ends_with('"'))
             || (value.starts_with('\'') && value.ends_with('\'')))
@@ -39,6 +46,31 @@ fn unquote(value: &str) -> &str {
     }
 }
 
+fn inline_list(value: &str) -> Vec<String> {
+    let v = js_trim(value);
+    if v.is_empty() || v == "[]" {
+        return Vec::new();
+    }
+    let body = v
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(v);
+    body.split(',')
+        .map(|part| unquote(js_trim(part)))
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+fn cycle_members(value: &str) -> Vec<String> {
+    value
+        .replace("<->", ",")
+        .replace("->", ",")
+        .split(',')
+        .map(js_trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
 fn normalized(value: &str) -> String {
     value
         .strip_prefix("./")
@@ -119,12 +151,123 @@ impl Config {
         let mut section = "";
         let mut entry_indent = 0;
         let mut sub = "";
+        let mut layer_indent = 0;
+        let mut layer_sub = "";
+        let mut layer_entry = false;
         for (index, raw) in text.split('\n').enumerate() {
-            let line = raw.trim();
+            let line = js_trim(raw);
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
             let err = |message: &str| format!("{}:{}: {message}", path.display(), index + 1);
+            if section == "archAllowCycles" && line.starts_with('-') {
+                let value = unquote(line[1..].trim());
+                if !value.is_empty() {
+                    let cycle = cycle_members(value);
+                    if cycle.len() >= 2 {
+                        config.arch_allow_cycles.push(cycle);
+                    }
+                }
+                continue;
+            }
+            if (section == "archLayers" || section == "archForbiddenCapabilities")
+                && (line.starts_with('-') || raw.starts_with(js_whitespace))
+            {
+                let cap = section == "archForbiddenCapabilities";
+                let indent = raw
+                    .chars()
+                    .take_while(|ch| js_whitespace(*ch))
+                    .map(char::len_utf16)
+                    .sum::<usize>();
+                let mut body = line;
+                let mut new_item = false;
+                if let Some(rest) = body.strip_prefix('-') {
+                    if !layer_entry || indent <= layer_indent {
+                        if cap {
+                            config.arch_forbidden_capabilities.push(CapabilityRule {
+                                name: String::new(),
+                                patterns: Vec::new(),
+                                forbid: Vec::new(),
+                            });
+                        } else {
+                            config.arch_layers.push(Layer {
+                                name: String::new(),
+                                patterns: Vec::new(),
+                                allow: Vec::new(),
+                            });
+                        }
+                        layer_entry = true;
+                        layer_indent = indent;
+                        layer_sub = "";
+                        body = rest.trim();
+                        new_item = true;
+                    } else {
+                        let item = unquote(rest.trim());
+                        if !item.is_empty() {
+                            if cap {
+                                let entry = config.arch_forbidden_capabilities.last_mut().unwrap();
+                                match layer_sub {
+                                    "match" => entry.patterns.push(item.into()),
+                                    "forbid" => entry.forbid.push(item.into()),
+                                    _ => (),
+                                }
+                            } else {
+                                let entry = config.arch_layers.last_mut().unwrap();
+                                match layer_sub {
+                                    "match" => entry.patterns.push(item.into()),
+                                    "allow" => entry.allow.push(item.into()),
+                                    _ => (),
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                }
+                if layer_entry && (new_item || indent > layer_indent) {
+                    if let Some((key, value)) = body.split_once(':') {
+                        let key = key.trim();
+                        let val = unquote(value.trim());
+                        if key == "name" {
+                            if cap {
+                                config.arch_forbidden_capabilities.last_mut().unwrap().name =
+                                    val.into();
+                            } else {
+                                config.arch_layers.last_mut().unwrap().name = val.into();
+                            }
+                            layer_sub = "";
+                        } else if key == "match"
+                            || (cap && key == "forbid")
+                            || (!cap && key == "allow")
+                        {
+                            layer_sub = match key {
+                                "match" => "match",
+                                "allow" => "allow",
+                                _ => "forbid",
+                            };
+                            if !val.is_empty() {
+                                let list = inline_list(value);
+                                if cap {
+                                    let entry =
+                                        config.arch_forbidden_capabilities.last_mut().unwrap();
+                                    if key == "match" {
+                                        entry.patterns.extend(list)
+                                    } else {
+                                        entry.forbid.extend(list)
+                                    }
+                                } else {
+                                    let entry = config.arch_layers.last_mut().unwrap();
+                                    if key == "match" {
+                                        entry.patterns.extend(list)
+                                    } else {
+                                        entry.allow.extend(list)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             if (section == "proseProtectTerms" || section == "uiAllowTokens")
                 && line.starts_with('-')
             {
@@ -149,9 +292,7 @@ impl Config {
                 }
                 continue;
             }
-            if (section == "rules" || section == "harnessRules")
-                && raw.starts_with(char::is_whitespace)
-            {
+            if (section == "rules" || section == "harnessRules") && raw.starts_with(js_whitespace) {
                 if let Some((key, val)) = line.split_once(':') {
                     let id = key.trim();
                     let is_harness = section == "harnessRules";
@@ -164,10 +305,12 @@ impl Config {
                 }
                 continue;
             }
-            if section == "overrides"
-                && (line.starts_with('-') || raw.starts_with(char::is_whitespace))
-            {
-                let indent = raw.len() - raw.trim_start().len();
+            if section == "overrides" && (line.starts_with('-') || raw.starts_with(js_whitespace)) {
+                let indent = raw
+                    .chars()
+                    .take_while(|ch| js_whitespace(*ch))
+                    .map(char::len_utf16)
+                    .sum::<usize>();
                 let mut body = line;
                 if let Some(rest) = body.strip_prefix('-') {
                     if config.overrides.is_empty() || indent <= entry_indent {
@@ -209,7 +352,7 @@ impl Config {
                 }
                 continue;
             }
-            if raw.starts_with(char::is_whitespace) {
+            if raw.starts_with(js_whitespace) {
                 return Err(err("unsupported configuration structure; use the Node CLI"));
             }
             let Some((key, value)) = raw.split_once(':') else {
@@ -228,6 +371,20 @@ impl Config {
                             .filter(|n| *n > 0)
                             .ok_or_else(|| err("maxCommentLength must be a positive integer"))?,
                     );
+                }
+                "archAllowCycles" => {
+                    section = key;
+                    if !value.is_empty() {
+                        let members = cycle_members(value);
+                        if members.len() >= 2 {
+                            config.arch_allow_cycles.push(members);
+                        }
+                    }
+                }
+                "archLayers" | "archForbiddenCapabilities" => {
+                    section = key;
+                    layer_entry = false;
+                    layer_sub = "";
                 }
                 "archMaxFileLines" | "archMaxDirEntries" => {
                     let n = value

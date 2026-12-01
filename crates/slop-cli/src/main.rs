@@ -30,6 +30,8 @@ struct Options {
     strict: bool,
     integrity: bool,
     arch: bool,
+    hotspots: bool,
+    arch_engine_native: bool,
     max_file_lines: Option<usize>,
     max_dir_entries: Option<usize>,
     layers: Option<String>,
@@ -89,6 +91,8 @@ fn parse_options() -> Result<Options, String> {
         strict: false,
         integrity: false,
         arch: false,
+        hotspots: false,
+        arch_engine_native: false,
         max_file_lines: None,
         max_dir_entries: None,
         layers: None,
@@ -134,6 +138,13 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
             "--integrity" => options.integrity = true,
             "--arch" => options.arch = true,
+            "--hotspots" => options.hotspots = true,
+            "--arch-engine" => {
+                if args.next().as_deref() != Some("native") {
+                    return Err("only --arch-engine native is supported; use the Node CLI".into());
+                }
+                options.arch_engine_native = true;
+            }
             "--layers" => {
                 options.layers = Some(args.next().ok_or("--layers requires JSON or a file")?)
             }
@@ -195,12 +206,17 @@ fn parse_options() -> Result<Options, String> {
     if !options.arch
         && (options.max_file_lines.is_some()
             || options.max_dir_entries.is_some()
-            || options.layers.is_some())
+            || options.layers.is_some()
+            || options.hotspots
+            || options.arch_engine_native)
     {
         return Err("architecture options require --arch".into());
     }
-    if !options.clones && (options.near_clones || options.clone_min_lines.is_some()) {
-        return Err("clone options require --clones".into());
+    if (!options.clones && options.near_clones)
+        || (!(options.clones || options.arch && options.hotspots)
+            && options.clone_min_lines.is_some())
+    {
+        return Err("clone options require --clones or --arch --hotspots".into());
     }
     if !options.prose && (options.pr_body || options.commit_message || options.input.is_some()) {
         return Err("prose options require --prose".into());
@@ -652,12 +668,12 @@ fn arch_scan(
     let layers = if let Some(argument) = &options.layers {
         parse_arch_layers(root, argument)?
     } else {
-        Vec::new()
+        config.arch_layers.clone()
     };
     let graph_opts = slop_arch::analysis::GraphOptions {
         layers: &layers,
+        allow_cycles: &config.arch_allow_cycles,
         changed_files: changed.as_ref(),
-        ..Default::default()
     };
     let mut findings = slop_arch::analysis::analyze_graph(&records, &ctx, &graph_opts);
     let scopes: Vec<_> = options
@@ -688,6 +704,43 @@ fn arch_scan(
         &records,
         &structure_opts,
     ));
+    findings.extend(slop_arch::advanced::check_forbidden_capabilities(
+        &records,
+        &config.arch_forbidden_capabilities,
+        changed.as_ref(),
+    ));
+    if options.hotspots {
+        let sources: Vec<_> = files
+            .iter()
+            .filter_map(|(rel, text)| {
+                if slop_integrity::file::is_test_file(rel) {
+                    return None;
+                }
+                let profile = profile_for(rel)?;
+                if !slop_clone::eligible_profile(profile) {
+                    return None;
+                }
+                Some(slop_clone::Source { rel, text, profile })
+            })
+            .collect();
+        let min = options
+            .clone_min_lines
+            .or(config.clone_min_lines)
+            .unwrap_or(10);
+        let density = slop_clone::compute(&sources, min, None, false).clone_density_pct;
+        let churn = slop_arch::advanced::collect_git_churn(root);
+        let hotspot_opts = slop_arch::advanced::HotspotOptions {
+            churn: &churn,
+            min_churn: 8,
+            min_sloc: 300,
+            min_depth: 6,
+            clone_density_pct: Some(density),
+        };
+        findings.extend(slop_arch::advanced::check_hotspot_rot(
+            &records,
+            &hotspot_opts,
+        ));
+    }
     Ok(Some(config.apply(findings)))
 }
 

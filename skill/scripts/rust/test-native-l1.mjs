@@ -70,9 +70,9 @@ materialize({
   compare(dir, ["scan", ".", "--format", "json"], "configured severity and generated files")
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "scanGenerated: true\nexcludePaths:\n  - src\nrules:\n  vend/generic-todo: error\n")
   compare(dir, ["scan", ".", "--format", "json"], "configured exclusions")
-  writeFileSync(join(dir, ".stop-ai-slop.yaml"), "archLayers:\n  - name: domain\n")
+  writeFileSync(join(dir, ".stop-ai-slop.yaml"), "proseRhythm: true\n")
   const result = run(candidate, ["scan", ".", "--format", "json"], dir)
-  if (result.status !== 2 || !result.stderr.includes("unsupported native config")) throw new Error("unsupported config must fail closed")
+  if (result.status !== 2 || !result.stderr.includes("unsupported")) throw new Error("unsupported config must fail closed")
   checks++
 })
 
