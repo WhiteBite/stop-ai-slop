@@ -41,24 +41,24 @@ CLI, including architecture configuration and `--hotspots`. External
 architecture engines remain unsupported and are rejected. Unlike Node, the
 native architecture scan rejects malformed or unsupported tsconfig/jsconfig
 JSON instead of ignoring it; this avoids silently dropping aliases.
-`slop-drift` contains dependency-manifest parsing and an unresolved-import
-component checked against Node-derived JS/TS, Python, Rust and Go fixtures. Its
-Node builtin list is a Node 22 snapshot and may differ from other Node versions.
-This component is not a complete drift scanner: documentation references,
-CLI integration and full parity remain unimplemented.
+`slop-drift` contains dependency-manifest parsing, unresolved-import checks and
+documentation-reference checks, exercised with Node-derived fixtures and through
+`--drift`. Its Node builtin list is a Node 22 snapshot and may differ from other
+Node versions. Like native architecture, native drift rejects malformed or
+unsupported tsconfig/jsconfig rather than silently ignoring aliases. The fixture
+suite and CLI comparisons do not establish parity on all repositories.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--prose` (without optional rhythm analysis), `--ui` (static checks only),
-`--clones` (including `--near-clones`), `--arch` (cycles, layers, forbidden
+`--clones` (including `--near-clones`), `--drift`, `--arch` (cycles, layers, forbidden
 capabilities, hotspots, file/directory limits), `--staged`, `--diff`, `--explain`,
 `--policy`, `--version`, the four report
 formats, baseline masking for L1, and selected configuration keys (including
 `harnessRules`). Unimplemented modes and configuration sections are rejected.
-The 45 L1/integrity cases and the prose, UI, clone and arch workspace cases from the
-55-case oracle
-are checked directly against the native executable; `test-native-l1.mjs` and
+All 55 cases in the oracle, including the drift workspace cases, are checked
+directly against the native executable; `test-native-l1.mjs` and
 `test-native-prose.mjs`, `test-native-ui.mjs`, `test-native-clones.mjs` and
-`test-native-arch.mjs`
+`test-native-arch.mjs` and `test-native-drift.mjs`
 additionally compare output and exit codes across
 formats and selected configurations. `--rhythm` and `proseRhythm: true` are
 rejected, not silently ignored. UI snapshots and browser rendering are unsupported and rejected; JSON design
@@ -74,7 +74,9 @@ Run `cargo test --workspace --locked`,
 `node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-clones.mjs target/release/stop-ai-slop` and
-`node skill/scripts/gen-oracle.mjs --diff-bin-implemented target/release/stop-ai-slop`. The generators
+`node skill/scripts/rust/test-native-arch.mjs target/release/stop-ai-slop` and
+`node skill/scripts/rust/test-native-drift.mjs target/release/stop-ai-slop` and
+`node skill/scripts/gen-oracle.mjs --diff-bin target/release/stop-ai-slop`. The generators
 `gen-rust-rules.mjs`, `gen-rust-fingerprints.mjs`, and the scripts under
 `skill/scripts/rust/` support `--check` and `--write`.
 

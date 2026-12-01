@@ -30,6 +30,7 @@ struct Options {
     strict: bool,
     integrity: bool,
     arch: bool,
+    drift: bool,
     hotspots: bool,
     arch_engine_native: bool,
     max_file_lines: Option<usize>,
@@ -91,6 +92,7 @@ fn parse_options() -> Result<Options, String> {
         strict: false,
         integrity: false,
         arch: false,
+        drift: false,
         hotspots: false,
         arch_engine_native: false,
         max_file_lines: None,
@@ -138,6 +140,7 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
             "--integrity" => options.integrity = true,
             "--arch" => options.arch = true,
+            "--drift" => options.drift = true,
             "--hotspots" => options.hotspots = true,
             "--arch-engine" => {
                 if args.next().as_deref() != Some("native") {
@@ -195,6 +198,7 @@ fn parse_options() -> Result<Options, String> {
         options.ui,
         options.clones,
         options.arch,
+        options.drift,
     ]
     .into_iter()
     .filter(|v| *v)
@@ -342,6 +346,9 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
     let config = config::Config::load(&root)?;
+    if options.drift {
+        return drift_scan(&root, options, &config);
+    }
     if options.arch {
         return arch_scan(&root, options, &config);
     }
@@ -580,6 +587,54 @@ fn changed_for_mode(
     Ok(Some(Some(slop_integrity::diff::changed_paths(
         &String::from_utf8_lossy(&output.stdout),
     ))))
+}
+
+fn drift_scan(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Option<Vec<Finding>>, String> {
+    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+        return Ok(None);
+    };
+    let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
+    let generated = GeneratedOptions {
+        git_attributes: &attributes,
+        generated_paths: &config.generated_paths,
+        scan_generated: config.scan_generated,
+    };
+    let mut paths = Vec::new();
+    let mut files = Vec::new();
+    for path in collect(root, &options.paths)? {
+        let rel = relative(root, &path);
+        if config.excluded(&rel) {
+            continue;
+        }
+        paths.push(rel.clone());
+        let Ok(Some(text)) = read_scannable(&path) else {
+            continue;
+        };
+        if !is_generated_file(&rel, &text, &generated) {
+            files.push((rel, text));
+        }
+    }
+    let records: Vec<_> = files
+        .iter()
+        .map(|(rel, text)| slop_arch::analysis::Record { rel, text })
+        .collect();
+    let ctx = slop_arch::config::build_context_checked(root, &paths)?;
+    let mut findings = slop_drift::imports::check_imports(root, &records, &ctx, changed.as_ref())
+        .map_err(|e| e.to_string())?;
+    let flags: HashSet<String> = slop_drift::flags::KNOWN_FLAGS
+        .iter()
+        .map(|f| (*f).to_owned())
+        .collect();
+    findings.extend(slop_drift::docs::check_doc_refs(
+        root,
+        changed.as_ref(),
+        Some(&flags),
+    )?);
+    Ok(Some(config.apply(findings)))
 }
 
 fn parse_arch_layers(root: &Path, input: &str) -> Result<Vec<slop_arch::analysis::Layer>, String> {
