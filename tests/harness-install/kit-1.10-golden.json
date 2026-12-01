@@ -1,0 +1,17 @@
+{
+  "baseline": "harness-kit v1.10.5, stop-ai-slop 71905f3",
+  "sha256": {
+    "package.json": "6327a045496a61c9ac25e60e2ed84758cd25daa1679152d942134bcc5d5ef91a",
+    ".git/hooks/pre-commit": "9f4bfeaa35285da80cad71ee4e3a7deba46bcc2d11064b889f7202ffcc71e9fb",
+    ".codex/hooks.json": "55759dbb1f32bf30a3b633bc4ac5cf044025ca43767de84f6961a959dbdc0ae3",
+    ".devin/hooks.v1.json": "267a9eff1bfea0c03aa27f6b86f1d99b3dfde5bf619059394d78490761b1d20a",
+    ".github/hooks/stop-ai-slop.json": "7253838415d65ac92c2d5e433419d8a6ebc6553227ccdf399f4ff9de78d56c25",
+    ".claude/settings.json": "e9f3b5f425e805f5e04a47601f10a172b5a53fb2662251603c362833421fef4f",
+    ".cursor/rules/stop-ai-slop.mdc": "ddbfcca1eed865c0949e9358655c480c90e44ee86505dc4bdbd587b4f7b2b0ad",
+    ".windsurfrules": "cb605761d07af31c49e8dd69aa545430615c73ad34fc4990efd31a88e54f9f14",
+    "CONVENTIONS.md": "d0e41abcc139913ac523ff1eb7daa7f3941ba978824c62f776d49398c70f2e0f",
+    ".clinerules": "cb605761d07af31c49e8dd69aa545430615c73ad34fc4990efd31a88e54f9f14",
+    ".devin/rules/stop-ai-slop.md": "d0e41abcc139913ac523ff1eb7daa7f3941ba978824c62f776d49398c70f2e0f",
+    ".github/copilot-instructions.md": "ca50a71be8566242f4493425b3064fdb3c725deb134d2c1bc362d0bec7640f08"
+  }
+}
