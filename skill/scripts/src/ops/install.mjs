@@ -18,6 +18,24 @@ import {
 
 export const SLOP_GATE_ID = "slop-gate"
 
+export function scannerPath() {
+  return join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
+}
+
+export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "--prompt-guard"]) {
+  if (typeof command !== "string") return null
+  const match = /^node\s+"([^"\r\n]+)"\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
+  if (!match || !modes.includes(match[2])) return null
+  const path = match[1].replaceAll("\\", "/")
+  if (path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)) return path
+  return null
+}
+
+export function agentHookSurfaces() {
+  return ["codex", "devin", "copilot"].map((id) => ({ id, path: hookTarget(id), shape: hooksOf(id).shape, modes: ["--pre-tool"] }))
+    .concat([{ id: "claude", path: hookTarget("claude"), shape: hooksOf("claude").shape, modes: ["--stop-check", "--prompt-guard"] }])
+}
+
 const REGISTRY = loadRegistry()
 const TOOL = "stop-ai-slop"
 const hooksOf = (id) => {
@@ -38,7 +56,7 @@ export function hooksDirFor(root) {
 
 export function cmdInstall(strict = false) {
   const root = process.cwd()
-  const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
+  const abs = scannerPath()
   const stagedCmd = `node "${abs}" --staged${strict ? " --strict" : ""}`
   const allCmd = `node "${abs}" scan`
   const pkgPath = join(root, "package.json")
@@ -100,13 +118,13 @@ export function cmdInstall(strict = false) {
 
 export function cmdInstallHooks(epistemic = false) {
   const root = process.cwd()
-  const abs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
+  const abs = scannerPath()
   const command = `node "${abs}" --pre-tool`
   const stopCmd = `node "${abs}" --stop-check`
   const promptCmd = `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
-  const isMine = (cmd) =>
-    typeof cmd === "string" && (cmd.includes("--pre-tool") || (epistemic && (cmd.includes("--stop-check") || cmd.includes("--prompt-guard"))))
+  const modes = epistemic ? ["--pre-tool", "--stop-check", "--prompt-guard"] : ["--pre-tool"]
+  const isMine = (cmd) => agentHookPath(cmd, modes) !== null
   const mergeHook = (rel, template, shape) => {
     const file = join(root, rel)
     let existing

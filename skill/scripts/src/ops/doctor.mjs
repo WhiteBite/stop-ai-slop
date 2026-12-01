@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { T } from "../runtime/i18n.mjs"
 import { loadConfig } from "../runtime/config.mjs"
 import { loadBaseline } from "../baseline.mjs"
-import { hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
+import { agentHookPath, agentHookSurfaces, hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
 import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
 import { checkInstall, extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
 
@@ -73,6 +73,26 @@ export function cmdDoctor() {
       else if (finding.status === "broken") bad(T("doctorHookUnparsed", surface.path))
       else bad(T("doctorHookBroken", finding.detail))
     }
+  }
+
+  for (const surface of agentHookSurfaces()) {
+    if (!existsSync(join(root, surface.path))) continue
+    let finding
+    try {
+      ;[finding] = checkInstall(root, { surfaces: [{
+        ...surface,
+        kind: "hook-config",
+        identify: (command) => agentHookPath(command, surface.modes) !== null,
+        extract: (command) => agentHookPath(command, surface.modes),
+      }] })
+    } catch (error) {
+      bad(T("doctorAgentUnreadable", surface.id, surface.path, error instanceof Error ? error.message : String(error)))
+      continue
+    }
+    if (finding.status === "ok") ok(T("doctorAgentOk", surface.id, surface.path))
+    else if (finding.status === "missing") info(T("doctorAgentAbsent", surface.id, surface.path))
+    else if (finding.status === "stale") bad(T("doctorAgentStale", surface.id, surface.path, finding.detail ?? "?"))
+    else bad(T("doctorAgentBroken", surface.id, surface.path))
   }
 
   const pkgPath = join(root, "package.json")

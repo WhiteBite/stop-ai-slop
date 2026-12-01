@@ -21,6 +21,8 @@ jobs:
       - run: node skill/scripts/gen-oracle.mjs --check
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node tests/skill-install/test.mjs
+      - run: node tests/harness-install/test.mjs
+      - run: node skill/scripts/gen-harness-support.mjs --check
       - run: node tests/pr-triage/test.mjs
 
   rust-core:

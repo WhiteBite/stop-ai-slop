@@ -317,7 +317,7 @@ Beyond Claude Code's `Write`/`Edit`/`MultiEdit`, `--pre-tool` now understands:
 
 ### `--install-hooks`
 
-The installer already uses the vendored [WhiteBite/harness-kit](https://github.com/WhiteBite/harness-kit) registry and merge/write primitives. The copy is pinned in `skill/scripts/vendor/harness-kit/` and travels with the skill; it is not a runtime npm dependency. A registry entry alone does not mean this tool automatically installs or has been tested on that harness. See `docs/V4_REMAINING.md` for the integration and Rust migration work still open.
+The installer already uses the vendored [WhiteBite/harness-kit](https://github.com/WhiteBite/harness-kit) registry and merge/write primitives. The copy is pinned in `skill/scripts/vendor/harness-kit/` and travels with the skill; it is not a runtime npm dependency. A registry entry alone does not mean this tool automatically installs or has been tested on that harness. See `docs/V4_REMAINING.md` for the integration and Rust migration work still open. The registry and actual installer coverage are compared in `docs/HARNESS_SUPPORT.md`. Shared-file merges recognize the current scanner and legacy paths containing a `stop-ai-slop` directory; ambiguous old commands are left untouched and may need manual removal. This is a path heuristic, not a sidecar ownership guarantee.
 
 Writes agent hook configs invoking `node <abs>/scan.mjs --pre-tool`:
 

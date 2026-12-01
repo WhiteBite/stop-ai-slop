@@ -1,0 +1,43 @@
+# Harness integration inventory
+
+Generated from vendored harness-kit 1.10.5; run `node skill/scripts/gen-harness-support.mjs --write` after registry or integration changes.
+
+Registry status and surfaces below are kit metadata, **not** evidence that stop-ai-slop has been tested with that harness or version. Only the final column describes this project's current integration. A dash or absent surface is not a statement about what the product itself supports.
+
+Automatic installer tests exercise config generation, preservation of representative foreign hooks and idempotence. They do not launch the agents. The Node `--mcp` stdio server can be configured manually by compatible clients; client-by-client MCP setup and interoperability are not established by this table. Skill discovery, hook events, payloads and exits require testing against real product versions.
+
+For shared Codex, Devin and optional Claude hook files, the installer recognizes its current scanner command and legacy paths containing a `stop-ai-slop` directory. Ambiguous commands such as another `scan.mjs --pre-tool` are left untouched, even if they happen to be an old installation. The legacy path convention remains a heuristic, not cryptographic ownership; check the config when migrating. The Copilot file is tool-owned and rewritten.
+
+| Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |
+| --- | --- | --- | --- | --- |
+| claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional Stop/UserPromptSubmit hooks via `--install-hooks --epistemic` |
+| codex | Codex CLI | stable | hooks, skills, mcp | Project hook via `--install-hooks` |
+| opencode | OpenCode | stable | skills, plugin, mcp | Separate write-time plugin; setup is manual |
+| gemini | Gemini CLI | stable | hooks, mcp | Hook snippet printed by `--install-hooks`; manual configuration |
+| qwen | Qwen Code | experimental | hooks | Hook snippet printed by `--install-hooks`; manual configuration |
+| cursor | Cursor | stable | hooks, rules, mcp | Project rules via `--install-rules` |
+| windsurf | Windsurf | stable | rules, mcp | Rules via `--install-rules` |
+| aider | Aider | stable | rules | Rules via `--install-rules`; invoke Aider with `--read CONVENTIONS.md` |
+| cline | Cline | stable | rules, plugin, mcp | Rules via `--install-rules` |
+| kiro | Kiro | stable | hooks, mcp | No harness-specific automatic adapter |
+| devin | Devin CLI | stable | hooks, rules | Project hook and rules via `--install-hooks` / `--install-rules` |
+| copilot | VS Code Copilot (local hooks) | preview | hooks, rules | Project hook and rules via `--install-hooks` / `--install-rules` |
+| crush | Crush | experimental | hooks | No harness-specific automatic adapter |
+| vscode | VS Code (MCP) | experimental | mcp | No harness-specific automatic adapter |
+| roo | Roo Code | experimental | mcp | No harness-specific automatic adapter |
+| zed | Zed | experimental | mcp | No harness-specific automatic adapter |
+| factory | Factory (Droid) | experimental | mcp | No harness-specific automatic adapter |
+| goose | goose | experimental | hooks, skills | No harness-specific automatic adapter |
+| hermes | Hermes Agent | experimental | hooks, skills | No harness-specific automatic adapter |
+| openhands | OpenHands | experimental | hooks, skills | No harness-specific automatic adapter |
+| continue | Continue | experimental | hooks, skills | No harness-specific automatic adapter |
+| junie | Junie | experimental | hooks, skills, mcp | No harness-specific automatic adapter |
+| oh-my-pi | Oh My Pi | experimental | skills, mcp | No harness-specific automatic adapter |
+| pi | Pi | experimental | skills, mcp | No harness-specific automatic adapter |
+| kimi-code | Kimi Code | experimental | skills, mcp | No harness-specific automatic adapter |
+| amp | Amp | experimental | skills, mcp | No harness-specific automatic adapter |
+| zcode | ZCode | experimental | hooks, skills, mcp | No harness-specific automatic adapter |
+| deepseek | DeepSeek Harness | experimental | skills | No harness-specific automatic adapter |
+| git | git (pre-commit enforcement surface) | stable | hooks | Pre-commit marker block via `--install` |
+
+`--doctor` checks scanner path existence in existing Codex, Devin, Copilot and optional Claude hook configs. A successful path check does not verify event registration, command execution, payload compatibility, MCP or skills. Missing optional surfaces are informational.

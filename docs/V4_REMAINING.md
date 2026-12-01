@@ -23,12 +23,12 @@ manual flows. Coverage must be established per harness and per surface.
 
 | Work | Current state | Completion criterion |
 | --- | --- | --- |
-| Inventory harness support | Registry has 29 rows; some are experimental or only support certain surfaces | Matrix of actual supported versions, install modes, hook events, skills, rules and MCP; mark unsupported/experimental explicitly |
+| Inventory harness support | Inventory maps all 29 registry rows to known installer surfaces; product-version compatibility is unverified | Validate install modes, hook events, skills, rules and MCP against real harness versions |
 | harness-kit upgrade | Vendored v1.10.5; upstream v2.0.0 is a published major release | Pin a released tag and hashes, review breaking API/registry changes, migrate callers and pass installer goldens on all platforms |
-| Hook coexistence and ownership | Existing merges and hash checks; installer still uses command-substring ownership for some hooks | Do not remove other tools' entries; test install, upgrade, uninstall, modified entries, conflicts, malformed configs, symlinks and rollback |
+| Hook coexistence and ownership | Merges use current scanner and legacy path heuristics; representative foreign commands are tested | Replace heuristics with explicit ownership and migration; test uninstall, modified entries, conflicts, symlinks and rollback |
 | Harness coverage | Hooks are not automatically installed for every registry row | Implement adapters only for verified surfaces, document print-only/manual fallbacks and test with real harness versions where available |
 | Skill delivery | Copied skill and local installation have smoke tests | Test npm and `skills.sh` installation plus harness-kit registry/installer from the installed artifact on all supported platforms |
-| Rust/harness-kit boundary | Node installer uses vendored JS; Rust hooks/MCP are incomplete | Choose and test a shared registry/lock consumer for Rust; do not fork config facts or introduce network calls into hot paths |
+| Rust/harness-kit boundary | Node installer and agent-hook doctor use vendored JS; Rust hooks/MCP are incomplete | Choose and test a shared registry/lock consumer for Rust; do not fork config facts or introduce network calls into hot paths |
 
 ## Rust and release work
 
