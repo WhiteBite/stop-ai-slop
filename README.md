@@ -317,6 +317,8 @@ Beyond Claude Code's `Write`/`Edit`/`MultiEdit`, `--pre-tool` now understands:
 
 ### `--install-hooks`
 
+The installer already uses the vendored [WhiteBite/harness-kit](https://github.com/WhiteBite/harness-kit) registry and merge/write primitives. The copy is pinned in `skill/scripts/vendor/harness-kit/` and travels with the skill; it is not a runtime npm dependency. A registry entry alone does not mean this tool automatically installs or has been tested on that harness. See `docs/V4_REMAINING.md` for the integration and Rust migration work still open.
+
 Writes agent hook configs invoking `node <abs>/scan.mjs --pre-tool`:
 
 - **`.codex/hooks.json`** — Codex CLI, Claude-style envelope; matcher `Write|Edit|MultiEdit|write_file|replace|apply_patch`; merges with existing entries, never clobbers foreign hooks; broken JSON skipped with warning.

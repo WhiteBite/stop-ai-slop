@@ -19,5 +19,24 @@ try {
   const scan = run(["scan", "app.ts", "--format", "sarif"])
   const result = JSON.parse(scan.stdout)
   if (result.runs[0].tool.driver.version !== expected || result.runs[0].results.length !== 1) throw new Error(JSON.stringify(result))
-  console.log("skill copy: scan and bundled version passed")
+  const kitRoot = join(skill, "scripts/vendor/harness-kit")
+  const manifest = JSON.parse(readFileSync(join(kitRoot, "manifest.json"), "utf8"))
+  const lock = JSON.parse(readFileSync(join(kitRoot, "harness-kit.lock"), "utf8"))
+  if (manifest.kitVersion !== lock.kitVersion) throw new Error("copied harness-kit version does not match lock")
+  const codexDir = join(dir, ".codex")
+  mkdirSync(codexDir, { recursive: true })
+  const codexPath = join(codexDir, "hooks.json")
+  const foreign = { matcher: "Write", hooks: [{ type: "command", command: "node foreign-check.mjs" }] }
+  writeFileSync(codexPath, JSON.stringify({ hooks: { PreToolUse: [foreign] } }))
+  const install = run(["--install-hooks"])
+  if (install.status !== 0) throw new Error(`copied skill hook install failed: ${install.stderr}`)
+  const installed = readFileSync(codexPath, "utf8")
+  const entries = JSON.parse(installed).hooks.PreToolUse
+  const command = entries.flatMap((entry) => entry.hooks ?? []).map((hook) => hook.command)
+  if (!command.includes("node foreign-check.mjs") || !command.some((cmd) => cmd.includes(scanner.replaceAll("\\", "/")) && cmd.includes("--pre-tool"))) {
+    throw new Error(`copied skill hook install lost foreign entry or did not reference the copy: ${installed}`)
+  }
+  const repeat = run(["--install-hooks"])
+  if (repeat.status !== 0 || readFileSync(codexPath, "utf8") !== installed) throw new Error("copied skill hook install is not idempotent")
+  console.log("skill copy: scan, bundled version and harness-kit hook install passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }
