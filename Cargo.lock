@@ -173,6 +173,7 @@ name = "slop-prose"
 version = "2.1.2"
 dependencies = [
  "regress",
+ "serde_json",
  "slop-core",
 ]
 
