@@ -33,20 +33,27 @@ baseline growth, and scope creep), with Node-derived component fixtures.
 UI checks, with CSS/Markdown/JSON design context discovery. `slop-clone` ports
 token-normalized exact clones, near-clone drift and clone metrics. `slop-arch`
 contains iterative strongly connected components, weighted cycle witnesses,
-raw JS/TS, Python, Go and Rust import extraction, and a partial local import
-resolver. Configuration loading and the complete architecture scanner are not
-yet wired into the native CLI.
+raw JS/TS, Python, Go and Rust import extraction, local import resolution,
+tsconfig/jsconfig and Go module loading, barrel unwrapping, cycle and layer
+checks, file/directory size checks, and forbidden-capability checks. These
+components are Node-fixture tested. The native CLI exposes graph and structure
+checks; forbidden-capability configuration and hotspot checks are not yet wired
+up and are rejected rather than silently ignored. Unlike Node, the native
+architecture scan rejects malformed or unsupported tsconfig/jsconfig JSON
+instead of ignoring it; this avoids silently dropping aliases.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--prose` (without optional rhythm analysis), `--ui` (static checks only),
-`--clones` (including `--near-clones`), `--staged`, `--diff`, `--explain`,
+`--clones` (including `--near-clones`), `--arch` (cycles, layers via JSON,
+file/directory limits), `--staged`, `--diff`, `--explain`,
 `--policy`, `--version`, the four report
 formats, baseline masking for L1, and selected configuration keys (including
 `harnessRules`). Unimplemented modes and configuration sections are rejected.
-The 45 L1/integrity cases and the prose, UI and clone workspace cases from the
+The 45 L1/integrity cases and the prose, UI, clone and arch workspace cases from the
 55-case oracle
 are checked directly against the native executable; `test-native-l1.mjs` and
-`test-native-prose.mjs`, `test-native-ui.mjs` and `test-native-clones.mjs`
+`test-native-prose.mjs`, `test-native-ui.mjs`, `test-native-clones.mjs` and
+`test-native-arch.mjs`
 additionally compare output and exit codes across
 formats and selected configurations. `--rhythm` and `proseRhythm: true` are
 rejected, not silently ignored. UI snapshots and browser rendering are unsupported and rejected; JSON design
@@ -76,7 +83,7 @@ crates/
   slop-prose/      <- skill/scripts/src/layers/prose/checks.mjs
   slop-ui/         <- skill/scripts/src/layers/ui/{checks,wcag,tokens}.mjs (partial)
   slop-clone/      <- skill/scripts/src/clone/checks.mjs
-  slop-arch/       <- skill/scripts/src/arch/{graph,imports}.mjs (partial; configuration/Layer 5 remain)
+  slop-arch/       <- skill/scripts/src/arch/{graph,imports}.mjs (partial; advanced checks/Layer 5 remain)
   slop-drift/      <- skill/scripts/src/drift/checks.mjs
   slop-format/     <- skill/scripts/src/{report,picture,harness-rules}.mjs
   slop-cli/        <- skill/scripts/src/{cli,harness,pretool,gate,spinner,mcp,doctor,git,diffgate}.mjs

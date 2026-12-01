@@ -9,6 +9,8 @@ name = "stop-ai-slop"
 path = "src/main.rs"
 
 [dependencies]
+serde_json = { version = "=1.0.108", features = ["preserve_order"] }
+slop-arch = { path = "../slop-arch" }
 slop-clone = { path = "../slop-clone" }
 slop-core = { path = "../slop-core" }
 slop-ui = { path = "../slop-ui" }

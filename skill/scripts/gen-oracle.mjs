@@ -503,7 +503,7 @@ function main(argv) {
       process.exit(2)
     }
     const oracle = JSON.parse(readFileSync(ORACLE_PATH, "utf8"))
-    const workspaceModes = mode === "--diff-bin" ? null : mode === "--diff-bin-implemented" ? ["prose", "ui", "clones"] : mode === "--diff-bin-l1-integrity-prose-ui" ? ["prose", "ui"] : mode === "--diff-bin-l1-integrity-prose" ? ["prose"] : []
+    const workspaceModes = mode === "--diff-bin" ? null : mode === "--diff-bin-implemented" ? ["prose", "ui", "clones", "arch"] : mode === "--diff-bin-l1-integrity-prose-ui" ? ["prose", "ui"] : mode === "--diff-bin-l1-integrity-prose" ? ["prose"] : []
     diffAgainstBinary(bin, oracle, workspaceModes)
     return
   }

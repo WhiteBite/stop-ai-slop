@@ -2,7 +2,7 @@
 use std::collections::{HashMap, HashSet};
 
 const JS_EXTS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Alias {
     pub prefix: String,
     pub suffix: String,

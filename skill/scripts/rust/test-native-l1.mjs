@@ -62,7 +62,7 @@ materialize({
   if (init.status !== 0) throw new Error("git init failed")
   writeFileSync(join(dir, ".gitignore"), "nested/\n")
   compare(dir, ["scan", ".", "--format", "json"], "gitignore")
-  const unsupported = run(candidate, ["--arch", "--format", "json"], dir)
+  const unsupported = run(candidate, ["--drift", "--format", "json"], dir)
   if (unsupported.status !== 2) throw new Error("unsupported mode must fail closed")
   checks++
   rmSync(join(dir, "stop-ai-slop.baseline.txt"))
@@ -167,4 +167,4 @@ materialize({}, (dir) => {
   if (native.status !== reference.status || native.stderr !== reference.stderr) throw new Error("unknown rule mismatch")
   checks++
 })
-console.log(`native L1 and integrity CLI: ${checks} checks passed; other layers remain unsupported`)
+console.log(`native L1 and integrity CLI: ${checks} checks passed; unported modes remain unsupported`)

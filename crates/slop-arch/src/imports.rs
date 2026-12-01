@@ -54,7 +54,7 @@ local!(
     r"^(?:pub(?:\([^)]*\))?\s+)?use\s+(?:::)?([A-Za-z_]\w*)::"
 );
 local!(rs_crate, r"^extern\s+crate\s+([A-Za-z_]\w*)\s*;");
-fn capture(re: &Regex, text: &str) -> Option<Vec<String>> {
+pub(crate) fn capture(re: &Regex, text: &str) -> Option<Vec<String>> {
     let units: Vec<_> = text.encode_utf16().collect();
     let m = re.find_from_ucs2(&units, 0).next()?;
     Some(
@@ -129,7 +129,7 @@ fn py_imports(text: &str) -> Vec<Import> {
     out
 }
 /// Node's C-style comment stripper preserves newlines and quoted text.
-fn strip_comments(text: &str) -> String {
+pub(crate) fn strip_comments(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
     let (mut i, mut quote, mut escaped, mut prev) = (0, None, false, '\0');

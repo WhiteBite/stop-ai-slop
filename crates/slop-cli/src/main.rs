@@ -29,6 +29,10 @@ struct Options {
     format: String,
     strict: bool,
     integrity: bool,
+    arch: bool,
+    max_file_lines: Option<usize>,
+    max_dir_entries: Option<usize>,
+    layers: Option<String>,
     prose: bool,
     ui: bool,
     clones: bool,
@@ -84,6 +88,10 @@ fn parse_options() -> Result<Options, String> {
         format: "text".into(),
         strict: false,
         integrity: false,
+        arch: false,
+        max_file_lines: None,
+        max_dir_entries: None,
+        layers: None,
         prose: false,
         ui: false,
         clones: false,
@@ -125,6 +133,24 @@ fn parse_options() -> Result<Options, String> {
             }
             _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
             "--integrity" => options.integrity = true,
+            "--arch" => options.arch = true,
+            "--layers" => {
+                options.layers = Some(args.next().ok_or("--layers requires JSON or a file")?)
+            }
+            "--max-file-lines" | "--max-dir-entries" => {
+                let n = args
+                    .next()
+                    .ok_or_else(|| format!("{arg} requires an integer"))?
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| format!("{arg} must be a positive integer"))?;
+                if arg == "--max-file-lines" {
+                    options.max_file_lines = Some(n)
+                } else {
+                    options.max_dir_entries = Some(n)
+                }
+            }
             "--prose" => options.prose = true,
             "--ui" => options.ui = true,
             "--clones" => options.clones = true,
@@ -152,13 +178,26 @@ fn parse_options() -> Result<Options, String> {
     if !["text", "json", "sarif", "agent"].contains(&options.format.as_str()) {
         return Err(format!("unsupported format: {}", options.format));
     }
-    if [options.prose, options.integrity, options.ui, options.clones]
-        .into_iter()
-        .filter(|v| *v)
-        .count()
+    if [
+        options.prose,
+        options.integrity,
+        options.ui,
+        options.clones,
+        options.arch,
+    ]
+    .into_iter()
+    .filter(|v| *v)
+    .count()
         > 1
     {
         return Err("combining scan modes is not supported; use the Node CLI".into());
+    }
+    if !options.arch
+        && (options.max_file_lines.is_some()
+            || options.max_dir_entries.is_some()
+            || options.layers.is_some())
+    {
+        return Err("architecture options require --arch".into());
     }
     if !options.clones && (options.near_clones || options.clone_min_lines.is_some()) {
         return Err("clone options require --clones".into());
@@ -287,6 +326,9 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
     let config = config::Config::load(&root)?;
+    if options.arch {
+        return arch_scan(&root, options, &config);
+    }
     if options.clones {
         return clone_scan(&root, options, &config);
     }
@@ -522,6 +564,131 @@ fn changed_for_mode(
     Ok(Some(Some(slop_integrity::diff::changed_paths(
         &String::from_utf8_lossy(&output.stdout),
     ))))
+}
+
+fn parse_arch_layers(root: &Path, input: &str) -> Result<Vec<slop_arch::analysis::Layer>, String> {
+    let input = slop_core::baseline::js_trim(input);
+    let json = if input.starts_with('[') {
+        input.to_owned()
+    } else {
+        fs::read_to_string(root.join(input)).map_err(|e| format!("{input}: {e}"))?
+    };
+    let parsed: serde_json::Value =
+        serde_json::from_str(&json).map_err(|e| format!("invalid layers JSON: {e}"))?;
+    let arr = parsed
+        .as_array()
+        .ok_or("--layers must contain a JSON array")?;
+    let mut layers = Vec::new();
+    for layer in arr {
+        let Some(name) = layer.get("name").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let patterns = match layer.get("match") {
+            Some(serde_json::Value::String(value)) => vec![value.clone()],
+            Some(serde_json::Value::Array(values)) => values
+                .iter()
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .ok_or("non-string layer patterns are unsupported by native CLI")
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            _ => continue,
+        };
+        let allow = match layer.get("allow") {
+            Some(serde_json::Value::Array(values)) => values
+                .iter()
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .ok_or("non-string allowed layers are unsupported by native CLI")
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            _ => Vec::new(),
+        };
+        layers.push(slop_arch::analysis::Layer {
+            name: name.into(),
+            patterns,
+            allow,
+        });
+    }
+    Ok(layers)
+}
+
+fn arch_scan(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Option<Vec<Finding>>, String> {
+    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+        return Ok(None);
+    };
+    let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
+    let generated = GeneratedOptions {
+        git_attributes: &attributes,
+        generated_paths: &config.generated_paths,
+        scan_generated: config.scan_generated,
+    };
+    let mut files = Vec::new();
+    for path in collect(root, &options.paths)? {
+        let rel = relative(root, &path);
+        if config.excluded(&rel) {
+            continue;
+        }
+        let Ok(Some(text)) = read_scannable(&path) else {
+            continue;
+        };
+        if is_generated_file(&rel, &text, &generated) {
+            continue;
+        }
+        files.push((rel, text));
+    }
+    let paths: Vec<_> = files.iter().map(|(rel, _)| rel.clone()).collect();
+    let records: Vec<_> = files
+        .iter()
+        .map(|(rel, text)| slop_arch::analysis::Record { rel, text })
+        .collect();
+    let ctx = slop_arch::config::build_context_checked(root, &paths)?;
+    let layers = if let Some(argument) = &options.layers {
+        parse_arch_layers(root, argument)?
+    } else {
+        Vec::new()
+    };
+    let graph_opts = slop_arch::analysis::GraphOptions {
+        layers: &layers,
+        changed_files: changed.as_ref(),
+        ..Default::default()
+    };
+    let mut findings = slop_arch::analysis::analyze_graph(&records, &ctx, &graph_opts);
+    let scopes: Vec<_> = options
+        .paths
+        .iter()
+        .map(|p| {
+            let rel = relative(root, &normalize(&root.join(p)));
+            if rel.is_empty() {
+                ".".into()
+            } else {
+                rel
+            }
+        })
+        .collect();
+    let structure_opts = slop_arch::structure::StructureOptions {
+        max_file_lines: options
+            .max_file_lines
+            .or(config.arch_max_file_lines)
+            .unwrap_or(1000),
+        max_dir_entries: options
+            .max_dir_entries
+            .or(config.arch_max_dir_entries)
+            .unwrap_or(15),
+        scope_prefixes: &scopes,
+        changed_files: changed.as_ref(),
+    };
+    findings.extend(slop_arch::structure::analyze_structure(
+        &records,
+        &structure_opts,
+    ));
+    Ok(Some(config.apply(findings)))
 }
 
 fn clone_scan(
