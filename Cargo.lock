@@ -119,6 +119,7 @@ dependencies = [
  "slop-arch",
  "slop-clone",
  "slop-core",
+ "slop-drift",
  "slop-format",
  "slop-integrity",
  "slop-prose",

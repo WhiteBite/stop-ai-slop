@@ -39,7 +39,8 @@ jobs:
       - run: node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-clones.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-arch.mjs target/release/stop-ai-slop
-      - run: node skill/scripts/gen-oracle.mjs --diff-bin-implemented target/release/stop-ai-slop
+      - run: node skill/scripts/rust/test-native-drift.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/gen-oracle.mjs --diff-bin target/release/stop-ai-slop
       - run: node skill/scripts/gen-rust-rules.mjs --check
       - run: node skill/scripts/gen-rust-fingerprints.mjs --check
       - run: node skill/scripts/rust/gen-profiles.mjs --check
@@ -56,6 +57,8 @@ jobs:
       - run: node skill/scripts/rust/gen-drift-manifest-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-drift-nearest-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-drift-import-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-drift-doc-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-drift-flags.mjs --check
       - run: node skill/scripts/rust/gen-prose-patterns.mjs --check
       - run: node skill/scripts/rust/gen-prose-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
@@ -106,7 +109,8 @@ jobs:
           node skill/scripts/rust/test-native-ui.mjs "$bin"
           node skill/scripts/rust/test-native-clones.mjs "$bin"
           node skill/scripts/rust/test-native-arch.mjs "$bin"
-          node skill/scripts/gen-oracle.mjs --diff-bin-implemented "$bin"
+          node skill/scripts/rust/test-native-drift.mjs "$bin"
+          node skill/scripts/gen-oracle.mjs --diff-bin "$bin"
 
   typecheck:
     runs-on: ubuntu-latest

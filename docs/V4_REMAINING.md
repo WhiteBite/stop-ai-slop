@@ -2,9 +2,8 @@
 
 Status of the working branch, not a release declaration. The supported npm/skill
 entrypoint is still Node (`skill/scripts/scan.mjs`); the Rust executable is an
-experimental candidate. The last selective native differential oracle passed
-51/51 cases: four drift cases were not tested. This is not a completion
-percentage or proof of full parity.
+experimental candidate. The native differential oracle passed all 55 cases.
+This is not a completion percentage or proof of full parity.
 
 ## harness-kit integration
 
@@ -37,7 +36,7 @@ manual flows. Coverage must be established per harness and per surface.
 | --- | --- | --- |
 | Core scanner, L1 and formats | Partial native port; differential L1/integrity CLI checks pass | Full Node parity, config, traversal, suppression, baseline, diff, generated files, encoding, exits and text/JSON/SARIF/agent outputs |
 | Integrity | File and diff checks partially ported | Complete rules and adversarial/diff/config parity, including tampering and suppression cases |
-| Drift | Manifest parsing, discovery and import checks have component fixtures; native `--drift` is not connected | Unresolved imports, dependencies, local resolution and doc references/anchors/flags, parity for all four drift oracle cases and adversarial tests |
+| Drift | Native `--drift` covers imports and doc references; fixtures and four drift oracle cases pass | Broaden adversarial and cross-platform tests; address documented Node builtin and malformed-tsconfig differences |
 | Architecture | Experimental native graph, cycles, layers, limits, capabilities and hotspots | Full parity and config, paths, diff, generated filtering, formats and performance; explicitly support or reject external engines |
 | Clones | Native exact and near-clone checks | Complete parity and adversarial checks; AST Type-2/Type-3 clone work remains separate |
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
@@ -47,7 +46,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Fix and write-time hooks | Node remains the supported implementation | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Node has stdio MCP; native MCP missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
-| Golden oracle | 51/51 selected native cases; 4 drift cases excluded | Full 55/55 against the actual Rust executable, plus broader differential matrices; not Node-vs-Node |
+| Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
 | Platform binaries and fallback | No native distribution/launcher yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
