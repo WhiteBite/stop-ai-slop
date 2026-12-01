@@ -13,6 +13,8 @@ struct Override {
 #[derive(Default)]
 pub struct Config {
     pub max_length: Option<usize>,
+    pub arch_max_file_lines: Option<usize>,
+    pub arch_max_dir_entries: Option<usize>,
     pub clone_min_lines: Option<usize>,
     pub exclude_paths: Vec<String>,
     pub generated_paths: Vec<String>,
@@ -226,6 +228,18 @@ impl Config {
                             .filter(|n| *n > 0)
                             .ok_or_else(|| err("maxCommentLength must be a positive integer"))?,
                     );
+                }
+                "archMaxFileLines" | "archMaxDirEntries" => {
+                    let n = value
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| *n > 0)
+                        .ok_or_else(|| err("architecture limit must be a positive integer"))?;
+                    if key == "archMaxFileLines" {
+                        config.arch_max_file_lines = Some(n)
+                    } else {
+                        config.arch_max_dir_entries = Some(n)
+                    }
                 }
                 "cloneMinLines" => {
                     config.clone_min_lines = Some(

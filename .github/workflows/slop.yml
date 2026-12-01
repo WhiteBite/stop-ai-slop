@@ -38,10 +38,15 @@ jobs:
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-clones.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/rust/test-native-arch.mjs target/release/stop-ai-slop
       - run: node skill/scripts/gen-oracle.mjs --diff-bin-implemented target/release/stop-ai-slop
       - run: node skill/scripts/gen-rust-rules.mjs --check
       - run: node skill/scripts/gen-rust-fingerprints.mjs --check
       - run: node skill/scripts/rust/gen-profiles.mjs --check
+      - run: node skill/scripts/rust/gen-arch-analysis-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-arch-context-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-arch-capability-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-arch-structure-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-graph-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-import-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-resolve-fixtures.mjs --check
@@ -96,6 +101,7 @@ jobs:
           node skill/scripts/rust/test-native-prose.mjs "$bin"
           node skill/scripts/rust/test-native-ui.mjs "$bin"
           node skill/scripts/rust/test-native-clones.mjs "$bin"
+          node skill/scripts/rust/test-native-arch.mjs "$bin"
           node skill/scripts/gen-oracle.mjs --diff-bin-implemented "$bin"
 
   typecheck:

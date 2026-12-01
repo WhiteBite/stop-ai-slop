@@ -115,6 +115,8 @@ name = "slop-cli"
 version = "2.1.2"
 dependencies = [
  "regress",
+ "serde_json",
+ "slop-arch",
  "slop-clone",
  "slop-core",
  "slop-format",
