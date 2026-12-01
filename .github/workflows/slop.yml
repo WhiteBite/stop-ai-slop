@@ -37,7 +37,7 @@ jobs:
           node-version: 22
       - run: cargo fmt --all -- --check
       - run: cargo test --workspace --locked
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
@@ -93,6 +93,30 @@ jobs:
       - run: node skill/scripts/rust/gen-type-discipline-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-cross-reference-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-why-fixtures.mjs --check
+
+  node-deflate-experiment:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: node skill/scripts/rust/check-node-zlib.mjs
+      - run: node tests/node-deflate/integrity.mjs
+      - run: cargo test -p slop-prose --features node-deflate --locked
+      - run: cargo build -p slop-prose --example deflate_probe --features node-deflate --release --locked
+      - run: node tests/node-deflate/symbols.mjs
+      - name: Compare experimental raw DEFLATE with Node
+        shell: bash
+        run: |
+          bin=target/release/examples/deflate_probe
+          if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
+          node skill/scripts/rust/test-node-deflate.mjs "$bin"
 
   rust-platform-smoke:
     runs-on: ${{ matrix.os }}
