@@ -396,14 +396,14 @@ export async function runCorePart2({ check, runCli, selfPath, dir, narrative, by
       const rfFile = join(ihDir, ihFiles[0])
       if (existsSync(rfFile)) {
         const stale = JSON.parse(readFileSync(rfFile, "utf8"))
-        stale.hooks.PreToolUse[0].hooks[0].command += " STALE"
+        stale.hooks.PreToolUse[0].hooks[0].command = 'node "/old/stop-ai-slop/skill/scripts/scan.mjs" --pre-tool'
         writeFileSync(rfFile, JSON.stringify(stale, null, 2) + "\n")
       }
       const rf = runCli(["--install-hooks"], ihDir)
       const rfList = ihJson(ihDir, ihFiles[0])?.hooks?.PreToolUse ?? []
       check(
         "install-hooks-refresh-path: устаревший command обновлён на месте",
-        rf.status === 0 && rfList.length === 1 && rfList.filter(ours).length === 1 && !JSON.stringify(rfList).includes("STALE"),
+        rf.status === 0 && rfList.length === 1 && rfList.filter(ours).length === 1 && !JSON.stringify(rfList).includes("/old/stop-ai-slop/"),
         `exit ${rf.status}: ${JSON.stringify(rfList).slice(0, 200)}`,
       )
       mkdirSync(join(mpDir, ".codex"), { recursive: true })
