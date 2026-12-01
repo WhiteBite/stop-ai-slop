@@ -46,6 +46,7 @@ jobs:
       - run: node skill/scripts/rust/gen-arch-analysis-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-context-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-capability-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-arch-hotspot-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-structure-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-graph-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-arch-import-fixtures.mjs --check
