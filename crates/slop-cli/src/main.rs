@@ -37,6 +37,7 @@ struct Options {
     max_dir_entries: Option<usize>,
     layers: Option<String>,
     prose: bool,
+    rhythm: bool,
     ui: bool,
     clones: bool,
     near_clones: bool,
@@ -99,6 +100,7 @@ fn parse_options() -> Result<Options, String> {
         max_dir_entries: None,
         layers: None,
         prose: false,
+        rhythm: false,
         ui: false,
         clones: false,
         near_clones: false,
@@ -166,6 +168,14 @@ fn parse_options() -> Result<Options, String> {
                 }
             }
             "--prose" => options.prose = true,
+            "--rhythm" => {
+                if !cfg!(feature = "node-deflate") {
+                    return Err(
+                        "--rhythm is unsupported by this native build; use the Node CLI".into(),
+                    );
+                }
+                options.rhythm = true;
+            }
             "--ui" => options.ui = true,
             "--clones" => options.clones = true,
             "--near-clones" => options.near_clones = true,
@@ -222,7 +232,9 @@ fn parse_options() -> Result<Options, String> {
     {
         return Err("clone options require --clones or --arch --hotspots".into());
     }
-    if !options.prose && (options.pr_body || options.commit_message || options.input.is_some()) {
+    if !options.prose
+        && (options.pr_body || options.commit_message || options.input.is_some() || options.rhythm)
+    {
         return Err("prose options require --prose".into());
     }
     if options.paths.is_empty() {
@@ -910,6 +922,31 @@ fn ui_scan(
     Ok(Some(config.apply(findings)))
 }
 
+fn prose_text(
+    rel: &str,
+    text: &str,
+    opts: &slop_prose::Options<'_>,
+    rhythm: bool,
+) -> Result<Vec<Finding>, String> {
+    let findings = slop_prose::check_prose_text(rel, text, opts);
+    if rhythm {
+        #[cfg(feature = "node-deflate")]
+        {
+            let mut findings = findings;
+            findings.extend(slop_prose::rhythm::check_with_compressor(
+                rel,
+                text,
+                opts.protect_terms,
+                slop_prose::node_deflate::compressed_length,
+            )?);
+            return Ok(findings);
+        }
+        #[cfg(not(feature = "node-deflate"))]
+        return Err("rhythm is unsupported by this native build; use the Node CLI".into());
+    }
+    Ok(findings)
+}
+
 fn prose_scan(
     root: &Path,
     options: &Options,
@@ -933,11 +970,12 @@ fn prose_scan(
         if let Some(path) = &options.input {
             let data = fs::read(root.join(path)).map_err(|e| e.to_string())?;
             let text = String::from_utf8_lossy(&data);
-            return Ok(Some(config.apply(slop_prose::check_prose_text(
+            return Ok(Some(config.apply(prose_text(
                 path,
                 &text,
                 &prose_options,
-            ))));
+                options.rhythm || config.prose_rhythm,
+            )?)));
         }
         if options.paths.len() == 1 && options.paths[0] == "." {
             let mut bytes = Vec::new();
@@ -949,11 +987,12 @@ fn prose_scan(
             } else {
                 "<commit-msg>"
             };
-            return Ok(Some(config.apply(slop_prose::check_prose_text(
+            return Ok(Some(config.apply(prose_text(
                 name,
                 &String::from_utf8_lossy(&bytes),
                 &prose_options,
-            ))));
+                options.rhythm || config.prose_rhythm,
+            )?)));
         }
     }
     let mut files = BTreeSet::new();
@@ -974,7 +1013,12 @@ fn prose_scan(
         if is_generated_file(&rel, &text, &generated) {
             continue;
         }
-        findings.extend(slop_prose::check_prose_text(&rel, &text, &prose_options));
+        findings.extend(prose_text(
+            &rel,
+            &text,
+            &prose_options,
+            options.rhythm || config.prose_rhythm,
+        )?);
     }
     Ok(Some(config.apply(findings)))
 }

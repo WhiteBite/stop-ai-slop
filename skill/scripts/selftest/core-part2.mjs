@@ -8,7 +8,7 @@ import { PROFILES } from "../src/profiles.mjs"
 
 const CP = (...cps) => String.fromCodePoint(...cps)
 const BS = CP(0x5c)
-export async function runCorePart2({ check, runCli, selfPath, dir, narrative, byRel }) {
+export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrative, byRel }) {
     const artDir = mkdtempSync(join(tmpdir(), "slop-gate-art-"))
     try {
       const artSlop = "// removeSource rewrites rows\n// with fresh uuids zones vanish\nconst x = 1\n"
@@ -445,15 +445,9 @@ export async function runCorePart2({ check, runCli, selfPath, dir, narrative, by
       mkdirSync(join(voDir, ".github", "hooks"), { recursive: true })
       writeFileSync(join(voDir, ".github", "hooks", "stop-ai-slop.json"), "{}")
       const vo = runCli(["--install-hooks"], voDir)
-      const voFirst = ihJson(voDir, ihFiles[2])?.hooks?.preToolUse?.[0]
       check(
-        "install-hooks-vscode-overwrite: собственный файл перезаписан полностью",
-        vo.status === 0 &&
-          voFirst?.type === "command" &&
-          voFirst?.timeoutSec === 30 &&
-          typeof voFirst?.command === "string" &&
-          voFirst.command.includes("--pre-tool") &&
-          !("matcher" in voFirst),
+        "install-hooks-vscode-conflict: непонятный файл сохранён",
+        vo.status === 0 && readFileSync(join(voDir, ihFiles[2]), "utf8") === "{}" && vo.out.includes("чужой или изменённый"),
         `exit ${vo.status}: ${vo.out.slice(0, 200)}`,
       )
       const ihHelp = runCli(["--help"], dir)

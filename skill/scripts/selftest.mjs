@@ -41,8 +41,8 @@ export async function cmdSelfTest() {
   }
   try {
     const { narrative, byRel } = await runCorePart1({ check, runCli, selfPath, dir })
-    await runCorePart2({ check, runCli, selfPath, dir, narrative, byRel })
-    await runCorePart3({ check, runCli, selfPath, dir, narrative, byRel })
+    await runCorePart2({ check, skip, runCli, selfPath, dir, narrative, byRel })
+    await runCorePart3({ check, skip, runCli, selfPath, dir, narrative, byRel })
     const checksDir = join(dirname(selfPath), "selftest", "checks")
     if (existsSync(checksDir)) {
       for (const entry of readdirSync(checksDir).sort()) {

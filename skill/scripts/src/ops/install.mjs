@@ -31,6 +31,21 @@ export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "-
   return null
 }
 
+function isCanonicalCopilotConfig(text, copilot) {
+  let config
+  try { config = JSON.parse(text) } catch { return false }
+  if (!config || Array.isArray(config) || typeof config !== "object") return false
+  if (Object.keys(config).some((key) => key !== "version" && key !== "hooks") || config.version !== 1) return false
+  if (!config.hooks || typeof config.hooks !== "object" || Array.isArray(config.hooks)) return false
+  const event = copilot.events.find((item) => item.startsWith("pre")) ?? "preToolUse"
+  if (Object.keys(config.hooks).length !== 1 || !Array.isArray(config.hooks[event]) || config.hooks[event].length !== 1) return false
+  const hook = config.hooks[event][0]
+  if (!hook || typeof hook !== "object" || Array.isArray(hook)) return false
+  const timeout = copilot.entryFields.timeoutUnit
+  if (Object.keys(hook).length !== 3 || !Object.keys(hook).every((key) => ["type", "command", timeout].includes(key))) return false
+  return hook.type === (copilot.entryFields.type ?? "command") && hook[timeout] === 30 && agentHookPath(hook.command, ["--pre-tool"]) !== null
+}
+
 export function agentHookSurfaces() {
   return ["codex", "devin", "copilot"].map((id) => ({ id, path: hookTarget(id), shape: hooksOf(id).shape, modes: ["--pre-tool"] }))
     .concat([{ id: "claude", path: hookTarget("claude"), shape: hooksOf("claude").shape, modes: ["--stop-check", "--prompt-guard"] }])
@@ -171,8 +186,12 @@ export function cmdInstallHooks(epistemic = false) {
   }
   const vscodeData = JSON.stringify(vscodeObj, null, 2) + "\n"
   const prev = existsSync(vscodeFile) ? readFileSync(vscodeFile, "utf8") : null
-  if (prev !== vscodeData) writeJsonAtomic(vscodeFile, vscodeObj, { backup: false })
-  console.log(`slop-gate: ${vscodeRel} — ${prev === null ? "создан" : prev === vscodeData ? "уже на месте" : "обновлён"}`)
+  if (prev !== null && prev !== vscodeData && !isCanonicalCopilotConfig(prev, copilot)) {
+    console.log(`slop-gate: ${vscodeRel} — пропущен (чужой или изменённый конфиг)`)
+  } else {
+    if (prev !== vscodeData) writeJsonAtomic(vscodeFile, vscodeObj, { backup: false })
+    console.log(`slop-gate: ${vscodeRel} — ${prev === null ? "создан" : prev === vscodeData ? "уже на месте" : "обновлён"}`)
+  }
   console.log(`slop-gate: добавьте в ${hookTarget("gemini")}:`)
   console.log(`"hooks": ${JSON.stringify({ BeforeTool: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool", timeout: 60000 }] }] }, null, 2)}`)
   console.log(`slop-gate: добавьте в ${hookTarget("qwen")}:`)

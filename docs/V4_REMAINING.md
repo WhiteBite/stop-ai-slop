@@ -16,6 +16,10 @@ uses its install checks. The self-test verifies vendored hashes and lock
 consistency. Skill-copy and offline npm-install tests exercise hook installation;
 12 installed files match the v1.10.5 baseline after the upgrade.
 
+Installer writes are not transactional across surfaces: a later error can leave
+earlier files updated. Symlinked hook targets are rejected in local tests without
+altering the external files, but rollback and race-free path handling remain work.
+
 A registry entry is not the same as a tested end-to-end integration. Currently
 `--install-hooks` writes Codex, Devin and Copilot hook files and prints Gemini
 and Qwen snippets. Other surfaces have their own plugin, rules, MCP, skill or
@@ -25,7 +29,7 @@ manual flows. Coverage must be established per harness and per surface.
 | --- | --- | --- |
 | Inventory harness support | Inventory maps all 29 registry rows to known installer surfaces; doctor has read-only stale/invalid-config tests across four hook surfaces; product-version compatibility is unverified | Validate install modes, hook events, skills, rules and MCP against real harness versions |
 | harness-kit upgrade | Vendored v2.0.0, tag manifest verified, 12 installer outputs match v1.10.5 on Linux; cross-platform CI pending | Confirm platform CI and real harness integration; maintain pinned vendor and goldens for later upgrades |
-| Hook coexistence and ownership | Merges use current scanner and legacy path heuristics; representative foreign commands are tested | Replace heuristics with explicit ownership and migration; test uninstall, modified entries, conflicts, symlinks and rollback |
+| Hook coexistence and ownership | Merges use current scanner and legacy path heuristics; Copilot skips malformed, foreign or modified configs; representative foreign commands are tested | Replace heuristics with explicit ownership and migration; test uninstall, modified entries, conflicts, symlinks and rollback |
 | Harness coverage | Hooks are not automatically installed for every registry row | Implement adapters only for verified surfaces, document print-only/manual fallbacks and test with real harness versions where available |
 | Skill delivery | Copied skill and offline npm installation have smoke tests | Validate `skills.sh` and installed-artifact tests on all supported platforms |
 | Rust/harness-kit boundary | Node installer and agent-hook doctor use vendored JS; Rust hooks/MCP are incomplete | Choose and test a shared registry/lock consumer for Rust; do not fork config facts or introduce network calls into hot paths |
@@ -40,7 +44,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Architecture | Experimental native graph, cycles, layers, limits, capabilities and hotspots | Full parity and config, paths, diff, generated filtering, formats and performance; explicitly support or reject external engines |
 | Clones | Native exact and near-clone checks | Complete parity and adversarial checks; AST Type-2/Type-3 clone work remains separate |
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
-| Prose | Native non-rhythm checks; experimental opt-in Node-derived compressor and rhythm components match fixtures and a local length corpus; native CLI still rejects rhythm | Validate the opt-in provider and rhythm parity across the platform/Node matrix, then integrate CLI with failure handling and broader adversarial tests |
+| Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
 | Fix and write-time hooks | Node remains the supported implementation | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
@@ -54,10 +58,12 @@ manual flows. Coverage must be established per harness and per surface.
 
 ### Experimental rhythm compression
 
-The CLI still rejects `--rhythm` and `proseRhythm: true`. The optional
+The default CLI still rejects `--rhythm` and `proseRhythm: true`. An
+experimental CLI build with `cargo build -p slop-cli --features node-deflate`
+enables both options and fails closed if compression fails. The optional
 `slop-prose` feature `node-deflate` builds a pinned subset of Node 22.22.3's
 Chromium-modified zlib with project-prefixed symbols. It is not linked by the
-default build or enabled in the CLI. Sources, licenses, provenance and hashes
+default build. Sources, licenses, provenance and hashes
 are under `crates/slop-prose/vendor/node-zlib/`; the offline integrity check
 and tamper tests guard the pin. Vendored source is excluded from this project's
 style scan, not from its integrity check or future security review.
@@ -66,7 +72,9 @@ On Linux x64, the provider matched raw-DEFLATE lengths for all 369 deterministic
 inputs against Node 18.20.8, 20.19.6, 22.14.0, 22.22.3 and 24.13.0. Inputs
 include the 50 prose fixtures, binary data, chunk boundaries and prose examples
 on both sides of the 0.36 cutoff. Rhythm findings also match the recorded Node
-fixtures with this provider. `node-deflate-experiment` adds Linux, macOS and
+fixtures with this provider. On Linux, 86 feature-enabled CLI differential
+checks cover fixtures, 64 generated stress files, configuration, reporting,
+stdin, diff and staged modes against Node 18.20.8, 20.19.6 and 22.22.3. `node-deflate-experiment` adds Linux, macOS and
 Windows CI jobs against Node 18/20/22; their results are not yet confirmed.
 This finite corpus is not proof of parity for other versions, architectures or
 inputs. The pinned copy also needs a security-update policy and review before
@@ -76,7 +84,7 @@ The Chromium modification matters: on Linux, zlib-rs 0.6.9 had 109 different
 lengths in 200 exploratory inputs, and stock zlib 1.3.1 via flate2 had 158 in
 300; these samples differ and are not a comparative benchmark. Do not substitute
 an approximate compressor or assume matching stock zlib versions are equivalent.
-Before enabling native rhythm, establish a version contract, validate the CI
+Before enabling native rhythm by default, establish a version contract, validate the CI
 matrix and extend end-to-end, Unicode, threshold and failure-path tests.
 
 Ordering: finish drift and parity first, then hook/MCP and harness-kit integration,

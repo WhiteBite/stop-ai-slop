@@ -60,8 +60,10 @@ directly against the native executable; `test-native-l1.mjs` and
 `test-native-prose.mjs`, `test-native-ui.mjs`, `test-native-clones.mjs` and
 `test-native-arch.mjs` and `test-native-drift.mjs`
 additionally compare output and exit codes across
-formats and selected configurations. `--rhythm` and `proseRhythm: true` are
-rejected, not silently ignored. UI snapshots and browser rendering are unsupported and rejected; JSON design
+formats and selected configurations. The default native build rejects `--rhythm`
+and `proseRhythm: true`; an opt-in `node-deflate` CLI feature supports them for
+experimental differential testing (`test-native-rhythm.mjs`). Cross-platform
+results and a Node version contract are still pending. UI snapshots and browser rendering are unsupported and rejected; JSON design
 token files that cannot be parsed are also rejected (Node ignores malformed files). These checks do not prove
 complete parity. It is not a replacement for the Node CLI: full CLI parity,
 fixes, hooks, other layers, MCP, Deep Type Graph, cold-start benchmarks, and

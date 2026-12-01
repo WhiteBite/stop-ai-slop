@@ -322,7 +322,7 @@ The installer already uses the vendored [WhiteBite/harness-kit](https://github.c
 Writes agent hook configs invoking `node <abs>/scan.mjs --pre-tool`:
 
 - **`.codex/hooks.json`** — Codex CLI, Claude-style envelope; matcher `Write|Edit|MultiEdit|write_file|replace|apply_patch`; merges with existing entries, never clobbers foreign hooks; broken JSON skipped with warning.
-- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); own file rewritten each run; no matcher in that format — shape-gating keeps it safe; timeout 30s.
+- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); canonical owned hook refreshed when needed; foreign, modified or malformed configs are preserved and reported as skipped (other surfaces may still be installed); no matcher in that format — shape-gating keeps it safe; timeout 30s.
 - **`.devin/hooks.v1.json`** — Devin CLI, no matcher → all tools → shape-gating. Idempotent; refreshes the embedded scanner path in place.
 
 Prints ready-to-paste snippets for Gemini CLI (`.gemini/settings.json`, `hooks.BeforeTool`, matcher `write_file|replace`, timeout ms) and Qwen Code (`.qwen/settings.json`, `hooks.PreToolUse`) — `settings.json` is user-global so it is never auto-edited.

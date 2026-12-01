@@ -1,4 +1,4 @@
-//! Experimental Node-derived raw-DEFLATE provider. Not used by the CLI.
+//! Experimental Node-derived raw-DEFLATE provider, enabled only by an opt-in feature.
 unsafe extern "C" {
     fn slop_node_deflate_length(input: *const u8, size: usize, length: *mut usize) -> i32;
 }
