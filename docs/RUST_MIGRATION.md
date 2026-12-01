@@ -41,6 +41,11 @@ CLI, including architecture configuration and `--hotspots`. External
 architecture engines remain unsupported and are rejected. Unlike Node, the
 native architecture scan rejects malformed or unsupported tsconfig/jsconfig
 JSON instead of ignoring it; this avoids silently dropping aliases.
+`slop-drift` contains dependency-manifest parsing and an unresolved-import
+component checked against Node-derived JS/TS, Python, Rust and Go fixtures. Its
+Node builtin list is a Node 22 snapshot and may differ from other Node versions.
+This component is not a complete drift scanner: documentation references,
+CLI integration and full parity remain unimplemented.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--prose` (without optional rhythm analysis), `--ui` (static checks only),

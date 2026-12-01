@@ -37,7 +37,7 @@ manual flows. Coverage must be established per harness and per surface.
 | --- | --- | --- |
 | Core scanner, L1 and formats | Partial native port; differential L1/integrity CLI checks pass | Full Node parity, config, traversal, suppression, baseline, diff, generated files, encoding, exits and text/JSON/SARIF/agent outputs |
 | Integrity | File and diff checks partially ported | Complete rules and adversarial/diff/config parity, including tampering and suppression cases |
-| Drift | Manifest parsing and discovery started locally; native `--drift` is not connected | Unresolved imports, dependencies, local resolution and doc references/anchors/flags, parity for all four drift oracle cases and adversarial tests |
+| Drift | Manifest parsing, discovery and import checks have component fixtures; native `--drift` is not connected | Unresolved imports, dependencies, local resolution and doc references/anchors/flags, parity for all four drift oracle cases and adversarial tests |
 | Architecture | Experimental native graph, cycles, layers, limits, capabilities and hotspots | Full parity and config, paths, diff, generated filtering, formats and performance; explicitly support or reject external engines |
 | Clones | Native exact and near-clone checks | Complete parity and adversarial checks; AST Type-2/Type-3 clone work remains separate |
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |

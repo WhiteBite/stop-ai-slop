@@ -143,6 +143,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "slop-drift"
+version = "2.1.2"
+dependencies = [
+ "regress",
+ "serde_json",
+ "slop-arch",
+ "slop-core",
+]
+
+[[package]]
 name = "slop-format"
 version = "2.1.2"
 dependencies = [

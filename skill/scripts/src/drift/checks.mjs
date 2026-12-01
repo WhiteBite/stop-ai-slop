@@ -51,7 +51,7 @@ function readJsonSafe(path) {
   }
 }
 
-function findNearestPackageJson(root, relFile) {
+export function findNearestPackageJson(root, relFile) {
   let dir = resolve(root, dirname(relFile))
   const normRoot = resolve(root)
   const pkgs = []
@@ -69,7 +69,7 @@ function findNearestPackageJson(root, relFile) {
   return pkgs
 }
 
-function collectDeclaredJsPackages(pkgs) {
+export function collectDeclaredJsPackages(pkgs) {
   const names = new Set()
   for (const { pkg } of pkgs) {
     if (typeof pkg.name === "string") names.add(pkg.name)
@@ -84,7 +84,7 @@ function collectDeclaredJsPackages(pkgs) {
   return names
 }
 
-function barePackageName(spec) {
+export function barePackageName(spec) {
   if (spec.startsWith("@")) {
     const parts = spec.split("/")
     return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : spec
@@ -92,7 +92,7 @@ function barePackageName(spec) {
   return spec.split("/")[0]
 }
 
-function matchesTsAlias(spec, tsPaths) {
+export function matchesTsAlias(spec, tsPaths) {
   if (!tsPaths || tsPaths.entries.length === 0) return false
   for (const entry of tsPaths.entries) {
     if (entry.hasWildcard) {
@@ -104,7 +104,7 @@ function matchesTsAlias(spec, tsPaths) {
   return false
 }
 
-function loadPythonDeps(root) {
+export function loadPythonDeps(root) {
   const deps = new Set()
   let hasManifest = false
   const pyproject = join(root, "pyproject.toml")
@@ -130,7 +130,7 @@ function loadPythonDeps(root) {
 
 const RUST_STD_CRATES = new Set(["std", "core", "alloc", "proc_macro", "test"])
 
-function loadCargoDeps(root) {
+export function loadCargoDeps(root) {
   const p = join(root, "Cargo.toml")
   if (!existsSync(p)) return { hasManifest: false, crates: new Set() }
   const crates = new Set()
@@ -159,7 +159,7 @@ function loadCargoDeps(root) {
   return { hasManifest: true, crates }
 }
 
-function nearestCargoDeps(root, relFile) {
+export function nearestCargoDeps(root, relFile) {
   const boundary = resolve(root)
   let dir = resolve(root, dirname(relFile))
   while (true) {
@@ -173,7 +173,7 @@ function nearestCargoDeps(root, relFile) {
   return { hasManifest: false, crates: new Set() }
 }
 
-function loadGoRequires(root) {
+export function loadGoRequires(root) {
   const p = join(root, "go.mod")
   if (!existsSync(p)) return { hasManifest: false, requires: [] }
   const requires = []
@@ -205,7 +205,7 @@ function loadGoRequires(root) {
   return { hasManifest: true, requires }
 }
 
-function checkUnresolvedImports(paths, root, opts) {
+export function checkUnresolvedImports(paths, root, opts) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
