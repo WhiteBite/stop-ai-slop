@@ -1,5 +1,6 @@
 //! Node-compatible prose checks, excluding the optional rhythm analysis.
 mod patterns;
+pub mod rhythm;
 
 use regress::Regex;
 use slop_core::{

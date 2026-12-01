@@ -43,6 +43,22 @@ try {
   const healthy = run(["--doctor"])
   assert(healthy.status === 0 && ["codex", "devin", "copilot", "claude"].every((id) => healthy.stdout.includes(`✓ ${id}:`)), `doctor failed: ${healthy.stdout} ${healthy.stderr}`)
   assert(files.every((p, i) => readFileSync(join(dir, p), "utf8") === snapshot[i]), "doctor changed a hook file")
+  for (const [index, id] of [[0, "codex"], [1, "devin"], [2, "claude"], [3, "copilot"]]) {
+    const config = JSON.parse(snapshot[index])
+    const entries = index === 0 ? config.hooks.PreToolUse : index === 1 ? config.PreToolUse : index === 2 ? config.hooks.Stop : config.hooks.preToolUse
+    const staleEntry = index === 3 ? { ...entries[0], command: legacy } : group(legacy.replace("--pre-tool", index === 2 ? "--stop-check" : "--pre-tool"))
+    entries.push(staleEntry)
+    put(files[index], config)
+    const before = files.map((p) => readFileSync(join(dir, p), "utf8"))
+    const result = run(["--doctor"])
+    assert(result.status === 1 && result.stdout.includes(`✗ ${id}:`) && result.stdout.includes("/old/stop-ai-slop/"), `doctor missed stale ${id} alongside healthy: ${result.stdout}`)
+    assert(files.every((p, i) => readFileSync(join(dir, p), "utf8") === before[i]), `doctor changed ${id} config`)
+    put(files[index], "{ broken JSON")
+    const broken = run(["--doctor"])
+    assert(broken.status === 1 && broken.stdout.includes(`✗ ${id}:`), `doctor missed invalid ${id}: ${broken.stdout}`)
+    assert(readFileSync(join(dir, files[index]), "utf8") === "{ broken JSON", `doctor rewrote invalid ${id}`)
+    put(files[index], snapshot[index])
+  }
   const copilot = get(files[3])
   copilot.hooks.preToolUse[0].command = legacy
   put(files[3], copilot)
@@ -54,5 +70,5 @@ try {
   put(files[3], { version: 1, hooks: { preToolUse: [{ command: foreign[0] }] } })
   const unrelated = run(["--doctor"])
   assert(unrelated.status === 0 && unrelated.stdout.includes("! copilot: no recognized"), `foreign config misclassified: ${unrelated.stdout}`)
-  console.log("harness install: foreign hooks, legacy refresh, idempotence and read-only doctor passed")
+  console.log("harness install: foreign hooks, legacy refresh, idempotence and read-only doctor across four surfaces passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }
