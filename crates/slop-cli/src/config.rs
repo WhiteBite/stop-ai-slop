@@ -13,6 +13,7 @@ struct Override {
 #[derive(Default)]
 pub struct Config {
     pub max_length: Option<usize>,
+    pub clone_min_lines: Option<usize>,
     pub exclude_paths: Vec<String>,
     pub generated_paths: Vec<String>,
     pub scan_generated: bool,
@@ -224,6 +225,15 @@ impl Config {
                             .ok()
                             .filter(|n| *n > 0)
                             .ok_or_else(|| err("maxCommentLength must be a positive integer"))?,
+                    );
+                }
+                "cloneMinLines" => {
+                    config.clone_min_lines = Some(
+                        value
+                            .parse::<usize>()
+                            .ok()
+                            .filter(|n| *n >= 4)
+                            .ok_or_else(|| err("cloneMinLines must be an integer >= 4"))?,
                     );
                 }
                 "scanGenerated" => {

@@ -30,16 +30,24 @@ SARIF and agent reports. `slop-integrity` implements the file-local integrity
 checks and unified-diff checks (including assertion removal, harness tampering,
 baseline growth, and scope creep), with Node-derived component fixtures.
 `slop-ui` contains Node-tested CSS color, WCAG contrast and static file-local
-UI checks, with CSS/Markdown design context discovery.
+UI checks, with CSS/Markdown/JSON design context discovery. `slop-clone` ports
+token-normalized exact clones, near-clone drift and clone metrics. `slop-arch`
+contains iterative strongly connected components, weighted cycle witnesses,
+raw JS/TS, Python, Go and Rust import extraction, and a partial local import
+resolver. Configuration loading and the complete architecture scanner are not
+yet wired into the native CLI.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
-`--prose` (without optional rhythm analysis), `--ui` (static checks only), `--staged`, `--diff`, `--explain`,
+`--prose` (without optional rhythm analysis), `--ui` (static checks only),
+`--clones` (including `--near-clones`), `--staged`, `--diff`, `--explain`,
 `--policy`, `--version`, the four report
 formats, baseline masking for L1, and selected configuration keys (including
 `harnessRules`). Unimplemented modes and configuration sections are rejected.
-The 45 L1/integrity cases and the prose and UI workspace cases from the 55-case oracle
+The 45 L1/integrity cases and the prose, UI and clone workspace cases from the
+55-case oracle
 are checked directly against the native executable; `test-native-l1.mjs` and
-`test-native-prose.mjs` and `test-native-ui.mjs` additionally compare output and exit codes across
+`test-native-prose.mjs`, `test-native-ui.mjs` and `test-native-clones.mjs`
+additionally compare output and exit codes across
 formats and selected configurations. `--rhythm` and `proseRhythm: true` are
 rejected, not silently ignored. UI snapshots and browser rendering are unsupported and rejected; JSON design
 token files that cannot be parsed are also rejected (Node ignores malformed files). These checks do not prove
@@ -53,7 +61,8 @@ Run `cargo test --workspace --locked`,
 `node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop` and
-`node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity-prose-ui target/release/stop-ai-slop`. The generators
+`node skill/scripts/rust/test-native-clones.mjs target/release/stop-ai-slop` and
+`node skill/scripts/gen-oracle.mjs --diff-bin-implemented target/release/stop-ai-slop`. The generators
 `gen-rust-rules.mjs`, `gen-rust-fingerprints.mjs`, and the scripts under
 `skill/scripts/rust/` support `--check` and `--write`.
 
@@ -66,7 +75,8 @@ crates/
   slop-integrity/  <- skill/scripts/src/integrity/checks.mjs
   slop-prose/      <- skill/scripts/src/layers/prose/checks.mjs
   slop-ui/         <- skill/scripts/src/layers/ui/{checks,wcag,tokens}.mjs (partial)
-  slop-arch/       <- skill/scripts/src/arch/{graph,imports,checks}.mjs + tree-sitter Layer 5
+  slop-clone/      <- skill/scripts/src/clone/checks.mjs
+  slop-arch/       <- skill/scripts/src/arch/{graph,imports}.mjs (partial; configuration/Layer 5 remain)
   slop-drift/      <- skill/scripts/src/drift/checks.mjs
   slop-format/     <- skill/scripts/src/{report,picture,harness-rules}.mjs
   slop-cli/        <- skill/scripts/src/{cli,harness,pretool,gate,spinner,mcp,doctor,git,diffgate}.mjs

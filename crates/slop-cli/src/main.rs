@@ -31,6 +31,9 @@ struct Options {
     integrity: bool,
     prose: bool,
     ui: bool,
+    clones: bool,
+    near_clones: bool,
+    clone_min_lines: Option<usize>,
     pr_body: bool,
     commit_message: bool,
     input: Option<String>,
@@ -83,6 +86,9 @@ fn parse_options() -> Result<Options, String> {
         integrity: false,
         prose: false,
         ui: false,
+        clones: false,
+        near_clones: false,
+        clone_min_lines: None,
         pr_body: false,
         commit_message: false,
         input: None,
@@ -121,6 +127,18 @@ fn parse_options() -> Result<Options, String> {
             "--integrity" => options.integrity = true,
             "--prose" => options.prose = true,
             "--ui" => options.ui = true,
+            "--clones" => options.clones = true,
+            "--near-clones" => options.near_clones = true,
+            "--clone-min-lines" => {
+                options.clone_min_lines = Some(
+                    args.next()
+                        .ok_or("--clone-min-lines requires an integer")?
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| *n >= 4)
+                        .ok_or("--clone-min-lines must be an integer >= 4")?,
+                );
+            }
             "--pr-body" => options.pr_body = true,
             "--commit-msg" => options.commit_message = true,
             "--input" => options.input = Some(args.next().ok_or("--input requires a value")?),
@@ -134,13 +152,16 @@ fn parse_options() -> Result<Options, String> {
     if !["text", "json", "sarif", "agent"].contains(&options.format.as_str()) {
         return Err(format!("unsupported format: {}", options.format));
     }
-    if [options.prose, options.integrity, options.ui]
+    if [options.prose, options.integrity, options.ui, options.clones]
         .into_iter()
         .filter(|v| *v)
         .count()
         > 1
     {
         return Err("combining scan modes is not supported; use the Node CLI".into());
+    }
+    if !options.clones && (options.near_clones || options.clone_min_lines.is_some()) {
+        return Err("clone options require --clones".into());
     }
     if !options.prose && (options.pr_body || options.commit_message || options.input.is_some()) {
         return Err("prose options require --prose".into());
@@ -266,6 +287,9 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
     let config = config::Config::load(&root)?;
+    if options.clones {
+        return clone_scan(&root, options, &config);
+    }
     if options.ui {
         return ui_scan(&root, options, &config);
     }
@@ -498,6 +522,54 @@ fn changed_for_mode(
     Ok(Some(Some(slop_integrity::diff::changed_paths(
         &String::from_utf8_lossy(&output.stdout),
     ))))
+}
+
+fn clone_scan(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Option<Vec<Finding>>, String> {
+    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+        return Ok(None);
+    };
+    let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
+    let generated = GeneratedOptions {
+        git_attributes: &attributes,
+        generated_paths: &config.generated_paths,
+        scan_generated: config.scan_generated,
+    };
+    let mut files = Vec::new();
+    for path in collect(root, &options.paths)? {
+        let rel = relative(root, &path);
+        if config.excluded(&rel) || slop_integrity::file::is_test_file(&rel) {
+            continue;
+        }
+        let Some(profile) = profile_for(&rel) else {
+            continue;
+        };
+        if !slop_clone::eligible_profile(profile) {
+            continue;
+        }
+        let Ok(Some(text)) = read_scannable(&path) else {
+            continue;
+        };
+        if is_generated_file(&rel, &text, &generated) {
+            continue;
+        }
+        files.push((rel, text, profile));
+    }
+    let sources: Vec<_> = files
+        .iter()
+        .map(|(rel, text, profile)| slop_clone::Source { rel, text, profile })
+        .collect();
+    let min = options
+        .clone_min_lines
+        .or(config.clone_min_lines)
+        .unwrap_or(10);
+    let metrics = slop_clone::compute(&sources, min, changed.as_ref(), options.near_clones);
+    let mut findings = metrics.findings;
+    findings.extend(metrics.near_findings);
+    Ok(Some(config.apply(findings)))
 }
 
 fn collect_ui(root: &Path, path: &Path, config: &config::Config, out: &mut BTreeSet<PathBuf>) {

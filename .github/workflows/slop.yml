@@ -37,10 +37,16 @@ jobs:
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop
-      - run: node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity-prose-ui target/release/stop-ai-slop
+      - run: node skill/scripts/rust/test-native-clones.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/gen-oracle.mjs --diff-bin-implemented target/release/stop-ai-slop
       - run: node skill/scripts/gen-rust-rules.mjs --check
       - run: node skill/scripts/gen-rust-fingerprints.mjs --check
       - run: node skill/scripts/rust/gen-profiles.mjs --check
+      - run: node skill/scripts/rust/gen-arch-graph-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-arch-import-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-arch-resolve-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-clone-data.mjs --check
+      - run: node skill/scripts/rust/gen-clone-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-prose-patterns.mjs --check
       - run: node skill/scripts/rust/gen-prose-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
@@ -89,7 +95,8 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
           node skill/scripts/rust/test-native-prose.mjs "$bin"
           node skill/scripts/rust/test-native-ui.mjs "$bin"
-          node skill/scripts/gen-oracle.mjs --diff-bin-l1-integrity-prose-ui "$bin"
+          node skill/scripts/rust/test-native-clones.mjs "$bin"
+          node skill/scripts/gen-oracle.mjs --diff-bin-implemented "$bin"
 
   typecheck:
     runs-on: ubuntu-latest

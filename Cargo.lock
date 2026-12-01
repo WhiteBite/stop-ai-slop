@@ -102,15 +102,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "slop-arch"
+version = "2.1.2"
+dependencies = [
+ "regress",
+ "serde_json",
+ "slop-core",
+]
+
+[[package]]
 name = "slop-cli"
 version = "2.1.2"
 dependencies = [
  "regress",
+ "slop-clone",
  "slop-core",
  "slop-format",
  "slop-integrity",
  "slop-prose",
  "slop-ui",
+]
+
+[[package]]
+name = "slop-clone"
+version = "2.1.2"
+dependencies = [
+ "regress",
+ "serde_json",
+ "slop-core",
+ "slop-integrity",
 ]
 
 [[package]]

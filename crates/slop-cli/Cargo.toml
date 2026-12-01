@@ -9,6 +9,7 @@ name = "stop-ai-slop"
 path = "src/main.rs"
 
 [dependencies]
+slop-clone = { path = "../slop-clone" }
 slop-core = { path = "../slop-core" }
 slop-ui = { path = "../slop-ui" }
 slop-prose = { path = "../slop-prose" }
