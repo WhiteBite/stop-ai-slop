@@ -1,5 +1,6 @@
 //! Experimental one-shot MCP tool evaluator; it is not an MCP transport.
-use serde_json::{json, Value};
+use serde_json::Value;
+use slop_cli::mcp_protocol::Protocol;
 use slop_core::baseline::{entries_in_node_order, js_trim};
 use slop_format::{explain_rule, Language};
 use std::{
@@ -40,7 +41,7 @@ fn baseline() -> Option<String> {
     })
 }
 
-fn evaluate(request: &Value, lang: Language) -> Option<Value> {
+pub(crate) fn evaluate(request: &Value, lang: Language) -> Option<Value> {
     let obj = request.as_object()?;
     let protocol = obj.get("protocolVersion").and_then(Value::as_str);
     let name = obj.get("name")?.as_str()?;
@@ -60,21 +61,7 @@ fn evaluate(request: &Value, lang: Language) -> Option<Value> {
         "slop_baseline" => (baseline()?, false),
         _ => return None,
     };
-    let catalogue: Value = serde_json::from_str(include_str!("mcp_protocol_data.json")).ok()?;
-    let typed = protocol.is_some_and(|version| {
-        catalogue["resultTypeProtocols"]
-            .as_array()
-            .is_some_and(|items| items.iter().any(|v| v.as_str() == Some(version)))
-    });
-    let mut result = serde_json::Map::new();
-    if typed {
-        result.insert("resultType".into(), json!("complete"));
-    }
-    result.insert("content".into(), json!([{ "type": "text", "text": text }]));
-    if error {
-        result.insert("isError".into(), json!(true));
-    }
-    Some(Value::Object(result))
+    Some(Protocol::tool_result(&text, error, protocol))
 }
 
 pub fn run(lang: Language) -> Option<u8> {

@@ -2,6 +2,7 @@
 
 mod config;
 mod diff_scan;
+mod mcp_server;
 mod mcp_tool;
 mod pre_tool;
 mod prompt_guard;
@@ -86,12 +87,8 @@ fn default_language() -> Language {
     Language::Ru
 }
 
-fn parse_options() -> Result<Options, String> {
-    let mut args = env::args().skip(1).peekable();
-    if args.peek().is_some_and(|arg| arg == "scan") {
-        args.next();
-    }
-    let mut options = Options {
+fn default_options() -> Options {
+    Options {
         paths: Vec::new(),
         format: "text".into(),
         strict: false,
@@ -115,7 +112,15 @@ fn parse_options() -> Result<Options, String> {
         terse: false,
         language: default_language(),
         mode: ScanMode::Files,
-    };
+    }
+}
+
+fn parse_options() -> Result<Options, String> {
+    let mut args = env::args().skip(1).peekable();
+    if args.peek().is_some_and(|arg| arg == "scan") {
+        args.next();
+    }
+    let mut options = default_options();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--format" => options.format = args.next().ok_or("--format requires a value")?,
@@ -361,6 +366,11 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
 
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
+    scan_in(&root, options)
+}
+
+fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, String> {
+    let root = root.to_path_buf();
     let config = config::Config::load(&root)?;
     if options.drift {
         return drift_scan(&root, options, &config);
@@ -1096,6 +1106,9 @@ fn main() -> ExitCode {
     }
     if args == ["--prompt-guard-native"] {
         return ExitCode::from(prompt_guard::run().unwrap_or(75));
+    }
+    if args == ["--mcp"] {
+        return ExitCode::from(mcp_server::run(default_language()));
     }
     if args == ["--mcp-tool-native"] {
         return ExitCode::from(mcp_tool::run(default_language()).unwrap_or(75));

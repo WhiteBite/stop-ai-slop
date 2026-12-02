@@ -73,8 +73,9 @@ experimental differential testing (`test-native-rhythm.mjs`). Cross-platform
 results and a Node version contract are still pending. UI snapshots and browser rendering are unsupported and rejected; JSON design
 token files that cannot be parsed are also rejected (Node ignores malformed files). These checks do not prove
 complete parity. It is not a replacement for the Node CLI: full CLI parity,
-fixes, hooks, other layers, MCP, Deep Type Graph, cold-start benchmarks, and
-packaging are unfinished. The Node CLI remains the only supported runtime.
+fixes, complete hooks, other layers, MCP compatibility, Deep Type Graph, cold-start benchmarks, and
+packaging are unfinished. The native CLI includes an experimental stdio MCP server
+with the four tools; its limitations are described in `docs/V4_REMAINING.md`. The Node CLI remains the only supported runtime.
 
 Run `cargo test --workspace --locked`,
 `cargo clippy --workspace --all-targets --locked -- -D warnings`, and

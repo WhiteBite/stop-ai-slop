@@ -1,4 +1,4 @@
-//! Test-only protocol model; the caller supplies stub tools.
+//! Stateful JSON-RPC dispatch shared by the native MCP server and its probe.
 use serde_json::{json, Value};
 
 pub struct Protocol {
@@ -10,7 +10,7 @@ pub struct Protocol {
 impl Protocol {
     pub fn new(version: &str) -> Self {
         Self {
-            data: serde_json::from_str(include_str!("../../../src/mcp_protocol_data.json"))
+            data: serde_json::from_str(include_str!("mcp_protocol_data.json"))
                 .expect("generated MCP protocol data"),
             version: version.to_owned(),
             negotiated: None,
@@ -18,7 +18,7 @@ impl Protocol {
     }
 
     pub fn tool_result(text: &str, is_error: bool, version: Option<&str>) -> Value {
-        let data: Value = serde_json::from_str(include_str!("../../../src/mcp_protocol_data.json"))
+        let data: Value = serde_json::from_str(include_str!("mcp_protocol_data.json"))
             .expect("generated MCP protocol data");
         let mut result = serde_json::Map::new();
         if version.is_some_and(|v| {
@@ -37,7 +37,7 @@ impl Protocol {
         Value::Object(result)
     }
 
-    // The callback is intentionally abstract: no tool parity is implied.
+    // The caller supplies the actual tool implementations.
     fn message<F>(&mut self, msg: &Value, call: &mut F) -> Option<Value>
     where
         F: FnMut(Option<&Value>, Option<&Value>, Option<&str>) -> Result<Value, String>,
