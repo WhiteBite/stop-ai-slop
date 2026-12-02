@@ -18,7 +18,7 @@ import { T } from "../runtime/i18n.mjs"
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
 
 // resultType определён схемой 2026-07-28 (обязательное поле базового Result); ранние ревизии его не знают
-const RESULT_TYPE_PROTOCOLS = new Set(["2026-07-28"])
+export const RESULT_TYPE_PROTOCOLS = new Set(["2026-07-28"])
 
 export const MCP_TOOLS = [
   {
@@ -123,11 +123,9 @@ export function mcpCallTool(name, args, protocolVersion) {
   }
   return mcpToolResult(T("mcpUnknownTool", name), true, protocolVersion)
 }
-export function cmdMcp() {
-  const version = toolVersion()
+export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTool } = {}) {
   let negotiated = null
-  const write = (msg) => process.stdout.write(JSON.stringify(msg) + "\n")
-  const handleMessage = (msg) => {
+  return (msg) => {
     if (typeof msg !== "object" || msg === null || Array.isArray(msg)) {
       return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }
     }
@@ -155,7 +153,7 @@ export function cmdMcp() {
     if (method === "tools/call") {
       let result
       try {
-        result = mcpCallTool(params?.name, params?.arguments, negotiated)
+        result = callTool(params?.name, params?.arguments, negotiated)
       } catch (error) {
         result = mcpToolResult(String(error?.message ?? error), true, negotiated)
       }
@@ -164,6 +162,10 @@ export function cmdMcp() {
     if (id !== undefined) return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } }
     return null
   }
+}
+export function cmdMcp() {
+  const handleMessage = createMcpHandler()
+  const write = (msg) => process.stdout.write(JSON.stringify(msg) + "\n")
   const rl = createInterface({ input: process.stdin })
   return new Promise((resolvePromise) => {
     rl.on("line", (line) => {

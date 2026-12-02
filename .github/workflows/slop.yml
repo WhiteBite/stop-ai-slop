@@ -42,6 +42,8 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
+      - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
+      - run: node tests/native-mcp/differential.mjs target/release/examples/mcp_protocol_probe
       - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/config.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/patches.mjs target/release/stop-ai-slop
@@ -81,6 +83,7 @@ jobs:
       - run: node skill/scripts/rust/gen-hook-breaker-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-hook-format-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-prompt-guard-data.mjs --check
+      - run: node skill/scripts/rust/gen-mcp-protocol-data.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-patterns.mjs --check
@@ -156,6 +159,13 @@ jobs:
           node tests/native-hook/patches.mjs target/release/stop-ai-slop
           node tests/native-hook/launcher.mjs target/release/stop-ai-slop
           node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
+      - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
+      - name: Compare test-only MCP protocol against Node
+        shell: bash
+        run: |
+          probe=target/release/examples/mcp_protocol_probe
+          if [ "$RUNNER_OS" = "Windows" ]; then probe="$probe.exe"; fi
+          node tests/native-mcp/differential.mjs "$probe"
       - name: Compare native scanner against Node
         shell: bash
         run: |
