@@ -10,7 +10,7 @@ pub struct Protocol {
 impl Protocol {
     pub fn new(version: &str) -> Self {
         Self {
-            data: serde_json::from_str(include_str!("../protocol-data.json"))
+            data: serde_json::from_str(include_str!("../../../src/mcp_protocol_data.json"))
                 .expect("generated MCP protocol data"),
             version: version.to_owned(),
             negotiated: None,
@@ -18,7 +18,7 @@ impl Protocol {
     }
 
     pub fn tool_result(text: &str, is_error: bool, version: Option<&str>) -> Value {
-        let data: Value = serde_json::from_str(include_str!("../protocol-data.json"))
+        let data: Value = serde_json::from_str(include_str!("../../../src/mcp_protocol_data.json"))
             .expect("generated MCP protocol data");
         let mut result = serde_json::Map::new();
         if version.is_some_and(|v| {

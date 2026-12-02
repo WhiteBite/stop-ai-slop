@@ -2,6 +2,7 @@
 
 mod config;
 mod diff_scan;
+mod mcp_tool;
 mod pre_tool;
 mod prompt_guard;
 mod prompt_guard_data;
@@ -1095,6 +1096,9 @@ fn main() -> ExitCode {
     }
     if args == ["--prompt-guard-native"] {
         return ExitCode::from(prompt_guard::run().unwrap_or(75));
+    }
+    if args == ["--mcp-tool-native"] {
+        return ExitCode::from(mcp_tool::run(default_language()).unwrap_or(75));
     }
     let opts = match parse_options() {
         Ok(options) => options,
