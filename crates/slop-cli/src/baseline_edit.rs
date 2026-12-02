@@ -35,11 +35,11 @@ pub(crate) fn safe_root() -> Result<PathBuf, String> {
         }
     }
     if env::var_os("GIT_DIR").is_some() {
-        return Err("git root resolution failed; refusing to replace baseline".into());
+        return Err("git root resolution failed; refusing operation".into());
     }
     for ancestor in cwd.ancestors() {
         match fs::symlink_metadata(ancestor.join(".git")) {
-            Ok(_) => return Err("git root resolution failed; refusing to replace baseline".into()),
+            Ok(_) => return Err("git root resolution failed; refusing operation".into()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
             Err(error) => return Err(error.to_string()),
         }

@@ -11,10 +11,12 @@ mod mcp_tool;
 mod pre_tool;
 mod prompt_guard;
 mod prompt_guard_data;
+mod receipt;
 mod safe_write;
 mod stdin_path;
 mod stop_guard;
 mod stop_guard_data;
+mod stop_transcript;
 
 use slop_core::{
     baseline::Baseline,
@@ -62,6 +64,8 @@ struct Options {
     terse: bool,
     dry_run: bool,
     language: Language,
+    receipt_path: Option<String>,
+    max_age: Option<u64>,
     mode: ScanMode,
 }
 
@@ -77,6 +81,7 @@ enum ScanMode {
     BaselinePrune,
     Fix,
     Detbench,
+    CheckReceipt,
 }
 
 fn default_language() -> Language {
@@ -128,6 +133,8 @@ fn default_options() -> Options {
         terse: false,
         dry_run: false,
         language: default_language(),
+        receipt_path: None,
+        max_age: None,
         mode: ScanMode::Files,
     }
 }
@@ -136,6 +143,7 @@ fn parse_options() -> Result<Options, String> {
     let raw_args: Vec<_> = env::args().skip(1).collect();
     let fix = raw_args.iter().any(|arg| arg == "--fix");
     let detbench = raw_args.iter().any(|arg| arg == "--detbench");
+    let check_receipt = raw_args.iter().any(|arg| arg == "--check-receipt");
     let edits = raw_args
         .iter()
         .filter(|arg| ["--baseline-write", "--baseline-prune"].contains(&arg.as_str()))
@@ -153,6 +161,9 @@ fn parse_options() -> Result<Options, String> {
         .contains(&arg.as_str())
             || arg.starts_with("--diff=")
     });
+    if check_receipt && (detbench || fix || edits > 0 || other_mode) {
+        return Err("--check-receipt cannot be combined with other command modes".into());
+    }
     if detbench && (fix || edits > 0 || other_mode) {
         return Err("--detbench cannot be combined with other command modes".into());
     }
@@ -191,6 +202,24 @@ fn parse_options() -> Result<Options, String> {
             "--baseline-prune" => options.mode = ScanMode::BaselinePrune,
             "--fix" => options.mode = ScanMode::Fix,
             "--detbench" => options.mode = ScanMode::Detbench,
+            "--check-receipt" => options.mode = ScanMode::CheckReceipt,
+            "--receipt" => {
+                options.receipt_path = Some(
+                    args.next()
+                        .filter(|s| !s.starts_with('-') && !s.is_empty())
+                        .ok_or("--receipt requires a path")?,
+                )
+            }
+            "--max-age" => {
+                options.max_age = Some(
+                    args.next()
+                        .ok_or("--max-age requires seconds")?
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|n| *n > 0)
+                        .ok_or("--max-age must be positive integer seconds")?,
+                )
+            }
             "--dry-run" => options.dry_run = true,
             "--staged" => options.mode = ScanMode::Staged,
             "--diff" => {
@@ -260,6 +289,23 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with('-') => return Err(format!("unsupported native option: {arg}")),
             _ => options.paths.push(arg),
         }
+    }
+    if !matches!(options.mode, ScanMode::CheckReceipt)
+        && (options.receipt_path.is_some() || options.max_age.is_some())
+    {
+        return Err("--receipt and --max-age require --check-receipt".into());
+    }
+    if matches!(options.mode, ScanMode::CheckReceipt)
+        && (options.harness
+            || options.prose
+            || options.integrity
+            || options.ui
+            || options.clones
+            || options.arch
+            || options.drift
+            || !options.paths.is_empty())
+    {
+        return Err("--check-receipt cannot be combined with scan options or paths".into());
     }
     if matches!(options.mode, ScanMode::Detbench)
         && (options.harness
@@ -1336,7 +1382,11 @@ fn main() -> ExitCode {
         ScanMode::Detbench => return ExitCode::from(detbench::run()),
         _ => (),
     }
-    let findings = match scan(&opts) {
+    let findings = match if matches!(opts.mode, ScanMode::CheckReceipt) {
+        receipt::check(&opts).map(Some)
+    } else {
+        scan(&opts)
+    } {
         Ok(findings) => findings,
         Err(message) => {
             eprintln!("{message}");

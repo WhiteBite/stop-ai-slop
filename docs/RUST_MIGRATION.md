@@ -64,7 +64,7 @@ The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--clones` (including `--near-clones`), `--drift`, `--arch` (cycles, layers, forbidden
 capabilities, hotspots, file/directory limits), `--staged`, `--diff`, `--explain`,
 `--policy`, `--version`, a combined `--harness`, `--stdin-path`, the four report
-formats, a conservative experimental `--fix`, native `--detbench`, baseline masking and full-root baseline write/prune for L1, and selected configuration keys (including
+formats, a conservative experimental `--fix`, native `--detbench`, read-only v1 receipt checks, baseline masking and full-root baseline write/prune for L1, and selected configuration keys (including
 `harnessRules`). Unimplemented modes and configuration sections are rejected.
 All 55 cases in the oracle, including the drift workspace cases, are checked
 directly against the native executable; `test-native-l1.mjs` and

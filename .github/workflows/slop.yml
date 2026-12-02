@@ -53,12 +53,14 @@ jobs:
       - run: node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/stop-guard.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/stop-transcript.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/stdin-path.mjs target/release/stop-ai-slop
       - run: node tests/native-harness/test.mjs target/release/stop-ai-slop
       - run: node tests/native-baseline/test.mjs target/release/stop-ai-slop
       - run: node tests/native-fix/test.mjs target/release/stop-ai-slop
       - run: node tests/native-detbench/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
       - run: node tests/native-package/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
@@ -189,11 +191,13 @@ jobs:
           node tests/native-package/test.mjs "$bin"
           node tests/native-hook/prompt-guard.mjs "$bin"
           node tests/native-hook/stop-guard.mjs "$bin"
+          node tests/native-hook/stop-transcript.mjs "$bin"
           node tests/native-hook/stdin-path.mjs "$bin"
           node tests/native-harness/test.mjs "$bin"
           node tests/native-baseline/test.mjs "$bin"
           node tests/native-fix/test.mjs "$bin"
           node tests/native-detbench/test.mjs "$bin"
+          node tests/native-receipt/test.mjs "$bin"
           node skill/scripts/rust/test-native-prose.mjs "$bin"
           node skill/scripts/rust/test-native-ui.mjs "$bin"
           node skill/scripts/rust/test-native-clones.mjs "$bin"
