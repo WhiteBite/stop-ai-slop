@@ -3,6 +3,8 @@
 mod config;
 mod diff_scan;
 mod pre_tool;
+mod prompt_guard;
+mod prompt_guard_data;
 
 use slop_core::{
     baseline::Baseline,
@@ -1086,6 +1088,13 @@ fn main() -> ExitCode {
     }
     if args == ["--pre-tool-native"] {
         return ExitCode::from(pre_tool::run().unwrap_or(75));
+    }
+    if args == ["--native-prompt-protocol"] {
+        println!("stop-ai-slop-prompt-guard-v1");
+        return ExitCode::SUCCESS;
+    }
+    if args == ["--prompt-guard-native"] {
+        return ExitCode::from(prompt_guard::run().unwrap_or(75));
     }
     let opts = match parse_options() {
         Ok(options) => options,

@@ -48,6 +48,13 @@ try {
     const payload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: "a.ts", content: "// first\n// second" } })
     const hook = spawnSync("sh", ["-c", nativeCommand], { cwd: project, input: payload, encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_NATIVE_BIN: "", STOP_AI_SLOP_NO_BREAKER: "1" } })
     if (hook.status !== 2 || !hook.stderr.includes("multi-line-comment")) throw new Error(`packaged launcher fallback failed: ${hook.status} ${hook.stderr}`)
+    const epistemicInstall = spawnSync(process.execPath, [scanner, "--install-hooks", "--epistemic"], { cwd: project, encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_EXPERIMENTAL_NATIVE: "1" } })
+    if (epistemicInstall.status !== 0) throw new Error(`prompt launcher install: ${epistemicInstall.stderr}`)
+    const claude = JSON.parse(readFileSync(join(project, ".claude/settings.json"), "utf8"))
+    const promptCmd = claude.hooks.UserPromptSubmit.flatMap((entry) => entry.hooks).map((hook) => hook.command).find((cmd) => cmd.includes("pre-tool-native.sh"))
+    if (!promptCmd?.endsWith("--prompt-guard")) throw new Error("prompt launcher missing from packaged install")
+    const prompt = spawnSync("sh", ["-c", promptCmd], { cwd: project, input: JSON.stringify({ prompt: "Isn't that right?" }), encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_NATIVE_BIN: "" } })
+    if (prompt.status !== 0 || !JSON.parse(prompt.stdout).hookSpecificOutput?.additionalContext?.includes("EPISTEMIC GUARD")) throw new Error(`prompt fallback failed: ${prompt.status} ${prompt.stderr}`)
   }
   console.log("npm package: offline install, vendor integrity, hook coexistence and native launcher fallback passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }

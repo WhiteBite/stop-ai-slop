@@ -25,8 +25,8 @@ export function scannerPath() {
 
 export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "--prompt-guard"]) {
   if (typeof command !== "string") return null
-  const launcher = /^sh\s+"([^"\r\n]+\/pre-tool-native\.sh)"\s*$/.exec(command)
-  if (launcher && modes.includes("--pre-tool")) {
+  const launcher = /^sh\s+"([^"\r\n]+\/pre-tool-native\.sh)"(?:\s+(--prompt-guard))?\s*$/.exec(command)
+  if (launcher && modes.includes(launcher[2] ?? "--pre-tool")) {
     const path = launcher[1].replaceAll("\\", "/")
     const scanner = path.replace(/pre-tool-native\.sh$/, "scan.mjs")
     if (scanner === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(scanner)) return path
@@ -157,7 +157,7 @@ export function cmdInstallHooks(epistemic = false) {
   }
   const command = useNative ? `sh "${launcher}"` : `node "${abs}" --pre-tool`
   const stopCmd = `node "${abs}" --stop-check`
-  const promptCmd = `node "${abs}" --prompt-guard`
+  const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
   const modes = epistemic ? ["--pre-tool", "--stop-check", "--prompt-guard"] : ["--pre-tool"]
   const isMine = (cmd) => agentHookPath(cmd, modes) !== null

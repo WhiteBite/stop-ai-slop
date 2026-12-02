@@ -49,7 +49,7 @@ unsupported tsconfig/jsconfig rather than silently ignoring aliases. The fixture
 suite and CLI comparisons do not establish parity on all repositories.
 
 `slop-hook` provides the building blocks for an experimental POSIX native
-pre-tool CLI and launcher. Its restricted supported subset and explicit Node
+pre-tool and prompt-guard CLI modes and launcher. Their restricted supported subsets and explicit Node
 fallback are described in `docs/V4_REMAINING.md`. The launcher is opt-in and
 requires a trusted user-supplied binary; ordinary installations still use Node.
 Process-level differential tests pass on Linux, but complete config/protocol

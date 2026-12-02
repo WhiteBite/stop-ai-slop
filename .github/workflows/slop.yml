@@ -46,6 +46,8 @@ jobs:
       - run: node tests/native-hook/config.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/patches.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
       - run: node tests/native-package/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
@@ -78,6 +80,7 @@ jobs:
       - run: node skill/scripts/rust/gen-hook-payload-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-hook-breaker-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-hook-format-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-prompt-guard-data.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-patterns.mjs --check
@@ -152,12 +155,14 @@ jobs:
           node tests/native-hook/config.mjs target/release/stop-ai-slop
           node tests/native-hook/patches.mjs target/release/stop-ai-slop
           node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+          node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
       - name: Compare native scanner against Node
         shell: bash
         run: |
           bin=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
           node tests/native-package/test.mjs "$bin"
+          node tests/native-hook/prompt-guard.mjs "$bin"
           node skill/scripts/rust/test-native-prose.mjs "$bin"
           node skill/scripts/rust/test-native-ui.mjs "$bin"
           node skill/scripts/rust/test-native-clones.mjs "$bin"
