@@ -48,6 +48,11 @@ Node versions. Like native architecture, native drift rejects malformed or
 unsupported tsconfig/jsconfig rather than silently ignoring aliases. The fixture
 suite and CLI comparisons do not establish parity on all repositories.
 
+`slop-hook` contains experimental payload extraction, checking primitives and
+pure breaker-state transitions tested against Node fixtures. It is not wired to the CLI and
+must not be used as an enforcing hook: configuration, circuit breaker, output,
+installation and fallback are still incomplete.
+
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--prose` (without optional rhythm analysis), `--ui` (static checks only),
 `--clones` (including `--near-clones`), `--drift`, `--arch` (cycles, layers, forbidden

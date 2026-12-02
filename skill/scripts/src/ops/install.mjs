@@ -15,6 +15,7 @@ import {
   writeJsonAtomic,
   writeMarkerBlock,
 } from "../../vendor/harness-kit/src/index.mjs"
+import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
 
 export const SLOP_GATE_ID = "slop-gate"
 
@@ -133,6 +134,13 @@ export function cmdInstall(strict = false) {
 
 export function cmdInstallHooks(epistemic = false) {
   const root = process.cwd()
+  const targets = ["codex", "devin", "copilot", ...(epistemic ? ["claude"] : [])].map(hookTarget)
+  try {
+    for (const target of targets) assertNoSymlinkComponents(join(root, target))
+  } catch (error) {
+    console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   const abs = scannerPath()
   const command = `node "${abs}" --pre-tool`
   const stopCmd = `node "${abs}" --stop-check`
@@ -198,7 +206,7 @@ export function cmdInstallHooks(epistemic = false) {
   console.log(`"hooks": ${JSON.stringify({ PreToolUse: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool" }] }] }, null, 2)}`)
   if (epistemic) {
     mergeHook(
-      ".claude/settings.json",
+      hookTarget("claude"),
       {
         hooks: {
           Stop: [{ hooks: [{ type: "command", command: stopCmd }] }],

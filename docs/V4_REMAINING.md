@@ -16,9 +16,15 @@ uses its install checks. The self-test verifies vendored hashes and lock
 consistency. Skill-copy and offline npm-install tests exercise hook installation;
 12 installed files match the v1.10.5 baseline after the upgrade.
 
-Installer writes are not transactional across surfaces: a later error can leave
-earlier files updated. Symlinked hook targets are rejected in local tests without
-altering the external files, but rollback and race-free path handling remain work.
+Installer writes are not transactional across surfaces: a later I/O error can
+leave earlier files updated. A harness-kit symlink preflight checks all hook
+targets before the first write; local tests cover symlinked files and parents.
+This is not race-free and does not provide rollback.
+
+The intended boundary keeps the JS harness-kit for installation and diagnostics;
+native hook execution should avoid launching Node for every supported event, with
+an explicit Node fallback when the native implementation or platform is unavailable.
+That binary selection and fallback are not implemented yet.
 
 A registry entry is not the same as a tested end-to-end integration. Currently
 `--install-hooks` writes Codex, Devin and Copilot hook files and prints Gemini
@@ -32,7 +38,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Hook coexistence and ownership | Merges use current scanner and legacy path heuristics; Copilot skips malformed, foreign or modified configs; representative foreign commands are tested | Replace heuristics with explicit ownership and migration; test uninstall, modified entries, conflicts, symlinks and rollback |
 | Harness coverage | Hooks are not automatically installed for every registry row | Implement adapters only for verified surfaces, document print-only/manual fallbacks and test with real harness versions where available |
 | Skill delivery | Copied skill and offline npm installation have smoke tests | Validate `skills.sh` and installed-artifact tests on all supported platforms |
-| Rust/harness-kit boundary | Node installer and agent-hook doctor use vendored JS; Rust hooks/MCP are incomplete | Choose and test a shared registry/lock consumer for Rust; do not fork config facts or introduce network calls into hot paths |
+| Rust/harness-kit boundary | Keep vendored JS kit for installation/doctor; experimental `slop-hook` components are not an enforcing hook | Implement native hook execution and binary selection/fallback; share registry facts and test cross-language compatibility without network calls in hooks |
 
 ## Rust and release work
 
@@ -47,7 +53,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
-| Fix and write-time hooks | Node remains the supported implementation | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
+| Fix and write-time hooks | Node remains the supported implementation; Rust payload extraction and default-configuration checks have Node-derived fixtures but are not connected to the CLI | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Node has stdio MCP; native MCP missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
@@ -55,6 +61,19 @@ manual flows. Coverage must be established per harness and per surface.
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
 | Platform binaries and fallback | No native distribution/launcher yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
+
+### Native write-hook work
+
+`slop-hook` parses the Node hook payload dialects (including patch and multiedit),
+computes added lines and exposes detection and pure breaker-state primitives.
+A Node-derived oracle covers 71 cases including generated files, security,
+integrity opt-in, aliases, rule overrides and line positions. Breaker state
+transitions have 11 Node-derived scenarios. These are component comparisons,
+not an end-to-end hook. Unsupported JSON returns an error so a future launcher
+can make an explicit fallback decision; it is not silently treated as safe.
+Full config integration, real error formatting, breaker persistence and banners,
+installed hook wiring, end-to-end parity and fallback are still missing. No agent hooks have
+been switched from Node to this crate.
 
 ### Experimental rhythm compression
 

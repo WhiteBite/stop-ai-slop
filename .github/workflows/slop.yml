@@ -70,6 +70,8 @@ jobs:
       - run: node skill/scripts/rust/gen-prose-patterns.mjs --check
       - run: node skill/scripts/rust/gen-prose-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-prose-rhythm-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-hook-payload-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-hook-breaker-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-patterns.mjs --check
