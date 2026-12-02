@@ -1,7 +1,7 @@
 //! Conservative mutation planning and isolated-workspace execution.
 use crate::{
     baseline_edit::safe_root, collect_with_policy, config::Config, fix::no_symlinks, normalize,
-    receipt::read_stable, relative, Options, ScanMode,
+    receipt::read_stable, relative, MutationScope, Options, ScanMode,
 };
 use regress::Regex;
 use serde_json::{json, Value};
@@ -10,8 +10,10 @@ use slop_format::{
     fails_gate, findings_to_text, sanitize_snippet, to_agent, to_rdjson, to_sarif, AgentOptions,
 };
 use std::{
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 struct Op {
@@ -72,14 +74,23 @@ fn skippable(line: &str, imports: &Regex) -> bool {
         || ["//", "/*", "*", "#"].iter().any(|v| t.starts_with(v))
         || imports.find(t).is_some()
 }
-fn generate(rel: &str, text: &str, source_hash: &str, ops: &[Op], remaining: usize) -> Vec<Mutant> {
+fn generate(
+    rel: &str,
+    text: &str,
+    source_hash: &str,
+    ops: &[Op],
+    remaining: usize,
+    selected: Option<&HashSet<usize>>,
+) -> Vec<Mutant> {
     let py = rel.to_ascii_lowercase().ends_with(".py");
     let normalized = text.replace("\r\n", "\n");
     let mut result = Vec::new();
     let imports = Regex::new(r"^(?:import|export\s+\{|from\s+\S+\s+import)\b")
         .expect("static mutation regex");
     for (index, line) in normalized.split('\n').enumerate() {
-        if skippable(line, &imports) {
+        if selected.is_some_and(|numbers| !numbers.contains(&(index + 1)))
+            || skippable(line, &imports)
+        {
             continue;
         }
         for op in ops {
@@ -116,12 +127,93 @@ fn generate(rel: &str, text: &str, source_hash: &str, ops: &[Op], remaining: usi
     }
     result
 }
-fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, String> {
-    for path in &options.paths {
-        let path = normalize(&root.join(path));
-        no_symlinks(root, &path)?;
+fn git_output(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let out = Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "git failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
-    let files = collect_with_policy(root, &options.paths, true)?;
+    Ok(out.stdout)
+}
+
+fn diff_selection(
+    root: &Path,
+    scope: &MutationScope,
+) -> Result<HashMap<String, Vec<crate::diff_scan::AddedLine>>, String> {
+    if !git_output(root, &["ls-files", "--unmerged", "-z"])?.is_empty() {
+        return Err("unmerged Git index is unsupported for mutation diff".into());
+    }
+    let resolved = match scope {
+        MutationScope::Staged => None,
+        MutationScope::Diff(reference) => {
+            let spec = format!("{reference}^{{commit}}");
+            let bytes = git_output(root, &["rev-parse", "--verify", "--end-of-options", &spec])?;
+            let hash = std::str::from_utf8(&bytes)
+                .map_err(|_| "git returned non-UTF-8 revision")?
+                .trim();
+            if ![40, 64].contains(&hash.len()) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("invalid resolved revision".into());
+            }
+            Some(hash.to_owned())
+        }
+    };
+    let mut args = vec![
+        "-c",
+        "core.quotepath=false",
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "-U0",
+        "--no-color",
+    ];
+    match &resolved {
+        None => args.push("--cached"),
+        Some(commit) => args.push(commit),
+    }
+    args.push("--");
+    let bytes = git_output(root, &args)?;
+    if bytes.len() > 16 * 1024 * 1024 {
+        return Err("mutation diff exceeds 16 MiB".into());
+    }
+    let text = std::str::from_utf8(&bytes).map_err(|_| "mutation diff is not UTF-8")?;
+    let mut result = HashMap::new();
+    for (rel, lines) in crate::diff_scan::parse_diff(text) {
+        if rel.contains('�')
+            || Path::new(&rel)
+                .components()
+                .any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
+            return Err("unsafe path in mutation diff".into());
+        }
+        result.insert(rel, lines);
+    }
+    Ok(result)
+}
+
+fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, String> {
+    let selection = options
+        .mutation_scope
+        .as_ref()
+        .map(|scope| diff_selection(root, scope))
+        .transpose()?;
+    let files = if let Some(selection) = &selection {
+        let mut names: Vec<_> = selection.keys().cloned().collect();
+        names.sort_by(|a, b| slop_core::cmp_js_strings(a, b));
+        names.into_iter().map(|name| root.join(name)).collect()
+    } else {
+        for path in &options.paths {
+            let path = normalize(&root.join(path));
+            no_symlinks(root, &path)?;
+        }
+        collect_with_policy(root, &options.paths, true)?
+    };
     let ops = operators()?;
     let max = options.max_mutants.unwrap_or(25);
     let mut result = Vec::new();
@@ -132,6 +224,20 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, 
         }
         no_symlinks(root, &path)?;
         let bytes = read_stable(&path, &rel)?;
+        if matches!(options.mutation_scope, Some(MutationScope::Staged)) {
+            let spec = format!(":{rel}");
+            let size = git_output(root, &["cat-file", "-s", &spec])?;
+            let size = std::str::from_utf8(&size)
+                .ok()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .ok_or("invalid git object size")?;
+            if size > 4 * 1024 * 1024 {
+                return Err(format!("{rel}: staged file exceeds 4 MiB"));
+            }
+            if git_output(root, &["cat-file", "blob", &spec])? != bytes {
+                return Err(format!("{rel}: working file differs from staged version"));
+            }
+        }
         let text =
             std::str::from_utf8(&bytes).map_err(|_| format!("{rel}: non-UTF-8 mutation source"))?;
         let normalized = text.replace("\r\n", "\n");
@@ -141,8 +247,30 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, 
         {
             return Err(format!("{rel}: mixed line endings unsupported"));
         }
+        let selected = if let Some(selection) = &selection {
+            let current: Vec<_> = normalized.split('\n').collect();
+            let mut numbers = HashSet::new();
+            for added in &selection[&rel] {
+                if added.number == 0
+                    || current.get(added.number - 1).copied() != Some(added.text.as_str())
+                {
+                    return Err(format!("{rel}: working file differs from diff"));
+                }
+                numbers.insert(added.number);
+            }
+            Some(numbers)
+        } else {
+            None
+        };
         let hash = slop_core::sha256::hex(&slop_core::sha256::digest(&bytes));
-        result.extend(generate(&rel, text, &hash, &ops, max - result.len()));
+        result.extend(generate(
+            &rel,
+            text,
+            &hash,
+            &ops,
+            max - result.len(),
+            selected.as_ref(),
+        ));
         if result.len() == max {
             break;
         }

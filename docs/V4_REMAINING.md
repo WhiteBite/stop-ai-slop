@@ -162,8 +162,18 @@ counted as killed mutants. A shell can convert a child process signal to a norma
 nonzero exit, which remains indistinguishable from a failing test. The per-run
 timeout defaults to 30 seconds (`--mutation-timeout-ms` allows 1–1,200,000 ms),
 and output is bounded to 8 MiB per stream. Windows only supports planning; native
-mutation execution fails closed. Changed-line/diff and staged modes are not yet
-supported.
+mutation execution fails closed.
+
+Both `--mutation-plan` and `--mutate` support `--staged` and `--diff <commit>`
+(or `--diff=<commit>`) to select added lines. A single commit reference is
+resolved before diffing; ranges and additional paths are rejected. Selected
+staged files must match the index byte-for-byte, and added lines must match the
+working files. Unmerged indexes, Git errors, unsafe paths and unsupported encodings
+fail closed. This selects mutation sites, **not a staged workspace snapshot**:
+the baseline and mutant runs still copy the working tree, including unstaged
+changes in other files. Binary/deletion-only changes have no line mutants; a
+mutation run with no candidates returns 2. Git and filesystem checks are not
+atomic with the subsequent copy.
 
 Copies skip `.git`, `node_modules`, `.stop-ai-slop`, `.next`, `dist`, `build`,
 `target` and `.venv`; tests relying on them must use another approach. Non-skipped

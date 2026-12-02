@@ -63,6 +63,7 @@ jobs:
       - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
       - run: node tests/native-verify/test.mjs target/release/stop-ai-slop
       - run: node tests/native-mutation/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-mutation/diff.mjs target/release/stop-ai-slop
       - run: node tests/native-package/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
@@ -203,6 +204,7 @@ jobs:
           node tests/native-receipt/test.mjs "$bin"
           node tests/native-verify/test.mjs "$bin"
           node tests/native-mutation/test.mjs "$bin"
+          node tests/native-mutation/diff.mjs "$bin"
           node skill/scripts/rust/test-native-prose.mjs "$bin"
           node skill/scripts/rust/test-native-ui.mjs "$bin"
           node skill/scripts/rust/test-native-clones.mjs "$bin"
