@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 use slop_core::{cmp_js_strings, sha256, Finding, Severity};
 use std::{
     fs, io,
+    io::Read,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -68,30 +69,72 @@ fn walk(
     Ok(())
 }
 
-fn tree(root: &Path, config: &Config) -> Result<(String, usize), String> {
+pub(crate) fn tree(root: &Path, config: &Config) -> Result<(String, usize), String> {
     let mut files = Vec::new();
     walk(root, root, config, &mut files)?;
     files.sort_by(|a, b| cmp_js_strings(&a.0, &b.0));
     let mut data = Vec::new();
     for (rel, path) in &files {
-        let meta = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
-        if !meta.is_file() || meta.len() > MAX_FILE {
-            return Err(format!(
-                "{rel}: changed type or exceeds 4 MiB; native receipt check refused"
-            ));
-        }
-        let bytes = fs::read(path).map_err(|e| format!("{rel}: {e}"))?;
-        if bytes.len() as u64 > MAX_FILE {
-            return Err(format!(
-                "{rel}: exceeds 4 MiB; native receipt check refused"
-            ));
-        }
+        let bytes = read_stable(path, rel)?;
         data.extend_from_slice(rel.as_bytes());
         data.push(0);
         data.extend_from_slice(sha256::hex(&sha256::digest(&bytes)).as_bytes());
         data.push(b'\n');
     }
     Ok((sha256::hex(&sha256::digest(&data)), files.len()))
+}
+
+// Best-effort detection of path replacement and changes during a read; not a snapshot lock.
+fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
+    if !a.is_file() || !b.is_file() || a.len() != b.len() || a.modified().ok() != b.modified().ok()
+    {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if a.dev() != b.dev()
+            || a.ino() != b.ino()
+            || a.ctime() != b.ctime()
+            || a.ctime_nsec() != b.ctime_nsec()
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn read_stable(path: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    let before = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
+    if !before.is_file() || before.len() > MAX_FILE {
+        return Err(format!(
+            "{rel}: changed type or exceeds 4 MiB; native receipt check refused"
+        ));
+    }
+    let file = fs::File::open(path).map_err(|e| format!("{rel}: {e}"))?;
+    let opened = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
+    if !same_version(&before, &opened) {
+        return Err(format!("{rel}: changed before receipt read"));
+    }
+    let mut bytes = Vec::new();
+    (&file)
+        .take(MAX_FILE + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{rel}: {e}"))?;
+    if bytes.len() as u64 > MAX_FILE {
+        return Err(format!(
+            "{rel}: exceeds 4 MiB; native receipt check refused"
+        ));
+    }
+    let after = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
+    let current = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
+    if !same_version(&opened, &after)
+        || !same_version(&after, &current)
+        || bytes.len() as u64 != after.len()
+    {
+        return Err(format!("{rel}: changed during receipt read"));
+    }
+    Ok(bytes)
 }
 
 // Strictly parse the ISO timestamp written by Date.toISOString().
@@ -157,6 +200,33 @@ fn timestamp_ms(value: &str) -> Option<i64> {
     let doy = (153 * mp + 2) / 5 + d - 1;
     let days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
     Some((((days * 24 + h) * 60 + min) * 60 + sec) * 1000 + ms)
+}
+
+pub(crate) fn digest(obj: &Map<String, Value>) -> Result<String, String> {
+    let keys = [
+        "version",
+        "cmd",
+        "exitCode",
+        "treeHash",
+        "fileCount",
+        "createdAt",
+        "durationMs",
+        "outputTail",
+    ];
+    let mut canonical = Map::new();
+    for key in keys {
+        canonical.insert(
+            key.to_owned(),
+            obj.get(key).ok_or("missing receipt field")?.clone(),
+        );
+    }
+    let mut bytes = b"stop-ai-slop-receipt-v1\0".to_vec();
+    bytes.extend_from_slice(
+        serde_json::to_string(&Value::Object(canonical))
+            .map_err(|e| e.to_string())?
+            .as_bytes(),
+    );
+    Ok(sha256::hex(&sha256::digest(&bytes)))
 }
 
 fn invalid(rel: &str, reason: &str) -> Finding {
@@ -232,29 +302,7 @@ fn check_inner(
     if !valid {
         return Ok(vec![invalid(&rel, "invalid receipt structure")]);
     }
-    let keys = [
-        "version",
-        "cmd",
-        "exitCode",
-        "treeHash",
-        "fileCount",
-        "createdAt",
-        "durationMs",
-        "outputTail",
-    ];
-    let mut canonical = Map::new();
-    for key in keys {
-        canonical.insert(key.to_owned(), obj[key].clone());
-    }
-    let mut digest = b"stop-ai-slop-receipt-v1\0".to_vec();
-    digest.extend_from_slice(
-        serde_json::to_string(&Value::Object(canonical))
-            .map_err(|e| e.to_string())?
-            .as_bytes(),
-    );
-    if obj.get("receiptHash").and_then(Value::as_str)
-        != Some(sha256::hex(&sha256::digest(&digest)).as_str())
-    {
+    if obj.get("receiptHash").and_then(Value::as_str) != Some(digest(obj)?.as_str()) {
         return Ok(vec![invalid(
             &rel,
             "receipt SHA-256 integrity digest mismatch (tampered receipt)",
@@ -325,7 +373,35 @@ pub fn check(options: &Options) -> Result<Vec<Finding>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::timestamp_ms;
+    use super::{same_version, timestamp_ms};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    #[test]
+    fn detects_changed_file_version() {
+        let path = std::env::temp_dir().join(format!(
+            "slop-receipt-version-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::write(&path, b"first").unwrap();
+        let first = fs::symlink_metadata(&path).unwrap();
+        assert!(same_version(&first, &fs::symlink_metadata(&path).unwrap()));
+        #[cfg(unix)]
+        {
+            let replacement = path.with_extension("replacement");
+            fs::write(&replacement, b"first").unwrap();
+            fs::rename(&replacement, &path).unwrap();
+            assert!(!same_version(&first, &fs::symlink_metadata(&path).unwrap()));
+        }
+        fs::write(&path, b"second").unwrap();
+        assert!(!same_version(&first, &fs::symlink_metadata(&path).unwrap()));
+        fs::remove_file(path).unwrap();
+    }
     #[test]
     fn utc_dates() {
         assert_eq!(timestamp_ms("1970-01-01T00:00:00.000Z"), Some(0));

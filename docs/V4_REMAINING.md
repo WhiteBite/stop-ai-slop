@@ -52,7 +52,7 @@ manual flows. Coverage must be established per harness and per surface.
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
-| Unified harness and other modes | Native `--harness` combines L1, integrity, arch, drift and clones; experimental read-only receipt checks exist | Port native `--verify`, mutation and diff-test; finish remaining guards and modes or explicitly defer them |
+| Unified harness and other modes | Native `--harness` combines L1, integrity, arch, drift and clones; experimental POSIX `--verify` and native receipt checks exist | Validate `--verify` on supported platforms, port mutation and diff-test, and finish remaining guards and modes |
 | Fix and write-time hooks | Experimental native `--fix` handles only safe full-line comment runs; native pre-tool, prompt/stop guards and read-only stdin-path cover limited subsets | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
@@ -122,10 +122,27 @@ receipt inside the scanned tree still affects that tree unless excluded.
 not the identity of the issuer or proof a command ran. Excluded files and
 symlinks are not covered; this is not a race-free workspace snapshot and concurrent
 filesystem changes or path replacement can change what is checked. Treat it as
-an advisory mechanism, not an authorization or security boundary. Native
-`--verify` (command execution and writing) is not implemented; use Node to
-produce receipts. Config and filesystem compatibility remain limited; Linux
-process tests cover Node-produced receipts and deliberate refusal cases.
+an advisory mechanism, not an authorization or security boundary. Config and
+filesystem compatibility remain limited; Linux process tests cover both
+Node-produced and native-produced receipts and deliberate refusal cases.
+
+The experimental POSIX `--verify --cmd '<command>'` runs `/bin/sh -c` from the
+workspace root and writes a compatible v1 receipt. It does not sandbox the
+command: only run trusted commands. Before execution it preflights the tree,
+rejects static symlink/hardlink targets and writes an invalid pending receipt;
+interruption, timeout or write failure therefore does not preserve an old valid
+default receipt. A custom `--receipt` must be a direct file under `.stop-ai-slop`;
+using one invalidates the old default receipt too. A failed command writes a v1
+receipt with its nonzero exit and returns 1; setup, timeout, output-limit or I/O
+errors return 2. The default timeout is 120 seconds; `--verify-timeout-ms` accepts
+1–1,200,000 milliseconds. Each output stream is buffered up to 8 MiB and is
+emitted after the command finishes; stdin is closed. On timeout the running shell's
+process group is killed best-effort, not sandboxed: detached children can survive,
+and if the shell has already exited while descendants retain its pipes they may
+survive a timeout or output-limit error. Commands should wait for their own children. Parent directory
+checks, pending-file checks, file metadata checks and same-directory replacement
+are not race-free; ACLs/xattrs, directory durability and concurrent executions are
+not guaranteed. Windows native `--verify` refuses execution; Node remains available.
 
 ### Experimental native stop guard
 
@@ -140,9 +157,8 @@ oversized or unreadable transcripts replay to Node, as do unsupported JSON/confi
 and invalid UTF-8. The 4 MiB limit,
 unkeyed hash and snapshot limitations above also apply. Exit 1 is preserved for
 findings; if Node is unavailable, fallback fails closed with 2. The handshake does
-not authenticate the binary. There is no native receipt writer; transcript support
-is intentionally restricted, and Linux corpus tests do not establish full parity or
-real-client compatibility. Default installation is unchanged.
+not authenticate the binary. Transcript support is intentionally restricted;
+Linux corpus tests do not establish full parity or real-client compatibility. Default installation is unchanged.
 
 ### Experimental native MCP server
 
