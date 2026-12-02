@@ -1,6 +1,6 @@
 //! Test-only line driver with a stub tool. This is NOT an MCP implementation.
-mod mcp_protocol;
 use serde_json::{json, Value};
+use slop_cli::mcp_protocol;
 use std::io::{self, BufRead, Write};
 
 fn main() -> io::Result<()> {

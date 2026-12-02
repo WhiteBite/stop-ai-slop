@@ -54,7 +54,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
 | Fix and write-time hooks | Node remains the supported implementation; an experimental opt-in native pre-tool CLI and launcher cover a limited subset | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
-| MCP | Node has stdio MCP; test-only Rust protocol model and one-shot native `slop_explain` / `slop_baseline` evaluators are compared with Node; native MCP server remains missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
+| MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
@@ -62,35 +62,38 @@ manual flows. Coverage must be established per harness and per surface.
 | Platform binaries and fallback | Experimental POSIX launcher and local binary staging/verification; no published native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
-### MCP protocol experiment (not a server)
+### Experimental native MCP server
 
-The `mcp_protocol_probe` Rust example models Node's request dispatch, protocol
-negotiation, batch ordering, tool result envelopes and error handling, using a
-stub callback instead of the four tools. The protocol/tool catalogue is generated
-from Node by `gen-mcp-protocol-data.mjs`; CI checks for drift. Run
-`cargo build -p slop-cli --example mcp_protocol_probe` followed by
-`node tests/native-mcp/differential.mjs target/debug/examples/mcp_protocol_probe`.
-The experimental `--mcp-tool-native` mode accepts one JSON object with `name`,
-`arguments` and the already-negotiated `protocolVersion`, and emits a single tool
-result. It implements `slop_explain` (string/null/missing rule ID only) and
-`slop_baseline`; unsupported inputs, I/O and unrepresentable text return 75 with
-no intentional output. It is not a server or an automatic fallback mechanism.
-Run `node tests/native-mcp/tools.mjs target/debug/stop-ai-slop` to compare it
-against the actual Node MCP server. Baseline order, git-root selection, missing
-git, large responses and both languages are covered. Concurrent filesystem or
-environment changes, arbitrary JSON and errors are not proven equivalent. The
-one-shot mode and the probe do not change `--mcp`, the installer, or any default
-behavior.
+The Rust binary has an experimental stdio MCP server: run
+`target/release/stop-ai-slop --mcp`. It implements initialization, negotiated
+protocol versions, ping, tools/list, batches and all four tools (`slop_scan`,
+`slop_explain`, `slop_baseline`, `slop_harness`). Scan and harness execute the
+existing native engines in the same process. The catalogue is generated from
+Node and checked for drift; the protocol probe exercises the shared dispatcher.
 
-The probe is not a production transport or a compatibility guarantee: Rust JSON
-and line parsing differ from Node (including lone surrogates, number handling,
-and line endings), and the differential corpus is deliberately bounded. The
-probe's tools are stubs, and it is not suitable for MCP clients. A real port
-requires streaming/backpressure and disconnect tests, adversarial JSON handling,
-full tool and filesystem/config parity and tests with real clients. In particular,
-replaying a session after a native failure is unsafe once responses have been
-sent; any future delegation must preserve negotiated state, ordering and
-side-effect semantics, or choose Node for the entire session before output.
+Native behavior has the scanner's existing config, traversal and layer limits;
+unsupported config, invalid tool arguments, missing paths and errors surfaced by
+the native engines are reported as tool errors. Some engine I/O paths still
+skip unreadable files; full I/O behavior needs further hardening. Inputs must be UTF-8
+JSON separated by LF, with an 8 MiB per-line limit; invalid or oversized input
+returns an error and the session continues. This is not complete protocol or
+Node parity. A Linux smoke with MCP TypeScript SDK 1.32.2 passed for initialization and all
+four tools. Harness-client integration, adversarial filesystem behavior,
+cancellation, cross-platform behavior and the full JSON/Unicode space are not
+yet validated; cancellation is not implemented.
+Tests cover interactive requests, batch state, all tools, native CLI comparisons,
+foreign git roots, baseline/config handling, malformed/large input and slow
+output pipes. Run `node tests/native-mcp/server.mjs target/debug/stop-ai-slop`.
+For the optional real-client smoke, install `@modelcontextprotocol/sdk@1.32.2`
+separately and pass its package directory to `tests/native-mcp/sdk-smoke.mjs`;
+the SDK is not a runtime dependency.
+
+Node's `--mcp` remains the supported default and the installer is unchanged.
+There is no automatic server fallback: an MCP session is stateful and replaying
+it after responses have been sent is unsafe. Choose Node or Rust for the entire
+session before starting it. The one-shot `--mcp-tool-native` experiment remains
+available for explain/baseline differential tests; exit 75 is not a transport
+fallback.
 
 ### Native write-hook work
 
