@@ -183,6 +183,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "slop-hook"
+version = "2.1.2"
+dependencies = [
+ "serde_json",
+ "slop-core",
+ "slop-integrity",
+]
+
+[[package]]
 name = "slop-integrity"
 version = "2.1.2"
 dependencies = [

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 const cli = resolve("skill/scripts/scan.mjs")
@@ -26,7 +26,17 @@ try {
     }
     const result = spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic"], { cwd: root, encoding: "utf8" })
     if (result.error) throw result.error
-    if (result.status === 0 || readFileSync(outside, "utf8") !== contents) throw new Error(`symlink not rejected safely: ${rel}`)
+    if (result.status !== 2 || readFileSync(outside, "utf8") !== contents) throw new Error(`symlink not rejected safely: ${rel}`)
+    for (const [other] of cases) if (other !== rel && existsSync(join(root, other))) throw new Error(`partial install occurred before rejecting ${rel}: ${other}`)
   }
-  console.log(supported ? "hook install: symlinked targets rejected without modifying external files" : "hook install: symlink tests skipped (platform permissions)")
+  if (supported) {
+    const root = join(home, "parent-project")
+    const outside = join(home, "outside-dir")
+    mkdirSync(root); mkdirSync(outside)
+    symlinkSync(outside, join(root, ".devin"), process.platform === "win32" ? "junction" : "dir")
+    const result = spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic"], { cwd: root, encoding: "utf8" })
+    if (result.error) throw result.error
+    if (result.status !== 2 || existsSync(join(outside, "hooks.v1.json")) || existsSync(join(root, ".codex/hooks.json"))) throw new Error("symlinked parent did not abort before writes")
+  }
+  console.log(supported ? "hook install: symlinked targets and parents rejected before any surface changes" : "hook install: symlink tests skipped (platform permissions)")
 } finally { rmSync(home, { recursive: true, force: true }) }
