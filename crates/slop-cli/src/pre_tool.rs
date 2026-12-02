@@ -74,7 +74,7 @@ fn safe_rule_entry(value: &str) -> bool {
 }
 
 // Restrict the native parser to an audited subset; delegate other config to Node.
-fn hook_config(root: &Path) -> Option<crate::config::Config> {
+pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
     let path = root.join(".stop-ai-slop.yaml");
     let text = match fs::read(&path) {
         Ok(bytes) => String::from_utf8(bytes).ok()?,

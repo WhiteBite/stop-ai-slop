@@ -1,12 +1,20 @@
 //! Experimental native scan command. Unsupported modes fail closed.
 
+mod baseline_edit;
 mod config;
+mod detbench;
 mod diff_scan;
+mod fix;
+mod harness;
 mod mcp_server;
 mod mcp_tool;
 mod pre_tool;
 mod prompt_guard;
 mod prompt_guard_data;
+mod safe_write;
+mod stdin_path;
+mod stop_guard;
+mod stop_guard_data;
 
 use slop_core::{
     baseline::Baseline,
@@ -34,6 +42,7 @@ struct Options {
     format: String,
     strict: bool,
     integrity: bool,
+    harness: bool,
     arch: bool,
     drift: bool,
     hotspots: bool,
@@ -51,6 +60,7 @@ struct Options {
     commit_message: bool,
     input: Option<String>,
     terse: bool,
+    dry_run: bool,
     language: Language,
     mode: ScanMode,
 }
@@ -62,6 +72,11 @@ enum ScanMode {
     Explain(String),
     Policy,
     Version,
+    StdinPath,
+    BaselineWrite,
+    BaselinePrune,
+    Fix,
+    Detbench,
 }
 
 fn default_language() -> Language {
@@ -93,6 +108,7 @@ fn default_options() -> Options {
         format: "text".into(),
         strict: false,
         integrity: false,
+        harness: false,
         arch: false,
         drift: false,
         hotspots: false,
@@ -110,13 +126,43 @@ fn default_options() -> Options {
         commit_message: false,
         input: None,
         terse: false,
+        dry_run: false,
         language: default_language(),
         mode: ScanMode::Files,
     }
 }
 
 fn parse_options() -> Result<Options, String> {
-    let mut args = env::args().skip(1).peekable();
+    let raw_args: Vec<_> = env::args().skip(1).collect();
+    let fix = raw_args.iter().any(|arg| arg == "--fix");
+    let detbench = raw_args.iter().any(|arg| arg == "--detbench");
+    let edits = raw_args
+        .iter()
+        .filter(|arg| ["--baseline-write", "--baseline-prune"].contains(&arg.as_str()))
+        .count();
+    let other_mode = raw_args.iter().any(|arg| {
+        [
+            "--staged",
+            "--diff",
+            "--explain",
+            "--policy",
+            "--version",
+            "-V",
+            "--stdin-path",
+        ]
+        .contains(&arg.as_str())
+            || arg.starts_with("--diff=")
+    });
+    if detbench && (fix || edits > 0 || other_mode) {
+        return Err("--detbench cannot be combined with other command modes".into());
+    }
+    if fix && (edits > 0 || other_mode) {
+        return Err("--fix cannot be combined with other command modes".into());
+    }
+    if edits > 1 || edits > 0 && other_mode {
+        return Err("baseline editing cannot be combined with other command modes".into());
+    }
+    let mut args = raw_args.into_iter().peekable();
     if args.peek().is_some_and(|arg| arg == "scan") {
         args.next();
     }
@@ -140,6 +186,12 @@ fn parse_options() -> Result<Options, String> {
             }
             "--policy" => options.mode = ScanMode::Policy,
             "--version" | "-V" => options.mode = ScanMode::Version,
+            "--stdin-path" => options.mode = ScanMode::StdinPath,
+            "--baseline-write" => options.mode = ScanMode::BaselineWrite,
+            "--baseline-prune" => options.mode = ScanMode::BaselinePrune,
+            "--fix" => options.mode = ScanMode::Fix,
+            "--detbench" => options.mode = ScanMode::Detbench,
+            "--dry-run" => options.dry_run = true,
             "--staged" => options.mode = ScanMode::Staged,
             "--diff" => {
                 let reference = args
@@ -150,6 +202,7 @@ fn parse_options() -> Result<Options, String> {
             }
             _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
             "--integrity" => options.integrity = true,
+            "--harness" => options.harness = true,
             "--arch" => options.arch = true,
             "--drift" => options.drift = true,
             "--hotspots" => options.hotspots = true,
@@ -208,6 +261,70 @@ fn parse_options() -> Result<Options, String> {
             _ => options.paths.push(arg),
         }
     }
+    if matches!(options.mode, ScanMode::Detbench)
+        && (options.harness
+            || options.prose
+            || options.integrity
+            || options.ui
+            || options.clones
+            || options.arch
+            || options.drift
+            || options.strict
+            || options.terse
+            || options.format != "text"
+            || !options.paths.is_empty())
+    {
+        return Err("--detbench cannot be combined with scan options or paths".into());
+    }
+    if options.dry_run && !matches!(options.mode, ScanMode::Fix) {
+        return Err("--dry-run requires --fix".into());
+    }
+    if matches!(options.mode, ScanMode::Fix)
+        && (options.harness
+            || options.prose
+            || options.integrity
+            || options.ui
+            || options.clones
+            || options.arch
+            || options.drift
+            || options.terse
+            || options.format != "text")
+    {
+        return Err("--fix cannot be combined with other scan modes or output formats".into());
+    }
+    if matches!(
+        options.mode,
+        ScanMode::BaselineWrite | ScanMode::BaselinePrune
+    ) && (options.harness
+        || options.prose
+        || options.integrity
+        || options.ui
+        || options.clones
+        || options.arch
+        || options.drift
+        || options.strict
+        || options.terse
+        || options.format != "text"
+        || options.paths.iter().any(|path| path != ".")
+        || options.paths.len() > 1)
+    {
+        return Err("baseline editing requires a full-root scan and no other scan options".into());
+    }
+    if matches!(options.mode, ScanMode::StdinPath)
+        && (options.harness
+            || options.prose
+            || options.integrity
+            || options.ui
+            || options.clones
+            || options.arch
+            || options.drift
+            || options.strict
+            || options.terse
+            || options.format != "text"
+            || !options.paths.is_empty())
+    {
+        return Err("--stdin-path cannot be combined with scan options or paths".into());
+    }
     if !["text", "json", "sarif", "agent"].contains(&options.format.as_str()) {
         return Err(format!("unsupported format: {}", options.format));
     }
@@ -226,7 +343,21 @@ fn parse_options() -> Result<Options, String> {
     {
         return Err("combining scan modes is not supported; use the Node CLI".into());
     }
-    if !options.arch
+    if options.harness
+        && [
+            options.prose,
+            options.integrity,
+            options.ui,
+            options.clones,
+            options.arch,
+            options.drift,
+        ]
+        .into_iter()
+        .any(|v| v)
+    {
+        return Err("--harness cannot be combined with individual scan modes".into());
+    }
+    if !(options.arch || options.harness)
         && (options.max_file_lines.is_some()
             || options.max_dir_entries.is_some()
             || options.layers.is_some()
@@ -235,8 +366,8 @@ fn parse_options() -> Result<Options, String> {
     {
         return Err("architecture options require --arch".into());
     }
-    if (!options.clones && options.near_clones)
-        || (!(options.clones || options.arch && options.hotspots)
+    if (!(options.clones || options.harness) && options.near_clones)
+        || (!(options.clones || options.harness || options.arch && options.hotspots)
             && options.clone_min_lines.is_some())
     {
         return Err("clone options require --clones or --arch --hotspots".into());
@@ -316,6 +447,14 @@ fn walk(root: &Path, path: &Path, files: &mut BTreeSet<PathBuf>) -> io::Result<(
 }
 
 fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
+    collect_with_policy(root, paths, false)
+}
+
+fn collect_with_policy(
+    root: &Path,
+    paths: &[String],
+    strict: bool,
+) -> Result<Vec<PathBuf>, String> {
     let mut files = BTreeSet::new();
     let mut dirs = Vec::new();
     for path in paths {
@@ -344,17 +483,25 @@ fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
         for raw in out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty()) {
             let rel = std::str::from_utf8(raw).map_err(|_| "non-UTF-8 paths are not supported")?;
             let file = root.join(rel);
-            if is_code_path(rel, true)
-                && file.is_file()
-                && dirs.iter().any(|dir| file.starts_with(dir))
-            {
-                files.insert(file);
+            if is_code_path(rel, true) && dirs.iter().any(|dir| file.starts_with(dir)) {
+                match fs::metadata(&file) {
+                    Ok(meta) if meta.is_file() => {
+                        files.insert(file);
+                    }
+                    Ok(_) => (),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+                    Err(error) if strict => return Err(format!("{}: {error}", file.display())),
+                    Err(_) => (),
+                }
             }
         }
         for dir in dirs.iter().filter(|dir| !dir.starts_with(root)) {
             walk(root, dir, &mut files).map_err(|e| e.to_string())?;
         }
     } else {
+        if strict && (root.join(".git").exists() || env::var_os("GIT_DIR").is_some()) {
+            return Err("git file listing failed; refusing to replace baseline".into());
+        }
         for dir in &dirs {
             walk(root, dir, &mut files).map_err(|e| e.to_string())?;
         }
@@ -372,6 +519,9 @@ fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
 fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root.to_path_buf();
     let config = config::Config::load(&root)?;
+    if options.harness {
+        return harness::scan(&root, options, &config, "all", true);
+    }
     if options.drift {
         return drift_scan(&root, options, &config);
     }
@@ -390,10 +540,33 @@ fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, Strin
     if options.integrity {
         return integrity_scan(&root, options, &config);
     }
+    scan_l1(&root, options, &config)
+}
+
+fn scan_l1(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Option<Vec<Finding>>, String> {
+    let root = root.to_path_buf();
     match &options.mode {
-        ScanMode::Staged => return diff_scan::scan_diff(&root, None, &config),
-        ScanMode::Diff(reference) => return diff_scan::scan_diff(&root, Some(reference), &config),
-        ScanMode::Files => (),
+        ScanMode::Staged => return diff_scan::scan_diff(&root, None, config),
+        ScanMode::Diff(reference) => return diff_scan::scan_diff(&root, Some(reference), config),
+        _ => (),
+    }
+    let findings = scan_l1_unmasked(&root, options, config)?;
+    let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
+    Ok(Some(baseline.mask(findings)))
+}
+
+fn scan_l1_unmasked(
+    root: &Path,
+    options: &Options,
+    config: &config::Config,
+) -> Result<Vec<Finding>, String> {
+    let root = root.to_path_buf();
+    match &options.mode {
+        ScanMode::Files | ScanMode::BaselineWrite | ScanMode::BaselinePrune => (),
         _ => unreachable!("non-scan modes are handled before scanning"),
     }
     let attributes = load_gitattributes(&root).map_err(|e| e.to_string())?;
@@ -403,7 +576,11 @@ fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, Strin
         scan_generated: config.scan_generated,
     };
     let mut findings = Vec::new();
-    for path in collect(&root, &options.paths)? {
+    let strict = matches!(
+        options.mode,
+        ScanMode::BaselineWrite | ScanMode::BaselinePrune
+    );
+    for path in collect_with_policy(&root, &options.paths, strict)? {
         let Some(text) = read_scannable(&path).map_err(|e| format!("{}: {e}", path.display()))?
         else {
             continue;
@@ -430,8 +607,7 @@ fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, Strin
         }
         findings.extend(found);
     }
-    let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
-    Ok(Some(baseline.mask(config.apply(findings))))
+    Ok(config.apply(findings))
 }
 
 fn collect_supply(
@@ -1107,6 +1283,13 @@ fn main() -> ExitCode {
     if args == ["--prompt-guard-native"] {
         return ExitCode::from(prompt_guard::run().unwrap_or(75));
     }
+    if args == ["--native-stop-protocol"] {
+        println!("stop-ai-slop-stop-guard-v1");
+        return ExitCode::SUCCESS;
+    }
+    if args == ["--stop-check-native"] {
+        return ExitCode::from(stop_guard::run(default_language()).unwrap_or(75));
+    }
     if args == ["--mcp"] {
         return ExitCode::from(mcp_server::run(default_language()));
     }
@@ -1146,6 +1329,11 @@ fn main() -> ExitCode {
             println!("{}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
+        ScanMode::StdinPath => return ExitCode::from(stdin_path::run(opts.language)),
+        ScanMode::BaselineWrite => return ExitCode::from(baseline_edit::run(&opts, false)),
+        ScanMode::BaselinePrune => return ExitCode::from(baseline_edit::run(&opts, true)),
+        ScanMode::Fix => return ExitCode::from(fix::run(&opts)),
+        ScanMode::Detbench => return ExitCode::from(detbench::run()),
         _ => (),
     }
     let findings = match scan(&opts) {

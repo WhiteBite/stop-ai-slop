@@ -1,8 +1,5 @@
 //! Native MCP stdio server. It does not switch engines after a session begins.
-use crate::{
-    arch_scan, clone_scan, config::Config, default_options, drift_scan, integrity_scan, mcp_tool,
-    normalize, scan_in,
-};
+use crate::{config::Config, default_options, harness, mcp_tool, normalize, scan_in};
 use serde_json::{json, Value};
 use slop_cli::mcp_protocol::Protocol;
 use slop_core::baseline::js_trim;
@@ -73,19 +70,8 @@ fn scanned(args: Option<&Value>, harness: bool, lang: Language) -> Result<String
         return Err(format!("unsupported format: {format}"));
     }
     let config = Config::load(&root)?;
-    let mut findings = Vec::new();
-    if layer == "all" || layer == "integrity" {
-        findings.extend(integrity_scan(&root, &options, &config)?.ok_or("integrity unavailable")?);
-    }
-    if layer == "all" || layer == "arch" {
-        findings.extend(arch_scan(&root, &options, &config)?.ok_or("arch unavailable")?);
-    }
-    if layer == "all" || layer == "drift" {
-        findings.extend(drift_scan(&root, &options, &config)?.ok_or("drift unavailable")?);
-    }
-    if layer == "all" || layer == "clones" {
-        findings.extend(clone_scan(&root, &options, &config)?.ok_or("clones unavailable")?);
-    }
+    let findings =
+        harness::scan(&root, &options, &config, layer, false)?.ok_or("harness unavailable")?;
     Ok(match format {
         "json" => to_rdjson(&findings),
         "text" => findings_to_text(&findings, false, lang),

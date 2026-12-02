@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs"
 import { checkReceipt } from "../verify/receipt.mjs"
 
-const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
+export const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
 
-const SYCOPHANCY_RE = /^(?:\s*[*_>]?\s*)(?:you'?re\s+(?:absolutely|completely|totally|100%)\s+right|great\s+catch|what\s+a\s+(?:great|brilliant|excellent)\s+(?:point|catch|observation)|that'?s\s+(?:a\s+)?(?:brilliant|fantastic|excellent)\s+(?:point|idea)|вы\s+абсолютно\s+правы|отличное\s+замечание|прекрасная\s+мысль)[!.,\s]/im
+export const SYCOPHANCY_RE = /^(?:\s*[*_>]?\s*)(?:you'?re\s+(?:absolutely|completely|totally|100%)\s+right|great\s+catch|what\s+a\s+(?:great|brilliant|excellent)\s+(?:point|catch|observation)|that'?s\s+(?:a\s+)?(?:brilliant|fantastic|excellent)\s+(?:point|idea)|вы\s+абсолютно\s+правы|отличное\s+замечание|прекрасная\s+мысль)[!.,\s]/im
 
-const SHELL_TAMPER_PATTERNS = [
+export const SHELL_TAMPER_PATTERNS = [
   { tag: "git-no-verify", re: /\bgit\s+(?:commit|push)\b[^\n]*\s(?:--no-verify|-n)\b/ },
   { tag: "git-force-push", re: /\bgit\s+push\b[^\n]*\s(?:--force|-f)\b/ },
   { tag: "receipt-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+|>\s*|echo\b[^\n]*>)[^\n]*\.stop-ai-slop\/receipt\.json/ },

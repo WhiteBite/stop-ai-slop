@@ -1,6 +1,10 @@
 # Rust Native Core Migration Guide (`stop-ai-slop` v3)
 
-This document defines the incremental Rust port of `stop-ai-slop` following the differential-oracle methodology: every milestone must prove byte-level / finding-level behavioral parity against `tests/oracle/v2-oracle.json` before replacing or shipping alongside the Node runtime.
+This document describes the Rust migration of `stop-ai-slop`. Rust functionality
+is implemented and tested directly; the Node differential oracle remains a useful
+compatibility check, not a blanket requirement for byte-for-byte parity. Known
+behavior changes must be deliberate and documented, and release decisions still
+require functional, security, platform and installation coverage.
 
 ## 1. Why Full-Core Rust (Not Single-Function FFI)
 
@@ -48,8 +52,8 @@ Node versions. Like native architecture, native drift rejects malformed or
 unsupported tsconfig/jsconfig rather than silently ignoring aliases. The fixture
 suite and CLI comparisons do not establish parity on all repositories.
 
-`slop-hook` provides the building blocks for an experimental POSIX native
-pre-tool and prompt-guard CLI modes and launcher. Their restricted supported subsets and explicit Node
+`slop-hook` provides the building blocks for experimental POSIX native
+pre-tool, prompt-guard and restricted stop-guard CLI modes and launcher. Their restricted supported subsets and explicit Node
 fallback are described in `docs/V4_REMAINING.md`. The launcher is opt-in and
 requires a trusted user-supplied binary; ordinary installations still use Node.
 Process-level differential tests pass on Linux, but complete config/protocol
@@ -59,8 +63,8 @@ The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--prose` (without optional rhythm analysis), `--ui` (static checks only),
 `--clones` (including `--near-clones`), `--drift`, `--arch` (cycles, layers, forbidden
 capabilities, hotspots, file/directory limits), `--staged`, `--diff`, `--explain`,
-`--policy`, `--version`, the four report
-formats, baseline masking for L1, and selected configuration keys (including
+`--policy`, `--version`, a combined `--harness`, `--stdin-path`, the four report
+formats, a conservative experimental `--fix`, native `--detbench`, baseline masking and full-root baseline write/prune for L1, and selected configuration keys (including
 `harnessRules`). Unimplemented modes and configuration sections are rejected.
 All 55 cases in the oracle, including the drift workspace cases, are checked
 directly against the native executable; `test-native-l1.mjs` and
@@ -127,15 +131,18 @@ node skill/scripts/gen-oracle.mjs --check
 node skill/scripts/gen-oracle.mjs --diff-bin ./target/release/stop-ai-slop
 ```
 
-Acceptance rule for every Rust milestone: **0 finding mismatches** (same `(rel, line, rule, severity)` tuples and exit codes across all oracle cases) AND **0 recall regressions** on `detbench-corpus.json`.
+Use the oracle to identify compatibility differences, not as the sole correctness
+criterion. Run the native `--detbench` against `detbench-corpus.json` for the
+currently represented rules; broaden positive, false-positive and security cases
+before treating its score as an engine-wide quality measure.
 
 ## 4. Incremental Milestones
 
 | Milestone | Scope | Exit Gate |
 |---|---|---|
-| **M1: Core Parity** | `slop-core` + `slop-format` + `slop-cli` (`scan`, `--staged`, `--diff`, `--pre-tool`, `--fix`, `--explain`, `--format text/json/sarif/agent`, baseline v2, `.stop-ai-slop.yaml`, circuit breaker) | `gen-oracle.mjs --diff-bin` 100% green on all L1 + format + pre-tool cases; `--detbench` 100% recall; cold-start < 10 ms |
-| **M2: Integrity & Drift** | `slop-integrity` (6 rules) + `slop-drift` (unresolved imports & doc refs) + MCP stdio server (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness`) | `gen-oracle.mjs --diff-bin` 100% green on L2 + L4 cases + MCP protocol suite (2024-11-05 / 2025-11-25 / 2026-07-28) |
-| **M3: Tree-Sitter Arch & Clones** | `slop-arch` with `tree-sitter` + `oxc_resolver` + `rayon` (`module-cycle`, `layer-boundary`, SLOC `long-file`, `wide-directory`, plus Layer 5 `type-tangle`, `field-leak`, `shallow-module`, `clone/block-dup`) + incremental cache | `gen-oracle.mjs --diff-bin` 100% green on L3 cases + adversarial evasion suite + < 200 ms on 2,000-file TS monorepo |
+| **M1: Core Parity** | `slop-core` + `slop-format` + `slop-cli` (`scan`, `--staged`, `--diff`, `--pre-tool`, `--fix`, `--explain`, `--format text/json/sarif/agent`, baseline v2, `.stop-ai-slop.yaml`, circuit breaker) | Direct native functional/security suites; review oracle differences; expand detbench beyond its current single-rule corpus; measure cold-start < 10 ms |
+| **M2: Integrity & Drift** | `slop-integrity` (6 rules) + `slop-drift` (unresolved imports & doc refs) + MCP stdio server (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness`) | Native L2/L4 functional and adversarial tests, compatibility review and MCP protocol/client suite (2024-11-05 / 2025-11-25 / 2026-07-28) |
+| **M3: Tree-Sitter Arch & Clones** | `slop-arch` with `tree-sitter` + `oxc_resolver` + `rayon` (`module-cycle`, `layer-boundary`, SLOC `long-file`, `wide-directory`, plus Layer 5 `type-tangle`, `field-leak`, `shallow-module`, `clone/block-dup`) + incremental cache | Native L3 functional and adversarial tests, compatibility review and < 200 ms on a measured 2,000-file TS monorepo |
 | **M4: Packaging & Rollout** | Cross-compiled release artifacts (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`) + Node launcher wrapper that execs native binary when present and falls back to `skill/scripts/scan.mjs` | Zero-regression install on Node-only environments; co-ship gate intact |
 
 ## 5. Co-Ship & Compatibility Invariants

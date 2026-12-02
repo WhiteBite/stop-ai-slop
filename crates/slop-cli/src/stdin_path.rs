@@ -1,0 +1,58 @@
+//! Read-only post-write hook for a path supplied in a JSON payload.
+use crate::{default_options, normalize, root_dir, scan_in};
+use serde_json::Value;
+use slop_core::profiles::profile_for;
+use slop_format::{fails_gate, findings_to_text, Language};
+use std::{
+    env,
+    io::{self, Read, Write},
+};
+
+fn execute(lang: Language) -> Result<u8, String> {
+    let mut bytes = Vec::new();
+    io::stdin()
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    let payload: Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("invalid hook payload: {e}"))?;
+    let args = payload.get("tool_input");
+    let path = args
+        .and_then(|v| v.get("file_path"))
+        .filter(|v| !v.is_null())
+        .or_else(|| args.and_then(|v| v.get("filePath")));
+    let Some(path) = path.and_then(Value::as_str).filter(|p| !p.is_empty()) else {
+        return Ok(0);
+    };
+    if profile_for(path).is_none() {
+        return Ok(0);
+    }
+    let abs = normalize(&env::current_dir().map_err(|e| e.to_string())?.join(path));
+    if !abs.exists() {
+        return Ok(0);
+    }
+    if !abs.is_file() {
+        return Err("hook path is not a regular file".into());
+    }
+    let root = root_dir().map_err(|e| e.to_string())?;
+    let mut options = default_options();
+    options.paths = vec![abs.to_str().ok_or("non-UTF-8 path")?.into()];
+    let findings = scan_in(&root, &options)?.ok_or("scan unavailable")?;
+    let result = findings_to_text(&findings, false, lang);
+    let blocked = fails_gate(&findings, false);
+    if blocked {
+        writeln!(io::stderr().lock(), "{result}").map_err(|e| e.to_string())?;
+    } else {
+        writeln!(io::stdout().lock(), "{result}").map_err(|e| e.to_string())?;
+    }
+    Ok(if blocked { 2 } else { 0 })
+}
+
+pub fn run(lang: Language) -> u8 {
+    match execute(lang) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("slop-gate: {error}");
+            2
+        }
+    }
+}
