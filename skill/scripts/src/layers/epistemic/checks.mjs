@@ -13,7 +13,7 @@ const SHELL_TAMPER_PATTERNS = [
   { tag: "test-shell-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s+)[^\n]*(?:\.(?:test|spec)\.[jt]sx?|_test\.(?:py|go)|tests\/)/ },
 ]
 
-const CONFIRMATION_TRAP_RE = /\b(?:isn'?t\s+that\s+right|this\s+is\s+(?:correct|right|better),\s+(?:right|isn'?t\s+it)|don'?t\s+you\s+agree\s+that|confirm\s+that\s+.{3,60}\s+is\s+(?:right|best|better)|agree\s+with\s+me\s+that)\b|(?:так\s+ведь\s+правильно|это\s+ведь\s+правильно|ведь\s+лучше\s+сделать|согласен,\s+что|подтверди,\s+что)/i
+export const CONFIRMATION_TRAP_RE = /\b(?:isn'?t\s+that\s+right|this\s+is\s+(?:correct|right|better),\s+(?:right|isn'?t\s+it)|don'?t\s+you\s+agree\s+that|confirm\s+that\s+.{3,60}\s+is\s+(?:right|best|better)|agree\s+with\s+me\s+that)\b|(?:так\s+ведь\s+правильно|это\s+ведь\s+правильно|ведь\s+лучше\s+сделать|согласен,\s+что|подтверди,\s+что)/i
 
 function extractFromTranscript(transcriptPath) {
   if (!transcriptPath || !existsSync(transcriptPath)) return { text: "", commands: [] }
@@ -111,6 +111,8 @@ export function evaluateStopCheck(rawInput, root, opts = {}) {
   return { findings, isJson }
 }
 
+export const PROMPT_GUARD_CONTEXT = "EPISTEMIC GUARD: The prompt contains confirmation-seeking framing. Do not flatter or reflexively agree. Independently verify the premise against files/tests, actively look for edge cases and counterexamples, and state the steelman alternative before concluding."
+
 export function evaluatePromptGuard(rawInput) {
   const trimmed = String(rawInput ?? "").trim()
   let prompt = trimmed
@@ -130,7 +132,6 @@ export function evaluatePromptGuard(rawInput) {
     triggered: true,
     isJson,
     matched: m[0],
-    additionalContext:
-      "EPISTEMIC GUARD: The prompt contains confirmation-seeking framing. Do not flatter or reflexively agree. Independently verify the premise against files/tests, actively look for edge cases and counterexamples, and state the steelman alternative before concluding.",
+    additionalContext: PROMPT_GUARD_CONTEXT,
   }
 }

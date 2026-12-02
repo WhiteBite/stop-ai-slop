@@ -23,7 +23,7 @@ This is not race-free and does not provide rollback.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
 an experimental POSIX launcher can use a user-supplied native binary for its
-supported pre-tool subset, replaying unsupported input to Node. This is opt-in;
+supported pre-tool and prompt-guard subsets, replaying unsupported input to Node. This is opt-in;
 normal installations still use Node and there are no distributed binaries yet.
 
 A registry entry is not the same as a tested end-to-end integration. Currently
@@ -38,7 +38,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Hook coexistence and ownership | Merges use current scanner and legacy path heuristics; Copilot skips malformed, foreign or modified configs; representative foreign commands are tested | Replace heuristics with explicit ownership and migration; test uninstall, modified entries, conflicts, symlinks and rollback |
 | Harness coverage | Hooks are not automatically installed for every registry row | Implement adapters only for verified surfaces, document print-only/manual fallbacks and test with real harness versions where available |
 | Skill delivery | Copied skill and offline npm installation have smoke tests | Validate `skills.sh` and installed-artifact tests on all supported platforms |
-| Rust/harness-kit boundary | JS kit remains responsible for installation/doctor; an opt-in POSIX native pre-tool launcher replays unsupported inputs to Node | Complete protocol/config coverage, platform packaging and real harness validation before enabling native by default |
+| Rust/harness-kit boundary | JS kit remains responsible for installation/doctor; an opt-in POSIX native hook launcher replays unsupported inputs to Node | Complete protocol/config coverage, platform packaging and real harness validation before enabling native by default |
 
 ## Rust and release work
 
@@ -79,9 +79,11 @@ export STOP_AI_SLOP_NATIVE_BIN="$(pwd)/target/release/stop-ai-slop"
 ```
 
 The binary variable must also be present in the harness process environment;
-without it the launcher uses Node. Only Codex/Devin/Copilot pre-tool hooks
-installed by this opt-in are affected. Stop/prompt checks, snippets and OpenCode
-remain on their existing paths. Reinstall without the opt-in to return to Node.
+without it the launcher uses Node. Codex/Devin/Copilot pre-tool hooks installed
+by this opt-in are affected. With `--install-hooks --epistemic`, the Claude
+UserPromptSubmit guard also uses the launcher. Stop checks, snippets and
+OpenCode remain on their existing paths. Reinstall without the opt-in to return
+to Node.
 Windows uses the normal Node installer and is not supported by this launcher.
 Only use a trusted binary: the protocol handshake is not an integrity signature.
 
@@ -106,6 +108,19 @@ parity, state concurrency, release artifacts, cross-platform and security
 coverage are required before making native hooks the default. A local staging
 and checksum-verification tool is documented in `docs/NATIVE_PACKAGING.md`; it
 does not publish, sign, or authenticate binaries.
+
+### Native prompt guard
+
+The opt-in launcher invokes `--prompt-guard-native` with a separate protocol
+handshake; older binaries and unsupported JSON values fall back to Node. The
+confirmation regex and emitted context are generated from the existing JS
+source and checked for drift. On Linux, 163 process-level comparisons cover
+English/Russian framing, case, whitespace, JSON fields, Unicode and negatives;
+launcher tests cover copied skills, missing/old binaries, replay, installation,
+foreign hooks and migration. These cases do not prove full regex or client
+parity. The Stop hook remains Node-based, and the default installation does not
+change. Windows has no native launcher yet; cross-platform CI is configured but
+not confirmed here.
 
 ### Experimental rhythm compression
 
