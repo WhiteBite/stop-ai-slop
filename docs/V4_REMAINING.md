@@ -54,7 +54,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
 | Fix and write-time hooks | Node remains the supported implementation; an experimental opt-in native pre-tool CLI and launcher cover a limited subset | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
-| MCP | Node has stdio MCP; a test-only Rust protocol model with stub tools is compared against Node; native MCP server and tools remain missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
+| MCP | Node has stdio MCP; test-only Rust protocol model and one-shot native `slop_explain` / `slop_baseline` evaluators are compared with Node; native MCP server remains missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
@@ -70,7 +70,17 @@ stub callback instead of the four tools. The protocol/tool catalogue is generate
 from Node by `gen-mcp-protocol-data.mjs`; CI checks for drift. Run
 `cargo build -p slop-cli --example mcp_protocol_probe` followed by
 `node tests/native-mcp/differential.mjs target/debug/examples/mcp_protocol_probe`.
-This does not change `--mcp`, the installer, or any default behavior.
+The experimental `--mcp-tool-native` mode accepts one JSON object with `name`,
+`arguments` and the already-negotiated `protocolVersion`, and emits a single tool
+result. It implements `slop_explain` (string/null/missing rule ID only) and
+`slop_baseline`; unsupported inputs, I/O and unrepresentable text return 75 with
+no intentional output. It is not a server or an automatic fallback mechanism.
+Run `node tests/native-mcp/tools.mjs target/debug/stop-ai-slop` to compare it
+against the actual Node MCP server. Baseline order, git-root selection, missing
+git, large responses and both languages are covered. Concurrent filesystem or
+environment changes, arbitrary JSON and errors are not proven equivalent. The
+one-shot mode and the probe do not change `--mcp`, the installer, or any default
+behavior.
 
 The probe is not a production transport or a compatibility guarantee: Rust JSON
 and line parsing differ from Node (including lone surrogates, number handling,

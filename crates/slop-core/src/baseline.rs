@@ -32,6 +32,36 @@ pub fn fingerprint(finding: &Finding) -> String {
     sha256::hex(&sha256::digest(input.as_bytes())[..8])
 }
 
+/// MCP lists legacy keys first, then fingerprints, preserving each Set's insertion order.
+pub fn entries_in_node_order(text: &str) -> Vec<String> {
+    let mut legacy = Vec::new();
+    let mut fingerprints = Vec::new();
+    let mut seen_legacy = HashSet::new();
+    let mut seen_fingerprints = HashSet::new();
+    for raw in text.split('\n') {
+        let line = js_trim(raw);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(fp) = line.strip_prefix("fp:") {
+            if seen_fingerprints.insert(fp) {
+                fingerprints.push(format!("fp:{fp}"));
+            }
+        } else if let Some((path, number)) = line.rsplit_once(':') {
+            if !path.is_empty()
+                && !path.contains(['\r', '\n', '\u{2028}', '\u{2029}'])
+                && !number.is_empty()
+                && number.bytes().all(|b| b.is_ascii_digit())
+                && seen_legacy.insert(line)
+            {
+                legacy.push(line.to_owned());
+            }
+        }
+    }
+    legacy.extend(fingerprints);
+    legacy
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Baseline {
     pub legacy: HashSet<String>,
@@ -41,20 +71,11 @@ pub struct Baseline {
 impl Baseline {
     pub fn parse(text: &str) -> Self {
         let mut result = Self::default();
-        for raw in text.split('\n') {
-            let line = js_trim(raw);
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            if let Some(fp) = line.strip_prefix("fp:") {
+        for entry in entries_in_node_order(text) {
+            if let Some(fp) = entry.strip_prefix("fp:") {
                 result.fingerprints.insert(fp.to_owned());
-            } else if let Some((path, number)) = line.rsplit_once(':') {
-                if !path.is_empty()
-                    && !number.is_empty()
-                    && number.bytes().all(|b| b.is_ascii_digit())
-                {
-                    result.legacy.insert(line.to_owned());
-                }
+            } else {
+                result.legacy.insert(entry);
             }
         }
         result
@@ -111,7 +132,7 @@ impl Baseline {
 
 #[cfg(test)]
 mod tests {
-    use super::{fingerprint, Baseline};
+    use super::{entries_in_node_order, fingerprint, Baseline};
     use crate::{Finding, Severity};
 
     fn finding(rel: &str, line: usize, text: &str) -> Finding {
@@ -122,6 +143,18 @@ mod tests {
             line,
             vec![text.to_owned()],
         )
+    }
+
+    #[test]
+    fn mcp_entries_preserve_separate_insertion_order_and_node_regexp() {
+        let input = "# comment\nfp:two\na:1\nfp:one\na:1\nb:2\nfp:two\n\u{feff}c:3\u{feff}\nno:１２\nfoo\u{2028}bar:9\nfp:\n";
+        assert_eq!(
+            entries_in_node_order(input),
+            vec!["a:1", "b:2", "c:3", "fp:two", "fp:one", "fp:"]
+        );
+        let parsed = Baseline::parse(input);
+        assert_eq!(parsed.legacy.len(), 3);
+        assert_eq!(parsed.fingerprints.len(), 3);
     }
 
     #[test]
