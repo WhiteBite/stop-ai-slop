@@ -1,0 +1,238 @@
+//! Experimental native pre-tool protocol; `None` delegates to Node.
+use crate::{default_language, normalize, relative, root_dir};
+use slop_core::{
+    cmp_js_strings,
+    diskio::decode_text,
+    generated::{is_generated_file, load_gitattributes, GeneratedOptions},
+    sha256,
+};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    env, fs,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+fn disk_text(path: &Path) -> Result<Option<String>, ()> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(()),
+    };
+    // JS strings can retain unpaired UTF-16 code units, which Rust strings cannot.
+    if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
+        let little = bytes[0] == 0xff;
+        let units: Vec<_> = bytes[2..]
+            .chunks_exact(2)
+            .map(|c| {
+                if little {
+                    u16::from_le_bytes([c[0], c[1]])
+                } else {
+                    u16::from_be_bytes([c[0], c[1]])
+                }
+            })
+            .collect();
+        if char::decode_utf16(units).any(|c| c.is_err()) {
+            return Err(());
+        }
+    }
+    Ok(Some(decode_text(&bytes)))
+}
+
+fn state_path(root: &Path) -> Option<PathBuf> {
+    if let Some(state) = env::var_os("STOP_AI_SLOP_STATE").filter(|s| !s.is_empty()) {
+        return Some(state.into());
+    }
+    let temp = ["TMPDIR", "TMP", "TEMP"]
+        .into_iter()
+        .find_map(|key| env::var_os(key).filter(|v| !v.is_empty()))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    let root = root.to_str()?;
+    let hash = sha256::hex(&sha256::digest(root.as_bytes()));
+    Some(temp.join(format!("stop-ai-slop-breaker-{}.json", &hash[..12])))
+}
+
+// Restrict the native parser to an audited subset; delegate other config to Node.
+fn hook_config(root: &Path) -> Option<crate::config::Config> {
+    let path = root.join(".stop-ai-slop.yaml");
+    let text = match fs::read(&path) {
+        Ok(bytes) => String::from_utf8(bytes).ok()?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Some(Default::default()),
+        Err(_) => return None,
+    };
+    let mut section = "";
+    for raw in text.split('\n') {
+        let raw = raw.strip_suffix('\r').unwrap_or(raw);
+        if raw.trim().is_empty() || raw.trim_start().starts_with('#') {
+            continue;
+        }
+        if let Some(body) = raw.strip_prefix("  ") {
+            match section {
+                "rules" => {
+                    let (id, severity) = body.split_once(": ")?;
+                    if id.is_empty()
+                        || !id.bytes().all(|c| {
+                            c.is_ascii_lowercase() || c.is_ascii_digit() || b"-_/".contains(&c)
+                        })
+                        || !["off", "warning", "error"].contains(&severity)
+                    {
+                        return None;
+                    }
+                }
+                "generatedPaths" => {
+                    let item = body.strip_prefix("- ")?;
+                    if item.is_empty()
+                        || !item
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || b"-_/.".contains(&c))
+                    {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        } else {
+            section = "";
+            if raw == "rules:" {
+                section = "rules";
+            } else if raw == "generatedPaths:" {
+                section = "generatedPaths";
+            } else if matches!(raw, "scanGenerated: true" | "scanGenerated: false") {
+            } else if let Some(n) = raw.strip_prefix("maxCommentLength: ") {
+                if n.is_empty()
+                    || !n.bytes().all(|c| c.is_ascii_digit())
+                    || n.parse::<usize>()
+                        .ok()
+                        .filter(|n| *n > 0 && *n <= 1_000_000)
+                        .is_none()
+                {
+                    return None;
+                }
+            } else {
+                return None;
+            }
+        }
+    }
+    crate::config::Config::load(root).ok()
+}
+
+pub fn run() -> Option<u8> {
+    if !cfg!(unix) {
+        return None;
+    }
+    let mut payload = Vec::new();
+    io::stdin().read_to_end(&mut payload).ok()?;
+    // Delegate unsupported JSON rather than treating it as a safe edit.
+    let payload = String::from_utf8_lossy(&payload);
+    let cwd = env::current_dir().ok()?;
+    cwd.to_str()?;
+    let root = root_dir().ok()?;
+    root.to_str()?;
+    // Invalid or unsupported configurations delegate before any state change.
+    let config = hook_config(&root)?;
+    let attrs = load_gitattributes(&root).ok()?;
+    let generated = GeneratedOptions {
+        git_attributes: &attrs,
+        generated_paths: &config.generated_paths,
+        scan_generated: config.scan_generated,
+    };
+    let disk = RefCell::new(HashMap::<String, Option<String>>::new());
+    let failed = RefCell::new(false);
+    let read = |file: &str| {
+        if let Some(text) = disk.borrow().get(file) {
+            return text.clone();
+        }
+        let result = disk_text(&normalize(&cwd.join(file)));
+        if result.is_err() {
+            *failed.borrow_mut() = true;
+        }
+        let text = result.ok().flatten();
+        disk.borrow_mut().insert(file.to_owned(), text.clone());
+        text
+    };
+    // Prime reads before generated checks so I/O failures cannot authorize edits.
+    let facts = slop_hook::extract(&payload, read).ok()?;
+    if *failed.borrow() {
+        return None;
+    }
+    // Delegate multiple groups to avoid partial state changes before fallback.
+    if facts["shape"] == "apply_patch" && facts["extracted"].as_array()?.len() > 1 {
+        return None;
+    }
+    let groups = slop_hook::evaluate_with(
+        &payload,
+        read,
+        |file, lines| {
+            let abs = normalize(&cwd.join(file));
+            let rel = relative(&root, &abs);
+            let text = read(file);
+            let fallback = lines.join("\n");
+            is_generated_file(&rel, text.as_deref().unwrap_or(&fallback), &generated)
+        },
+        env::var("STOP_AI_SLOP_INTEGRITY").ok().as_deref() == Some("1"),
+        &slop_core::marker_scan::MarkerOptions {
+            max_length: config.max_length,
+            ..Default::default()
+        },
+        |file, mut findings| {
+            let rel = relative(&root, &normalize(&cwd.join(file)));
+            for finding in &mut findings {
+                finding.rel = rel.clone();
+            }
+            config.apply(findings)
+        },
+    )
+    .ok()?;
+    if *failed.borrow() {
+        return None;
+    }
+    let mut stderr = String::new();
+    let mut blocked = false;
+    let disabled = env::var("STOP_AI_SLOP_NO_BREAKER").ok().as_deref() == Some("1");
+    for group in groups {
+        let normalized = normalize(&cwd.join(&group.file_path));
+        let normalized = normalized.to_str()?;
+        let now = i64::try_from(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .ok()?
+                .as_millis(),
+        )
+        .ok()?;
+        let path = state_path(&root)?;
+        if group.findings.is_empty() {
+            let _ = slop_hook::breaker::record_pass_at(&path, normalized, now, disabled).ok()?;
+        } else {
+            let mut rules: Vec<_> = group.findings.iter().map(|f| f.rule.clone()).collect();
+            rules.sort_by(|a, b| cmp_js_strings(a, b));
+            rules.dedup();
+            let record =
+                slop_hook::breaker::record_block_at(&path, normalized, &rules, now, disabled)
+                    .ok()?;
+            let msg = slop_hook::format_hook_findings(
+                &group.file_path,
+                &group.findings,
+                group.patch,
+                "slop-gate",
+                default_language(),
+            );
+            stderr.push_str(&msg);
+            if record.tripped {
+                stderr.push('\n');
+                stderr.push_str(&slop_hook::format_loop_banner(
+                    &group.file_path,
+                    &rules,
+                    record.count,
+                    default_language(),
+                ));
+            }
+            stderr.push('\n');
+            blocked = true;
+        }
+    }
+    let _ = io::stderr().write_all(stderr.as_bytes());
+    Some(if blocked { 2 } else { 0 })
+}

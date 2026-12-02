@@ -53,6 +53,20 @@ fn persisted_transitions_match_node() {
             )
             .unwrap();
         }
+        // Delegate parse errors to avoid discarding JS-compatible state.
+        if case["name"] == "corrupt-state" {
+            let before = fs::read(&state_path).unwrap();
+            assert!(slop_hook::breaker::record_block_at(
+                &state_path,
+                &file,
+                &["x".into()],
+                now,
+                false
+            )
+            .is_err());
+            assert_eq!(fs::read(&state_path).unwrap(), before);
+            continue;
+        }
         for (step, expected) in case["steps"]
             .as_array()
             .unwrap()
@@ -130,4 +144,16 @@ fn javascript_special_keys_are_not_overwritten() {
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
+}
+
+#[test]
+fn javascript_valid_lone_surrogate_state_is_delegated_without_changes() {
+    let dir = TempDir::new();
+    let path = dir.0.join("state.json");
+    let original = r#"{"x":{"ts":1,"count":2,"file":"\ud800"}}"#;
+    fs::write(&path, original).unwrap();
+    assert!(
+        slop_hook::breaker::record_block_at(&path, "/file.ts", &["x".into()], 1, false).is_err()
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), original);
 }

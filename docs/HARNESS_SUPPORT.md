@@ -8,6 +8,8 @@ Automatic installer tests exercise config generation, preservation of representa
 
 For shared Codex, Devin and optional Claude hook files, the installer recognizes its current scanner command and legacy paths containing a `stop-ai-slop` directory. Ambiguous commands such as another `scan.mjs --pre-tool` are left untouched, even if they happen to be an old installation. The legacy path convention remains a heuristic, not cryptographic ownership; check the config when migrating. The Copilot tool-specific file is refreshed only when its existing config matches the canonical owned shape; malformed, foreign or modified configs are preserved and reported as skipped. All hook targets are checked for symlinks before writes, but installation is not transactional; a later error may leave other surfaces updated.
 
+A POSIX-only experimental native pre-tool launcher can be explicitly installed for Codex, Devin and Copilot; see `docs/V4_REMAINING.md` for setup, Node fallback and limitations. The default remains Node. Doctor checks that both the launcher and its Node scanner exist, not that the supplied native binary or a real harness works.
+
 | Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |
 | --- | --- | --- | --- | --- |
 | claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional Stop/UserPromptSubmit hooks via `--install-hooks --epistemic` |
@@ -40,4 +42,4 @@ For shared Codex, Devin and optional Claude hook files, the installer recognizes
 | deepseek | DeepSeek Harness | experimental | skills | No harness-specific automatic adapter |
 | git | git (pre-commit enforcement surface) | stable | hooks | Pre-commit marker block via `--install` |
 
-`--doctor` checks scanner path existence in existing Codex, Devin, Copilot and optional Claude hook configs. A successful path check does not verify event registration, command execution, payload compatibility, MCP or skills. Missing optional surfaces are informational.
+`--doctor` checks scanner (and experimental launcher, when configured) path existence in existing Codex, Devin, Copilot and optional Claude hook configs. A successful path check does not verify event registration, command execution, payload compatibility, MCP or skills. Missing optional surfaces are informational.

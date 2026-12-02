@@ -1,4 +1,4 @@
-//! Pure circuit-breaker state transitions; file I/O and hook integration remain separate.
+//! Circuit-breaker transitions and experimental state-file persistence.
 use serde_json::{json, Map, Value};
 use slop_core::cmp_js_strings;
 
@@ -15,9 +15,7 @@ fn active(raw: &Value, now: i64) -> Result<Map<String, Value>, String> {
         return Ok(state);
     };
     for (key, value) in entries {
-        // JavaScript reorders array-index keys and assigning __proto__ to the
-        // pruned object changes its prototype. Delegate these unusual states
-        // rather than persisting a subtly different ordering or object shape.
+        // Delegate JS-specific object keys to avoid changing semantics.
         let array_index = key
             .parse::<u32>()
             .ok()
@@ -102,11 +100,13 @@ pub struct BlockRecord {
     pub write_result: std::io::Result<()>,
 }
 
-fn read_state(path: &std::path::Path) -> Value {
-    std::fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_str(&String::from_utf8_lossy(&bytes)).ok())
-        .unwrap_or(Value::Null)
+fn read_state(path: &std::path::Path) -> Result<Value, String> {
+    match std::fs::read(path) {
+        Err(_) => Ok(Value::Null),
+        // Delegate parse errors because serde_json rejects some valid JS values.
+        Ok(bytes) => serde_json::from_str(&String::from_utf8_lossy(&bytes))
+            .map_err(|_| "unsupported or invalid breaker JSON".to_owned()),
+    }
 }
 
 fn write_state(path: &std::path::Path, state: &Value) -> std::io::Result<()> {
@@ -117,10 +117,10 @@ fn write_state(path: &std::path::Path, state: &Value) -> std::io::Result<()> {
 }
 
 /// Persist a block at a caller-selected path using an already-normalized absolute
-/// filename. Invalid/missing state is treated as empty as in Node; unsupported
+/// filename. Unreadable/missing state is treated as empty as in Node; JSON or unsupported
 /// numeric state returns an error before any write so a caller can fall back.
 /// This currently has Node's non-transactional read/write semantics and is not
-/// race-free. It is not wired into installed hooks.
+/// race-free; only the opt-in experimental native hook uses it.
 pub fn record_block_at(
     state_path: &std::path::Path,
     normalized_file: &str,
@@ -135,7 +135,7 @@ pub fn record_block_at(
             write_result: Ok(()),
         });
     }
-    let (state, count) = block(&read_state(state_path), normalized_file, rules, now)?;
+    let (state, count) = block(&read_state(state_path)?, normalized_file, rules, now)?;
     let write_result = write_state(state_path, &state);
     Ok(BlockRecord {
         count,
@@ -155,7 +155,7 @@ pub fn record_pass_at(
     if disabled {
         return Ok(Ok(()));
     }
-    let state = pass(&read_state(state_path), normalized_file, now)?;
+    let state = pass(&read_state(state_path)?, normalized_file, now)?;
     Ok(match state {
         Some(state) => write_state(state_path, &state),
         None => Ok(()),

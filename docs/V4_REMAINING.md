@@ -22,9 +22,9 @@ targets before the first write; local tests cover symlinked files and parents.
 This is not race-free and does not provide rollback.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
-native hook execution should avoid launching Node for every supported event, with
-an explicit Node fallback when the native implementation or platform is unavailable.
-That binary selection and fallback are not implemented yet.
+an experimental POSIX launcher can use a user-supplied native binary for its
+supported pre-tool subset, replaying unsupported input to Node. This is opt-in;
+normal installations still use Node and there are no distributed binaries yet.
 
 A registry entry is not the same as a tested end-to-end integration. Currently
 `--install-hooks` writes Codex, Devin and Copilot hook files and prints Gemini
@@ -38,7 +38,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Hook coexistence and ownership | Merges use current scanner and legacy path heuristics; Copilot skips malformed, foreign or modified configs; representative foreign commands are tested | Replace heuristics with explicit ownership and migration; test uninstall, modified entries, conflicts, symlinks and rollback |
 | Harness coverage | Hooks are not automatically installed for every registry row | Implement adapters only for verified surfaces, document print-only/manual fallbacks and test with real harness versions where available |
 | Skill delivery | Copied skill and offline npm installation have smoke tests | Validate `skills.sh` and installed-artifact tests on all supported platforms |
-| Rust/harness-kit boundary | Keep vendored JS kit for installation/doctor; experimental `slop-hook` components are not an enforcing hook | Implement native hook execution and binary selection/fallback; share registry facts and test cross-language compatibility without network calls in hooks |
+| Rust/harness-kit boundary | JS kit remains responsible for installation/doctor; an opt-in POSIX native pre-tool launcher replays unsupported inputs to Node | Complete protocol/config coverage, platform packaging and real harness validation before enabling native by default |
 
 ## Rust and release work
 
@@ -59,27 +59,48 @@ manual flows. Coverage must be established per harness and per surface.
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
-| Platform binaries and fallback | No native distribution/launcher yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
+| Platform binaries and fallback | Experimental opt-in POSIX launcher with Node fallback; no native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
 ### Native write-hook work
 
-`slop-hook` parses the Node hook payload dialects (including patch and multiedit),
-computes added lines and exposes detection and pure breaker-state primitives.
-A Node-derived oracle covers 71 cases including generated files, security,
-integrity opt-in, aliases, rule overrides and line positions. A composed
-payload/check/format pipeline also runs against those fixtures, with test-provided
-filesystem and configuration callbacks; this is not the installed CLI. Breaker state
-transitions and state-file I/O have 11 Node-derived scenarios. Hook messages
-cover 70 cases in both languages and four breaker banners against Node. These are component comparisons,
-not an end-to-end hook. Unsupported JSON returns an error so a future launcher
-can make an explicit fallback decision; it is not silently treated as safe.
-Full config integration, default state-path and environment handling,
-installed hook wiring, end-to-end parity and fallback are still missing. The
-state-file primitive uses Node-like non-transactional reads and writes; it is
-not race-free or safe against path substitution, and reports write errors
-separately from block decisions. Unusual JSON keys and unsupported numeric
-states require fallback. No agent hooks have been switched from Node to this crate.
+The Rust CLI has an **experimental, opt-in** `--pre-tool-native` protocol and a
+POSIX launcher. The launcher requires an explicitly trusted binary, checks its
+protocol, buffers stdin in a private temporary file when necessary, and replays
+unsupported input or a native failure to Node. If Node is unavailable or fails,
+the launcher returns blocking exit 2. Default installations still use Node.
+
+To try it on POSIX (no prebuilt native binary is distributed):
+
+```sh
+cargo build -p slop-cli --release --locked
+STOP_AI_SLOP_EXPERIMENTAL_NATIVE=1 node skill/scripts/scan.mjs --install-hooks
+export STOP_AI_SLOP_NATIVE_BIN="$(pwd)/target/release/stop-ai-slop"
+```
+
+The binary variable must also be present in the harness process environment;
+without it the launcher uses Node. Only Codex/Devin/Copilot pre-tool hooks
+installed by this opt-in are affected. Stop/prompt checks, snippets and OpenCode
+remain on their existing paths. Reinstall without the opt-in to return to Node.
+Windows uses the normal Node installer and is not supported by this launcher.
+Only use a trusted binary: the protocol handshake is not an integrity signature.
+
+The native subset handles supported payloads, file decoding, generated files,
+`.gitattributes`, breaker state and a deliberately narrow config grammar:
+`scanGenerated`, `maxCommentLength`, `rules` and `generatedPaths`. Other
+config syntax, malformed/unsupported JSON, unsupported state and multi-file
+patches request Node fallback. Node remains authoritative for those cases.
+State-file I/O follows the Node implementation's non-transactional semantics;
+it is not race-free or safe against path substitution. If a process crashes
+after a state write, replay may record another breaker event. When execution is
+delegated, Node retains its existing malformed-input and I/O behavior.
+
+Linux tests compared 278 real native/Node process results, 12 explicit fallback
+cases, multi-event breaker behavior, and launcher installation/replay/migration.
+This finite corpus is not full parity or validation with real harness clients;
+macOS CI is configured but has not yet been confirmed. Complete config/protocol
+parity, state concurrency, release artifacts, cross-platform and security
+coverage are required before making native hooks the default.
 
 ### Experimental rhythm compression
 

@@ -25,6 +25,12 @@ export function scannerPath() {
 
 export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "--prompt-guard"]) {
   if (typeof command !== "string") return null
+  const launcher = /^sh\s+"([^"\r\n]+\/pre-tool-native\.sh)"\s*$/.exec(command)
+  if (launcher && modes.includes("--pre-tool")) {
+    const path = launcher[1].replaceAll("\\", "/")
+    const scanner = path.replace(/pre-tool-native\.sh$/, "scan.mjs")
+    if (scanner === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(scanner)) return path
+  }
   const match = /^node\s+"([^"\r\n]+)"\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
   if (!match || !modes.includes(match[2])) return null
   const path = match[1].replaceAll("\\", "/")
@@ -142,7 +148,14 @@ export function cmdInstallHooks(epistemic = false) {
     return 2
   }
   const abs = scannerPath()
-  const command = `node "${abs}" --pre-tool`
+  const useNative = process.env.STOP_AI_SLOP_EXPERIMENTAL_NATIVE === "1" && process.platform !== "win32"
+  const launcher = abs.replace(/scan\.mjs$/, "pre-tool-native.sh")
+  // A double-quoted shell path must not perform expansion or command substitution.
+  if (useNative && /["`$\\\r\n]/.test(launcher)) {
+    console.error("slop-gate: native launcher path cannot be quoted safely")
+    return 2
+  }
+  const command = useNative ? `sh "${launcher}"` : `node "${abs}" --pre-tool`
   const stopCmd = `node "${abs}" --stop-check`
   const promptCmd = `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"

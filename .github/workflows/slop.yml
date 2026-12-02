@@ -42,6 +42,8 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
+      - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/launcher.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop
@@ -140,6 +142,11 @@ jobs:
           node-version: 22
       - run: cargo test --workspace --locked
       - run: cargo build -p slop-cli --release --locked
+      - name: Compare experimental native hook against Node
+        if: runner.os == 'macOS'
+        run: |
+          node tests/native-hook/differential.mjs target/release/stop-ai-slop
+          node tests/native-hook/launcher.mjs target/release/stop-ai-slop
       - name: Compare native scanner against Node
         shell: bash
         run: |
