@@ -15,6 +15,16 @@ fn active(raw: &Value, now: i64) -> Result<Map<String, Value>, String> {
         return Ok(state);
     };
     for (key, value) in entries {
+        // JavaScript reorders array-index keys and assigning __proto__ to the
+        // pruned object changes its prototype. Delegate these unusual states
+        // rather than persisting a subtly different ordering or object shape.
+        let array_index = key
+            .parse::<u32>()
+            .ok()
+            .is_some_and(|n| n != u32::MAX && n.to_string() == *key);
+        if key == "__proto__" || array_index {
+            return Err("unsupported JavaScript object key in breaker state".into());
+        }
         let (Some(ts), Some(count)) = (value.get("ts"), value.get("count")) else {
             continue;
         };
@@ -81,4 +91,73 @@ pub fn pass(raw: &Value, normalized_file: &str, now: i64) -> Result<Option<Value
     }
     trim(&mut state);
     Ok(Some(Value::Object(state)))
+}
+
+/// Result of a block decision. State-write failures do not turn a block into a pass;
+/// the caller can report or log the failure independently of the decision.
+#[derive(Debug)]
+pub struct BlockRecord {
+    pub count: i64,
+    pub tripped: bool,
+    pub write_result: std::io::Result<()>,
+}
+
+fn read_state(path: &std::path::Path) -> Value {
+    std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_str(&String::from_utf8_lossy(&bytes)).ok())
+        .unwrap_or(Value::Null)
+}
+
+fn write_state(path: &std::path::Path, state: &Value) -> std::io::Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, serde_json::to_vec(state)?)
+}
+
+/// Persist a block at a caller-selected path using an already-normalized absolute
+/// filename. Invalid/missing state is treated as empty as in Node; unsupported
+/// numeric state returns an error before any write so a caller can fall back.
+/// This currently has Node's non-transactional read/write semantics and is not
+/// race-free. It is not wired into installed hooks.
+pub fn record_block_at(
+    state_path: &std::path::Path,
+    normalized_file: &str,
+    rules: &[String],
+    now: i64,
+    disabled: bool,
+) -> Result<BlockRecord, String> {
+    if disabled {
+        return Ok(BlockRecord {
+            count: 1,
+            tripped: false,
+            write_result: Ok(()),
+        });
+    }
+    let (state, count) = block(&read_state(state_path), normalized_file, rules, now)?;
+    let write_result = write_state(state_path, &state);
+    Ok(BlockRecord {
+        count,
+        tripped: count >= 3,
+        write_result,
+    })
+}
+
+/// Persist a passing transition only when there are entries for this file.
+/// The outer error is an unsupported state; the inner result reports I/O failure.
+pub fn record_pass_at(
+    state_path: &std::path::Path,
+    normalized_file: &str,
+    now: i64,
+    disabled: bool,
+) -> Result<std::io::Result<()>, String> {
+    if disabled {
+        return Ok(Ok(()));
+    }
+    let state = pass(&read_state(state_path), normalized_file, now)?;
+    Ok(match state {
+        Some(state) => write_state(state_path, &state),
+        None => Ok(()),
+    })
 }

@@ -397,3 +397,69 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
     });
     lines.join("\n")
 }
+
+/// Format pre-tool findings with the same rule metadata and policy as the Node gate.
+/// Patch inputs do not provide reliable line numbers and must set `patch` to true.
+pub fn format_hook_findings(
+    file: &str,
+    findings: &[Finding],
+    patch: bool,
+    prefix: &str,
+    lang: Language,
+) -> String {
+    let mut blocks = Vec::new();
+    for finding in findings {
+        let at = if patch {
+            file.to_owned()
+        } else {
+            format!("{file}:{}", finding.line_no)
+        };
+        // The Node hook checks the harness catalog first, unlike normal reports.
+        let meta = RULE_TEXTS
+            .iter()
+            .find(|r| r.harness && r.id == finding.rule)
+            .or_else(|| rule(&finding.rule));
+        let text = meta.map(|r| match lang {
+            Language::En => &r.en,
+            Language::Ru => &r.ru,
+        });
+        let snippet = sanitize_snippet(
+            &finding
+                .lines
+                .iter()
+                .take(3)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" | "),
+            80,
+        );
+        let mut block = format!(
+            "{prefix}: {} [{}] at {at}\n{snippet}\ninstead: {}",
+            finding.rule,
+            finding.severity.as_str(),
+            text.map_or("", |t| t.instead)
+        );
+        if meta.is_some_and(|r| r.harness) {
+            let text = text.expect("harness rule has text");
+            block.push_str(&format!(
+                "\nDO NOT: {}\nIF BLOCKED: {}",
+                text.do_not, text.if_blocked
+            ));
+        }
+        blocks.push(block);
+    }
+    let policy = match lang {
+        Language::En => metadata::POLICY_EN,
+        Language::Ru => metadata::POLICY_RU,
+    };
+    format!("{}\nPolicy: {policy}", blocks.join("\n\n"))
+}
+
+/// The caller supplies sorted, deduplicated rule IDs, as done by the Node breaker.
+pub fn format_loop_banner(file: &str, rules: &[String], count: i64, lang: Language) -> String {
+    let rules = rules.join(", ");
+    match lang {
+        Language::En => format!("LOOP DETECTED ({count} consecutive blocks on {file} for [{rules}]):\n  STOP making cosmetic rewrites to bypass the gate.\n  FIX: Delete the offending comment/construct cleanly or redesign the code so no workaround is needed.\n  IF BLOCKED: Pause immediately and ask the user for clarification instead of retrying."),
+        Language::Ru => format!("ОБНАРУЖЕН ЦИКЛ ({count} блокировок подряд для {file}, правила [{rules}]):\n  ОСТАНОВИТЕСЬ: прекратите косметические правки ради обхода гейта.\n  FIX: Удалите проблемный комментарий/конструкцию целиком или перепроектируйте код.\n  IF BLOCKED: Остановитесь и запросите уточнение у пользователя вместо повторных попыток."),
+    }
+}

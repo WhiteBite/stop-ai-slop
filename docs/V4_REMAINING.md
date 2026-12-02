@@ -67,13 +67,19 @@ manual flows. Coverage must be established per harness and per surface.
 `slop-hook` parses the Node hook payload dialects (including patch and multiedit),
 computes added lines and exposes detection and pure breaker-state primitives.
 A Node-derived oracle covers 71 cases including generated files, security,
-integrity opt-in, aliases, rule overrides and line positions. Breaker state
-transitions have 11 Node-derived scenarios. These are component comparisons,
+integrity opt-in, aliases, rule overrides and line positions. A composed
+payload/check/format pipeline also runs against those fixtures, with test-provided
+filesystem and configuration callbacks; this is not the installed CLI. Breaker state
+transitions and state-file I/O have 11 Node-derived scenarios. Hook messages
+cover 70 cases in both languages and four breaker banners against Node. These are component comparisons,
 not an end-to-end hook. Unsupported JSON returns an error so a future launcher
 can make an explicit fallback decision; it is not silently treated as safe.
-Full config integration, real error formatting, breaker persistence and banners,
-installed hook wiring, end-to-end parity and fallback are still missing. No agent hooks have
-been switched from Node to this crate.
+Full config integration, default state-path and environment handling,
+installed hook wiring, end-to-end parity and fallback are still missing. The
+state-file primitive uses Node-like non-transactional reads and writes; it is
+not race-free or safe against path substitution, and reports write errors
+separately from block decisions. Unusual JSON keys and unsupported numeric
+states require fallback. No agent hooks have been switched from Node to this crate.
 
 ### Experimental rhythm compression
 

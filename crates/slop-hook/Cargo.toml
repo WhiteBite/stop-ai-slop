@@ -7,4 +7,5 @@ license.workspace = true
 [dependencies]
 serde_json = { version = "=1.0.108", features = ["preserve_order"] }
 slop-core = { path = "../slop-core" }
+slop-format = { path = "../slop-format" }
 slop-integrity = { path = "../slop-integrity" }

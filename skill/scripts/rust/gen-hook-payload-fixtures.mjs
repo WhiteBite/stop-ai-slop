@@ -2,9 +2,10 @@
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { addedFromToolArgs, configFindings, extractPatchDeltas, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "../src/gate/gate.mjs"
+import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "../src/gate/gate.mjs"
 import { isCodePath } from "../src/detect.mjs"
 import { loadConfig } from "../src/runtime/config.mjs"
+import { setLang } from "../src/runtime/i18n.mjs"
 
 const cases = []
 const add = (name, payload, files = {}) => cases.push({ name, payload, files })
@@ -96,6 +97,19 @@ try {
         const located = shape === "apply_patch" ? found : locateViolations(found, group.lineNos)
         return located.map((f) => ({ rule: f.rule, severity: f.severity, lineNo: f.lineNo, lines: f.lines, reason: f.reason ?? null }))
       })
+    }
+    c.messages = {}
+    for (const lang of ["en", "ru"]) {
+      setLang(lang)
+      c.messages[lang] = {}
+      for (const key of ["checks", "checksIntegrity"]) {
+        c.messages[lang][key] = groups.map((group, i) => {
+          const violations = c[key][i]
+          if (violations.length === 0) return null
+          const found = shape === "apply_patch" ? violations.map((f) => ({ ...f, lineNo: null })) : violations
+          return Buffer.from(formatFindings(group.filePath, found, "slop-gate")).toString("utf8")
+        })
+      }
     }
     delete process.env.STOP_AI_SLOP_INTEGRITY
     for (const path of Object.keys(c.files)) rmSync(path)

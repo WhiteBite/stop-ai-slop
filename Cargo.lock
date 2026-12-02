@@ -188,6 +188,7 @@ version = "2.1.2"
 dependencies = [
  "serde_json",
  "slop-core",
+ "slop-format",
  "slop-integrity",
 ]
 

@@ -1,6 +1,8 @@
 //! Experimental write-hook payload parsing and edit deltas. This is not an enforcing hook.
 pub mod breaker;
 
+pub use slop_format::{format_hook_findings, format_loop_banner};
+
 use serde_json::{json, Value};
 use slop_core::{baseline::js_trim, diff::multiset_diff_lines, profiles::is_code_path};
 use std::collections::HashMap;
@@ -225,7 +227,7 @@ pub fn check_added(
 
 /// Check extracted lines, applying caller-supplied rule overrides before selecting errors.
 /// The caller must compute generated status and provide Node-compatible configuration.
-/// Output formatting, breaker state, JSON fallback and installer integration are not implemented.
+/// Persistent breaker state, JSON fallback and installer integration are not implemented.
 pub fn check_added_with<F>(
     file: &str,
     added: &[String],
@@ -274,4 +276,87 @@ where
     };
     result.extend(extra.into_iter().filter(|f| f.severity == Severity::Error));
     result
+}
+
+/// A single evaluated file. Even a clean group matters: it resets breaker state.
+#[derive(Debug)]
+pub struct EvaluatedGroup {
+    pub file_path: String,
+    pub findings: Vec<slop_core::Finding>,
+    pub patch: bool,
+}
+
+/// Compose payload extraction, generated-file handling, configured checks and
+/// line mapping. This is a component, not an enforcing hook: the caller must
+/// supply Node-compatible filesystem/config handling and process breaker state.
+/// Unsupported line positions return an error and must not authorize a write.
+pub fn evaluate_with<R, G, C>(
+    payload: &str,
+    read_disk: R,
+    generated: G,
+    integrity: bool,
+    options: &slop_core::marker_scan::MarkerOptions<'_>,
+    configure: C,
+) -> Result<Vec<EvaluatedGroup>, String>
+where
+    R: Fn(&str) -> Option<String>,
+    G: Fn(&str, &[String]) -> bool,
+    C: Fn(&str, Vec<slop_core::Finding>) -> Vec<slop_core::Finding>,
+{
+    let extracted = extract(payload, read_disk)?;
+    let patch = extracted["shape"] == "apply_patch";
+    let groups: Vec<&Value> = if patch {
+        extracted["extracted"]
+            .as_array()
+            .ok_or("invalid extracted patch")?
+            .iter()
+            .collect()
+    } else if extracted["extracted"].is_null() {
+        Vec::new()
+    } else {
+        vec![&extracted["extracted"]]
+    };
+    let mut result = Vec::with_capacity(groups.len());
+    for group in groups {
+        let file = group["filePath"].as_str().ok_or("invalid extracted path")?;
+        let lines: Vec<String> = serde_json::from_value(group["added"].clone())
+            .map_err(|_| "invalid extracted lines")?;
+        let positions = if patch || group["lineNos"].is_null() {
+            None
+        } else {
+            let numbers = group["lineNos"]
+                .as_array()
+                .ok_or("invalid line positions")?;
+            let numbers: Vec<usize> = numbers
+                .iter()
+                .map(|n| {
+                    n.as_u64()
+                        .and_then(|n| usize::try_from(n).ok())
+                        .ok_or("unsupported line position")
+                })
+                .collect::<Result<_, _>>()?;
+            Some(numbers)
+        };
+        let mut findings = check_added_with(
+            file,
+            &lines,
+            generated(file, &lines),
+            integrity,
+            options,
+            |v| configure(file, v),
+        );
+        if let Some(numbers) = positions {
+            for finding in &mut findings {
+                if let Some(line) = numbers.get(finding.line_no - 1) {
+                    finding.line_no = *line;
+                }
+            }
+        }
+        result.push(EvaluatedGroup {
+            file_path: file.to_owned(),
+            findings,
+            patch,
+        });
+    }
+    Ok(result)
 }
