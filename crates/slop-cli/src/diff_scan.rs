@@ -20,9 +20,9 @@ use std::{
 };
 
 #[derive(Debug)]
-struct AddedLine {
-    number: usize,
-    text: String,
+pub(crate) struct AddedLine {
+    pub(crate) number: usize,
+    pub(crate) text: String,
 }
 
 fn unquote_path(path: &str) -> String {
@@ -69,7 +69,7 @@ fn unquote_path(path: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn parse_diff(diff: &str) -> Vec<(String, Vec<AddedLine>)> {
+pub(crate) fn parse_diff(diff: &str) -> Vec<(String, Vec<AddedLine>)> {
     let mut files: Vec<(String, Vec<AddedLine>)> = Vec::new();
     let mut file: Option<String> = None;
     let mut hunk = false;

@@ -59,7 +59,7 @@ try {
   assert.equal(mutate("--test-cmd", cmd).status, 2); rmSync(join(root, "big.dat"))
   const bad = join(root, "unsafe-link"); symlinkSync(join(dir, "outside"), bad)
   assert.equal(mutate("--test-cmd", cmd).status, 2); rmSync(bad)
-  for (const args of [["--mutate"], ["--mutate", "--test-cmd", cmd, "--fix"], ["--mutation-plan", "--test-cmd", cmd], ["--mutate", "--test-cmd", cmd, "--max-mutants", "0"], ["--mutate", "--test-cmd", cmd, "--staged"], ["--mutation-plan", "--verify", "--cmd", "echo ok"]]) assert.equal(run(args).status, 2, args.join(" "))
+  for (const args of [["--mutate"], ["--mutate", "--test-cmd", cmd, "--fix"], ["--mutation-plan", "--test-cmd", cmd], ["--mutate", "--test-cmd", cmd, "--max-mutants", "0"], ["--mutation-plan", "--verify", "--cmd", "echo ok"]]) assert.equal(run(args).status, 2, args.join(" "))
   assert.equal(readFileSync(join(root, "source.js"), "utf8"), original)
   assert.ok(!existsSync(join(root, "counter")))
   assert.ok(!readdirSync(dir).some((name) => name.startsWith("slop-mutation-")), "temporary workspaces must be cleaned up")

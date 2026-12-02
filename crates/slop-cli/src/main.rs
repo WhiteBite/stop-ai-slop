@@ -73,7 +73,13 @@ struct Options {
     test_cmd: Option<String>,
     max_mutants: Option<usize>,
     mutation_timeout_ms: Option<u64>,
+    mutation_scope: Option<MutationScope>,
     mode: ScanMode,
+}
+
+enum MutationScope {
+    Staged,
+    Diff(String),
 }
 
 enum ScanMode {
@@ -150,6 +156,7 @@ fn default_options() -> Options {
         test_cmd: None,
         max_mutants: None,
         mutation_timeout_ms: None,
+        mutation_scope: None,
         mode: ScanMode::Files,
     }
 }
@@ -179,6 +186,9 @@ fn parse_options() -> Result<Options, String> {
         .contains(&arg.as_str())
             || arg.starts_with("--diff=")
     });
+    let mutation_other_mode = raw_args.iter().any(|arg| {
+        ["--explain", "--policy", "--version", "-V", "--stdin-path"].contains(&arg.as_str())
+    });
     if (mutate || mutation_plan)
         && (mutate && mutation_plan
             || verify
@@ -186,7 +196,7 @@ fn parse_options() -> Result<Options, String> {
             || detbench
             || fix
             || edits > 0
-            || other_mode)
+            || mutation_other_mode)
     {
         return Err("mutation modes cannot be combined with other command modes".into());
     }
@@ -300,15 +310,44 @@ fn parse_options() -> Result<Options, String> {
                 )
             }
             "--dry-run" => options.dry_run = true,
-            "--staged" => options.mode = ScanMode::Staged,
+            "--staged" => {
+                if mutate || mutation_plan {
+                    if options.mutation_scope.is_some() {
+                        return Err("only one mutation diff scope is allowed".into());
+                    }
+                    options.mutation_scope = Some(MutationScope::Staged);
+                } else {
+                    options.mode = ScanMode::Staged;
+                }
+            }
             "--diff" => {
                 let reference = args
                     .next()
                     .filter(|v| !v.starts_with("--"))
                     .ok_or("--diff requires a ref")?;
-                options.mode = ScanMode::Diff(reference);
+                if mutate || mutation_plan {
+                    if options.mutation_scope.is_some() {
+                        return Err("only one mutation diff scope is allowed".into());
+                    }
+                    options.mutation_scope = Some(MutationScope::Diff(reference));
+                } else {
+                    options.mode = ScanMode::Diff(reference);
+                }
             }
-            _ if arg.starts_with("--diff=") => options.mode = ScanMode::Diff(arg[7..].to_owned()),
+            _ if arg.starts_with("--diff=") => {
+                let reference = arg[7..].to_owned();
+                if reference.is_empty() || reference.starts_with('-') {
+                    return Err("invalid diff reference".into());
+                }
+                if mutate || mutation_plan {
+                    if options.mutation_scope.is_some() {
+                        return Err("only one mutation diff scope is allowed".into());
+                    }
+                    options.mutation_scope = Some(MutationScope::Diff(reference));
+                } else {
+                    options.mode = ScanMode::Diff(reference);
+                }
+            }
             "--integrity" => options.integrity = true,
             "--harness" => options.harness = true,
             "--arch" => options.arch = true,
@@ -386,6 +425,9 @@ fn parse_options() -> Result<Options, String> {
             || options.drift
         {
             return Err("mutation modes cannot be combined with scan layers".into());
+        }
+        if options.mutation_scope.is_some() && !options.paths.is_empty() {
+            return Err("mutation diff scope does not accept paths".into());
         }
         if matches!(options.mode, ScanMode::Mutate) && options.test_cmd.is_none() {
             return Err("--mutate requires --test-cmd".into());
