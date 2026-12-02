@@ -53,13 +53,13 @@ manual flows. Coverage must be established per harness and per surface.
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
-| Fix and write-time hooks | Node remains the supported implementation; Rust payload extraction and default-configuration checks have Node-derived fixtures but are not connected to the CLI | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
+| Fix and write-time hooks | Node remains the supported implementation; an experimental opt-in native pre-tool CLI and launcher cover a limited subset | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Node has stdio MCP; native MCP missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
-| Platform binaries and fallback | Experimental opt-in POSIX launcher with Node fallback; no native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
+| Platform binaries and fallback | Experimental POSIX launcher and local binary staging/verification; no published native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
 ### Native write-hook work
@@ -87,20 +87,25 @@ Only use a trusted binary: the protocol handshake is not an integrity signature.
 
 The native subset handles supported payloads, file decoding, generated files,
 `.gitattributes`, breaker state and a deliberately narrow config grammar:
-`scanGenerated`, `maxCommentLength`, `rules` and `generatedPaths`. Other
-config syntax, malformed/unsupported JSON, unsupported state and multi-file
-patches request Node fallback. Node remains authoritative for those cases.
+`scanGenerated`, `maxCommentLength`, `rules`, `harnessRules`, `generatedPaths`,
+`excludePaths`, selected `overrides` and restricted ASCII `ticketPattern`.
+Multi-file patches run natively only when the breaker is disabled. Other config
+syntax, malformed/unsupported JSON and unsupported state request Node fallback.
+Node remains authoritative for those cases.
 State-file I/O follows the Node implementation's non-transactional semantics;
 it is not race-free or safe against path substitution. If a process crashes
 after a state write, replay may record another breaker event. When execution is
 delegated, Node retains its existing malformed-input and I/O behavior.
 
-Linux tests compared 278 real native/Node process results, 12 explicit fallback
-cases, multi-event breaker behavior, and launcher installation/replay/migration.
+Linux tests compared 286 real native/Node payload results, 128 configuration
+and 20 multi-file patch results, explicit fallback cases, multi-event breaker
+behavior, and launcher installation/replay/migration.
 This finite corpus is not full parity or validation with real harness clients;
 macOS CI is configured but has not yet been confirmed. Complete config/protocol
 parity, state concurrency, release artifacts, cross-platform and security
-coverage are required before making native hooks the default.
+coverage are required before making native hooks the default. A local staging
+and checksum-verification tool is documented in `docs/NATIVE_PACKAGING.md`; it
+does not publish, sign, or authenticate binaries.
 
 ### Experimental rhythm compression
 

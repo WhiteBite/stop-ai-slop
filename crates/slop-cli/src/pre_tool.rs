@@ -55,6 +55,24 @@ fn state_path(root: &Path) -> Option<PathBuf> {
     Some(temp.join(format!("stop-ai-slop-breaker-{}.json", &hash[..12])))
 }
 
+fn safe_path_pattern(value: &str, wildcards: bool) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_/.".contains(&c) || (wildcards && c == b'*'))
+}
+
+fn safe_rule_entry(value: &str) -> bool {
+    let Some((id, severity)) = value.split_once(": ") else {
+        return false;
+    };
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"-_/".contains(&c))
+        && ["off", "warning", "error"].contains(&severity)
+}
+
 // Restrict the native parser to an audited subset; delegate other config to Node.
 fn hook_config(root: &Path) -> Option<crate::config::Config> {
     let path = root.join(".stop-ai-slop.yaml");
@@ -64,42 +82,62 @@ fn hook_config(root: &Path) -> Option<crate::config::Config> {
         Err(_) => return None,
     };
     let mut section = "";
+    let mut sub = "";
     for raw in text.split('\n') {
         let raw = raw.strip_suffix('\r').unwrap_or(raw);
         if raw.trim().is_empty() || raw.trim_start().starts_with('#') {
             continue;
         }
-        if let Some(body) = raw.strip_prefix("  ") {
-            match section {
-                "rules" => {
-                    let (id, severity) = body.split_once(": ")?;
-                    if id.is_empty()
-                        || !id.bytes().all(|c| {
-                            c.is_ascii_lowercase() || c.is_ascii_digit() || b"-_/".contains(&c)
-                        })
-                        || !["off", "warning", "error"].contains(&severity)
+        if raw.starts_with(' ') {
+            if section == "overrides" {
+                if let Some(path) = raw.strip_prefix("  - paths:") {
+                    if !path.is_empty()
+                        && (!path.starts_with(' ') || !safe_path_pattern(&path[1..], true))
                     {
                         return None;
                     }
-                }
-                "generatedPaths" => {
-                    let item = body.strip_prefix("- ")?;
-                    if item.is_empty()
-                        || !item
-                            .bytes()
-                            .all(|c| c.is_ascii_alphanumeric() || b"-_/.".contains(&c))
-                    {
+                    sub = "paths";
+                } else if raw == "    rules:" && !sub.is_empty() {
+                    sub = "rules";
+                } else if let Some(path) = raw.strip_prefix("    - ") {
+                    if sub != "paths" || !safe_path_pattern(path, true) {
                         return None;
                     }
+                } else if let Some(entry) = raw.strip_prefix("      ") {
+                    if sub != "rules" || !safe_rule_entry(entry) {
+                        return None;
+                    }
+                } else {
+                    return None;
                 }
-                _ => return None,
+            } else {
+                let body = raw.strip_prefix("  ")?;
+                match section {
+                    "rules" | "harnessRules" if safe_rule_entry(body) => (),
+                    "generatedPaths" | "excludePaths"
+                        if body
+                            .strip_prefix("- ")
+                            .is_some_and(|p| safe_path_pattern(p, false)) => {}
+                    _ => return None,
+                }
             }
         } else {
             section = "";
-            if raw == "rules:" {
-                section = "rules";
-            } else if raw == "generatedPaths:" {
-                section = "generatedPaths";
+            sub = "";
+            if let Some(name) = raw.strip_suffix(':') {
+                if [
+                    "rules",
+                    "harnessRules",
+                    "generatedPaths",
+                    "excludePaths",
+                    "overrides",
+                ]
+                .contains(&name)
+                {
+                    section = name;
+                } else {
+                    return None;
+                }
             } else if matches!(raw, "scanGenerated: true" | "scanGenerated: false") {
             } else if let Some(n) = raw.strip_prefix("maxCommentLength: ") {
                 if n.is_empty()
@@ -108,6 +146,22 @@ fn hook_config(root: &Path) -> Option<crate::config::Config> {
                         .ok()
                         .filter(|n| *n > 0 && *n <= 1_000_000)
                         .is_none()
+                {
+                    return None;
+                }
+            } else if let Some(pattern) = raw.strip_prefix("ticketPattern: ") {
+                let pattern = if (pattern.starts_with('\'') && pattern.ends_with('\''))
+                    || (pattern.starts_with('"') && pattern.ends_with('"'))
+                {
+                    pattern.get(1..pattern.len().checked_sub(1)?)?
+                } else {
+                    pattern
+                };
+                if pattern.is_empty()
+                    || pattern.len() > 128
+                    || !pattern
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_[]{}+*?".contains(&c))
                 {
                     return None;
                 }
@@ -158,8 +212,9 @@ pub fn run() -> Option<u8> {
     if *failed.borrow() {
         return None;
     }
-    // Delegate multiple groups to avoid partial state changes before fallback.
-    if facts["shape"] == "apply_patch" && facts["extracted"].as_array()?.len() > 1 {
+    let disabled = env::var("STOP_AI_SLOP_NO_BREAKER").ok().as_deref() == Some("1");
+    // With breaker enabled, replaying after partial state writes is unsafe.
+    if !disabled && facts["shape"] == "apply_patch" && facts["extracted"].as_array()?.len() > 1 {
         return None;
     }
     let groups = slop_hook::evaluate_with(
@@ -175,6 +230,7 @@ pub fn run() -> Option<u8> {
         env::var("STOP_AI_SLOP_INTEGRITY").ok().as_deref() == Some("1"),
         &slop_core::marker_scan::MarkerOptions {
             max_length: config.max_length,
+            ticket_pattern: config.ticket_pattern.as_ref(),
             ..Default::default()
         },
         |file, mut findings| {
@@ -191,7 +247,6 @@ pub fn run() -> Option<u8> {
     }
     let mut stderr = String::new();
     let mut blocked = false;
-    let disabled = env::var("STOP_AI_SLOP_NO_BREAKER").ok().as_deref() == Some("1");
     for group in groups {
         let normalized = normalize(&cwd.join(&group.file_path));
         let normalized = normalized.to_str()?;
