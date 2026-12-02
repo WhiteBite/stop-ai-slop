@@ -179,11 +179,14 @@ mod posix {
             let _ = child.wait();
         }
     }
-    fn command(
-        cmd: &str,
-        root: &Path,
-        timeout: u64,
-    ) -> Result<(i32, Vec<u8>, Vec<u8>, u64), String> {
+    pub(crate) struct CommandOutput {
+        pub code: i32,
+        pub stdout: Vec<u8>,
+        pub stderr: Vec<u8>,
+        pub elapsed: u64,
+        pub signaled: bool,
+    }
+    pub(crate) fn command(cmd: &str, root: &Path, timeout: u64) -> Result<CommandOutput, String> {
         let started = Instant::now();
         let mut child = Command::new("/bin/sh")
             .args(["-c", cmd])
@@ -250,9 +253,17 @@ mod posix {
                 }
             }
         }
-        let code = status.ok_or("missing command status")?.code().unwrap_or(1);
+        let code = status.ok_or("missing command status")?.code();
+        let signaled = code.is_none();
+        let code = code.unwrap_or(1);
         let elapsed = u64::try_from(started.elapsed().as_millis()).map_err(|e| e.to_string())?;
-        Ok((code, stdout.unwrap(), stderr.unwrap(), elapsed))
+        Ok(CommandOutput {
+            code,
+            stdout: stdout.unwrap(),
+            stderr: stderr.unwrap(),
+            elapsed,
+            signaled,
+        })
     }
     fn execute(options: &Options) -> Result<u8, String> {
         let root = safe_root()?;
@@ -279,8 +290,13 @@ mod posix {
             safe_write::replace(&default, PENDING, previous)?;
         }
         safe_write::replace(&path, PENDING, previous)?;
-        let (code, stdout, stderr, elapsed) =
-            command(cmd, &root, options.verify_timeout_ms.unwrap_or(120_000))?;
+        let CommandOutput {
+            code,
+            stdout,
+            stderr,
+            elapsed,
+            ..
+        } = command(cmd, &root, options.verify_timeout_ms.unwrap_or(120_000))?;
         io::stdout().write_all(&stdout).map_err(|e| e.to_string())?;
         io::stderr().write_all(&stderr).map_err(|e| e.to_string())?;
         check_dir(&root, false)?;
@@ -339,6 +355,8 @@ mod posix {
         }
     }
 }
+#[cfg(unix)]
+pub(crate) use self::posix::command;
 #[cfg(unix)]
 pub use self::posix::run;
 #[cfg(not(unix))]

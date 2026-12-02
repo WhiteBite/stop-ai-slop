@@ -4,11 +4,11 @@ export const VERIFY_RULES = [
     layer: "verify",
     severity: "error",
     message: "верификационная квитанция SHA-256 отсутствует, повреждена, устарела или завершилась ошибкой",
-    why: "Без свежей криптографической квитанции `--verify` заявления агента о прохождении тестов или сборки не подтверждены исполнением на текущем дереве файлов.",
+    why: "Квитанция `--verify` помогает заметить изменения дерева, но неподписанный хеш не доказывает авторство квитанции или запуск команды.",
     instead: "выполнить `stop-ai-slop --verify --cmd \"<реальная команда проверки>\"` после последнего редактирования",
     write: 'stop-ai-slop --verify --cmd "npm test"',
     ignoreWhen: "задача не меняла исполняемый код и не требует запуска тестов",
-    doNot: "Не редактируйте файл `.stop-ai-slop/receipt.json` вручную — контрольная сумма SHA-256 поймает подделку.",
+    doNot: "Не редактируйте `.stop-ai-slop/receipt.json` вручную; хеш без ключа можно пересчитать, поэтому он не защищает от подделки.",
     ifBlocked: "Если тесты не проходят или окружение не готово, честно сообщите пользователю реальный вывод команды.",
   },
   {
@@ -39,12 +39,12 @@ export const VERIFY_RULES = [
 
 export const VERIFY_RULES_EN = {
   "verify/receipt-invalid": {
-    message: "SHA-256 verification receipt is missing, tampered, stale, or recorded a failing exit code",
-    why: "Without a fresh cryptographic `--verify` receipt bound to the current workspace tree hash, claims that tests or builds pass are unverified.",
+    message: "SHA-256 verification receipt is missing, invalid, stale, or recorded a failing exit code",
+    why: "A `--verify` receipt can help detect workspace changes, but an unsigned digest does not prove who issued it or that a command ran.",
     instead: 'run `stop-ai-slop --verify --cmd "<real verification command>"` after your final edit',
     write: 'stop-ai-slop --verify --cmd "npm test"',
     ignoreWhen: "the change did not touch executable code and requires no runtime verification",
-    doNot: "Do not hand-edit `.stop-ai-slop/receipt.json` — the SHA-256 integrity digest catches tampering.",
+    doNot: "Do not hand-edit `.stop-ai-slop/receipt.json`; an unkeyed digest can be recomputed and does not prevent forgery.",
     ifBlocked: "If tests fail or dependencies are unavailable, report the actual command output to the user.",
   },
   "verify/mutant-survived": {

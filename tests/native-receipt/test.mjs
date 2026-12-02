@@ -64,6 +64,7 @@ try {
   saved.durationMs = 0; put(saved); assert.equal(check().status, 0)
   // The unkeyed digest is forgeable. This test documents a limitation, not an authenticity guarantee.
   saved.cmd = "a command never run"; put(saved); assert.equal(check().status, 0)
+  assert.equal(run(process.execPath, [nodeCli, "--check-receipt"]).status, 0, "Node v1 digest is also forgeable")
   writeFileSync(receiptPath, "{invalid"); assert.equal(check().status, 1)
   const target = join(dir, "custom.json"); put(saved); writeFileSync(target, readFileSync(receiptPath))
   assert.equal(check("--receipt", target).status, 0)

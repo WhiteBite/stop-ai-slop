@@ -10,7 +10,7 @@ const MUTATABLE_EXT_RE = /\.(?:[cm]?[jt]sx?|py)$/i
 const TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__|selftest)\/|\.(?:test|spec)\.[^.]+$|_test\.[^.]+$/i
 const SKIP_COPY = new Set([".git", "node_modules", ".stop-ai-slop", ".next", "dist", "build", "target", ".venv"])
 
-const MUTATION_OPS = [
+export const MUTATION_OPS = [
   { name: "strict-eq", re: /===/, replace: "!==" },
   { name: "strict-neq", re: /!==/, replace: "===" },
   { name: "gte", re: />=/, replace: ">" },

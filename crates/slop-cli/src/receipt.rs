@@ -104,7 +104,7 @@ fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     true
 }
 
-fn read_stable(path: &Path, rel: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn read_stable(path: &Path, rel: &str) -> Result<Vec<u8>, String> {
     let before = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
     if !before.is_file() || before.len() > MAX_FILE {
         return Err(format!(
@@ -305,7 +305,7 @@ fn check_inner(
     if obj.get("receiptHash").and_then(Value::as_str) != Some(digest(obj)?.as_str()) {
         return Ok(vec![invalid(
             &rel,
-            "receipt SHA-256 integrity digest mismatch (tampered receipt)",
+            "receipt SHA-256 integrity digest mismatch",
         )]);
     }
     let mut findings = Vec::new();

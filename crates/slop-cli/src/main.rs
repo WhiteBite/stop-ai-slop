@@ -8,6 +8,7 @@ mod fix;
 mod harness;
 mod mcp_server;
 mod mcp_tool;
+mod mutation;
 mod pre_tool;
 mod prompt_guard;
 mod prompt_guard_data;
@@ -69,6 +70,9 @@ struct Options {
     max_age: Option<u64>,
     verify_cmd: Option<String>,
     verify_timeout_ms: Option<u64>,
+    test_cmd: Option<String>,
+    max_mutants: Option<usize>,
+    mutation_timeout_ms: Option<u64>,
     mode: ScanMode,
 }
 
@@ -86,6 +90,8 @@ enum ScanMode {
     Detbench,
     CheckReceipt,
     Verify,
+    Mutate,
+    MutationPlan,
 }
 
 fn default_language() -> Language {
@@ -141,6 +147,9 @@ fn default_options() -> Options {
         max_age: None,
         verify_cmd: None,
         verify_timeout_ms: None,
+        test_cmd: None,
+        max_mutants: None,
+        mutation_timeout_ms: None,
         mode: ScanMode::Files,
     }
 }
@@ -151,6 +160,8 @@ fn parse_options() -> Result<Options, String> {
     let detbench = raw_args.iter().any(|arg| arg == "--detbench");
     let check_receipt = raw_args.iter().any(|arg| arg == "--check-receipt");
     let verify = raw_args.iter().any(|arg| arg == "--verify");
+    let mutate = raw_args.iter().any(|arg| arg == "--mutate");
+    let mutation_plan = raw_args.iter().any(|arg| arg == "--mutation-plan");
     let edits = raw_args
         .iter()
         .filter(|arg| ["--baseline-write", "--baseline-prune"].contains(&arg.as_str()))
@@ -168,6 +179,17 @@ fn parse_options() -> Result<Options, String> {
         .contains(&arg.as_str())
             || arg.starts_with("--diff=")
     });
+    if (mutate || mutation_plan)
+        && (mutate && mutation_plan
+            || verify
+            || check_receipt
+            || detbench
+            || fix
+            || edits > 0
+            || other_mode)
+    {
+        return Err("mutation modes cannot be combined with other command modes".into());
+    }
     if verify && (check_receipt || detbench || fix || edits > 0 || other_mode) {
         return Err("--verify cannot be combined with other command modes".into());
     }
@@ -214,6 +236,35 @@ fn parse_options() -> Result<Options, String> {
             "--detbench" => options.mode = ScanMode::Detbench,
             "--check-receipt" => options.mode = ScanMode::CheckReceipt,
             "--verify" => options.mode = ScanMode::Verify,
+            "--mutate" => options.mode = ScanMode::Mutate,
+            "--mutation-plan" => options.mode = ScanMode::MutationPlan,
+            "--test-cmd" => {
+                options.test_cmd = Some(
+                    args.next()
+                        .filter(|s| !s.is_empty())
+                        .ok_or("--test-cmd requires a command")?,
+                )
+            }
+            "--max-mutants" => {
+                options.max_mutants = Some(
+                    args.next()
+                        .ok_or("--max-mutants requires an integer")?
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| (1..=1000).contains(n))
+                        .ok_or("--max-mutants must be between 1 and 1000")?,
+                )
+            }
+            "--mutation-timeout-ms" => {
+                options.mutation_timeout_ms = Some(
+                    args.next()
+                        .ok_or("--mutation-timeout-ms requires milliseconds")?
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|n| (1..=1_200_000).contains(n))
+                        .ok_or("--mutation-timeout-ms must be between 1 and 1200000")?,
+                )
+            }
             "--cmd" => {
                 options.verify_cmd = Some(
                     args.next()
@@ -316,6 +367,39 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with("--format=") => options.format = arg[9..].to_owned(),
             _ if arg.starts_with('-') => return Err(format!("unsupported native option: {arg}")),
             _ => options.paths.push(arg),
+        }
+    }
+    if !matches!(options.mode, ScanMode::Mutate | ScanMode::MutationPlan)
+        && (options.test_cmd.is_some()
+            || options.max_mutants.is_some()
+            || options.mutation_timeout_ms.is_some())
+    {
+        return Err("mutation options require --mutate or --mutation-plan".into());
+    }
+    if matches!(options.mode, ScanMode::Mutate | ScanMode::MutationPlan) {
+        if options.harness
+            || options.prose
+            || options.integrity
+            || options.ui
+            || options.clones
+            || options.arch
+            || options.drift
+        {
+            return Err("mutation modes cannot be combined with scan layers".into());
+        }
+        if matches!(options.mode, ScanMode::Mutate) && options.test_cmd.is_none() {
+            return Err("--mutate requires --test-cmd".into());
+        }
+        if matches!(options.mode, ScanMode::MutationPlan)
+            && (options.test_cmd.is_some()
+                || options.mutation_timeout_ms.is_some()
+                || options.strict
+                || options.terse
+                || !["text", "json"].contains(&options.format.as_str()))
+        {
+            return Err(
+                "--mutation-plan only supports paths, --max-mutants and text/json output".into(),
+            );
         }
     }
     if !matches!(options.mode, ScanMode::CheckReceipt | ScanMode::Verify)
@@ -1436,6 +1520,7 @@ fn main() -> ExitCode {
         ScanMode::Fix => return ExitCode::from(fix::run(&opts)),
         ScanMode::Detbench => return ExitCode::from(detbench::run()),
         ScanMode::Verify => return ExitCode::from(verify::run(&opts)),
+        ScanMode::Mutate | ScanMode::MutationPlan => return ExitCode::from(mutation::run(&opts)),
         _ => (),
     }
     let findings = match if matches!(opts.mode, ScanMode::CheckReceipt) {

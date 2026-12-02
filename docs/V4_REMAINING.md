@@ -52,12 +52,12 @@ manual flows. Coverage must be established per harness and per surface.
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
-| Unified harness and other modes | Native `--harness` combines L1, integrity, arch, drift and clones; experimental POSIX `--verify` and native receipt checks exist | Validate `--verify` on supported platforms, port mutation and diff-test, and finish remaining guards and modes |
+| Unified harness and other modes | Native `--harness`, POSIX `--verify` and isolated-workspace `--mutate` are experimental; native receipt checks exist | Validate platform and client behavior, extend mutation scope and port or explicitly defer JS diff-test |
 | Fix and write-time hooks | Experimental native `--fix` handles only safe full-line comment runs; native pre-tool, prompt/stop guards and read-only stdin-path cover limited subsets | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
-| Detection and false positives | Native detbench passes 181/181 shared cases on Linux; corpus covers one rule only | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
+| Detection and false positives | Native detbench passes 181/181 shared cases; experimental native mutation runner has a bounded corpus | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
 | Platform binaries and fallback | Experimental POSIX launcher and local binary staging/verification; no published native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
@@ -143,6 +143,38 @@ survive a timeout or output-limit error. Commands should wait for their own chil
 checks, pending-file checks, file metadata checks and same-directory replacement
 are not race-free; ACLs/xattrs, directory durability and concurrent executions are
 not guaranteed. Windows native `--verify` refuses execution; Node remains available.
+
+### Experimental native mutation testing
+
+`--mutation-plan [paths...] [--max-mutants N] [--format json]` is read-only and
+shows a bounded list of line mutations for supported JS/TS/Python files. Mutation
+operators are generated from the Node implementation and checked for drift; the
+planner is not an AST-aware mutation engine. It respects `excludePaths` and skips
+test files. It refuses unsupported encodings, mixed line endings, external paths
+and symlinked selected paths. Default limit is 25; the explicit maximum is 1,000.
+
+On POSIX, `--mutate --test-cmd '<trusted test command>' [paths...]` copies the
+workspace to a private temporary directory, runs a baseline and each mutant in a
+fresh copy, and reports survivors. It supports the native report formats and
+`--strict`. A failed baseline, no candidates, filesystem errors, timeout or output
+overflow or direct shell termination by signal returns 2; these are **not**
+counted as killed mutants. A shell can convert a child process signal to a normal
+nonzero exit, which remains indistinguishable from a failing test. The per-run
+timeout defaults to 30 seconds (`--mutation-timeout-ms` allows 1–1,200,000 ms),
+and output is bounded to 8 MiB per stream. Windows only supports planning; native
+mutation execution fails closed. Changed-line/diff and staged modes are not yet
+supported.
+
+Copies skip `.git`, `node_modules`, `.stop-ai-slop`, `.next`, `dist`, `build`,
+`target` and `.venv`; tests relying on them must use another approach. Non-skipped
+symlinks and special files are refused; limits are 4 MiB per file, 256 MiB total,
+10,000 entries and 64 directory levels. Temporary cleanup is best effort and may
+leave data after a crash or kill. The command is **not sandboxed**: it can still
+access or modify absolute paths, the real workspace, external services and escaped
+processes. Only run trusted tests, and do not rely on copying as a security
+boundary. Filesystem checks are not race-free, dependencies are not installed, and
+a finite set of textual operators cannot establish test adequacy. Node's mutation
+runner and native runner intentionally differ in isolation and error handling.
 
 ### Experimental native stop guard
 
