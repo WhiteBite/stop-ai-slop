@@ -52,7 +52,7 @@ manual flows. Coverage must be established per harness and per surface.
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
-| Unified harness and other modes | Native `--harness` combines L1, integrity, arch, drift and clones; other modes remain incomplete | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
+| Unified harness and other modes | Native `--harness` combines L1, integrity, arch, drift and clones; experimental read-only receipt checks exist | Port native `--verify`, mutation and diff-test; finish remaining guards and modes or explicitly defer them |
 | Fix and write-time hooks | Experimental native `--fix` handles only safe full-line comment runs; native pre-tool, prompt/stop guards and read-only stdin-path cover limited subsets | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
@@ -68,7 +68,7 @@ manual flows. Coverage must be established per harness and per surface.
 existing native engines, in all four native report formats. `--staged` and
 `--diff` are supported. The MCP harness uses the same layer implementation but
 excludes L1, matching its advertised scope. The native engines and config parser
-remain partial; this is not an implementation of UI/prose/verify modes.
+remain partial; this is not a complete implementation of UI/prose/verify modes.
 
 `--baseline-write` and `--baseline-prune` edit `stop-ai-slop.baseline.txt` only
 after a full-root scan respecting the current config; explicit partial paths and other modes are
@@ -105,17 +105,44 @@ and emits findings on stderr for errors. Missing/unrecognized paths are ignored;
 invalid JSON and unsupported native config return 2. It is not automatically
 installed and does not implement `--fix-suggestions`.
 
+### Experimental native receipt check
+
+`--check-receipt [--receipt <path>] [--max-age <seconds>]` reads Node v1
+receipts and checks their digest, result, optional age and current workspace tree.
+It supports native text/JSON/SARIF/agent reporting and returns 0 for an accepted
+receipt, 1 for invalid/stale/failed/expired receipts and 2 for unsupported inputs
+or I/O errors. The native checker requires a strict v1 structure, integer
+`--max-age`, a valid UTC timestamp and matching file count; unlike Node it
+rejects a future timestamp when checking age. It refuses files over 4 MiB,
+rather than accepting Node's size-and-mtime surrogate hash, and rejects
+non-UTF-8 paths, non-regular receipts and filesystem read errors. Node's custom
+receipt inside the scanned tree still affects that tree unless excluded.
+
+**A v1 receipt hash is unkeyed and forgeable.** It detects accidental changes,
+not the identity of the issuer or proof a command ran. Excluded files and
+symlinks are not covered; this is not a race-free workspace snapshot and concurrent
+filesystem changes or path replacement can change what is checked. Treat it as
+an advisory mechanism, not an authorization or security boundary. Native
+`--verify` (command execution and writing) is not implemented; use Node to
+produce receipts. Config and filesystem compatibility remain limited; Linux
+process tests cover Node-produced receipts and deliberate refusal cases.
+
 ### Experimental native stop guard
 
 With native opt-in and `--install-hooks --epistemic`, the launcher handles Claude
 Stop as well as prompt events. Basic sycophancy and shell-tamper checks use
 Node-derived patterns and a restricted config/payload grammar. Completion claims
-(which require receipt verification), transcript paths, unsupported JSON/config
-and invalid UTF-8 delegate the entire input to Node before native output. Exit 1
-is preserved for findings; if Node is unavailable, fallback fails closed with 2.
-The handshake does not authenticate the binary. There is no native receipt or
-transcript implementation, and Linux corpus tests do not establish full parity
-or real-client compatibility. Default installation is unchanged.
+with an accepted default v1 receipt are checked natively; missing, stale, failed,
+unsupported or unreadable receipts delegate to Node before native output. Native
+transcripts support regular UTF-8 JSONL files up to 8 MiB and the assistant text
+and Bash/command event fields used by Node; missing, malformed, symlinked,
+oversized or unreadable transcripts replay to Node, as do unsupported JSON/config
+and invalid UTF-8. The 4 MiB limit,
+unkeyed hash and snapshot limitations above also apply. Exit 1 is preserved for
+findings; if Node is unavailable, fallback fails closed with 2. The handshake does
+not authenticate the binary. There is no native receipt writer; transcript support
+is intentionally restricted, and Linux corpus tests do not establish full parity or
+real-client compatibility. Default installation is unchanged.
 
 ### Experimental native MCP server
 

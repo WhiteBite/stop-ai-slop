@@ -1,4 +1,4 @@
-//! Restricted stop guard: receipt and transcript cases delegate to Node.
+//! Restricted stop guard: unsupported receipts and transcripts delegate to Node.
 use crate::pre_tool::hook_config;
 use crate::{
     config::Config,
@@ -9,7 +9,10 @@ use regress::Regex;
 use serde_json::Value;
 use slop_core::{baseline::js_trim, Finding, Severity};
 use slop_format::{fails_gate, findings_to_text, Language};
-use std::io::{self, Read, Write};
+use std::{
+    io::{self, Read, Write},
+    path::Path,
+};
 
 fn matches(text: &str, pattern: (&str, &str)) -> Result<Option<String>, ()> {
     let regex = Regex::with_flags(pattern.0, pattern.1).map_err(|_| ())?;
@@ -34,24 +37,21 @@ fn payload(raw: &str) -> Result<(String, Vec<String>), ()> {
     }
     let object: Value = serde_json::from_str(trimmed).map_err(|_| ())?;
     let obj = object.as_object().ok_or(())?;
-    match obj.get("transcript_path") {
-        None | Some(Value::Null) | Some(Value::String(_))
-            if obj
-                .get("transcript_path")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .is_empty() => {}
+    let (transcript_message, transcript_commands) = match obj.get("transcript_path") {
+        None | Some(Value::Null) => (String::new(), Vec::new()),
+        Some(Value::String(path)) if path.is_empty() => (String::new(), Vec::new()),
+        Some(Value::String(path)) => crate::stop_transcript::read(path)?,
         _ => return Err(()),
-    }
+    };
     let value = ["last_assistant_message", "message", "text"]
         .iter()
         .find_map(|key| obj.get(*key).filter(|v| !v.is_null()));
     let message = match value {
-        None => "",
+        None => transcript_message.as_str(),
         Some(Value::String(s)) => s,
         _ => return Err(()),
     };
-    let commands = match obj.get("commands") {
+    let mut commands = match obj.get("commands") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(items)) => items
             .iter()
@@ -59,12 +59,13 @@ fn payload(raw: &str) -> Result<(String, Vec<String>), ()> {
             .collect::<Result<Vec<_>, _>>()?,
         _ => return Err(()),
     };
+    commands.extend(transcript_commands);
     Ok((message.into(), commands))
 }
 
-fn evaluate(raw: &str, config: &Config) -> Result<Vec<Finding>, ()> {
+fn evaluate(raw: &str, root: &Path, config: &Config) -> Result<Vec<Finding>, ()> {
     let (message, commands) = payload(raw)?;
-    if matches(&message, CLAIM)?.is_some() {
+    if matches(&message, CLAIM)?.is_some() && !crate::receipt::valid_for_stop(root, config) {
         return Err(());
     }
     let mut findings = Vec::new();
@@ -108,7 +109,7 @@ pub fn run(lang: Language) -> Option<u8> {
     let mut bytes = Vec::new();
     io::stdin().read_to_end(&mut bytes).ok()?;
     let raw = std::str::from_utf8(&bytes).ok()?;
-    let findings = evaluate(raw, &config).ok()?;
+    let findings = evaluate(raw, &root, &config).ok()?;
     let result = findings_to_text(&findings, false, lang);
     writeln!(io::stdout().lock(), "{result}").ok()?;
     Some(u8::from(fails_gate(&findings, false)))
