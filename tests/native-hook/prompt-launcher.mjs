@@ -49,7 +49,7 @@ try {
   const commands = (key) => config.hooks[key].flatMap((entry) => entry.hooks.map((h) => h.command))
   const prompt = commands("UserPromptSubmit").find((c) => c.includes("pre-tool-native.sh"))
   assert.ok(prompt?.endsWith("--prompt-guard")); assert.ok(commands("UserPromptSubmit").includes("other-prompt-guard"))
-  assert.ok(commands("Stop").some((c) => c.endsWith("--stop-check") && c.startsWith("node ")))
+  assert.ok(commands("Stop").some((c) => c.endsWith("--stop-check") && c.includes("pre-tool-native.sh")))
   assert.deepEqual(run("sh", ["-c", prompt], input), node(input), "installed command")
   assert.equal(run(process.execPath, [scanner, "--doctor"]).status, 0)
   const snapshot = readFileSync(claudePath, "utf8"); assert.equal(install("1").status, 0); assert.equal(readFileSync(claudePath, "utf8"), snapshot)

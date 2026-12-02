@@ -23,7 +23,7 @@ This is not race-free and does not provide rollback.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
 an experimental POSIX launcher can use a user-supplied native binary for its
-supported pre-tool and prompt-guard subsets, replaying unsupported input to Node. This is opt-in;
+supported pre-tool, prompt-guard and stop-guard subsets, replaying unsupported input to Node. This is opt-in;
 normal installations still use Node and there are no distributed binaries yet.
 
 A registry entry is not the same as a tested end-to-end integration. Currently
@@ -52,15 +52,70 @@ manual flows. Coverage must be established per harness and per surface.
 | UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
-| Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
-| Fix and write-time hooks | Node remains the supported implementation; an experimental opt-in native pre-tool CLI and launcher cover a limited subset | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
+| Unified harness and other modes | Native `--harness` combines L1, integrity, arch, drift and clones; other modes remain incomplete | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
+| Fix and write-time hooks | Experimental native `--fix` handles only safe full-line comment runs; native pre-tool, prompt/stop guards and read-only stdin-path cover limited subsets | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
 | MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
-| Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
+| Detection and false positives | Native detbench passes 181/181 shared cases on Linux; corpus covers one rule only | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
 | Platform binaries and fallback | Experimental POSIX launcher and local binary staging/verification; no published native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
+
+### Native harness, baseline and post-write check
+
+`--harness` runs L1 plus integrity, architecture, drift and clones using the
+existing native engines, in all four native report formats. `--staged` and
+`--diff` are supported. The MCP harness uses the same layer implementation but
+excludes L1, matching its advertised scope. The native engines and config parser
+remain partial; this is not an implementation of UI/prose/verify modes.
+
+`--baseline-write` and `--baseline-prune` edit `stop-ai-slop.baseline.txt` only
+after a full-root scan respecting the current config; explicit partial paths and other modes are
+rejected. The native writer checks for static symlinks and non-regular files,
+rejects hard-linked targets on Unix, checks for a changed baseline, writes a
+same-directory temporary file and renames it. It refuses to proceed when Git
+fails for a detected repository. These checks are not race-free, do not lock the
+workspace or synchronize the directory, and a replacement may lose ACLs or
+extended metadata. Windows hard links are not checked. Back up important
+baselines before using these experimental write modes.
+
+`--fix --dry-run` previews conservative full-line comment removals and returns 0
+even if findings remain; `--fix`
+applies them and reports remaining findings. Only `multi-line-comment` and
+`vend/file-summary-header` findings whose entire spans are standalone line
+comments are eligible. Inline comments, block comments, security repairs and
+other fixable rules are intentionally left untouched; generated files and
+suppression directives are protected. Source must be UTF-8 with consistent line
+endings and paths must remain inside the scan root with no symlink components.
+All files are planned before writing and targets use the same optimistic
+same-directory replacement as baseline writes. Concurrent changes, ACLs, extended
+metadata and Windows hard links have the same limitations described above; a
+later write failure can leave earlier files changed. Review a dry run and back
+up important files before using this experimental mode.
+
+`--detbench` runs the shared `detbench-corpus.json` through the native detector;
+`STOP_AI_SLOP_DETBENCH` selects another corpus. Linux passes 181/181 entries,
+all for `multi-line-comment`; missing, empty or malformed corpora return 2 and
+misses return 1. This is recall on a narrow positive corpus, not a false-positive
+or whole-engine quality guarantee.
+
+`--stdin-path` reads a post-write hook payload, scans the named file, returns 2
+and emits findings on stderr for errors. Missing/unrecognized paths are ignored;
+invalid JSON and unsupported native config return 2. It is not automatically
+installed and does not implement `--fix-suggestions`.
+
+### Experimental native stop guard
+
+With native opt-in and `--install-hooks --epistemic`, the launcher handles Claude
+Stop as well as prompt events. Basic sycophancy and shell-tamper checks use
+Node-derived patterns and a restricted config/payload grammar. Completion claims
+(which require receipt verification), transcript paths, unsupported JSON/config
+and invalid UTF-8 delegate the entire input to Node before native output. Exit 1
+is preserved for findings; if Node is unavailable, fallback fails closed with 2.
+The handshake does not authenticate the binary. There is no native receipt or
+transcript implementation, and Linux corpus tests do not establish full parity
+or real-client compatibility. Default installation is unchanged.
 
 ### Experimental native MCP server
 
@@ -113,9 +168,9 @@ export STOP_AI_SLOP_NATIVE_BIN="$(pwd)/target/release/stop-ai-slop"
 
 The binary variable must also be present in the harness process environment;
 without it the launcher uses Node. Codex/Devin/Copilot pre-tool hooks installed
-by this opt-in are affected. With `--install-hooks --epistemic`, the Claude
-UserPromptSubmit guard also uses the launcher. Stop checks, snippets and
-OpenCode remain on their existing paths. Reinstall without the opt-in to return
+by this opt-in are affected. With `--install-hooks --epistemic`, Claude UserPromptSubmit and Stop also use
+the launcher. Unsupported Stop cases replay to Node. Snippets and OpenCode
+remain on their existing paths. Reinstall without the opt-in to return
 to Node.
 Windows uses the normal Node installer and is not supported by this launcher.
 Only use a trusted binary: the protocol handshake is not an integrity signature.
@@ -151,8 +206,7 @@ source and checked for drift. On Linux, 163 process-level comparisons cover
 English/Russian framing, case, whitespace, JSON fields, Unicode and negatives;
 launcher tests cover copied skills, missing/old binaries, replay, installation,
 foreign hooks and migration. These cases do not prove full regex or client
-parity. The Stop hook remains Node-based, and the default installation does not
-change. Windows has no native launcher yet; cross-platform CI is configured but
+parity. The default installation remains Node-based. Windows has no native launcher yet; cross-platform CI is configured but
 not confirmed here.
 
 ### Experimental rhythm compression

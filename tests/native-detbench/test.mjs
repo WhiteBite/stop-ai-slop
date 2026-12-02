@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+const root = fileURLToPath(new URL("../..", import.meta.url)), native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
+const dir = mkdtempSync(join(tmpdir(), "slop-native-detbench-")), corpus = join(dir, "corpus.json")
+function run(input, args = ["--detbench"]) {
+  if (input !== null) writeFileSync(corpus, input)
+  const out = spawnSync(native, args, { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: corpus }, encoding: "utf8", timeout: 30000 })
+  assert.equal(out.error, undefined, out.error?.message); assert.equal(out.signal, null)
+  return out
+}
+try {
+  const real = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: join(root, "detbench-corpus.json") }, encoding: "utf8", timeout: 30000 })
+  const total = JSON.parse(readFileSync(join(root, "detbench-corpus.json"), "utf8")).length
+  assert.ok(total > 0); assert.equal(real.status, 0, real.stderr); assert.ok(real.stdout.includes(`${total}/${total} cases passed`))
+  const positive = { file: "x.ts", rule: "multi-line-comment", lines: ["// alpha beta", "// gamma delta"] }
+  const miss = { file: "x.ts", rule: "multi-line-comment", lines: ["const x = 1"] }
+  const both = run(JSON.stringify([positive, miss]))
+  assert.equal(both.status, 1); assert.match(both.stdout, /1\/2 cases passed/); assert.match(both.stderr, /detbench miss/)
+  for (const invalid of ["[]", "{}", "{", JSON.stringify([{ file: "x.ts", rule: "x", lines: [5] }])]) {
+    const out = run(invalid); assert.equal(out.status, 2); assert.equal(out.stdout, "")
+  }
+  rmSync(corpus); assert.equal(run(null).status, 2)
+  for (const args of [["--detbench", "--fix"], ["--fix", "--detbench"], ["--detbench", "--baseline-write"], ["--detbench", "--staged"], ["--detbench", "--harness"]]) assert.equal(run("[]", args).status, 2, args.join(" "))
+  console.log(`native detbench: shared ${total}-case corpus, misses, invalid inputs and option guards passed`)
+} finally { rmSync(dir, { recursive: true, force: true }) }

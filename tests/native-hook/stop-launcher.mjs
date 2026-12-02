@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+if (process.platform === "win32") { console.log("stop launcher: POSIX only; skipped"); process.exit(0) }
+const root = fileURLToPath(new URL("../..", import.meta.url)), native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
+const dir = mkdtempSync(join(tmpdir(), "slop-stop-launcher-")), project = join(dir, "project"), skill = join(dir, "copy with spaces", "stop-ai-slop", "skill")
+mkdirSync(project); mkdirSync(join(dir, "copy with spaces", "stop-ai-slop"), { recursive: true }); cpSync(join(root, "skill"), skill, { recursive: true })
+const scanner = join(skill, "scripts/scan.mjs"), launcher = join(skill, "scripts/pre-tool-native.sh")
+const env = { ...process.env, STOP_AI_SLOP_NATIVE_BIN: native, STOP_AI_SLOP_LANG: "en", TMPDIR: dir }
+function run(cmd, args, input = "", extra = {}) {
+  const out = spawnSync(cmd, args, { cwd: project, input, encoding: "utf8", env: { ...env, ...extra }, timeout: 15000 })
+  assert.equal(out.error, undefined, out.error?.message); assert.equal(out.signal, null)
+  return { status: out.status, stdout: out.stdout, stderr: out.stderr }
+}
+const node = (input) => run(process.execPath, [scanner, "--stop-check"], input)
+try {
+  const safe = JSON.stringify({ message: "Great catch!" }), blocked = JSON.stringify({ commands: ["git commit --no-verify"] })
+  const claim = JSON.stringify({ message: "all tests pass" })
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], safe), node(safe))
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], blocked), node(blocked)); assert.equal(node(blocked).status, 1)
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], claim), node(claim)); assert.equal(node(claim).status, 1)
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: join(dir, "missing") }), node(safe))
+  const old = join(dir, "old-native")
+  writeFileSync(old, '#!/bin/sh\nif [ "$1" = "--native-prompt-protocol" ]; then echo stop-ai-slop-prompt-guard-v1; exit 0; fi\nexit 0\n', { mode: 0o755 })
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: old }), node(safe))
+  const observer = join(dir, "observer"), log = join(dir, "node.log"); mkdirSync(observer)
+  writeFileSync(join(observer, "node"), `#!/bin/sh\nprintf '%s\\n' invoked >> "$NODE_OBSERVER_LOG"\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 })
+  const observe = { PATH: `${observer}:${process.env.PATH}`, NODE_OBSERVER_LOG: log }
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], blocked, observe), node(blocked))
+  assert.ok(!readdirSync(dir).includes("node.log"), "supported event must not start Node")
+  assert.deepEqual(run("sh", [launcher, "--stop-check"], claim, observe), node(claim))
+  assert.equal(readFileSync(log, "utf8").trim(), "invoked")
+  const noNode = join(dir, "no-node"); mkdirSync(noNode)
+  const dirname = spawnSync("which", ["dirname"], { encoding: "utf8" }).stdout.trim(); symlinkSync(dirname, join(noNode, "dirname"))
+  const unavailable = run("/bin/sh", [launcher, "--stop-check"], safe, { PATH: noNode, STOP_AI_SLOP_NATIVE_BIN: "" })
+  assert.equal(unavailable.status, 2); assert.match(unavailable.stderr, /fallback unavailable/)
+  const install = (enabled) => run(process.execPath, [scanner, "--install-hooks", "--epistemic"], "", { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: enabled })
+  const settings = join(project, ".claude/settings.json")
+  mkdirSync(join(project, ".claude"))
+  writeFileSync(settings, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "other-stop-hook" }] }] } }))
+  assert.equal(install("1").status, 0)
+  let config = JSON.parse(readFileSync(settings, "utf8"))
+  const commands = () => config.hooks.Stop.flatMap((entry) => entry.hooks.map((hook) => hook.command))
+  let stop = commands().find((c) => c.includes("pre-tool-native.sh"))
+  assert.ok(stop?.endsWith("--stop-check")); assert.ok(commands().includes("other-stop-hook"))
+  assert.deepEqual(run("sh", ["-c", stop], blocked), node(blocked)); assert.deepEqual(run("sh", ["-c", stop], claim), node(claim))
+  assert.equal(run(process.execPath, [scanner, "--doctor"]).status, 0)
+  const snapshot = readFileSync(settings, "utf8"); assert.equal(install("1").status, 0); assert.equal(readFileSync(settings, "utf8"), snapshot)
+  assert.equal(install("0").status, 0); config = JSON.parse(readFileSync(settings, "utf8"))
+  stop = commands().find((c) => c.startsWith("node ") && c.endsWith("--stop-check"))
+  assert.ok(stop); assert.ok(commands().includes("other-stop-hook")); assert.equal(install("1").status, 0)
+  assert.ok(readFileSync(settings, "utf8").includes("pre-tool-native.sh"))
+  assert.ok(!readdirSync(dir).some((name) => name.startsWith("stop-ai-slop-hook.")))
+  console.log("stop launcher: native, exit 1, fallback, receipt replay, installation and migration passed")
+} finally { rmSync(dir, { recursive: true, force: true }) }
