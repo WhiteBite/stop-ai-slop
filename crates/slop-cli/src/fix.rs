@@ -25,7 +25,7 @@ struct Plan {
     lines: Vec<usize>,
 }
 
-fn no_symlinks(root: &Path, path: &Path) -> Result<(), String> {
+pub(crate) fn no_symlinks(root: &Path, path: &Path) -> Result<(), String> {
     let rel = path
         .strip_prefix(root)
         .map_err(|_| "fix path must stay inside the scan root")?;

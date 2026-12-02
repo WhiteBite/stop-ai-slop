@@ -62,8 +62,8 @@ materialize({
   if (init.status !== 0) throw new Error("git init failed")
   writeFileSync(join(dir, ".gitignore"), "nested/\n")
   compare(dir, ["scan", ".", "--format", "json"], "gitignore")
-  const unsupported = run(candidate, ["--harness", "--format", "json"], dir)
-  if (unsupported.status !== 2) throw new Error("unsupported mode must fail closed")
+  const unsupported = run(candidate, ["--diff-test", "--format", "json"], dir)
+  if (unsupported.status !== 2) throw new Error("unported diff-test mode must fail closed")
   checks++
   rmSync(join(dir, "stop-ai-slop.baseline.txt"))
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "scanGenerated: true\nrules:\n  changelog-marker: warning\n")

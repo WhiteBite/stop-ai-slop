@@ -33,7 +33,7 @@ export default function run(ctx) {
     rawRec.cmd = "tampered-cmd"
     writeFileSync(okVerify.receiptPath, JSON.stringify(rawRec, null, 2))
     const tampered = checkReceipt(dir)
-    check("v33 tampered receipt caught by SHA-256 digest", !tampered.ok && tampered.findings[0]?.reason.includes("tampered"))
+    check("v33 modified receipt without updated digest rejected", !tampered.ok && tampered.findings[0]?.reason.includes("digest mismatch"))
 
     runVerifyCommand("node strong.test.mjs", dir)
     writeFileSync(join(dir, "app.mjs"), "export const isPositive = (n) => n >= 1 && n !== 0 // edit\n")

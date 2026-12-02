@@ -153,7 +153,7 @@ export function checkReceipt(root, opts = {}) {
           severity: "error",
           lineNo: 1,
           lines: [rel],
-          reason: "receipt SHA-256 integrity digest mismatch (tampered receipt)",
+          reason: "receipt SHA-256 integrity digest mismatch",
         },
       ],
     }
