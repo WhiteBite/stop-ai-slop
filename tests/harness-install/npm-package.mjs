@@ -37,5 +37,17 @@ try {
   run(process.execPath, [scanner, "--install-hooks"], project)
   const entries = JSON.parse(readFileSync(configPath, "utf8")).hooks.PreToolUse.flatMap((entry) => entry.hooks.map((hook) => hook.command))
   if (!entries.includes(foreign) || !entries.some((cmd) => cmd.includes(scanner.replaceAll("\\", "/")) && cmd.endsWith("--pre-tool"))) throw new Error(`packaged install mismatch: ${JSON.stringify(entries)}`)
-  console.log("npm package: offline install, vendor integrity, version and hook coexistence passed")
+  if (process.platform !== "win32") {
+    const launcher = join(pkg, "skill/scripts/pre-tool-native.sh")
+    if (!existsSync(launcher)) throw new Error("native launcher missing from npm package")
+    const nativeInstall = spawnSync(process.execPath, [scanner, "--install-hooks"], { cwd: project, encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_EXPERIMENTAL_NATIVE: "1" } })
+    if (nativeInstall.status !== 0) throw new Error(`native opt-in install: ${nativeInstall.stderr}`)
+    const commands = JSON.parse(readFileSync(configPath, "utf8")).hooks.PreToolUse.flatMap((entry) => entry.hooks.map((hook) => hook.command))
+    const nativeCommand = commands.find((cmd) => cmd.includes("pre-tool-native.sh"))
+    if (!nativeCommand || !commands.includes(foreign)) throw new Error("native opt-in lost foreign hook or launcher")
+    const payload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: "a.ts", content: "// first\n// second" } })
+    const hook = spawnSync("sh", ["-c", nativeCommand], { cwd: project, input: payload, encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_NATIVE_BIN: "", STOP_AI_SLOP_NO_BREAKER: "1" } })
+    if (hook.status !== 2 || !hook.stderr.includes("multi-line-comment")) throw new Error(`packaged launcher fallback failed: ${hook.status} ${hook.stderr}`)
+  }
+  console.log("npm package: offline install, vendor integrity, hook coexistence and native launcher fallback passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }

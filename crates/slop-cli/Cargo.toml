@@ -14,6 +14,7 @@ slop-arch = { path = "../slop-arch" }
 slop-clone = { path = "../slop-clone" }
 slop-drift = { path = "../slop-drift" }
 slop-core = { path = "../slop-core" }
+slop-hook = { path = "../slop-hook" }
 slop-ui = { path = "../slop-ui" }
 slop-prose = { path = "../slop-prose" }
 slop-integrity = { path = "../slop-integrity" }

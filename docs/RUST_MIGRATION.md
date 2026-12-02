@@ -48,12 +48,12 @@ Node versions. Like native architecture, native drift rejects malformed or
 unsupported tsconfig/jsconfig rather than silently ignoring aliases. The fixture
 suite and CLI comparisons do not establish parity on all repositories.
 
-`slop-hook` contains experimental payload extraction, checking primitives and
-breaker transitions, state-file I/O and hook/breaker message formatting tested
-against Node fixtures. A composed check/format pipeline uses caller-provided
-configuration and filesystem callbacks. It is not wired to the CLI and must not be used as an
-enforcing hook: config and state-path integration, concurrent state safety,
-installation, end-to-end parity and fallback are still incomplete.
+`slop-hook` provides the building blocks for an experimental POSIX native
+pre-tool CLI and launcher. Its restricted supported subset and explicit Node
+fallback are described in `docs/V4_REMAINING.md`. The launcher is opt-in and
+requires a trusted user-supplied binary; ordinary installations still use Node.
+Process-level differential tests pass on Linux, but complete config/protocol
+parity, state concurrency, real harness validation and distribution remain open.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
 `--prose` (without optional rhythm analysis), `--ui` (static checks only),

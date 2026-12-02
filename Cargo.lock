@@ -143,6 +143,7 @@ dependencies = [
  "slop-core",
  "slop-drift",
  "slop-format",
+ "slop-hook",
  "slop-integrity",
  "slop-prose",
  "slop-ui",

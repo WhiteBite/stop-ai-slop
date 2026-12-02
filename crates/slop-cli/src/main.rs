@@ -2,6 +2,7 @@
 
 mod config;
 mod diff_scan;
+mod pre_tool;
 
 use slop_core::{
     baseline::Baseline,
@@ -1077,6 +1078,15 @@ fn pretty_json(compact: &str) -> String {
 }
 
 fn main() -> ExitCode {
+    // Exit 75 delegates the opt-in hook to Node without authorizing the edit.
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    if args == ["--native-hook-protocol"] {
+        println!("stop-ai-slop-pre-tool-v1");
+        return ExitCode::SUCCESS;
+    }
+    if args == ["--pre-tool-native"] {
+        return ExitCode::from(pre_tool::run().unwrap_or(75));
+    }
     let opts = match parse_options() {
         Ok(options) => options,
         Err(message) => {

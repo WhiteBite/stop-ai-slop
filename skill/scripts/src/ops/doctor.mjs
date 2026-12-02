@@ -83,7 +83,12 @@ export function cmdDoctor() {
         ...surface,
         kind: "hook-config",
         identify: (command) => agentHookPath(command, surface.modes) !== null,
-        extract: (command) => agentHookPath(command, surface.modes),
+        extract: (command) => {
+          const path = agentHookPath(command, surface.modes)
+          // Native launcher and its Node fallback must both exist.
+          if (path?.endsWith("/pre-tool-native.sh") && existsSync(path)) return path.replace(/pre-tool-native\.sh$/, "scan.mjs")
+          return path
+        },
       }] })
     } catch (error) {
       bad(T("doctorAgentUnreadable", surface.id, surface.path, error instanceof Error ? error.message : String(error)))

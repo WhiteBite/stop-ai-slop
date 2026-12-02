@@ -15,7 +15,7 @@ for (const rule of [...RULES, ...HARNESS_RULES]) {
 cases.push(
   { name: "empty", file: "file.ts", patch: false, findings: [] },
   { name: "unknown-patch-multiple", file: "a b.ts", patch: true, findings: [
-    { rule: "unknown", severity: "error", lineNo: 1, lines: ["\u202e\talpha\n beta", "two", "three", "ignored"] },
+    { rule: "unknown", severity: "error", lineNo: 1, lines: [String.fromCodePoint(0x202e) + "\talpha\n beta", "two", "three", "ignored"] },
     { rule: "integrity/empty-catch", severity: "error", lineNo: 3, lines: ["x".repeat(76) + "😀" + "x".repeat(20)] },
   ] },
   { name: "split-utf16", file: "x.ts", patch: false, findings: [{ rule: "invisible-char", severity: "error", lineNo: 7, lines: ["x".repeat(76) + "😀" + "z".repeat(9)] }] },
