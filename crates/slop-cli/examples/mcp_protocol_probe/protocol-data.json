@@ -1,0 +1,84 @@
+{
+  "protocols": [
+    "2024-11-05",
+    "2025-11-25",
+    "2026-07-28"
+  ],
+  "resultTypeProtocols": [
+    "2026-07-28"
+  ],
+  "tools": [
+    {
+      "name": "slop_scan",
+      "description": "Полное сканирование каталога на slop-комментарии",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Каталог или файл (по умолчанию текущий)"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "slop_explain",
+      "description": "Обоснование правила (Why/Instead/Write/Ignore)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleId"
+        ]
+      }
+    },
+    {
+      "name": "slop_baseline",
+      "description": "Записи baseline текущего git-корня",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "slop_harness",
+      "description": "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all) в компактном формате для агента",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Каталог или файл (по умолчанию текущий)"
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "all",
+              "integrity",
+              "arch",
+              "drift",
+              "clones"
+            ],
+            "description": "Слой проверки (по умолчанию all)"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "text",
+              "json"
+            ],
+            "description": "Формат вывода (по умолчанию agent)"
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+}

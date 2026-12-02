@@ -54,13 +54,33 @@ manual flows. Coverage must be established per harness and per surface.
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Node has `--harness` and additional layers; native CLI does not implement all modes | Port/integrate combined harness, verification/receipts, mutation and diff-test, stop/prompt guards and other promised modes or explicitly defer them |
 | Fix and write-time hooks | Node remains the supported implementation; an experimental opt-in native pre-tool CLI and launcher cover a limited subset | Native `--fix`, `--pre-tool`/post-tool, circuit breaker and payload dialects; safe encoding, exit semantics and security parity |
-| MCP | Node has stdio MCP; native MCP missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
+| MCP | Node has stdio MCP; a test-only Rust protocol model with stub tools is compared against Node; native MCP server and tools remain missing | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Node detbench 181/181; Rust parity incomplete | Native detbench, silence/false-positive and mutation gates, security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
 | Platform binaries and fallback | Experimental POSIX launcher and local binary staging/verification; no published native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
+
+### MCP protocol experiment (not a server)
+
+The `mcp_protocol_probe` Rust example models Node's request dispatch, protocol
+negotiation, batch ordering, tool result envelopes and error handling, using a
+stub callback instead of the four tools. The protocol/tool catalogue is generated
+from Node by `gen-mcp-protocol-data.mjs`; CI checks for drift. Run
+`cargo build -p slop-cli --example mcp_protocol_probe` followed by
+`node tests/native-mcp/differential.mjs target/debug/examples/mcp_protocol_probe`.
+This does not change `--mcp`, the installer, or any default behavior.
+
+The probe is not a production transport or a compatibility guarantee: Rust JSON
+and line parsing differ from Node (including lone surrogates, number handling,
+and line endings), and the differential corpus is deliberately bounded. The
+probe's tools are stubs, and it is not suitable for MCP clients. A real port
+requires streaming/backpressure and disconnect tests, adversarial JSON handling,
+full tool and filesystem/config parity and tests with real clients. In particular,
+replaying a session after a native failure is unsafe once responses have been
+sent; any future delegation must preserve negotiated state, ordering and
+side-effect semantics, or choose Node for the entire session before output.
 
 ### Native write-hook work
 
