@@ -54,6 +54,8 @@
   права и ограничен временный файл; race-free запись и Windows не подтверждены.
 - **Волна 23 — стабильность Node detbench:** QUAL-01g — bounded/nonblocking
   чтение с metadata checks; native open и snapshot races остаются открыты.
+- **Волна 24 — стабильность native detbench:** QUAL-01h — metadata checks до
+  и после чтения, но native open/FIFO и snapshot races остаются открыты.
 - **Далее:** в первую очередь P0-безопасность и P1-интеграции/качество;
   задачи, требующие подтверждения внешних систем, остаются открытыми.
 
@@ -232,6 +234,10 @@
   исчезновение после preflight — ошибка. Стабильные symlink сохраняются;
   `tests/detbench/stability.mjs` имитирует подмены и рост. Native всё ещё может
   блокироваться при подмене FIFO между metadata/open; гонки не устранены.
+- [x] **QUAL-01h: проверять metadata native detbench.** До и после bounded
+  чтения сверяются descriptor и путь; Rust unit test имитирует изменение после
+  preflight, CLI-тесты проверяют статический FIFO и symlink. Это не атомарный
+  snapshot: подмена FIFO до open по-прежнему может блокировать native процесс.
 - [ ] **QUAL-01: расширить положительный и чистый корпус.** DetBench сейчас
   покрывает только `multi-line-comment`; добавить репрезентативные правила,
   реальные безопасно обезличенные примеры и negative/silence corpus с методикой
