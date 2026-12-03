@@ -26,7 +26,7 @@ export default async function run(ctx) {
     const missing = checkReceipt(dir)
     check("v33 receipt missing fails closed", !missing.ok && missing.findings[0]?.rule === "verify/receipt-invalid")
 
-    const okVerify = runVerifyCommand("node strong.test.mjs", dir)
+    const okVerify = await runVerifyCommand("node strong.test.mjs", dir)
     check("v33 --verify writes valid passing receipt", okVerify.exitCode === 0 && checkReceipt(dir).ok)
 
     const rawRec = JSON.parse(readFileSync(okVerify.receiptPath, "utf8"))
@@ -35,7 +35,7 @@ export default async function run(ctx) {
     const tampered = checkReceipt(dir)
     check("v33 modified receipt without updated digest rejected", !tampered.ok && tampered.findings[0]?.reason.includes("digest mismatch"))
 
-    runVerifyCommand("node strong.test.mjs", dir)
+    await runVerifyCommand("node strong.test.mjs", dir)
     writeFileSync(join(dir, "app.mjs"), "export const isPositive = (n) => n >= 1 && n !== 0 // edit\n")
     const stale = checkReceipt(dir)
     check("v33 file edit after verify invalidates receipt", !stale.ok && stale.findings[0]?.reason.includes("stale"))
@@ -117,7 +117,7 @@ export default async function run(ctx) {
       rmSync(noRecDir, { recursive: true, force: true })
     }
 
-    runVerifyCommand("node strong.test.mjs", dir)
+    await runVerifyCommand("node strong.test.mjs", dir)
     const verifiedStop = evaluateStopCheck(JSON.stringify({ last_assistant_message: "All tests pass.", commands: ["node strong.test.mjs"] }), dir)
     check("v33 --stop-check passes when fresh SHA-256 receipt exists", verifiedStop.findings.length === 0, JSON.stringify(verifiedStop.findings))
 

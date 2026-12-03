@@ -52,6 +52,7 @@ const VALUE_FLAGS = new Set([
   "--render",
   "--cdp",
   "--cmd",
+  "--verify-timeout-ms",
   "--receipt",
   "--max-age",
   "--test-cmd",
@@ -241,6 +242,7 @@ export const KNOWN_FLAGS = new Set([
   "--cdp",
   "--verify",
   "--cmd",
+  "--verify-timeout-ms",
   "--check-receipt",
   "--receipt",
   "--max-age",
@@ -332,6 +334,13 @@ const HARNESS_FLAG_SPECS = [
   { flag: "--render", key: "uiRender", fallback: null, msg: () => "slop-gate: --render требует http(s) URL" },
   { flag: "--cdp", key: "uiCdp", fallback: null, msg: () => "slop-gate: --cdp требует ws:// URL" },
   { flag: "--cmd", key: "verifyCmd", fallback: null, msg: () => 'slop-gate: --cmd требует команду ("npm test")' },
+  {
+    flag: "--verify-timeout-ms",
+    key: "verifyTimeoutMs",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1200000,
+    msg: () => "slop-gate: --verify-timeout-ms requires an integer between 1 and 1200000",
+  },
   { flag: "--receipt", key: "receiptPath", fallback: null, msg: () => "slop-gate: --receipt требует путь к файлу квитанции" },
   {
     flag: "--max-age",
@@ -415,6 +424,30 @@ const harnessMode =
     return parsed === null ? 2 : withPaths ? fn(positionalPaths(parsed.rest), parsed.opts) : fn(parsed.opts)
   }
 
+function verifyMode(argv, base) {
+  const allowed = new Set(["--verify", "--cmd", "--receipt", "--verify-timeout-ms"])
+  const values = new Set(["--cmd", "--receipt", "--verify-timeout-ms"])
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (!arg.startsWith("--") || !allowed.has(arg)) {
+      console.error(`slop-gate: unsupported --verify argument: ${arg}`)
+      return 2
+    }
+    if (values.has(arg)) i++
+  }
+  if (base.format !== "text") {
+    console.error("slop-gate: --verify supports text output only")
+    return 2
+  }
+  const parsed = parseHarnessOpts(argv, base)
+  if (parsed === null) return 2
+  if (parsed.rest.some((arg) => arg !== "--verify")) {
+    console.error("slop-gate: duplicate or unsupported --verify option")
+    return 2
+  }
+  return cmdVerify(parsed.opts)
+}
+
 function mutationMode(argv, base) {
   const allowed = new Set(["--mutate", "--staged", "--diff", "--test-cmd", "--max-mutants", "--mutation-timeout-ms", "--strict", "--annotations", "--terse"])
   const values = new Set(["--diff", "--test-cmd", "--max-mutants", "--mutation-timeout-ms"])
@@ -452,7 +485,7 @@ export const MODES = [
   ["--clones", harnessMode(cmdClones)],
   ["--report-unused-ignores", harnessMode(cmdUnusedIgnores)],
   ["--ui", harnessMode(cmdUi)],
-  ["--verify", harnessMode(cmdVerify, false)],
+  ["--verify", verifyMode],
   ["--check-receipt", harnessMode(cmdCheckReceipt, false)],
   ["--mutate", mutationMode],
   ["--diff-test", harnessMode(cmdDiffTest, false)],
@@ -529,6 +562,14 @@ export function main(argv) {
       console.error(T("unknownFlag", a))
       return 2
     }
+  }
+  if ((argv.includes("--verify-timeout-ms") || argv.includes("--cmd")) && !argv.includes("--verify")) {
+    console.error("slop-gate: --cmd and --verify-timeout-ms require --verify")
+    return 2
+  }
+  if (argv.includes("--verify") && MODES.some(([flag]) => flag !== "--verify" && argv.includes(flag))) {
+    console.error("slop-gate: --verify cannot be combined with another mode")
+    return 2
   }
   if (argv.includes("--mutation-timeout-ms") && !argv.includes("--mutate")) {
     console.error("slop-gate: --mutation-timeout-ms requires --mutate")

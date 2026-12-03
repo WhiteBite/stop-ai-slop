@@ -1,16 +1,20 @@
 import { spawn } from "node:child_process"
 
-const MAX_OUTPUT = 4 * 1024 * 1024
 const CLEANUP_WAIT_MS = 2000
 
 // Commands are trusted; process groups are best-effort cleanup, not a sandbox.
-export function runMutationCommand(command, cwd, timeoutMs) {
+export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOutput, label }) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000 ||
+      !Number.isInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 8 * 1024 * 1024 ||
+      typeof captureOutput !== "boolean" || typeof label !== "string" || label === "") {
+    throw new Error("invalid command supervisor limits")
+  }
   return new Promise((resolve, reject) => {
     let child
     try {
       child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] })
     } catch (error) {
-      reject(new Error(`slop-gate: --mutate test command could not run: ${error.message}`))
+      reject(new Error(`slop-gate: ${label} command could not run: ${error.message}`))
       return
     }
     let exited = false
@@ -18,7 +22,7 @@ export function runMutationCommand(command, cwd, timeoutMs) {
     let failure = null
     let cleanupTimer = null
     let timer = null
-    function finish(error, code) {
+    function finish(error, result) {
       if (done) return
       done = true
       clearTimeout(timer)
@@ -27,11 +31,11 @@ export function runMutationCommand(command, cwd, timeoutMs) {
       process.removeListener("SIGTERM", onTerminate)
       if (error) child.unref()
       if (error) reject(error)
-      else resolve(code)
+      else resolve(result)
     }
     function abort(message) {
       if (done || failure) return
-      failure = new Error(`slop-gate: --mutate test command ${message}`)
+      failure = new Error(`slop-gate: ${label} command ${message}`)
       if (!exited && child.pid !== undefined) {
         try {
           if (process.platform === "win32") child.kill("SIGKILL")
@@ -51,15 +55,17 @@ export function runMutationCommand(command, cwd, timeoutMs) {
     process.on("SIGINT", onInterrupt)
     process.on("SIGTERM", onTerminate)
     function watch(stream) {
-      let count = 0
+      const state = { count: 0, chunks: [] }
       stream.on("data", (chunk) => {
-        count += chunk.length
-        if (count > MAX_OUTPUT) abort("output limit exceeded")
+        state.count += chunk.length
+        if (state.count > maxOutputBytes) abort("output limit exceeded")
+        else if (captureOutput) state.chunks.push(chunk)
       })
       stream.on("error", (error) => abort(`output read failed: ${error.message}`))
+      return state
     }
-    watch(child.stdout)
-    watch(child.stderr)
+    const stdout = watch(child.stdout)
+    const stderr = watch(child.stderr)
     child.on("error", (error) => abort(`could not run: ${error.message}`))
     child.on("exit", () => {
       exited = true
@@ -67,8 +73,8 @@ export function runMutationCommand(command, cwd, timeoutMs) {
     })
     child.on("close", (code, signal) => {
       if (failure) finish(failure)
-      else if (signal !== null || typeof code !== "number") finish(new Error(`slop-gate: --mutate test shell terminated without an exit status${signal ? ` (${signal})` : ""}`))
-      else finish(null, code)
+      else if (signal !== null || typeof code !== "number") finish(new Error(`slop-gate: ${label} shell terminated without an exit status${signal ? ` (${signal})` : ""}`))
+      else finish(null, { exitCode: code, stdout: Buffer.concat(stdout.chunks).toString("utf8"), stderr: Buffer.concat(stderr.chunks).toString("utf8") })
     })
     timer = setTimeout(() => abort("timed out"), timeoutMs)
   })

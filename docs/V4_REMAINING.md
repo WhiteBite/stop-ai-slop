@@ -165,34 +165,44 @@ after reading as a best-effort change detector; this is not a snapshot lock or
 race-free identity check, and parent components may still be links. Invalid
 receipts are reported as findings rather than being accepted.
 
-Node `--verify` invalidates the default receipt before starting a command; a
-custom receipt invalidates both the default and custom receipt. It rejects
-static symlink/hardlink receipt targets and a symlinked `.stop-ai-slop`
-directory. The writer uses `O_NOFOLLOW`/`O_NONBLOCK` where available and checks
-that the opened descriptor is a regular single-link file before truncation.
-This narrows, but does not eliminate, path and link races. After pending is written,
-interruption during the command or workspace hash failure leaves an invalid
-receipt. Explicit Node
-`--check-receipt` does not allow rule configuration to suppress or downgrade
-receipt failures. Tree traversal read errors now fail the check rather than
-silently omitting those files. Node opens listed workspace files without following
+Node `--verify` validates its options before touching receipts, then writes an
+invalid pending record to the default receipt and any chosen custom receipt.
+A custom write target must now be a direct file in `.stop-ai-slop` (the
+read-only checker can still inspect another explicit path). Static symlink and
+hardlink targets and a symlinked `.stop-ai-slop` directory are refused; the
+writer uses `O_NOFOLLOW`/`O_NONBLOCK` where available and verifies the opened
+file before truncation. The command runs through the same asynchronous supervisor
+as Node mutation: stdin is closed, up to 8 MiB per output stream is buffered,
+and the default deadline is 120 seconds (`--verify-timeout-ms`: 1–1,200,000 ms).
+A normal nonzero exit records a failed receipt and returns 1. Timeout, direct
+signal, overflow, interruption or process errors return 2 without writing a final
+receipt; absent command interference, pending remains. A successful or normally
+failed command is followed by exact-byte checks that both pending records remain
+unchanged, before and after hashing, before writing a final receipt. Invalid flags,
+other modes, paths or non-text formats cannot be combined with `--verify`.
+
+These checks are best-effort, not an atomic or authenticated transaction. A
+command can change or forge receipt files, including writing a valid forged
+receipt before interruption; changed pending data is not blindly overwritten.
+Concurrent path replacement, parent-component symlinks, power loss and races
+between checks and writes remain possible. POSIX termination attempts to kill
+the live shell's process group; Windows attempts only the shell, and detached
+children or children of an already-exited shell can survive. Commands are not
+sandboxed. Linux integration tests cover deadlines, output limits, normal
+failure, signals, pending changes and custom targets on Node 18.20.8, 20.20.2 and
+22.22.3; Windows, macOS and external CI have not been confirmed.
+
+Explicit Node `--check-receipt` does not allow rule configuration to suppress
+or downgrade receipt failures. Tree traversal read errors fail the check rather
+than silently omitting files. Node opens listed workspace files without following
 the final symlink where supported, checks descriptor/path metadata before and
 after, and bounds small-file reads to 4 MiB plus one byte. Large files retain
-the v1 size/mtime surrogate and must now be openable. These best-effort checks
-are not a consistent snapshot and do not secure directory traversal. Existing
-Node receipts with malformed fields or
-invalid timestamps are rejected even if their digest matches.
-
-These are best-effort checks: parent components of arbitrary custom paths can
-still be links; filesystem checks and writes are not race-free, and pending
-writes are not atomic or durable across power loss. Node does not preflight the
-whole workspace before running the command, nor verify that the command did not
-change the pending receipt. Large files still use size and mtime, and symlinks
-and excluded paths are not covered. Commands are not sandboxed, can modify the
-workspace or forge a v1 receipt and may leave child processes. Stop findings
-remain subject to harness rule configuration, and `--no-receipt-required`
-explicitly disables the receipt requirement. Do not rely on this mechanism as
-proof of execution or as an authorization boundary.
+the v1 size/mtime surrogate and must be openable. These best-effort checks are
+not a consistent snapshot and do not secure directory traversal. Existing Node
+receipts with malformed fields or invalid timestamps are rejected even if their
+digest matches. Stop findings remain subject to harness rule configuration, and
+`--no-receipt-required` explicitly disables the receipt requirement. Do not rely
+on this mechanism as proof of execution or as an authorization boundary.
 
 The experimental POSIX `--verify --cmd '<command>'` runs `/bin/sh -c` from the
 workspace root and writes a compatible v1 receipt. It does not sandbox the
@@ -285,7 +295,7 @@ may be reused). Windows attempts to kill only the shell, not its process tree.
 Detached children, descendants holding closed pipes, forced termination of the
 runner, signal failures and a stalled event loop can still leave processes running
 or delay cleanup. Only trusted commands are supported; this is not a sandbox.
-Node `--verify` is separate and still uses its own synchronous command runner.
+Node `--verify` uses the same supervisor with a separate output and deadline policy.
 
 The copy is not a sandbox: a command with the user's privileges can access the
 original workspace, seed, network and other paths, and detached children may
