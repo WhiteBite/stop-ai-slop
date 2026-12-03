@@ -84,11 +84,11 @@ export default async function ({ check, runCli, selfPath }) {
     gitInit(gr)
     const oldBlock = `${MARK}\nnode "/old/stop-ai-slop/skill/scripts/scan.mjs" --staged\n${CLOSE}\n`
     writeFileSync(join(gr, ".git", "hooks", "pre-commit"), `#!/bin/sh\necho before\n${oldBlock}echo after\n`)
-    runCli(["--install"], gr)
+    const res = runCli(["--install"], gr)
     const hook = readFileSync(join(gr, ".git", "hooks", "pre-commit"), "utf8")
     check(
-      "golden: pre-commit replace — старый блок заменён, обрамление сохранено",
-      hook === `#!/bin/sh\necho before\n${block}echo after\n`,
+      "golden: pre-commit preserve — старый блок требует ручной миграции",
+      res.status === 2 && hook === `#!/bin/sh\necho before\n${oldBlock}echo after\n`,
       JSON.stringify(hook),
     )
   } finally {
