@@ -18,6 +18,7 @@ import { captureUiSnapshot, compareUiSnapshots, loadUiSnapshot, writeUiSnapshot 
 import { runCdpRenderAudit } from "../layers/ui/render.mjs"
 import { checkReceipt, runVerifyCommand } from "../layers/verify/receipt.mjs"
 import { runMutationTest } from "../layers/verify/mutate.mjs"
+import { selectMutationChanges } from "../layers/verify/mutation-diff.mjs"
 import { runDiffTest } from "../layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
 import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/checks.mjs"
@@ -331,14 +332,15 @@ export function cmdCheckReceipt(opts = {}) {
 }
 
 export function cmdMutate(paths, opts = {}) {
-  const ctx = prepareContext(opts, false)
+  const ctx = prepareContext({ ...opts, staged: false, diffRef: null }, false)
   if (ctx.exit !== null) return ctx.exit
   try {
     const res = runMutationTest(paths, ctx.root, {
       testCmd: opts.testCmd,
       maxMutants: opts.maxMutants,
       excludePaths: ctx.excludePaths,
-      diffText: ctx.diffInfo.diff,
+      selection: selectMutationChanges(ctx.root, { staged: opts.staged, diffRef: opts.diffRef, excludePaths: ctx.excludePaths }),
+      staged: opts.staged,
     })
     if (opts.format === "text" || opts.format === undefined) {
       console.log(`slop-gate: mutate: killed ${res.killed}/${res.total} (${res.score}%), survived ${res.survived}`)

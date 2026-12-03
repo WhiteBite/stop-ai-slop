@@ -280,9 +280,21 @@ The copy is not a sandbox: a command with the user's privileges can access the
 original workspace, seed, network and other paths, and detached children may
 survive cleanup. Source paths and copy traversal use best-effort metadata checks;
 they are not a race-free filesystem snapshot, and parents above the root can be
-symlinks. Node and native still differ in command handling and diff validation.
-Linux tests cover isolation, selected-source drift, output failures and symlink
-refusal; Windows and external CI have not been confirmed.
+symlinks. Node and native still differ in command handling and other edge cases.
+Node mutation uses a separate Git diff selector: `--staged` and `--diff <ref>`
+are mutually exclusive and cannot be combined with paths. The latter resolves a
+single commit (not a range); Git external diff and text conversion are disabled.
+An unmerged index, invalid Git input, unsupported paths or a diff over 16 MiB
+fail closed. Changed paths are collected as NUL-delimited names and literal
+per-file pathspecs; added lines must still match the working file. For `--staged`,
+each selected file must also match its index blob byte-for-byte. Configured
+exclusions apply. This selects mutation sites, **not a staged workspace**: other
+files in the snapshot still come from the working tree. Binary, deletion-only,
+and changes without added eligible lines have no candidates. Git, path validation,
+and snapshot creation are not atomic; external commands are not sandboxed.
+
+Linux tests cover isolation, selected-source drift, Git diff/index checks, output
+failures and symlink refusal; Windows and external CI have not been confirmed.
 
 ### Experimental native stop guard
 

@@ -19,8 +19,8 @@ try {
   assert.throws(() => runMutationTest([outside], root, { testCmd: "exit 0" }), /outside workspace/)
   const out = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", "exit 0", outside], { cwd: root, encoding: "utf8" })
   assert.equal(out.status, 2); assert.match(out.stderr, /outside workspace/)
-  const diffText = "diff --git a/../outside.js b/../outside.js\n--- a/../outside.js\n+++ b/../outside.js\n@@ -0,0 +1 @@\n+const x = 1 === 1;\n"
-  assert.throws(() => runMutationTest([], root, { testCmd: "exit 0", diffText }), /outside workspace/)
+  const selection = new Map([["../outside.js", [{ lineNo: 1, text: "const x = 1 === 1;" }]]])
+  assert.throws(() => runMutationTest([], root, { testCmd: "exit 0", selection }), /outside workspace/)
   if (process.platform !== "win32") {
     symlinkSync(outside, join(root, "link.js"))
     assert.throws(() => runMutationTest(["link.js"], root, { testCmd: "exit 0" }), /symlink/)
