@@ -127,7 +127,10 @@ requires integer `--max-age`; Node accepts positive fractional values. Native
 refuses files over 4 MiB,
 rather than accepting Node's size-and-mtime surrogate hash, and rejects
 non-UTF-8 paths and filesystem read errors. Both engines reject non-regular or
-oversized receipt files; their error status may differ. Node's custom
+oversized receipt files and bound the read to 1 MiB plus one byte; their error
+status may differ. Native checks metadata before and after reading, but open is
+not race-free and may follow a replaced path or block on a substituted FIFO.
+Node's custom
 receipt inside the scanned tree still affects that tree unless excluded.
 
 **A v1 receipt hash is unkeyed and forgeable.** It detects accidental changes,

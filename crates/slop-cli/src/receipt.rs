@@ -105,10 +105,19 @@ fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
 }
 
 pub(crate) fn read_stable(path: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    read_stable_bounded(path, rel, MAX_FILE, "4 MiB")
+}
+
+fn read_stable_bounded(
+    path: &Path,
+    rel: &str,
+    limit: u64,
+    limit_label: &str,
+) -> Result<Vec<u8>, String> {
     let before = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
-    if !before.is_file() || before.len() > MAX_FILE {
+    if !before.is_file() || before.len() > limit {
         return Err(format!(
-            "{rel}: changed type or exceeds 4 MiB; native receipt check refused"
+            "{rel}: changed type or exceeds {limit_label}; native receipt check refused"
         ));
     }
     let file = fs::File::open(path).map_err(|e| format!("{rel}: {e}"))?;
@@ -118,12 +127,12 @@ pub(crate) fn read_stable(path: &Path, rel: &str) -> Result<Vec<u8>, String> {
     }
     let mut bytes = Vec::new();
     (&file)
-        .take(MAX_FILE + 1)
+        .take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| format!("{rel}: {e}"))?;
-    if bytes.len() as u64 > MAX_FILE {
+    if bytes.len() as u64 > limit {
         return Err(format!(
-            "{rel}: exceeds 4 MiB; native receipt check refused"
+            "{rel}: exceeds {limit_label}; native receipt check refused"
         ));
     }
     let after = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
@@ -261,10 +270,7 @@ fn check_inner(
     if !meta.is_file() || meta.len() > MAX_RECEIPT {
         return Err("receipt is not a regular file or exceeds 1 MiB".into());
     }
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_RECEIPT {
-        return Err("receipt exceeds 1 MiB".into());
-    }
+    let bytes = read_stable_bounded(path, &rel, MAX_RECEIPT, "1 MiB")?;
     let parsed: Value = match serde_json::from_slice(&bytes) {
         Ok(v) => v,
         Err(_) => {
