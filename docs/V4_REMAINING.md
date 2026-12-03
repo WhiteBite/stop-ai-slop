@@ -126,7 +126,8 @@ matching file count, and reject a future timestamp when checking age. Native
 requires integer `--max-age`; Node accepts positive fractional values. Native
 refuses files over 4 MiB,
 rather than accepting Node's size-and-mtime surrogate hash, and rejects
-non-UTF-8 paths, non-regular receipts and filesystem read errors. Node's custom
+non-UTF-8 paths and filesystem read errors. Both engines reject non-regular or
+oversized receipt files; their error status may differ. Node's custom
 receipt inside the scanned tree still affects that tree unless excluded.
 
 **A v1 receipt hash is unkeyed and forgeable.** It detects accidental changes,
@@ -136,6 +137,12 @@ filesystem changes or path replacement can change what is checked. Treat it as
 an advisory mechanism, not an authorization or security boundary. Config and
 filesystem compatibility remain limited; Linux process tests cover both
 Node-produced and native-produced receipts and deliberate refusal cases.
+
+Node receipt checks use bounded reads of at most 1 MiB, require strict UTF-8
+JSON and well-formed Unicode strings, and reject static symlink and special-file
+receipt targets. On POSIX they use `O_NOFOLLOW` and `O_NONBLOCK` where
+available; filesystem identity and parent components are not race-free. Invalid
+receipts are reported as findings rather than being accepted.
 
 Node `--verify` invalidates the default receipt before starting a command; a
 custom receipt invalidates both the default and custom receipt. It rejects

@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto"
-import { constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, join, resolve } from "node:path"
+import { TextDecoder } from "node:util"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { sanitizeQuotedSnippet } from "../../runtime/report.mjs"
+import { validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
 
 export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
 const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".git", "node_modules"])
@@ -139,44 +141,53 @@ export function runVerifyCommand(cmd, root, opts = {}) {
   return { receipt, receiptPath, stdout: res.stdout ?? "", stderr: res.stderr ?? "", exitCode }
 }
 
+const MAX_RECEIPT_BYTES = 1024 * 1024
+
+function readReceipt(path) {
+  const before = lstatSync(path)
+  if (!before.isFile() || before.size > MAX_RECEIPT_BYTES) throw new Error("receipt must be a regular file no larger than 1 MiB")
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  const fd = openSync(path, flags)
+  try {
+    const opened = fstatSync(fd)
+    if (!opened.isFile() || opened.size > MAX_RECEIPT_BYTES) throw new Error("receipt must be a regular file no larger than 1 MiB")
+    const bytes = Buffer.allocUnsafe(MAX_RECEIPT_BYTES + 1)
+    let used = 0
+    while (used < bytes.length) {
+      const count = readSync(fd, bytes, used, bytes.length - used, null)
+      if (count === 0) break
+      used += count
+    }
+    if (used > MAX_RECEIPT_BYTES) throw new Error("receipt exceeds 1 MiB")
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
+    return JSON.parse(text)
+  } finally {
+    closeSync(fd)
+  }
+}
+
 export function checkReceipt(root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const receiptPath = resolveReceiptPath(root, opts.receiptPath ?? null)
   const rel = toRel(root, receiptPath)
-  if (!existsSync(receiptPath)) {
-    return {
-      ok: false,
-      findings: [
-        {
-          rel,
-          rule: "verify/receipt-invalid",
-          severity: "error",
-          lineNo: 1,
-          lines: [rel],
-          reason: `verification receipt missing (${rel}); run --verify --cmd "<command>"`,
-        },
-      ],
-    }
-  }
   let parsed
   try {
-    parsed = JSON.parse(readFileSync(receiptPath, "utf8"))
-  } catch {
+    parsed = readReceipt(receiptPath)
+  } catch (error) {
+    const missing = error?.code === "ENOENT"
     return {
       ok: false,
-      findings: [
-        {
-          rel,
-          rule: "verify/receipt-invalid",
-          severity: "error",
-          lineNo: 1,
-          lines: [rel],
-          reason: "verification receipt is not valid JSON",
-        },
-      ],
+      findings: [{
+        rel,
+        rule: "verify/receipt-invalid",
+        severity: "error",
+        lineNo: 1,
+        lines: [rel],
+        reason: missing ? `verification receipt missing (${rel}); run --verify --cmd "<command>"` : "verification receipt is unreadable, invalid JSON or not a regular file within 1 MiB",
+      }],
     }
   }
-  if (!validReceiptStructure(parsed)) {
+  if (!validReceiptStructure(parsed) || !validUnicodeStrings(parsed)) {
     return {
       ok: false,
       findings: [{ rel, rule: "verify/receipt-invalid", severity: "error", lineNo: 1, lines: [rel], reason: "invalid receipt structure" }],
