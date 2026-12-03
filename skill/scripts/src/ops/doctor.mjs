@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { T } from "../runtime/i18n.mjs"
 import { loadConfig } from "../runtime/config.mjs"
 import { loadBaseline } from "../baseline.mjs"
+import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 import { agentHookPath, agentHookSurfaces, hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
 import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
 import { checkInstall, extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
@@ -75,6 +76,7 @@ export function cmdDoctor() {
     }
   }
 
+  let nativeLauncherPresent = false
   for (const surface of agentHookSurfaces()) {
     if (!existsSync(join(root, surface.path))) continue
     let finding
@@ -86,7 +88,10 @@ export function cmdDoctor() {
         extract: (command) => {
           const path = agentHookPath(command, surface.modes)
           // Native launcher and its Node fallback must both exist.
-          if (path?.endsWith("/pre-tool-native.sh") && existsSync(path)) return path.replace(/pre-tool-native\.sh$/, "scan.mjs")
+          if (path?.endsWith("/pre-tool-native.sh")) {
+            nativeLauncherPresent = true
+            if (existsSync(path)) return path.replace(/pre-tool-native\.sh$/, "scan.mjs")
+          }
           return path
         },
       }] })
@@ -98,6 +103,22 @@ export function cmdDoctor() {
     else if (finding.status === "missing") info(T("doctorAgentAbsent", surface.id, surface.path))
     else if (finding.status === "stale") bad(T("doctorAgentStale", surface.id, surface.path, finding.detail ?? "?"))
     else bad(T("doctorAgentBroken", surface.id, surface.path))
+  }
+
+  if (nativeLauncherPresent) {
+    const binary = process.env.STOP_AI_SLOP_NATIVE_BIN
+    if (process.platform === "win32") info(T("doctorNativeWindows"))
+    else if (!binary) info(T("doctorNativeUnset"))
+    else {
+      const display = sanitizeQuotedSnippet(binary, 120)
+      try {
+        if (!statSync(binary).isFile()) throw new Error("not a file")
+        accessSync(binary, constants.X_OK)
+        info(T("doctorNativeFound", display))
+      } catch {
+        info(T("doctorNativeMissing", display))
+      }
+    }
   }
 
   const pkgPath = join(root, "package.json")
