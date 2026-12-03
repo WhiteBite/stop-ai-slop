@@ -1,17 +1,17 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
+import { TextDecoder } from "node:util"
 import { T } from "../runtime/i18n.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
 import {
-  ConfigParseError,
   collectCommands,
   harness,
   loadRegistry,
   mergeHooks,
-  readJsonConfig,
   renderPath,
+  scanJsonc,
   resolveHooksDir,
   writeJsonAtomic,
   writeMarkerBlock,
@@ -39,9 +39,35 @@ export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "-
   return null
 }
 
+function readUtf8Strict(path) {
+  const bytes = readFileSync(path)
+  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) } catch { return null }
+}
+
+// Call only after JSON.parse has validated syntax; compare decoded keys per object.
+export function hasDuplicateJsonKeys(text) {
+  const tokens = scanJsonc(text).filter((token) => token.type !== "ws")
+  const stack = []
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type === "punct") {
+      const c = text[token.start]
+      if (c === "{") stack.push(new Set())
+      else if (c === "[") stack.push(null)
+      else if (c === "}" || c === "]") stack.pop()
+    } else if (token.type === "string" && tokens[i + 1]?.type === "punct" && text[tokens[i + 1].start] === ":") {
+      const keys = stack[stack.length - 1]
+      const key = JSON.parse(text.slice(token.start, token.end))
+      if (keys.has(key)) return true
+      keys.add(key)
+    }
+  }
+  return false
+}
+
 function isCanonicalCopilotConfig(text, copilot) {
   let config
-  try { config = JSON.parse(text) } catch { return false }
+  try { config = JSON.parse(text); if (hasDuplicateJsonKeys(text)) return false } catch { return false }
   if (!config || Array.isArray(config) || typeof config !== "object") return false
   if (Object.keys(config).some((key) => key !== "version" && key !== "hooks") || config.version !== 1) return false
   if (!config.hooks || typeof config.hooks !== "object" || Array.isArray(config.hooks)) return false
@@ -170,7 +196,11 @@ export function cmdInstall(strict = false) {
     return 2
   }
   if (existsSync(pkgPath)) {
-    const raw = readFileSync(pkgPath, "utf8")
+    const raw = readUtf8Strict(pkgPath)
+    if (raw === null) {
+      console.error("slop-gate: package.json is not valid UTF-8; file left untouched")
+      return 2
+    }
     const noBom = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
     let pkg
     if (noBom.trim() === "") {
@@ -180,6 +210,10 @@ export function cmdInstall(strict = false) {
         pkg = JSON.parse(noBom)
       } catch {
         console.error(T("pkgNotJson", pkgPath))
+        return 2
+      }
+      if (hasDuplicateJsonKeys(noBom)) {
+        console.error("slop-gate: package.json contains duplicate keys; file left untouched")
         return 2
       }
     }
@@ -260,15 +294,26 @@ export function cmdInstallHooks(epistemic = false) {
   const isMine = (cmd) => agentHookPath(cmd, modes) !== null
   const mergeHook = (id, rel, template, shape) => {
     const file = join(root, rel)
-    let existing
-    try {
-      existing = readJsonConfig(file)
-    } catch (error) {
-      if (error instanceof ConfigParseError) {
-        console.log(`slop-gate: ${rel} — ${error.message.includes("not valid JSON") ? "не JSON" : "не объект"}, пропущен`)
+    let existing = null
+    if (existsSync(file)) {
+      const raw = readUtf8Strict(file)
+      if (raw === null) {
+        console.log(`slop-gate: ${rel} — не UTF-8, пропущен`)
         return
       }
-      throw error
+      const text = raw.replace(/^\uFEFF/, "")
+      try { existing = JSON.parse(text) } catch {
+        console.log(`slop-gate: ${rel} — не JSON, пропущен`)
+        return
+      }
+      if (existing === null || typeof existing !== "object" || Array.isArray(existing)) {
+        console.log(`slop-gate: ${rel} — не объект, пропущен`)
+        return
+      }
+      if (hasDuplicateJsonKeys(text)) {
+        console.log(`slop-gate: ${rel} — повторяющиеся ключи JSON, пропущен`)
+        return
+      }
     }
     if (existing !== null && hasModifiedHookEntry(existing, id, isMine, matcher)) {
       console.log(`slop-gate: ${rel} — пропущен (изменённая запись хука; требуется ручная миграция)`)
@@ -307,8 +352,11 @@ export function cmdInstallHooks(epistemic = false) {
     },
   }
   const vscodeData = JSON.stringify(vscodeObj, null, 2) + "\n"
-  const prev = existsSync(vscodeFile) ? readFileSync(vscodeFile, "utf8") : null
-  if (prev !== null && prev !== vscodeData && !isCanonicalCopilotConfig(prev, copilot)) {
+  const copilotExists = existsSync(vscodeFile)
+  const prev = copilotExists ? readUtf8Strict(vscodeFile) : null
+  if (copilotExists && prev === null) {
+    console.log(`slop-gate: ${vscodeRel} — пропущен (не UTF-8)`)
+  } else if (prev !== null && prev !== vscodeData && !isCanonicalCopilotConfig(prev, copilot)) {
     console.log(`slop-gate: ${vscodeRel} — пропущен (чужой или изменённый конфиг)`)
   } else {
     if (prev !== vscodeData) writeJsonAtomic(vscodeFile, vscodeObj, { backup: false })
