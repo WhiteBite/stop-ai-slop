@@ -56,6 +56,7 @@ const VALUE_FLAGS = new Set([
   "--max-age",
   "--test-cmd",
   "--max-mutants",
+  "--mutation-timeout-ms",
   "--old",
   "--new",
   "--cases",
@@ -246,6 +247,7 @@ export const KNOWN_FLAGS = new Set([
   "--mutate",
   "--test-cmd",
   "--max-mutants",
+  "--mutation-timeout-ms",
   "--diff-test",
   "--old",
   "--new",
@@ -346,6 +348,13 @@ const HARNESS_FLAG_SPECS = [
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1000,
     msg: () => "slop-gate: --max-mutants requires an integer between 1 and 1000",
   },
+  {
+    flag: "--mutation-timeout-ms",
+    key: "mutationTimeoutMs",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1200000,
+    msg: () => "slop-gate: --mutation-timeout-ms requires an integer between 1 and 1200000",
+  },
   { flag: "--old", key: "diffOld", fallback: null, msg: () => "slop-gate: --old требует <file.mjs#exportName>" },
   { flag: "--new", key: "diffNew", fallback: null, msg: () => "slop-gate: --new требует <file.mjs#exportName>" },
   { flag: "--cases", key: "casesFile", fallback: null, msg: () => "slop-gate: --cases требует путь к JSON-файлу кейсов" },
@@ -407,8 +416,8 @@ const harnessMode =
   }
 
 function mutationMode(argv, base) {
-  const allowed = new Set(["--mutate", "--staged", "--diff", "--test-cmd", "--max-mutants", "--strict", "--annotations", "--terse"])
-  const values = new Set(["--diff", "--test-cmd", "--max-mutants"])
+  const allowed = new Set(["--mutate", "--staged", "--diff", "--test-cmd", "--max-mutants", "--mutation-timeout-ms", "--strict", "--annotations", "--terse"])
+  const values = new Set(["--diff", "--test-cmd", "--max-mutants", "--mutation-timeout-ms"])
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith("--")) continue
@@ -520,6 +529,10 @@ export function main(argv) {
       console.error(T("unknownFlag", a))
       return 2
     }
+  }
+  if (argv.includes("--mutation-timeout-ms") && !argv.includes("--mutate")) {
+    console.error("slop-gate: --mutation-timeout-ms requires --mutate")
+    return 2
   }
   if (argv.includes("--mutate") && MODES.some(([flag]) => !["--mutate", "--staged", "--diff"].includes(flag) && argv.includes(flag))) {
     console.error("slop-gate: --mutate cannot be combined with another mode")

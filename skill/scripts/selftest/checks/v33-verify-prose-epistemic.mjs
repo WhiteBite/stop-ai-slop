@@ -8,7 +8,7 @@ import { comparePureFunctions } from "../../src/layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../../src/layers/prose/checks.mjs"
 import { evaluatePromptGuard, evaluateStopCheck } from "../../src/layers/epistemic/checks.mjs"
 
-export default function run(ctx) {
+export default async function run(ctx) {
   const { check, selfPath, selfRoot } = ctx
   const dir = mkdtempSync(join(tmpdir(), "slop-v33-"))
   try {
@@ -47,9 +47,9 @@ export default function run(ctx) {
     check("v33 CLI --check-receipt returns PASS 0", cliCheck.status === 0 && cliCheck.stdout.includes("PASS 0"), cliCheck.stdout + cliCheck.stderr)
 
     // Diff-scoped mutation testing
-    const weakMut = runMutationTest(["app.mjs"], dir, { testCmd: "node weak.test.mjs" })
+    const weakMut = await runMutationTest(["app.mjs"], dir, { testCmd: "node weak.test.mjs" })
     check("v33 --mutate catches surviving mutant on weak test", weakMut.survived >= 1 && weakMut.findings.every((f) => f.rule === "verify/mutant-survived"))
-    const strongMut = runMutationTest(["app.mjs"], dir, { testCmd: "node strong.test.mjs" })
+    const strongMut = await runMutationTest(["app.mjs"], dir, { testCmd: "node strong.test.mjs" })
     check("v33 --mutate kills all mutants on strong test", strongMut.total >= 1 && strongMut.survived === 0, JSON.stringify(strongMut))
 
     // Differential equivalence testing

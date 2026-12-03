@@ -1,11 +1,11 @@
 import { writeFileSync } from "node:fs"
 import { createHash } from "node:crypto"
-import { spawnSync } from "node:child_process"
 import { join, resolve } from "node:path"
 import { toRel } from "../../runtime/paths.mjs"
 import { collectFiles } from "../../runtime/git.mjs"
 import { assertMatchesIndex } from "./mutation-diff.mjs"
 import { isMutationSource } from "./mutation-policy.mjs"
+import { runMutationCommand } from "./mutation-process.mjs"
 import { assertMutationPath, createMutationWorkspace, readMutationFile } from "./mutation-workspace.mjs"
 
 export const MUTATION_OPS = [
@@ -52,24 +52,12 @@ export function generateLineMutants(rel, text, targetLines = null, maxCandidates
   return mutants
 }
 
-function runTestCmd(cmd, cwd, timeoutMs) {
-  const res = spawnSync(cmd, { cwd, shell: true, encoding: "utf8", timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 })
-  if (res.error) {
-    const detail = res.error.code === "ETIMEDOUT" ? "timed out" :
-      res.error.code === "ENOBUFS" ? "output limit exceeded" : `could not run: ${res.error.message}`
-    throw new Error(`slop-gate: --mutate test command ${detail}`)
-  }
-  if (res.signal !== null || typeof res.status !== "number") {
-    throw new Error(`slop-gate: --mutate test shell terminated without an exit status${res.signal ? ` (${res.signal})` : ""}`)
-  }
-  return res.status
-}
-
-export function runMutationTest(paths, root, opts = {}) {
+export async function runMutationTest(paths, root, opts = {}) {
   const testCmd = opts.testCmd
   if (typeof testCmd !== "string" || !testCmd.trim() || Buffer.byteLength(testCmd, "utf8") > 64 * 1024) throw new Error("slop-gate: --mutate requires a nonempty --test-cmd of at most 64 KiB")
   const maxMutants = opts.maxMutants ?? 25
   const timeoutMs = opts.timeoutMs ?? 30000
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000) throw new Error("slop-gate: mutation timeout must be between 1 and 1200000 ms")
   if (!Number.isInteger(maxMutants) || maxMutants < 1 || maxMutants > 1000) throw new Error("slop-gate: --max-mutants must be between 1 and 1000")
   const excludePaths = opts.excludePaths ?? []
 
@@ -125,7 +113,12 @@ export function runMutationTest(paths, root, opts = {}) {
       if (digest !== sourceHashes.get(rel)) throw new Error(`${rel}: mutation source changed while preparing workspace`)
     }
     const baseline = workspace.copy("baseline")
-    const baselineExit = runTestCmd(testCmd, baseline, timeoutMs)
+    let baselineExit
+    try {
+      baselineExit = await runMutationCommand(testCmd, baseline, timeoutMs)
+    } catch (error) {
+      throw new Error(`mutation baseline: ${error instanceof Error ? error.message : String(error)}`)
+    }
     if (baselineExit !== 0) {
       throw new Error(`slop-gate: --mutate baseline test command failed (exit ${baselineExit}) before any mutation`)
     }
@@ -144,7 +137,7 @@ export function runMutationTest(paths, root, opts = {}) {
       writeFileSync(targetAbs, lines.join(eol))
       let code
       try {
-        code = runTestCmd(testCmd, workDir, timeoutMs)
+        code = await runMutationCommand(testCmd, workDir, timeoutMs)
       } catch (error) {
         throw new Error(`${m.rel}:${m.lineNo} ${m.op}: ${error instanceof Error ? error.message : String(error)}`)
       }

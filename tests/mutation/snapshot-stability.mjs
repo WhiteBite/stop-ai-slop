@@ -24,7 +24,7 @@ try {
     return originalReadDir.call(this, path, ...args)
   }
   syncBuiltinESMExports()
-  assert.throws(() => runMutationTest(["app.js"], root, { testCmd: "exit 0" }), /source changed while preparing workspace/)
+  await assert.rejects(() => runMutationTest(["app.js"], root, { testCmd: "exit 0" }), /source changed while preparing workspace/)
   assert.equal(changed, true)
   if (process.platform !== "win32") assert.ok(!originalReadDir(parent).some((name) => name.startsWith("slop-mutation-")))
   console.log("Node mutation snapshot: source drift rejected and temporary files removed")
