@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, join, resolve } from "node:path"
 import { TextDecoder } from "node:util"
@@ -10,6 +10,42 @@ import { validJsonUnicodeEscapes, validUnicodeStrings } from "../../runtime/unic
 
 export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
 const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".git", "node_modules"])
+
+const MAX_WORKSPACE_FILE_BYTES = 4 * 1024 * 1024
+
+function workspaceFileFingerprint(path) {
+  const before = lstatSync(path, { bigint: true })
+  if (!before.isFile()) throw new Error("workspace target is not a regular file")
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  const fd = openSync(path, flags)
+  try {
+    const opened = fstatSync(fd, { bigint: true })
+    if (!sameFileVersion(before, opened)) throw new Error("workspace file changed before reading")
+    let fingerprint
+    let used = null
+    if (opened.size > BigInt(MAX_WORKSPACE_FILE_BYTES)) {
+      const info = fstatSync(fd)
+      if (info.size !== Number(opened.size)) throw new Error("workspace file changed before reading")
+      fingerprint = `size:${info.size}\0mtime:${Math.trunc(info.mtimeMs)}`
+    } else {
+      const bytes = Buffer.allocUnsafe(Number(opened.size) + 1)
+      used = 0
+      while (used < bytes.length) {
+        const count = readSync(fd, bytes, used, bytes.length - used, null)
+        if (count === 0) break
+        used += count
+      }
+      if (used > MAX_WORKSPACE_FILE_BYTES) throw new Error("workspace file grew beyond 4 MiB")
+      fingerprint = createHash("sha256").update(bytes.subarray(0, used)).digest("hex")
+    }
+    const after = fstatSync(fd, { bigint: true })
+    const current = lstatSync(path, { bigint: true })
+    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || (used !== null && BigInt(used) !== after.size)) throw new Error("workspace file changed during reading")
+    return fingerprint
+  } finally {
+    closeSync(fd)
+  }
+}
 
 export function hashWorkspaceTree(root, excludePaths = []) {
   const entries = []
@@ -39,19 +75,11 @@ export function hashWorkspaceTree(root, excludePaths = []) {
   entries.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0))
   const h = createHash("sha256")
   for (const e of entries) {
-    let buf
-    try {
-      const st = statSync(e.full)
-      if (st.size > 4 * 1024 * 1024) {
-        h.update(`${e.rel}\0size:${st.size}\0mtime:${Math.trunc(st.mtimeMs)}\n`)
-        continue
-      }
-      buf = readFileSync(e.full)
-    } catch (error) {
+    let fingerprint
+    try { fingerprint = workspaceFileFingerprint(e.full) } catch (error) {
       throw new Error(`cannot read receipt workspace file ${e.rel}: ${error.message}`)
     }
-    const fh = createHash("sha256").update(buf).digest("hex")
-    h.update(`${e.rel}\0${fh}\n`)
+    h.update(`${e.rel}\0${fingerprint}\n`)
   }
   return { treeHash: h.digest("hex"), fileCount: entries.length }
 }
@@ -151,7 +179,7 @@ export function runVerifyCommand(cmd, root, opts = {}) {
 
 const MAX_RECEIPT_BYTES = 1024 * 1024
 
-function sameReceiptVersion(a, b) {
+function sameFileVersion(a, b) {
   return a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs
 }
 
@@ -162,7 +190,7 @@ function readReceipt(path) {
   const fd = openSync(path, flags)
   try {
     const opened = fstatSync(fd, { bigint: true })
-    if (!sameReceiptVersion(before, opened) || opened.size > BigInt(MAX_RECEIPT_BYTES)) throw new Error("receipt changed before reading")
+    if (!sameFileVersion(before, opened) || opened.size > BigInt(MAX_RECEIPT_BYTES)) throw new Error("receipt changed before reading")
     const bytes = Buffer.allocUnsafe(MAX_RECEIPT_BYTES + 1)
     let used = 0
     while (used < bytes.length) {
@@ -173,7 +201,7 @@ function readReceipt(path) {
     if (used > MAX_RECEIPT_BYTES) throw new Error("receipt exceeds 1 MiB")
     const after = fstatSync(fd, { bigint: true })
     const current = lstatSync(path, { bigint: true })
-    if (!sameReceiptVersion(opened, after) || !sameReceiptVersion(after, current) || BigInt(used) !== after.size) throw new Error("receipt changed during reading")
+    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(used) !== after.size) throw new Error("receipt changed during reading")
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
     if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
     return JSON.parse(text)

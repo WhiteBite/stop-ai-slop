@@ -166,7 +166,12 @@ interruption during the command or workspace hash failure leaves an invalid
 receipt. Explicit Node
 `--check-receipt` does not allow rule configuration to suppress or downgrade
 receipt failures. Tree traversal read errors now fail the check rather than
-silently omitting those files. Existing Node receipts with malformed fields or
+silently omitting those files. Node opens listed workspace files without following
+the final symlink where supported, checks descriptor/path metadata before and
+after, and bounds small-file reads to 4 MiB plus one byte. Large files retain
+the v1 size/mtime surrogate and must now be openable. These best-effort checks
+are not a consistent snapshot and do not secure directory traversal. Existing
+Node receipts with malformed fields or
 invalid timestamps are rejected even if their digest matches.
 
 These are best-effort checks: parent components of arbitrary custom paths can
