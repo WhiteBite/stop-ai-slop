@@ -58,7 +58,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Native detbench passes 181/181 shared cases; experimental native mutation runner has a bounded corpus | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
-| Performance | Fresh-process synthetic 2,000-file benchmark exists; launcher exceeded 10 ms in one Linux run | Measure true cold starts and end-to-end harness latency on representative machines and workloads; meet `<10 ms` target under stated conditions |
+| Performance | Fresh-process synthetic 2,000-file benchmark exists; one-process launcher median below 10 ms in one Linux run, p95 above | Measure true cold starts and end-to-end harness latency on representative machines and workloads; meet `<10 ms` target under stated conditions |
 | Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
@@ -238,10 +238,14 @@ fallback.
 ### Native write-hook work
 
 The Rust CLI has an **experimental, opt-in** `--pre-tool-native` protocol and a
-POSIX launcher. The launcher requires an explicitly trusted binary, checks its
-protocol, buffers stdin in a private temporary file when necessary, and replays
-unsupported input or a native failure to Node. If Node is unavailable or fails,
-the launcher returns blocking exit 2. Default installations still use Node.
+POSIX launcher. The launcher requires an explicitly trusted binary, buffers stdin
+and the framed native response in a private temporary directory, and validates
+the protocol and exit status before exposing output. One native process handles
+each supported event; older binaries without the framed protocol, unsupported
+input and native failures replay to Node. The protocol is not authentication. If
+Node is unavailable or fails, the launcher returns blocking exit 2. Temporary
+input and output are not size-bounded; a trusted executable and adequate private
+temporary storage are required. Default installations still use Node.
 
 To try it on POSIX (there is no native release):
 
@@ -258,7 +262,11 @@ the launcher. Unsupported Stop cases replay to Node. Snippets and OpenCode
 remain on their existing paths. Reinstall without the opt-in to return
 to Node.
 Windows uses the normal Node installer and is not supported by this launcher.
-Only use a trusted binary: the protocol handshake is not an integrity signature.
+Only use a trusted binary: the protocol frame is not an integrity signature.
+`--doctor` reports whether the binary configured in its own environment is an
+executable file when native hooks are installed. It does not run the binary or
+verify its protocol, trust, or the environment of a separate harness process;
+its report is informational and does not alter hook configuration.
 
 The native subset handles supported payloads, file decoding, generated files,
 `.gitattributes`, breaker state and a deliberately narrow config grammar:
@@ -302,11 +310,12 @@ runs cases in a fixed order; it is not a cold-machine or real-agent benchmark.
 The percentile uses nearest rank and very small sample counts are not robust.
 
 One Linux x64 sandbox run on an Intel Xeon 2.60 GHz, Node 22.22.3, with 2,000
-files, one warmup and five samples produced these p50 values: Node pre-tool
-97.814 ms, native pre-tool 4.808 ms, POSIX launcher 12.650 ms, Node scan 235.511
-ms and native scan 27.544 ms. These are illustrative, not performance promises;
-the launcher **did not meet** the `<10 ms` goal in this run. Different payloads,
-caches, hardware, OS, scanner features and actual harnesses may differ.
+files, two warmups and 20 samples produced p50/p95 values of 8.945/10.907 ms for
+the one-process launcher. The previous two-process launcher measured
+11.164/11.798 ms in a preceding run on the same machine and binary. This small,
+sequential synthetic sample is not a controlled performance guarantee: the new
+median was under 10 ms but its p95 was not. Different payloads, caches, hardware,
+OS, scanner features and actual harnesses may differ.
 
 ### Native UI wiring snapshots
 
@@ -332,8 +341,8 @@ verified.
 
 ### Native prompt guard
 
-The opt-in launcher invokes `--prompt-guard-native` with a separate protocol
-handshake; older binaries and unsupported JSON values fall back to Node. The
+The opt-in launcher invokes a framed prompt-guard protocol in one native
+process; older binaries and unsupported JSON values fall back to Node. The
 confirmation regex and emitted context are generated from the existing JS
 source and checked for drift. On Linux, 163 process-level comparisons cover
 English/Russian framing, case, whitespace, JSON fields, Unicode and negatives;

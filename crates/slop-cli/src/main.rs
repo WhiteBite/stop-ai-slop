@@ -37,7 +37,7 @@ use slop_format::{
 use std::{
     collections::{BTreeSet, HashSet},
     env, fs,
-    io::{self, Read},
+    io::{self, Read, Write},
     path::{Component, Path, PathBuf},
     process::{Command, ExitCode, Stdio},
 };
@@ -1526,6 +1526,34 @@ fn pretty_json(compact: &str) -> String {
 fn main() -> ExitCode {
     // Exit 75 delegates the opt-in hook to Node without authorizing the edit.
     let args: Vec<_> = env::args_os().skip(1).collect();
+    // The launcher buffers this frame and accepts it only for a completed supported event.
+    let framed = if args == ["--pre-tool-native-framed"] {
+        Some(("stop-ai-slop-pre-tool-frame-v1", 0))
+    } else if args == ["--prompt-guard-native-framed"] {
+        Some(("stop-ai-slop-prompt-guard-frame-v1", 1))
+    } else if args == ["--stop-check-native-framed"] {
+        Some(("stop-ai-slop-stop-guard-frame-v1", 2))
+    } else {
+        None
+    };
+    if let Some((protocol, mode)) = framed {
+        let mut stdout = io::stdout().lock();
+        if writeln!(stdout, "{protocol}")
+            .and_then(|_| stdout.flush())
+            .is_err()
+        {
+            return ExitCode::from(75);
+        }
+        drop(stdout);
+        return ExitCode::from(
+            match mode {
+                0 => pre_tool::run(),
+                1 => prompt_guard::run(),
+                _ => stop_guard::run(default_language()),
+            }
+            .unwrap_or(75),
+        );
+    }
     if args == ["--native-hook-protocol"] {
         println!("stop-ai-slop-pre-tool-v1");
         return ExitCode::SUCCESS;

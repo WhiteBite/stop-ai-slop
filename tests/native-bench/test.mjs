@@ -24,7 +24,7 @@ if (process.platform !== "win32") {
   const dir = mkdtempSync(join(tmpdir(), "slop-perf-fallback-test-"))
   try {
     const fake = join(dir, "fake-native")
-    writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--native-hook-protocol" ]; then exit 1; fi\nexec "$SLOP_TEST_NATIVE" "$@"\n', { mode: 0o755 })
+    writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--pre-tool-native-framed" ]; then exit 1; fi\nexec "$SLOP_TEST_NATIVE" "$@"\n', { mode: 0o755 })
     const failure = spawnSync(process.execPath, [script, "--binary", fake, "--files", "1", "--rounds", "1", "--warmup", "0"], { encoding: "utf8", timeout: 120000, env: { ...process.env, SLOP_TEST_NATIVE: binary } })
     assert.equal(failure.status, 2); assert.match(failure.stderr, /Node fallback/)
   } finally { rmSync(dir, { recursive: true, force: true }) }

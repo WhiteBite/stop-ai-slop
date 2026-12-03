@@ -42,7 +42,7 @@ try {
   assert.deepEqual(run("sh", [launcher], large), node(large), "large stdin replay")
   rmSync(join(workspace, ".stop-ai-slop.yaml"))
   const fake = join(dir, "crashing-native")
-  writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--native-hook-protocol" ]; then echo stop-ai-slop-pre-tool-v1; exit 0; fi\ncat >/dev/null\nexit 99\n', { mode: 0o755 })
+  writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--pre-tool-native-framed" ]; then echo stop-ai-slop-pre-tool-frame-v1; echo "partial output"; echo "partial error" >&2; fi\ncat >/dev/null\nexit 99\n', { mode: 0o755 })
   assert.deepEqual(run("sh", [launcher], input, { STOP_AI_SLOP_NATIVE_BIN: fake }), node(input), "crash replay")
   assert.ok(!readdirSync(dir).some((name) => name.startsWith("stop-ai-slop-hook.")), "payload files cleaned up")
   const noNodePath = join(dir, "no-node"); mkdirSync(noNodePath)

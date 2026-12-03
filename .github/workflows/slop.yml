@@ -22,6 +22,7 @@ jobs:
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node tests/skill-install/test.mjs
       - run: node tests/harness-install/test.mjs
+      - run: node tests/native-doctor/test.mjs
       - run: node tests/harness-install/copilot-conflicts.mjs
       - run: node tests/harness-install/symlinks.mjs
       - run: node tests/cli-output/test.mjs
@@ -50,6 +51,7 @@ jobs:
       - run: node tests/native-hook/config.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/patches.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/stop-guard.mjs target/release/stop-ai-slop
@@ -176,6 +178,7 @@ jobs:
           node tests/native-hook/config.mjs target/release/stop-ai-slop
           node tests/native-hook/patches.mjs target/release/stop-ai-slop
           node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+          node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
           node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
           node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
