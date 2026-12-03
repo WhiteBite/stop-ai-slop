@@ -535,10 +535,10 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       )
       writeFileSync(join(irForeignDir, ".clinerules"), "# stop-ai-slop generated rules\nOLD BODY\n")
       const irMarker = runCli(["--install-rules"], irForeignDir)
-      const clineUpdated = irStr(irForeignDir, ".clinerules")
+      const clinePreserved = irStr(irForeignDir, ".clinerules")
       check(
-        "install-rules-marker-update: файл с нашим маркером перезаписан",
-        irMarker.status === 0 && irFirstLine(clineUpdated) === "# stop-ai-slop generated rules" && !clineUpdated.includes("OLD BODY"),
+        "install-rules-marker-preserve: изменённый файл с маркером сохранён",
+        irMarker.status === 0 && clinePreserved === "# stop-ai-slop generated rules\nOLD BODY\n" && irMarker.out.includes(".clinerules — пропущен"),
         `exit ${irMarker.status}`,
       )
       mkdirSync(join(irAppendDir, ".github"), { recursive: true })

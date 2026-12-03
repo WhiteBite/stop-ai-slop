@@ -22,8 +22,9 @@ symlinks, hardlinks and non-regular files; `--install` also checks package.json
 and the pre-commit target. Local POSIX tests cover symlinked files and parents,
 hardlinks, conflicts and unsafe command paths. This is not race-free and does
 not provide rollback; Windows behavior still requires a real platform run.
-Cursor and Devin rules files with nonidentical contents are preserved for manual
-review rather than automatically upgraded. See `docs/HARNESS_SUPPORT.md`.
+Cursor, Devin, Windsurf, Aider and Cline rules files with nonidentical contents
+and modified Copilot blocks are preserved for manual review rather than
+automatically upgraded. See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
 an experimental POSIX launcher can use a user-supplied native binary for its
