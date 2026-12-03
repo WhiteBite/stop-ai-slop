@@ -1,5 +1,8 @@
 # Rust Native Core Migration Guide (`stop-ai-slop` v3)
 
+Current status and acceptance criteria are tracked in `docs/BACKLOG.md` and
+`docs/V4_REMAINING.md`; the milestone sections below are plans, not release claims.
+
 This document describes the Rust migration of `stop-ai-slop`. Rust functionality
 is implemented and tested directly; the Node differential oracle remains a useful
 compatibility check, not a blanket requirement for byte-for-byte parity. Known
@@ -12,7 +15,7 @@ The Node implementation (`skill/scripts/scan.mjs`) is intentionally zero-depende
 
 1. **Hook cold-start latency:** `PreToolUse` / `PostToolUse` hooks spawn on every agent file edit. Node startup adds up across hundreds of tool calls; a native binary is intended to reduce that overhead. The cold-start target remains unverified.
 2. **In-process AST & resolver stack:** Deep Layer 5 checks (`arch/type-tangle`, `arch/field-leak`, `arch/shallow-module`, structural AST clones) require embedded `tree-sitter` grammars, `oxc_resolver`, and parallel `rayon` traversal without spawning external processes.
-3. **Single-binary distribution:** Standalone binaries distributed via GitHub Releases, Homebrew, and npm platform `optionalDependencies` (`@stop-ai-slop/linux-x64`, `@stop-ai-slop/darwin-arm64`, `@stop-ai-slop/win32-x64`) with transparent fallback to `skill/scripts/scan.mjs`.
+3. **Planned single-binary distribution:** Standalone binaries via GitHub Releases, Homebrew, and npm platform `optionalDependencies` (`@stop-ai-slop/linux-x64`, `@stop-ai-slop/darwin-arm64`, `@stop-ai-slop/win32-x64`) with transparent fallback to `skill/scripts/scan.mjs`.
 
 ## Current implementation status
 
@@ -34,7 +37,7 @@ SARIF and agent reports. `slop-integrity` implements the file-local integrity
 checks and unified-diff checks (including assertion removal, harness tampering,
 baseline growth, and scope creep), with Node-derived component fixtures.
 `slop-ui` contains Node-tested CSS color, WCAG contrast and static file-local
-UI checks, with CSS/Markdown/JSON design context discovery. `slop-clone` ports
+UI checks and wiring snapshots, with CSS/Markdown/JSON design context discovery. `slop-clone` ports
 token-normalized exact clones, near-clone drift and clone metrics. `slop-arch`
 contains iterative strongly connected components, weighted cycle witnesses,
 raw JS/TS, Python, Go and Rust import extraction, local import resolution,
@@ -60,7 +63,7 @@ Process-level differential tests pass on Linux, but complete config/protocol
 parity, state concurrency, real harness validation and distribution remain open.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
-`--prose` (without optional rhythm analysis), `--ui` (static checks only),
+`--prose` (without optional rhythm analysis), `--ui` (static checks and wiring snapshots),
 `--clones` (including `--near-clones`), `--drift`, `--arch` (cycles, layers, forbidden
 capabilities, hotspots, file/directory limits), `--staged`, `--diff`, `--explain`,
 `--policy`, `--version`, a combined `--harness`, `--stdin-path`, the four report
@@ -74,8 +77,9 @@ additionally compare output and exit codes across
 formats and selected configurations. The default native build rejects `--rhythm`
 and `proseRhythm: true`; an opt-in `node-deflate` CLI feature supports them for
 experimental differential testing (`test-native-rhythm.mjs`). Cross-platform
-results and a Node version contract are still pending. UI snapshots and browser rendering are unsupported and rejected; JSON design
-token files that cannot be parsed are also rejected (Node ignores malformed files). These checks do not prove
+results and a Node version contract are still pending. Experimental static UI
+`--before` / `--kept` snapshots are implemented; browser/CDP rendering is not.
+JSON design token files that cannot be parsed are rejected (Node ignores malformed files). These checks do not prove
 complete parity. It is not a replacement for the Node CLI: full CLI parity,
 fixes, complete hooks, other layers, MCP compatibility, Deep Type Graph, cold-start benchmarks, and
 packaging are unfinished. The native CLI includes an experimental stdio MCP server
@@ -87,6 +91,7 @@ Run `cargo test --workspace --locked`,
 `node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop` and
+`node tests/native-ui-snapshot/test.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-clones.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-arch.mjs target/release/stop-ai-slop` and
 `node skill/scripts/rust/test-native-drift.mjs target/release/stop-ai-slop` and
