@@ -113,6 +113,10 @@ export function cmdInstall(strict = false) {
   const abs = scannerPath()
   const stagedCmd = `node "${abs}" --staged${strict ? " --strict" : ""}`
   const allCmd = `node "${abs}" scan`
+  const MARK = `# >>> ${SLOP_GATE_ID} >>>`
+  const CLOSE = `# <<< ${SLOP_GATE_ID} <<<`
+  const precommitBlock = (strictMode) => `${MARK}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strictMode ? " --strict" : ""}\n${CLOSE}\n`
+  const block = precommitBlock(strict)
   const pkgPath = join(root, "package.json")
   const hooksDir = hooksDirFor(root)
   if (!shellPathIsSafe(abs)) {
@@ -126,8 +130,17 @@ export function cmdInstall(strict = false) {
       const hook = join(hooksDir, "pre-commit")
       assertNoSymlinkComponents(hook)
       assertRegularOrAbsent(hook)
-      if (existsSync(hook) && ambiguousMarkers(readFileSync(hook, "utf8"), `# >>> ${SLOP_GATE_ID} >>>`, `# <<< ${SLOP_GATE_ID} <<<`)) {
-        throw new Error("pre-commit contains ambiguous stop-ai-slop markers; review it manually")
+      if (existsSync(hook)) {
+        const text = readFileSync(hook, "utf8")
+        if (ambiguousMarkers(text, MARK, CLOSE)) throw new Error("pre-commit contains ambiguous stop-ai-slop markers; review it manually")
+        if (text.includes(MARK)) {
+          const start = text.indexOf(MARK)
+          const end = text.indexOf(CLOSE, start) + CLOSE.length
+          const current = text.slice(start, end)
+          if (![precommitBlock(false).trimEnd(), precommitBlock(true).trimEnd()].includes(current)) {
+            throw new Error("pre-commit contains a modified or older stop-ai-slop block; review and migrate it manually")
+          }
+        }
       }
     }
   } catch (error) {
@@ -184,8 +197,6 @@ export function cmdInstall(strict = false) {
     return 0
   }
   const hookPath = join(hooksDir, "pre-commit")
-  const MARK = `# >>> ${SLOP_GATE_ID} >>>`
-  const block = `${MARK}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\n${stagedCmd}\n# <<< ${SLOP_GATE_ID} <<<\n`
   let result
   try {
     result = writeMarkerBlock(hookPath, block, { variant: "shell-block", id: SLOP_GATE_ID })
