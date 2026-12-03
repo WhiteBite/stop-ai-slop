@@ -66,6 +66,16 @@ try {
   saved.cmd = "a command never run"; put(saved); assert.equal(check().status, 0)
   assert.equal(run(process.execPath, [nodeCli, "--check-receipt"]).status, 0, "Node v1 digest is also forgeable")
   writeFileSync(receiptPath, "{invalid"); assert.equal(check().status, 1)
+  // Bounded and strict decoding of the input file, independently of the tree.
+  put(saved)
+  const encoded = readFileSync(receiptPath)
+  writeFileSync(receiptPath, Buffer.concat([encoded, Buffer.alloc(1024 * 1024 - encoded.length, 0x20)]))
+  assert.equal(check().status, 0, "exactly 1 MiB is allowed")
+  writeFileSync(receiptPath, Buffer.concat([readFileSync(receiptPath), Buffer.from(" ")]))
+  assert.equal(check().status, 2, "more than 1 MiB is refused")
+  writeFileSync(receiptPath, Buffer.from([0xff]))
+  assert.equal(check().status, 1, "malformed UTF-8 is rejected")
+  put(saved)
   const target = join(dir, "custom.json"); put(saved); writeFileSync(target, readFileSync(receiptPath))
   assert.equal(check("--receipt", target).status, 0)
   writeFileSync(join(workspace, "big.bin"), Buffer.alloc(4 * 1024 * 1024 + 1))
@@ -80,6 +90,9 @@ try {
   if (process.platform !== "win32") {
     rmSync(receiptPath); symlinkSync(target, receiptPath)
     assert.equal(check().status, 2)
+    rmSync(receiptPath)
+    const fifo = spawnSync("mkfifo", [receiptPath], { encoding: "utf8", timeout: 30000 })
+    if (fifo.status === 0) assert.equal(check().status, 2, "static FIFO is rejected without blocking")
   }
   console.log("native receipt: Node-generated receipt, tree changes, checksum, age, exclusions, large files and errors passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }
