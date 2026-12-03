@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -13,14 +13,15 @@ const modulePath = fileURLToPath(new URL("../../skill/scripts/src/layers/verify/
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex")
 try {
   const stable = join(root, "stable"); mkdirSync(stable)
-  const files = ["empty.txt", "normal.txt", "boundary.bin", "large.bin"]
-  for (const [name, bytes] of [[files[0], Buffer.alloc(0)], [files[1], Buffer.from("hello\n")], [files[2], Buffer.alloc(4 * 1024 * 1024, 0x61)], [files[3], Buffer.alloc(4 * 1024 * 1024 + 1, 0x62)]]) writeFileSync(join(stable, name), bytes)
-  const expectedInput = files.sort().map((file) => {
-    const path = join(stable, file), st = statSync(path)
-    const fingerprint = st.size > 4 * 1024 * 1024 ? `size:${st.size}\0mtime:${Math.trunc(st.mtimeMs)}` : digest(readFileSync(path))
-    return `${file}\0${fingerprint}\n`
-  }).join("")
-  assert.deepEqual(hashWorkspaceTree(stable), { treeHash: digest(expectedInput), fileCount: files.length }, "v1 fingerprints remain compatible at both size boundaries")
+  const files = ["empty.txt", "normal.txt", "boundary.bin"]
+  for (const [name, bytes] of [[files[0], Buffer.alloc(0)], [files[1], Buffer.from("hello\n")], [files[2], Buffer.alloc(4 * 1024 * 1024, 0x61)]]) writeFileSync(join(stable, name), bytes)
+  const expectedInput = files.sort().map((file) => `${file}\0${digest(readFileSync(join(stable, file)))}\n`).join("")
+  assert.deepEqual(hashWorkspaceTree(stable), { treeHash: digest(expectedInput), fileCount: files.length }, "v1 full-content hashes remain compatible through 4 MiB")
+  const large = join(stable, "large.bin")
+  writeFileSync(large, Buffer.alloc(4 * 1024 * 1024 + 1, 0x62))
+  assert.throws(() => hashWorkspaceTree(stable), /exceeds 4 MiB: large\.bin/)
+  assert.deepEqual(hashWorkspaceTree(stable, ["large.bin"]), { treeHash: digest(expectedInput), fileCount: files.length }, "explicitly excluded files remain outside the receipt")
+  rmSync(large)
   if (process.platform !== "win32") {
     symlinkSync(join(stable, "normal.txt"), join(stable, "link.txt"))
     assert.deepEqual(hashWorkspaceTree(stable), { treeHash: digest(expectedInput), fileCount: files.length }, "static symlinks remain excluded")
@@ -57,7 +58,7 @@ try {
     syncBuiltinESMExports();
     import(require('node:url').pathToFileURL(modulePath).href).then(({hashWorkspaceTree}) => {
       try { hashWorkspaceTree(root); console.error('accepted changed file'); process.exit(1); }
-      catch (e) { if (!triggered || !/cannot read receipt workspace file/.test(e.message)) { console.error(e); process.exit(2); } }
+      catch (e) { if (!triggered || !/receipt workspace file/.test(e.message)) { console.error(e); process.exit(2); } }
     });`
   const modes = process.platform === "win32" ? ["grow", "modify"] : ["grow", "modify", "replace", "symlink", "fifo"]
   const outside = join(root, "outside.txt"); writeFileSync(outside, "outside stays unchanged")
