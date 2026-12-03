@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { TextDecoder } from "node:util"
@@ -255,7 +255,19 @@ export function cmdInstall(strict = false) {
   const hookPath = join(hooksDir, "pre-commit")
   let result
   try {
-    result = writeMarkerBlock(hookPath, block, { variant: "shell-block", id: SLOP_GATE_ID })
+    const previousUmask = process.platform === "win32" ? null : process.umask()
+    if (previousUmask !== null) process.umask(previousUmask | 0o077)
+    try {
+      result = writeMarkerBlock(hookPath, block, { variant: "shell-block", id: SLOP_GATE_ID, executable: false })
+    } finally {
+      if (previousUmask !== null) process.umask(previousUmask)
+    }
+    if (process.platform !== "win32") {
+      const info = lstatSync(hookPath)
+      if (!info.isFile() || info.nlink !== 1) throw new Error("pre-commit must be a regular single-link file")
+      const mode = info.mode & 0o7777
+      if ((mode & 0o100) === 0) chmodSync(hookPath, mode | 0o100)
+    }
   } catch (error) {
     console.error(`slop-gate: не удалось записать pre-commit hook в ${hookPath}: ${error.message}`)
     return 2

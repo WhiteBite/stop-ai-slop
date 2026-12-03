@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
@@ -109,6 +109,54 @@ try {
     assert.equal(readFileSync(join(npmRoot, "package.json"), "utf8"), text)
   }
   if (process.platform !== "win32") {
+    for (const [i, mode] of [0o600, 0o700, 0o640, 0o750].entries()) {
+      const modeRoot = join(temp, `hook-mode-${i}`), hook = join(modeRoot, ".git/hooks/pre-commit")
+      mkdirSync(dirname(hook), { recursive: true }); writeFileSync(hook, "#!/bin/sh\necho private\n"); chmodSync(hook, mode)
+      const expected = mode | 0o100
+      const first = run(modeRoot, ["--install"])
+      assert.equal(first.status, 0, first.stderr)
+      assert.equal(statSync(hook).mode & 0o7777, expected, `existing hook mode ${mode.toString(8)} must not gain unrelated permissions`)
+      assert.equal(run(modeRoot, ["--install"]).status, 0)
+      assert.equal(statSync(hook).mode & 0o7777, expected, "idempotent install must preserve permissions")
+    }
+    const installerModule = resolve("skill/scripts/src/ops/install.mjs")
+    const inspectTempMode = `
+      const fs = require('node:fs'), assert = require('node:assert/strict');
+      const originalOpen = fs.openSync, originalWrite = fs.writeSync;
+      let temporaryMode = null, temporaryFd = null;
+      fs.openSync = function(path, ...args) {
+        const fd = originalOpen.call(this, path, ...args);
+        if (typeof path === 'string' && path.includes('.pre-commit.') && path.endsWith('.tmp')) { temporaryMode = fs.fstatSync(fd).mode & 0o777; temporaryFd = fd; }
+        return fd;
+      };
+      fs.writeSync = function(fd, ...args) {
+        if (fd === temporaryFd && process.argv[3] === 'fail') throw new Error('injected temporary write failure');
+        return originalWrite.call(this, fd, ...args);
+      };
+      require('node:module').syncBuiltinESMExports();
+      const oldMask = Number(process.argv[2]);
+      process.umask(oldMask);
+      import(require('node:url').pathToFileURL(process.argv[1]).href).then(({cmdInstall}) => {
+        assert.equal(cmdInstall(false), process.argv[3] === 'fail' ? 2 : 0);
+        assert.notEqual(temporaryMode, null);
+        assert.equal(temporaryMode & (oldMask | 0o077), 0);
+        assert.equal(process.umask(), oldMask);
+      });`
+    for (const mask of [0o022, 0o777]) {
+      const tempModeRoot = join(temp, `temporary-hook-mode-${mask}`), modeHook = join(tempModeRoot, ".git/hooks/pre-commit")
+      mkdirSync(dirname(modeHook), { recursive: true }); writeFileSync(modeHook, "#!/bin/sh\necho private\n"); chmodSync(modeHook, 0o600)
+      const tempCheck = spawnSync(process.execPath, ["-e", inspectTempMode, installerModule, String(mask)], { cwd: tempModeRoot, encoding: "utf8", timeout: 30000 })
+      assert.equal(tempCheck.error, undefined, tempCheck.error?.message)
+      assert.equal(tempCheck.status, 0, tempCheck.stderr)
+      assert.equal(statSync(modeHook).mode & 0o777, 0o700)
+    }
+    const failingModeRoot = join(temp, "temporary-hook-mode-failure"), failingHook = join(failingModeRoot, ".git/hooks/pre-commit")
+    mkdirSync(dirname(failingHook), { recursive: true }); writeFileSync(failingHook, "#!/bin/sh\necho private\n"); chmodSync(failingHook, 0o600)
+    const failureCheck = spawnSync(process.execPath, ["-e", inspectTempMode, installerModule, String(0o022), "fail"], { cwd: failingModeRoot, encoding: "utf8", timeout: 30000 })
+    assert.equal(failureCheck.error, undefined, failureCheck.error?.message)
+    assert.equal(failureCheck.status, 0, failureCheck.stderr)
+    assert.equal(readFileSync(failingHook, "utf8"), "#!/bin/sh\necho private\n")
+    assert.equal(statSync(failingHook).mode & 0o777, 0o600)
     for (const [i, rel] of ruleFiles.entries()) {
       const root = join(temp, `rules-link-${i}`), outside = join(temp, `rules-outside-${i}`)
       mkdirSync(root); put(root, ".windsurfrules", "untouched\n"); mkdirSync(dirname(join(root, rel)), { recursive: true })
