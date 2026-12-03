@@ -1,14 +1,14 @@
-import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
-import { tmpdir } from "node:os"
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { toRel } from "../../runtime/paths.mjs"
 import { collectFiles } from "../../runtime/git.mjs"
 import { parseDiffChanges } from "../../integrity/checks.mjs"
+import { assertMutationPath, createMutationWorkspace, readMutationFile } from "./mutation-workspace.mjs"
 
 const MUTATABLE_EXT_RE = /\.(?:[cm]?[jt]sx?|py)$/i
 const TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__|selftest)\/|\.(?:test|spec)\.[^.]+$|_test\.[^.]+$/i
-const SKIP_COPY = new Set([".git", "node_modules", ".stop-ai-slop", ".next", "dist", "build", "target", ".venv"])
 
 export const MUTATION_OPS = [
   { name: "strict-eq", re: /===/, replace: "!==" },
@@ -32,7 +32,7 @@ function isSkippableCodeLine(line) {
   return false
 }
 
-export function generateLineMutants(rel, text, targetLines = null) {
+export function generateLineMutants(rel, text, targetLines = null, maxCandidates = Infinity) {
   const lines = text.replaceAll("\r\n", "\n").split("\n")
   const mutants = []
   const isPy = /\.py$/i.test(rel)
@@ -48,53 +48,10 @@ export function generateLineMutants(rel, text, targetLines = null) {
       const mutated = line.replace(op.re, op.replace)
       if (mutated === line) continue
       mutants.push({ rel, lineNo, op: op.name, before: line.trim(), after: mutated.trim(), idx: i, mutatedLine: mutated })
+      if (mutants.length >= maxCandidates) return mutants
     }
   }
   return mutants
-}
-
-// Preflight only: path components can still change after these checks.
-function assertMutationPath(root, path, allowDirectory = false) {
-  const absRoot = resolve(root)
-  const abs = resolve(absRoot, path)
-  const rel = relative(absRoot, abs)
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new Error(`slop-gate: --mutate path outside workspace: ${path}`)
-  }
-  let current = absRoot
-  const parts = rel ? rel.split(sep) : []
-  const rootInfo = lstatSync(current)
-  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("slop-gate: --mutate workspace must be a directory, not a symlink")
-  for (const [index, part] of parts.entries()) {
-    current = join(current, part)
-    const info = lstatSync(current)
-    if (info.isSymbolicLink()) throw new Error(`slop-gate: --mutate refuses symlink path: ${path}`)
-    if (index < parts.length - 1 && !info.isDirectory()) throw new Error(`slop-gate: --mutate parent is not a directory: ${path}`)
-    if (index === parts.length - 1 && !info.isFile() && !(allowDirectory && info.isDirectory())) {
-      throw new Error(`slop-gate: --mutate requires a regular file: ${path}`)
-    }
-  }
-  if (!allowDirectory && parts.length === 0) throw new Error("slop-gate: --mutate requires a regular file")
-}
-
-function copyWorkspaceForMutation(root) {
-  const workDir = mkdtempSync(join(tmpdir(), "slop-mutate-"))
-  cpSync(root, workDir, {
-    recursive: true,
-    filter: (src) => {
-      if (src === root) return true
-      return !SKIP_COPY.has(basename(src))
-    },
-  })
-  const nm = join(root, "node_modules")
-  if (existsSync(nm)) {
-    try {
-      symlinkSync(nm, join(workDir, "node_modules"), "dir")
-    } catch {
-      // ignore symlink failure on restricted filesystems
-    }
-  }
-  return workDir
 }
 
 function runTestCmd(cmd, cwd, timeoutMs) {
@@ -115,30 +72,44 @@ export function runMutationTest(paths, root, opts = {}) {
   if (!testCmd) throw new Error("slop-gate: --mutate requires --test-cmd \"<command>\"")
   const maxMutants = opts.maxMutants ?? 25
   const timeoutMs = opts.timeoutMs ?? 30000
+  if (!Number.isInteger(maxMutants) || maxMutants < 1 || maxMutants > 1000) throw new Error("slop-gate: --max-mutants must be between 1 and 1000")
   const excludePaths = opts.excludePaths ?? []
 
   const candidates = []
-  if (opts.diffText) {
+  const sourceHashes = new Map()
+  function addCandidates(rel, abs, lineSet) {
+    assertMutationPath(root, abs)
+    const { bytes } = readMutationFile(abs)
+    let text
+    try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) } catch { throw new Error(`${rel}: non-UTF-8 mutation source`) }
+    const normalized = text.replaceAll("\r\n", "\n")
+    if (normalized.includes("\r") || (text.includes("\r\n") && (normalized.match(/\n/g) ?? []).length !== (text.match(/\r\n/g) ?? []).length)) {
+      throw new Error(`${rel}: mixed line endings unsupported`)
+    }
+    sourceHashes.set(rel, createHash("sha256").update(bytes).digest("hex"))
+    candidates.push(...generateLineMutants(rel, text, lineSet, maxMutants - candidates.length))
+  }
+  if (opts.diffText !== null && opts.diffText !== undefined) {
     const changes = parseDiffChanges(opts.diffText)
     for (const [rel, entry] of changes) {
+      if (candidates.length >= maxMutants) break
       if (entry.isDeleted || !MUTATABLE_EXT_RE.test(rel) || TEST_FILE_RE.test(rel)) continue
       const abs = resolve(root, rel)
       // Validate containment even when the diff refers to a missing file.
       const relativePath = relative(resolve(root), abs)
       if (relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) throw new Error(`slop-gate: --mutate path outside workspace: ${rel}`)
       if (!existsSync(abs)) continue
-      assertMutationPath(root, abs)
       const lineSet = new Set(entry.added.map((a) => a.lineNo))
-      candidates.push(...generateLineMutants(rel, readFileSync(abs, "utf8"), lineSet))
+      addCandidates(rel, abs, lineSet)
     }
   } else {
     for (const path of paths) assertMutationPath(root, path, true)
     const files = collectFiles(paths, root, excludePaths)
     for (const abs of files) {
+      if (candidates.length >= maxMutants) break
       const rel = toRel(root, abs)
       if (!MUTATABLE_EXT_RE.test(rel) || TEST_FILE_RE.test(rel)) continue
-      assertMutationPath(root, abs)
-      candidates.push(...generateLineMutants(rel, readFileSync(abs, "utf8"), null))
+      addCandidates(rel, abs, null)
     }
   }
 
@@ -147,29 +118,39 @@ export function runMutationTest(paths, root, opts = {}) {
     throw new Error("slop-gate: --mutate has no mutation candidates; test effectiveness not measured")
   }
 
-  const workDir = copyWorkspaceForMutation(root)
+  const workspace = createMutationWorkspace(root)
   try {
-    const baselineExit = runTestCmd(testCmd, workDir, timeoutMs)
+    for (const rel of new Set(selected.map((m) => m.rel))) {
+      const target = join(workspace.seed, rel)
+      assertMutationPath(workspace.seed, target)
+      const digest = createHash("sha256").update(readMutationFile(target).bytes).digest("hex")
+      if (digest !== sourceHashes.get(rel)) throw new Error(`${rel}: mutation source changed while preparing workspace`)
+    }
+    const baseline = workspace.copy("baseline")
+    const baselineExit = runTestCmd(testCmd, baseline, timeoutMs)
     if (baselineExit !== 0) {
       throw new Error(`slop-gate: --mutate baseline test command failed (exit ${baselineExit}) before any mutation`)
     }
+    workspace.remove(baseline)
     let killed = 0
     const findings = []
-    for (const m of selected) {
+    for (const [index, m] of selected.entries()) {
+      const workDir = workspace.copy(`run-${index}`)
       const targetAbs = join(workDir, m.rel)
       assertMutationPath(workDir, targetAbs)
-      const original = readFileSync(targetAbs, "utf8")
+      const original = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readMutationFile(targetAbs).bytes)
+      const eol = original.includes("\r\n") ? "\r\n" : "\n"
       const lines = original.replaceAll("\r\n", "\n").split("\n")
+      if (lines[m.idx]?.trim() !== m.before) throw new Error(`${m.rel}: mutation source changed before execution`)
       lines[m.idx] = m.mutatedLine
-      writeFileSync(targetAbs, lines.join("\n"))
+      writeFileSync(targetAbs, lines.join(eol))
       let code
       try {
         code = runTestCmd(testCmd, workDir, timeoutMs)
       } catch (error) {
         throw new Error(`${m.rel}:${m.lineNo} ${m.op}: ${error instanceof Error ? error.message : String(error)}`)
       }
-      assertMutationPath(workDir, targetAbs)
-      writeFileSync(targetAbs, original)
+      workspace.remove(workDir)
       if (code !== 0) {
         killed++
       } else {
@@ -188,6 +169,6 @@ export function runMutationTest(paths, root, opts = {}) {
     const score = Math.round((killed / total) * 100)
     return { total, killed, survived, score, findings }
   } finally {
-    rmSync(workDir, { recursive: true, force: true })
+    workspace.dispose()
   }
 }

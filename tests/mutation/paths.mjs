@@ -33,11 +33,11 @@ try {
     const script = `import {unlinkSync,symlinkSync} from 'node:fs'; unlinkSync('app.js'); symlinkSync(${JSON.stringify(outside)}, 'app.js');`
     writeFileSync(join(root, "baseline.mjs"), script)
     const cmd = `exec ${JSON.stringify(process.execPath)} baseline.mjs`
-    assert.throws(() => runMutationTest(["app.js"], root, { testCmd: cmd }), /symlink/)
+    assert.equal(runMutationTest(["app.js"], root, { testCmd: cmd }).survived, 1)
     writeFileSync(join(root, "baseline.mjs"), `import {readFileSync,unlinkSync,symlinkSync} from 'node:fs'; if (readFileSync('app.js', 'utf8').includes('!==')) { unlinkSync('app.js'); symlinkSync(${JSON.stringify(outside)}, 'app.js'); }`)
-    assert.throws(() => runMutationTest(["app.js"], root, { testCmd: cmd }), /symlink/)
+    assert.equal(runMutationTest(["app.js"], root, { testCmd: cmd }).survived, 1)
     assert.equal(readFileSync(outside, "utf8"), source)
     assert.equal(readFileSync(join(root, "app.js"), "utf8"), source)
   }
-  console.log("Node mutation: external and symlinked selected paths refused; copied target checked after commands")
+  console.log("Node mutation: external and symlinked selected paths refused; commands cannot contaminate later copies")
 } finally { rmSync(dir, { recursive: true, force: true }) }

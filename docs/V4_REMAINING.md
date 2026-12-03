@@ -254,6 +254,19 @@ boundary. Filesystem checks are not race-free, dependencies are not installed, a
 a finite set of textual operators cannot establish test adequacy. Node's mutation
 runner and native runner intentionally differ in isolation and error handling.
 
+Node mutation now prepares one bounded seed copy and runs the baseline and each
+mutant in a separate fresh copy. Selected sources are bounded to 4 MiB, checked
+for strict UTF-8 and consistent line endings, and compared by SHA-256 against
+the seed before any tests run; CRLF is preserved in mutated files. An explicit
+empty diff has no candidates, and `--max-mutants` is limited to 1–1,000. The
+copy skips the same named artifact directories as native, **including
+`node_modules`**; it no longer links the original dependencies. Projects relying
+on skipped directories must arrange a trusted test command/environment that does
+not modify the original workspace. Non-skipped symlinks and special files are
+refused, with limits of 4 MiB/file, 256 MiB/tree, 10,000 entries and 64 levels.
+A temporary parent inside the workspace is refused. Cleanup is best effort, and
+may leave temporary data after interruption or failure.
+
 Node mutation aborts with exit 2 rather than reporting a kill when the shell
 fails to start, times out, exceeds its 4 MiB output buffer, is directly signaled,
 or gives no exit status. No candidates also returns 2 rather than a 100% score.
@@ -261,17 +274,15 @@ Only an ordinary nonzero shell exit counts as a kill; a shell may translate a
 child signal or command-not-found into such an exit, so this is not proof that a
 meaningful test caught the mutant. Node defaults to a 30-second per-command
 `spawnSync` timeout, but does not guarantee descendant termination or an absolute
-wall-clock bound: children may retain pipes or ignore signals. The runner reuses
-one temporary workspace between tests, and shares the original `node_modules`
-through a symlink where possible; commands can leave state or change shared files.
-Node now preflights selected paths as regular files inside the workspace without
-symlink components, and repeats the check on copied targets after the baseline
-and before restoration. This prevents common static symlink/outside-path writes,
-but checks and subsequent reads/writes are not atomic; concurrent replacement,
-parent components above the root, other copied symlinks and the command itself
-remain outside this protection. It is not a sandbox, and differs from the
-fresh-copy native runner. Only trusted commands should be run. POSIX symlink,
-signal and timeout tests were run on Linux, not Windows.
+wall-clock bound: children may retain pipes or ignore signals.
+
+The copy is not a sandbox: a command with the user's privileges can access the
+original workspace, seed, network and other paths, and detached children may
+survive cleanup. Source paths and copy traversal use best-effort metadata checks;
+they are not a race-free filesystem snapshot, and parents above the root can be
+symlinks. Node and native still differ in command handling and diff validation.
+Linux tests cover isolation, selected-source drift, output failures and symlink
+refusal; Windows and external CI have not been confirmed.
 
 ### Experimental native stop guard
 
