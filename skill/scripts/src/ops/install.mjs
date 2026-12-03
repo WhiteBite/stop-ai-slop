@@ -104,6 +104,28 @@ function ownedNpmScript(command, key) {
   return key === "stop-ai-slop" ? match[2].startsWith("--staged") : match[2] === "scan"
 }
 
+function hasModifiedHookEntry(existing, id, isMine, matcher) {
+  const container = id === "devin" ? existing : existing?.hooks
+  if (!container || typeof container !== "object" || Array.isArray(container)) return false
+  const modes = id === "claude" ? { Stop: "--stop-check", UserPromptSubmit: "--prompt-guard" } : { PreToolUse: "--pre-tool" }
+  for (const [event, entries] of Object.entries(container)) {
+    if (!Array.isArray(entries)) continue
+    for (const group of entries) {
+      if (!group || typeof group !== "object" || Array.isArray(group)) continue
+      if (typeof group.command === "string" && isMine(group.command)) return true
+      if (!Array.isArray(group.hooks)) continue
+      const owned = group.hooks.filter((leaf) => typeof leaf?.command === "string" && isMine(leaf.command))
+      if (owned.length === 0) continue
+      if (!modes[event] || Object.keys(group).some((key) => key !== "hooks" && !(id === "codex" && key === "matcher"))) return true
+      if (id === "codex" && group.matcher !== matcher) return true
+      for (const leaf of owned) {
+        if (leaf.type !== "command" || Object.keys(leaf).some((key) => key !== "type" && key !== "command") || !agentHookPath(leaf.command, [modes[event]])) return true
+      }
+    }
+  }
+  return false
+}
+
 export function hooksDirFor(root) {
   return resolveHooksDir(root)
 }
@@ -236,7 +258,7 @@ export function cmdInstallHooks(epistemic = false) {
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
   const modes = [...new Set(AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic).flatMap(({ modes: supported }) => supported))]
   const isMine = (cmd) => agentHookPath(cmd, modes) !== null
-  const mergeHook = (rel, template, shape) => {
+  const mergeHook = (id, rel, template, shape) => {
     const file = join(root, rel)
     let existing
     try {
@@ -247,6 +269,10 @@ export function cmdInstallHooks(epistemic = false) {
         return
       }
       throw error
+    }
+    if (existing !== null && hasModifiedHookEntry(existing, id, isMine, matcher)) {
+      console.log(`slop-gate: ${rel} — пропущен (изменённая запись хука; требуется ручная миграция)`)
+      return
     }
     let merged
     try {
@@ -260,12 +286,12 @@ export function cmdInstallHooks(epistemic = false) {
     console.log(`slop-gate: ${rel} — ${hadOwn ? "хук обновлён" : "хук добавлен"}`)
   }
   mergeHook(
-    hookTarget("codex"),
+    "codex", hookTarget("codex"),
     { hooks: { PreToolUse: [{ matcher, hooks: [{ type: "command", command }] }] } },
     hooksOf("codex").shape,
   )
   mergeHook(
-    hookTarget("devin"),
+    "devin", hookTarget("devin"),
     { PreToolUse: [{ hooks: [{ type: "command", command }] }] },
     hooksOf("devin").shape,
   )
@@ -294,7 +320,7 @@ export function cmdInstallHooks(epistemic = false) {
   console.log(`"hooks": ${JSON.stringify({ PreToolUse: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool" }] }] }, null, 2)}`)
   if (epistemic) {
     mergeHook(
-      hookTarget("claude"),
+      "claude", hookTarget("claude"),
       {
         hooks: {
           Stop: [{ hooks: [{ type: "command", command: stopCmd }] }],

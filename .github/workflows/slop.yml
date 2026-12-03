@@ -22,6 +22,7 @@ jobs:
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node tests/skill-install/test.mjs
       - run: node tests/harness-install/test.mjs
+      - run: node tests/harness-install/hook-modified.mjs
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
       - run: node tests/detection-quality/test.mjs
