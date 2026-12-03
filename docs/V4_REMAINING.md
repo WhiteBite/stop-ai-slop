@@ -116,9 +116,13 @@ surrogates (including in overwritten duplicate keys), a UTF-8 BOM, malformed
 entries and empty arrays; names in
 diagnostics are sanitized. A missing explicit override is an
 error in both engines. A missing default corpus remains exit 0 in Node but exit
-2 in native. Limits do not provide race-free filesystem
-access. This is recall on a narrow positive corpus, not a false-positive or
-whole-engine quality guarantee.
+2 in native. Stable symlinked corpora remain accepted. Node uses nonblocking
+open where available and compares descriptor/path metadata before and after
+reading; a path disappearing after preflight is an error, not a missing default.
+Native still has a check/open race that may block on a substituted FIFO, and
+neither engine provides race-free filesystem access or an atomic snapshot.
+This is recall on a narrow positive corpus, not a false-positive or whole-engine
+quality guarantee.
 
 `--stdin-path` reads a post-write hook payload, scans the named file, returns 2
 and emits findings on stderr for errors. Missing/unrecognized paths are ignored;

@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs"
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { basename, join } from "node:path"
 import { TextDecoder } from "node:util"
 import { auditLogPath } from "../gate/audit.mjs"
@@ -7,6 +7,7 @@ import { detectCommentSlop } from "../detect.mjs"
 import { profileFor } from "../profiles.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { sameFileVersion } from "../runtime/file-version.mjs"
 import { validJsonUnicodeEscapes, validUnicodeStrings } from "../runtime/unicode-strings.mjs"
 import { RULE_BY_ID } from "../rules.mjs"
 
@@ -85,13 +86,15 @@ const MAX_CORPUS_ENTRIES = 20000
 
 export function loadDetBenchCorpus(path) {
   let fd
+  let sawPath = false
   try {
-    const stat = statSync(path)
-    if (!stat.isFile() || stat.size > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
-    fd = openSync(path, "r")
-    const opened = fstatSync(fd)
-    if (!opened.isFile() || opened.size > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
-    const bytes = Buffer.allocUnsafe(MAX_CORPUS_BYTES + 1)
+    const stat = statSync(path, { bigint: true })
+    sawPath = true
+    if (!stat.isFile() || stat.size > BigInt(MAX_CORPUS_BYTES)) return { corpus: null, missing: false }
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
+    const opened = fstatSync(fd, { bigint: true })
+    if (!sameFileVersion(stat, opened) || opened.size > BigInt(MAX_CORPUS_BYTES)) return { corpus: null, missing: false }
+    const bytes = Buffer.allocUnsafe(Number(opened.size) + 1)
     let used = 0
     while (used < bytes.length) {
       const count = readSync(fd, bytes, used, bytes.length - used, null)
@@ -99,6 +102,9 @@ export function loadDetBenchCorpus(path) {
       used += count
     }
     if (used > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
+    const after = fstatSync(fd, { bigint: true })
+    const current = statSync(path, { bigint: true })
+    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(used) !== after.size) return { corpus: null, missing: false }
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
     if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
     const parsed = JSON.parse(text)
@@ -106,7 +112,7 @@ export function loadDetBenchCorpus(path) {
     if (!parsed.every((entry) => validEntry(entry) && RULE_BY_ID.has(entry.rule) && profileFor(entry.file))) return { corpus: null, missing: false }
     return { corpus: parsed, missing: false }
   } catch (error) {
-    return { corpus: null, missing: error?.code === "ENOENT" }
+    return { corpus: null, missing: !sawPath && error?.code === "ENOENT" }
   } finally {
     if (fd !== undefined) closeSync(fd)
   }
