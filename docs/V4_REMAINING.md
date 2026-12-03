@@ -111,9 +111,10 @@ installed and does not implement `--fix-suggestions`.
 receipts and checks their digest, result, optional age and current workspace tree.
 It supports native text/JSON/SARIF/agent reporting and returns 0 for an accepted
 receipt, 1 for invalid/stale/failed/expired receipts and 2 for unsupported inputs
-or I/O errors. The native checker requires a strict v1 structure, integer
-`--max-age`, a valid UTC timestamp and matching file count; unlike Node it
-rejects a future timestamp when checking age. It refuses files over 4 MiB,
+or I/O errors. Both checkers require a v1 structure, valid UTC timestamp and
+matching file count, and reject a future timestamp when checking age. Native
+requires integer `--max-age`; Node accepts positive fractional values. Native
+refuses files over 4 MiB,
 rather than accepting Node's size-and-mtime surrogate hash, and rejects
 non-UTF-8 paths, non-regular receipts and filesystem read errors. Node's custom
 receipt inside the scanned tree still affects that tree unless excluded.
@@ -125,6 +126,28 @@ filesystem changes or path replacement can change what is checked. Treat it as
 an advisory mechanism, not an authorization or security boundary. Config and
 filesystem compatibility remain limited; Linux process tests cover both
 Node-produced and native-produced receipts and deliberate refusal cases.
+
+Node `--verify` invalidates the default receipt before starting a command; a
+custom receipt invalidates both the default and custom receipt. It rejects
+static symlink/hardlink receipt targets and a symlinked `.stop-ai-slop`
+directory, and uses `O_NOFOLLOW` where available. After pending is written,
+interruption during the command or workspace hash failure leaves an invalid
+receipt. Explicit Node
+`--check-receipt` does not allow rule configuration to suppress or downgrade
+receipt failures. Tree traversal read errors now fail the check rather than
+silently omitting those files. Existing Node receipts with malformed fields or
+invalid timestamps are rejected even if their digest matches.
+
+These are best-effort checks: parent components of arbitrary custom paths can
+still be links; filesystem checks and writes are not race-free, and pending
+writes are not atomic or durable across power loss. Node does not preflight the
+whole workspace before running the command, nor verify that the command did not
+change the pending receipt. Large files still use size and mtime, and symlinks
+and excluded paths are not covered. Commands are not sandboxed, can modify the
+workspace or forge a v1 receipt and may leave child processes. Stop findings
+remain subject to harness rule configuration, and `--no-receipt-required`
+explicitly disables the receipt requirement. Do not rely on this mechanism as
+proof of execution or as an authorization boundary.
 
 The experimental POSIX `--verify --cmd '<command>'` runs `/bin/sh -c` from the
 workspace root and writes a compatible v1 receipt. It does not sandbox the

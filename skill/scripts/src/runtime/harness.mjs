@@ -322,7 +322,8 @@ export function cmdCheckReceipt(opts = {}) {
       receiptPath: opts.receiptPath ?? null,
       maxAgeSec: opts.maxAgeSec,
     })
-    return finishHarness(res.findings, ctx.config, opts)
+    // An explicit receipt check must not turn an invalid receipt into success.
+    return finishHarness(res.findings, null, opts)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
