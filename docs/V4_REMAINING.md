@@ -254,6 +254,19 @@ boundary. Filesystem checks are not race-free, dependencies are not installed, a
 a finite set of textual operators cannot establish test adequacy. Node's mutation
 runner and native runner intentionally differ in isolation and error handling.
 
+Node mutation aborts with exit 2 rather than reporting a kill when the shell
+fails to start, times out, exceeds its 4 MiB output buffer, is directly signaled,
+or gives no exit status. No candidates also returns 2 rather than a 100% score.
+Only an ordinary nonzero shell exit counts as a kill; a shell may translate a
+child signal or command-not-found into such an exit, so this is not proof that a
+meaningful test caught the mutant. Node defaults to a 30-second per-command
+`spawnSync` timeout, but does not guarantee descendant termination or an absolute
+wall-clock bound: children may retain pipes or ignore signals. The runner reuses
+one temporary workspace between tests, and shares the original `node_modules`
+through a symlink where possible; commands can leave state or change shared files.
+It is not a sandbox, and differs from the fresh-copy native runner. Only trusted
+commands should be run. POSIX signal/timeout tests were run on Linux, not Windows.
+
 ### Experimental native stop guard
 
 With native opt-in and `--install-hooks --epistemic`, the launcher handles Claude

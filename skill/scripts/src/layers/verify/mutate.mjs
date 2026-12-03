@@ -75,7 +75,15 @@ function copyWorkspaceForMutation(root) {
 
 function runTestCmd(cmd, cwd, timeoutMs) {
   const res = spawnSync(cmd, { cwd, shell: true, encoding: "utf8", timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 })
-  return typeof res.status === "number" ? res.status : 1
+  if (res.error) {
+    const detail = res.error.code === "ETIMEDOUT" ? "timed out" :
+      res.error.code === "ENOBUFS" ? "output limit exceeded" : `could not run: ${res.error.message}`
+    throw new Error(`slop-gate: --mutate test command ${detail}`)
+  }
+  if (res.signal !== null || typeof res.status !== "number") {
+    throw new Error(`slop-gate: --mutate test shell terminated without an exit status${res.signal ? ` (${res.signal})` : ""}`)
+  }
+  return res.status
 }
 
 export function runMutationTest(paths, root, opts = {}) {
@@ -106,7 +114,7 @@ export function runMutationTest(paths, root, opts = {}) {
 
   const selected = candidates.slice(0, maxMutants)
   if (selected.length === 0) {
-    return { total: 0, killed: 0, survived: 0, score: 100, findings: [] }
+    throw new Error("slop-gate: --mutate has no mutation candidates; test effectiveness not measured")
   }
 
   const workDir = copyWorkspaceForMutation(root)
@@ -123,7 +131,12 @@ export function runMutationTest(paths, root, opts = {}) {
       const lines = original.replaceAll("\r\n", "\n").split("\n")
       lines[m.idx] = m.mutatedLine
       writeFileSync(targetAbs, lines.join("\n"))
-      const code = runTestCmd(testCmd, workDir, timeoutMs)
+      let code
+      try {
+        code = runTestCmd(testCmd, workDir, timeoutMs)
+      } catch (error) {
+        throw new Error(`${m.rel}:${m.lineNo} ${m.op}: ${error instanceof Error ? error.message : String(error)}`)
+      }
       writeFileSync(targetAbs, original)
       if (code !== 0) {
         killed++
