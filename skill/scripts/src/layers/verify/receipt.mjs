@@ -6,7 +6,7 @@ import { TextDecoder } from "node:util"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { sanitizeQuotedSnippet } from "../../runtime/report.mjs"
-import { validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
+import { validJsonUnicodeEscapes, validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
 
 export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
 const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".git", "node_modules"])
@@ -160,6 +160,7 @@ function readReceipt(path) {
     }
     if (used > MAX_RECEIPT_BYTES) throw new Error("receipt exceeds 1 MiB")
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
+    if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
     return JSON.parse(text)
   } finally {
     closeSync(fd)

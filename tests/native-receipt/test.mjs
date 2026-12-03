@@ -66,6 +66,8 @@ try {
   saved.cmd = "a command never run"; put(saved); assert.equal(check().status, 0)
   assert.equal(run(process.execPath, [nodeCli, "--check-receipt"]).status, 0, "Node v1 digest is also forgeable")
   writeFileSync(receiptPath, "{invalid"); assert.equal(check().status, 1)
+  writeFileSync(receiptPath, `{"extra":"\\ud800","extra":"ok",${JSON.stringify(saved).slice(1)}`)
+  assert.equal(check().status, 1, "duplicate keys cannot hide a lone surrogate")
   // Bounded and strict decoding of the input file, independently of the tree.
   put(saved)
   const encoded = readFileSync(receiptPath)

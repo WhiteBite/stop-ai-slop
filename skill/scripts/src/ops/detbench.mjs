@@ -7,7 +7,7 @@ import { detectCommentSlop } from "../detect.mjs"
 import { profileFor } from "../profiles.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
-import { validUnicodeStrings } from "../runtime/unicode-strings.mjs"
+import { validJsonUnicodeEscapes, validUnicodeStrings } from "../runtime/unicode-strings.mjs"
 import { RULE_BY_ID } from "../rules.mjs"
 
 export const DETBENCH_FILENAME = "detbench-corpus.json"
@@ -100,6 +100,7 @@ export function loadDetBenchCorpus(path) {
     }
     if (used > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
+    if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
     const parsed = JSON.parse(text)
     if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > MAX_CORPUS_ENTRIES || !validUnicodeStrings(parsed)) return { corpus: null, missing: false }
     if (!parsed.every((entry) => validEntry(entry) && RULE_BY_ID.has(entry.rule) && profileFor(entry.file))) return { corpus: null, missing: false }
