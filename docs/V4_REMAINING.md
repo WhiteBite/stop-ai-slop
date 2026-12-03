@@ -151,7 +151,9 @@ Node receipt checks use bounded reads of at most 1 MiB, require strict UTF-8
 JSON and well-formed Unicode strings (including strings in overwritten duplicate
 keys), and reject static symlink and special-file
 receipt targets. On POSIX they use `O_NOFOLLOW` and `O_NONBLOCK` where
-available; filesystem identity and parent components are not race-free. Invalid
+available. Metadata from the opened descriptor and path is compared before and
+after reading as a best-effort change detector; this is not a snapshot lock or
+race-free identity check, and parent components may still be links. Invalid
 receipts are reported as findings rather than being accepted.
 
 Node `--verify` invalidates the default receipt before starting a command; a

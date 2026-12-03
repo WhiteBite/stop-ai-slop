@@ -61,6 +61,33 @@ try {
   assert.match(stop.stdout, /epistemic\/unverified-claim/)
   write({ ...valid, cmd: "never executed" }, true)
   assert.equal(checkReceipt(dir).ok, true, "unkeyed digest still cannot authenticate a receipt")
+  const versionModule = fileURLToPath(new URL("../../skill/scripts/src/layers/verify/receipt.mjs", import.meta.url))
+  const simulateVersionChange = `
+    const fs = require('node:fs');
+    const { syncBuiltinESMExports } = require('node:module');
+    const originalFstat = fs.fstatSync, originalLstat = fs.lstatSync;
+    let fdChecks = 0, pathChecks = 0;
+    const altered = stat => { const fake = Object.create(stat); Object.defineProperty(fake, 'mtimeNs', {value: stat.mtimeNs + 1n}); return fake; };
+    fs.fstatSync = function(fd, options) {
+      const stat = originalFstat.call(this, fd, options);
+      if (!options?.bigint) return stat;
+      fdChecks++;
+      return (process.argv[3] === 'open' && fdChecks === 1) || (process.argv[3] === 'read' && fdChecks === 2) ? altered(stat) : stat;
+    };
+    fs.lstatSync = function(path, options) {
+      const stat = originalLstat.call(this, path, options);
+      if (path === process.argv[2] && options?.bigint && ++pathChecks === 2 && process.argv[3] === 'path') return altered(stat);
+      return stat;
+    };
+    syncBuiltinESMExports();
+    import(require('node:url').pathToFileURL(process.argv[4]).href).then(({checkReceipt}) => {
+      if (checkReceipt(process.argv[1], {receiptPath: process.argv[2]}).ok) process.exit(1);
+    });`
+  for (const mode of ["open", "read", "path"]) {
+    const changed = spawnSync(process.execPath, ["-e", simulateVersionChange, dir, receiptPath, mode, versionModule], { encoding: "utf8", timeout: 30000 })
+    assert.equal(changed.error, undefined, changed.error?.message)
+    assert.equal(changed.status, 0, `${mode}: ${changed.stderr}`)
+  }
   const surrogate = { ...valid, cmd: String.fromCharCode(0xd800) }
   write(surrogate, true)
   assert.equal(checkReceipt(dir).ok, false, "lone surrogate is invalid")

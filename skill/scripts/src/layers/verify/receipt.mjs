@@ -151,14 +151,18 @@ export function runVerifyCommand(cmd, root, opts = {}) {
 
 const MAX_RECEIPT_BYTES = 1024 * 1024
 
+function sameReceiptVersion(a, b) {
+  return a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs
+}
+
 function readReceipt(path) {
-  const before = lstatSync(path)
-  if (!before.isFile() || before.size > MAX_RECEIPT_BYTES) throw new Error("receipt must be a regular file no larger than 1 MiB")
+  const before = lstatSync(path, { bigint: true })
+  if (!before.isFile() || before.size > BigInt(MAX_RECEIPT_BYTES)) throw new Error("receipt must be a regular file no larger than 1 MiB")
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
   const fd = openSync(path, flags)
   try {
-    const opened = fstatSync(fd)
-    if (!opened.isFile() || opened.size > MAX_RECEIPT_BYTES) throw new Error("receipt must be a regular file no larger than 1 MiB")
+    const opened = fstatSync(fd, { bigint: true })
+    if (!sameReceiptVersion(before, opened) || opened.size > BigInt(MAX_RECEIPT_BYTES)) throw new Error("receipt changed before reading")
     const bytes = Buffer.allocUnsafe(MAX_RECEIPT_BYTES + 1)
     let used = 0
     while (used < bytes.length) {
@@ -167,6 +171,9 @@ function readReceipt(path) {
       used += count
     }
     if (used > MAX_RECEIPT_BYTES) throw new Error("receipt exceeds 1 MiB")
+    const after = fstatSync(fd, { bigint: true })
+    const current = lstatSync(path, { bigint: true })
+    if (!sameReceiptVersion(opened, after) || !sameReceiptVersion(after, current) || BigInt(used) !== after.size) throw new Error("receipt changed during reading")
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
     if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
     return JSON.parse(text)
