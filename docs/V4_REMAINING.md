@@ -17,9 +17,13 @@ consistency. Skill-copy and offline npm-install tests exercise hook installation
 12 installed files match the v1.10.5 baseline after the upgrade.
 
 Installer writes are not transactional across surfaces: a later I/O error can
-leave earlier files updated. A harness-kit symlink preflight checks all hook
-targets before the first write; local tests cover symlinked files and parents.
-This is not race-free and does not provide rollback.
+leave earlier files updated. Static preflight checks hook and rules targets for
+symlinks, hardlinks and non-regular files; `--install` also checks package.json
+and the pre-commit target. Local POSIX tests cover symlinked files and parents,
+hardlinks, conflicts and unsafe command paths. This is not race-free and does
+not provide rollback; Windows behavior still requires a real platform run.
+Cursor and Devin rules files with nonidentical contents are preserved for manual
+review rather than automatically upgraded. See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
 an experimental POSIX launcher can use a user-supplied native binary for its
@@ -57,7 +61,7 @@ manual flows. Coverage must be established per harness and per surface.
 | MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
-| Detection and false positives | Native detbench passes 181/181 shared cases; experimental native mutation runner has a bounded corpus | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
+| Detection and false positives | Native detbench passes 181/181 shared positive cases; Node and native pass 24 hand-written labeled cases across six rules (12 positive, 12 negative) | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
 | Performance | Fresh-process synthetic 2,000-file benchmark exists; one-process launcher median below 10 ms in one Linux run, p95 above | Measure true cold starts and end-to-end harness latency on representative machines and workloads; meet `<10 ms` target under stated conditions |
 | Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
@@ -97,8 +101,13 @@ up important files before using this experimental mode.
 `--detbench` runs the shared `detbench-corpus.json` through the native detector;
 `STOP_AI_SLOP_DETBENCH` selects another corpus. Linux passes 181/181 entries,
 all for `multi-line-comment`; missing, empty or malformed corpora return 2 and
-misses return 1. This is recall on a narrow positive corpus, not a false-positive
-or whole-engine quality guarantee.
+misses return 1. Both engines reject corpora over 8 MiB, over 20,000 entries,
+unknown L1 rule ids, unsupported file profiles, malformed entries and empty
+arrays; names in diagnostics are sanitized. A missing explicit override is an
+error in both engines. A missing default corpus remains exit 0 in Node but exit
+2 in native. Limits do not provide race-free filesystem
+access. This is recall on a narrow positive corpus, not a false-positive or
+whole-engine quality guarantee.
 
 `--stdin-path` reads a post-write hook payload, scans the named file, returns 2
 and emits findings on stderr for errors. Missing/unrecognized paths are ignored;

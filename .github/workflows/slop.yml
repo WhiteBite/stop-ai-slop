@@ -25,8 +25,11 @@ jobs:
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
       - run: node tests/detection-quality/test.mjs
+      - run: node tests/detbench/validation.mjs
       - run: node tests/harness-install/copilot-conflicts.mjs
       - run: node tests/harness-install/symlinks.mjs
+      - run: node tests/harness-install/rules-security.mjs
+      - run: node tests/harness-install/surfaces.mjs
       - run: node tests/cli-output/test.mjs
       - run: node tests/harness-install/golden.mjs
       - run: node tests/harness-install/vendor-integrity.mjs
@@ -75,6 +78,7 @@ jobs:
       - run: node tests/native-baseline/test.mjs target/release/stop-ai-slop
       - run: node tests/native-fix/test.mjs target/release/stop-ai-slop
       - run: node tests/native-detbench/test.mjs target/release/stop-ai-slop
+      - run: node tests/detection-quality/native.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
       - run: node tests/native-verify/test.mjs target/release/stop-ai-slop
       - run: node tests/native-mutation/test.mjs target/release/stop-ai-slop

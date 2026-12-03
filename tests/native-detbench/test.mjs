@@ -21,10 +21,16 @@ try {
   const miss = { file: "x.ts", rule: "multi-line-comment", lines: ["const x = 1"] }
   const both = run(JSON.stringify([positive, miss]))
   assert.equal(both.status, 1); assert.match(both.stdout, /1\/2 cases passed/); assert.match(both.stderr, /detbench miss/)
-  for (const invalid of ["[]", "{}", "{", JSON.stringify([{ file: "x.ts", rule: "x", lines: [5] }])]) {
+  const controls = [0x1b, 0x202e].map((value) => String.fromCharCode(value))
+  const unsafePath = { ...miss, file: `unsafe${controls[0]}[31m${controls[1]}name.ts` }
+  const escaped = run(JSON.stringify([unsafePath]))
+  assert.equal(escaped.status, 1); assert.ok(controls.every((control) => !escaped.stderr.includes(control))); assert.match(escaped.stderr, /unsafe/)
+  for (const invalid of ["[]", "{}", "{", JSON.stringify([{ file: "x.ts", rule: "x", lines: [5] }]), JSON.stringify([positive, { file: "x.ts", rule: "unknown-rule", lines: ["// x"] }]), JSON.stringify([{ file: "unknown.not-a-profile", rule: "multi-line-comment", lines: ["// x"] }]), JSON.stringify(Array(20001).fill(positive)), " ".repeat(8 * 1024 * 1024 + 1)]) {
     const out = run(invalid); assert.equal(out.status, 2); assert.equal(out.stdout, "")
   }
   rmSync(corpus); assert.equal(run(null).status, 2)
+  const folder = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: dir }, encoding: "utf8", timeout: 30000 })
+  assert.equal(folder.status, 2); assert.equal(folder.stdout, "")
   for (const args of [["--detbench", "--fix"], ["--fix", "--detbench"], ["--detbench", "--baseline-write"], ["--detbench", "--staged"], ["--detbench", "--harness"]]) assert.equal(run("[]", args).status, 2, args.join(" "))
   console.log(`native detbench: shared ${total}-case corpus, misses, invalid inputs and option guards passed`)
 } finally { rmSync(dir, { recursive: true, force: true }) }
