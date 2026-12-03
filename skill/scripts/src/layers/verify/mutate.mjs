@@ -1,7 +1,7 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
-import { basename, join, resolve } from "node:path"
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { toRel } from "../../runtime/paths.mjs"
 import { collectFiles } from "../../runtime/git.mjs"
 import { parseDiffChanges } from "../../integrity/checks.mjs"
@@ -53,6 +53,30 @@ export function generateLineMutants(rel, text, targetLines = null) {
   return mutants
 }
 
+// Preflight only: path components can still change after these checks.
+function assertMutationPath(root, path, allowDirectory = false) {
+  const absRoot = resolve(root)
+  const abs = resolve(absRoot, path)
+  const rel = relative(absRoot, abs)
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`slop-gate: --mutate path outside workspace: ${path}`)
+  }
+  let current = absRoot
+  const parts = rel ? rel.split(sep) : []
+  const rootInfo = lstatSync(current)
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("slop-gate: --mutate workspace must be a directory, not a symlink")
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part)
+    const info = lstatSync(current)
+    if (info.isSymbolicLink()) throw new Error(`slop-gate: --mutate refuses symlink path: ${path}`)
+    if (index < parts.length - 1 && !info.isDirectory()) throw new Error(`slop-gate: --mutate parent is not a directory: ${path}`)
+    if (index === parts.length - 1 && !info.isFile() && !(allowDirectory && info.isDirectory())) {
+      throw new Error(`slop-gate: --mutate requires a regular file: ${path}`)
+    }
+  }
+  if (!allowDirectory && parts.length === 0) throw new Error("slop-gate: --mutate requires a regular file")
+}
+
 function copyWorkspaceForMutation(root) {
   const workDir = mkdtempSync(join(tmpdir(), "slop-mutate-"))
   cpSync(root, workDir, {
@@ -99,15 +123,21 @@ export function runMutationTest(paths, root, opts = {}) {
     for (const [rel, entry] of changes) {
       if (entry.isDeleted || !MUTATABLE_EXT_RE.test(rel) || TEST_FILE_RE.test(rel)) continue
       const abs = resolve(root, rel)
+      // Validate containment even when the diff refers to a missing file.
+      const relativePath = relative(resolve(root), abs)
+      if (relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) throw new Error(`slop-gate: --mutate path outside workspace: ${rel}`)
       if (!existsSync(abs)) continue
+      assertMutationPath(root, abs)
       const lineSet = new Set(entry.added.map((a) => a.lineNo))
       candidates.push(...generateLineMutants(rel, readFileSync(abs, "utf8"), lineSet))
     }
   } else {
+    for (const path of paths) assertMutationPath(root, path, true)
     const files = collectFiles(paths, root, excludePaths)
     for (const abs of files) {
       const rel = toRel(root, abs)
       if (!MUTATABLE_EXT_RE.test(rel) || TEST_FILE_RE.test(rel)) continue
+      assertMutationPath(root, abs)
       candidates.push(...generateLineMutants(rel, readFileSync(abs, "utf8"), null))
     }
   }
@@ -127,6 +157,7 @@ export function runMutationTest(paths, root, opts = {}) {
     const findings = []
     for (const m of selected) {
       const targetAbs = join(workDir, m.rel)
+      assertMutationPath(workDir, targetAbs)
       const original = readFileSync(targetAbs, "utf8")
       const lines = original.replaceAll("\r\n", "\n").split("\n")
       lines[m.idx] = m.mutatedLine
@@ -137,6 +168,7 @@ export function runMutationTest(paths, root, opts = {}) {
       } catch (error) {
         throw new Error(`${m.rel}:${m.lineNo} ${m.op}: ${error instanceof Error ? error.message : String(error)}`)
       }
+      assertMutationPath(workDir, targetAbs)
       writeFileSync(targetAbs, original)
       if (code !== 0) {
         killed++
