@@ -6,6 +6,7 @@ import { TextDecoder } from "node:util"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { sanitizeQuotedSnippet } from "../../runtime/report.mjs"
+import { sameFileVersion } from "../../runtime/file-version.mjs"
 import { validJsonUnicodeEscapes, validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
 
 export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
@@ -178,10 +179,6 @@ export function runVerifyCommand(cmd, root, opts = {}) {
 }
 
 const MAX_RECEIPT_BYTES = 1024 * 1024
-
-function sameFileVersion(a, b) {
-  return a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs
-}
 
 function readReceipt(path) {
   const before = lstatSync(path, { bigint: true })

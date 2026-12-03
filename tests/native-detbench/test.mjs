@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -40,6 +40,17 @@ try {
   rmSync(corpus); assert.equal(run(null).status, 2)
   const folder = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: dir }, encoding: "utf8", timeout: 30000 })
   assert.equal(folder.status, 2); assert.equal(folder.stdout, "")
+  if (process.platform !== "win32") {
+    writeFileSync(corpus, JSON.stringify([positive]))
+    const link = join(dir, "link.json"); symlinkSync(corpus, link)
+    const symlinkResult = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: link }, encoding: "utf8", timeout: 5000 })
+    assert.equal(symlinkResult.error, undefined, symlinkResult.error?.message); assert.equal(symlinkResult.status, 0, symlinkResult.stderr)
+    const fifo = join(dir, "static.fifo")
+    if (spawnSync("mkfifo", [fifo], { timeout: 5000 }).status === 0) {
+      const fifoResult = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: fifo }, encoding: "utf8", timeout: 5000 })
+      assert.equal(fifoResult.error, undefined, fifoResult.error?.message); assert.equal(fifoResult.status, 2)
+    }
+  }
   for (const args of [["--detbench", "--fix"], ["--fix", "--detbench"], ["--detbench", "--baseline-write"], ["--detbench", "--staged"], ["--detbench", "--harness"]]) assert.equal(run("[]", args).status, 2, args.join(" "))
   console.log(`native detbench: shared ${total}-case corpus, misses, invalid inputs and option guards passed`)
 } finally { rmSync(dir, { recursive: true, force: true }) }
