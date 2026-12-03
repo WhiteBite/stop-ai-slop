@@ -65,6 +65,8 @@ jobs:
       - run: node tests/native-mutation/test.mjs target/release/stop-ai-slop
       - run: node tests/native-mutation/diff.mjs target/release/stop-ai-slop
       - run: node tests/native-package/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-ui-snapshot/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-bench/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop
@@ -193,6 +195,8 @@ jobs:
           bin=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
           node tests/native-package/test.mjs "$bin"
+          node tests/native-ui-snapshot/test.mjs "$bin"
+          node tests/native-bench/test.mjs "$bin"
           node tests/native-hook/prompt-guard.mjs "$bin"
           node tests/native-hook/stop-guard.mjs "$bin"
           node tests/native-hook/stop-transcript.mjs "$bin"
