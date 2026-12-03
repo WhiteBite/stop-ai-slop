@@ -26,6 +26,7 @@ jobs:
       - run: node tests/harness-install/duplicate-json.mjs
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
+      - run: node tests/mutation/outcomes.mjs
       - run: node tests/receipt/workspace-stability.mjs
       - run: node tests/detection-quality/test.mjs
       - run: node tests/detection-quality/challenge.mjs
