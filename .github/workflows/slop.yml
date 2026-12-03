@@ -30,6 +30,17 @@ jobs:
       - run: node tests/harness-install/vendor-integrity.mjs
       - run: node tests/harness-install/npm-package.mjs
       - run: node skill/scripts/gen-harness-support.mjs --check
+      - run: node skill/scripts/gen-catalog.mjs --check
+      - run: node skill/scripts/gen-detbench.mjs --check
+      - run: node skill/scripts/gen-docs.mjs --check
+      - run: node skill/scripts/gen-marker-manifest.mjs --check
+      - run: node skill/scripts/gen-parity-fixtures.mjs --check
+      - run: node skill/scripts/gen-schema.mjs --check
+      - run: node tests/reference-links/generator-ci.mjs
+      - run: node skill/scripts/check-generator-ci.mjs
+      - run: node tests/reference-links/test.mjs
+      - run: node tests/reference-links/documentation.mjs
+      - run: node skill/scripts/check-reference-links.mjs
       - run: node tests/pr-triage/test.mjs
 
   rust-core:
