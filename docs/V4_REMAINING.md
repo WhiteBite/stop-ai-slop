@@ -26,7 +26,11 @@ Cursor, Devin, Windsurf, Aider and Cline rules files with nonidentical contents
 and modified Copilot blocks are preserved for manual review rather than
 automatically upgraded. Modified or older pre-commit marker blocks abort
 `--install` before package changes and likewise require manual migration; exact
-current blocks can switch `--strict` modes. Installers preserve hook JSON with
+current blocks can switch `--strict` modes. On POSIX pre-commit temporary writes
+use a temporarily restricted process-wide umask, restored on failure; the
+installer adds owner execute without widening other existing mode bits. A new
+hook may be owner-only, and a failed kit write may leave a restricted temporary
+file. This is not a race-free permission boundary. Installers preserve hook JSON with
 duplicate keys or invalid UTF-8 and abort on such package.json files. See
 `docs/HARNESS_SUPPORT.md`.
 
