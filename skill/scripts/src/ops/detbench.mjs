@@ -1,15 +1,17 @@
-import { existsSync, readFileSync } from "node:fs"
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { basename, join } from "node:path"
 import { auditLogPath } from "../gate/audit.mjs"
 import { gitToplevel } from "../runtime/git.mjs"
 import { detectCommentSlop } from "../detect.mjs"
 import { profileFor } from "../profiles.mjs"
 import { T } from "../runtime/i18n.mjs"
+import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { RULE_BY_ID } from "../rules.mjs"
 
 export const DETBENCH_FILENAME = "detbench-corpus.json"
 
 export function detbenchCorpusPath(root) {
-  return process.env.STOP_AI_SLOP_DETBENCH ?? join(root, DETBENCH_FILENAME)
+  return process.env.STOP_AI_SLOP_DETBENCH || join(root, DETBENCH_FILENAME)
 }
 
 export function detbenchLogPath() {
@@ -76,16 +78,34 @@ export function normalizeDetBench(entries) {
   )
 }
 
+const MAX_CORPUS_BYTES = 8 * 1024 * 1024
+const MAX_CORPUS_ENTRIES = 20000
+
 export function loadDetBenchCorpus(path) {
-  if (!existsSync(path)) return { corpus: null, missing: true }
-  let parsed
+  let fd
   try {
-    parsed = JSON.parse(readFileSync(path, "utf8"))
-  } catch {
-    return { corpus: null, missing: false }
+    const stat = statSync(path)
+    if (!stat.isFile() || stat.size > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
+    fd = openSync(path, "r")
+    const opened = fstatSync(fd)
+    if (!opened.isFile() || opened.size > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
+    const bytes = Buffer.allocUnsafe(MAX_CORPUS_BYTES + 1)
+    let used = 0
+    while (used < bytes.length) {
+      const count = readSync(fd, bytes, used, bytes.length - used, null)
+      if (count === 0) break
+      used += count
+    }
+    if (used > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
+    const parsed = JSON.parse(bytes.subarray(0, used).toString("utf8"))
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > MAX_CORPUS_ENTRIES) return { corpus: null, missing: false }
+    if (!parsed.every((entry) => validEntry(entry) && RULE_BY_ID.has(entry.rule) && profileFor(entry.file))) return { corpus: null, missing: false }
+    return { corpus: parsed, missing: false }
+  } catch (error) {
+    return { corpus: null, missing: error?.code === "ENOENT" }
+  } finally {
+    if (fd !== undefined) closeSync(fd)
   }
-  if (!Array.isArray(parsed)) return { corpus: null, missing: false }
-  return { corpus: parsed, missing: false }
 }
 
 export function cmdDetBench() {
@@ -93,11 +113,16 @@ export function cmdDetBench() {
   const path = detbenchCorpusPath(root)
   const { corpus, missing } = loadDetBenchCorpus(path)
   if (missing) {
-    console.log(T("detbenchMissing", path))
+    const message = T("detbenchMissing", sanitizeQuotedSnippet(path, 180))
+    if (process.env.STOP_AI_SLOP_DETBENCH) {
+      console.error(message)
+      return 2
+    }
+    console.log(message)
     return 0
   }
   if (corpus === null) {
-    console.error(`slop-gate: detbench: ${path} — не JSON или не массив`)
+    console.error(`slop-gate: detbench: ${sanitizeQuotedSnippet(path, 180)} — invalid corpus (max 8 MiB, 1..20000 valid L1 entries)`)
     return 2
   }
   const perRule = new Map()
@@ -109,7 +134,7 @@ export function cmdDetBench() {
     if (ok) stat.hit++
     else {
       misses++
-      console.error(T("detbenchMissLine", entry.rule, entry.file))
+      console.error(T("detbenchMissLine", entry.rule, sanitizeQuotedSnippet(entry.file, 180)))
     }
     perRule.set(entry.rule, stat)
   }

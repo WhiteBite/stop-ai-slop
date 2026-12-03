@@ -14,6 +14,7 @@ It is intentionally not appended to `detbench-corpus.json`.
 This is a small regression set, not a random sample, blind holdout, benchmark of
 all rules/languages, or estimate of real-world false-positive rate or precision.
 Cases were written with knowledge of the detector and can overlap with existing
-tests. They contain no private project data. Only the Node L1 entry point and
-CLI are tested here; Rust and full-project, diff, config and harness behavior
-need separate evaluation. See `docs/BACKLOG.md` (QUAL-01) for the remaining work.
+tests. They contain no private project data. `node tests/detection-quality/native.mjs <binary>` runs every labeled case
+separately through native `--detbench` and asserts the named rule, including
+expected silence. Linux was tested locally; this is not proof of cross-platform
+behavior, full-project scanning, diff, config or harness behavior. See `docs/BACKLOG.md` (QUAL-01) for the remaining work.

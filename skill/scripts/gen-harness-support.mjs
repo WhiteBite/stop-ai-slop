@@ -2,22 +2,13 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { loadRegistry } from "./vendor/harness-kit/src/index.mjs"
+import { ADAPTER_DESCRIPTIONS, AGENT_HOOK_ADAPTERS, PRINTED_HOOK_ADAPTERS, RULE_ADAPTERS } from "./src/ops/harness-surfaces.mjs"
 
 const target = fileURLToPath(new URL("../../docs/HARNESS_SUPPORT.md", import.meta.url))
 const registry = loadRegistry()
-const installed = {
-  claude: "Bundled plugin; optional Stop/UserPromptSubmit hooks via `--install-hooks --epistemic`",
-  codex: "Project hook via `--install-hooks`",
-  opencode: "Separate write-time plugin; setup is manual",
-  gemini: "Hook snippet printed by `--install-hooks`; manual configuration",
-  qwen: "Hook snippet printed by `--install-hooks`; manual configuration",
-  cursor: "Project rules via `--install-rules`",
-  windsurf: "Rules via `--install-rules`",
-  aider: "Rules via `--install-rules`; invoke Aider with `--read CONVENTIONS.md`",
-  cline: "Rules via `--install-rules`",
-  devin: "Project hook and rules via `--install-hooks` / `--install-rules`",
-  copilot: "Project hook and rules via `--install-hooks` / `--install-rules`",
-  git: "Pre-commit marker block via `--install`",
+const installed = ADAPTER_DESCRIPTIONS
+for (const id of [...AGENT_HOOK_ADAPTERS.map((entry) => entry.id), ...PRINTED_HOOK_ADAPTERS, ...RULE_ADAPTERS]) {
+  if (!registry.harnesses[id] || !installed[id]) throw new Error(`missing registry entry or integration description for ${id}`)
 }
 const surfaces = ["hooks", "skills", "rules", "plugin", "mcp"]
 const rows = Object.entries(registry.harnesses).map(([id, h]) => {
@@ -29,7 +20,8 @@ const content = [
   "Generated from vendored harness-kit " + registry.registryVersion + "; run `node skill/scripts/gen-harness-support.mjs --write` after registry or integration changes.",
   "", "Registry status and surfaces below are kit metadata, **not** evidence that stop-ai-slop has been tested with that harness or version. Only the final column describes this project's current integration. A dash or absent surface is not a statement about what the product itself supports.",
   "", "Automatic installer tests exercise config generation, preservation of representative foreign hooks and idempotence. They do not launch the agents. The Node `--mcp` stdio server can be configured manually by compatible clients; client-by-client MCP setup and interoperability are not established by this table. Skill discovery, hook events, payloads and exits require testing against real product versions.",
-  "", "For shared Codex, Devin and optional Claude hook files, the installer recognizes its current scanner command and legacy paths containing a `stop-ai-slop` directory. Ambiguous commands such as another `scan.mjs --pre-tool` are left untouched, even if they happen to be an old installation. The legacy path convention remains a heuristic, not cryptographic ownership; check the config when migrating. The Copilot tool-specific file is refreshed only when its existing config matches the canonical owned shape; malformed, foreign or modified configs are preserved and reported as skipped. All hook targets are checked for symlinks before writes, but installation is not transactional; a later error may leave other surfaces updated.",
+  "", "For shared Codex, Devin and optional Claude hook files, the installer recognizes its current scanner command and legacy paths containing a `stop-ai-slop` directory. Ambiguous commands such as another `scan.mjs --pre-tool` are left untouched, even if they happen to be an old installation. The legacy path convention remains a heuristic, not cryptographic ownership; check the config when migrating. The Copilot tool-specific file is refreshed only when its existing config matches the canonical owned shape; malformed, foreign or modified configs are preserved and reported as skipped. All hook targets are checked for static symlinks, hardlinks and non-regular files before writes, but installation is not transactional; a later error may leave other surfaces updated.",
+  "", "Rules and npm/pre-commit installation check targets for static symlinks and non-regular or hardlinked files before writing. Cursor and Devin dedicated rules files are left untouched when their contents differ from the current generated version; review and remove or migrate them manually to update. Windsurf, Aider and Cline use first-line ownership markers, while Copilot uses an HTML marker block; these markers are conventions, not authentication. Ambiguous Copilot markers are skipped, and ambiguous pre-commit markers abort `--install` before changes. Npm script keys with unrecognized commands are preserved; current and conventionally recognized legacy scanner commands can be refreshed. Path checks and multi-file writes are not race-free or transactional.",
   "", "A POSIX-only experimental native pre-tool launcher can be explicitly installed for Codex, Devin and Copilot, and for the optional Claude prompt and stop guards; see `docs/V4_REMAINING.md` for setup, Node fallback and limitations. The default remains Node. Doctor checks that both the launcher and its Node scanner exist; when configured, it also reports whether the binary is executable in the doctor process environment. It does not execute the binary or verify protocol, trust, or a real harness.",
   "", "| Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |", "| --- | --- | --- | --- | --- |", ...rows, "",
   "`--doctor` checks scanner (and experimental launcher, when configured) path existence in existing Codex, Devin, Copilot and optional Claude hook configs. A successful path check does not verify event registration, command execution, payload compatibility, MCP or skills. Its native-binary check is informational and does not verify protocol, trust or the harness process environment. Missing optional surfaces are informational.", "",

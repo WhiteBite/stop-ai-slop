@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { T } from "../runtime/i18n.mjs"
 import { RULES } from "../rules.mjs"
+import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
 import {
   ConfigParseError,
   collectCommands,
@@ -54,8 +55,7 @@ function isCanonicalCopilotConfig(text, copilot) {
 }
 
 export function agentHookSurfaces() {
-  return ["codex", "devin", "copilot"].map((id) => ({ id, path: hookTarget(id), shape: hooksOf(id).shape, modes: ["--pre-tool"] }))
-    .concat([{ id: "claude", path: hookTarget("claude"), shape: hooksOf("claude").shape, modes: ["--stop-check", "--prompt-guard"] }])
+  return AGENT_HOOK_ADAPTERS.map(({ id, modes }) => ({ id, path: hookTarget(id), shape: hooksOf(id).shape, modes }))
 }
 
 const REGISTRY = loadRegistry()
@@ -72,6 +72,38 @@ const ruleTarget = (id) => {
   return renderPath(rules[0].path, { id: TOOL, tool: TOOL })
 }
 
+function assertRegularOrAbsent(path) {
+  try {
+    const info = lstatSync(path)
+    if (!info.isFile() || info.nlink !== 1) throw new Error(`target must be a regular single-link file: ${path}`)
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error
+  }
+}
+
+function ambiguousMarkers(text, open, close) {
+  const lines = text.split(/\r?\n/)
+  const openings = lines.filter((line) => line.includes(open))
+  const closings = lines.filter((line) => line.includes(close))
+  if (openings.length === 0 && closings.length === 0) return false
+  if (openings.length !== 1 || closings.length !== 1) return true
+  if (openings[0] !== open || closings[0] !== close) return true
+  return lines.indexOf(open) >= lines.indexOf(close)
+}
+
+function shellPathIsSafe(path) {
+  return !/["`$\\\r\n]/.test(path) && (process.platform !== "win32" || !/[%!]/.test(path))
+}
+
+function ownedNpmScript(command, key) {
+  if (typeof command !== "string") return false
+  const match = /^node\s+"([^"\r\n]+)"\s+(--staged(?:\s+--strict)?|scan)\s*$/.exec(command)
+  if (!match || !shellPathIsSafe(match[1])) return false
+  const path = match[1].replaceAll("\\", "/")
+  if (path !== scannerPath() && !/(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)) return false
+  return key === "stop-ai-slop" ? match[2].startsWith("--staged") : match[2] === "scan"
+}
+
 export function hooksDirFor(root) {
   return resolveHooksDir(root)
 }
@@ -82,6 +114,26 @@ export function cmdInstall(strict = false) {
   const stagedCmd = `node "${abs}" --staged${strict ? " --strict" : ""}`
   const allCmd = `node "${abs}" scan`
   const pkgPath = join(root, "package.json")
+  const hooksDir = hooksDirFor(root)
+  if (!shellPathIsSafe(abs)) {
+    console.error("slop-gate: scanner path cannot be quoted safely")
+    return 2
+  }
+  try {
+    assertNoSymlinkComponents(pkgPath)
+    assertRegularOrAbsent(pkgPath)
+    if (hooksDir !== null) {
+      const hook = join(hooksDir, "pre-commit")
+      assertNoSymlinkComponents(hook)
+      assertRegularOrAbsent(hook)
+      if (existsSync(hook) && ambiguousMarkers(readFileSync(hook, "utf8"), `# >>> ${SLOP_GATE_ID} >>>`, `# <<< ${SLOP_GATE_ID} <<<`)) {
+        throw new Error("pre-commit contains ambiguous stop-ai-slop markers; review it manually")
+      }
+    }
+  } catch (error) {
+    console.error(`slop-gate: не удалось безопасно установить гейт: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   if (existsSync(pkgPath)) {
     const raw = readFileSync(pkgPath, "utf8")
     const noBom = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
@@ -100,12 +152,22 @@ export function cmdInstall(strict = false) {
       console.error(T("pkgNotJson", pkgPath))
       return 2
     }
-    pkg.scripts = typeof pkg.scripts === "object" && pkg.scripts !== null ? pkg.scripts : {}
+    if (pkg.scripts === undefined) pkg.scripts = {}
+    else if (typeof pkg.scripts !== "object" || pkg.scripts === null || Array.isArray(pkg.scripts)) {
+      console.error("slop-gate: package.json scripts must be an object; file left untouched")
+      return 2
+    }
     const before = JSON.stringify(pkg.scripts)
     const had = Object.prototype.hasOwnProperty.call(pkg.scripts, "stop-ai-slop")
-    pkg.scripts["stop-ai-slop"] = stagedCmd
-    pkg.scripts["stop-ai-slop:all"] = allCmd
-    if (JSON.stringify(pkg.scripts) === before) console.log("slop-gate: package.json — scripts уже на месте")
+    let skipped = false
+    for (const [key, value] of [["stop-ai-slop", stagedCmd], ["stop-ai-slop:all", allCmd]]) {
+      if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key) || ownedNpmScript(pkg.scripts[key], key)) pkg.scripts[key] = value
+      else {
+        skipped = true
+        console.log(`slop-gate: package.json — scripts.${key} пропущен (чужая или изменённая команда)`)
+      }
+    }
+    if (JSON.stringify(pkg.scripts) === before) console.log(skipped ? "slop-gate: package.json — scripts не изменены" : "slop-gate: package.json — scripts уже на месте")
     else {
       const eol = raw.includes("\r\n") ? "\r\n" : "\n"
       const indent = raw.match(/^[ \t]+(?=")/m)?.[0] ?? null
@@ -117,7 +179,6 @@ export function cmdInstall(strict = false) {
   } else {
     console.log("slop-gate: package.json не найден — npm scripts пропущены")
   }
-  const hooksDir = hooksDirFor(root)
   if (hooksDir === null) {
     console.log("slop-gate: .git не найден — pre-commit hook пропущен")
     return 0
@@ -140,9 +201,13 @@ export function cmdInstall(strict = false) {
 
 export function cmdInstallHooks(epistemic = false) {
   const root = process.cwd()
-  const targets = ["codex", "devin", "copilot", ...(epistemic ? ["claude"] : [])].map(hookTarget)
+  const targets = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic).map(({ id }) => hookTarget(id))
   try {
-    for (const target of targets) assertNoSymlinkComponents(join(root, target))
+    for (const target of targets) {
+      const path = join(root, target)
+      assertNoSymlinkComponents(path)
+      assertRegularOrAbsent(path)
+    }
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
     return 2
@@ -150,16 +215,15 @@ export function cmdInstallHooks(epistemic = false) {
   const abs = scannerPath()
   const useNative = process.env.STOP_AI_SLOP_EXPERIMENTAL_NATIVE === "1" && process.platform !== "win32"
   const launcher = abs.replace(/scan\.mjs$/, "pre-tool-native.sh")
-  // A double-quoted shell path must not perform expansion or command substitution.
-  if (useNative && /["`$\\\r\n]/.test(launcher)) {
-    console.error("slop-gate: native launcher path cannot be quoted safely")
+  if (!shellPathIsSafe(useNative ? launcher : abs)) {
+    console.error("slop-gate: hook path cannot be quoted safely")
     return 2
   }
   const command = useNative ? `sh "${launcher}"` : `node "${abs}" --pre-tool`
   const stopCmd = useNative ? `sh "${launcher}" --stop-check` : `node "${abs}" --stop-check`
   const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
-  const modes = epistemic ? ["--pre-tool", "--stop-check", "--prompt-guard"] : ["--pre-tool"]
+  const modes = [...new Set(AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic).flatMap(({ modes: supported }) => supported))]
   const isMine = (cmd) => agentHookPath(cmd, modes) !== null
   const mergeHook = (rel, template, shape) => {
     const file = join(root, rel)
@@ -226,7 +290,7 @@ export function cmdInstallHooks(epistemic = false) {
           UserPromptSubmit: [{ hooks: [{ type: "command", command: promptCmd }] }],
         },
       },
-      hooksOf("codex").shape,
+      hooksOf("claude").shape,
     )
   }
   return 0
@@ -260,6 +324,16 @@ export function generateRulesContent() {
 export function cmdInstallRules() {
   const root = process.cwd()
   const body = generateRulesContent()
+  try {
+    for (const id of RULE_ADAPTERS) {
+      const target = join(root, ruleTarget(id))
+      assertNoSymlinkComponents(target)
+      assertRegularOrAbsent(target)
+    }
+  } catch (error) {
+    console.error(`slop-gate: не удалось безопасно установить правила: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   const hashMarker = "# stop-ai-slop generated rules"
   const generatedMarker = "Generated by stop-ai-slop"
   const blockOpen = "<!-- >>> stop-ai-slop >>> -->"
@@ -273,33 +347,38 @@ export function cmdInstallRules() {
     const result = writeMarkerBlock(join(root, rel), block, opts)
     console.log(message(rel, result.action))
   }
-  const writeOwned = (rel, content) => {
+  const writeUnchangedOrCreate = (rel, content, create) => {
     const file = join(root, rel)
     const prev = existsSync(file) ? readFileSync(file, "utf8") : null
-    if (prev === content) {
-      console.log(`slop-gate: ${rel} — уже на месте`)
+    if (prev !== null) {
+      console.log(message(rel, prev === content ? "unchanged" : "skipped-foreign"))
       return
     }
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, content)
-    console.log(`slop-gate: ${rel} — ${prev === null ? "создан" : "обновлён"}`)
+    create()
   }
-  writeMarked(ruleTarget("cursor"), null, {
-    variant: "mdc-frontmatter",
-    fields: [
-      ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
-      ["globs", '"**/*"'],
-      ["alwaysApply", "true"],
-    ],
-    body,
-  })
+  const cursor = ruleTarget("cursor")
+  const fields = [
+    ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
+    ["globs", '"**/*"'],
+    ["alwaysApply", "true"],
+  ]
+  const cursorContent = `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}`
+  writeUnchangedOrCreate(cursor, cursorContent, () => writeMarked(cursor, null, { variant: "mdc-frontmatter", fields, body }))
   writeMarked(ruleTarget("windsurf"), `${hashMarker}\n${body}`, { variant: "first-line-marker", marker: hashMarker })
   writeMarked(ruleTarget("aider"), `${generatedMarker}\n\n${body}`, { variant: "first-line-marker", marker: generatedMarker })
   writeMarked(ruleTarget("cline"), `${hashMarker}\n${body}`, { variant: "first-line-marker", marker: hashMarker })
-  writeOwned(ruleTarget("devin"), `${generatedMarker}\n\n${body}`)
-  writeMarked(ruleTarget("copilot"), `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`, {
-    variant: "html-block",
-    id: "stop-ai-slop",
-  })
+  const devin = ruleTarget("devin")
+  const devinContent = `${generatedMarker}\n\n${body}`
+  writeUnchangedOrCreate(devin, devinContent, () => writeMarked(devin, devinContent, { variant: "first-line-marker", marker: generatedMarker }))
+  const copilot = ruleTarget("copilot")
+  const copilotPath = join(root, copilot)
+  if (existsSync(copilotPath) && ambiguousMarkers(readFileSync(copilotPath, "utf8"), blockOpen, blockClose)) {
+    console.log(`slop-gate: ${copilot} — пропущен (неоднозначные маркеры)`)
+  } else {
+    writeMarked(copilot, `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`, {
+      variant: "html-block",
+      id: "stop-ai-slop",
+    })
+  }
   return 0
 }
