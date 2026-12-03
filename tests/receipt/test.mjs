@@ -118,6 +118,27 @@ try {
     rmSync(linked); linkSync(victim, linked)
     assert.throws(() => runVerifyCommand("exit 0", dir, { receiptPath: linked }), /regular single-link file/)
     assert.equal(readFileSync(victim, "utf8"), "do not overwrite")
+    const receiptModule = fileURLToPath(new URL("../../skill/scripts/src/layers/verify/receipt.mjs", import.meta.url))
+    const stalePreflight = `
+      const fs = require('node:fs');
+      const { syncBuiltinESMExports } = require('node:module');
+      const original = fs.lstatSync;
+      fs.lstatSync = function(path, ...args) {
+        const stat = original.call(this, path, ...args);
+        if (path !== process.argv[2]) return stat;
+        const fake = Object.create(stat);
+        Object.defineProperty(fake, 'nlink', { value: 1 });
+        return fake;
+      };
+      syncBuiltinESMExports();
+      import(require('node:url').pathToFileURL(process.argv[3]).href).then(({runVerifyCommand}) => {
+        try { runVerifyCommand('exit 0', process.argv[1], {receiptPath: process.argv[2]}); process.exit(1); }
+        catch (error) { if (!/regular single-link file/.test(error.message)) { console.error(error); process.exit(2); } }
+      });`
+    const spoofed = spawnSync(process.execPath, ["-e", stalePreflight, dir, linked, receiptModule], { encoding: "utf8", timeout: 30000 })
+    assert.equal(spoofed.error, undefined, spoofed.error?.message)
+    assert.equal(spoofed.status, 0, spoofed.stderr)
+    assert.equal(readFileSync(victim, "utf8"), "do not overwrite", "opened hardlink must be rejected before truncation even if preflight is stale")
     const other = join(dir, "other-project"), outside = join(dir, "outside")
     mkdirSync(other); mkdirSync(outside); symlinkSync(outside, join(other, ".stop-ai-slop"))
     assert.throws(() => runVerifyCommand("exit 0", other, { receiptPath: ".stop-ai-slop/nested/receipt.json" }), /must be a real directory/)
