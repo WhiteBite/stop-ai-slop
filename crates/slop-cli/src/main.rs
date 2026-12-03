@@ -18,6 +18,7 @@ mod stdin_path;
 mod stop_guard;
 mod stop_guard_data;
 mod stop_transcript;
+mod ui_snapshot;
 mod verify;
 
 use slop_core::{
@@ -57,6 +58,8 @@ struct Options {
     prose: bool,
     rhythm: bool,
     ui: bool,
+    ui_before: Option<String>,
+    ui_kept: Option<String>,
     clones: bool,
     near_clones: bool,
     clone_min_lines: Option<usize>,
@@ -140,6 +143,8 @@ fn default_options() -> Options {
         prose: false,
         rhythm: false,
         ui: false,
+        ui_before: None,
+        ui_kept: None,
         clones: false,
         near_clones: false,
         clone_min_lines: None,
@@ -386,6 +391,12 @@ fn parse_options() -> Result<Options, String> {
                 options.rhythm = true;
             }
             "--ui" => options.ui = true,
+            "--before" => {
+                options.ui_before = Some(args.next().ok_or("--before requires a snapshot path")?)
+            }
+            "--kept" => {
+                options.ui_kept = Some(args.next().ok_or("--kept requires a snapshot path")?)
+            }
             "--clones" => options.clones = true,
             "--near-clones" => options.near_clones = true,
             "--clone-min-lines" => {
@@ -406,6 +417,21 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with("--format=") => options.format = arg[9..].to_owned(),
             _ if arg.starts_with('-') => return Err(format!("unsupported native option: {arg}")),
             _ => options.paths.push(arg),
+        }
+    }
+    if options.ui_before.is_some() || options.ui_kept.is_some() {
+        if !options.ui
+            || !matches!(options.mode, ScanMode::Files)
+            || options.ui_before.is_some() && options.ui_kept.is_some()
+        {
+            return Err("native UI snapshots require --ui, ordinary file scope and only one of --before/--kept".into());
+        }
+        if options.ui_before.is_some()
+            && (options.strict || options.terse || options.format != "text")
+        {
+            return Err(
+                "native --before supports text output only, without --strict or --terse".into(),
+            );
         }
     }
     if !matches!(options.mode, ScanMode::Mutate | ScanMode::MutationPlan)
@@ -1336,6 +1362,10 @@ fn ui_scan(
         }
         findings.extend(slop_ui::checks::check_ui_file(&rel, &text, Some(&project)));
     }
+    if let Some(snapshot_path) = &options.ui_kept {
+        let (before, after) = ui_snapshot::load_and_capture(root, snapshot_path, options, config)?;
+        findings.extend(slop_ui::snapshot::compare(&before, &after)?);
+    }
     Ok(Some(config.apply(findings)))
 }
 
@@ -1564,6 +1594,9 @@ fn main() -> ExitCode {
         ScanMode::Verify => return ExitCode::from(verify::run(&opts)),
         ScanMode::Mutate | ScanMode::MutationPlan => return ExitCode::from(mutation::run(&opts)),
         _ => (),
+    }
+    if let Some(path) = &opts.ui_before {
+        return ExitCode::from(ui_snapshot::write(&opts, path));
     }
     let findings = match if matches!(opts.mode, ScanMode::CheckReceipt) {
         receipt::check(&opts).map(Some)

@@ -49,7 +49,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Drift | Native `--drift` covers imports and doc references; fixtures and four drift oracle cases pass | Broaden adversarial and cross-platform tests; address documented Node builtin and malformed-tsconfig differences |
 | Architecture | Experimental native graph, cycles, layers, limits, capabilities and hotspots | Full parity and config, paths, diff, generated filtering, formats and performance; explicitly support or reject external engines |
 | Clones | Native exact and near-clone checks | Complete parity and adversarial checks; AST Type-2/Type-3 clone work remains separate |
-| UI | Static native checks and colors | Native snapshot comparison (`--before`/`--kept`), browser/CDP where supported, config/error parity and end-to-end tests |
+| UI | Static native checks, colors and experimental static wiring snapshots (`--before`/`--kept`) | Browser/CDP where supported, wider config/error parity and end-to-end tests |
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Native `--harness`, POSIX `--verify` and isolated-workspace `--mutate` are experimental; native receipt checks exist | Validate platform and client behavior, extend mutation scope and port or explicitly defer JS diff-test |
@@ -58,7 +58,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Native detbench passes 181/181 shared cases; experimental native mutation runner has a bounded corpus | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
-| Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
+| Performance | Fresh-process synthetic 2,000-file benchmark exists; launcher exceeded 10 ms in one Linux run | Measure true cold starts and end-to-end harness latency on representative machines and workloads; meet `<10 ms` target under stated conditions |
 | Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
@@ -282,6 +282,53 @@ coverage are required before making native hooks the default. Experimental stagi
 manual attested workflow artifacts and trusted-digest installation are documented
 in `docs/NATIVE_PACKAGING.md`; the local tool does not authenticate binaries and
 the workflow has not been validated in live CI.
+
+### Native performance measurement
+
+Run the benchmark to generate a JSON report:
+
+```sh
+node skill/scripts/rust/bench-native.mjs --binary target/release/stop-ai-slop --files 2000 --rounds 5 --warmup 1
+```
+
+It creates a synthetic project of small clean JavaScript files, measures fresh
+processes for version, a single supported pre-tool payload and a full L1 scan,
+and compares Node and native stdout/exit status where both are available. On
+POSIX it also
+measures native pre-tool and the launcher and fails if its observed Node fallback
+was invoked. Native pre-tool and launcher measurements are skipped on Windows.
+The script starts each sample as a new process, but does not flush OS caches and
+runs cases in a fixed order; it is not a cold-machine or real-agent benchmark.
+The percentile uses nearest rank and very small sample counts are not robust.
+
+One Linux x64 sandbox run on an Intel Xeon 2.60 GHz, Node 22.22.3, with 2,000
+files, one warmup and five samples produced these p50 values: Node pre-tool
+97.814 ms, native pre-tool 4.808 ms, POSIX launcher 12.650 ms, Node scan 235.511
+ms and native scan 27.544 ms. These are illustrative, not performance promises;
+the launcher **did not meet** the `<10 ms` goal in this run. Different payloads,
+caches, hardware, OS, scanner features and actual harnesses may differ.
+
+### Native UI wiring snapshots
+
+The experimental native `--ui --before path.json` captures the same static
+links, fields, headings, buttons and handler counts as the JS snapshot; `--ui
+--kept path.json` compares a new capture and reports `ui/wiring-lost` alongside
+normal UI findings. Moving links, fields, headings or buttons between files is
+allowed; handler counts are compared per file. This is regex-based static
+analysis, not a browser or proof that interactions work. Snapshot capture has
+no generated-file or diff filtering, like the JS snapshot.
+
+Native restricts snapshot paths and input scopes to the project root and rejects
+symlinks in visited UI paths and snapshot parents, and non-UTF-8 paths.
+`--before` creates a new file only; it will not overwrite a snapshot. The snapshot must be version 1 with
+well-formed entries; input files are limited to 8 MiB each, 32 MiB total and
+20,000 files, and snapshot JSON to 8 MiB. Snapshot modes do not support staged or
+diff scope; unsupported cases return 2. Binary files are skipped. Filesystem
+checks are not race-free, and the snapshot can be forged or become stale; keep
+it and the working tree trusted. Browser/CDP, dynamic values and complete JS
+parity are not implemented. Process tests compare captured snapshots and four
+output formats against Node on Linux; cross-platform CI is configured but not
+verified.
 
 ### Native prompt guard
 

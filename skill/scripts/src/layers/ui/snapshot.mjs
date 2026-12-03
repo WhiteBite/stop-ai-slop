@@ -2,12 +2,12 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { toRel } from "../../runtime/paths.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
 
-const HREF_RE = /<(?:a|Link)\b[^>]*\b(?:href|to)\s*=\s*["'{]([^"'}\n]+)["'}]/gi
-const FORM_FIELD_RE = /<(?:input|textarea|select)\b([^>]*)>/gi
-const ATTR_NAME_RE = /\b(?:name|id|aria-label)\s*=\s*["']([^"']+)["']/i
-const HANDLER_RE = /\b(onClick|onSubmit|onChange|@click|@submit|onclick|onsubmit)\s*=/g
-const HEADING_RE = /<h([1-3])\b[^>]*>([^<]{2,120})<\/h\1>/gi
-const BUTTON_RE = /<button\b[^>]*>([^<]{1,80})<\/button>/gi
+export const HREF_RE = /<(?:a|Link)\b[^>]*\b(?:href|to)\s*=\s*["'{]([^"'}\n]+)["'}]/gi
+export const FORM_FIELD_RE = /<(?:input|textarea|select)\b([^>]*)>/gi
+export const ATTR_NAME_RE = /\b(?:name|id|aria-label)\s*=\s*["']([^"']+)["']/i
+export const HANDLER_RE = /\b(onClick|onSubmit|onChange|@click|@submit|onclick|onsubmit)\s*=/g
+export const HEADING_RE = /<h([1-3])\b[^>]*>([^<]{2,120})<\/h\1>/gi
+export const BUTTON_RE = /<button\b[^>]*>([^<]{1,80})<\/button>/gi
 
 function normText(s) {
   return String(s).replace(/\s+/g, " ").trim()

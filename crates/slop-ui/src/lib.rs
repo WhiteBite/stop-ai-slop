@@ -1,6 +1,7 @@
-//! UI primitives. The native CLI does not yet expose the UI layer.
+//! Static UI checks, project context and wiring snapshots.
 pub mod checks;
 pub mod color;
 mod color_data;
 mod patterns;
 pub mod project;
+pub mod snapshot;

@@ -37,3 +37,15 @@ pub const COPY_FAKE_STAT_RE: (&str, &str) = ("\\b(?:99\\.9%|10x\\s+(?:faster|bet
 pub const PROP_BOOL_NAME_RE: (&str, &str) = ("\\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*", "g");
 #[rustfmt::skip]
 pub const CSS_VAR_DEF_RE: (&str, &str) = ("(--[A-Za-z0-9_-]+)\\s*:\\s*([^;}\\n]+);", "g");
+#[rustfmt::skip]
+pub const HREF_RE: (&str, &str) = ("<(?:a|Link)\\b[^>]*\\b(?:href|to)\\s*=\\s*[\"'{]([^\"'}\\n]+)[\"'}]", "gi");
+#[rustfmt::skip]
+pub const FORM_FIELD_RE: (&str, &str) = ("<(?:input|textarea|select)\\b([^>]*)>", "gi");
+#[rustfmt::skip]
+pub const ATTR_NAME_RE: (&str, &str) = ("\\b(?:name|id|aria-label)\\s*=\\s*[\"']([^\"']+)[\"']", "i");
+#[rustfmt::skip]
+pub const HANDLER_RE: (&str, &str) = ("\\b(onClick|onSubmit|onChange|@click|@submit|onclick|onsubmit)\\s*=", "g");
+#[rustfmt::skip]
+pub const HEADING_RE: (&str, &str) = ("<h([1-3])\\b[^>]*>([^<]{2,120})<\\/h\\1>", "gi");
+#[rustfmt::skip]
+pub const BUTTON_RE: (&str, &str) = ("<button\\b[^>]*>([^<]{1,80})<\\/button>", "gi");
