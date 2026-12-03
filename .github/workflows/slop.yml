@@ -28,6 +28,7 @@ jobs:
       - run: node tests/receipt/test.mjs
       - run: node tests/receipt/process.mjs
       - run: node tests/receipt/oversize.mjs
+      - run: node tests/receipt/path-encoding.mjs
       - run: node tests/mutation/outcomes.mjs
       - run: node tests/mutation/process.mjs
       - run: node tests/mutation/paths.mjs
