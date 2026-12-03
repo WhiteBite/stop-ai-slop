@@ -28,10 +28,13 @@ try {
   const invalidUtf8 = Buffer.concat([Buffer.from('[{"file":"x.ts","rule":"multi-line-comment","lines":["'), Buffer.from([0xff]), Buffer.from('"]}]')])
   const bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify([positive]))])
   const loneSurrogate = JSON.stringify([{ ...positive, lines: [String.fromCharCode(0xd800)] }])
+  const maskedSurrogate = `[{"extra":"\\ud800","extra":"ok",${JSON.stringify(positive).slice(1)}]`
+  const validEscapedLiteral = [{ ...positive, extra: "\\ud800" }]
+  assert.equal(run(JSON.stringify(validEscapedLiteral)).status, 0, "escaped backslash is literal")
   const loneInExtraField = JSON.stringify([{ ...positive, extra: String.fromCharCode(0xdc00) }])
   const unicode = { ...positive, file: "emoji-😀.ts", lines: ["// 😀 first", "// 😀 second"] }
   assert.equal(run(JSON.stringify([unicode])).status, 0)
-  for (const invalid of ["[]", "{}", "{", invalidUtf8, bom, loneSurrogate, loneInExtraField, JSON.stringify([{ file: "x.ts", rule: "x", lines: [5] }]), JSON.stringify([positive, { file: "x.ts", rule: "unknown-rule", lines: ["// x"] }]), JSON.stringify([{ file: "unknown.not-a-profile", rule: "multi-line-comment", lines: ["// x"] }]), JSON.stringify(Array(20001).fill(positive)), " ".repeat(8 * 1024 * 1024 + 1)]) {
+  for (const invalid of ["[]", "{}", "{", invalidUtf8, bom, loneSurrogate, loneInExtraField, maskedSurrogate, JSON.stringify([{ file: "x.ts", rule: "x", lines: [5] }]), JSON.stringify([positive, { file: "x.ts", rule: "unknown-rule", lines: ["// x"] }]), JSON.stringify([{ file: "unknown.not-a-profile", rule: "multi-line-comment", lines: ["// x"] }]), JSON.stringify(Array(20001).fill(positive)), " ".repeat(8 * 1024 * 1024 + 1)]) {
     const out = run(invalid); assert.equal(out.status, 2); assert.equal(out.stdout, "")
   }
   rmSync(corpus); assert.equal(run(null).status, 2)

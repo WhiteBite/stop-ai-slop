@@ -103,7 +103,8 @@ up important files before using this experimental mode.
 all for `multi-line-comment`; missing, empty or malformed corpora return 2 and
 misses return 1. Both engines reject corpora over 8 MiB, over 20,000 entries,
 unknown L1 rule ids, unsupported file profiles, invalid UTF-8 or unpaired
-surrogates, a UTF-8 BOM, malformed entries and empty arrays; names in
+surrogates (including in overwritten duplicate keys), a UTF-8 BOM, malformed
+entries and empty arrays; names in
 diagnostics are sanitized. A missing explicit override is an
 error in both engines. A missing default corpus remains exit 0 in Node but exit
 2 in native. Limits do not provide race-free filesystem
@@ -142,7 +143,8 @@ filesystem compatibility remain limited; Linux process tests cover both
 Node-produced and native-produced receipts and deliberate refusal cases.
 
 Node receipt checks use bounded reads of at most 1 MiB, require strict UTF-8
-JSON and well-formed Unicode strings, and reject static symlink and special-file
+JSON and well-formed Unicode strings (including strings in overwritten duplicate
+keys), and reject static symlink and special-file
 receipt targets. On POSIX they use `O_NOFOLLOW` and `O_NONBLOCK` where
 available; filesystem identity and parent components are not race-free. Invalid
 receipts are reported as findings rather than being accepted.

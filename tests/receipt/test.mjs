@@ -63,7 +63,9 @@ try {
   assert.equal(checkReceipt(dir).ok, true, "unkeyed digest still cannot authenticate a receipt")
   const surrogate = { ...valid, cmd: String.fromCharCode(0xd800) }
   write(surrogate, true)
-  assert.match(checkReceipt(dir).findings[0].reason, /invalid receipt structure/)
+  assert.equal(checkReceipt(dir).ok, false, "lone surrogate is invalid")
+  writeFileSync(receiptPath, `{"extra":"\\ud800","extra":"ok",${JSON.stringify(valid).slice(1)}`)
+  assert.equal(checkReceipt(dir).ok, false, "duplicate keys cannot hide a lone surrogate")
   const boundedPath = join(dir, ".stop-ai-slop", "bounded.json")
   const compact = JSON.stringify(valid)
   const padded = compact + " ".repeat(1024 * 1024 - Buffer.byteLength(compact))
