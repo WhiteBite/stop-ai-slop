@@ -23,6 +23,8 @@ jobs:
       - run: node tests/skill-install/test.mjs
       - run: node tests/harness-install/test.mjs
       - run: node tests/native-doctor/test.mjs
+      - run: node tests/receipt/test.mjs
+      - run: node tests/detection-quality/test.mjs
       - run: node tests/harness-install/copilot-conflicts.mjs
       - run: node tests/harness-install/symlinks.mjs
       - run: node tests/cli-output/test.mjs

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, join, resolve } from "node:path"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
@@ -15,8 +15,8 @@ export function hashWorkspaceTree(root, excludePaths = []) {
     let items
     try {
       items = readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
+    } catch (error) {
+      throw new Error(`cannot read receipt workspace directory ${dir}: ${error.message}`)
     }
     for (const item of items) {
       if (item.isDirectory()) {
@@ -45,8 +45,8 @@ export function hashWorkspaceTree(root, excludePaths = []) {
         continue
       }
       buf = readFileSync(e.full)
-    } catch {
-      continue
+    } catch (error) {
+      throw new Error(`cannot read receipt workspace file ${e.rel}: ${error.message}`)
     }
     const fh = createHash("sha256").update(buf).digest("hex")
     h.update(`${e.rel}\0${fh}\n`)
@@ -68,14 +68,49 @@ export function computeReceiptDigest(payload) {
   return createHash("sha256").update(`stop-ai-slop-receipt-v1\0${canonical}`).digest("hex")
 }
 
+function validReceiptStructure(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false
+  const nonNegativeInteger = (n) => Number.isSafeInteger(n) && n >= 0
+  if (value.version !== 1 || typeof value.cmd !== "string" || !Number.isSafeInteger(value.exitCode) ||
+      typeof value.treeHash !== "string" || !/^[a-f0-9]{64}$/.test(value.treeHash) ||
+      !nonNegativeInteger(value.fileCount) || !nonNegativeInteger(value.durationMs) ||
+      !Array.isArray(value.outputTail) || !value.outputTail.every((line) => typeof line === "string") ||
+      typeof value.createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value.createdAt)) return false
+  const time = Date.parse(value.createdAt)
+  return Number.isFinite(time) && new Date(time).toISOString() === value.createdAt
+}
+
 export function resolveReceiptPath(root, customPath = null) {
   return customPath ? resolve(root, customPath) : join(root, DEFAULT_RECEIPT_REL)
+}
+
+// Static link checks are not race-free; verification commands have the user's permissions.
+function checkReceiptWriteTarget(path) {
+  try {
+    const info = lstatSync(path)
+    if (!info.isFile() || info.nlink !== 1) throw new Error(`receipt target must be a regular single-link file: ${path}`)
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error
+  }
+}
+
+function writeReceipt(path, text) {
+  checkReceiptWriteTarget(path)
+  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0)
+  writeFileSync(path, text, { flag: flags, mode: 0o600 })
 }
 
 export function runVerifyCommand(cmd, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const timeoutMs = opts.timeoutMs ?? 120000
   const receiptPath = resolveReceiptPath(root, opts.receiptPath ?? null)
+  const defaultPath = resolveReceiptPath(root)
+  const paths = [...new Set([defaultPath, receiptPath])]
+  mkdirSync(dirname(defaultPath), { recursive: true })
+  if (!lstatSync(dirname(defaultPath)).isDirectory()) throw new Error(".stop-ai-slop must be a real directory")
+  for (const path of paths) mkdirSync(dirname(path), { recursive: true })
+  for (const path of paths) checkReceiptWriteTarget(path)
+  for (const path of paths) writeReceipt(path, '{"version":0,"status":"verification in progress or interrupted"}\n')
   const started = Date.now()
   const res = spawnSync(cmd, {
     cwd: root,
@@ -100,8 +135,7 @@ export function runVerifyCommand(cmd, root, opts = {}) {
     outputTail: tailLines,
   }
   const receipt = { ...payload, receiptHash: computeReceiptDigest(payload) }
-  mkdirSync(dirname(receiptPath), { recursive: true })
-  writeFileSync(receiptPath, JSON.stringify(receipt, null, 2) + "\n")
+  writeReceipt(receiptPath, JSON.stringify(receipt, null, 2) + "\n")
   return { receipt, receiptPath, stdout: res.stdout ?? "", stderr: res.stderr ?? "", exitCode }
 }
 
@@ -142,8 +176,14 @@ export function checkReceipt(root, opts = {}) {
       ],
     }
   }
+  if (!validReceiptStructure(parsed)) {
+    return {
+      ok: false,
+      findings: [{ rel, rule: "verify/receipt-invalid", severity: "error", lineNo: 1, lines: [rel], reason: "invalid receipt structure" }],
+    }
+  }
   const expected = computeReceiptDigest(parsed)
-  if (parsed.version !== 1 || typeof parsed.treeHash !== "string" || parsed.treeHash.length !== 64 || parsed.receiptHash !== expected) {
+  if (parsed.receiptHash !== expected) {
     return {
       ok: false,
       findings: [
@@ -171,7 +211,16 @@ export function checkReceipt(root, opts = {}) {
   }
   if (typeof opts.maxAgeSec === "number" && opts.maxAgeSec > 0 && parsed.createdAt) {
     const ageSec = (Date.now() - Date.parse(parsed.createdAt)) / 1000
-    if (Number.isFinite(ageSec) && ageSec > opts.maxAgeSec) {
+    if (ageSec < 0) {
+      findings.push({
+        rel,
+        rule: "verify/receipt-invalid",
+        severity: "error",
+        lineNo: 1,
+        lines: [parsed.createdAt],
+        reason: "receipt timestamp is in the future",
+      })
+    } else if (ageSec > opts.maxAgeSec) {
       findings.push({
         rel,
         rule: "verify/receipt-invalid",
@@ -182,8 +231,14 @@ export function checkReceipt(root, opts = {}) {
       })
     }
   }
-  const { treeHash } = hashWorkspaceTree(root, excludePaths)
-  if (treeHash !== parsed.treeHash) {
+  let tree
+  try {
+    tree = hashWorkspaceTree(root, excludePaths)
+  } catch (error) {
+    findings.push({ rel, rule: "verify/receipt-invalid", severity: "error", lineNo: 1, lines: [rel], reason: `cannot check workspace tree: ${sanitizeQuotedSnippet(error.message, 120)}` })
+    return { ok: false, receipt: parsed, findings }
+  }
+  if (tree.treeHash !== parsed.treeHash || tree.fileCount !== parsed.fileCount) {
     findings.push({
       rel,
       rule: "verify/receipt-invalid",
