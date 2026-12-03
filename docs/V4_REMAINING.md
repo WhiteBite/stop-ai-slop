@@ -272,9 +272,20 @@ fails to start, times out, exceeds its 4 MiB output buffer, is directly signaled
 or gives no exit status. No candidates also returns 2 rather than a 100% score.
 Only an ordinary nonzero shell exit counts as a kill; a shell may translate a
 child signal or command-not-found into such an exit, so this is not proof that a
-meaningful test caught the mutant. Node defaults to a 30-second per-command
-`spawnSync` timeout, but does not guarantee descendant termination or an absolute
-wall-clock bound: children may retain pipes or ignore signals.
+meaningful test caught the mutant. Node uses one asynchronous process supervisor
+with a 30-second default deadline; `--mutation-timeout-ms` accepts 1–1,200,000 ms.
+It closes stdin, counts and discards each stream up to 4 MiB, and treats output
+errors or overflow as inconclusive. On POSIX, timeout, overflow, SIGINT or SIGTERM
+signals the live shell's process group with SIGKILL, best-effort. A signal received
+by the runner aborts the operation and returns 2. After failure it destroys the
+pipes and waits at most two additional seconds for shell exit before releasing its
+process handle; the deadline covers inherited pipes even if the shell exits first.
+If the shell has already exited, it does not signal the old process group (the ID
+may be reused). Windows attempts to kill only the shell, not its process tree.
+Detached children, descendants holding closed pipes, forced termination of the
+runner, signal failures and a stalled event loop can still leave processes running
+or delay cleanup. Only trusted commands are supported; this is not a sandbox.
+Node `--verify` is separate and still uses its own synchronous command runner.
 
 The copy is not a sandbox: a command with the user's privileges can access the
 original workspace, seed, network and other paths, and detached children may
@@ -294,7 +305,8 @@ and changes without added eligible lines have no candidates. Git, path validatio
 and snapshot creation are not atomic; external commands are not sandboxed.
 
 Linux tests cover isolation, selected-source drift, Git diff/index checks, output
-failures and symlink refusal; Windows and external CI have not been confirmed.
+failures, SIGINT/SIGTERM, live process-group cleanup, inherited pipes and symlink refusal.
+Windows process-tree cleanup, macOS and external CI have not been confirmed.
 
 ### Experimental native stop guard
 

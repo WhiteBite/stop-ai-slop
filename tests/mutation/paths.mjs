@@ -16,26 +16,26 @@ mkdirSync(root)
 try {
   writeFileSync(outside, source)
   writeFileSync(join(root, "app.js"), source)
-  assert.throws(() => runMutationTest([outside], root, { testCmd: "exit 0" }), /outside workspace/)
+  await assert.rejects(() => runMutationTest([outside], root, { testCmd: "exit 0" }), /outside workspace/)
   const out = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", "exit 0", outside], { cwd: root, encoding: "utf8" })
   assert.equal(out.status, 2); assert.match(out.stderr, /outside workspace/)
   const selection = new Map([["../outside.js", [{ lineNo: 1, text: "const x = 1 === 1;" }]]])
-  assert.throws(() => runMutationTest([], root, { testCmd: "exit 0", selection }), /outside workspace/)
+  await assert.rejects(() => runMutationTest([], root, { testCmd: "exit 0", selection }), /outside workspace/)
   if (process.platform !== "win32") {
     symlinkSync(outside, join(root, "link.js"))
-    assert.throws(() => runMutationTest(["link.js"], root, { testCmd: "exit 0" }), /symlink/)
+    await assert.rejects(() => runMutationTest(["link.js"], root, { testCmd: "exit 0" }), /symlink/)
     rmSync(join(root, "link.js"))
     symlinkSync(dir, join(root, "linked"), "dir")
-    assert.throws(() => runMutationTest(["linked/outside.js"], root, { testCmd: "exit 0" }), /symlink/)
-    assert.throws(() => runMutationTest(["linked"], root, { testCmd: "exit 0" }), /symlink/)
+    await assert.rejects(() => runMutationTest(["linked/outside.js"], root, { testCmd: "exit 0" }), /symlink/)
+    await assert.rejects(() => runMutationTest(["linked"], root, { testCmd: "exit 0" }), /symlink/)
     rmSync(join(root, "linked"))
     // Simulate a baseline changing the selected file inside the temporary copy.
     const script = `import {unlinkSync,symlinkSync} from 'node:fs'; unlinkSync('app.js'); symlinkSync(${JSON.stringify(outside)}, 'app.js');`
     writeFileSync(join(root, "baseline.mjs"), script)
     const cmd = `exec ${JSON.stringify(process.execPath)} baseline.mjs`
-    assert.equal(runMutationTest(["app.js"], root, { testCmd: cmd }).survived, 1)
+    assert.equal((await runMutationTest(["app.js"], root, { testCmd: cmd })).survived, 1)
     writeFileSync(join(root, "baseline.mjs"), `import {readFileSync,unlinkSync,symlinkSync} from 'node:fs'; if (readFileSync('app.js', 'utf8').includes('!==')) { unlinkSync('app.js'); symlinkSync(${JSON.stringify(outside)}, 'app.js'); }`)
-    assert.equal(runMutationTest(["app.js"], root, { testCmd: cmd }).survived, 1)
+    assert.equal((await runMutationTest(["app.js"], root, { testCmd: cmd })).survived, 1)
     assert.equal(readFileSync(outside, "utf8"), source)
     assert.equal(readFileSync(join(root, "app.js"), "utf8"), source)
   }

@@ -59,7 +59,7 @@ try {
   rmSync(join(root, ".stop-ai-slop.yaml"))
   const saved = selectMutationChanges(root, { staged: true })
   writeFileSync(file, changed.replace("flag && value", "flag || value"))
-  assert.throws(() => runMutationTest([], root, { testCmd: "exit 0", selection: saved }), /differs from mutation diff/)
+  await assert.rejects(() => runMutationTest([], root, { testCmd: "exit 0", selection: saved }), /differs from mutation diff/)
   writeFileSync(file, changed)
   const oid = git("hash-object", "-w", "a.js").trim()
   const conflict = spawnSync("git", ["update-index", "--index-info"], { cwd: root, env, encoding: "utf8", input: `100644 ${oid} 1\tconflict.js\n100644 ${oid} 2\tconflict.js\n100644 ${oid} 3\tconflict.js\n` })

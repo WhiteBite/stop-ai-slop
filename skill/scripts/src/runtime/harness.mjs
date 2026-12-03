@@ -331,13 +331,14 @@ export function cmdCheckReceipt(opts = {}) {
   }
 }
 
-export function cmdMutate(paths, opts = {}) {
+export async function cmdMutate(paths, opts = {}) {
   const ctx = prepareContext({ ...opts, staged: false, diffRef: null }, false)
   if (ctx.exit !== null) return ctx.exit
   try {
-    const res = runMutationTest(paths, ctx.root, {
+    const res = await runMutationTest(paths, ctx.root, {
       testCmd: opts.testCmd,
       maxMutants: opts.maxMutants,
+      timeoutMs: opts.mutationTimeoutMs,
       excludePaths: ctx.excludePaths,
       selection: selectMutationChanges(ctx.root, { staged: opts.staged, diffRef: opts.diffRef, excludePaths: ctx.excludePaths }),
       staged: opts.staged,
