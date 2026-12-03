@@ -9,7 +9,7 @@ const put = (rel, data) => { const file = join(dir, rel); mkdirSync(dirname(file
 const get = (rel) => JSON.parse(readFileSync(join(dir, rel), "utf8"))
 const run = (args) => { const r = spawnSync(process.execPath, [cli, "--lang", "en", ...args], { cwd: dir, encoding: "utf8" }); if (r.error) throw r.error; return r }
 const assert = (ok, detail) => { if (!ok) throw new Error(detail) }
-const group = (command) => ({ matcher: "Write", hooks: [{ type: "command", command }] })
+const group = (command) => ({ matcher: "Write|Edit|MultiEdit|write_file|replace|apply_patch", hooks: [{ type: "command", command }] })
 const foreign = [
   'node "/another/tool.mjs" --pre-tool',
   'node "/another/scan.mjs" --pre-tool',
@@ -21,9 +21,9 @@ const foreign = [
 ]
 const legacy = 'node "/old/stop-ai-slop/skill/scripts/scan.mjs" --pre-tool'
 try {
-  const mixed = { matcher: "Write", hooks: [{ type: "command", command: legacy }, { type: "command", command: "shared-tool --pre-tool" }] }
+  const mixed = { matcher: "Write|Edit|MultiEdit|write_file|replace|apply_patch", hooks: [{ type: "command", command: legacy }, { type: "command", command: "shared-tool --pre-tool" }] }
   put(".codex/hooks.json", { hooks: { PreToolUse: [...foreign.map(group), group(legacy), mixed] }, other: { keep: true } })
-  put(".devin/hooks.v1.json", { PreToolUse: [group(foreign[0]), group(legacy)] })
+  put(".devin/hooks.v1.json", { PreToolUse: [group(foreign[0]), { hooks: [{ type: "command", command: legacy }] }] })
   put(".claude/settings.json", { hooks: { Stop: [group(foreign[3])] } })
   const first = run(["--install-hooks", "--epistemic"])
   assert(first.status === 0, `install failed: ${first.stderr}`)
