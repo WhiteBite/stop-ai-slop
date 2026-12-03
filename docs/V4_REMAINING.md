@@ -59,7 +59,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Native detbench passes 181/181 shared cases; experimental native mutation runner has a bounded corpus | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
 | Performance | Warm timings only; target is unverified | Measure real cold starts and end-to-end hook latency, meet `<10 ms` target under stated conditions; benchmark 2,000-file repository |
-| Platform binaries and fallback | Experimental POSIX launcher and local binary staging/verification; no published native distribution yet | Build, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
+| Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
 ### Native harness, baseline and post-write check
@@ -243,7 +243,7 @@ protocol, buffers stdin in a private temporary file when necessary, and replays
 unsupported input or a native failure to Node. If Node is unavailable or fails,
 the launcher returns blocking exit 2. Default installations still use Node.
 
-To try it on POSIX (no prebuilt native binary is distributed):
+To try it on POSIX (there is no native release):
 
 ```sh
 cargo build -p slop-cli --release --locked
@@ -278,9 +278,10 @@ behavior, and launcher installation/replay/migration.
 This finite corpus is not full parity or validation with real harness clients;
 macOS CI is configured but has not yet been confirmed. Complete config/protocol
 parity, state concurrency, release artifacts, cross-platform and security
-coverage are required before making native hooks the default. A local staging
-and checksum-verification tool is documented in `docs/NATIVE_PACKAGING.md`; it
-does not publish, sign, or authenticate binaries.
+coverage are required before making native hooks the default. Experimental staging,
+manual attested workflow artifacts and trusted-digest installation are documented
+in `docs/NATIVE_PACKAGING.md`; the local tool does not authenticate binaries and
+the workflow has not been validated in live CI.
 
 ### Native prompt guard
 

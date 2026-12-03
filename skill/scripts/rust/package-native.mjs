@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto"
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs"
+import { dirname, join, parse, relative, resolve, sep } from "node:path"
 import { packageVersion } from "../src/runtime/version.mjs"
 
 const TARGETS = new Set(["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64", "win32-arm64"])
@@ -52,13 +52,50 @@ function stage(binary, target, dir) {
   writeFileSync(join(dir, "manifest.json"), JSON.stringify(metadata, null, 2) + "\n", { flag: "wx" })
   return verify(dir)
 }
+function checkParentDirectories(path) {
+  const parent = dirname(path)
+  const root = parse(parent).root
+  let current = root
+  for (const part of parent.slice(root.length).split(sep).filter(Boolean)) {
+    current = join(current, part)
+    if (!lstatSync(current).isDirectory()) throw new Error(`install parent must be a real directory: ${current}`)
+  }
+}
+function install(source, expected, destination) {
+  if (!/^[a-f0-9]{64}$/.test(expected)) throw new Error("expected SHA-256 must be 64 lowercase hex characters")
+  const rel = relative(source, destination)
+  if (rel === "" || (!rel.startsWith(".." + sep) && rel !== ".." && !parse(rel).root)) throw new Error("destination must not be inside artifact")
+  checkParentDirectories(destination)
+  const metadata = verify(source)
+  if (metadata.target !== `${process.platform}-${process.arch}`) throw new Error("artifact target does not match current platform")
+  if (metadata.sha256 !== expected) throw new Error("artifact digest differs from expected SHA-256")
+  const bytes = regularFile(join(source, metadata.file))
+  if (bytes.length !== metadata.size || hash(bytes) !== expected || !matchesTarget(bytes, metadata.target)) throw new Error("artifact changed during install")
+  mkdirSync(destination, { mode: 0o700 })
+  let binaryWritten = false
+  let manifestWritten = false
+  try {
+    const path = join(destination, metadata.file)
+    writeFileSync(path, bytes, { flag: "wx", mode: 0o755 }); binaryWritten = true
+    if (!metadata.target.startsWith("win32-")) chmodSync(path, 0o755)
+    writeFileSync(join(destination, "manifest.json"), JSON.stringify(metadata, null, 2) + "\n", { flag: "wx" }); manifestWritten = true
+    return verify(destination)
+  } catch (error) {
+    if (manifestWritten) { try { unlinkSync(join(destination, "manifest.json")) } catch {} }
+    if (binaryWritten) { try { unlinkSync(join(destination, metadata.file)) } catch {} }
+    try { rmdirSync(destination) } catch {}
+    throw error
+  }
+}
 try {
   const [command, ...args] = process.argv.slice(2)
   let result
   if (command === "stage" && args.length === 3) result = stage(resolve(args[0]), args[1], resolve(args[2]))
   else if (command === "verify" && args.length === 1) result = verify(resolve(args[0]))
-  else throw new Error("usage: package-native.mjs stage <binary> <target> <new-directory> | verify <directory>")
+  else if (command === "install" && args.length === 3) result = install(resolve(args[0]), args[1], resolve(args[2]))
+  else throw new Error("usage: package-native.mjs stage <binary> <target> <new-directory> | verify <directory> | install <artifact> <expected-sha256> <new-directory>")
   console.log(`native artifact: ${result.target} ${result.sha256} (${result.size} bytes)`)
+  if (command === "install") console.log(`installed binary: ${join(resolve(args[2]), result.file)}`)
 } catch (error) {
   console.error(`native artifact: ${error instanceof Error ? error.message : String(error)}`)
   process.exitCode = 1
