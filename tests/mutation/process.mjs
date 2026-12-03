@@ -5,7 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { runMutationCommand } from "../../skill/scripts/src/layers/verify/mutation-process.mjs"
+import { runCommand } from "../../skill/scripts/src/layers/verify/command-process.mjs"
+const runMutationCommand = async (command, cwd, timeoutMs) => (await runCommand(command, cwd, { timeoutMs, maxOutputBytes: 4 * 1024 * 1024, captureOutput: false, label: "--mutate test" })).exitCode
 
 const root = mkdtempSync(join(tmpdir(), "slop-mutation-process-"))
 const cli = fileURLToPath(new URL("../../skill/scripts/scan.mjs", import.meta.url))

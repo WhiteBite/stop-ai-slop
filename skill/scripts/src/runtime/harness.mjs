@@ -290,7 +290,7 @@ export function cmdUi(paths, opts = {}) {
   return finishHarness(findings, ctx.config, opts)
 }
 
-export function cmdVerify(opts = {}) {
+export async function cmdVerify(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   if (!opts.verifyCmd) {
@@ -298,9 +298,10 @@ export function cmdVerify(opts = {}) {
     return 2
   }
   try {
-    const res = runVerifyCommand(opts.verifyCmd, ctx.root, {
+    const res = await runVerifyCommand(opts.verifyCmd, ctx.root, {
       excludePaths: ctx.excludePaths,
       receiptPath: opts.receiptPath ?? null,
+      timeoutMs: opts.verifyTimeoutMs,
     })
     if (res.stdout) process.stdout.write(res.stdout)
     if (res.stderr) process.stderr.write(res.stderr)

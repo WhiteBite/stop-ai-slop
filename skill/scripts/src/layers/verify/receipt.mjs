@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto"
 import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, writeFileSync } from "node:fs"
-import { spawnSync } from "node:child_process"
+import { runCommand } from "./command-process.mjs"
 import { dirname, join, resolve } from "node:path"
+import { performance } from "node:perf_hooks"
 import { TextDecoder } from "node:util"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
@@ -112,8 +113,10 @@ function validReceiptStructure(value) {
 }
 
 export function resolveReceiptPath(root, customPath = null) {
-  return customPath ? resolve(root, customPath) : join(root, DEFAULT_RECEIPT_REL)
+  return resolve(root, customPath || DEFAULT_RECEIPT_REL)
 }
+
+const PENDING_RECEIPT = '{"version":0,"status":"verification in progress or interrupted"}\n'
 
 // Static link checks are not race-free; verification commands have the user's permissions.
 function checkReceiptWriteTarget(path) {
@@ -139,30 +142,36 @@ function writeReceipt(path, text) {
   }
 }
 
-export function runVerifyCommand(cmd, root, opts = {}) {
+export async function runVerifyCommand(cmd, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const timeoutMs = opts.timeoutMs ?? 120000
+  if (typeof cmd !== "string" || !cmd.trim() || Buffer.byteLength(cmd, "utf8") > 64 * 1024) throw new Error("slop-gate: --verify requires a nonempty --cmd of at most 64 KiB")
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000) throw new Error("slop-gate: verify timeout must be between 1 and 1200000 ms")
   const receiptPath = resolveReceiptPath(root, opts.receiptPath ?? null)
   const defaultPath = resolveReceiptPath(root)
+  if (resolve(dirname(receiptPath)) !== resolve(dirname(defaultPath))) throw new Error("--verify receipt must be a direct file inside .stop-ai-slop")
   const paths = [...new Set([defaultPath, receiptPath])]
   mkdirSync(dirname(defaultPath), { recursive: true })
   if (!lstatSync(dirname(defaultPath)).isDirectory()) throw new Error(".stop-ai-slop must be a real directory")
   for (const path of paths) mkdirSync(dirname(path), { recursive: true })
   for (const path of paths) checkReceiptWriteTarget(path)
-  for (const path of paths) writeReceipt(path, '{"version":0,"status":"verification in progress or interrupted"}\n')
-  const started = Date.now()
-  const res = spawnSync(cmd, {
-    cwd: root,
-    shell: true,
-    encoding: "utf8",
-    timeout: timeoutMs,
-    maxBuffer: 8 * 1024 * 1024,
-  })
-  const durationMs = Date.now() - started
-  const exitCode = typeof res.status === "number" ? res.status : 1
+  for (const path of paths) writeReceipt(path, PENDING_RECEIPT)
+  const started = performance.now()
+  const res = await runCommand(cmd, root, { timeoutMs, maxOutputBytes: 8 * 1024 * 1024, captureOutput: true, label: "--verify" })
+  const durationMs = Math.max(0, Math.round(performance.now() - started))
+  const exitCode = res.exitCode
   const combined = `${res.stdout ?? ""}\n${res.stderr ?? ""}`.trim()
   const tailLines = combined.split("\n").slice(-10).map((l) => sanitizeQuotedSnippet(l, 120)).filter(Boolean)
+  const checkPending = () => {
+    if (!lstatSync(dirname(defaultPath)).isDirectory()) throw new Error(".stop-ai-slop must remain a real directory")
+    for (const path of paths) {
+      checkReceiptWriteTarget(path)
+      if (!readReceiptBytes(path).equals(Buffer.from(PENDING_RECEIPT))) throw new Error(`pending receipt changed during verification: ${path}`)
+    }
+  }
+  checkPending()
   const { treeHash, fileCount } = hashWorkspaceTree(root, excludePaths)
+  checkPending()
   const payload = {
     version: 1,
     cmd: String(cmd),
@@ -180,7 +189,7 @@ export function runVerifyCommand(cmd, root, opts = {}) {
 
 const MAX_RECEIPT_BYTES = 1024 * 1024
 
-function readReceipt(path) {
+function readReceiptBytes(path) {
   const before = lstatSync(path, { bigint: true })
   if (!before.isFile() || before.size > BigInt(MAX_RECEIPT_BYTES)) throw new Error("receipt must be a regular file no larger than 1 MiB")
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
@@ -199,12 +208,16 @@ function readReceipt(path) {
     const after = fstatSync(fd, { bigint: true })
     const current = lstatSync(path, { bigint: true })
     if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(used) !== after.size) throw new Error("receipt changed during reading")
-    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
-    if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
-    return JSON.parse(text)
+    return bytes.subarray(0, used)
   } finally {
     closeSync(fd)
   }
+}
+
+function readReceipt(path) {
+  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readReceiptBytes(path))
+  if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
+  return JSON.parse(text)
 }
 
 export function checkReceipt(root, opts = {}) {

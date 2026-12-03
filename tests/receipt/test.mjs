@@ -13,7 +13,7 @@ const dir = mkdtempSync(join(tmpdir(), "slop-receipt-test-"))
 const claim = JSON.stringify({ last_assistant_message: "All tests pass." })
 try {
   writeFileSync(join(dir, "app.js"), "const value = 1\n")
-  const { receiptPath, exitCode } = runVerifyCommand(`"${process.execPath}" -e "process.exit(0)"`, dir)
+  const { receiptPath, exitCode } = await runVerifyCommand(`"${process.execPath}" -e "process.exit(0)"`, dir)
   assert.equal(exitCode, 0)
   const valid = JSON.parse(readFileSync(receiptPath, "utf8"))
   const write = (value, resign = false) => {
@@ -111,14 +111,14 @@ try {
   assert.ok(evaluateStopCheck(claim, missingRoot, { receiptPath }).findings.some((f) => f.rule === "epistemic/unverified-claim"))
 
   const pendingCommand = `"${process.execPath}" -e "const fs=require('fs');if(JSON.parse(fs.readFileSync('.stop-ai-slop/receipt.json','utf8')).version!==0)process.exit(9)"`
-  assert.equal(runVerifyCommand(pendingCommand, dir).exitCode, 0, "command must observe pending receipt")
+  assert.equal((await runVerifyCommand(pendingCommand, dir)).exitCode, 0, "command must observe pending receipt")
   const custom = join(dir, ".stop-ai-slop", "custom.json")
-  const customRun = runVerifyCommand(`"${process.execPath}" -e "process.exit(0)"`, dir, { receiptPath: custom })
+  const customRun = await runVerifyCommand(`"${process.execPath}" -e "process.exit(0)"`, dir, { receiptPath: custom })
   assert.equal(customRun.exitCode, 0)
   assert.equal(checkReceipt(dir).ok, false, "custom verification invalidates the default receipt")
   assert.equal(checkReceipt(dir, { receiptPath: custom }).ok, true)
   if (process.platform !== "win32") {
-    runVerifyCommand(`"${process.execPath}" -e "process.exit(0)"`, dir)
+    await runVerifyCommand(`"${process.execPath}" -e "process.exit(0)"`, dir)
     assert.equal(checkReceipt(dir).ok, true)
     const interrupted = spawnSync(process.execPath, [cli, "--verify", "--cmd", "kill -9 $PPID"], { cwd: dir, encoding: "utf8", timeout: 30000 })
     assert.equal(interrupted.signal, "SIGKILL", interrupted.stderr)
@@ -140,10 +140,10 @@ try {
     writeFileSync(victim, "do not overwrite")
     const linked = join(dir, ".stop-ai-slop", "linked.json")
     symlinkSync(victim, linked)
-    assert.throws(() => runVerifyCommand("exit 0", dir, { receiptPath: linked }), /regular single-link file/)
+    await assert.rejects(() => runVerifyCommand("exit 0", dir, { receiptPath: linked }), /regular single-link file/)
     assert.equal(readFileSync(victim, "utf8"), "do not overwrite")
     rmSync(linked); linkSync(victim, linked)
-    assert.throws(() => runVerifyCommand("exit 0", dir, { receiptPath: linked }), /regular single-link file/)
+    await assert.rejects(() => runVerifyCommand("exit 0", dir, { receiptPath: linked }), /regular single-link file/)
     assert.equal(readFileSync(victim, "utf8"), "do not overwrite")
     const receiptModule = fileURLToPath(new URL("../../skill/scripts/src/layers/verify/receipt.mjs", import.meta.url))
     const stalePreflight = `
@@ -158,8 +158,8 @@ try {
         return fake;
       };
       syncBuiltinESMExports();
-      import(require('node:url').pathToFileURL(process.argv[3]).href).then(({runVerifyCommand}) => {
-        try { runVerifyCommand('exit 0', process.argv[1], {receiptPath: process.argv[2]}); process.exit(1); }
+      import(require('node:url').pathToFileURL(process.argv[3]).href).then(async ({runVerifyCommand}) => {
+        try { await runVerifyCommand('exit 0', process.argv[1], {receiptPath: process.argv[2]}); process.exit(1); }
         catch (error) { if (!/regular single-link file/.test(error.message)) { console.error(error); process.exit(2); } }
       });`
     const spoofed = spawnSync(process.execPath, ["-e", stalePreflight, dir, linked, receiptModule], { encoding: "utf8", timeout: 30000 })
@@ -168,7 +168,8 @@ try {
     assert.equal(readFileSync(victim, "utf8"), "do not overwrite", "opened hardlink must be rejected before truncation even if preflight is stale")
     const other = join(dir, "other-project"), outside = join(dir, "outside")
     mkdirSync(other); mkdirSync(outside); symlinkSync(outside, join(other, ".stop-ai-slop"))
-    assert.throws(() => runVerifyCommand("exit 0", other, { receiptPath: ".stop-ai-slop/nested/receipt.json" }), /must be a real directory/)
+    await assert.rejects(() => runVerifyCommand("exit 0", other), /must be a real directory/)
+    await assert.rejects(() => runVerifyCommand("exit 0", other, { receiptPath: ".stop-ai-slop/nested/receipt.json" }), /direct file inside/)
     assert.throws(() => readFileSync(join(outside, "receipt.json")), { code: "ENOENT" })
     assert.throws(() => readFileSync(join(outside, "nested")), { code: "ENOENT" })
     rmSync(join(other, ".stop-ai-slop")); rmSync(other, { recursive: true }); rmSync(outside, { recursive: true })
@@ -176,20 +177,20 @@ try {
 
     const locked = join(dir, "locked.txt")
     writeFileSync(locked, "private")
-    runVerifyCommand("exit 0", dir)
+    await runVerifyCommand("exit 0", dir)
     chmodSync(locked, 0)
     let denied = false
     try { accessSync(locked, constants.R_OK) } catch { denied = true }
     try {
       if (denied) {
         assert.match(checkReceipt(dir).findings[0].reason, /cannot check workspace tree/)
-        assert.throws(() => runVerifyCommand("exit 0", dir), /cannot read receipt workspace file/)
+        await assert.rejects(() => runVerifyCommand("exit 0", dir), /cannot read receipt workspace file/)
         assert.equal(checkReceipt(dir).ok, false, "failed workspace hash leaves a pending receipt")
       }
     } finally { chmodSync(locked, 0o600); rmSync(locked) }
     const lockedDir = join(dir, "locked-dir")
     mkdirSync(lockedDir); writeFileSync(join(lockedDir, "file.txt"), "private")
-    runVerifyCommand("exit 0", dir)
+    await runVerifyCommand("exit 0", dir)
     chmodSync(lockedDir, 0)
     let dirDenied = false
     try { accessSync(lockedDir, constants.R_OK) } catch { dirDenied = true }

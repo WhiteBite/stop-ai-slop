@@ -5,7 +5,7 @@ import { toRel } from "../../runtime/paths.mjs"
 import { collectFiles } from "../../runtime/git.mjs"
 import { assertMatchesIndex } from "./mutation-diff.mjs"
 import { isMutationSource } from "./mutation-policy.mjs"
-import { runMutationCommand } from "./mutation-process.mjs"
+import { runCommand } from "./command-process.mjs"
 import { assertMutationPath, createMutationWorkspace, readMutationFile } from "./mutation-workspace.mjs"
 
 export const MUTATION_OPS = [
@@ -115,7 +115,7 @@ export async function runMutationTest(paths, root, opts = {}) {
     const baseline = workspace.copy("baseline")
     let baselineExit
     try {
-      baselineExit = await runMutationCommand(testCmd, baseline, timeoutMs)
+      baselineExit = (await runCommand(testCmd, baseline, { timeoutMs, maxOutputBytes: 4 * 1024 * 1024, captureOutput: false, label: "--mutate test" })).exitCode
     } catch (error) {
       throw new Error(`mutation baseline: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -137,7 +137,7 @@ export async function runMutationTest(paths, root, opts = {}) {
       writeFileSync(targetAbs, lines.join(eol))
       let code
       try {
-        code = await runMutationCommand(testCmd, workDir, timeoutMs)
+        code = (await runCommand(testCmd, workDir, { timeoutMs, maxOutputBytes: 4 * 1024 * 1024, captureOutput: false, label: "--mutate test" })).exitCode
       } catch (error) {
         throw new Error(`${m.rel}:${m.lineNo} ${m.op}: ${error instanceof Error ? error.message : String(error)}`)
       }
