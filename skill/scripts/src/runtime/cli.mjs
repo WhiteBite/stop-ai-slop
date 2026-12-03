@@ -406,6 +406,30 @@ const harnessMode =
     return parsed === null ? 2 : withPaths ? fn(positionalPaths(parsed.rest), parsed.opts) : fn(parsed.opts)
   }
 
+function mutationMode(argv, base) {
+  const allowed = new Set(["--mutate", "--staged", "--diff", "--test-cmd", "--max-mutants", "--strict", "--annotations", "--terse"])
+  const values = new Set(["--diff", "--test-cmd", "--max-mutants"])
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (!arg.startsWith("--")) continue
+    if (!allowed.has(arg)) {
+      console.error(`slop-gate: unsupported --mutate option: ${arg}`)
+      return 2
+    }
+    if (values.has(arg)) i++
+  }
+  const parsed = parseHarnessOpts(argv, base)
+  if (parsed === null) return 2
+  const { rest, opts } = parsed
+  const unsupported = rest.filter((arg) => arg.startsWith("--") && !["--mutate", "--strict", "--annotations", "--terse"].includes(arg))
+  const paths = rest.filter((arg) => arg !== "scan" && !arg.startsWith("--"))
+  if (unsupported.length || (argv.includes("--diff") && !opts.diffRef) || (opts.staged && opts.diffRef) || ((opts.staged || opts.diffRef) && paths.length)) {
+    console.error("slop-gate: --mutate does not combine scope flags, paths, or other modes")
+    return 2
+  }
+  return cmdMutate(paths.length ? paths : ["."], opts)
+}
+
 export const MODES = [
   ["--version", () => (console.log(toolVersion()), 0)],
   ["--install", (argv, { strict }) => cmdInstall(strict)],
@@ -421,7 +445,7 @@ export const MODES = [
   ["--ui", harnessMode(cmdUi)],
   ["--verify", harnessMode(cmdVerify, false)],
   ["--check-receipt", harnessMode(cmdCheckReceipt, false)],
-  ["--mutate", harnessMode(cmdMutate)],
+  ["--mutate", mutationMode],
   ["--diff-test", harnessMode(cmdDiffTest, false)],
   ["--prose", harnessMode(cmdProse)],
   ["--stop-check", harnessMode(cmdStopCheck, false)],
@@ -496,6 +520,10 @@ export function main(argv) {
       console.error(T("unknownFlag", a))
       return 2
     }
+  }
+  if (argv.includes("--mutate") && MODES.some(([flag]) => !["--mutate", "--staged", "--diff"].includes(flag) && argv.includes(flag))) {
+    console.error("slop-gate: --mutate cannot be combined with another mode")
+    return 2
   }
   for (const [flag, run] of MODES) {
     if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions, terse, knownFlags: KNOWN_FLAGS })

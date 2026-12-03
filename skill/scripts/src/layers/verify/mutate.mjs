@@ -1,14 +1,12 @@
-import { existsSync, writeFileSync } from "node:fs"
+import { writeFileSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { join, resolve } from "node:path"
 import { toRel } from "../../runtime/paths.mjs"
 import { collectFiles } from "../../runtime/git.mjs"
-import { parseDiffChanges } from "../../integrity/checks.mjs"
+import { assertMatchesIndex } from "./mutation-diff.mjs"
+import { isMutationSource } from "./mutation-policy.mjs"
 import { assertMutationPath, createMutationWorkspace, readMutationFile } from "./mutation-workspace.mjs"
-
-const MUTATABLE_EXT_RE = /\.(?:[cm]?[jt]sx?|py)$/i
-const TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__|selftest)\/|\.(?:test|spec)\.[^.]+$|_test\.[^.]+$/i
 
 export const MUTATION_OPS = [
   { name: "strict-eq", re: /===/, replace: "!==" },
@@ -69,7 +67,7 @@ function runTestCmd(cmd, cwd, timeoutMs) {
 
 export function runMutationTest(paths, root, opts = {}) {
   const testCmd = opts.testCmd
-  if (!testCmd) throw new Error("slop-gate: --mutate requires --test-cmd \"<command>\"")
+  if (typeof testCmd !== "string" || !testCmd.trim() || Buffer.byteLength(testCmd, "utf8") > 64 * 1024) throw new Error("slop-gate: --mutate requires a nonempty --test-cmd of at most 64 KiB")
   const maxMutants = opts.maxMutants ?? 25
   const timeoutMs = opts.timeoutMs ?? 30000
   if (!Number.isInteger(maxMutants) || maxMutants < 1 || maxMutants > 1000) throw new Error("slop-gate: --max-mutants must be between 1 and 1000")
@@ -77,7 +75,7 @@ export function runMutationTest(paths, root, opts = {}) {
 
   const candidates = []
   const sourceHashes = new Map()
-  function addCandidates(rel, abs, lineSet) {
+  function addCandidates(rel, abs, added) {
     assertMutationPath(root, abs)
     const { bytes } = readMutationFile(abs)
     let text
@@ -86,21 +84,21 @@ export function runMutationTest(paths, root, opts = {}) {
     if (normalized.includes("\r") || (text.includes("\r\n") && (normalized.match(/\n/g) ?? []).length !== (text.match(/\r\n/g) ?? []).length)) {
       throw new Error(`${rel}: mixed line endings unsupported`)
     }
+    if (opts.staged) assertMatchesIndex(root, rel, bytes)
+    if (added !== null) {
+      const lines = normalized.split("\n")
+      for (const item of added) {
+        if (!Number.isSafeInteger(item.lineNo) || item.lineNo < 1 || lines[item.lineNo - 1] !== item.text) throw new Error(`${rel}: working file differs from mutation diff`)
+      }
+    }
     sourceHashes.set(rel, createHash("sha256").update(bytes).digest("hex"))
-    candidates.push(...generateLineMutants(rel, text, lineSet, maxMutants - candidates.length))
+    candidates.push(...generateLineMutants(rel, text, added === null ? null : new Set(added.map((item) => item.lineNo)), maxMutants - candidates.length))
   }
-  if (opts.diffText !== null && opts.diffText !== undefined) {
-    const changes = parseDiffChanges(opts.diffText)
-    for (const [rel, entry] of changes) {
+  if (opts.selection !== null && opts.selection !== undefined) {
+    for (const [rel, added] of opts.selection) {
       if (candidates.length >= maxMutants) break
-      if (entry.isDeleted || !MUTATABLE_EXT_RE.test(rel) || TEST_FILE_RE.test(rel)) continue
       const abs = resolve(root, rel)
-      // Validate containment even when the diff refers to a missing file.
-      const relativePath = relative(resolve(root), abs)
-      if (relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) throw new Error(`slop-gate: --mutate path outside workspace: ${rel}`)
-      if (!existsSync(abs)) continue
-      const lineSet = new Set(entry.added.map((a) => a.lineNo))
-      addCandidates(rel, abs, lineSet)
+      addCandidates(rel, abs, added)
     }
   } else {
     for (const path of paths) assertMutationPath(root, path, true)
@@ -108,7 +106,7 @@ export function runMutationTest(paths, root, opts = {}) {
     for (const abs of files) {
       if (candidates.length >= maxMutants) break
       const rel = toRel(root, abs)
-      if (!MUTATABLE_EXT_RE.test(rel) || TEST_FILE_RE.test(rel)) continue
+      if (!isMutationSource(rel)) continue
       addCandidates(rel, abs, null)
     }
   }

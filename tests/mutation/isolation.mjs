@@ -13,7 +13,8 @@ const root = join(parent, "project")
 const cli = fileURLToPath(new URL("../../skill/scripts/scan.mjs", import.meta.url))
 const app = join(root, "app.js")
 const original = "const x = 1 === 1 && true;\r\nconst y = 2;\r\n"
-const cmd = `${JSON.stringify(process.execPath)} check.mjs`
+const nodeCommand = process.platform === "win32" ? `"${process.execPath}"` : `'${process.execPath.replaceAll("'", "'\\''")}'`
+const cmd = `${nodeCommand} check.mjs`
 mkdirSync(root)
 const previousTmp = process.env.TMPDIR
 if (process.platform !== "win32") process.env.TMPDIR = parent
@@ -29,7 +30,7 @@ try {
   assert.equal(existsSync(join(root, "marker")), false)
   const cliRun = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", cmd, "app.js"], { cwd: root, encoding: "utf8" })
   assert.equal(cliRun.status, 0, cliRun.stderr); assert.match(cliRun.stdout, /killed 0\/2/)
-  assert.throws(() => runMutationTest(["app.js"], root, { testCmd: cmd, diffText: "" }), /not measured/)
+  assert.throws(() => runMutationTest(["app.js"], root, { testCmd: cmd, selection: new Map() }), /not measured/)
   assert.throws(() => runMutationTest(["app.js"], root, { testCmd: cmd, maxMutants: 1001 }), /between 1 and 1000/)
   writeFileSync(app, "const x = 1 === 1;\r\nconst y = 2;\n")
   assert.throws(() => runMutationTest(["app.js"], root, { testCmd: cmd }), /mixed line endings/)
