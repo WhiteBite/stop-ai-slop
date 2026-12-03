@@ -18,11 +18,17 @@ function run(input) {
   return result
 }
 try {
+  const unicode = { ...positive, file: "emoji-😀.ts", lines: ["// 😀 first", "// 😀 second"] }
+  assert.equal(run(JSON.stringify([unicode])).status, 0, "well-formed surrogate pairs must remain accepted")
   let out = run(JSON.stringify([positive, miss])); assert.equal(out.status, 1); assert.match(out.stdout, /recall 1\/2/)
   assert.ok(controls.every((control) => !out.stderr.includes(control))); assert.match(out.stderr, /bad/)
-  const invalids = ["[]", "{}", "{", "[null]", JSON.stringify([positive, { ...positive, rule: "not-a-rule" }]), JSON.stringify([{ ...positive, file: "x.unknown-extension" }]), JSON.stringify([{ ...positive, lines: [5] }]), JSON.stringify(Array(20001).fill(positive)), " ".repeat(8 * 1024 * 1024 + 1)]
+  const invalidUtf8 = Buffer.concat([Buffer.from('[{"file":"x.ts","rule":"multi-line-comment","lines":["'), Buffer.from([0xff]), Buffer.from('"]}]')])
+  const bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify([positive]))])
+  const loneSurrogate = JSON.stringify([{ ...positive, lines: [String.fromCharCode(0xd800)] }])
+  const loneInExtraField = JSON.stringify([{ ...positive, extra: String.fromCharCode(0xdc00) }])
+  const invalids = ["[]", "{}", "{", "[null]", invalidUtf8, bom, loneSurrogate, loneInExtraField, JSON.stringify([positive, { ...positive, rule: "not-a-rule" }]), JSON.stringify([{ ...positive, file: "x.unknown-extension" }]), JSON.stringify([{ ...positive, lines: [5] }]), JSON.stringify(Array(20001).fill(positive)), " ".repeat(8 * 1024 * 1024 + 1)]
   for (const invalid of invalids) {
-    out = run(invalid); assert.equal(out.status, 2, invalid.slice(0, 100)); assert.equal(out.stdout, "")
+    out = run(invalid); assert.equal(out.status, 2, String(invalid).slice(0, 100)); assert.equal(out.stdout, "")
     assert.doesNotMatch(out.stderr, /TypeError/); assert.ok(!out.stderr.includes(controls[0]))
   }
   rmSync(path)

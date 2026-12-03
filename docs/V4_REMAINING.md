@@ -102,8 +102,9 @@ up important files before using this experimental mode.
 `STOP_AI_SLOP_DETBENCH` selects another corpus. Linux passes 181/181 entries,
 all for `multi-line-comment`; missing, empty or malformed corpora return 2 and
 misses return 1. Both engines reject corpora over 8 MiB, over 20,000 entries,
-unknown L1 rule ids, unsupported file profiles, malformed entries and empty
-arrays; names in diagnostics are sanitized. A missing explicit override is an
+unknown L1 rule ids, unsupported file profiles, invalid UTF-8 or unpaired
+surrogates, a UTF-8 BOM, malformed entries and empty arrays; names in
+diagnostics are sanitized. A missing explicit override is an
 error in both engines. A missing default corpus remains exit 0 in Node but exit
 2 in native. Limits do not provide race-free filesystem
 access. This is recall on a narrow positive corpus, not a false-positive or

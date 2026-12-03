@@ -1,5 +1,6 @@
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { basename, join } from "node:path"
+import { TextDecoder } from "node:util"
 import { auditLogPath } from "../gate/audit.mjs"
 import { gitToplevel } from "../runtime/git.mjs"
 import { detectCommentSlop } from "../detect.mjs"
@@ -78,6 +79,27 @@ export function normalizeDetBench(entries) {
   )
 }
 
+function validUnicodeStrings(value) {
+  const stack = [value]
+  while (stack.length > 0) {
+    const item = stack.pop()
+    if (typeof item === "string") {
+      for (let i = 0; i < item.length; i++) {
+        const code = item.charCodeAt(i)
+        if (code >= 0xd800 && code <= 0xdbff) {
+          const next = item.charCodeAt(++i)
+          if (!(next >= 0xdc00 && next <= 0xdfff)) return false
+        } else if (code >= 0xdc00 && code <= 0xdfff) return false
+      }
+    } else if (Array.isArray(item)) {
+      for (const child of item) stack.push(child)
+    } else if (item !== null && typeof item === "object") {
+      for (const [key, child] of Object.entries(item)) stack.push(key, child)
+    }
+  }
+  return true
+}
+
 const MAX_CORPUS_BYTES = 8 * 1024 * 1024
 const MAX_CORPUS_ENTRIES = 20000
 
@@ -97,8 +119,9 @@ export function loadDetBenchCorpus(path) {
       used += count
     }
     if (used > MAX_CORPUS_BYTES) return { corpus: null, missing: false }
-    const parsed = JSON.parse(bytes.subarray(0, used).toString("utf8"))
-    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > MAX_CORPUS_ENTRIES) return { corpus: null, missing: false }
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used))
+    const parsed = JSON.parse(text)
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > MAX_CORPUS_ENTRIES || !validUnicodeStrings(parsed)) return { corpus: null, missing: false }
     if (!parsed.every((entry) => validEntry(entry) && RULE_BY_ID.has(entry.rule) && profileFor(entry.file))) return { corpus: null, missing: false }
     return { corpus: parsed, missing: false }
   } catch (error) {
