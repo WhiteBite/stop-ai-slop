@@ -264,8 +264,14 @@ meaningful test caught the mutant. Node defaults to a 30-second per-command
 wall-clock bound: children may retain pipes or ignore signals. The runner reuses
 one temporary workspace between tests, and shares the original `node_modules`
 through a symlink where possible; commands can leave state or change shared files.
-It is not a sandbox, and differs from the fresh-copy native runner. Only trusted
-commands should be run. POSIX signal/timeout tests were run on Linux, not Windows.
+Node now preflights selected paths as regular files inside the workspace without
+symlink components, and repeats the check on copied targets after the baseline
+and before restoration. This prevents common static symlink/outside-path writes,
+but checks and subsequent reads/writes are not atomic; concurrent replacement,
+parent components above the root, other copied symlinks and the command itself
+remain outside this protection. It is not a sandbox, and differs from the
+fresh-copy native runner. Only trusted commands should be run. POSIX symlink,
+signal and timeout tests were run on Linux, not Windows.
 
 ### Experimental native stop guard
 
