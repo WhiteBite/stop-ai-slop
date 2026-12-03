@@ -157,7 +157,9 @@ receipts are reported as findings rather than being accepted.
 Node `--verify` invalidates the default receipt before starting a command; a
 custom receipt invalidates both the default and custom receipt. It rejects
 static symlink/hardlink receipt targets and a symlinked `.stop-ai-slop`
-directory, and uses `O_NOFOLLOW` where available. After pending is written,
+directory. The writer uses `O_NOFOLLOW`/`O_NONBLOCK` where available and checks
+that the opened descriptor is a regular single-link file before truncation.
+This narrows, but does not eliminate, path and link races. After pending is written,
 interruption during the command or workspace hash failure leaves an invalid
 receipt. Explicit Node
 `--check-receipt` does not allow rule configuration to suppress or downgrade

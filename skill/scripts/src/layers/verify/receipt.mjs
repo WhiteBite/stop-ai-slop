@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, join, resolve } from "node:path"
 import { TextDecoder } from "node:util"
@@ -98,8 +98,16 @@ function checkReceiptWriteTarget(path) {
 
 function writeReceipt(path, text) {
   checkReceiptWriteTarget(path)
-  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0)
-  writeFileSync(path, text, { flag: flags, mode: 0o600 })
+  const flags = constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  const fd = openSync(path, flags, 0o600)
+  try {
+    const opened = fstatSync(fd)
+    if (!opened.isFile() || opened.nlink !== 1) throw new Error(`receipt target must be a regular single-link file: ${path}`)
+    ftruncateSync(fd, 0)
+    writeFileSync(fd, text)
+  } finally {
+    closeSync(fd)
+  }
 }
 
 export function runVerifyCommand(cmd, root, opts = {}) {
