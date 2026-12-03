@@ -48,22 +48,27 @@ function workspaceFileFingerprint(path) {
 
 export function hashWorkspaceTree(root, excludePaths = []) {
   const entries = []
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
   const walk = (dir) => {
     let items
     try {
-      items = readdirSync(dir, { withFileTypes: true })
+      items = readdirSync(dir, { withFileTypes: true, encoding: "buffer" })
     } catch (error) {
       throw new Error(`cannot read receipt workspace directory ${dir}: ${error.message}`)
     }
     for (const item of items) {
+      let name
+      try { name = decoder.decode(item.name) } catch {
+        throw new Error("non-UTF-8 path in receipt workspace")
+      }
       if (item.isDirectory()) {
-        if (RECEIPT_SKIP_DIRS.has(item.name)) continue
-        const full = join(dir, item.name)
+        if (RECEIPT_SKIP_DIRS.has(name)) continue
+        const full = join(dir, name)
         const rel = toRel(root, full)
         if (isExcludedPath(rel, excludePaths)) continue
         walk(full)
       } else if (item.isFile()) {
-        const full = join(dir, item.name)
+        const full = join(dir, name)
         const rel = toRel(root, full)
         if (rel === DEFAULT_RECEIPT_REL || rel.startsWith(".stop-ai-slop/") || isExcludedPath(rel, excludePaths)) continue
         entries.push({ full, rel })

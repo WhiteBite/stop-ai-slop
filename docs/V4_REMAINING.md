@@ -196,7 +196,10 @@ failure, signals, pending changes and custom targets on Node 18.20.8, 20.20.2 an
 
 Explicit Node `--check-receipt` does not allow rule configuration to suppress
 or downgrade receipt failures. Tree traversal read errors fail the check rather
-than silently omitting files. Node opens listed workspace files without following
+than silently omitting files. Node strictly decodes directory-entry names as UTF-8
+and rejects invalid byte names rather than confusing them with U+FFFD. Excluded
+directories are not traversed. POSIX invalid-name cases are tested on Linux, not
+Windows or macOS. Node opens listed workspace files without following
 the final symlink where supported, checks descriptor/path metadata before and
 after, and bounds reads to 4 MiB plus one byte. Included files over 4 MiB are
 refused rather than represented by size/mtime. This deliberately invalidates
@@ -204,8 +207,9 @@ checks of older v1 receipts while such files remain included. Excluding a file
 removes it from the evidence; it does not verify the file. Workspace preflight
 and the post-command hash each traverse and read the tree, adding I/O cost.
 These best-effort checks are not a consistent snapshot and do not secure
-directory traversal. Existing Node receipts with malformed fields or invalid timestamps are rejected even if their
-digest matches. Stop findings remain subject to harness rule configuration, and
+directory traversal. Existing Node receipts with malformed fields or invalid
+timestamps are rejected even if their digest matches. Stop findings remain subject
+to harness rule configuration, and
 `--no-receipt-required` explicitly disables the receipt requirement. Do not rely
 on this mechanism as proof of execution or as an authorization boundary.
 
