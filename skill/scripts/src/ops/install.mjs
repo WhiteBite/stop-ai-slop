@@ -364,21 +364,26 @@ export function cmdInstallRules() {
   ]
   const cursorContent = `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}`
   writeUnchangedOrCreate(cursor, cursorContent, () => writeMarked(cursor, null, { variant: "mdc-frontmatter", fields, body }))
-  writeMarked(ruleTarget("windsurf"), `${hashMarker}\n${body}`, { variant: "first-line-marker", marker: hashMarker })
-  writeMarked(ruleTarget("aider"), `${generatedMarker}\n\n${body}`, { variant: "first-line-marker", marker: generatedMarker })
-  writeMarked(ruleTarget("cline"), `${hashMarker}\n${body}`, { variant: "first-line-marker", marker: hashMarker })
+  for (const [id, marker] of [["windsurf", hashMarker], ["aider", generatedMarker], ["cline", hashMarker]]) {
+    const rel = ruleTarget(id)
+    const content = `${marker}\n${id === "aider" ? "\n" : ""}${body}`
+    writeUnchangedOrCreate(rel, content, () => writeMarked(rel, content, { variant: "first-line-marker", marker }))
+  }
   const devin = ruleTarget("devin")
   const devinContent = `${generatedMarker}\n\n${body}`
   writeUnchangedOrCreate(devin, devinContent, () => writeMarked(devin, devinContent, { variant: "first-line-marker", marker: generatedMarker }))
   const copilot = ruleTarget("copilot")
   const copilotPath = join(root, copilot)
-  if (existsSync(copilotPath) && ambiguousMarkers(readFileSync(copilotPath, "utf8"), blockOpen, blockClose)) {
+  const copilotBlock = `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`
+  const previous = existsSync(copilotPath) ? readFileSync(copilotPath, "utf8") : null
+  if (previous !== null && ambiguousMarkers(previous, blockOpen, blockClose)) {
     console.log(`slop-gate: ${copilot} — пропущен (неоднозначные маркеры)`)
+  } else if (previous !== null && previous.includes(blockOpen)) {
+    const start = previous.indexOf(blockOpen)
+    const end = previous.indexOf(blockClose, start) + blockClose.length
+    console.log(message(copilot, previous.slice(start, end) === copilotBlock.trimEnd() ? "unchanged" : "skipped-foreign"))
   } else {
-    writeMarked(copilot, `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`, {
-      variant: "html-block",
-      id: "stop-ai-slop",
-    })
+    writeMarked(copilot, copilotBlock, { variant: "html-block", id: "stop-ai-slop" })
   }
   return 0
 }
