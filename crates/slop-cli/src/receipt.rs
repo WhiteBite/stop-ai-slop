@@ -85,7 +85,7 @@ pub(crate) fn tree(root: &Path, config: &Config) -> Result<(String, usize), Stri
 }
 
 // Best-effort detection of path replacement and changes during a read; not a snapshot lock.
-fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
+pub(crate) fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     if !a.is_file() || !b.is_file() || a.len() != b.len() || a.modified().ok() != b.modified().ok()
     {
         return false;

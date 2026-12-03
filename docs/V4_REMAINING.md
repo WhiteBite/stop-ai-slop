@@ -117,10 +117,11 @@ entries and empty arrays; names in
 diagnostics are sanitized. A missing explicit override is an
 error in both engines. A missing default corpus remains exit 0 in Node but exit
 2 in native. Stable symlinked corpora remain accepted. Node uses nonblocking
-open where available and compares descriptor/path metadata before and after
-reading; a path disappearing after preflight is an error, not a missing default.
-Native still has a check/open race that may block on a substituted FIFO, and
-neither engine provides race-free filesystem access or an atomic snapshot.
+open where available; both engines compare descriptor/path metadata before and
+after reading. In Node a path disappearing after preflight is an error, not a
+missing default. Native still has a check/open race that may block on a
+substituted FIFO, and neither engine provides race-free filesystem access or an
+atomic snapshot.
 This is recall on a narrow positive corpus, not a false-positive or whole-engine
 quality guarantee.
 

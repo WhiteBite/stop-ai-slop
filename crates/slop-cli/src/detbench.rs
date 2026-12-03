@@ -1,5 +1,5 @@
 //! Run the shared detection corpus against the native engine.
-use crate::root_dir;
+use crate::{receipt::same_version, root_dir};
 use serde_json::Value;
 use slop_core::{
     cmp_js_strings, find_core_rule,
@@ -7,10 +7,53 @@ use slop_core::{
     profiles::profile_for,
 };
 use slop_format::sanitize_snippet;
-use std::{collections::HashMap, env, fs, io::Read, path::PathBuf};
+use std::{
+    collections::HashMap,
+    env, fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
 
 const MAX_CORPUS_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ENTRIES: usize = 20_000;
+
+fn read_corpus(path: &Path) -> Result<Vec<u8>, String> {
+    let display = sanitize_snippet(&path.to_string_lossy(), 180);
+    let before = fs::metadata(path).map_err(|e| format!("{display}: {e}"))?;
+    if !before.is_file() || before.len() > MAX_CORPUS_BYTES {
+        return Err("detbench corpus must be a regular file of at most 8 MiB".into());
+    }
+    let file = fs::File::open(path).map_err(|e| format!("{display}: {e}"))?;
+    read_open_corpus(path, &before, &file)
+}
+
+fn read_open_corpus(
+    path: &Path,
+    before: &fs::Metadata,
+    file: &fs::File,
+) -> Result<Vec<u8>, String> {
+    let display = sanitize_snippet(&path.to_string_lossy(), 180);
+    let opened = file.metadata().map_err(|e| format!("{display}: {e}"))?;
+    if !same_version(before, &opened) || opened.len() > MAX_CORPUS_BYTES {
+        return Err("detbench corpus changed before reading".into());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_CORPUS_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{display}: {e}"))?;
+    if bytes.len() as u64 > MAX_CORPUS_BYTES {
+        return Err("detbench corpus exceeds 8 MiB".into());
+    }
+    let after = file.metadata().map_err(|e| format!("{display}: {e}"))?;
+    let current = fs::metadata(path).map_err(|e| format!("{display}: {e}"))?;
+    if !same_version(&opened, &after)
+        || !same_version(&after, &current)
+        || bytes.len() as u64 != after.len()
+    {
+        return Err("detbench corpus changed during reading".into());
+    }
+    Ok(bytes)
+}
 
 fn execute() -> Result<u8, String> {
     let root = root_dir().map_err(|e| e.to_string())?;
@@ -18,20 +61,7 @@ fn execute() -> Result<u8, String> {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("detbench-corpus.json"));
-    let metadata = fs::metadata(&path)
-        .map_err(|e| format!("{}: {e}", sanitize_snippet(&path.to_string_lossy(), 180)))?;
-    if !metadata.is_file() || metadata.len() > MAX_CORPUS_BYTES {
-        return Err("detbench corpus must be a regular file of at most 8 MiB".into());
-    }
-    let mut bytes = Vec::new();
-    fs::File::open(&path)
-        .map_err(|e| format!("{}: {e}", sanitize_snippet(&path.to_string_lossy(), 180)))?
-        .take(MAX_CORPUS_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("{}: {e}", sanitize_snippet(&path.to_string_lossy(), 180)))?;
-    if bytes.len() as u64 > MAX_CORPUS_BYTES {
-        return Err("detbench corpus exceeds 8 MiB".into());
-    }
+    let bytes = read_corpus(&path)?;
     let corpus: Value =
         serde_json::from_slice(&bytes).map_err(|e| format!("invalid corpus: {e}"))?;
     let entries = corpus
@@ -101,5 +131,36 @@ pub fn run() -> u8 {
             eprintln!("slop-gate: detbench: {error}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{read_corpus, read_open_corpus};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn refuses_changed_corpus_after_preflight() {
+        let dir = std::env::temp_dir().join(format!(
+            "slop-detbench-version-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("corpus.json");
+        fs::write(&path, b"[1]").unwrap();
+        assert_eq!(read_corpus(&path).unwrap(), b"[1]");
+        let before = fs::metadata(&path).unwrap();
+        let file = fs::File::open(&path).unwrap();
+        fs::write(&path, b"[12]").unwrap();
+        assert!(read_open_corpus(&path, &before, &file).is_err());
+        drop(file);
+        fs::remove_dir_all(dir).unwrap();
     }
 }
