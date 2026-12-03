@@ -139,8 +139,7 @@ receipt, 1 for invalid/stale/failed/expired receipts and 2 for unsupported input
 or I/O errors. Both checkers require a v1 structure, valid UTC timestamp and
 matching file count, and reject a future timestamp when checking age. Native
 requires integer `--max-age`; Node accepts positive fractional values. Native
-refuses files over 4 MiB,
-rather than accepting Node's size-and-mtime surrogate hash, and rejects
+and Node both refuse included workspace files over 4 MiB. Native also rejects
 non-UTF-8 paths and filesystem read errors. Both engines reject non-regular or
 oversized receipt files and bound the read to 1 MiB plus one byte; their error
 status may differ. Native checks metadata before and after reading, but open is
@@ -174,7 +173,10 @@ writer uses `O_NOFOLLOW`/`O_NONBLOCK` where available and verifies the opened
 file before truncation. The command runs through the same asynchronous supervisor
 as Node mutation: stdin is closed, up to 8 MiB per output stream is buffered,
 and the default deadline is 120 seconds (`--verify-timeout-ms`: 1–1,200,000 ms).
-A normal nonzero exit records a failed receipt and returns 1. Timeout, direct
+After writing pending, Node preflights the workspace before launching the
+command and hashes it again afterwards; an unreadable or oversized included file
+fails the run without a final receipt. A normal nonzero exit records a failed
+receipt and returns 1. Timeout, direct
 signal, overflow, interruption or process errors return 2 without writing a final
 receipt; absent command interference, pending remains. A successful or normally
 failed command is followed by exact-byte checks that both pending records remain
@@ -196,10 +198,13 @@ Explicit Node `--check-receipt` does not allow rule configuration to suppress
 or downgrade receipt failures. Tree traversal read errors fail the check rather
 than silently omitting files. Node opens listed workspace files without following
 the final symlink where supported, checks descriptor/path metadata before and
-after, and bounds small-file reads to 4 MiB plus one byte. Large files retain
-the v1 size/mtime surrogate and must be openable. These best-effort checks are
-not a consistent snapshot and do not secure directory traversal. Existing Node
-receipts with malformed fields or invalid timestamps are rejected even if their
+after, and bounds reads to 4 MiB plus one byte. Included files over 4 MiB are
+refused rather than represented by size/mtime. This deliberately invalidates
+checks of older v1 receipts while such files remain included. Excluding a file
+removes it from the evidence; it does not verify the file. Workspace preflight
+and the post-command hash each traverse and read the tree, adding I/O cost.
+These best-effort checks are not a consistent snapshot and do not secure
+directory traversal. Existing Node receipts with malformed fields or invalid timestamps are rejected even if their
 digest matches. Stop findings remain subject to harness rule configuration, and
 `--no-receipt-required` explicitly disables the receipt requirement. Do not rely
 on this mechanism as proof of execution or as an authorization boundary.

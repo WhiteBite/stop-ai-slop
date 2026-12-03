@@ -15,6 +15,10 @@ const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".g
 
 const MAX_WORKSPACE_FILE_BYTES = 4 * 1024 * 1024
 
+class WorkspaceFileTooLargeError extends Error {
+  constructor() { super("workspace file exceeds 4 MiB") }
+}
+
 function workspaceFileFingerprint(path) {
   const before = lstatSync(path, { bigint: true })
   if (!before.isFile()) throw new Error("workspace target is not a regular file")
@@ -23,26 +27,19 @@ function workspaceFileFingerprint(path) {
   try {
     const opened = fstatSync(fd, { bigint: true })
     if (!sameFileVersion(before, opened)) throw new Error("workspace file changed before reading")
-    let fingerprint
-    let used = null
-    if (opened.size > BigInt(MAX_WORKSPACE_FILE_BYTES)) {
-      const info = fstatSync(fd)
-      if (info.size !== Number(opened.size)) throw new Error("workspace file changed before reading")
-      fingerprint = `size:${info.size}\0mtime:${Math.trunc(info.mtimeMs)}`
-    } else {
-      const bytes = Buffer.allocUnsafe(Number(opened.size) + 1)
-      used = 0
-      while (used < bytes.length) {
-        const count = readSync(fd, bytes, used, bytes.length - used, null)
-        if (count === 0) break
-        used += count
-      }
-      if (used > MAX_WORKSPACE_FILE_BYTES) throw new Error("workspace file grew beyond 4 MiB")
-      fingerprint = createHash("sha256").update(bytes.subarray(0, used)).digest("hex")
+    if (opened.size > BigInt(MAX_WORKSPACE_FILE_BYTES)) throw new WorkspaceFileTooLargeError()
+    const bytes = Buffer.allocUnsafe(Number(opened.size) + 1)
+    let used = 0
+    while (used < bytes.length) {
+      const count = readSync(fd, bytes, used, bytes.length - used, null)
+      if (count === 0) break
+      used += count
     }
+    if (used > MAX_WORKSPACE_FILE_BYTES) throw new WorkspaceFileTooLargeError()
+    const fingerprint = createHash("sha256").update(bytes.subarray(0, used)).digest("hex")
     const after = fstatSync(fd, { bigint: true })
     const current = lstatSync(path, { bigint: true })
-    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || (used !== null && BigInt(used) !== after.size)) throw new Error("workspace file changed during reading")
+    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(used) !== after.size) throw new Error("workspace file changed during reading")
     return fingerprint
   } finally {
     closeSync(fd)
@@ -79,7 +76,9 @@ export function hashWorkspaceTree(root, excludePaths = []) {
   for (const e of entries) {
     let fingerprint
     try { fingerprint = workspaceFileFingerprint(e.full) } catch (error) {
-      throw new Error(`cannot read receipt workspace file ${e.rel}: ${error.message}`)
+      const name = sanitizeQuotedSnippet(e.rel, 180)
+      if (error instanceof WorkspaceFileTooLargeError) throw new Error(`receipt workspace file exceeds 4 MiB: ${name}`)
+      throw new Error(`cannot read receipt workspace file ${name}: ${sanitizeQuotedSnippet(error.message, 240)}`)
     }
     h.update(`${e.rel}\0${fingerprint}\n`)
   }
@@ -156,6 +155,8 @@ export async function runVerifyCommand(cmd, root, opts = {}) {
   for (const path of paths) mkdirSync(dirname(path), { recursive: true })
   for (const path of paths) checkReceiptWriteTarget(path)
   for (const path of paths) writeReceipt(path, PENDING_RECEIPT)
+  // Fail before running a command if the workspace cannot be fully fingerprinted.
+  hashWorkspaceTree(root, excludePaths)
   const started = performance.now()
   const res = await runCommand(cmd, root, { timeoutMs, maxOutputBytes: 8 * 1024 * 1024, captureOutput: true, label: "--verify" })
   const durationMs = Math.max(0, Math.round(performance.now() - started))
