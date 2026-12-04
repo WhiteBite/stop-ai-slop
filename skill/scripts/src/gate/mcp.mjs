@@ -1,5 +1,6 @@
 import { once } from "node:events"
 import { decodeInput, MAX_INPUT_BYTES } from "./input.mjs"
+import { parseUnambiguousJson } from "./json.mjs"
 import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { gitToplevel, collectFiles, scanFiles } from "../runtime/git.mjs"
@@ -177,7 +178,7 @@ export async function cmdMcp() {
     try {
       const text = decodeInput(bytes, "MCP message").trim()
       if (text === "") return
-      msg = JSON.parse(text)
+      msg = parseUnambiguousJson(text)
     } catch {
       await write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
       return
