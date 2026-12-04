@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { readAuxText, writeAuxText } from "../../ops/file-state/aux-text.mjs"
+import { parseUnambiguousJson } from "../../gate/json.mjs"
 import { toRel } from "../../runtime/paths.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
 
@@ -52,10 +53,14 @@ export function extractWiringFromText(rel, text) {
 }
 
 export function captureUiSnapshot(files, root) {
-  const entries = {}
+  const entries = Object.create(null)
+  let total = 0
+  if (files.length > 10000) throw new Error("UI snapshot exceeds 10000 files")
   for (const file of files) {
     const text = readScannable(file)
     if (text === null) continue
+    total += Buffer.byteLength(text, "utf8")
+    if (total > 256 * 1024 * 1024) throw new Error("UI snapshot source exceeds 256 MiB")
     const rel = toRel(root, file)
     if (/\.(?:css|scss|svg)$/i.test(rel)) continue
     entries[rel] = extractWiringFromText(rel, text)
@@ -64,7 +69,11 @@ export function captureUiSnapshot(files, root) {
 }
 
 export function writeUiSnapshot(outPath, snapshot) {
-  writeFileSync(outPath, JSON.stringify(snapshot, null, 2) + "\n")
+  const text = JSON.stringify(snapshot, null, 2) + "\n"
+  validateSnapshot(parseUnambiguousJson(text))
+  const input = readAuxText(outPath, "UI snapshot")
+  if (input !== null) validateSnapshot(parseUnambiguousJson(input.text))
+  writeAuxText(outPath, input, text, "UI snapshot", 0o666)
 }
 
 export function compareUiSnapshots(beforeSnap, afterSnap) {
@@ -114,10 +123,19 @@ export function compareUiSnapshots(beforeSnap, afterSnap) {
   return findings
 }
 
-export function loadUiSnapshot(snapPath) {
-  const parsed = JSON.parse(readFileSync(snapPath, "utf8"))
-  if (!parsed || typeof parsed !== "object" || typeof parsed.files !== "object") {
-    throw new Error(`slop-gate: invalid UI snapshot format in ${snapPath}`)
+function validateSnapshot(value) {
+  const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
+  const strings = (v) => Array.isArray(v) && v.every((item) => typeof item === "string")
+  if (!object(value) || value.version !== 1 || !object(value.files) || Object.keys(value.files).length > 10000) throw new Error("invalid UI snapshot format")
+  for (const [rel, file] of Object.entries(value.files)) {
+    if (!object(file) || file.rel !== rel || !strings(file.links) || !strings(file.fields) || !strings(file.headings) || !strings(file.buttons) || !object(file.handlers)) throw new Error("invalid UI snapshot entry")
+    if (Object.values(file.handlers).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error("invalid UI snapshot handler count")
   }
-  return parsed
+  return value
+}
+
+export function loadUiSnapshot(snapPath) {
+  const input = readAuxText(snapPath, "UI snapshot")
+  if (input === null) throw new Error("UI snapshot is missing")
+  return validateSnapshot(parseUnambiguousJson(input.text))
 }

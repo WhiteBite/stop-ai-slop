@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readAuxText } from "../../ops/file-state/aux-text.mjs"
+import { parseUnambiguousJson } from "../../gate/json.mjs"
 import { join } from "node:path"
 
 const THEME_CANDIDATES = [
@@ -37,13 +38,9 @@ export function loadProjectDesignContext(root, uiAllowTokens = []) {
   if (root) {
     for (const rel of THEME_CANDIDATES) {
       const abs = join(root, rel)
-      if (!existsSync(abs)) continue
-      let raw = ""
-      try {
-        raw = readFileSync(abs, "utf8")
-      } catch {
-        continue
-      }
+      const input = readAuxText(abs, `design token ${rel}`)
+      if (input === null) continue
+      const raw = input.text
       sources.push(rel)
       if (rel.endsWith("DESIGN.md")) {
         designMd = rel
@@ -54,7 +51,7 @@ export function loadProjectDesignContext(root, uiAllowTokens = []) {
         extractCssVarsFromText(raw, cssVars)
       } else if (rel.endsWith(".json")) {
         try {
-          const parsed = JSON.parse(raw)
+          const parsed = parseUnambiguousJson(raw)
           const walk = (obj, prefix) => {
             if (!obj || typeof obj !== "object") return
             for (const [k, v] of Object.entries(obj)) {
