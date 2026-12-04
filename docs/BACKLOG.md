@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 72 — bounded native launcher:** SEC-03v — лимиты stdin и вывода,
+  deadlines процессов и fail-closed без повтора после таймаута/overflow.
 - **Волна 71 — native hook file inputs:** SEC-03u — bounded snapshots
   config, root attributes, patch source и stop transcript; unsafe targets делегируются.
 - **Волна 70 — native breaker state:** SEC-03t — bounded optimistic
@@ -642,6 +644,12 @@
   config/attributes и чрезмерные attributes patterns делегируются. Нет race-free
   guarantees; native CLI и MCP file reads этим пунктом не покрыты.
   Linux x86_64 проверен локально; macOS/Windows и внешний CI не подтверждены.
+- [x] **SEC-03v: POSIX launcher supervision.** Launcher всегда запускает Node
+  supervisor: stdin ≤4 MiB/10 s, native и Node fallback ≤10 s, каждый stdout и
+  stderr ≤8 MiB; таймаут/overflow native завершается exit 2 без повтора из-за
+  возможных side effects. Process-group kill best effort, не sandbox; legacy
+  invalid-frame/crash fallback всё ещё может повторить side effects. Локально
+  проверен Linux; macOS, Windows, реальные клиенты и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

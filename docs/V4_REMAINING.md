@@ -104,7 +104,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Config and install behavior | Native handles a subset; unsupported options fail closed | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
 | Detection and false positives | Native detbench passes 181/181 shared positive cases; Node and native pass 24 hand-written labeled cases across six rules (12 positive, 12 negative) | Expand native recall, silence/false-positive and mutation gates, and security regression suite |
-| Performance | Fresh-process synthetic 2,000-file benchmark exists; one-process launcher median below 10 ms in one Linux run, p95 above | Measure true cold starts and end-to-end harness latency on representative machines and workloads; meet `<10 ms` target under stated conditions |
+| Performance | Fresh-process synthetic 2,000-file benchmark exists; Node-supervised launcher p50/p95 31.392/37.990 ms in one small Linux run | Measure true cold starts and end-to-end harness latency on representative machines and workloads; meet `<10 ms` target under stated conditions |
 | Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
@@ -457,14 +457,17 @@ fallback.
 ### Native write-hook work
 
 The Rust CLI has an **experimental, opt-in** `--pre-tool-native` protocol and a
-POSIX launcher. The launcher requires an explicitly trusted binary, buffers stdin
-and the framed native response in a private temporary directory, and validates
-the protocol and exit status before exposing output. One native process handles
-each supported event; older binaries without the framed protocol, unsupported
-input and native failures replay to Node. The protocol is not authentication. If
-Node is unavailable or fails, the launcher returns blocking exit 2. Temporary
-input and output are not size-bounded; a trusted executable and adequate private
-temporary storage are required. Default installations still use Node.
+POSIX launcher. Node is always required for bounded supervision, even on the
+native path. The launcher keeps stdin in memory (at most 4 MiB, 10 seconds),
+runs the explicitly trusted native binary, captures up to 8 MiB per output
+stream and validates its frame/status. Each native or fallback process has a
+10-second deadline. Native timeout or output overflow fails closed with exit 2
+without replay because state may already have changed. Missing/unsupported
+binary, exit 75 and invalid frames use Node fallback; abnormal/invalid-frame
+replay can duplicate side effects if the binary already changed state. Node
+fallback failure also returns exit 2. Process-group termination is best effort,
+not a sandbox. The protocol is not authentication. Default installations
+still use Node directly.
 
 To try it on POSIX (there is no native release):
 
@@ -529,12 +532,12 @@ The script starts each sample as a new process, but does not flush OS caches and
 runs cases in a fixed order; it is not a cold-machine or real-agent benchmark.
 The percentile uses nearest rank and very small sample counts are not robust.
 
-One Linux x64 sandbox run on an Intel Xeon 2.60 GHz, Node 22.22.3, with 2,000
+Before SEC-03v, one Linux x64 sandbox run on an Intel Xeon 2.60 GHz, Node 22.22.3, with 2,000
 files, two warmups and 20 samples produced p50/p95 values of 8.945/10.907 ms for
 the one-process launcher. The previous two-process launcher measured
 11.164/11.798 ms in a preceding run on the same machine and binary. This small,
 sequential synthetic sample is not a controlled performance guarantee: the new
-median was under 10 ms but its p95 was not. Different payloads, caches, hardware,
+median was under 10 ms but its p95 was not. Those results do not measure the current Node-supervised launcher. Different payloads, caches, hardware,
 OS, scanner features and actual harnesses may differ.
 
 ### Native UI wiring snapshots
@@ -671,7 +674,7 @@ Node drift scans the root and `docs` directories with streaming iteration and a 
 
 The native pre-tool, prompt and Stop hooks now delegate malformed or ambiguous JSON to Node (exit 75): duplicate decoded keys, invalid Unicode/NUL, depth over 64, more than 100,000 values or keys, and non-object JSON where an object is required. Native stdin-path rejects invalid objects with exit 2; nonblank native transcript lines undergo the same object validation and the static transcript size limit is 4 MiB. Native one-shot stdin reads at most 4 MiB plus one byte and rejects invalid UTF-8/NUL. Normal plain-text prompt/Stop inputs remain supported.
 
-This does not establish full Node/native parity or complete schema validation. Native hooks have no stdin deadline; the shell launcher still buffers stdin without a byte limit or deadline before native starts. Native transcript reads still have parent symlink/hardlink and metadata/open races, including possible blocking on a substituted FIFO; its config, source, breaker and other filesystem paths remain separate risks. Native MCP is not covered by this change. Linux Rust 1.88 tested locally, using offline dependency sources not independently compared against crates.io archives. Windows/macOS, real clients and external CI remain unverified.
+This does not establish full Node/native parity or complete schema validation. Direct native hooks have no stdin deadline. SEC-03t/u/v subsequently bounded the launcher's input and selected native hook file reads; filesystem races and other native paths remain separate risks. Native MCP is not covered by this change. Linux Rust 1.88 tested locally, using offline dependency sources not independently compared against crates.io archives. Windows/macOS, real clients and external CI remain unverified.
 
 ### Detbench generator corpus writes (SEC-03r)
 
@@ -693,4 +696,10 @@ This is not locking, a race-free snapshot or a filesystem transaction. Parent an
 
 Experimental pre-tool reads configuration, root `.gitattributes` and patch source, and stop reads transcript through bounded 4 MiB optimistic regular single-link snapshots. Symlink components, special files, detected changes, invalid config/attributes encoding and excessive generated patterns delegate before a native decision. Config is parsed from the same captured bytes. Attribute matching has a conservative work preflight. Missing patch source remains allowed.
 
-This is not a race-free filesystem snapshot. Other native CLI/MCP reads, Git and nested attributes, launcher input buffering and external client behavior are not covered. Unsupported platforms delegate. Linux x86_64 tested locally; macOS, Windows and external CI are unverified.
+This is not a race-free filesystem snapshot. Other native CLI/MCP reads, Git and nested attributes, and external client behavior are not covered. Unsupported platforms delegate. Linux x86_64 tested locally; macOS, Windows and external CI are unverified.
+
+### Launcher supervision (SEC-03v)
+
+The POSIX launcher now always requires Node, including supported native events. It buffers at most 4 MiB of raw stdin for at most 10 seconds, without temporary payload files. The native child and Node fallback each have a 10-second deadline and an 8 MiB limit per output stream. Timeout/overflow kills the process group on a best-effort basis and returns 2 without replay; this avoids knowingly repeating partially completed native side effects. Invalid protocol, unexpected exit and explicit delegation still replay for compatibility, so such runs can duplicate side effects. The limits can reject formerly accepted slow or large responses, and exit-2 handling varies across harnesses. Node is required even if the native binary is present. A Linux x64, Node 22.22.3 synthetic run with 2,000 files, one warmup and five samples gave launcher p50/p95 31.392/37.990 ms versus direct native 3.373/3.829 ms; the launcher benchmark includes a Node preload observer. This is a small sequential warm-cache sample, not a real-harness or controlled comparison with historical figures.
+
+This is not a sandbox or a guarantee that escaped descendants are killed; forced termination may leave partial filesystem changes. The binary and Node environment remain trusted. Direct native entry points do not gain a stdin deadline. Linux x86_64 tested locally; macOS, Windows, real clients and external CI remain unverified.

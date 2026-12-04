@@ -37,11 +37,10 @@ try {
     for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES", "NODE_OPTIONS", "NODE_PATH"]) delete env[key]
     const nodeLog = join(temp, "node-fallback.log")
     if (process.platform !== "win32") {
-      const observer = join(temp, "observer"); mkdirSync(observer)
-      writeFileSync(join(observer, "node"), '#!/bin/sh\nprintf "fallback\\n" >> "$SLOP_BENCH_NODE_LOG"\nexec "$SLOP_BENCH_NODE" "$@"\n', { mode: 0o755 })
-      env.PATH = `${observer}:${env.PATH ?? ""}`
-      env.SLOP_BENCH_NODE = process.execPath
+      const observer = join(temp, "observer.cjs")
+      writeFileSync(observer, `if (process.argv[1]?.endsWith('/scan.mjs')) require('node:fs').appendFileSync(process.env.SLOP_BENCH_NODE_LOG, 'fallback\\n')`)
       env.SLOP_BENCH_NODE_LOG = nodeLog
+      env.SLOP_BENCH_OBSERVER = observer
       env.TMPDIR = temp
     }
     const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: "new.js", content: "export const answer = 42;\n" } })
@@ -61,7 +60,7 @@ try {
       const times = []
       for (let i = 0; i < opts.rounds + opts.warmup; i++) {
         const start = process.hrtime.bigint()
-        const run = spawnSync(item.command, item.args, { cwd: workspace, env, input: item.input, encoding: "utf8", timeout: 120000, maxBuffer: 8 * 1024 * 1024 })
+        const run = spawnSync(item.command, item.args, { cwd: workspace, env: item.name === "native-launcher-pre-tool" ? { ...env, NODE_OPTIONS: `--require=${JSON.stringify(env.SLOP_BENCH_OBSERVER)}` } : env, input: item.input, encoding: "utf8", timeout: 120000, maxBuffer: 8 * 1024 * 1024 })
         const ms = Number(process.hrtime.bigint() - start) / 1e6
         if (run.error || run.signal || run.status !== 0) throw new Error(`${item.name} failed: ${run.error?.message ?? run.signal ?? `exit ${run.status}`}: ${run.stderr}`)
         if (outputs.has(item.name) && outputs.get(item.name) !== run.stdout) throw new Error(`${item.name} output changed between samples`)

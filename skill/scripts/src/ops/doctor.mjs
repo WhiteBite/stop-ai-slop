@@ -85,10 +85,13 @@ export function cmdDoctor() {
         identify: (command) => agentHookPath(command, surface.modes) !== null,
         extract: (command) => {
           const path = agentHookPath(command, surface.modes)
-          // Native launcher and its Node fallback must both exist.
+          // Native launcher, bounded supervisor and its Node fallback must exist.
           if (path?.endsWith("/pre-tool-native.sh")) {
             nativeLauncherPresent = true
-            if (existsSync(path)) return path.replace(/pre-tool-native\.sh$/, "scan.mjs")
+            if (existsSync(path)) {
+              const supervisor = path.replace(/pre-tool-native\.sh$/, "pre-tool-supervisor.mjs")
+              return existsSync(supervisor) ? path.replace(/pre-tool-native\.sh$/, "scan.mjs") : supervisor
+            }
           }
           return path
         },
