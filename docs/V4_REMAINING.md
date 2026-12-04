@@ -148,8 +148,10 @@ Node's custom
 receipt inside the scanned tree still affects that tree unless excluded.
 
 **A v1 receipt hash is unkeyed and forgeable.** It detects accidental changes,
-not the identity of the issuer or proof a command ran. Excluded files and
-symlinks are not covered; this is not a race-free workspace snapshot and concurrent
+not the identity of the issuer or proof a command ran. Excluded entries are not
+covered. Node refuses included symlinks and special entries, but native still
+silently ignores them and can accept a receipt despite their addition or change.
+Neither checker provides a race-free workspace snapshot, and concurrent
 filesystem changes or path replacement can change what is checked. Treat it as
 an advisory mechanism, not an authorization or security boundary. Config and
 filesystem compatibility remain limited; Linux process tests cover both
@@ -198,8 +200,10 @@ Explicit Node `--check-receipt` does not allow rule configuration to suppress
 or downgrade receipt failures. Tree traversal read errors fail the check rather
 than silently omitting files. Node strictly decodes directory-entry names as UTF-8
 and rejects invalid byte names rather than confusing them with U+FFFD. Excluded
-directories are not traversed. POSIX invalid-name cases are tested on Linux, not
-Windows or macOS. Node opens listed workspace files without following
+directories are not traversed. Node rejects included symlinks and special files,
+including those added after a receipt; excluded entries are not checked. POSIX
+entry-type and invalid-name cases are tested on Linux, not Windows or macOS.
+Node opens listed workspace files without following
 the final symlink where supported, checks descriptor/path metadata before and
 after, and bounds reads to 4 MiB plus one byte. Included files over 4 MiB are
 refused rather than represented by size/mtime. This deliberately invalidates

@@ -24,7 +24,8 @@ try {
   rmSync(large)
   if (process.platform !== "win32") {
     symlinkSync(join(stable, "normal.txt"), join(stable, "link.txt"))
-    assert.deepEqual(hashWorkspaceTree(stable), { treeHash: digest(expectedInput), fileCount: files.length }, "static symlinks remain excluded")
+    assert.throws(() => hashWorkspaceTree(stable), /unsupported receipt workspace entry: link\.txt/)
+    assert.deepEqual(hashWorkspaceTree(stable, ["link.txt"]), { treeHash: digest(expectedInput), fileCount: files.length }, "explicitly excluded symlinks remain outside the receipt")
   }
   const simulate = `
     const fs = require('node:fs'), {syncBuiltinESMExports} = require('node:module');
