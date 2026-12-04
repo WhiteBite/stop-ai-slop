@@ -4,9 +4,13 @@ import { join } from "node:path"
 
 export function loadBaseline(root) {
   const path = join(root, "stop-ai-slop.baseline.txt")
+  if (!existsSync(path)) return { legacy: new Set(), fp: new Set() }
+  return parseBaselineText(readFileSync(path, "utf8"))
+}
+
+export function parseBaselineText(text) {
   const baseline = { legacy: new Set(), fp: new Set() }
-  if (!existsSync(path)) return baseline
-  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     const t = line.trim()
     if (t === "" || t.startsWith("#")) continue
     if (t.startsWith("fp:")) {

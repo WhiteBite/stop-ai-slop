@@ -40,6 +40,10 @@ export function pathMatches(rel, pattern) {
 export function loadConfig(root) {
   const path = join(root, ".stop-ai-slop.yaml")
   if (!existsSync(path)) return null
+  return parseConfigText(readFileSync(path, "utf8"), path)
+}
+
+export function parseConfigText(text, path) {
   const config = {
     maxCommentLength: null,
     excludePaths: [],
@@ -79,7 +83,7 @@ export function loadConfig(root) {
   let layerEntry = null
   let layerIndent = 0
   let layerSub = null
-  const lines = readFileSync(path, "utf8").split(/\r?\n/)
+  const lines = text.split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     const t = raw.trim()
