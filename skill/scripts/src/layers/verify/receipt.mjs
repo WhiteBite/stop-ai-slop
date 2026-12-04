@@ -8,7 +8,8 @@ import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { sanitizeQuotedSnippet } from "../../runtime/report.mjs"
 import { sameFileVersion } from "../../runtime/file-version.mjs"
-import { validJsonUnicodeEscapes, validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
+import { validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
+import { parseUnambiguousJson } from "../../gate/json.mjs"
 
 export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
 const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".git", "node_modules"])
@@ -231,8 +232,7 @@ function readReceiptBytes(path) {
 
 function readReceipt(path) {
   const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readReceiptBytes(path))
-  if (!validJsonUnicodeEscapes(text)) throw new Error("invalid Unicode escape")
-  return JSON.parse(text)
+  return parseUnambiguousJson(text)
 }
 
 export function checkReceipt(root, opts = {}) {
