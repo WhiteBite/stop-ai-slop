@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { lstatSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { toRel } from "../runtime/paths.mjs"
 import { profileFor } from "../profiles.mjs"
@@ -31,7 +31,7 @@ export function cmdStdinPath(fixSuggestions = false) {
   }
   if (typeof filePath !== "string" || filePath === "") return 0
   const root = gitToplevel(process.cwd())
-  if (profileFor(filePath) === null || !existsSync(filePath)) return 0
+  if (profileFor(filePath) === null || lstatSync(filePath, { throwIfNoEntry: false }) === undefined) return 0
   const text = readScannable(filePath)
   if (text === null) return 0
   const loaded = configOrError(root)

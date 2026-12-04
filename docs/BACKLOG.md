@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 56 — Node source reads:** SEC-03f — bounded snapshots для
+  источников, отказ unsafe targets в scan/hooks/MCP и бюджет полного scan;
+  cache, остальные traversal, races и кроссплатформенность открыты.
+
 - **Волна 55 — generated metadata и Git:** SEC-03e — bounded чтение
   root `.gitattributes`, ограниченный matcher и таймаут основных Git-вызовов;
   nested attributes, потомки и другие Git-вызовы остаются открытыми.
@@ -469,8 +473,15 @@
   потомки, вложенные attributes, другие Git-вызовы и filesystem races остаются.
   Linux Node 18/20/22; Windows/macOS и внешний CI не проверены.
 
-- [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить source
-  traversal и reads, cache и другие writers; проверить другие Git-вызовы,
+- [x] **SEC-03f: Node source snapshots.** `readDisk` и `readScannable` читают
+  стабильные файлы до 4 MiB и отказывают unsafe types и изменение snapshot;
+  scan/MCP ограничивают 10000 файлов и 256 MiB. Отсутствующие tracked файлы
+  остаются исключены из working-tree scan, binary и UTF-16 поведение сохранено.
+  Это optimistic checks, cache и другие traversals вне данных гарантий; Linux
+  Node 18/20/22, Windows/macOS и внешний CI не проверены.
+
+- [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
+  traversal и cache и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
   race-free на основании частичных мер.
 

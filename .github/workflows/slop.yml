@@ -59,6 +59,7 @@ jobs:
       - run: node tests/config/security.mjs
       - run: node tests/generated/security.mjs
       - run: node tests/generated/git-process.mjs
+      - run: node tests/source/security.mjs
       - run: node tests/fix/security.mjs
       - run: node tests/harness-install/surfaces.mjs
       - run: node tests/cli-output/test.mjs

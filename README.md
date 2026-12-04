@@ -548,6 +548,8 @@ node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
 
+Node source reads use optimistic snapshots capped at 4 MiB per file; full scan and MCP scan additionally cap selected inputs at 10,000 files and 256 MiB. Symlinks, hardlinks, special files and changed snapshots are rejected; binary NUL inputs are skipped. These checks are not race-free, and other traversals and the optional persistent cache have separate limitations.
+
 Root `.gitattributes` generated metadata uses a bounded UTF-8 snapshot and limited pattern-matching work. Main Git scan/diff calls have a 10-second child timeout; nested metadata, other Git processes and descendants are not sandboxed.
 
 Node config reads use a bounded 4 MiB, strict UTF-8 optimistic snapshot; symlinks, hardlinks, special files and NUL are rejected. Read and validation errors fail closed in scan, supported hooks and MCP. The filesystem checks are best effort, not race-free; the existing config parser is a YAML subset, not a full strict YAML validator.

@@ -82,7 +82,7 @@ export declare function evaluateEdit(
   opts?: { includeGenerated?: boolean; root?: string },
 ): GateResult
 // null: файл отсутствует (ENOENT); undefined: другая ошибка чтения
-export declare function readDisk(filePath: string): string | null | undefined
+export declare function readDisk(filePath: string): string | null
 export declare function loadGitattributesGenerated(root: string): ((rel: string) => boolean) | null
 export declare function collectFiles(paths: string[], root: string, excludePaths?: string[]): string[]
 export declare function scanFiles(
