@@ -50,6 +50,7 @@ jobs:
       - run: node tests/harness-install/package-stability.mjs
       - run: node tests/harness-install/precommit-stability.mjs
       - run: node tests/harness-install/hook-stability.mjs
+      - run: node tests/harness-install/rules-stability.mjs
       - run: node tests/harness-install/surfaces.mjs
       - run: node tests/cli-output/test.mjs
       - run: node tests/harness-install/golden.mjs

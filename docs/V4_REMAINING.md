@@ -11,8 +11,9 @@ This is not a completion percentage or proof of full parity.
 2.0.0, including its registry, manifest and lock. The vendored manifest matches
 the upstream v2.0.0 tag manifest. It is shipped inside `skill/`; it is deliberately
 not an npm runtime dependency. `skill/scripts/src/ops/install.mjs` uses the kit
-for registry paths, hook merging and some atomic writes and marker blocks; `doctor.mjs`
-uses its install checks. The self-test verifies vendored hashes and lock
+for registry paths, hook command inspection, JSON tokenization and path checks;
+`doctor.mjs` uses its install checks. Project-owned installer code plans and
+writes package, pre-commit, hook JSON and rules files. The self-test verifies vendored hashes and lock
 consistency. Skill-copy and offline npm-install tests exercise hook installation;
 12 installed files match the v1.10.5 baseline after the upgrade.
 
@@ -29,14 +30,23 @@ hardlinks, conflicts and unsafe command paths. This is not race-free and does
 not provide rollback; Windows behavior still requires a real platform run.
 Cursor, Devin, Windsurf, Aider and Cline rules files with nonidentical contents
 and modified Copilot blocks are preserved for manual review rather than
-automatically upgraded. Modified or older pre-commit marker blocks abort
+automatically upgraded. Rules targets are planned before writes and limited to
+4 MiB for input and output. Invalid UTF-8 is skipped; Copilot files containing
+NUL are skipped. A read-only Copilot file requiring an append aborts before
+writes. Appends use best-effort version checks; new rules files are published
+by exclusive hard link. Mode bits are preserved on POSIX, but replacement may
+lose ACLs, xattrs or file identity. Crashes or cleanup errors may leave a
+temporary file; a cleanup error after publication can report failure even
+though the new file exists. There is no rollback across rules files. Modified
+or older pre-commit marker blocks abort
 `--install` before package changes and likewise require manual migration; exact
 current blocks can switch `--strict` modes. Pre-commit reads and updated output
 are limited to 4 MiB; invalid UTF-8, NUL and read-only files requiring a change
 are refused. Existing hooks use a same-directory temporary file created with
 mode 0600 (subject to umask), set to the final POSIX mode before publication,
 and optimistic version checks, including for no-op installs. New hooks are
-published by an exclusive hard link; filesystems that disallow hard links will reject creation. On POSIX
+published by an exclusive hard link; filesystems that disallow hard links will
+reject creation. On POSIX
 only owner execute is added to existing mode bits. A new hook may be owner-only;
 a crash or cleanup failure may leave a temporary file, and cleanup after
 publication may fail even though the new hook exists. Replacement may lose
