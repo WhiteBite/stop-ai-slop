@@ -61,6 +61,25 @@ mod posix {
         }
         Ok(snapshot)
     }
+    fn check_pending(
+        root: &Path,
+        path: &Path,
+        default: &Path,
+    ) -> Result<safe_write::Snapshot, String> {
+        check_dir(root, false)?;
+        if path != default {
+            let old_default =
+                snapshot(default)?.ok_or("pending default receipt removed during command")?;
+            if old_default.bytes != PENDING {
+                return Err("pending default receipt changed during command".into());
+            }
+        }
+        let current = snapshot(path)?.ok_or("pending receipt removed during command")?;
+        if current.bytes != PENDING {
+            return Err("pending receipt changed during command".into());
+        }
+        Ok(current)
+    }
     fn timestamp() -> Result<String, String> {
         let ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -276,8 +295,6 @@ mod posix {
         if cmd.len() > 64 * 1024 || js_trim(cmd).is_empty() {
             return Err("verification command is empty or too long".into());
         }
-        // Check the workspace and destination before starting an arbitrary command.
-        receipt::tree(&root, &config)?;
         check_dir(&root, true)?;
         let previous = snapshot(&path)?;
         let default = root.join(".stop-ai-slop/receipt.json");
@@ -290,6 +307,7 @@ mod posix {
             safe_write::replace(&default, PENDING, previous)?;
         }
         safe_write::replace(&path, PENDING, previous)?;
+        receipt::tree(&root, &config)?;
         let CommandOutput {
             code,
             stdout,
@@ -303,8 +321,10 @@ mod posix {
         if safe_root()? != root {
             return Err("workspace root changed during verification".into());
         }
+        check_pending(&root, &path, &default)?;
         let config = Config::load(&root)?;
         let (tree_hash, file_count) = receipt::tree(&root, &config)?;
+        let previous = check_pending(&root, &path, &default)?;
         let created = timestamp()?;
         let combined = format!(
             "{}\n{}",
@@ -332,10 +352,6 @@ mod posix {
         let mut data =
             serde_json::to_string_pretty(&Value::Object(obj)).map_err(|e| e.to_string())?;
         data.push('\n');
-        let previous = snapshot(&path)?.ok_or("pending receipt removed during command")?;
-        if previous.bytes != PENDING {
-            return Err("pending receipt changed during command".into());
-        }
         safe_write::replace(&path, data.as_bytes(), Some(previous))?;
         println!(
             "slop-gate: verify receipt {} (exit={code}, tree={}, files={file_count}) -> {}",

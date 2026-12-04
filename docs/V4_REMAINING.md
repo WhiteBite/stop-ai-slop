@@ -224,11 +224,14 @@ on this mechanism as proof of execution or as an authorization boundary.
 
 The experimental POSIX `--verify --cmd '<command>'` runs `/bin/sh -c` from the
 workspace root and writes a compatible v1 receipt. It does not sandbox the
-command: only run trusted commands. Before execution it preflights the tree,
-rejects static symlink/hardlink targets and writes an invalid pending receipt;
-interruption, timeout or write failure therefore does not preserve an old valid
-default receipt. A custom `--receipt` must be a direct file under `.stop-ai-slop`;
-using one invalidates the old default receipt too. A failed command writes a v1
+command: only run trusted commands. After validating options and receipt targets,
+it writes pending before tree preflight and command execution. A tree-preflight
+failure therefore invalidates the old default receipt. A custom `--receipt` must
+be a direct file under `.stop-ai-slop`; using one invalidates the old default too,
+and both pending files are checked before and after the post-command tree hash.
+Multi-target writes are not transactional: a partial write failure may leave one
+old receipt unchanged. Earlier option or target validation can also fail before
+invalidation. A failed command writes a v1
 receipt with its nonzero exit and returns 1; setup, timeout, output-limit or I/O
 errors return 2. The default timeout is 120 seconds; `--verify-timeout-ms` accepts
 1–1,200,000 milliseconds. Each output stream is buffered up to 8 MiB and is
