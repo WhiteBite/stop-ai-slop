@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 55 — generated metadata и Git:** SEC-03e — bounded чтение
+  root `.gitattributes`, ограниченный matcher и таймаут основных Git-вызовов;
+  nested attributes, потомки и другие Git-вызовы остаются открытыми.
+
 - **Волна 54 — Node config reads:** SEC-03d — ограниченные optimistic
   snapshots, строгий UTF-8 и отказ при ошибках config в CLI/hooks/MCP;
   полная валидация синтаксиса, race-free чтение и другие платформы открыты.
@@ -457,12 +461,18 @@
   Linux Node 18/20/22. YAML subset не является строгим YAML validator;
   race-free чтение, Windows/macOS и внешний CI не подтверждены.
 
+- [x] **SEC-03e: root generated metadata и основные Git-вызовы.** Ограниченный
+  snapshot `.gitattributes`, strict UTF-8/NUL, matcher с work budget; Git
+  rev-parse, ls-files и diff имеют таймаут 10 секунд и лимиты вывода; diff
+  отключает external diff/textconv и fsmonitor. Ошибка не означает «не repo».
+  Root metadata проверяется до diff, включая FIFO. Это не process sandbox:
+  потомки, вложенные attributes, другие Git-вызовы и filesystem races остаются.
+  Linux Node 18/20/22; Windows/macOS и внешний CI не проверены.
+
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить source
-  traversal и reads, generated metadata, cache и другие writers; не объявлять
-  CLI sandbox или race-free на основании частичных мер. При исследовании FIFO
-  `.gitattributes` `git diff --cached` завис до чтения metadata приложением:
-  одной замены Node reader недостаточно, нужны ограничение/контроль git-процесса
-  и отдельные проверки всех вызовов git. Текущая обработка не защищена.
+  traversal и reads, cache и другие writers; проверить другие Git-вызовы,
+  вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
+  race-free на основании частичных мер.
 
 - [ ] **SEC-02: installer и файловые операции.** Спроектировать ownership,
   безопасные миграцию/uninstall, preflight и частичный rollback; протестировать

@@ -607,3 +607,7 @@ benchmarking; no delivery date is committed.
 ### Node config read hardening (SEC-03d)
 
 Config reads use a 4 MiB optimistic stable snapshot with strict UTF-8 and reject NUL, symlinks, hardlinks and special files. Missing config remains optional. CLI and supported hooks fail closed on config read/validation errors; MCP returns tool errors and stays alive. `evaluateEdit` reloads config for each call. This is not a race-free filesystem transaction, the existing YAML subset is not a complete strict YAML validator, and source selection/read and cache safety remain separate open work. Linux Node 18/20/22 were tested locally; Windows/macOS and external CI were not.
+
+### Root generated metadata and Git process limits (SEC-03e)
+
+Node uses a bounded stable 4 MiB UTF-8 snapshot for root `.gitattributes`, rejects NUL and unsafe file types, and limits generated patterns and matching work. Main rev-parse, ls-files and diff calls have a 10-second child timeout and output limits; diff disables external diff, textconv and fsmonitor. Root attributes are checked before Git diff, preventing a static FIFO there from hanging the call. These checks are optimistic, not race-free: nested attributes and other Git invocations remain outside this preflight, Git descendants may survive, and timeouts are not a sandbox. Only Linux Node 18/20/22 were checked locally; Windows/macOS and external CI remain open.
