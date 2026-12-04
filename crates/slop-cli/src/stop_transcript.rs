@@ -1,20 +1,14 @@
 //! Conservative transcript subset for the Stop hook; unknown input replays to Node.
 use serde_json::Value;
 use slop_core::baseline::js_trim;
-use std::{fs, path::Path};
-
-const MAX_TRANSCRIPT: u64 = 4 * 1024 * 1024;
+use std::path::Path;
 
 pub fn read(path: &str) -> Result<(String, Vec<String>), ()> {
     let path = Path::new(path);
-    let meta = fs::symlink_metadata(path).map_err(|_| ())?;
-    if !meta.is_file() || meta.len() > MAX_TRANSCRIPT {
-        return Err(());
-    }
-    let bytes = fs::read(path).map_err(|_| ())?;
-    if bytes.len() as u64 > MAX_TRANSCRIPT {
-        return Err(());
-    }
+    let bytes = slop_core::stable_file::read_optional(path)
+        .map_err(|_| ())?
+        .ok_or(())?
+        .bytes;
     if bytes.contains(&0) {
         return Err(());
     }

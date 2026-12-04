@@ -181,6 +181,10 @@ pub fn load_gitattributes(root: &Path) -> io::Result<Vec<String>> {
         Err(err) => return Err(err),
     };
     let text = String::from_utf8_lossy(&bytes);
+    Ok(parse_gitattributes(&text))
+}
+
+pub fn parse_gitattributes(text: &str) -> Vec<String> {
     let mut result = Vec::new();
     for raw in text.lines() {
         let line = js_trim(raw);
@@ -194,5 +198,5 @@ pub fn load_gitattributes(root: &Path) -> io::Result<Vec<String>> {
             }
         }
     }
-    Ok(result)
+    result
 }

@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 71 — native hook file inputs:** SEC-03u — bounded snapshots
+  config, root attributes, patch source и stop transcript; unsafe targets делегируются.
 - **Волна 70 — native breaker state:** SEC-03t — bounded optimistic
   read/write для экспериментального hook state; опасные targets делегируются.
 - **Волна 69 — benchmark checkout:** SEC-03s — отдельные временные
@@ -634,6 +636,12 @@
   остаются parent/rename races и потеря ACL/xattrs; unsupported platform может
   потребовать fallback. Linux x86_64 Rust 1.88 проверен локально, macOS/Windows,
   реальные клиенты и внешний CI не подтверждены.
+- [x] **SEC-03u: native hook inputs.** Experimental pre-tool/stop используют
+  optimistic 4 MiB snapshots для config, root `.gitattributes`, patch source и
+  transcript, отвергая symlinks, hardlinks, special/changed files; invalid
+  config/attributes и чрезмерные attributes patterns делегируются. Нет race-free
+  guarantees; native CLI и MCP file reads этим пунктом не покрыты.
+  Linux x86_64 проверен локально; macOS/Windows и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

@@ -688,3 +688,9 @@ This is not a sandbox, a process-tree cleanup mechanism or a race-free filesyste
 Experimental native pre-tool now takes a 4 MiB regular single-link optimistic snapshot, refuses symlink components and uses nonblocking/no-follow opens on Linux x86_64/aarch64 and macOS. It validates state JSON and publishes changes through exclusive temporary files and version/content rechecks; unsafe, unsupported or failed writes delegate to Node before a verdict. New files use owner-only permissions and existing POSIX mode is retained. Missing parent directories or unsupported platforms may require Node fallback.
 
 This is not locking, a race-free snapshot or a filesystem transaction. Parent and rename races, missed concurrent updates, partial effects, possible temp residue, lost ACLs/xattrs/identity and absent directory fsync remain. Config, source, attributes, transcript and launcher surfaces are not covered by this item. Linux x86_64 Rust 1.88 tested locally; macOS, Windows, real clients and external CI are unverified.
+
+### Native hook file reads (SEC-03u)
+
+Experimental pre-tool reads configuration, root `.gitattributes` and patch source, and stop reads transcript through bounded 4 MiB optimistic regular single-link snapshots. Symlink components, special files, detected changes, invalid config/attributes encoding and excessive generated patterns delegate before a native decision. Config is parsed from the same captured bytes. Attribute matching has a conservative work preflight. Missing patch source remains allowed.
+
+This is not a race-free filesystem snapshot. Other native CLI/MCP reads, Git and nested attributes, launcher input buffering and external client behavior are not covered. Unsupported platforms delegate. Linux x86_64 tested locally; macOS, Windows and external CI are unverified.

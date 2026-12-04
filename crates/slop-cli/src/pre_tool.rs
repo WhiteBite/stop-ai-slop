@@ -3,24 +3,23 @@ use crate::{default_language, normalize, relative, root_dir};
 use slop_core::{
     cmp_js_strings,
     diskio::decode_text,
-    generated::{is_generated_file, load_gitattributes, GeneratedOptions},
-    sha256,
+    generated::{is_generated_file, parse_gitattributes, GeneratedOptions},
+    sha256, stable_file,
 };
 use std::{
     cell::RefCell,
     collections::HashMap,
-    env, fs,
+    env,
     io::{self, Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 fn disk_text(path: &Path) -> Result<Option<String>, ()> {
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(()),
+    let Some(input) = stable_file::read_optional(path).map_err(|_| ())? else {
+        return Ok(None);
     };
+    let bytes = input.bytes;
     // JS strings can retain unpaired UTF-16 code units, which Rust strings cannot.
     if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
         let little = bytes[0] == 0xff;
@@ -76,11 +75,13 @@ fn safe_rule_entry(value: &str) -> bool {
 // Restrict the native parser to an audited subset; delegate other config to Node.
 pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
     let path = root.join(".stop-ai-slop.yaml");
-    let text = match fs::read(&path) {
-        Ok(bytes) => String::from_utf8(bytes).ok()?,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Some(Default::default()),
-        Err(_) => return None,
+    let Some(input) = stable_file::read_optional(&path).ok()? else {
+        return Some(Default::default());
     };
+    if input.bytes.contains(&0) {
+        return None;
+    }
+    let text = String::from_utf8(input.bytes).ok()?;
     let mut section = "";
     let mut sub = "";
     for raw in text.split('\n') {
@@ -170,7 +171,7 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
             }
         }
     }
-    crate::config::Config::load(root).ok()
+    crate::config::Config::parse(root, &text).ok()
 }
 
 pub fn run() -> Option<u8> {
@@ -194,7 +195,22 @@ pub fn run() -> Option<u8> {
     root.to_str()?;
     // Invalid or unsupported configurations delegate before any state change.
     let config = hook_config(&root)?;
-    let attrs = load_gitattributes(&root).ok()?;
+    let attrs = match stable_file::read_optional(&root.join(".gitattributes")).ok()? {
+        None => Vec::new(),
+        Some(input) => {
+            if input.bytes.contains(&0) {
+                return None;
+            }
+            let text = std::str::from_utf8(&input.bytes)
+                .ok()?
+                .trim_start_matches('\u{feff}');
+            let patterns = parse_gitattributes(text);
+            if patterns.len() > 1024 || patterns.iter().any(|p| p.encode_utf16().count() > 512) {
+                return None;
+            }
+            patterns
+        }
+    };
     let generated = GeneratedOptions {
         git_attributes: &attrs,
         generated_paths: &config.generated_paths,
@@ -220,6 +236,23 @@ pub fn run() -> Option<u8> {
         return None;
     }
     let disabled = env::var("STOP_AI_SLOP_NO_BREAKER").ok().as_deref() == Some("1");
+    let extracted: Vec<&serde_json::Value> = match &facts["extracted"] {
+        serde_json::Value::Array(items) => items.iter().collect(),
+        serde_json::Value::Object(_) => vec![&facts["extracted"]],
+        _ => Vec::new(),
+    };
+    for entry in extracted {
+        if let Some(file) = entry.get("filePath").and_then(serde_json::Value::as_str) {
+            let rel = relative(&root, &normalize(&cwd.join(file)));
+            let len = rel.encode_utf16().count().saturating_add(1);
+            let cost = attrs.iter().fold(0usize, |sum, p| {
+                sum.saturating_add((p.encode_utf16().count().saturating_add(3)).saturating_mul(len))
+            });
+            if cost > 4 * 1024 * 1024 {
+                return None;
+            }
+        }
+    }
     // With breaker enabled, replaying after partial state writes is unsafe.
     if !disabled && facts["shape"] == "apply_patch" && facts["extracted"].as_array()?.len() > 1 {
         return None;

@@ -148,6 +148,11 @@ impl Config {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
+        Self::parse(root, &text)
+    }
+
+    pub(crate) fn parse(root: &Path, text: &str) -> Result<Self, String> {
+        let path = root.join(".stop-ai-slop.yaml");
         let mut config = Self::default();
         let mut section = "";
         let mut entry_indent = 0;
