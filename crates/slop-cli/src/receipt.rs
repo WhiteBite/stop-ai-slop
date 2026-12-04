@@ -64,6 +64,8 @@ fn walk(
             }
         } else if ty.is_file() {
             files.push((rel, path));
+        } else {
+            return Err(format!("unsupported receipt workspace entry: {rel:?}"));
         }
     }
     Ok(())
