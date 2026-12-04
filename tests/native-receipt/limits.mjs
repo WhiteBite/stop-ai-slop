@@ -37,10 +37,10 @@ try {
   assert.equal(nodeCheck(depthRoot).status, 1)
   if (process.platform !== "win32") {
     const receipt = join(depthRoot, ".stop-ai-slop", "receipt.json")
-    const old = readFileSync(receipt)
     out = run(cli, depthRoot, "--verify", "--cmd", "exit 0")
-    assert.equal(out.status, 2); assert.deepEqual(readFileSync(receipt), old)
+    assert.equal(out.status, 2); assert.equal(JSON.parse(readFileSync(receipt, "utf8")).version, 0)
     rmSync(excess, { recursive: true })
+    assert.equal(check(depthRoot).status, 1, "preflight refusal must leave the old receipt invalid")
     out = run(cli, depthRoot, "--verify", "--cmd", "mkdir " + "d/".repeat(65))
     assert.equal(out.status, 2); assert.match(out.stderr, /depth limit/)
     assert.equal(JSON.parse(readFileSync(receipt, "utf8")).version, 0)
