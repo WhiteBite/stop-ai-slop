@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 67 — native hook JSON:** SEC-03q — ограничен native stdin и
+  неоднозначные payload/transcript lines делегируются Node; не полная parity.
 - **Волна 66 — diagnostics:** SEC-03p — bounded docs traversal, diff-test
   cases, bench history и чтение audit для detbench generator.
 - **Волна 65 — architecture/drift metadata:** SEC-03o — bounded reads
@@ -593,6 +595,14 @@
   процессе (не sandbox, timeout отсутствует), генератор всё ещё пишет corpus
   напрямую, bench cache/Git и гонки не защищены. Linux Node 18/20/22 проверен;
   native parity, Windows/macOS и внешний CI не подтверждены.
+- [x] **SEC-03q: не разрешать неоднозначный native hook JSON.** Native
+  pre-tool, prompt/stop и stdin-path проверяют UTF-8/NUL, 4 MiB и JSON
+  duplicate keys, depth 64 и 100k values/keys; stop transcript проверяет каждую
+  непустую строку. Unsupported pre/prompt/stop дают 75 для Node fallback,
+  stdin-path даёт 2. Нет stdin deadline, launcher всё ещё буферизует без лимита;
+  native transcript file и config/source/breaker имеют незакрытые файловые
+  риски, MCP и схема полностью не выровнены. Linux Rust 1.88 проверен локально;
+  Windows/macOS, реальный клиент и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

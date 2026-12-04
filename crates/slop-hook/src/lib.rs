@@ -1,5 +1,6 @@
 //! Experimental write-hook payload parsing and edit deltas. This is not an enforcing hook.
 pub mod breaker;
+pub mod strict_json;
 
 pub use slop_format::{format_hook_findings, format_loop_banner};
 
@@ -133,7 +134,7 @@ pub fn extract<F>(payload: &str, read_disk: F) -> Result<Value, String>
 where
     F: Fn(&str) -> Option<String>,
 {
-    let data: Value = serde_json::from_str(payload)
+    let data = strict_json::parse_object(payload)
         .map_err(|e| format!("unsupported or invalid hook JSON: {e}"))?;
     let args = property(&data, "tool_input");
     let Some(shape) = shape_tool(property(&data, "tool_name"), args) else {
