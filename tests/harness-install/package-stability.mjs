@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { readPackageFile, replacePackageFile } from "../../skill/scripts/src/ops/package-file.mjs"
+import { readPackageFile, replacePackageFile } from "../../skill/scripts/src/ops/file-state/package-file.mjs"
 
 const parent = mkdtempSync(join(tmpdir(), "slop-package-stability-"))
 const cli = resolve("skill/scripts/scan.mjs"), installer = resolve("skill/scripts/src/ops/install.mjs")

@@ -54,6 +54,7 @@ jobs:
       - run: node tests/harness-install/disappearing-target.mjs
       - run: node tests/harness-install/doctor-stability.mjs
       - run: node tests/harness-install/doctor-aux.mjs
+      - run: node tests/baseline/security.mjs
       - run: node tests/harness-install/surfaces.mjs
       - run: node tests/cli-output/test.mjs
       - run: node tests/harness-install/golden.mjs

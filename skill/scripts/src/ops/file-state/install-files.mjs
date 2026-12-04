@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { TextDecoder } from "node:util"
-import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
+import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
 import { MAX_INSTALL_BYTES, readOptionalStableFile, writeStableFile } from "./stable-file.mjs"
 
 export function readInstallText(root, rel) {

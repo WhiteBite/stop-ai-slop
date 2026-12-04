@@ -108,6 +108,8 @@
   package, pre-commit и hook JSON без неограниченного чтения.
 - **Волна 50 — bounded doctor inputs:** SEC-02r — config, baseline и
   ограниченное перечисление OpenCode plugins при диагностике.
+- **Волна 51 — Node baseline writes:** SEC-03a — ограниченный snapshot,
+  обнаружение изменений и создание без замещения для write/prune.
 - **Далее:** в первую очередь P0-безопасность и P1-интеграции/качество;
   задачи, требующие подтверждения внешних систем, остаются открытыми.
 
@@ -403,6 +405,18 @@
   границы, файлы и подмены на Linux Node 18.20.8, 20.20.2 и 22.22.3. Это
   best effort, не snapshot дерева и не лимит процессов; Windows/macOS и
   внешний CI не проверены.
+
+- [x] **SEC-03a: не усекать baseline через опасный target.** Node
+  `--baseline-write` и `--baseline-prune` делают preflight до scan и сохраняют
+  результат через bounded snapshot/recheck и exclusive создание. Symlink,
+  hardlink, special, non-UTF-8/NUL и файлы более 4 MiB отклоняются; mode на
+  POSIX сохраняется. `tests/baseline/security.mjs` проверяет оба формата prune,
+  write, пределы и сбои open/write/fsync/rename/link, подмены, no-op и cleanup;
+  Node 18.20.8, 20.20.2 и 22.22.3 на Linux, native baseline parity test прошёл.
+  Другие операции чтения baseline не изменены; scan может пропускать нечитабельные
+  source files, поэтому полнота не гарантирована. Нет lock, race-free и directory
+  fsync; возможны частичный эффект, потеря ACL/xattrs/identity и оставшийся temp.
+  Hard link creation может быть недоступно, Windows/macOS и внешний CI не проверены.
 
 - [ ] **SEC-02: installer и файловые операции.** Спроектировать ownership,
   безопасные миграцию/uninstall, preflight и частичный rollback; протестировать

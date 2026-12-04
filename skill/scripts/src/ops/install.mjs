@@ -5,9 +5,9 @@ import { TextDecoder } from "node:util"
 import { T } from "../runtime/i18n.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
-import { readPackageFile, replacePackageFile } from "./package-file.mjs"
-import { preparePrecommit, installPrecommit } from "./precommit-file.mjs"
-import { applyInstallPlans, planInstallWrite, readInstallText } from "./install-files.mjs"
+import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
+import { preparePrecommit, installPrecommit } from "./file-state/precommit-file.mjs"
+import { applyInstallPlans, planInstallWrite, readInstallText } from "./file-state/install-files.mjs"
 import {
   collectCommands,
   harness,

@@ -106,6 +106,21 @@ manual flows. Coverage must be established per harness and per surface.
 | Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
+### Node baseline writes
+
+Node `--baseline-write` and `--baseline-prune` preflight the existing baseline
+before scanning. Input and output are limited to 4 MiB; invalid UTF-8, NUL,
+symlinks, hardlinks and non-regular files are refused. A changed target is
+rechecked before replacement, and creation uses an exclusive hard link. POSIX
+mode bits are retained, but ACLs, xattrs and file identity may be lost. This
+is not race-free or durable directory synchronization; an interrupted run or
+cleanup failure may leave a temporary file, and a cleanup error after publishing
+may report failure when the new file exists. Filesystems without hard links may
+reject creation. Existing scan traversal can skip unreadable source files, so
+this does not guarantee a complete baseline. Other baseline reads and other
+modes are not covered by this write preflight. Windows/macOS and external CI
+are not verified.
+
 ### Native harness, baseline and post-write check
 
 `--harness` runs L1 plus integrity, architecture, drift and clones using the
