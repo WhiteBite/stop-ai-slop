@@ -53,10 +53,25 @@ try {
   assert.deepEqual(run("sh", ["-c", prompt], input), node(input), "installed command")
   assert.equal(run(process.execPath, [scanner, "--doctor"]).status, 0)
   const snapshot = readFileSync(claudePath, "utf8"); assert.equal(install("1").status, 0); assert.equal(readFileSync(claudePath, "utf8"), snapshot)
+  assert.equal(install("0").status, 0); assert.equal(readFileSync(claudePath, "utf8"), snapshot)
+  const removeTestEntries = (prefix) => {
+    const data = JSON.parse(readFileSync(claudePath, "utf8"))
+    for (const event of ["Stop", "UserPromptSubmit"]) {
+      const expected = prefix + (event === "Stop" ? "--stop-check" : "--prompt-guard")
+      const previous = data.hooks[event].length
+      data.hooks[event] = data.hooks[event].filter((entry) => !entry.hooks?.some((hook) => hook.command === expected))
+      assert.equal(data.hooks[event].length, previous - 1)
+    }
+    writeFileSync(claudePath, JSON.stringify(data))
+  }
+  removeTestEntries(`sh "${launcher}" `)
   assert.equal(install("0").status, 0); config = JSON.parse(readFileSync(claudePath, "utf8"))
   assert.ok(commands("UserPromptSubmit").some((c) => c.startsWith("node ") && c.endsWith("--prompt-guard")))
-  assert.ok(commands("UserPromptSubmit").includes("other-prompt-guard")); assert.equal(install("1").status, 0)
-  assert.ok(readFileSync(claudePath, "utf8").includes("pre-tool-native.sh"))
+  assert.ok(commands("UserPromptSubmit").includes("other-prompt-guard"))
+  const nodeSnapshot = readFileSync(claudePath, "utf8")
+  assert.equal(install("1").status, 0); assert.equal(readFileSync(claudePath, "utf8"), nodeSnapshot)
+  removeTestEntries(`node "${scanner}" `)
+  assert.equal(install("1").status, 0); assert.ok(readFileSync(claudePath, "utf8").includes("pre-tool-native.sh"))
   assert.ok(!readdirSync(dir).some((name) => name.startsWith("stop-ai-slop-hook.")))
-  console.log("prompt launcher: native, fallback, protocol, copied skill, install and migration passed")
+  console.log("prompt launcher: native, fallback, protocol, copied skill, install and explicit migration passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }
