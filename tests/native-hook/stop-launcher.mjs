@@ -78,10 +78,25 @@ try {
   assert.deepEqual(run("sh", ["-c", stop], blocked), node(blocked)); assert.deepEqual(run("sh", ["-c", stop], claim), node(claim))
   assert.equal(run(process.execPath, [scanner, "--doctor"]).status, 0)
   const snapshot = readFileSync(settings, "utf8"); assert.equal(install("1").status, 0); assert.equal(readFileSync(settings, "utf8"), snapshot)
+  assert.equal(install("0").status, 0); assert.equal(readFileSync(settings, "utf8"), snapshot)
+  const removeTestEntries = (prefix) => {
+    const data = JSON.parse(readFileSync(settings, "utf8"))
+    for (const event of ["Stop", "UserPromptSubmit"]) {
+      const expected = prefix + (event === "Stop" ? "--stop-check" : "--prompt-guard")
+      const previous = data.hooks[event].length
+      data.hooks[event] = data.hooks[event].filter((entry) => !entry.hooks?.some((hook) => hook.command === expected))
+      assert.equal(data.hooks[event].length, previous - 1)
+    }
+    writeFileSync(settings, JSON.stringify(data))
+  }
+  removeTestEntries(`sh "${launcher}" `)
   assert.equal(install("0").status, 0); config = JSON.parse(readFileSync(settings, "utf8"))
   stop = commands().find((c) => c.startsWith("node ") && c.endsWith("--stop-check"))
-  assert.ok(stop); assert.ok(commands().includes("other-stop-hook")); assert.equal(install("1").status, 0)
-  assert.ok(readFileSync(settings, "utf8").includes("pre-tool-native.sh"))
+  assert.ok(stop); assert.ok(commands().includes("other-stop-hook"))
+  const nodeSnapshot = readFileSync(settings, "utf8")
+  assert.equal(install("1").status, 0); assert.equal(readFileSync(settings, "utf8"), nodeSnapshot)
+  removeTestEntries(`node "${scanner}" `)
+  assert.equal(install("1").status, 0); assert.ok(readFileSync(settings, "utf8").includes("pre-tool-native.sh"))
   assert.ok(!readdirSync(dir).some((name) => name.startsWith("stop-ai-slop-hook.")))
-  console.log("stop launcher: native transcript/receipt without Node, replay, installation and migration passed")
+  console.log("stop launcher: native transcript/receipt without Node, replay, installation and explicit migration passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }

@@ -64,9 +64,29 @@ try {
   assert.deepEqual(run("sh", ["-c", command], input), node(input), "installed command")
   assert.ok(readFileSync(join(workspace, ".github/hooks/stop-ai-slop.json"), "utf8").includes("pre-tool-native.sh"))
   assert.equal(install("1").status, 0); assert.equal(readFileSync(codex, "utf8"), content)
-  assert.equal(install("0").status, 0); content = readFileSync(codex, "utf8")
-  assert.ok(!content.includes("pre-tool-native.sh")); assert.ok(content.includes("--pre-tool"))
-  assert.ok(!readFileSync(join(workspace, ".github/hooks/stop-ai-slop.json"), "utf8").includes("pre-tool-native.sh"))
+  const copilot = join(workspace, ".github/hooks/stop-ai-slop.json")
+  const copilotBefore = readFileSync(copilot, "utf8")
+  assert.equal(install("0").status, 0)
+  assert.equal(readFileSync(codex, "utf8"), content, "mode switch cannot infer ownership")
+  assert.equal(readFileSync(copilot, "utf8"), copilotBefore)
+  const removeTestEntry = (file, rootScoped, expected) => {
+    const path = join(workspace, file), data = JSON.parse(readFileSync(path, "utf8"))
+    const container = rootScoped ? data : data.hooks
+    const before = container.PreToolUse.length
+    container.PreToolUse = container.PreToolUse.filter((entry) => !entry.hooks?.some((hook) => hook.command === expected))
+    assert.equal(container.PreToolUse.length, before - 1)
+    writeFileSync(path, JSON.stringify(data))
+  }
+  const nativeCommand = `sh "${launcher}"`
+  for (const [file, scoped] of [[".codex/hooks.json", false], [".devin/hooks.v1.json", true]]) removeTestEntry(file, scoped, nativeCommand)
+  rmSync(copilot)
+  assert.equal(install("0").status, 0)
+  content = readFileSync(codex, "utf8"); assert.ok(content.includes("--pre-tool")); assert.ok(!content.includes("pre-tool-native.sh"))
+  assert.ok(!readFileSync(copilot, "utf8").includes("pre-tool-native.sh"))
+  assert.equal(install("1").status, 0); assert.equal(readFileSync(codex, "utf8"), content)
+  const nodeCommand = `node "${scanner}" --pre-tool`
+  for (const [file, scoped] of [[".codex/hooks.json", false], [".devin/hooks.v1.json", true]]) removeTestEntry(file, scoped, nodeCommand)
+  rmSync(copilot)
   assert.equal(install("1").status, 0); assert.ok(readFileSync(codex, "utf8").includes("pre-tool-native.sh"))
   const fakeScripts = join(dir, "old/stop-ai-slop/skill/scripts"); mkdirSync(fakeScripts, { recursive: true })
   const fakeLauncher = join(fakeScripts, "pre-tool-native.sh"), fakeScanner = join(fakeScripts, "scan.mjs")
@@ -80,5 +100,5 @@ try {
   writeFileSync(fakeLauncher, ""); rmSync(fakeScanner)
   doctor = run(process.execPath, [scanner, "--doctor"], "")
   assert.match(doctor.stdout, /✗ codex:/); assert.ok(doctor.stdout.includes(fakeScanner), "doctor detects missing fallback")
-  console.log("native launcher: native, fallback, replay, fail-closed, install and migration passed")
+  console.log("native launcher: native, fallback, replay, fail-closed, install and explicit migration passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }

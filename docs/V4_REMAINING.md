@@ -412,8 +412,9 @@ The binary variable must also be present in the harness process environment;
 without it the launcher uses Node. Codex/Devin/Copilot pre-tool hooks installed
 by this opt-in are affected. With `--install-hooks --epistemic`, Claude UserPromptSubmit and Stop also use
 the launcher. Unsupported Stop cases replay to Node. Snippets and OpenCode
-remain on their existing paths. Reinstall without the opt-in to return
-to Node.
+remain on their existing paths. Existing scanner-like hooks are not rewritten
+when the opt-in changes: review and manually remove the intended entries before
+installing the other mode. Do not delete unrelated hooks.
 Windows uses the normal Node installer and is not supported by this launcher.
 Only use a trusted binary: the protocol frame is not an integrity signature.
 `--doctor` reports whether the binary configured in its own environment is an

@@ -27,6 +27,10 @@ try {
   r = run(["--doctor"], { STOP_AI_SLOP_NATIVE_BIN: fake }); assert.match(r.stdout, /missing or not executable/)
   r = run(["--doctor"], { STOP_AI_SLOP_NATIVE_BIN: "bad\x1b[31m" }); assert.doesNotMatch(r.stdout, /\x1b/)
   assert.equal(run(["--install-hooks", "--epistemic"], { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: "0" }).status, 0)
+  assert.deepEqual(files.map((file) => readFileSync(join(dir, file), "utf8")), snapshot, "mode switch must preserve unowned hooks")
+  r = run(["--doctor"], { STOP_AI_SLOP_NATIVE_BIN: fake }); assert.match(r.stdout, /native launcher:/)
+  for (const file of files) rmSync(join(dir, file))
+  assert.equal(run(["--install-hooks", "--epistemic"], { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: "0" }).status, 0)
   r = run(["--doctor"], { STOP_AI_SLOP_NATIVE_BIN: fake }); assert.doesNotMatch(r.stdout, /native launcher:/)
   console.log("native doctor: passive binary diagnostics, fallback, no execution, sanitization and read-only hooks passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }
