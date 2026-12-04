@@ -14,11 +14,12 @@ export function isProcessLimitError(error) {
   return error?.code === "ETIMEDOUT" || error?.code === "ENOBUFS" || error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || error?.signal != null
 }
 
-export function gitListedFiles(root) {
+export function gitListedFiles(root, env = undefined) {
   try {
     const out = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
       ...GIT_OPTIONS,
       cwd: root,
+      env,
       maxBuffer: 32 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     })
@@ -37,7 +38,7 @@ export function gitListedFiles(root) {
   }
 }
 
-export function collectFiles(paths, root, excludePaths = []) {
+export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
   if (paths.length > 10000) throw new Error("selection exceeds 10000 paths")
   const out = new Set(), insideDirs = [], outsideDirs = []
   for (const p of paths) {
@@ -48,7 +49,7 @@ export function collectFiles(paths, root, excludePaths = []) {
     } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
     else insideDirs.push(abs)
   }
-  const listed = gitListedFiles(root)
+  const listed = gitListedFiles(root, gitEnv)
   if (listed !== null) {
     const prefixes = new Set(insideDirs.map((abs) => toRel(root, abs)))
     for (const rel of listed) {

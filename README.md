@@ -674,7 +674,7 @@ node skill/scripts/scan.mjs --bench-write   # overwrite bench-history.json with 
 
 Semantics: any increase of a rule's count on any repo is a regression — `--bench` prints the delta entries and exits 1; decreases and equal counts are fine (exit 0). A missing `bench-history.json` is treated as empty history (every finding counts as an increase), with a hint to run `--bench-write`. The history file is committed to this repository — it is the pinned FP baseline.
 
-The first run needs network and git: each repo is fetched once (`git init` + `git fetch --depth 1 <sha>`) into `~/.cache/stop-ai-slop/bench/<owner>--<name>` (override with the `STOP_AI_SLOP_BENCH_CACHE` environment variable). Later runs reuse the cache; a cached checkout at the wrong SHA is re-fetched. A fetch failure exits 2.
+Each Node run needs network and Git: every pinned repository is fetched into a fresh temporary directory and removed after scanning. Existing benchmark caches are left untouched; `STOP_AI_SLOP_BENCH_CACHE` no longer changes this behavior. A fetch, checkout, scan or cleanup failure exits 2. Temporary files may remain after interruption or a refused cleanup; Git is not sandboxed.
 
 Refreshing the cohort: edit `BENCH_COHORT` (repo + pinned SHA), re-run `--bench-write`, and review the resulting `bench-history.json` delta in the PR — every count increase must be explainable as a true positive, otherwise the rule change is a false-positive regression.
 

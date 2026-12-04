@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 69 — benchmark checkout:** SEC-03s — отдельные временные
+  checkout вместо мутации чужого cache, проверка revision и безопаснее cleanup.
 - **Волна 68 — detbench generator:** SEC-03r — bounded corpus preflight,
   проверенная замена и сохранение конкурирующих/чужих targets.
 - **Волна 67 — native hook JSON:** SEC-03q — ограничен native stdin и
@@ -595,7 +597,8 @@
   cases, optimistic read/write bench history и bounded audit mining; ошибки
   не маскируются clean result. `--diff-test` выполняет доверенный JS в текущем
   процессе (не sandbox, timeout отсутствует); прямая запись corpus заменена
-  позднее в SEC-03r, bench cache/Git и гонки не защищены. Linux Node 18/20/22 проверен;
+  позднее в SEC-03r; bench cache заменён временными checkout в SEC-03s,
+  но Git и гонки остаются риском. Linux Node 18/20/22 проверен;
   native parity, Windows/macOS и внешний CI не подтверждены.
 - [x] **SEC-03q: не разрешать неоднозначный native hook JSON.** Native
   pre-tool, prompt/stop и stdin-path проверяют UTF-8/NUL, 4 MiB и JSON
@@ -612,6 +615,15 @@
   существующий corpus теперь ошибка, даже в `--write`. Это optimistic checks,
   не locking/атомарная транзакция; ACL/xattrs и гонки остаются. Linux Node
   18/20/22 проверен локально; Windows/macOS и внешний CI не подтверждены.
+- [x] **SEC-03s: не изменять существующий benchmark cache.** Node bench каждый
+  репозиторий загружает во временный каталог, сверяет commit и проверяет его
+  identity до cleanup; старый cache и `STOP_AI_SLOP_BENCH_CACHE` не используются.
+  Fetch выполняется заново, поэтому сеть нужна каждый раз. Git init/fetch/checkout
+  работают с очищенными GIT_* настройками, без шаблона и с disabled hooks;
+  scan ls-files использует тот же изолированный Git env. Это не sandbox,
+  race-free очистка или ограничение сетевого/дискового объёма; потомки и остатки
+  после прерывания возможны. Локальный Linux Node 18/20/22; Windows/macOS и
+  внешний CI не проверены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

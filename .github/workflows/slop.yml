@@ -73,6 +73,7 @@ jobs:
       - run: node tests/ui/security.mjs
       - run: node tests/aux/security.mjs
       - run: node tests/aux/process.mjs
+      - run: node tests/bench/security.mjs
       - run: node tests/fix/security.mjs
       - run: node tests/harness-install/surfaces.mjs
       - run: node tests/cli-output/test.mjs
