@@ -85,8 +85,9 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
       rmSync(fpPruneDir, { recursive: true, force: true })
     }
     mkdirSync(join(dir, "adir.ts"))
-    const unreadable = addedFromToolArgs("write", { filePath: join(dir, "adir.ts"), content: narrative + "\nconst x = 1\n" })
-    check("readDisk: нечитаемый файл проверяется целиком, а не пропускается", unreadable !== null && unreadable.added.length > 0, unreadable)
+    let refused = false
+    try { addedFromToolArgs("write", { filePath: join(dir, "adir.ts"), content: narrative + "\nconst x = 1\n" }) } catch { refused = true }
+    check("readDisk: неподходящий файл отклоняется", refused)
     const pruneDir = mkdtempSync(join(tmpdir(), "slop-gate-prune-"))
     try {
       writeFileSync(join(pruneDir, "slop.ts"), narrative + "\nconst x = 1\n")

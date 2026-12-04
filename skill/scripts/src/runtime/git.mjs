@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, readdirSync, statSync } from "node:fs"
+import { existsSync, lstatSync, readdirSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { SECURITY_RULES } from "../rules.mjs"
 import { isExcludedPath, toRel } from "./paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
 import { detectCommentSlop, isCodePath } from "../detect.mjs"
-import { readScannable } from "./diskio.mjs"
+import { readScannableSnapshot } from "./diskio.mjs"
+import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
 import { T } from "./i18n.mjs"
 
@@ -43,6 +44,7 @@ export function collectFiles(paths, root, excludePaths = []) {
   const outsideDirs = []
   for (const p of paths) {
     const abs = resolve(root, p)
+    assertNoSymlinkComponents(abs)
     if (!existsSync(abs)) throw new Error(T("pathMissing", p))
     if (!statSync(abs).isDirectory()) {
       if (profileFor(toRel(root, abs)) !== null && !isExcludedPath(toRel(root, abs), excludePaths)) out.push(abs)
@@ -62,7 +64,8 @@ export function collectFiles(paths, root, excludePaths = []) {
       if (isExcludedPath(rel, excludePaths)) continue
       if (!prefixes.some((p) => p === "" || rel === p || rel.startsWith(p + "/"))) continue
       const abs = join(root, rel)
-      if (statSync(abs, { throwIfNoEntry: false })?.isFile() !== true) continue
+      // Git includes deleted tracked paths; those are not working-tree scan inputs.
+      if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
       out.push(abs)
     }
     for (const d of outsideDirs) walk(d)
@@ -78,8 +81,13 @@ export function collectFiles(paths, root, excludePaths = []) {
 
 export function scanFiles(files, root, options = null, genCtx = null) {
   const findings = []
+  if (files.length > 10000) throw new Error("scan scope exceeds 10000 files")
+  let total = 0
   for (const file of files) {
-    const text = readScannable(file)
+    const input = readScannableSnapshot(file)
+    total += input.bytes
+    if (total > 256 * 1024 * 1024) throw new Error("scan scope exceeds 256 MiB")
+    const text = input.text
     if (text === null) continue
     const rel = toRel(root, file)
     const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), profileFor(file) ?? PROFILES.legacy, false, null, options)

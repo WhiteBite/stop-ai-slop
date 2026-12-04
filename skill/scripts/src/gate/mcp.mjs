@@ -1,11 +1,8 @@
 import { createInterface } from "node:readline"
 import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { readScannable } from "../runtime/diskio.mjs"
-import { gitToplevel, collectFiles } from "../runtime/git.mjs"
-import { applyRuleConfig, loadConfig } from "../runtime/config.mjs"
-import { configFindings } from "./gate.mjs"
-import { toRel } from "../runtime/paths.mjs"
+import { gitToplevel, collectFiles, scanFiles } from "../runtime/git.mjs"
+import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "../runtime/report.mjs"
 import { genContext } from "../generated.mjs"
@@ -70,14 +67,8 @@ export function mcpCallTool(name, args, protocolVersion) {
     } catch (error) {
       return mcpToolResult(`ошибка конфига: ${error.message}`, true, protocolVersion)
     }
-    const findings = []
-    for (const file of collectFiles([abs], root, config?.excludePaths ?? [])) {
-      const text = readScannable(file)
-      if (text === null) continue
-      for (const v of configFindings(root, file, text.replaceAll("\r\n", "\n").split("\n"), false, config)) {
-        findings.push({ rel: toRel(root, file), ...v })
-      }
-    }
+    const files = collectFiles([abs], root, config?.excludePaths ?? [])
+    const findings = applyRuleConfig(scanFiles(files, root, configOptions(config), genContext(root, config)), config)
     let baseline
     try { baseline = loadBaseline(root) } catch (error) {
       return mcpToolResult(`baseline read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)

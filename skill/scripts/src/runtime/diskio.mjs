@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readOptionalStableFile, readStableFile } from "../ops/file-state/stable-file.mjs"
 
 export function decodeText(buf) {
   if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return new TextDecoder("utf-16le").decode(buf.subarray(2))
@@ -6,19 +6,14 @@ export function decodeText(buf) {
   return buf.toString("utf8")
 }
 export function readDisk(filePath) {
-  try {
-    return decodeText(readFileSync(filePath))
-  } catch (error) {
-    return error instanceof Error && "code" in error && error.code === "ENOENT" ? null : undefined
-  }
+  const snapshot = readOptionalStableFile(filePath, `source ${filePath}`)
+  return snapshot === null ? null : decodeText(snapshot.bytes)
+}
+export function readScannableSnapshot(file) {
+  const snapshot = readStableFile(file, `source ${file}`)
+  const text = decodeText(snapshot.bytes)
+  return { text: text.slice(0, 8192).includes("\u0000") ? null : text, bytes: snapshot.bytes.length }
 }
 export function readScannable(file) {
-  let text
-  try {
-    text = decodeText(readFileSync(file))
-  } catch {
-    return null
-  }
-  if (text.slice(0, 8192).includes("\u0000")) return null
-  return text
+  return readScannableSnapshot(file).text
 }
