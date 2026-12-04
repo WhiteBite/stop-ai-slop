@@ -50,14 +50,11 @@ try {
     let tempFd, triggered = false;
     const isTemp = p => typeof p === 'string' && /\\.stop-ai-slop\\.baseline\\.txt\\..*\\.tmp$/.test(p);
     fs.openSync = function(p, ...args) {
+      if (p === source && mode === 'noop-change' && !triggered) { triggered = true; write(target, '# concurrent baseline\\n'); }
       if (p === target && mode === 'vanish' && !triggered) { triggered = true; rename(target, target + '.saved'); }
       if (isTemp(p) && mode === 'open') { triggered = true; throw new Error('injected open'); }
       if (isTemp(p) && mode === 'collision') { triggered = true; const fd = open(p, 'wx'); try { write(fd, 'foreign temp'); } finally { fs.closeSync(fd); } }
       const fd = open.call(this, p, ...args); if (isTemp(p)) tempFd = fd; return fd;
-    };
-    fs.readFileSync = function(p, ...args) {
-      if (p === source && mode === 'noop-change' && !triggered) { triggered = true; write(target, '# concurrent baseline\\n'); }
-      return read.call(this, p, ...args);
     };
     fs.writeFileSync = function(p, ...args) {
       if (p === tempFd && mode === 'write') { triggered = true; throw new Error('injected write'); }

@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 57 — Node scan cache:** SEC-03g — файловый cache заменён
+  ограниченным process-local LRU с проверкой содержимого и policy; между
+  CLI-запусками ускорения нет, старые файлы cache не изменяются.
+
 - **Волна 56 — Node source reads:** SEC-03f — bounded snapshots для
   источников, отказ unsafe targets в scan/hooks/MCP и бюджет полного scan;
   cache, остальные traversal, races и кроссплатформенность открыты.
@@ -477,11 +481,18 @@
   стабильные файлы до 4 MiB и отказывают unsafe types и изменение snapshot;
   scan/MCP ограничивают 10000 файлов и 256 MiB. Отсутствующие tracked файлы
   остаются исключены из working-tree scan, binary и UTF-16 поведение сохранено.
-  Это optimistic checks, cache и другие traversals вне данных гарантий; Linux
+  Это optimistic checks, другие traversals вне данных гарантий; Linux
   Node 18/20/22, Windows/macOS и внешний CI не проверены.
 
+- [x] **SEC-03g: безопаснее Node scan cache.** Persisted mtime/size cache и
+  его чтение/запись удалены; `--cache` использует ограниченный process-local
+  LRU, повторно читает source и учитывает текст, policy, профиль и generated
+  статус. Старые файлы не удаляются. Между CLI-запусками ускорения нет;
+  `STOP_AI_SLOP_CACHE` и `STOP_AI_SLOP_CACHE_PATH` больше не действуют.
+  Linux Node 18/20/22; Windows/macOS и внешний CI не проверены.
+
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
-  traversal и cache и другие writers; проверить другие Git-вызовы,
+  traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
   race-free на основании частичных мер.
 

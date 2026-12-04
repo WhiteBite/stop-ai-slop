@@ -149,7 +149,7 @@ npx stop-ai-slop --arch --diff main          # Tarjan SCC import cycles (+ Unico
 npx stop-ai-slop --drift                     # hallucinated/unresolved imports (JS/TS/Py/Go/Rust) + broken paths/scripts in AGENTS.md/docs/*.md
 npx stop-ai-slop --clones --diff main        # structural copy-paste block detector (Type-2 identifier-normalized, clone/block-dup)
 npx stop-ai-slop --harness --format agent    # all layers together in one agent-budgeted pass
-npx stop-ai-slop scan . --cache              # opt-in mtime/size incremental scan cache (or STOP_AI_SLOP_CACHE=1)
+npx stop-ai-slop scan . --cache              # process-local scan memoization (no reuse across CLI invocations)
 ```
 
 In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker appends `LOOP DETECTED` after 3 consecutive blocks on the same `(file, rules)` (disable with `STOP_AI_SLOP_NO_BREAKER=1`); set `STOP_AI_SLOP_INTEGRITY=1` to also block `integrity/*` errors at write time. All v3 settings are configurable in `.stop-ai-slop.yaml` via `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (monotone cycle allowlist), `archLayers`, and `cloneMinLines`.
@@ -548,7 +548,9 @@ node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
 
-Node source reads use optimistic snapshots capped at 4 MiB per file; full scan and MCP scan additionally cap selected inputs at 10,000 files and 256 MiB. Symlinks, hardlinks, special files and changed snapshots are rejected; binary NUL inputs are skipped. These checks are not race-free, and other traversals and the optional persistent cache have separate limitations.
+Node source reads use optimistic snapshots capped at 4 MiB per file; full scan and MCP scan additionally cap selected inputs at 10,000 files and 256 MiB. Symlinks, hardlinks, special files and changed snapshots are rejected; binary NUL inputs are skipped. These checks are not race-free, and other traversals have separate limitations.
+
+`--cache` uses a bounded, process-local cache keyed by the current source contents and policy. It does not read, write or delete persistent cache files; a normal one-shot CLI scan gets no cross-run speedup. The former `STOP_AI_SLOP_CACHE` and `STOP_AI_SLOP_CACHE_PATH` environment variables no longer configure scanning.
 
 Root `.gitattributes` generated metadata uses a bounded UTF-8 snapshot and limited pattern-matching work. Main Git scan/diff calls have a 10-second child timeout; nested metadata, other Git processes and descendants are not sandboxed.
 

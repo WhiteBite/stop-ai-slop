@@ -147,7 +147,7 @@ npx stop-ai-slop --arch --diff main          # циклы импортов Tarja
 npx stop-ai-slop --drift                     # галлюцинированные импорты (JS/TS/Py/Go/Rust) + битые пути/скрипты в AGENTS.md/docs/*.md
 npx stop-ai-slop --clones --diff main        # структурный детектор копипасты (с нормализацией имён переменных, clone/block-dup)
 npx stop-ai-slop --harness --format agent    # все слои вместе в одном компактном проходе
-npx stop-ai-slop scan . --cache              # инкрементальный кэш скана по mtime/size (или STOP_AI_SLOP_CACHE=1)
+npx stop-ai-slop scan . --cache              # кэш только в памяти процесса, без ускорения между запусками
 ```
 
 В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
