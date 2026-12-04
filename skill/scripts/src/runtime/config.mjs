@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
+import { readOptionalUtf8File } from "../ops/file-state/text-snapshot.mjs"
 
 export const CONFIG_KEYS = [
   "maxCommentLength",
@@ -39,11 +39,12 @@ export function pathMatches(rel, pattern) {
 
 export function loadConfig(root) {
   const path = join(root, ".stop-ai-slop.yaml")
-  if (!existsSync(path)) return null
-  return parseConfigText(readFileSync(path, "utf8"), path)
+  const input = readOptionalUtf8File(path, ".stop-ai-slop.yaml")
+  return input === null ? null : parseConfigText(input.text, path)
 }
 
 export function parseConfigText(text, path) {
+  if (text.includes("\0")) throw new Error(`${path}: config contains NUL`)
   const config = {
     maxCommentLength: null,
     excludePaths: [],
@@ -83,7 +84,7 @@ export function parseConfigText(text, path) {
   let layerEntry = null
   let layerIndent = 0
   let layerSub = null
-  const lines = text.split(/\r?\n/)
+  const lines = (text.startsWith("\ufeff") ? text.slice(1) : text).split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     const t = raw.trim()

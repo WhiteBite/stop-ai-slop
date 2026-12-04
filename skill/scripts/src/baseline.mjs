@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
-import { TextDecoder } from "node:util"
-import { readOptionalStableFile } from "./ops/file-state/stable-file.mjs"
+import { readOptionalUtf8File } from "./ops/file-state/text-snapshot.mjs"
 
 export function readBaselineSnapshot(root) {
   const label = "stop-ai-slop.baseline.txt"
-  const snapshot = readOptionalStableFile(join(root, label), label)
-  if (!snapshot) return { snapshot: null, baseline: parseBaselineText("") }
-  let text
-  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) }
-  catch { throw new Error(`${label} is not valid UTF-8`) }
+  const input = readOptionalUtf8File(join(root, label), label)
+  if (!input) return { snapshot: null, baseline: parseBaselineText("") }
+  const { snapshot, text } = input
   if (text.includes("\0")) throw new Error(`${label} contains NUL`)
   return { snapshot, baseline: parseBaselineText(text) }
 }
