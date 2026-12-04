@@ -5,6 +5,7 @@ mod config;
 mod detbench;
 mod diff_scan;
 mod fix;
+mod git_process;
 mod harness;
 mod mcp_server;
 mod mcp_tool;
@@ -23,7 +24,7 @@ mod verify;
 
 use slop_core::{
     baseline::Baseline,
-    diskio::read_scannable,
+    diskio::{read_scannable, read_scannable_snapshot},
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
     is_security_rule,
     marker_scan::{detect_selected, MarkerOptions},
@@ -638,14 +639,16 @@ fn parse_options() -> Result<Options, String> {
 
 fn root_dir() -> io::Result<PathBuf> {
     let cwd = env::current_dir()?;
-    let output = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .current_dir(&cwd)
-        .stderr(Stdio::null())
-        .output();
+    let output = git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536)
+        .map_err(io::Error::other)?;
     match output {
-        Ok(out) if out.status.success() => {
-            Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+        Some(out) if out.success => {
+            let text = std::str::from_utf8(&out.stdout).map_err(io::Error::other)?;
+            let path = PathBuf::from(text.trim());
+            if !path.is_absolute() {
+                return Err(io::Error::other("git returned a non-absolute root"));
+            }
+            Ok(path)
         }
         _ => Ok(cwd),
     }
@@ -682,21 +685,66 @@ fn normalize(path: &Path) -> PathBuf {
     result
 }
 
-fn walk(root: &Path, path: &Path, files: &mut BTreeSet<PathBuf>) -> io::Result<()> {
-    for entry in fs::read_dir(path)? {
-        let entry = entry?;
-        let file = entry.path();
-        let rel = relative(root, &file);
-        if entry.file_type()?.is_dir() {
-            // Reject skipped segments before descending, even if the directory has no extension.
-            if is_code_path(&format!("{rel}/placeholder.ts"), true) {
-                walk(root, &file, files)?;
+const MAX_SCAN_FILES: usize = 10_000;
+const MAX_WALK_ENTRIES: usize = 100_000;
+const MAX_WALK_DEPTH: usize = 64;
+const MAX_GIT_OUTPUT: usize = 32 * 1024 * 1024;
+const MAX_SCAN_BYTES: usize = 256 * 1024 * 1024;
+
+fn add_file(files: &mut BTreeSet<PathBuf>, path: PathBuf) -> Result<(), String> {
+    files.insert(path);
+    if files.len() > MAX_SCAN_FILES {
+        return Err("scan scope exceeds 10000 files".into());
+    }
+    Ok(())
+}
+
+fn walk(
+    root: &Path,
+    path: &Path,
+    files: &mut BTreeSet<PathBuf>,
+    count: &mut usize,
+) -> Result<(), String> {
+    let mut pending = vec![(path.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = pending.pop() {
+        if depth > MAX_WALK_DEPTH {
+            return Err("directory traversal exceeds depth 64".into());
+        }
+        slop_core::stable_file::require_existing_path(&dir)?;
+        for entry in fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            *count += 1;
+            if *count > MAX_WALK_ENTRIES {
+                return Err("directory traversal exceeds 100000 entries".into());
             }
-        } else if is_code_path(&rel, true) {
-            files.insert(file);
+            let file = entry.path();
+            if file.to_str().is_none() {
+                return Err("non-UTF-8 paths are not supported".into());
+            }
+            let rel = relative(root, &file);
+            if rel.encode_utf16().count() > 4096 {
+                return Err("path exceeds 4096 UTF-16 units".into());
+            }
+            if entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+                if is_code_path(&format!("{rel}/placeholder.ts"), true) {
+                    pending.push((file, depth + 1));
+                }
+            } else if is_code_path(&rel, true) {
+                add_file(files, file)?;
+            }
         }
     }
     Ok(())
+}
+
+fn valid_git_path(path: &str) -> bool {
+    !path.is_empty()
+        && path.encode_utf16().count() <= 4096
+        && !path.starts_with('/')
+        && !path
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
+        && (!cfg!(windows) || !path.contains('\\'))
 }
 
 fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
@@ -708,55 +756,75 @@ fn collect_with_policy(
     paths: &[String],
     strict: bool,
 ) -> Result<Vec<PathBuf>, String> {
+    if paths.len() > MAX_SCAN_FILES {
+        return Err("selection exceeds 10000 paths".into());
+    }
     let mut files = BTreeSet::new();
     let mut dirs = Vec::new();
+    let mut walked = 0usize;
     for path in paths {
         let abs = normalize(&root.join(path));
-        let meta = fs::metadata(&abs).map_err(|e| format!("{path}: {e}"))?;
+        slop_core::stable_file::require_existing_path(&abs).map_err(|e| format!("{path}: {e}"))?;
+        let meta = fs::symlink_metadata(&abs).map_err(|e| format!("{path}: {e}"))?;
+        if !meta.is_dir() && !meta.is_file() {
+            return Err(format!("{path}: not a regular file or directory"));
+        }
         if meta.is_dir() {
             dirs.push(abs);
         } else if profile_for(&relative(root, &abs)).is_some() {
-            files.insert(abs);
+            add_file(&mut files, abs)?;
         }
     }
-    let git = Command::new("git")
-        .args([
+    let git = git_process::run(
+        &[
+            "-c",
+            "core.fsmonitor=false",
             "ls-files",
             "-z",
             "--cached",
             "--others",
             "--exclude-standard",
-        ])
-        .current_dir(root)
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|out| out.status.success());
+        ],
+        root,
+        MAX_GIT_OUTPUT,
+    )?
+    .filter(|out| out.success);
     if let Some(out) = git {
+        if out.stdout.len() > MAX_GIT_OUTPUT
+            || (!out.stdout.is_empty() && !out.stdout.ends_with(&[0]))
+        {
+            return Err("invalid or oversized git file listing".into());
+        }
+        let mut git_count = 0usize;
         for raw in out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty()) {
+            git_count += 1;
+            if git_count > MAX_WALK_ENTRIES {
+                return Err("git file listing exceeds 100000 paths".into());
+            }
             let rel = std::str::from_utf8(raw).map_err(|_| "non-UTF-8 paths are not supported")?;
+            if !valid_git_path(rel) {
+                return Err("git file listing contains unsafe path".into());
+            }
             let file = root.join(rel);
             if is_code_path(rel, true) && dirs.iter().any(|dir| file.starts_with(dir)) {
-                match fs::metadata(&file) {
-                    Ok(meta) if meta.is_file() => {
-                        files.insert(file);
+                match fs::symlink_metadata(&file) {
+                    Ok(_) => {
+                        add_file(&mut files, file)?;
                     }
-                    Ok(_) => (),
                     Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-                    Err(error) if strict => return Err(format!("{}: {error}", file.display())),
-                    Err(_) => (),
+                    Err(error) => return Err(format!("{}: {error}", file.display())),
                 }
             }
         }
         for dir in dirs.iter().filter(|dir| !dir.starts_with(root)) {
-            walk(root, dir, &mut files).map_err(|e| e.to_string())?;
+            walk(root, dir, &mut files, &mut walked)?;
         }
     } else {
         if strict && (root.join(".git").exists() || env::var_os("GIT_DIR").is_some()) {
             return Err("git file listing failed; refusing to replace baseline".into());
         }
         for dir in &dirs {
-            walk(root, dir, &mut files).map_err(|e| e.to_string())?;
+            walk(root, dir, &mut files, &mut walked)?;
         }
     }
     let mut files: Vec<_> = files.into_iter().collect();
@@ -833,15 +901,21 @@ fn scan_l1_unmasked(
         options.mode,
         ScanMode::BaselineWrite | ScanMode::BaselinePrune
     );
+    let mut total = 0usize;
     for path in collect_with_policy(&root, &options.paths, strict)? {
-        let Some(text) = read_scannable(&path).map_err(|e| format!("{}: {e}", path.display()))?
-        else {
-            continue;
-        };
         let rel = relative(&root, &path);
         if config.excluded(&rel) {
             continue;
         }
+        let (text, size) =
+            read_scannable_snapshot(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        total = total.checked_add(size).ok_or("scan size overflow")?;
+        if total > MAX_SCAN_BYTES {
+            return Err("scan scope exceeds 256 MiB".into());
+        }
+        let Some(text) = text else {
+            continue;
+        };
         let profile = profile_for(&rel).expect("collected only supported files");
         let normalized = text.replace("\r\n", "\n");
         let lines: Vec<_> = normalized.split('\n').collect();

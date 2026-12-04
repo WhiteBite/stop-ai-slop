@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 75 — native scan scope:** SEC-03y — ограничены L1 source reads,
+  traversal и выбранные Git-процессы; защищён post-tool stdin-path.
 - **Волна 74 — native metadata:** SEC-03x — bounded чтения конфигурации,
   baseline и root attributes в CLI и MCP, ограничение matching work.
 - **Волна 73 — native write snapshots:** SEC-03w — bounded optimistic
@@ -668,6 +670,15 @@
   атрибутное exemption (может отличаться от Node). Это не atomic snapshot;
   Windows сохраняет прежние filesystem reads, остальные metadata и Git не
   покрыты. Проверен Linux x86_64; macOS, Windows и внешний CI не проверены.
+- [x] **SEC-03y: native L1 source/traversal и Git.** На Unix L1 CLI/MCP и
+  stdin-path используют 4 MiB optimistic snapshots, отказ unsafe links/files,
+  лимит 10k выбранных файлов и 256 MiB; fix также ограничен 256 MiB входов.
+  Обход ограничен 100k entries и глубиной 64, Git listing — 32 MiB/100k путей
+  с валидацией; rev-parse и ls-files на Linux x86_64/aarch64 и macOS имеют
+  10-секундный deadline, nonblocking output и best-effort kill process group.
+  Гонки, escaped descendants, другие native layers/Git и Windows безопасные
+  filesystem/deadline гарантии остаются открыты. Локально проверен Linux x86_64;
+  macOS, Windows и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

@@ -8,7 +8,6 @@ use std::{
     env, fs,
     io::{self, BufRead, Write},
     path::PathBuf,
-    process::{Command, Stdio},
 };
 
 const MAX_LINE: usize = 8 * 1024 * 1024;
@@ -29,18 +28,15 @@ fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
     } else {
         return Err("path is not a file or directory".into());
     };
-    let root = match Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .current_dir(start)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-    {
-        Ok(output) if output.status.success() => PathBuf::from(js_trim(
+    let root = match crate::git_process::run(&["rev-parse", "--show-toplevel"], start, 65536)? {
+        Some(output) if output.success => PathBuf::from(js_trim(
             std::str::from_utf8(&output.stdout).map_err(|_| "non-UTF-8 git root")?,
         )),
         _ => start.to_path_buf(),
     };
+    if !root.is_absolute() {
+        return Err("git returned a non-absolute root".into());
+    }
     Ok((abs.to_str().ok_or("non-UTF-8 path")?.to_owned(), root))
 }
 

@@ -4,7 +4,7 @@ use serde_json::Value;
 use slop_core::profiles::profile_for;
 use slop_format::{fails_gate, findings_to_text, Language};
 use std::{
-    env,
+    env, fs,
     io::{self, Read, Write},
 };
 
@@ -32,12 +32,13 @@ fn execute(lang: Language) -> Result<u8, String> {
         return Ok(0);
     }
     let abs = normalize(&env::current_dir().map_err(|e| e.to_string())?.join(path));
-    if !abs.exists() {
-        return Ok(0);
+    match fs::symlink_metadata(&abs) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(format!("hook path: {error}")),
+        Ok(meta) if meta.is_file() => (),
+        Ok(_) => return Err("hook path is not a regular file".into()),
     }
-    if !abs.is_file() {
-        return Err("hook path is not a regular file".into());
-    }
+    slop_core::stable_file::require_existing_path(&abs)?;
     let root = root_dir().map_err(|e| e.to_string())?;
     let mut options = default_options();
     options.paths = vec![abs.to_str().ok_or("non-UTF-8 path")?.into()];

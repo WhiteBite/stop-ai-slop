@@ -5,22 +5,13 @@ use slop_core::{
     cmp_js_strings,
 };
 use slop_format::Language;
-use std::{
-    env, fs,
-    path::PathBuf,
-    process::{Command, Stdio},
-};
+use std::{env, fs, path::PathBuf};
 
 pub(crate) fn safe_root() -> Result<PathBuf, String> {
     let cwd = env::current_dir().map_err(|e| e.to_string())?;
-    let git = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .current_dir(&cwd)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output();
-    if let Ok(output) = git {
-        if output.status.success() {
+    let git = crate::git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536)?;
+    if let Some(output) = git {
+        if output.success {
             let path = std::str::from_utf8(&output.stdout).map_err(|_| "git root is not UTF-8")?;
             let root = PathBuf::from(slop_core::baseline::js_trim(path));
             if !root.is_absolute() {
