@@ -92,6 +92,7 @@ fn execute(options: &Options) -> Result<u8, String> {
     };
     let mut plans = Vec::new();
     let mut remaining = Vec::new();
+    let mut total_bytes = 0usize;
     for path in files {
         let rel = relative(&root, &path);
         if config.excluded(&rel) {
@@ -99,6 +100,12 @@ fn execute(options: &Options) -> Result<u8, String> {
         }
         no_symlinks(&root, &path)?;
         let original = safe_write::snapshot(&path)?.ok_or("source file disappeared")?;
+        total_bytes = total_bytes
+            .checked_add(original.bytes.len())
+            .ok_or("fix size overflow")?;
+        if total_bytes > 256 * 1024 * 1024 {
+            return Err("fix scope exceeds 256 MiB".into());
+        }
         let text = std::str::from_utf8(&original.bytes)
             .map_err(|_| format!("{rel}: fixing non-UTF-8 files is unsupported"))?;
         if !is_scannable(text) {

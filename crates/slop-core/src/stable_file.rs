@@ -35,6 +35,15 @@ fn check_components(path: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Reject discovered symlink components; like snapshot checks, this is not race-free.
+pub fn require_existing_path(path: &Path) -> Result<(), String> {
+    if check_components(path)? {
+        Ok(())
+    } else {
+        Err("path disappeared".into())
+    }
+}
+
 #[cfg(unix)]
 fn valid(meta: &Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;

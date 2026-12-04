@@ -7,7 +7,6 @@ use std::{
     env,
     io::{self, Read, Write},
     path::PathBuf,
-    process::{Command, Stdio},
 };
 
 #[cfg(not(unix))]
@@ -15,16 +14,14 @@ use std::fs;
 
 fn baseline() -> Option<String> {
     let cwd = env::current_dir().ok()?;
-    let root = match Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .current_dir(&cwd)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-    {
-        Ok(output) if output.status.success() => {
+    let root = match crate::git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536).ok()? {
+        Some(output) if output.success => {
             let path = std::str::from_utf8(&output.stdout).ok()?;
-            PathBuf::from(js_trim(path))
+            let root = PathBuf::from(js_trim(path));
+            if !root.is_absolute() {
+                return None;
+            }
+            root
         }
         _ => cwd,
     };
