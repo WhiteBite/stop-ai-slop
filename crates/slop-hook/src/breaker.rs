@@ -1,6 +1,9 @@
 //! Circuit-breaker transitions and experimental state-file persistence.
 use serde_json::{json, Map, Value};
-use slop_core::cmp_js_strings;
+use slop_core::{
+    cmp_js_strings,
+    stable_file::{self, Snapshot},
+};
 
 const MAX_ENTRIES: usize = 200;
 const TTL_MS: i64 = 10 * 60 * 1000;
@@ -100,27 +103,54 @@ pub struct BlockRecord {
     pub write_result: std::io::Result<()>,
 }
 
-fn read_state(path: &std::path::Path) -> Result<Value, String> {
-    match std::fs::read(path) {
-        Err(_) => Ok(Value::Null),
-        // Delegate parse errors because serde_json rejects some valid JS values.
-        Ok(bytes) => serde_json::from_str(&String::from_utf8_lossy(&bytes))
-            .map_err(|_| "unsupported or invalid breaker JSON".to_owned()),
+fn read_state(path: &std::path::Path) -> Result<(Value, Option<Snapshot>), String> {
+    let input = stable_file::read_optional(path)?;
+    let value = match &input {
+        None => Value::Object(Map::new()),
+        Some(snapshot) => {
+            let text = std::str::from_utf8(&snapshot.bytes).map_err(|e| e.to_string())?;
+            crate::strict_json::parse_object(text)?
+        }
+    };
+    let entries = value.as_object().ok_or("invalid breaker state")?;
+    if entries.len() > MAX_ENTRIES {
+        return Err("breaker entry limit".into());
     }
+    for (key, entry) in entries {
+        let fields = entry.as_object().ok_or("invalid breaker entry")?;
+        if key.encode_utf16().count() > 8192
+            || fields.len() != 3
+            || !fields
+                .get("ts")
+                .and_then(Value::as_i64)
+                .is_some_and(|n| (-JS_SAFE_INTEGER..=JS_SAFE_INTEGER).contains(&n))
+            || !fields
+                .get("count")
+                .and_then(Value::as_i64)
+                .is_some_and(|n| (1..=1_000_000_000).contains(&n))
+            || fields
+                .get("file")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.encode_utf16().count() > 4096)
+        {
+            return Err("unsupported breaker entry".into());
+        }
+    }
+    Ok((value, input))
 }
 
-fn write_state(path: &std::path::Path, state: &Value) -> std::io::Result<()> {
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(path, serde_json::to_vec(state)?)
+fn write_state(
+    path: &std::path::Path,
+    snapshot: Option<Snapshot>,
+    state: &Value,
+) -> std::io::Result<()> {
+    let bytes = serde_json::to_vec(state)?;
+    stable_file::replace(path, snapshot, &bytes).map_err(std::io::Error::other)
 }
 
 /// Persist a block at a caller-selected path using an already-normalized absolute
-/// filename. Unreadable/missing state is treated as empty as in Node; JSON or unsupported
-/// numeric state returns an error before any write so a caller can fall back.
-/// This currently has Node's non-transactional read/write semantics and is not
-/// race-free; only the opt-in experimental native hook uses it.
+/// filename. Missing state is treated as empty; unsafe or unsupported state delegates.
+/// Writes are optimistic and not race-free; only the experimental native hook uses it.
 pub fn record_block_at(
     state_path: &std::path::Path,
     normalized_file: &str,
@@ -135,8 +165,9 @@ pub fn record_block_at(
             write_result: Ok(()),
         });
     }
-    let (state, count) = block(&read_state(state_path)?, normalized_file, rules, now)?;
-    let write_result = write_state(state_path, &state);
+    let (input, snapshot) = read_state(state_path)?;
+    let (state, count) = block(&input, normalized_file, rules, now)?;
+    let write_result = write_state(state_path, snapshot, &state);
     Ok(BlockRecord {
         count,
         tripped: count >= 3,
@@ -155,9 +186,10 @@ pub fn record_pass_at(
     if disabled {
         return Ok(Ok(()));
     }
-    let state = pass(&read_state(state_path)?, normalized_file, now)?;
+    let (input, snapshot) = read_state(state_path)?;
+    let state = pass(&input, normalized_file, now)?;
     Ok(match state {
-        Some(state) => write_state(state_path, &state),
+        Some(state) => write_state(state_path, snapshot, &state),
         None => Ok(()),
     })
 }

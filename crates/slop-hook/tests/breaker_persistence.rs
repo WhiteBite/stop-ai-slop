@@ -54,7 +54,15 @@ fn persisted_transitions_match_node() {
             .unwrap();
         }
         // Delegate parse errors to avoid discarding JS-compatible state.
-        if case["name"] == "corrupt-state" {
+        if [
+            "corrupt-state",
+            "array-state",
+            "mixed-invalid-and-expired",
+            "cap-200",
+        ]
+        .iter()
+        .any(|name| case["name"] == *name)
+        {
             let before = fs::read(&state_path).unwrap();
             assert!(slop_hook::breaker::record_block_at(
                 &state_path,
@@ -112,9 +120,8 @@ fn disabled_and_io_failure_do_not_authorize_blocked_writes() {
     assert!(!disabled.tripped);
     assert!(!path.exists());
     fs::create_dir(&path).unwrap();
-    let blocked = slop_hook::breaker::record_block_at(&path, "/file.ts", &rules, 1, false).unwrap();
-    assert_eq!(blocked.count, 1);
-    assert!(blocked.write_result.is_err());
+    assert!(slop_hook::breaker::record_block_at(&path, "/file.ts", &rules, 1, false).is_err());
+    assert!(path.is_dir());
 }
 
 #[test]

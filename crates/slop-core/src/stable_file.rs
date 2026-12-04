@@ -1,0 +1,212 @@
+//! Optimistic bounded file snapshots and same-directory publication; not a transaction.
+use std::{
+    fs::{self, File, Metadata, OpenOptions},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+const MAX_BYTES: u64 = 4 * 1024 * 1024;
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+pub struct Snapshot {
+    pub bytes: Vec<u8>,
+    meta: Metadata,
+}
+
+fn check_components(path: &Path) -> Result<bool, String> {
+    let mut current = PathBuf::new();
+    let components: Vec<_> = path.components().collect();
+    for (i, part) in components.iter().enumerate() {
+        current.push(part.as_os_str());
+        match fs::symlink_metadata(&current) {
+            Ok(meta) if meta.file_type().is_symlink() => return Err("symlink component".into()),
+            Ok(_) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && i + 1 == components.len() => {
+                return Ok(false)
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok(true)
+}
+
+#[cfg(unix)]
+fn valid(meta: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    meta.is_file() && meta.nlink() == 1 && meta.len() <= MAX_BYTES
+}
+#[cfg(not(unix))]
+fn valid(_meta: &Metadata) -> bool {
+    false
+}
+
+#[cfg(unix)]
+fn same(a: &Metadata, b: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev()
+        && a.ino() == b.ino()
+        && a.mode() == b.mode()
+        && a.nlink() == b.nlink()
+        && a.len() == b.len()
+        && a.mtime() == b.mtime()
+        && a.mtime_nsec() == b.mtime_nsec()
+        && a.ctime() == b.ctime()
+        && a.ctime_nsec() == b.ctime_nsec()
+}
+#[cfg(not(unix))]
+fn same(_a: &Metadata, _b: &Metadata) -> bool {
+    false
+}
+
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+fn open_read(path: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(0o400000 | 0o4000)
+        .open(path)
+}
+#[cfg(target_os = "macos")]
+fn open_read(path: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(0x100 | 0x4)
+        .open(path)
+}
+#[cfg(not(any(
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ),
+    target_os = "macos"
+)))]
+fn open_read(_path: &Path) -> std::io::Result<File> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "unsupported safe open",
+    ))
+}
+
+pub fn read_optional(path: &Path) -> Result<Option<Snapshot>, String> {
+    if !check_components(path)? {
+        return Ok(None);
+    }
+    let before = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if !valid(&before) {
+        return Err("expected bounded regular single-link file".into());
+    }
+    let file = open_read(path).map_err(|e| e.to_string())?;
+    let opened = file.metadata().map_err(|e| e.to_string())?;
+    if !valid(&opened) || !same(&before, &opened) {
+        return Err("file changed before read".into());
+    }
+    let mut bytes = Vec::new();
+    (&file)
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    let after = file.metadata().map_err(|e| e.to_string())?;
+    if !check_components(path)? {
+        return Err("file disappeared during read".into());
+    }
+    let current = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if !valid(&after)
+        || !valid(&current)
+        || !same(&opened, &after)
+        || !same(&after, &current)
+        || bytes.len() as u64 != after.len()
+    {
+        return Err("file changed during read".into());
+    }
+    Ok(Some(Snapshot { bytes, meta: after }))
+}
+
+pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("updated file exceeds 4 MiB".into());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        if original
+            .as_ref()
+            .is_some_and(|s| s.meta.permissions().mode() & 0o222 == 0)
+        {
+            return Err("file is read-only".into());
+        }
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        check_components(parent)?;
+        let basename = path
+            .file_name()
+            .ok_or("file has no name")?
+            .to_string_lossy();
+        for _ in 0..128 {
+            let temp = parent.join(format!(
+                ".{basename}.{}.{}.tmp",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            let mut file = match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&temp)
+            {
+                Ok(file) => file,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.to_string()),
+            };
+            let created = file.metadata().map_err(|e| e.to_string())?;
+            let result = (|| -> Result<(), String> {
+                file.write_all(bytes).map_err(|e| e.to_string())?;
+                if let Some(old) = &original {
+                    file.set_permissions(old.meta.permissions())
+                        .map_err(|e| e.to_string())?;
+                }
+                file.sync_all().map_err(|e| e.to_string())?;
+                let current = read_optional(path)?;
+                match (&original, &current) {
+                    (None, None) => {
+                        check_components(parent)?;
+                        fs::hard_link(&temp, path).map_err(|e| e.to_string())?;
+                    }
+                    (Some(old), Some(now))
+                        if same(&old.meta, &now.meta) && old.bytes == now.bytes =>
+                    {
+                        check_components(path)?;
+                        fs::rename(&temp, path).map_err(|e| e.to_string())?;
+                    }
+                    _ => return Err("file changed before replacement".into()),
+                }
+                Ok(())
+            })();
+            drop(file);
+            match fs::symlink_metadata(&temp) {
+                Ok(now) => {
+                    use std::os::unix::fs::MetadataExt;
+                    if now.dev() != created.dev() || now.ino() != created.ino() {
+                        return Err("temporary file changed".into());
+                    }
+                    fs::remove_file(&temp).map_err(|e| e.to_string())?;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => return Err(e.to_string()),
+            }
+            return result;
+        }
+        Err("no temporary name available".into())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, original, bytes);
+        Err("unsupported safe write".into())
+    }
+}

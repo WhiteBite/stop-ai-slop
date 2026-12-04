@@ -266,7 +266,9 @@ pub fn run() -> Option<u8> {
         .ok()?;
         let path = state_path(&root)?;
         if group.findings.is_empty() {
-            let _ = slop_hook::breaker::record_pass_at(&path, normalized, now, disabled).ok()?;
+            slop_hook::breaker::record_pass_at(&path, normalized, now, disabled)
+                .ok()?
+                .ok()?;
         } else {
             let mut rules: Vec<_> = group.findings.iter().map(|f| f.rule.clone()).collect();
             rules.sort_by(|a, b| cmp_js_strings(a, b));
@@ -274,6 +276,7 @@ pub fn run() -> Option<u8> {
             let record =
                 slop_hook::breaker::record_block_at(&path, normalized, &rules, now, disabled)
                     .ok()?;
+            record.write_result.ok()?;
             let msg = slop_hook::format_hook_findings(
                 &group.file_path,
                 &group.findings,

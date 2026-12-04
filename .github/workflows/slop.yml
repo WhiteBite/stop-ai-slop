@@ -112,6 +112,7 @@ jobs:
       - run: node tests/native-mcp/server.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/payload-security.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/state-security.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/config.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/patches.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/launcher.mjs target/release/stop-ai-slop
