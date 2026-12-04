@@ -45,6 +45,7 @@ jobs:
       - run: node tests/detection-quality/fullscan.mjs
       - run: node tests/detbench/validation.mjs
       - run: node tests/detbench/stability.mjs
+      - run: node tests/detbench/generator-security.mjs
       - run: node tests/harness-install/copilot-conflicts.mjs
       - run: node tests/harness-install/symlinks.mjs
       - run: node tests/harness-install/rules-security.mjs

@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 68 — detbench generator:** SEC-03r — bounded corpus preflight,
+  проверенная замена и сохранение конкурирующих/чужих targets.
 - **Волна 67 — native hook JSON:** SEC-03q — ограничен native stdin и
   неоднозначные payload/transcript lines делегируются Node; не полная parity.
 - **Волна 66 — diagnostics:** SEC-03p — bounded docs traversal, diff-test
@@ -592,8 +594,8 @@
   Drift docs enumeration/read budget, strict 4 MiB `--cases` до import, 10k
   cases, optimistic read/write bench history и bounded audit mining; ошибки
   не маскируются clean result. `--diff-test` выполняет доверенный JS в текущем
-  процессе (не sandbox, timeout отсутствует), генератор всё ещё пишет corpus
-  напрямую, bench cache/Git и гонки не защищены. Linux Node 18/20/22 проверен;
+  процессе (не sandbox, timeout отсутствует); прямая запись corpus заменена
+  позднее в SEC-03r, bench cache/Git и гонки не защищены. Linux Node 18/20/22 проверен;
   native parity, Windows/macOS и внешний CI не подтверждены.
 - [x] **SEC-03q: не разрешать неоднозначный native hook JSON.** Native
   pre-tool, prompt/stop и stdin-path проверяют UTF-8/NUL, 4 MiB и JSON
@@ -603,6 +605,13 @@
   native transcript file и config/source/breaker имеют незакрытые файловые
   риски, MCP и схема полностью не выровнены. Linux Rust 1.88 проверен локально;
   Windows/macOS, реальный клиент и внешний CI не подтверждены.
+- [x] **SEC-03r: безопаснее обновлять corpus detbench generator.** `--check`,
+  `--normalize`, `--write` используют 4 MiB strict UTF-8 snapshot, проверяют
+  формат/неоднозначность и не перезаписывают небезопасные или изменившиеся
+  targets; запись через temporary replacement/exclusive create. Невалидный
+  существующий corpus теперь ошибка, даже в `--write`. Это optimistic checks,
+  не locking/атомарная транзакция; ACL/xattrs и гонки остаются. Linux Node
+  18/20/22 проверен локально; Windows/macOS и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
