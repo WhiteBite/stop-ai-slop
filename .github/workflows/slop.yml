@@ -41,6 +41,7 @@ jobs:
       - run: node tests/receipt/workspace-stability.mjs
       - run: node tests/detection-quality/test.mjs
       - run: node tests/detection-quality/challenge.mjs
+      - run: node tests/detection-quality/fullscan.mjs
       - run: node tests/detbench/validation.mjs
       - run: node tests/detbench/stability.mjs
       - run: node tests/harness-install/copilot-conflicts.mjs
@@ -97,6 +98,7 @@ jobs:
       - run: node tests/native-detbench/test.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/native.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/challenge.mjs target/release/stop-ai-slop
+      - run: node tests/detection-quality/fullscan.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/limits.mjs target/release/stop-ai-slop
       - run: node tests/native-verify/test.mjs target/release/stop-ai-slop
@@ -244,6 +246,8 @@ jobs:
           node tests/native-baseline/test.mjs "$bin"
           node tests/native-fix/test.mjs "$bin"
           node tests/native-detbench/test.mjs "$bin"
+          node tests/detection-quality/challenge.mjs "$bin"
+          node tests/detection-quality/fullscan.mjs "$bin"
           node tests/native-receipt/test.mjs "$bin"
           node tests/native-receipt/limits.mjs "$bin"
           node tests/native-verify/test.mjs "$bin"

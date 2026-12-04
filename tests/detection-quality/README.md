@@ -22,7 +22,7 @@ behavior, full-project scanning, diff, config or harness behavior. See `docs/BAC
 ## Exploratory challenge set
 
 `node tests/detection-quality/challenge.mjs [native-binary]` evaluates a separate
-24-example synthetic challenge across three rules and four file extensions.
+48-example synthetic challenge across six rules and four file extensions.
 Each row includes a human rationale, including intentional protocol and
 compatibility comments that challenge simple heuristics. Labels reflect this
 project's interpretation and need independent review; references and URLs in
@@ -31,11 +31,24 @@ label disagreements. It validates inputs and, when given a native binary, fails
 on Node/native disagreement; it deliberately does **not** gate on zero label
 disagreements. A positive for one rule is not a judgment about other findings.
 
-On the local Linux Node/native run the two engines agreed on all 24 cases:
+On Linux Node 18.20.8, 20.20.2 and 22.22.3 the initial three rules produced
 `multi-line-comment` TP=4 FN=0 FP=1 TN=3; `vend/step-numbered` TP=4 FN=0
-FP=1 TN=3; `vend/generic-todo` TP=4 FN=0 FP=0 TN=4. The two disagreements are
-`multi-why-sql` and `step-protocol`. They are potential false positives under
-the stated labels, not established rates. Review the labels and trade-offs
-before changing rules; broadening an exception can also create false negatives.
-This is hand-authored exploratory data, not independent, representative,
-real-project or full-scanner evidence.
+FP=1 TN=3; `vend/generic-todo` TP=4 FN=0 FP=0 TN=4. The added rules produced
+`changelog-marker` TP=2 FN=2 FP=0 TN=4; `vend/cross-file-ref` TP=4 FN=0
+FP=0 TN=4; `vend/this-function-opener` TP=4 FN=0 FP=1 TN=3. Potential label
+disagreements are `multi-why-sql`, `step-protocol`, `change-history-ts`,
+`change-history-rs` and `opener-api-rs`. Labels, especially the required-public-
+API exception, need independent review before changing a rule. They are not
+established rates. The expanded 48 cases had Node/native selected-rule parity
+on a Linux Rust 1.88.0 release build; source archives used for local offline
+dependencies were not independently checked against crates.io archives.
+
+`node tests/detection-quality/fullscan.mjs [native-binary]` writes each example
+as a file and compares the selected rule in the actual CLI JSON report with the
+Node entry-level detector. An optional native binary is compared too. This is
+not a whole-report silence assertion: other rules can legitimately fire. It
+covers simple full-scan invocation without project configuration, diff or hooks;
+label disagreements remain reported separately, not converted into accuracy
+gates. Linux Node 18/20/22 and native release were exercised; Windows, macOS
+and external CI are not confirmed. All examples are synthetic, hand-authored with detector knowledge, and
+are not independent, representative or real-project evidence.
