@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 74 — native metadata:** SEC-03x — bounded чтения конфигурации,
+  baseline и root attributes в CLI и MCP, ограничение matching work.
 - **Волна 73 — native write snapshots:** SEC-03w — bounded optimistic
   preflight и публикация baseline/fix/verify, с проверкой staged файла.
 - **Волна 72 — bounded native launcher:** SEC-03v — лимиты stdin и вывода,
@@ -659,6 +661,13 @@
   Это не транзакция: остаются гонки после проверки, потеря ACL/xattr и возможные
   частичные изменения. Windows сохраняет прежний путь; macOS и Windows не
   проверялись, Linux x86_64 и локальные тесты не заменяют внешний CI.
+- [x] **SEC-03x: native metadata inputs на Unix.** Общие CLI/MCP reads
+  config, baseline и root `.gitattributes` используют optimistic 4 MiB snapshots,
+  strict UTF-8 и NUL rejection; special/link/changed targets отклоняются.
+  Число и длина generated patterns ограничены; over-budget matcher не выдаёт
+  атрибутное exemption (может отличаться от Node). Это не atomic snapshot;
+  Windows сохраняет прежние filesystem reads, остальные metadata и Git не
+  покрыты. Проверен Linux x86_64; macOS, Windows и внешний CI не проверены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

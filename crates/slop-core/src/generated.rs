@@ -4,7 +4,9 @@ use crate::{
     baseline::{js_trim, js_whitespace},
     profiles::{by_name, comment_lines, profile_for},
 };
-use std::{fs, io, path::Path};
+#[cfg(not(unix))]
+use std::fs;
+use std::{io, path::Path};
 
 #[derive(Debug, Default)]
 pub struct GeneratedOptions<'a> {
@@ -108,12 +110,27 @@ pub fn is_generated_file(rel: &str, text: &str, opts: &GeneratedOptions<'_>) -> 
     }
     let base = rel.rsplit(['/', '\\']).next().unwrap_or("");
     generated_name(base)
-        || opts
-            .git_attributes
-            .iter()
-            .any(|p| gitattr_glob_matches(p, rel))
+        || (gitattr_work_within_limit(opts.git_attributes, rel)
+            && opts
+                .git_attributes
+                .iter()
+                .any(|p| gitattr_glob_matches(p, rel)))
         || excluded(rel, opts.generated_paths)
         || has_generated_header(rel, text)
+}
+
+/// Conservatively bound dynamic-programming work; over-budget patterns cannot grant an exemption.
+pub fn gitattr_work_within_limit(patterns: &[String], path: &str) -> bool {
+    let length = path.encode_utf16().count().saturating_add(1);
+    patterns.iter().fold(0usize, |sum, pattern| {
+        sum.saturating_add(
+            pattern
+                .encode_utf16()
+                .count()
+                .saturating_add(3)
+                .saturating_mul(length),
+        )
+    }) <= 4 * 1024 * 1024
 }
 
 /// Matches the simplified `.gitattributes` glob syntax used by the Node engine.
@@ -175,13 +192,31 @@ pub fn gitattr_glob_matches(pattern: &str, path: &str) -> bool {
 
 /// Missing `.gitattributes` means no exemptions; other read errors are reported.
 pub fn load_gitattributes(root: &Path) -> io::Result<Vec<String>> {
-    let bytes = match fs::read(root.join(".gitattributes")) {
+    let path = root.join(".gitattributes");
+    #[cfg(unix)]
+    let bytes = match crate::stable_file::read_optional(&path).map_err(io::Error::other)? {
+        Some(snapshot) => snapshot.bytes,
+        None => return Ok(Vec::new()),
+    };
+    #[cfg(not(unix))]
+    let bytes = match fs::read(path) {
         Ok(text) => text,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(err) => return Err(err),
     };
-    let text = String::from_utf8_lossy(&bytes);
-    Ok(parse_gitattributes(&text))
+    if bytes.contains(&0) {
+        return Err(io::Error::other(".gitattributes contains NUL"));
+    }
+    let text = std::str::from_utf8(&bytes)
+        .map_err(io::Error::other)?
+        .trim_start_matches('\u{feff}');
+    let patterns = parse_gitattributes(text);
+    if patterns.len() > 1024 || patterns.iter().any(|p| p.encode_utf16().count() > 512) {
+        return Err(io::Error::other(
+            ".gitattributes generated patterns exceed limits",
+        ));
+    }
+    Ok(patterns)
 }
 
 pub fn parse_gitattributes(text: &str) -> Vec<String> {

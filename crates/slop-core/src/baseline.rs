@@ -1,6 +1,7 @@
 //! Baseline v2 fingerprints and masking, shared with the Node engine.
 
 use std::collections::HashSet;
+#[cfg(not(unix))]
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -83,11 +84,22 @@ impl Baseline {
 
     /// Missing baseline files are treated as empty; other I/O failures are reported.
     pub fn load(root: &Path) -> io::Result<Self> {
-        match fs::read_to_string(root.join("stop-ai-slop.baseline.txt")) {
-            Ok(text) => Ok(Self::parse(&text)),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(err) => Err(err),
+        let path = root.join("stop-ai-slop.baseline.txt");
+        #[cfg(unix)]
+        let text = match crate::stable_file::read_optional(&path).map_err(io::Error::other)? {
+            Some(snapshot) => String::from_utf8(snapshot.bytes).map_err(io::Error::other)?,
+            None => return Ok(Self::default()),
+        };
+        #[cfg(not(unix))]
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(err) => return Err(err),
+        };
+        if text.contains('\0') {
+            return Err(io::Error::other("baseline contains NUL"));
         }
+        Ok(Self::parse(&text))
     }
 
     pub fn contains(&self, finding: &Finding) -> bool {

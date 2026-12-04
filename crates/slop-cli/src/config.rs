@@ -6,7 +6,9 @@ use slop_core::{
     find_core_rule, Finding, Severity,
 };
 use slop_format::is_harness_rule;
-use std::{collections::HashMap, fs, io, path::Path};
+use std::{collections::HashMap, path::Path};
+#[cfg(not(unix))]
+use std::{fs, io};
 
 #[derive(Default)]
 struct Override {
@@ -143,11 +145,24 @@ fn path_matches(rel: &str, pattern: &str) -> bool {
 impl Config {
     pub fn load(root: &Path) -> Result<Self, String> {
         let path = root.join(".stop-ai-slop.yaml");
+        #[cfg(unix)]
+        let text = match slop_core::stable_file::read_optional(&path)
+            .map_err(|e| format!("{}: {e}", path.display()))?
+        {
+            Some(input) => {
+                String::from_utf8(input.bytes).map_err(|e| format!("{}: {e}", path.display()))?
+            }
+            None => return Ok(Self::default()),
+        };
+        #[cfg(not(unix))]
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
+        if text.contains('\0') {
+            return Err(format!("{}: config contains NUL", path.display()));
+        }
         Self::parse(root, &text)
     }
 
