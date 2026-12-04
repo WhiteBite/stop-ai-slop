@@ -3,6 +3,7 @@ import { accessSync, constants, existsSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { T } from "../runtime/i18n.mjs"
+import { GIT_OPTIONS, isNotARepoError } from "../runtime/git.mjs"
 import { parseConfigText } from "../runtime/config.mjs"
 import { parseBaselineText } from "../baseline.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
@@ -29,7 +30,7 @@ export function cmdDoctor() {
 
   let gitVersion = null
   try {
-    gitVersion = execFileSync("git", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+    gitVersion = execFileSync("git", ["--version"], { ...GIT_OPTIONS, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
       .trim()
       .replace(/^git version /, "")
   } catch {
@@ -41,11 +42,14 @@ export function cmdDoctor() {
   let toplevel = null
   try {
     toplevel = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      ...GIT_OPTIONS,
+      maxBuffer: 1024 * 1024,
       cwd: process.cwd(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim()
-  } catch {
+  } catch (error) {
+    if (!isNotARepoError(error)) bad(`git root lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`)
     toplevel = null
   }
   if (toplevel === null) info(T("doctorRepoNone"))
@@ -53,10 +57,11 @@ export function cmdDoctor() {
   const root = toplevel ?? process.cwd()
 
   if (toplevel !== null) {
-    const hooksDir = hooksDirFor(root)
-    if (hooksDir === null) {
+    let hooksDir = null, hooksError = false
+    try { hooksDir = hooksDirFor(root) } catch (error) { hooksError = true; bad(`git hooks path lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`) }
+    if (!hooksError && hooksDir === null) {
       info(T("doctorHookAbsent"))
-    } else {
+    } else if (hooksDir !== null) {
       const hookPath = join(hooksDir, "pre-commit")
       try {
         const finding = doctorPrecommit(hookPath, SLOP_GATE_ID, (text) => extractCliPath(text, HOOK_INVOCATION_RE))
@@ -150,8 +155,10 @@ export function cmdDoctor() {
     bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
-  if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))
-  else info(T("doctorDeslopNone"))
+  try {
+    if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))
+    else info(T("doctorDeslopNone"))
+  } catch (error) { bad(sanitizeQuotedSnippet(error.message ?? String(error), 200)) }
 
   return failed ? 1 : 0
 }

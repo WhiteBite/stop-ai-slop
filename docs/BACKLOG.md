@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 60 — вспомогательные входы и процессы:** SEC-03j — snapshots
+  input/layers/transcript, безопаснее trend writer и deadlines выбранных Git/
+  doctor/arch/bench вызовов; другие поверхности и race-free модель открыты.
+
 - **Волна 59 — stdin и MCP:** SEC-03i — ограниченные stdin и MCP framing,
   timeout для одноразовых hooks и backpressure ответа; native parity для
   новых пределов, malformed payload policy и живые клиенты остаются открыты.
@@ -514,6 +518,17 @@
   прежняя обработка malformed JSON остаётся открытой политикой. Deadline не
   ограничивает последующее исполнение; потоковый MCP не имеет idle deadline.
   Linux Node 18/20/22; native новые лимиты, другие ОС и реальный клиент не проверены.
+
+- [x] **SEC-03j: auxiliary input, trend и вызовы процессов.** `--input`,
+  layers file и stop transcript читаются как bounded 4 MiB UTF-8 snapshots;
+  ошибки transcript больше не подавляются JSON parser. Trend ограничен на
+  чтение/запись и использует optimistic temp/rename или exclusive create.
+  Doctor, hook-path lookup, mutation Git, trend Git, churn и deslop имеют
+  10-секундный deadline; bench Git — 120 секунд. Ошибка hooks lookup блокирует
+  install до записи. Не sandbox: потомки и другие вызовы могут продолжаться;
+  malformed transcript lines всё ещё пропускаются, JSON не валидируется как
+  полная схема. Linux Node 18/20/22; native parity новых ограничений, другие
+  ОС, ACL/xattrs и внешний CI не подтверждены.
 
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,

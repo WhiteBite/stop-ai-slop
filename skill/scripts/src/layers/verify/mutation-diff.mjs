@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { TextDecoder } from "node:util"
 import { isExcludedPath } from "../../runtime/paths.mjs"
+import { GIT_OPTIONS } from "../../runtime/git.mjs"
 import { isMutationSource } from "./mutation-policy.mjs"
 
 const MAX_DIFF_BYTES = 16 * 1024 * 1024
@@ -9,7 +10,7 @@ const MAX_SOURCE_BYTES = 4 * 1024 * 1024
 
 function git(root, args, maxBuffer = MAX_DIFF_BYTES) {
   try {
-    return execFileSync("git", args, { cwd: root, maxBuffer, stdio: ["ignore", "pipe", "pipe"] })
+    return execFileSync("git", ["-c", "core.fsmonitor=false", ...args], { ...GIT_OPTIONS, cwd: root, maxBuffer, stdio: ["ignore", "pipe", "pipe"] })
   } catch (error) {
     throw new Error(`mutation git command failed: ${error.message}`)
   }

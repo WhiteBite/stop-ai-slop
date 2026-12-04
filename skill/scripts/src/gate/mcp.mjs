@@ -161,13 +161,16 @@ export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTo
     return null
   }
 }
+export const MAX_MCP_RESPONSE_BYTES = 8 * 1024 * 1024
+export function serializeMcpResponse(msg) {
+  const text = JSON.stringify(msg)
+  if (Buffer.byteLength(text) + 1 <= MAX_MCP_RESPONSE_BYTES) return text + "\n"
+  return JSON.stringify({ jsonrpc: "2.0", id: Array.isArray(msg) ? null : (msg?.id ?? null), error: { code: -32603, message: "MCP response exceeds 8 MiB" } }) + "\n"
+}
 export async function cmdMcp() {
   const handleMessage = createMcpHandler()
-  const maxResponseBytes = 8 * 1024 * 1024
   const write = async (msg) => {
-    let text = JSON.stringify(msg)
-    if (Buffer.byteLength(text) > maxResponseBytes) text = JSON.stringify({ jsonrpc: "2.0", id: Array.isArray(msg) ? null : (msg?.id ?? null), error: { code: -32603, message: "MCP response exceeds 8 MiB" } })
-    if (!process.stdout.write(text + "\n")) await once(process.stdout, "drain")
+    if (!process.stdout.write(serializeMcpResponse(msg))) await once(process.stdout, "drain")
   }
   async function processLine(bytes) {
     let msg
@@ -190,7 +193,7 @@ export async function cmdMcp() {
         const response = handleMessage(item)
         if (response === null) continue
         bytes += Buffer.byteLength(JSON.stringify(response)) + 1
-        if (bytes > maxResponseBytes) {
+        if (bytes > MAX_MCP_RESPONSE_BYTES) {
           await write({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "MCP response exceeds 8 MiB" } })
           return
         }

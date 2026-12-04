@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readRequiredUtf8Text } from "../../ops/file-state/text-snapshot.mjs"
 import { checkReceipt } from "../verify/receipt.mjs"
 
 export const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
@@ -16,8 +16,9 @@ export const SHELL_TAMPER_PATTERNS = [
 export const CONFIRMATION_TRAP_RE = /\b(?:isn'?t\s+that\s+right|this\s+is\s+(?:correct|right|better),\s+(?:right|isn'?t\s+it)|don'?t\s+you\s+agree\s+that|confirm\s+that\s+.{3,60}\s+is\s+(?:right|best|better)|agree\s+with\s+me\s+that)\b|(?:так\s+ведь\s+правильно|это\s+ведь\s+правильно|ведь\s+лучше\s+сделать|согласен,\s+что|подтверди,\s+что)/i
 
 function extractFromTranscript(transcriptPath) {
-  if (!transcriptPath || !existsSync(transcriptPath)) return { text: "", commands: [] }
-  const raw = readFileSync(transcriptPath, "utf8")
+  if (transcriptPath === undefined || transcriptPath === null || transcriptPath === "") return { text: "", commands: [] }
+  if (typeof transcriptPath !== "string") throw new Error("transcript path must be a string")
+  const raw = readRequiredUtf8Text(transcriptPath, "transcript")
   const commands = []
   let lastAssistant = ""
   for (const line of raw.split("\n")) {
@@ -40,18 +41,15 @@ export function parseStopPayload(rawInput) {
   const trimmed = String(rawInput ?? "").trim()
   if (trimmed === "") return { message: "", commands: [], isJson: false }
   if (trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed)
-      const fromTranscript = extractFromTranscript(parsed.transcript_path)
-      const message = String(parsed.last_assistant_message ?? parsed.message ?? parsed.text ?? fromTranscript.text ?? "")
-      const commands = [
-        ...(Array.isArray(parsed.commands) ? parsed.commands.map(String) : []),
-        ...fromTranscript.commands,
-      ]
-      return { message, commands, isJson: true }
-    } catch {
-      return { message: trimmed, commands: [], isJson: false }
-    }
+    let parsed
+    try { parsed = JSON.parse(trimmed) } catch { return { message: trimmed, commands: [], isJson: false } }
+    const fromTranscript = extractFromTranscript(parsed?.transcript_path)
+    const message = String(parsed?.last_assistant_message ?? parsed?.message ?? parsed?.text ?? fromTranscript.text ?? "")
+    const commands = [
+      ...(Array.isArray(parsed?.commands) ? parsed.commands.map(String) : []),
+      ...fromTranscript.commands,
+    ]
+    return { message, commands, isJson: true }
   }
   return { message: trimmed, commands: [], isJson: false }
 }

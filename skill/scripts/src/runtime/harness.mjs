@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
 import { collectDiffFindings } from "../gate/diffgate.mjs"
@@ -24,6 +23,7 @@ import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
 import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/checks.mjs"
 import { T } from "./i18n.mjs"
 import { readInputStream } from "../gate/input.mjs"
+import { readRequiredUtf8Text } from "../ops/file-state/text-snapshot.mjs"
 
 function resolveDiffInput(root, { staged = false, diffRef = null } = {}) {
   if (!staged && !diffRef) return { diff: null, changedFiles: null, notRepo: false }
@@ -41,13 +41,13 @@ function loadLayersArg(root, layersArg) {
   if (!layersArg) return []
   const trimmed = layersArg.trim()
   if (trimmed.startsWith("[")) {
+    if (Buffer.byteLength(trimmed, "utf8") > 4 * 1024 * 1024 || trimmed.includes("\0")) throw new Error("--layers input exceeds limits or contains NUL")
     const parsed = JSON.parse(trimmed)
     if (!Array.isArray(parsed)) throw new Error("--layers must be a JSON array")
     return parsed
   }
   const abs = resolve(root, trimmed)
-  if (!existsSync(abs)) throw new Error(T("pathMissing", trimmed))
-  const parsed = JSON.parse(readFileSync(abs, "utf8"))
+  const parsed = JSON.parse(readRequiredUtf8Text(abs, "--layers file").replace(/^\ufeff/, ""))
   if (!Array.isArray(parsed)) throw new Error("--layers file must contain a JSON array")
   return parsed
 }
@@ -386,7 +386,7 @@ export async function cmdProse(paths, opts = {}) {
     let findings
     if ((opts.prBody || opts.commitMsg) && opts.inputPath) {
       const abs = resolve(ctx.root, opts.inputPath)
-      findings = checkProseText(opts.inputPath, readFileSync(abs, "utf8"), proseOpts)
+      findings = checkProseText(opts.inputPath, readRequiredUtf8Text(abs, "--input file"), proseOpts)
     } else if ((opts.prBody || opts.commitMsg) && paths.length === 1 && paths[0] === ".") {
       const stdinText = await readInputStream(process.stdin)
       findings = checkProseText(opts.prBody ? "<pr-body>" : "<commit-msg>", stdinText, proseOpts)
@@ -404,7 +404,7 @@ export async function cmdStopCheck(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   try {
-    const raw = opts.inputPath ? readFileSync(resolve(ctx.root, opts.inputPath), "utf8") : await readInputStream(process.stdin)
+    const raw = opts.inputPath ? readRequiredUtf8Text(resolve(ctx.root, opts.inputPath), "--input file") : await readInputStream(process.stdin)
     const res = evaluateStopCheck(raw, ctx.root, {
       excludePaths: ctx.excludePaths,
       receiptPath: opts.receiptPath ?? null,
@@ -420,7 +420,7 @@ export async function cmdStopCheck(opts = {}) {
 
 export async function cmdPromptGuard(opts = {}) {
   try {
-    const raw = opts.inputPath ? readFileSync(resolve(process.cwd(), opts.inputPath), "utf8") : await readInputStream(process.stdin)
+    const raw = opts.inputPath ? readRequiredUtf8Text(resolve(process.cwd(), opts.inputPath), "--input file") : await readInputStream(process.stdin)
     const res = evaluatePromptGuard(raw)
     if (res.triggered) {
       if (res.isJson) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: res.additionalContext } }))

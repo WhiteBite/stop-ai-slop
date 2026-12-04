@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { collectFiles, gitToplevel, scanFiles } from "../runtime/git.mjs"
+import { collectFiles, gitToplevel, isProcessLimitError, scanFiles } from "../runtime/git.mjs"
 import { loadGitattributesGenerated } from "../generated.mjs"
 import { T } from "../runtime/i18n.mjs"
 
@@ -21,7 +21,7 @@ export function benchCacheRoot() {
 }
 export function benchEnsureRepo(repo, sha) {
   const dir = join(benchCacheRoot(), repo.replace("/", "--"))
-  const git = (args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  const git = (args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", timeout: 120000, killSignal: "SIGKILL", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
   try {
     if (!existsSync(join(dir, ".git"))) {
       mkdirSync(dir, { recursive: true })
@@ -31,7 +31,8 @@ export function benchEnsureRepo(repo, sha) {
     let head = null
     try {
       head = git(["rev-parse", "HEAD"]).trim()
-    } catch {
+    } catch (error) {
+      if (isProcessLimitError(error)) throw error
       head = null
     }
     if (head !== sha) {
