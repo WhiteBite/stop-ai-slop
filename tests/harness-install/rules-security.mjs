@@ -101,8 +101,26 @@ try {
   result = run(npmRoot, ["--install"])
   assert.equal(result.status, 0, result.stderr)
   const refreshed = JSON.parse(readFileSync(join(npmRoot, "package.json"), "utf8")).scripts
-  assert.equal(refreshed["stop-ai-slop"], `node "${scanner.replaceAll("\\", "/")}" --staged`)
+  assert.equal(refreshed["stop-ai-slop"], old, "scanner-like paths do not prove ownership")
   assert.equal(refreshed["stop-ai-slop:all"], "echo keep my scan")
+  const current = `node "${scanner.replaceAll("\\", "/")}" --staged`
+  put(npmRoot, "package.json", JSON.stringify({ scripts: { "stop-ai-slop": current } }, null, 2) + "\n")
+  result = run(npmRoot, ["--install", "--strict"])
+  assert.equal(result.status, 0, result.stderr)
+  let scriptsAfter = JSON.parse(readFileSync(join(npmRoot, "package.json"), "utf8")).scripts
+  assert.equal(scriptsAfter["stop-ai-slop"], current, "changing strict mode requires explicit user action")
+  assert.equal(scriptsAfter["stop-ai-slop:all"], `node "${scanner.replaceAll("\\", "/")}" scan`)
+  const packageSnapshot = readFileSync(join(npmRoot, "package.json"), "utf8")
+  result = run(npmRoot, ["--install", "--strict"])
+  assert.equal(result.status, 0, result.stderr); assert.equal(readFileSync(join(npmRoot, "package.json"), "utf8"), packageSnapshot)
+  const strictRoot = join(temp, "npm-mode-conflict"); mkdirSync(join(strictRoot, ".git/hooks"), { recursive: true })
+  put(strictRoot, "package.json", JSON.stringify({ scripts: {} }))
+  assert.equal(run(strictRoot, ["--install"]).status, 0)
+  const strictInstall = run(strictRoot, ["--install", "--strict"])
+  assert.equal(strictInstall.status, 0, strictInstall.stderr); assert.match(strictInstall.stdout, /scripts.stop-ai-slop.*пропущен/)
+  const stillPlain = JSON.parse(readFileSync(join(strictRoot, "package.json"), "utf8")).scripts["stop-ai-slop"]
+  assert.equal(stillPlain, current)
+  assert.ok(readFileSync(join(strictRoot, ".git/hooks/pre-commit"), "utf8").includes("--staged --strict"))
   for (const value of [null, [], "bad"]) {
     const text = JSON.stringify({ scripts: value }); put(npmRoot, "package.json", text)
     assert.equal(run(npmRoot, ["--install"]).status, 2)

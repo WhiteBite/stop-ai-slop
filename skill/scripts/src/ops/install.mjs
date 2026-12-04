@@ -105,15 +105,6 @@ function shellPathIsSafe(path) {
   return !/["`$\\\r\n]/.test(path) && (process.platform !== "win32" || !/[%!]/.test(path))
 }
 
-function ownedNpmScript(command, key) {
-  if (typeof command !== "string") return false
-  const match = /^node\s+"([^"\r\n]+)"\s+(--staged(?:\s+--strict)?|scan)\s*$/.exec(command)
-  if (!match || !shellPathIsSafe(match[1])) return false
-  const path = match[1].replaceAll("\\", "/")
-  if (path !== scannerPath() && !/(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)) return false
-  return key === "stop-ai-slop" ? match[2].startsWith("--staged") : match[2] === "scan"
-}
-
 function appendHookGroups(existing, template, rootScoped) {
   const merged = { ...existing }
   const current = rootScoped ? existing : existing.hooks ?? {}
@@ -207,8 +198,8 @@ export function cmdInstall(strict = false) {
     const had = Object.prototype.hasOwnProperty.call(pkg.scripts, "stop-ai-slop")
     let skipped = false
     for (const [key, value] of [["stop-ai-slop", stagedCmd], ["stop-ai-slop:all", allCmd]]) {
-      if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key) || ownedNpmScript(pkg.scripts[key], key)) pkg.scripts[key] = value
-      else {
+      if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key)) pkg.scripts[key] = value
+      else if (pkg.scripts[key] !== value) {
         skipped = true
         console.log(`slop-gate: package.json — scripts.${key} пропущен (чужая или изменённая команда)`)
       }
