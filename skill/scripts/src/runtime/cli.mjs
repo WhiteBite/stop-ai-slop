@@ -153,7 +153,11 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
       return 2
     }
   }
-  const baseline = loadBaseline(root)
+  let baseline
+  try { baseline = loadBaseline(root) } catch (error) {
+    console.error(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   const fresh = maskBaselined(baseline, findings)
   printFindings(fresh, format, strict, annotations, { terse })
   if (format === "text" && paths.length === 1 && paths[0] === ".") {
