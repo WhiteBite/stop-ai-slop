@@ -313,7 +313,10 @@ fn check_inner(
         return Err("receipt is not a regular file or exceeds 1 MiB".into());
     }
     let bytes = read_stable_bounded(path, &rel, MAX_RECEIPT, "1 MiB", None)?;
-    let parsed: Value = match serde_json::from_slice(&bytes) {
+    let parsed: Value = match std::str::from_utf8(&bytes)
+        .map_err(|e| e.to_string())
+        .and_then(slop_hook::strict_json::parse_value)
+    {
         Ok(v) => v,
         Err(_) => {
             return Ok(vec![invalid(
@@ -325,9 +328,13 @@ fn check_inner(
     let Some(obj) = parsed.as_object() else {
         return Ok(vec![invalid(&rel, "invalid receipt structure")]);
     };
+    const SAFE_INTEGER: u64 = 9_007_199_254_740_991;
     let valid = obj.get("version").and_then(Value::as_u64) == Some(1)
         && obj.get("cmd").and_then(Value::as_str).is_some()
-        && obj.get("exitCode").and_then(Value::as_i64).is_some()
+        && obj
+            .get("exitCode")
+            .and_then(Value::as_i64)
+            .is_some_and(|n| n.unsigned_abs() <= SAFE_INTEGER)
         && obj
             .get("treeHash")
             .and_then(Value::as_str)
@@ -336,13 +343,19 @@ fn check_inner(
                     && s.bytes()
                         .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
             })
-        && obj.get("fileCount").and_then(Value::as_u64).is_some()
+        && obj
+            .get("fileCount")
+            .and_then(Value::as_u64)
+            .is_some_and(|n| n <= SAFE_INTEGER)
         && obj
             .get("createdAt")
             .and_then(Value::as_str)
             .and_then(timestamp_ms)
             .is_some()
-        && obj.get("durationMs").and_then(Value::as_u64).is_some()
+        && obj
+            .get("durationMs")
+            .and_then(Value::as_u64)
+            .is_some_and(|n| n <= SAFE_INTEGER)
         && obj
             .get("outputTail")
             .and_then(Value::as_array)

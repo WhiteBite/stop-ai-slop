@@ -6,10 +6,15 @@ const MAX_ITEMS: usize = 100_000;
 const MAX_DEPTH: usize = 64;
 
 pub fn parse_object(text: &str) -> Result<Value, String> {
-    let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let value = parse_value(text)?;
     if !value.is_object() {
         return Err("hook payload must be an object".into());
     }
+    Ok(value)
+}
+
+pub fn parse_value(text: &str) -> Result<Value, String> {
+    let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let mut pending = vec![&value];
     let mut seen = 0usize;
     while let Some(value) = pending.pop() {
@@ -92,7 +97,7 @@ pub fn parse_object(text: &str) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_object;
+    use super::{parse_object, parse_value};
     #[test]
     fn reject_duplicates_unicode_limits_and_wrong_roots() {
         for input in [
@@ -106,6 +111,8 @@ mod tests {
             assert!(parse_object(input).is_err(), "{input}");
         }
         assert!(parse_object(r#"{"x":"\\u0000", "emoji":"😀"}"#).is_ok());
+        assert!(parse_value(r#"[1,{"x":2}]"#).is_ok());
+        assert!(parse_value(r#"[{"x":1,"x":2}]"#).is_err());
         assert!(parse_object(&format!("{{\"x\":{}0{}}}", "[".repeat(64), "]".repeat(64))).is_err());
         assert!(parse_object(&format!("{{\"x\":[{}]}}", "0,".repeat(100_000) + "0")).is_err());
     }
