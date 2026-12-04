@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, writeFileSync } from "node:fs"
 import { runCommand } from "./command-process.mjs"
 import { dirname, join, resolve } from "node:path"
 import { performance } from "node:perf_hooks"
@@ -14,12 +14,15 @@ export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
 const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".git", "node_modules"])
 
 const MAX_WORKSPACE_FILE_BYTES = 4 * 1024 * 1024
+const MAX_WORKSPACE_TOTAL_BYTES = 256 * 1024 * 1024
+const MAX_WORKSPACE_ENTRIES = 10000
+const MAX_WORKSPACE_DEPTH = 64
 
 class WorkspaceFileTooLargeError extends Error {
   constructor() { super("workspace file exceeds 4 MiB") }
 }
 
-function workspaceFileFingerprint(path) {
+function workspaceFileFingerprint(path, remaining) {
   const before = lstatSync(path, { bigint: true })
   if (!before.isFile()) throw new Error("workspace target is not a regular file")
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
@@ -28,6 +31,7 @@ function workspaceFileFingerprint(path) {
     const opened = fstatSync(fd, { bigint: true })
     if (!sameFileVersion(before, opened)) throw new Error("workspace file changed before reading")
     if (opened.size > BigInt(MAX_WORKSPACE_FILE_BYTES)) throw new WorkspaceFileTooLargeError()
+    if (opened.size > BigInt(remaining)) throw new Error("workspace exceeds 256 MiB receipt size limit")
     const bytes = Buffer.allocUnsafe(Number(opened.size) + 1)
     let used = 0
     while (used < bytes.length) {
@@ -40,7 +44,7 @@ function workspaceFileFingerprint(path) {
     const after = fstatSync(fd, { bigint: true })
     const current = lstatSync(path, { bigint: true })
     if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(used) !== after.size) throw new Error("workspace file changed during reading")
-    return fingerprint
+    return { fingerprint, size: used }
   } finally {
     closeSync(fd)
   }
@@ -49,42 +53,47 @@ function workspaceFileFingerprint(path) {
 export function hashWorkspaceTree(root, excludePaths = []) {
   const entries = []
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
-  const walk = (dir) => {
-    let items
-    try {
-      items = readdirSync(dir, { withFileTypes: true, encoding: "buffer" })
-    } catch (error) {
+  let count = 0
+  const walk = (dir, depth) => {
+    if (depth > MAX_WORKSPACE_DEPTH) throw new Error("workspace exceeds receipt depth limit (64)")
+    let handle
+    try { handle = opendirSync(dir, { encoding: "buffer" }) } catch (error) {
       throw new Error(`cannot read receipt workspace directory ${dir}: ${error.message}`)
     }
-    for (const item of items) {
-      let name
-      try { name = decoder.decode(item.name) } catch {
-        throw new Error("non-UTF-8 path in receipt workspace")
+    try {
+      for (let item = handle.readSync(); item !== null; item = handle.readSync()) {
+        if (++count > MAX_WORKSPACE_ENTRIES) throw new Error("workspace exceeds receipt entry limit (10000)")
+        let name
+        try { name = decoder.decode(item.name) } catch {
+          throw new Error("non-UTF-8 path in receipt workspace")
+        }
+        const full = join(dir, name)
+        const rel = toRel(root, full)
+        if (isExcludedPath(rel, excludePaths)) continue
+        if (item.isDirectory()) {
+          if (RECEIPT_SKIP_DIRS.has(name)) continue
+          walk(full, depth + 1)
+        } else if (item.isFile()) {
+          if (rel === DEFAULT_RECEIPT_REL || rel.startsWith(".stop-ai-slop/")) continue
+          entries.push({ full, rel })
+        } else {
+          throw new Error(`unsupported receipt workspace entry: ${sanitizeQuotedSnippet(rel, 180)}`)
+        }
       }
-      const full = join(dir, name)
-      const rel = toRel(root, full)
-      if (isExcludedPath(rel, excludePaths)) continue
-      if (item.isDirectory()) {
-        if (RECEIPT_SKIP_DIRS.has(name)) continue
-        walk(full)
-      } else if (item.isFile()) {
-        if (rel === DEFAULT_RECEIPT_REL || rel.startsWith(".stop-ai-slop/")) continue
-        entries.push({ full, rel })
-      } else {
-        throw new Error(`unsupported receipt workspace entry: ${sanitizeQuotedSnippet(rel, 180)}`)
-      }
-    }
+    } finally { handle.closeSync() }
   }
-  walk(root)
+  walk(root, 0)
   entries.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0))
   const h = createHash("sha256")
+  let total = 0
   for (const e of entries) {
-    let fingerprint
-    try { fingerprint = workspaceFileFingerprint(e.full) } catch (error) {
+    let fingerprint, size
+    try { ({ fingerprint, size } = workspaceFileFingerprint(e.full, MAX_WORKSPACE_TOTAL_BYTES - total)) } catch (error) {
       const name = sanitizeQuotedSnippet(e.rel, 180)
       if (error instanceof WorkspaceFileTooLargeError) throw new Error(`receipt workspace file exceeds 4 MiB: ${name}`)
       throw new Error(`cannot read receipt workspace file ${name}: ${sanitizeQuotedSnippet(error.message, 240)}`)
     }
+    total += size
     h.update(`${e.rel}\0${fingerprint}\n`)
   }
   return { treeHash: h.digest("hex"), fileCount: entries.length }
