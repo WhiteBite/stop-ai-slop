@@ -17,14 +17,12 @@ pub struct Snapshot {
 fn check_components(path: &Path) -> Result<bool, String> {
     let mut current = PathBuf::new();
     let components: Vec<_> = path.components().collect();
-    for (i, part) in components.iter().enumerate() {
+    for part in &components {
         current.push(part.as_os_str());
         match fs::symlink_metadata(&current) {
             Ok(meta) if meta.file_type().is_symlink() => return Err("symlink component".into()),
             Ok(_) => (),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound && i + 1 == components.len() => {
-                return Ok(false)
-            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(e.to_string()),
         }
     }

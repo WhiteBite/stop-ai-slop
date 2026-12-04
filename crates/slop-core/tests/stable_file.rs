@@ -37,6 +37,9 @@ fn file_types_and_optimistic_writes() {
     let foreign = t.0.join("foreign");
     fs::write(&foreign, "foreign").unwrap();
     assert!(read_optional(&p).unwrap().is_none());
+    assert!(read_optional(&t.0.join("missing").join("child"))
+        .unwrap()
+        .is_none());
     replace(&p, None, b"initial").unwrap();
     assert_eq!(
         fs::metadata(&p).unwrap().permissions().mode() & 0o777,
