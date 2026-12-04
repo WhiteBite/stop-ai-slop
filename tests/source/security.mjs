@@ -21,7 +21,7 @@ function run(root, args, input) { return spawnSync(process.execPath, [cli, ...ar
 function verify(root) {
   const file = join(root, "a.ts"), saved = "# baseline\nold.ts:2\n"; writeFileSync(join(root, "stop-ai-slop.baseline.txt"), saved)
   const payload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: "const x = 2\n" } })
-  for (const [args, input] of [[["scan"], null], [["scan", "a.ts"], null], [["--harness"], null], [["--staged"], null], [["--harness", "--staged"], null], [["--fix"], null], [["--baseline-write"], null], [["--baseline-prune"], null], [["--stdin-path"], payload], [["--pre-tool"], payload]]) {
+  for (const [args, input] of [[["scan"], null], [["scan", "--cache"], null], [["scan", "a.ts"], null], [["--harness"], null], [["--staged"], null], [["--harness", "--staged"], null], [["--fix"], null], [["--baseline-write"], null], [["--baseline-prune"], null], [["--stdin-path"], payload], [["--pre-tool"], payload]]) {
     const out = run(root, args, input); assert.equal(out.error, undefined, `${args}: ${out.error?.message}`); assert.equal(out.status, 2, `${args}: ${out.stdout} ${out.stderr}`)
   }
   assert.equal(readFileSync(join(root, "stop-ai-slop.baseline.txt"), "utf8"), saved)

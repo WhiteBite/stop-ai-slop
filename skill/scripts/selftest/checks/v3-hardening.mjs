@@ -175,12 +175,11 @@ export default async function ({ check, runCli, dir }) {
 
   const cacheDir = join(dir, "v3-cache-case")
   writeTree(cacheDir, { "a.ts": "// было так, стало иначе\nexport const a = 1\n", "b.ts": "export const b = 2\n" })
-  const cachePath = join(cacheDir, "scan-cache.json")
   const files = [join(cacheDir, "a.ts"), join(cacheDir, "b.ts")]
-  const run1 = scanFilesCached(files, cacheDir, null, null, { cachePath })
-  const run2 = scanFilesCached(files, cacheDir, null, null, { cachePath })
+  const run1 = scanFilesCached(files, cacheDir, null, null)
+  const run2 = scanFilesCached(files, cacheDir, null, null)
   check(
-    "v3-incremental-cache: 1-й прогон miss=2/hit=0, 2-й прогон hit=2/miss=0 с теми же находками",
+    "v3-process-cache: 1-й прогон miss=2/hit=0, 2-й прогон hit=2/miss=0 с теми же находками",
     run1.misses === 2 && run1.hits === 0 && run2.hits === 2 && run2.misses === 0 && run1.findings.length === run2.findings.length && run2.findings.length === 1,
     JSON.stringify({ run1: { h: run1.hits, m: run1.misses, f: run1.findings.length }, run2: { h: run2.hits, m: run2.misses, f: run2.findings.length } }),
   )

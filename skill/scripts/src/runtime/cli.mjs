@@ -127,8 +127,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-  const useCache = cache || process.env.STOP_AI_SLOP_CACHE === "1"
-  const rawFindings = useCache
+  const rawFindings = cache
     ? scanFilesCached(files, root, configOptions(config), genContext(root, config)).findings
     : scanFiles(files, root, configOptions(config), genContext(root, config))
   const findings = applyRuleConfig(rawFindings, config)

@@ -79,14 +79,22 @@ export function collectFiles(paths, root, excludePaths = []) {
   return [...new Set(out)]
 }
 
+export function assertScanCount(files) {
+  if (files.length > 10000) throw new Error("scan scope exceeds 10000 files")
+}
+export function countScanBytes(total, bytes) {
+  const next = total + bytes
+  if (next > 256 * 1024 * 1024) throw new Error("scan scope exceeds 256 MiB")
+  return next
+}
+
 export function scanFiles(files, root, options = null, genCtx = null) {
   const findings = []
-  if (files.length > 10000) throw new Error("scan scope exceeds 10000 files")
+  assertScanCount(files)
   let total = 0
   for (const file of files) {
     const input = readScannableSnapshot(file)
-    total += input.bytes
-    if (total > 256 * 1024 * 1024) throw new Error("scan scope exceeds 256 MiB")
+    total = countScanBytes(total, input.bytes)
     const text = input.text
     if (text === null) continue
     const rel = toRel(root, file)
