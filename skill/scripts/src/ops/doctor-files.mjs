@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { TextDecoder } from "node:util"
 import { checkDrift, readMarkerBlock } from "../../vendor/harness-kit/src/index.mjs"
 import { ambiguousMarkers, hasDuplicateJsonKeys } from "./install.mjs"
-import { readOptionalStableFile } from "./stable-file.mjs"
+import { readOptionalStableFile } from "./file-state/stable-file.mjs"
 
 export function readDoctorText(path, label) {
   const snapshot = readOptionalStableFile(path, label)

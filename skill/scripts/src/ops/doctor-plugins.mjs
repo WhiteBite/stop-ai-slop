@@ -2,7 +2,7 @@ import { lstatSync, opendirSync } from "node:fs"
 import { join } from "node:path"
 import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
-import { readOptionalStableFile } from "./stable-file.mjs"
+import { readOptionalStableFile } from "./file-state/stable-file.mjs"
 
 const MAX_ENTRIES = 5000
 const MAX_FILES = 256

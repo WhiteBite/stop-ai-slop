@@ -1,16 +1,15 @@
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
 import { HELP_EN, HELP_RU } from "../../messages.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
 import { runDiffGate } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
-import { baselineKey, fingerprint, loadBaseline, maskBaselined, writeBaselineFile } from "../baseline.mjs"
+import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile } from "../baseline.mjs"
 import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
 import { cmdInstall, cmdInstallHooks, cmdInstallRules } from "../ops/install.mjs"
 import { cmdFix } from "../ops/fix.mjs"
+import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
 import { cmdAudit } from "../gate/audit.mjs"
 import { cmdMcp } from "../gate/mcp.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
@@ -114,6 +113,13 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(error.message)
     return 2
   }
+  let baselineWrite
+  if (writeBaseline || prune) {
+    try { baselineWrite = readBaselineForWrite(root) } catch (error) {
+      console.error(`slop-gate: baseline preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
+    }
+  }
   let files
   try {
     files = collectFiles(paths, root, config?.excludePaths ?? [])
@@ -126,24 +132,26 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     ? scanFilesCached(files, root, configOptions(config), genContext(root, config)).findings
     : scanFiles(files, root, configOptions(config), genContext(root, config))
   const findings = applyRuleConfig(rawFindings, config)
-  if (writeBaseline) {
-    const n = writeBaselineFile(root, findings)
-    console.log(T("baselineWritten", n))
-    return 0
-  }
-  if (prune) {
-    const baseline = loadBaseline(root)
-    if (baseline.fp.size > 0) {
-      const n = writeBaselineFile(root, findings.filter((f) => baseline.fp.has(fingerprint(f))))
-      console.log(T("baselinePruned", baseline.fp.size - n))
+  if (writeBaseline || prune) {
+    try {
+      const baseline = baselineWrite.baseline
+      if (writeBaseline || baseline.fp.size > 0) {
+        const selected = writeBaseline ? findings : findings.filter((f) => baseline.fp.has(fingerprint(f)))
+        const { body, count } = renderBaselineFile(selected)
+        commitBaseline(root, baselineWrite.snapshot, body)
+        console.log(writeBaseline ? T("baselineWritten", count) : T("baselinePruned", baseline.fp.size - count))
+      } else {
+        const keys = new Set(findings.map(baselineKey))
+        const kept = [...baseline.legacy].filter((k) => keys.has(k)).sort()
+        const body = ["# slop-gate baseline: relpath:line", ...kept].join("\n") + "\n"
+        commitBaseline(root, baselineWrite.snapshot, body)
+        console.log(T("baselinePruned", baseline.legacy.size - kept.length))
+      }
       return 0
+    } catch (error) {
+      console.error(`slop-gate: baseline write failed: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
     }
-    const keys = new Set(findings.map(baselineKey))
-    const kept = [...baseline.legacy].filter((k) => keys.has(k)).sort()
-    const body = ["# slop-gate baseline: relpath:line", ...kept].join("\n") + "\n"
-    writeFileSync(join(root, "stop-ai-slop.baseline.txt"), body)
-    console.log(T("baselinePruned", baseline.legacy.size - kept.length))
-    return 0
   }
   const baseline = loadBaseline(root)
   const fresh = maskBaselined(baseline, findings)

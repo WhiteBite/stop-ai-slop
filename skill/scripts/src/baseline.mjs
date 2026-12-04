@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 export function loadBaseline(root) {
@@ -51,7 +51,7 @@ export function maskBaselined(baseline, findings) {
   })
 }
 
-export function writeBaselineFile(root, findings) {
+export function renderBaselineFile(findings) {
   const seen = new Set()
   const pairs = []
   for (const f of findings) {
@@ -64,6 +64,5 @@ export function writeBaselineFile(root, findings) {
   pairs.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1))
   const lines = ["# slop-gate baseline v2: relpath:line + fp:<hash>"]
   for (const [key, fp] of pairs) lines.push(key, `fp:${fp}`)
-  writeFileSync(join(root, "stop-ai-slop.baseline.txt"), lines.join("\n") + "\n")
-  return pairs.length
+  return { body: lines.join("\n") + "\n", count: pairs.length }
 }
