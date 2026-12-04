@@ -1,5 +1,7 @@
 //! Run the shared detection corpus against the native engine.
-use crate::{receipt::same_version, root_dir};
+#[cfg(any(test, not(unix)))]
+use crate::receipt::same_version;
+use crate::root_dir;
 use serde_json::Value;
 use slop_core::{
     cmp_js_strings, find_core_rule,
@@ -9,24 +11,37 @@ use slop_core::{
 use slop_format::sanitize_snippet;
 use std::{
     collections::HashMap,
-    env, fs,
-    io::Read,
+    env,
     path::{Path, PathBuf},
 };
+
+#[cfg(any(test, not(unix)))]
+use std::{fs, io::Read};
 
 const MAX_CORPUS_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ENTRIES: usize = 20_000;
 
 fn read_corpus(path: &Path) -> Result<Vec<u8>, String> {
     let display = sanitize_snippet(&path.to_string_lossy(), 180);
-    let before = fs::metadata(path).map_err(|e| format!("{display}: {e}"))?;
-    if !before.is_file() || before.len() > MAX_CORPUS_BYTES {
-        return Err("detbench corpus must be a regular file of at most 8 MiB".into());
+    #[cfg(unix)]
+    {
+        slop_core::stable_file::read_optional_with_limit(path, MAX_CORPUS_BYTES)
+            .map_err(|e| format!("{display}: {e}"))?
+            .map(|snapshot| snapshot.bytes)
+            .ok_or_else(|| format!("{display}: corpus missing"))
     }
-    let file = fs::File::open(path).map_err(|e| format!("{display}: {e}"))?;
-    read_open_corpus(path, &before, &file)
+    #[cfg(not(unix))]
+    {
+        let before = fs::metadata(path).map_err(|e| format!("{display}: {e}"))?;
+        if !before.is_file() || before.len() > MAX_CORPUS_BYTES {
+            return Err("detbench corpus must be a regular file of at most 8 MiB".into());
+        }
+        let file = fs::File::open(path).map_err(|e| format!("{display}: {e}"))?;
+        read_open_corpus(path, &before, &file)
+    }
 }
 
+#[cfg(any(test, not(unix)))]
 fn read_open_corpus(
     path: &Path,
     before: &fs::Metadata,

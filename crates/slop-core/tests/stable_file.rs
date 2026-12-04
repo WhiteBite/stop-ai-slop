@@ -2,7 +2,9 @@
     target_os = "linux",
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-use slop_core::stable_file::{read_optional, replace};
+use slop_core::stable_file::{
+    read_optional, read_optional_with_limit, read_shared_with_limit, replace,
+};
 use std::{
     fs,
     os::unix::fs::{symlink, PermissionsExt},
@@ -69,11 +71,19 @@ fn file_types_and_optimistic_writes() {
     fs::remove_file(&p).unwrap();
     fs::hard_link(&foreign, &p).unwrap();
     assert!(read_optional(&p).is_err());
+    assert_eq!(
+        read_shared_with_limit(&p, 1024).unwrap().unwrap().bytes,
+        b"foreign"
+    );
+    assert!(replace(&p, read_shared_with_limit(&p, 1024).unwrap(), b"unsafe").is_err());
     fs::remove_file(&p).unwrap();
     assert!(Command::new("mkfifo").arg(&p).status().unwrap().success());
     assert!(read_optional(&p).is_err());
     fs::remove_file(&p).unwrap();
     fs::write(&p, vec![b'x'; 4 * 1024 * 1024 + 1]).unwrap();
     assert!(read_optional(&p).is_err());
+    assert!(read_optional_with_limit(&p, 8 * 1024 * 1024).is_ok());
+    assert!(read_optional_with_limit(&p, 0).is_err());
+    assert!(read_optional_with_limit(&p, 8 * 1024 * 1024 + 1).is_err());
     assert_eq!(fs::read(&foreign).unwrap(), b"foreign");
 }

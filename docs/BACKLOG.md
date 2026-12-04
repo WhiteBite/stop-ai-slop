@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 76 — native receipt/corpus snapshots:** SEC-03z — nofollow и
+  nonblocking optimistic reads для receipt workspace, mutation и detbench.
 - **Волна 75 — native scan scope:** SEC-03y — ограничены L1 source reads,
   traversal и выбранные Git-процессы; защищён post-tool stdin-path.
 - **Волна 74 — native metadata:** SEC-03x — bounded чтения конфигурации,
@@ -679,6 +681,14 @@
   Гонки, escaped descendants, другие native layers/Git и Windows безопасные
   filesystem/deadline гарантии остаются открыты. Локально проверен Linux x86_64;
   macOS, Windows и внешний CI не подтверждены.
+- [x] **SEC-03z: native receipt и detbench reads.** На Unix receipt, дерево
+  workspace и mutation читаются через bounded optimistic snapshot; read-only
+  hardlinks допустимы для совместимости, проверяются identity и число ссылок.
+  Detbench использует single-link snapshot до 8 MiB; symlinks и hardlinks
+  corpus отвергаются. Nofollow/nonblocking открытие поддерживается на Linux
+  x86_64/aarch64 и macOS; гонки родителей и небезопасные платформы остаются.
+  Windows сохраняет прежнее чтение. Локально проверен Linux x86_64; macOS,
+  Windows и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
