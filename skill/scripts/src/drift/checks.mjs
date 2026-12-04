@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, statSync } from "node:fs"
+import { existsSync, opendirSync } from "node:fs"
 import { readAuxText } from "../ops/file-state/aux-text.mjs"
 import { builtinModules } from "node:module"
 import { dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path"
-import { isExcludedPath, toRel } from "../runtime/paths.mjs"
-import { readScannable, readScannableSnapshot } from "../runtime/diskio.mjs"
+import { isExcludedPath, MAX_SELECTED_FILES, MAX_WALK_ENTRIES, selectedPath, toRel } from "../runtime/paths.mjs"
+import { readScannableSnapshot } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { assertScanCount, collectFiles, countScanBytes } from "../runtime/git.mjs"
 import { buildImportContext, extractRawImports, resolveLocalImport } from "../arch/imports.mjs"
@@ -398,35 +398,53 @@ export function checkUnresolvedImports(paths, root, opts) {
   return findings
 }
 
+function optionalInfo(path) {
+  try { return selectedPath(path) } catch (error) {
+    if (error?.code === "ENOENT") return null
+    throw error
+  }
+}
+
+function directoryEntries(path, visit) {
+  const info = optionalInfo(path)
+  if (info === null) return
+  if (!info.isDirectory()) throw new Error(`expected directory: ${path}`)
+  const handle = opendirSync(path)
+  try {
+    let entry, count = 0
+    while ((entry = handle.readSync()) !== null) {
+      if (++count > MAX_WALK_ENTRIES) throw new Error("documentation directory exceeds 100000 entries")
+      visit(entry)
+    }
+  } finally { handle.closeSync() }
+}
+
 function collectDocTargets(root) {
   const candidates = ["AGENTS.md", "CLAUDE.md", "SKILL.md", "skill/SKILL.md"]
   const docs = []
-  for (const rel of candidates) {
-    const abs = join(root, rel)
-    if (existsSync(abs) && statSync(abs).isFile()) docs.push({ abs, rel })
+  const add = (abs, rel) => {
+    docs.push({ abs, rel })
+    if (docs.length > MAX_SELECTED_FILES) throw new Error("documentation selection exceeds 10000 files")
   }
-  const docsDir = join(root, "docs")
-  if (existsSync(docsDir) && statSync(docsDir).isDirectory()) {
-    for (const entry of readdirSync(docsDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith(".md")) {
-        docs.push({ abs: join(docsDir, entry.name), rel: `docs/${entry.name}` })
-      }
+  for (const rel of candidates) {
+    const abs = join(root, rel), info = optionalInfo(abs)
+    if (info !== null) {
+      if (!info.isFile()) throw new Error(`documentation target is not a file: ${abs}`)
+      add(abs, rel)
     }
   }
+  const docsDir = join(root, "docs")
+  directoryEntries(docsDir, (entry) => {
+    if (entry.isFile() && entry.name.endsWith(".md")) add(join(docsDir, entry.name), `docs/${entry.name}`)
+  })
   return docs
 }
 
 function topLevelDirs(root) {
   const dirs = new Set()
-  try {
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (entry.isDirectory() && entry.name !== ".git" && entry.name !== "node_modules") {
-        dirs.add(entry.name)
-      }
-    }
-  } catch {
-    return dirs
-  }
+  directoryEntries(root, (entry) => {
+    if (entry.isDirectory() && entry.name !== ".git" && entry.name !== "node_modules") dirs.add(entry.name)
+  })
   return dirs
 }
 
@@ -440,10 +458,10 @@ function slugifyHeading(title) {
     .replace(/\s+/g, "-")
 }
 
-function extractMarkdownAnchors(filePath, cache) {
+function extractMarkdownAnchors(filePath, cache, readDocument) {
   if (cache.has(filePath)) return cache.get(filePath)
   const anchors = new Set()
-  const text = readScannable(filePath)
+  const text = readDocument(filePath)
   if (text !== null) {
     const counts = new Map()
     let inFence = false
@@ -476,7 +494,16 @@ export function checkBrokenDocRefs(root, opts = {}) {
   const rootPkg = readJsonSafe(join(root, "package.json"))
   const rootScripts = rootPkg && typeof rootPkg.scripts === "object" && rootPkg.scripts !== null ? rootPkg.scripts : null
   const anchorCache = new Map()
-  const symbolTextCache = new Map()
+  const documentCache = new Map()
+  let documentBytes = 0
+  const readDocument = (path) => {
+    if (documentCache.has(path)) return documentCache.get(path)
+    if (documentCache.size >= MAX_SELECTED_FILES) throw new Error("documentation reads exceed 10000 files")
+    const input = readScannableSnapshot(path)
+    documentBytes = countScanBytes(documentBytes, input.bytes)
+    documentCache.set(path, input.text)
+    return input.text
+  }
   const findings = []
 
   const pushDocRef = (rel, lineNo, token, reason, fixHint) => {
@@ -485,7 +512,7 @@ export function checkBrokenDocRefs(root, opts = {}) {
 
   for (const doc of docs) {
     if (changedFiles !== null && !changedFiles.has(doc.rel)) continue
-    const text = readScannable(doc.abs)
+    const text = readDocument(doc.abs)
     if (text === null) continue
     const lines = text.replaceAll("\r\n", "\n").split("\n")
     let inFence = false
@@ -510,7 +537,7 @@ export function checkBrokenDocRefs(root, opts = {}) {
         const targetAbs = targetPart === "" ? doc.abs : resolve(dirname(doc.abs), targetPart)
         if (!existsSync(targetAbs)) continue
         if (!targetAbs.endsWith(".md")) continue
-        const anchors = extractMarkdownAnchors(targetAbs, anchorCache)
+        const anchors = extractMarkdownAnchors(targetAbs, anchorCache, readDocument)
         if (!anchors.has(anchor)) {
           pushDocRef(doc.rel, i + 1, href, `markdown anchor "#${anchor}" not found in ${targetPart || doc.rel}`, `update or remove broken heading anchor "${href}" in ${doc.rel}`)
         }
@@ -558,13 +585,12 @@ export function checkBrokenDocRefs(root, opts = {}) {
           pushDocRef(doc.rel, i + 1, cleanPath, `referenced path "${cleanPath}" does not exist`, `update or remove stale path "${cleanPath}" in ${doc.rel}`)
         } else if (symbolOrAnchor && /^[A-Za-z_$][A-Za-z0-9_$-]*$/.test(symbolOrAnchor)) {
           if (cleanPath.endsWith(".md")) {
-            const anchors = extractMarkdownAnchors(absTarget, anchorCache)
+            const anchors = extractMarkdownAnchors(absTarget, anchorCache, readDocument)
             if (!anchors.has(symbolOrAnchor.toLowerCase())) {
               pushDocRef(doc.rel, i + 1, token, `markdown anchor "#${symbolOrAnchor}" not found in ${cleanPath}`, `update or remove stale anchor "${token}" in ${doc.rel}`)
             }
           } else {
-            if (!symbolTextCache.has(absTarget)) symbolTextCache.set(absTarget, readScannable(absTarget) ?? "")
-            const body = symbolTextCache.get(absTarget)
+            const body = readDocument(absTarget) ?? ""
             const symRe = new RegExp(`\\b${symbolOrAnchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)
             if (!symRe.test(body)) {
               pushDocRef(doc.rel, i + 1, token, `symbol "${symbolOrAnchor}" not found in ${cleanPath}`, `update spec reference "${token}" in ${doc.rel}`)

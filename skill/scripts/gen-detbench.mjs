@@ -102,4 +102,7 @@ const isMain = (() => {
     }
   }
 })()
-if (isMain) process.exit(main(process.argv.slice(2)))
+if (isMain) {
+  try { process.exitCode = main(process.argv.slice(2)) }
+  catch (error) { console.error(`detbench: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 2 }
+}
