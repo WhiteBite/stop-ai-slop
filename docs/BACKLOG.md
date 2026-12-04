@@ -450,9 +450,19 @@
   file traversal и иные данные здесь не ограничены, Windows/macOS и внешний
   CI не проверены.
 
-- [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить чтения
-  config и source traversal в остальных режимах, а также другие writers;
-  не объявлять CLI sandbox или race-free на основании частичных мер.
+- [x] **SEC-03d: bounded чтение Node config.** 4 MiB optimistic snapshot,
+  strict UTF-8/NUL и отказ unsafe file types; config загружается заново для
+  каждого `evaluateEdit`, ошибки не превращаются в default config в hooks.
+  `tests/config/security.mjs` покрывает CLI, MCP, hooks и open/read races на
+  Linux Node 18/20/22. YAML subset не является строгим YAML validator;
+  race-free чтение, Windows/macOS и внешний CI не подтверждены.
+
+- [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить source
+  traversal и reads, generated metadata, cache и другие writers; не объявлять
+  CLI sandbox или race-free на основании частичных мер. При исследовании FIFO
+  `.gitattributes` `git diff --cached` завис до чтения metadata приложением:
+  одной замены Node reader недостаточно, нужны ограничение/контроль git-процесса
+  и отдельные проверки всех вызовов git. Текущая обработка не защищена.
 
 - [ ] **SEC-02: installer и файловые операции.** Спроектировать ownership,
   безопасные миграцию/uninstall, preflight и частичный rollback; протестировать
