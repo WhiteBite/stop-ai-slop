@@ -38,7 +38,11 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
 }
 
 export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false) {
-  const fresh = collectDiffFindings(diffText, root, config, genCtx)
+  let fresh
+  try { fresh = collectDiffFindings(diffText, root, config, genCtx) } catch (error) {
+    console.error(`slop-gate: diff scan failed: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   printFindings(fresh, format, strict, annotations, { terse })
   if (fixSuggestions) printFixSuggestions(root, fresh, format)
   return failsGate(fresh, strict) ? 1 : 0

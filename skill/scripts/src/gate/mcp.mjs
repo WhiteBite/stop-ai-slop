@@ -78,7 +78,10 @@ export function mcpCallTool(name, args, protocolVersion) {
         findings.push({ rel: toRel(root, file), ...v })
       }
     }
-    const baseline = loadBaseline(root)
+    let baseline
+    try { baseline = loadBaseline(root) } catch (error) {
+      return mcpToolResult(`baseline read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)
+    }
     return mcpToolResult(findingsToText(maskBaselined(baseline, findings)), false, protocolVersion)
   }
   if (name === "slop_explain") {
@@ -86,7 +89,10 @@ export function mcpCallTool(name, args, protocolVersion) {
     return text === null ? mcpToolResult("правило не найдено", true, protocolVersion) : mcpToolResult(text, false, protocolVersion)
   }
   if (name === "slop_baseline") {
-    const baseline = loadBaseline(gitToplevel(process.cwd()))
+    let baseline
+    try { baseline = loadBaseline(gitToplevel(process.cwd())) } catch (error) {
+      return mcpToolResult(`baseline read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)
+    }
     const entries = [...baseline.legacy, ...[...baseline.fp].map((p) => `fp:${p}`)]
     return mcpToolResult(entries.length === 0 ? "baseline пуст" : entries.join("\n"), false, protocolVersion)
   }

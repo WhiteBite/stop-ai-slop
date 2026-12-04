@@ -37,7 +37,11 @@ export function cmdStdinPath(fixSuggestions = false) {
   const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loadConfigOrNull(root)).map(
     (f) => ({ ...f, rel: toRel(root, resolve(filePath)) }),
   )
-  const baseline = loadBaseline(root)
+  let baseline
+  try { baseline = loadBaseline(root) } catch (error) {
+    process.stderr.write(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    return 2
+  }
   const fresh = maskBaselined(baseline, findings)
   if (fixSuggestions) printFixSuggestions(root, fresh, "text")
   if (failsGate(fresh, false)) {

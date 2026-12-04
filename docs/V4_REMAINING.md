@@ -61,8 +61,8 @@ these errors. Doctor reads package.json, pre-commit and hook JSON with bounded
 or markers. Doctor also reads config and baseline with 4 MiB limits; OpenCode
 plugin inspection visits at most 5000 directory entries, 256 regular .ts files
 and 32 MiB in total (4 MiB per file), skipping symlink and non-regular entries
-at enumeration. These doctor checks do not change config/baseline reads in other
-modes, do not limit external processes, and are not an atomic filesystem snapshot. Races, metadata loss and partial multi-file writes remain.
+at enumeration. These doctor checks do not change config reads in other modes, do not limit
+external processes, and are not an atomic filesystem snapshot. Races, metadata loss and partial multi-file writes remain.
 See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
@@ -106,7 +106,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Platform binaries and fallback | Experimental POSIX launcher, trusted-digest manual install and manual attested workflow artifacts; no native release | Validate CI and provenance policy, sign/verify and publish supported platform artifacts; Node fallback when absent/unsupported, no network in hooks |
 | Cross-platform and release | Rust tests/smokes configured in CI; no v4.0 release | Pass Linux/macOS/Windows CI, npm and skill installation, Action/PR-triage, upgrade/uninstall, docs and release checks before tagging |
 
-### Node baseline writes
+### Node baseline reads and writes
 
 Node `--baseline-write` and `--baseline-prune` preflight the existing baseline
 before scanning. Input and output are limited to 4 MiB; invalid UTF-8, NUL,
@@ -116,10 +116,12 @@ mode bits are retained, but ACLs, xattrs and file identity may be lost. This
 is not race-free or durable directory synchronization; an interrupted run or
 cleanup failure may leave a temporary file, and a cleanup error after publishing
 may report failure when the new file exists. Filesystems without hard links may
-reject creation. Existing scan traversal can skip unreadable source files, so
-this does not guarantee a complete baseline. Other baseline reads and other
-modes are not covered by this write preflight. Windows/macOS and external CI
-are not verified.
+reject creation. Node baseline reads used by scan, staged/diff, post-tool,
+harness and MCP also use the bounded snapshot and reject unsafe input; CLI
+returns 2 or MCP returns a tool error. This is not an authenticated baseline.
+Existing scan traversal can skip unreadable source files, so this does not
+guarantee a complete baseline. Other input files and external processes are
+not covered by these baseline limits. Windows/macOS and external CI are not verified.
 
 ### Node fix safety
 

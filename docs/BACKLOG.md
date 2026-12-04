@@ -112,6 +112,8 @@
   обнаружение изменений и создание без замещения для write/prune.
 - **Волна 52 — Node fix:** SEC-03b — bounded preflight, строгая кодировка и
   проверяемые замены без претензии на многофайловую транзакцию.
+- **Волна 53 — Node baseline reads:** SEC-03c — bounded fail-closed чтение
+  в scan/diff/post-tool/harness и MCP без зависания на special files.
 - **Далее:** в первую очередь P0-безопасность и P1-интеграции/качество;
   задачи, требующие подтверждения внешних систем, остаются открытыми.
 
@@ -415,7 +417,8 @@
   POSIX сохраняется. `tests/baseline/security.mjs` проверяет оба формата prune,
   write, пределы и сбои open/write/fsync/rename/link, подмены, no-op и cleanup;
   Node 18.20.8, 20.20.2 и 22.22.3 на Linux, native baseline parity test прошёл.
-  Другие операции чтения baseline не изменены; scan может пропускать нечитабельные
+  Другие операции чтения baseline не изменялись в этой волне (SEC-03c добавил
+  ограничения позже); scan может пропускать нечитабельные
   source files, поэтому полнота не гарантирована. Нет lock, race-free и directory
   fsync; возможны частичный эффект, потеря ACL/xattrs/identity и оставшийся temp.
   Hard link creation может быть недоступно, Windows/macOS и внешний CI не проверены.
@@ -432,8 +435,19 @@
   snapshot дерева, rollback или race-free гарантии. ACL/xattrs/identity могут
   теряться, temp оставаться после сбоя; Windows/macOS и внешний CI не проверены.
 
+- [x] **SEC-03c: bounded чтение baseline в Node режимах.** Общий reader
+  ограничивает input до 4 MiB и отказывает на invalid UTF-8, NUL, symlink,
+  hardlink и special files, проверяя descriptor/path до и после чтения.
+  Scan, staged/diff, post-tool и harness возвращают exit 2, MCP `slop_scan`
+  и `slop_baseline` — tool error; отсутствие файла остаётся пустым baseline.
+  `tests/baseline/read-security.mjs` проверяет границы, статические типы,
+  подмену на open/read, обе MCP-команды и живой ping на Linux Node 18.20.8,
+  20.20.2 и 22.22.3. Это не аутентификация и не race-free snapshot; config,
+  file traversal и иные данные здесь не ограничены, Windows/macOS и внешний
+  CI не проверены.
+
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить чтения
-  config/baseline и source traversal в остальных режимах, а также другие writers;
+  config и source traversal в остальных режимах, а также другие writers;
   не объявлять CLI sandbox или race-free на основании частичных мер.
 
 - [ ] **SEC-02: installer и файловые операции.** Спроектировать ownership,
