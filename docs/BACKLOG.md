@@ -110,6 +110,8 @@
   ограниченное перечисление OpenCode plugins при диагностике.
 - **Волна 51 — Node baseline writes:** SEC-03a — ограниченный snapshot,
   обнаружение изменений и создание без замещения для write/prune.
+- **Волна 52 — Node fix:** SEC-03b — bounded preflight, строгая кодировка и
+  проверяемые замены без претензии на многофайловую транзакцию.
 - **Далее:** в первую очередь P0-безопасность и P1-интеграции/качество;
   задачи, требующие подтверждения внешних систем, остаются открытыми.
 
@@ -417,6 +419,22 @@
   source files, поэтому полнота не гарантирована. Нет lock, race-free и directory
   fsync; возможны частичный эффект, потеря ACL/xattrs/identity и оставшийся temp.
   Hard link creation может быть недоступно, Windows/macOS и внешний CI не проверены.
+
+- [x] **SEC-03b: планировать и безопаснее записывать Node --fix.** Selected
+  files проверяются до записи: не более 10k и 256 MiB, каждый до 4 MiB,
+  UTF-8 без NUL, согласованные LF/CRLF, regular single-link, без symlink
+  компонентов и вне root. UTF-16 теперь отклоняется вместо перекодирования;
+  UTF-8 BOM и mode POSIX сохраняются. Baseline preflight precedes apply;
+  dry-run не записывает файлы. Запись через optimistic snapshot/rename; тест
+  `tests/fix/security.mjs` проверяет кодировки, границы, пути, режимы, сбои и
+  частичное применение на Linux Node 18.20.8, 20.20.2 и 22.22.3. Текущий
+  selector/config/generated metadata ещё не ограничены этими лимитами; нет
+  snapshot дерева, rollback или race-free гарантии. ACL/xattrs/identity могут
+  теряться, temp оставаться после сбоя; Windows/macOS и внешний CI не проверены.
+
+- [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить чтения
+  config/baseline и source traversal в остальных режимах, а также другие writers;
+  не объявлять CLI sandbox или race-free на основании частичных мер.
 
 - [ ] **SEC-02: installer и файловые операции.** Спроектировать ownership,
   безопасные миграцию/uninstall, preflight и частичный rollback; протестировать

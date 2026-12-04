@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs"
 import { SECURITY_RULES, FIXABLE_RULES } from "../rules.mjs"
 import { toRel } from "../runtime/paths.mjs"
 import { PROFILES, inlineMarkerAt, isCommentLine, profileFor, stripCommentMarker } from "../profiles.mjs"
@@ -6,9 +5,11 @@ import { detectCommentSlop } from "../detect.mjs"
 import { genContext, isGeneratedFile } from "../generated.mjs"
 import { BLOCK_OPENER, COMMENT_LEAD_FIX, STEP_PREFIX_FIX, SUPPRESS_ANY, SUPPRESS_NEXT, stripBadInvisibles } from "../markers.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
-import { readScannable } from "../runtime/diskio.mjs"
+import { MAX_FIX_FILES, countFixBytes, readFixInput, validateFixPaths } from "./file-state/fix-input.mjs"
+import { MAX_INSTALL_BYTES, writeStableFile } from "./file-state/stable-file.mjs"
+import { readBaselineForWrite } from "./file-state/baseline-storage.mjs"
 import { collectFiles, gitToplevel } from "../runtime/git.mjs"
-import { loadBaseline, maskBaselined } from "../baseline.mjs"
+import { maskBaselined } from "../baseline.mjs"
 import { failsGate, printFindings } from "../runtime/report.mjs"
 import { T } from "../runtime/i18n.mjs"
 
@@ -139,7 +140,9 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
   }
   let files
   try {
-    files = collectFiles(paths, root, config?.excludePaths ?? [])
+    validateFixPaths(root, paths)
+    files = collectFiles(paths, root, config?.excludePaths ?? []).sort()
+    if (files.length > MAX_FIX_FILES) throw new Error("fix scope exceeds 10000 files")
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
@@ -149,46 +152,60 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
   const remaining = []
   let fixedOps = 0
   let fixedFiles = 0
-  const previews = []
-  for (const file of files) {
-    const text = readScannable(file)
-    if (text === null) continue
-    const eol = text.includes("\r\n") ? "\r\n" : "\n"
-    const lines = text.replaceAll("\r\n", "\n").split("\n")
-    const profile = profileFor(file) ?? PROFILES.legacy
-    const rel = toRel(root, file)
-    const generated = isGeneratedFile(rel, text, genCtx)
-    const visible = applyRuleConfig(
-      detectCommentSlop(lines, profile, false, null, options).map((v) => ({ rel, ...v })),
-      config,
-    )
-    const findings = generated ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible
-    if (findings.length === 0) continue
-    const plan = planFixes(lines, findings, profile)
-    const ops = plan.removed.size + [...plan.replaced].filter(([ln, v]) => v !== lines[ln - 1]).length
-    if (ops === 0) {
-      for (const f of findings) remaining.push({ rel, ...f })
-      continue
+  const previews = [], writes = []
+  let total = 0
+  try {
+    for (const file of files) {
+      const rel = toRel(root, file)
+      const { snapshot, text, eol, lines } = readFixInput(file, rel)
+      total = countFixBytes(total, snapshot.bytes.length)
+      const profile = profileFor(file) ?? PROFILES.legacy
+      const generated = isGeneratedFile(rel, text, genCtx)
+      const visible = applyRuleConfig(
+        detectCommentSlop(lines, profile, false, null, options).map((v) => ({ rel, ...v })),
+        config,
+      )
+      const findings = generated ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible
+      if (findings.length === 0) continue
+      const plan = planFixes(lines, findings, profile)
+      const ops = plan.removed.size + [...plan.replaced].filter(([ln, v]) => v !== lines[ln - 1]).length
+      if (ops === 0) {
+        for (const f of findings) remaining.push({ rel, ...f })
+        continue
+      }
+      const newLines = applyPlan(lines, plan), updated = newLines.join(eol)
+      if (Buffer.byteLength(updated, "utf8") > MAX_INSTALL_BYTES) throw new Error(`${rel}: updated file exceeds 4 MiB`)
+      if (!dryRun && (snapshot.info.mode & 0o222n) === 0n) throw new Error(`${rel}: target is read-only`)
+      if (dryRun) previews.push(renderFixDiff(rel, lines, plan))
+      else writes.push({ file, rel, snapshot, updated })
+      fixedOps += ops
+      fixedFiles++
+      const rest = applyRuleConfig(
+        detectCommentSlop(newLines, profile, false, null, options).map((v) => ({ rel, ...v })),
+        config,
+      )
+      for (const f of generated ? rest.filter((f) => SECURITY_RULES.has(f.rule)) : rest) remaining.push({ rel, ...f })
     }
-    const newLines = applyPlan(lines, plan)
-    if (dryRun) previews.push(renderFixDiff(rel, lines, plan))
-    else writeFileSync(file, newLines.join(eol))
-    fixedOps += ops
-    fixedFiles++
-    const rest = applyRuleConfig(
-      detectCommentSlop(newLines, profile, false, null, options).map((v) => ({ rel, ...v })),
-      config,
-    )
-    for (const f of generated ? rest.filter((f) => SECURITY_RULES.has(f.rule)) : rest) {
-      remaining.push({ rel, ...f })
-    }
+  } catch (error) {
+    console.error(`slop-gate: fix preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
   }
   if (dryRun) {
     for (const d of previews) console.log(d)
     console.log(T("fixDryRun", fixedOps, fixedFiles, remaining.length))
     return 0
   }
-  const baseline = loadBaseline(root)
+  let baseline
+  try { baseline = readBaselineForWrite(root).baseline } catch (error) {
+    console.error(`slop-gate: fix baseline preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
+  for (const { file, rel, snapshot, updated } of writes) {
+    try { writeStableFile(file, snapshot, updated, rel, Number(snapshot.info.mode & 0o7777n)) } catch (error) {
+      console.error(`slop-gate: fix write failed for ${rel}: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
+    }
+  }
   const fresh = maskBaselined(baseline, remaining)
   printFindings(fresh, "text", strict)
   console.log(T("fixApplied", fixedOps, fixedFiles))
