@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { TextDecoder } from "node:util"
@@ -7,6 +7,7 @@ import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./package-file.mjs"
 import { preparePrecommit, installPrecommit } from "./precommit-file.mjs"
+import { MAX_INSTALL_BYTES, readStableFile, writeStableFile } from "./stable-file.mjs"
 import {
   collectCommands,
   harness,
@@ -14,7 +15,6 @@ import {
   renderPath,
   scanJsonc,
   resolveHooksDir,
-  writeJsonAtomic,
   writeMarkerBlock,
 } from "../../vendor/harness-kit/src/index.mjs"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
@@ -38,11 +38,6 @@ export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "-
   const path = match[1].replaceAll("\\", "/")
   if (path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)) return path
   return null
-}
-
-function readUtf8Strict(path) {
-  const bytes = readFileSync(path)
-  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) } catch { return null }
 }
 
 // Call only after JSON.parse has validated syntax; compare decoded keys per object.
@@ -259,91 +254,97 @@ export function cmdInstallHooks(epistemic = false) {
   const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
   const isRecognized = (cmd) => agentHookPath(cmd) !== null
+  const plans = []
+  const readHook = (file, rel) => {
+    let snapshot
+    try { snapshot = readStableFile(file, rel) } catch (error) {
+      if (error?.code === "ENOENT") return { snapshot: null, raw: null }
+      throw error
+    }
+    try { return { snapshot, raw: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } }
+    catch { return { snapshot, raw: null } }
+  }
+  const queueWrite = (rel, snapshot, text, message) => {
+    if (Buffer.byteLength(text, "utf8") > MAX_INSTALL_BYTES) throw new Error(`updated ${rel} exceeds 4 MiB`)
+    if (snapshot && (snapshot.info.mode & 0o222n) === 0n) throw new Error(`${rel} is read-only`)
+    const mode = snapshot ? Number(snapshot.info.mode & 0o7777n) : 0o666 & ~process.umask()
+    plans.push({ rel, snapshot, text, mode, message })
+  }
   const mergeHook = (id, rel, template, shape) => {
-    const file = join(root, rel)
+    const { snapshot, raw } = readHook(join(root, rel), rel)
     let existing = null
-    if (existsSync(file)) {
-      const raw = readUtf8Strict(file)
-      if (raw === null) {
-        console.log(`slop-gate: ${rel} — не UTF-8, пропущен`)
-        return
-      }
+    if (snapshot) {
+      if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }
       const text = raw.replace(/^\uFEFF/, "")
-      try { existing = JSON.parse(text) } catch {
-        console.log(`slop-gate: ${rel} — не JSON, пропущен`)
-        return
-      }
-      if (existing === null || typeof existing !== "object" || Array.isArray(existing)) {
-        console.log(`slop-gate: ${rel} — не объект, пропущен`)
-        return
-      }
-      if (hasDuplicateJsonKeys(text)) {
-        console.log(`slop-gate: ${rel} — повторяющиеся ключи JSON, пропущен`)
-        return
-      }
+      try { existing = JSON.parse(text) } catch { plans.push({ rel, message: "не JSON, пропущен" }); return }
+      if (existing === null || typeof existing !== "object" || Array.isArray(existing)) { plans.push({ rel, message: "не объект, пропущен" }); return }
+      if (hasDuplicateJsonKeys(text)) { plans.push({ rel, message: "повторяющиеся ключи JSON, пропущен" }); return }
     }
     if (existing !== null && collectCommands(existing, { shape }).some(isRecognized)) {
-      console.log(`slop-gate: ${rel} — пропущен (неподтверждённое владение хуком; требуется ручная проверка)`)
-      return
+      plans.push({ rel, message: "пропущен (неподтверждённое владение хуком; требуется ручная проверка)" }); return
     }
     let merged
-    try {
-      merged = appendHookGroups(existing ?? {}, template, id === "devin")
-    } catch {
-      console.log(`slop-gate: ${rel} — несовместимая структура хуков, пропущен`)
-      return
+    try { merged = appendHookGroups(existing ?? {}, template, id === "devin") } catch {
+      plans.push({ rel, message: "несовместимая структура хуков, пропущен" }); return
     }
-    writeJsonAtomic(file, merged, { backup: false })
-    console.log(`slop-gate: ${rel} — хук добавлен`)
+    queueWrite(rel, snapshot, JSON.stringify(merged, null, 2) + "\n", "хук добавлен")
   }
-  mergeHook(
-    "codex", hookTarget("codex"),
-    { hooks: { PreToolUse: [{ matcher, hooks: [{ type: "command", command }] }] } },
-    hooksOf("codex").shape,
-  )
-  mergeHook(
-    "devin", hookTarget("devin"),
-    { PreToolUse: [{ hooks: [{ type: "command", command }] }] },
-    hooksOf("devin").shape,
-  )
-  const vscodeRel = hookTarget("copilot")
-  const vscodeFile = join(root, vscodeRel)
-  const copilot = hooksOf("copilot")
-  const vscodeObj = {
-    ...(copilot.envelope ?? {}),
-    hooks: {
-      [copilot.events.find((event) => event.startsWith("pre")) ?? "preToolUse"]: [
-        { type: copilot.entryFields.type ?? "command", command, [copilot.entryFields.timeoutUnit]: 30 },
-      ],
-    },
-  }
-  const vscodeData = JSON.stringify(vscodeObj, null, 2) + "\n"
-  const copilotExists = existsSync(vscodeFile)
-  const prev = copilotExists ? readUtf8Strict(vscodeFile) : null
-  if (copilotExists && prev === null) {
-    console.log(`slop-gate: ${vscodeRel} — пропущен (не UTF-8)`)
-  } else if (prev !== null && prev !== vscodeData) {
-    console.log(`slop-gate: ${vscodeRel} — пропущен (чужой или изменённый конфиг)`)
-  } else {
-    if (prev !== vscodeData) writeJsonAtomic(vscodeFile, vscodeObj, { backup: false })
-    console.log(`slop-gate: ${vscodeRel} — ${prev === null ? "создан" : "уже на месте"}`)
+  try {
+    mergeHook(
+      "codex", hookTarget("codex"),
+      { hooks: { PreToolUse: [{ matcher, hooks: [{ type: "command", command }] }] } },
+      hooksOf("codex").shape,
+    )
+    mergeHook(
+      "devin", hookTarget("devin"),
+      { PreToolUse: [{ hooks: [{ type: "command", command }] }] },
+      hooksOf("devin").shape,
+    )
+    const vscodeRel = hookTarget("copilot")
+    const copilot = hooksOf("copilot")
+    const vscodeObj = {
+      ...(copilot.envelope ?? {}),
+      hooks: {
+        [copilot.events.find((event) => event.startsWith("pre")) ?? "preToolUse"]: [
+          { type: copilot.entryFields.type ?? "command", command, [copilot.entryFields.timeoutUnit]: 30 },
+        ],
+      },
+    }
+    const vscodeData = JSON.stringify(vscodeObj, null, 2) + "\n"
+    const { snapshot, raw } = readHook(join(root, vscodeRel), vscodeRel)
+    if (snapshot && raw === null) plans.push({ rel: vscodeRel, message: "пропущен (не UTF-8)" })
+    else if (snapshot && raw !== vscodeData) plans.push({ rel: vscodeRel, message: "пропущен (чужой или изменённый конфиг)" })
+    else if (snapshot) plans.push({ rel: vscodeRel, message: "уже на месте" })
+    else queueWrite(vscodeRel, null, vscodeData, "создан")
+    if (epistemic) {
+      mergeHook(
+        "claude", hookTarget("claude"),
+        {
+          hooks: {
+            Stop: [{ hooks: [{ type: "command", command: stopCmd }] }],
+            UserPromptSubmit: [{ hooks: [{ type: "command", command: promptCmd }] }],
+          },
+        },
+        hooksOf("claude").shape,
+      )
+    }
+    for (const plan of plans) {
+      if (plan.text !== undefined) {
+        const file = join(root, plan.rel)
+        assertNoSymlinkComponents(file)
+        mkdirSync(dirname(file), { recursive: true })
+        writeStableFile(file, plan.snapshot, plan.text, plan.rel, plan.mode)
+      }
+      console.log(`slop-gate: ${plan.rel} — ${plan.message}`)
+    }
+  } catch (error) {
+    console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
   }
   console.log(`slop-gate: добавьте в ${hookTarget("gemini")}:`)
   console.log(`"hooks": ${JSON.stringify({ BeforeTool: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool", timeout: 60000 }] }] }, null, 2)}`)
   console.log(`slop-gate: добавьте в ${hookTarget("qwen")}:`)
   console.log(`"hooks": ${JSON.stringify({ PreToolUse: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool" }] }] }, null, 2)}`)
-  if (epistemic) {
-    mergeHook(
-      "claude", hookTarget("claude"),
-      {
-        hooks: {
-          Stop: [{ hooks: [{ type: "command", command: stopCmd }] }],
-          UserPromptSubmit: [{ hooks: [{ type: "command", command: promptCmd }] }],
-        },
-      },
-      hooksOf("claude").shape,
-    )
-  }
   return 0
 }
 

@@ -17,14 +17,14 @@ consistency. Skill-copy and offline npm-install tests exercise hook installation
 12 installed files match the v1.10.5 baseline after the upgrade.
 
 Installer writes are not transactional across surfaces: a later I/O error can
-leave earlier files updated. Package updates use a same-directory temporary file with bounded reads and
-best-effort version checks before rename. The temporary file is created with
-mode 0600 (subject to umask), then set to the final POSIX mode before rename. The 4 MiB
-limit and read-only refusal apply to package.json; replacement preserves POSIX
-mode bits but may lose ACLs, xattrs or file identity. This is not race-free and a
-crash may leave a temporary file. Static preflight checks hook and rules targets for
-symlinks, hardlinks and non-regular files; `--install` also checks package.json
-and the pre-commit target. Local POSIX tests cover symlinked files and parents,
+leave earlier files updated. Package updates use a same-directory temporary
+file with bounded reads and best-effort version checks before rename. The
+temporary file is created with mode 0600 (subject to umask), then set to the
+final POSIX mode before rename. The 4 MiB limit and read-only refusal apply to
+package.json; replacement preserves POSIX mode bits but may lose ACLs, xattrs
+or file identity. This is not race-free and a crash may leave a temporary file.
+Static preflight checks hook and rules targets for symlinks, hardlinks and
+non-regular files; `--install` also checks package.json and pre-commit. Local POSIX tests cover symlinked files and parents,
 hardlinks, conflicts and unsafe command paths. This is not race-free and does
 not provide rollback; Windows behavior still requires a real platform run.
 Cursor, Devin, Windsurf, Aider and Cline rules files with nonidentical contents
@@ -35,13 +35,18 @@ current blocks can switch `--strict` modes. Pre-commit reads and updated output
 are limited to 4 MiB; invalid UTF-8, NUL and read-only files requiring a change
 are refused. Existing hooks use a same-directory temporary file created with
 mode 0600 (subject to umask), set to the final POSIX mode before publication,
-and optimistic version checks, including for no-op installs. New hooks are published by an exclusive
-hard link; filesystems that disallow hard links will reject creation. On POSIX
+and optimistic version checks, including for no-op installs. New hooks are
+published by an exclusive hard link; filesystems that disallow hard links will reject creation. On POSIX
 only owner execute is added to existing mode bits. A new hook may be owner-only;
 a crash or cleanup failure may leave a temporary file, and cleanup after
 publication may fail even though the new hook exists. Replacement may lose
-ACLs, xattrs or file identity. This is not a race-free permission boundary. Installers preserve hook JSON with
-duplicate keys or invalid UTF-8 and abort on such package.json files. See
+ACLs, xattrs or file identity. This is not a race-free permission boundary.
+Agent hook JSON targets are planned before writing, limited to 4 MiB, and use
+the same best-effort version checks and exclusive hard-link creation. A
+read-only target requiring changes aborts the plan before writes. Merging
+reserializes existing shared JSON and can change formatting or remove a BOM.
+Duplicate keys and invalid UTF-8 are skipped; package.json instead aborts on
+these errors. Races, metadata loss and partial multi-file writes remain. See
 `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
