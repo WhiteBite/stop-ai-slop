@@ -196,15 +196,14 @@ export function cmdInstall(strict = false) {
     }
     const before = JSON.stringify(pkg.scripts)
     const had = Object.prototype.hasOwnProperty.call(pkg.scripts, "stop-ai-slop")
-    let skipped = false
-    for (const [key, value] of [["stop-ai-slop", stagedCmd], ["stop-ai-slop:all", allCmd]]) {
-      if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key)) pkg.scripts[key] = value
-      else if (pkg.scripts[key] !== value) {
-        skipped = true
-        console.log(`slop-gate: package.json — scripts.${key} пропущен (чужая или изменённая команда)`)
-      }
+    const desired = [["stop-ai-slop", stagedCmd], ["stop-ai-slop:all", allCmd]]
+    const conflicts = desired.filter(([key, value]) => Object.prototype.hasOwnProperty.call(pkg.scripts, key) && pkg.scripts[key] !== value)
+    if (conflicts.length > 0) {
+      console.error(`slop-gate: package.json — конфликт scripts: ${conflicts.map(([key]) => key).join(", ")}; проверьте и измените вручную, установка отменена`)
+      return 2
     }
-    if (JSON.stringify(pkg.scripts) === before) console.log(skipped ? "slop-gate: package.json — scripts не изменены" : "slop-gate: package.json — scripts уже на месте")
+    for (const [key, value] of desired) if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key)) pkg.scripts[key] = value
+    if (JSON.stringify(pkg.scripts) === before) console.log("slop-gate: package.json — scripts уже на месте")
     else {
       const eol = raw.includes("\r\n") ? "\r\n" : "\n"
       const indent = raw.match(/^[ \t]+(?=")/m)?.[0] ?? null
