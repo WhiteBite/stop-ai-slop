@@ -30,6 +30,9 @@ const SKIP: &[&str] = &[
     ".stop-ai-slop",
 ];
 const MAX_FILE: u64 = 4 * 1024 * 1024;
+const MAX_TOTAL: u64 = 256 * 1024 * 1024;
+const MAX_ENTRIES: usize = 10_000;
+const MAX_DEPTH: usize = 64;
 const MAX_RECEIPT: u64 = 1024 * 1024;
 
 fn walk(
@@ -37,9 +40,18 @@ fn walk(
     dir: &Path,
     config: &Config,
     files: &mut Vec<(String, PathBuf)>,
+    depth: usize,
+    count: &mut usize,
 ) -> Result<(), String> {
+    if depth > MAX_DEPTH {
+        return Err("workspace exceeds receipt depth limit (64)".into());
+    }
     for item in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let item = item.map_err(|e| e.to_string())?;
+        *count += 1;
+        if *count > MAX_ENTRIES {
+            return Err("workspace exceeds receipt entry limit (10000)".into());
+        }
         let name = item.file_name();
         let name = name.to_str().ok_or("non-UTF-8 path in workspace")?;
         let path = item.path();
@@ -60,7 +72,7 @@ fn walk(
         let ty = item.file_type().map_err(|e| format!("{rel}: {e}"))?;
         if ty.is_dir() {
             if !SKIP.contains(&name) {
-                walk(root, &path, config, files)?;
+                walk(root, &path, config, files, depth + 1, count)?;
             }
         } else if ty.is_file() {
             files.push((rel, path));
@@ -73,11 +85,14 @@ fn walk(
 
 pub(crate) fn tree(root: &Path, config: &Config) -> Result<(String, usize), String> {
     let mut files = Vec::new();
-    walk(root, root, config, &mut files)?;
+    let mut count = 0;
+    walk(root, root, config, &mut files, 0, &mut count)?;
     files.sort_by(|a, b| cmp_js_strings(&a.0, &b.0));
     let mut data = Vec::new();
+    let mut total = 0_u64;
     for (rel, path) in &files {
-        let bytes = read_stable(path, rel)?;
+        let bytes = read_stable_bounded(path, rel, MAX_FILE, "4 MiB", Some(MAX_TOTAL - total))?;
+        total += bytes.len() as u64;
         data.extend_from_slice(rel.as_bytes());
         data.push(0);
         data.extend_from_slice(sha256::hex(&sha256::digest(&bytes)).as_bytes());
@@ -107,7 +122,7 @@ pub(crate) fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
 }
 
 pub(crate) fn read_stable(path: &Path, rel: &str) -> Result<Vec<u8>, String> {
-    read_stable_bounded(path, rel, MAX_FILE, "4 MiB")
+    read_stable_bounded(path, rel, MAX_FILE, "4 MiB", None)
 }
 
 fn read_stable_bounded(
@@ -115,6 +130,7 @@ fn read_stable_bounded(
     rel: &str,
     limit: u64,
     limit_label: &str,
+    remaining: Option<u64>,
 ) -> Result<Vec<u8>, String> {
     let before = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
     if !before.is_file() || before.len() > limit {
@@ -126,6 +142,9 @@ fn read_stable_bounded(
     let opened = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
     if !same_version(&before, &opened) {
         return Err(format!("{rel}: changed before receipt read"));
+    }
+    if remaining.is_some_and(|remaining| opened.len() > remaining) {
+        return Err("workspace exceeds 256 MiB receipt size limit".into());
     }
     let mut bytes = Vec::new();
     (&file)
@@ -144,6 +163,9 @@ fn read_stable_bounded(
         || bytes.len() as u64 != after.len()
     {
         return Err(format!("{rel}: changed during receipt read"));
+    }
+    if remaining.is_some_and(|remaining| bytes.len() as u64 > remaining) {
+        return Err("workspace exceeds 256 MiB receipt size limit".into());
     }
     Ok(bytes)
 }
@@ -272,7 +294,7 @@ fn check_inner(
     if !meta.is_file() || meta.len() > MAX_RECEIPT {
         return Err("receipt is not a regular file or exceeds 1 MiB".into());
     }
-    let bytes = read_stable_bounded(path, &rel, MAX_RECEIPT, "1 MiB")?;
+    let bytes = read_stable_bounded(path, &rel, MAX_RECEIPT, "1 MiB", None)?;
     let parsed: Value = match serde_json::from_slice(&bytes) {
         Ok(v) => v,
         Err(_) => {

@@ -97,6 +97,7 @@ jobs:
       - run: node tests/detection-quality/native.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/challenge.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-receipt/limits.mjs target/release/stop-ai-slop
       - run: node tests/native-verify/test.mjs target/release/stop-ai-slop
       - run: node tests/native-mutation/test.mjs target/release/stop-ai-slop
       - run: node tests/native-mutation/diff.mjs target/release/stop-ai-slop
@@ -243,6 +244,7 @@ jobs:
           node tests/native-fix/test.mjs "$bin"
           node tests/native-detbench/test.mjs "$bin"
           node tests/native-receipt/test.mjs "$bin"
+          node tests/native-receipt/limits.mjs "$bin"
           node tests/native-verify/test.mjs "$bin"
           node tests/native-mutation/test.mjs "$bin"
           node tests/native-mutation/diff.mjs "$bin"
