@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 78 — native replay/process lifecycle:** SEC-03aa — fail-closed
+  после неоднозначного native завершения и cleanup Git с группой launcher.
 - **Волна 77 — receipt JSON:** SEC-01r — Node и native отвергают
   неоднозначные receipt payloads и небезопасные числовые значения.
 - **Волна 76 — native receipt/corpus snapshots:** SEC-03z — nofollow и
@@ -697,6 +699,15 @@
   x86_64/aarch64 и macOS; гонки родителей и небезопасные платформы остаются.
   Windows сохраняет прежнее чтение. Локально проверен Linux x86_64; macOS,
   Windows и внешний CI не подтверждены.
+- [x] **SEC-03aa: native replay и группы процессов.** Только отсутствие
+  запуска или чистый framed exit 75 повторяется в Node; crash, повреждённый
+  frame, неожиданный статус и неопределённая ошибка записи breaker блокируют
+  без повтора. Git под launcher остаётся в его группе, supervisor завершает
+  оставшихся потомков после выхода native и при прерывании. Это best effort:
+  SIGKILL supervisor, отдельные группы и ложный exit 75 доверенного binary
+  не защищены. Старые binaries теперь могут требовать ручной миграции или Node.
+  Проверены Linux Node 18/20/22 и Rust 1.88; macOS, Windows, реальные клиенты
+  и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

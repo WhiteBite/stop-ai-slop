@@ -462,9 +462,9 @@ native path. The launcher keeps stdin in memory (at most 4 MiB, 10 seconds),
 runs the explicitly trusted native binary, captures up to 8 MiB per output
 stream and validates its frame/status. Each native or fallback process has a
 10-second deadline. Native timeout or output overflow fails closed with exit 2
-without replay because state may already have changed. Missing/unsupported
-binary, exit 75 and invalid frames use Node fallback; abnormal/invalid-frame
-replay can duplicate side effects if the binary already changed state. Node
+without replay because state may already have changed. Missing or unstartable
+binary or a clean framed exit 75 use Node fallback. A started child with a
+crash, unexpected status, output or invalid frame fails closed without replay. Node
 fallback failure also returns exit 2. Process-group termination is best effort,
 not a sandbox. The protocol is not authentication. Default installations
 still use Node directly.
@@ -498,10 +498,10 @@ The native subset handles supported payloads, file decoding, generated files,
 Multi-file patches run natively only when the breaker is disabled. Other config
 syntax, malformed/unsupported JSON and unsupported state request Node fallback.
 Node remains authoritative for those cases.
-State-file I/O follows the Node implementation's non-transactional semantics;
-it is not race-free or safe against path substitution. If a process crashes
-after a state write, replay may record another breaker event. When execution is
-delegated, Node retains its existing malformed-input and I/O behavior.
+State-file I/O remains non-transactional and is not race-free. A write failure
+or crash now blocks without replay because state may already have changed.
+When execution is cleanly delegated before writes, Node retains its existing
+malformed-input and I/O behavior.
 
 Linux tests compared 286 real native/Node payload results, 128 configuration
 and 20 multi-file patch results, explicit fallback cases, multi-event breaker
@@ -565,7 +565,8 @@ verified.
 ### Native prompt guard
 
 The opt-in launcher invokes a framed prompt-guard protocol in one native
-process; older binaries and unsupported JSON values fall back to Node. The
+process; unsupported JSON can delegate to Node, while incompatible older
+binaries fail closed. The
 confirmation regex and emitted context are generated from the existing JS
 source and checked for drift. On Linux, 163 process-level comparisons cover
 English/Russian framing, case, whitespace, JSON fields, Unicode and negatives;
@@ -688,7 +689,7 @@ This is not a sandbox, a process-tree cleanup mechanism or a race-free filesyste
 
 ### Native breaker file state (SEC-03t)
 
-Experimental native pre-tool now takes a 4 MiB regular single-link optimistic snapshot, refuses symlink components and uses nonblocking/no-follow opens on Linux x86_64/aarch64 and macOS. It validates state JSON and publishes changes through exclusive temporary files and version/content rechecks; unsafe, unsupported or failed writes delegate to Node before a verdict. New files use owner-only permissions and existing POSIX mode is retained. Missing parent directories or unsupported platforms may require Node fallback.
+Experimental native pre-tool now takes a 4 MiB regular single-link optimistic snapshot, refuses symlink components and uses nonblocking/no-follow opens on Linux x86_64/aarch64 and macOS. It validates state JSON and publishes changes through exclusive temporary files and version/content rechecks; unsafe and unsupported reads delegate to Node before a verdict. Since SEC-03aa, write failures block without replay. New files use owner-only permissions and existing POSIX mode is retained. Missing parent directories or unsupported platforms may require Node fallback.
 
 This is not locking, a race-free snapshot or a filesystem transaction. Parent and rename races, missed concurrent updates, partial effects, possible temp residue, lost ACLs/xattrs/identity and absent directory fsync remain. Config, source, attributes, transcript and launcher surfaces are not covered by this item. Linux x86_64 Rust 1.88 tested locally; macOS, Windows, real clients and external CI are unverified.
 
@@ -700,7 +701,7 @@ This is not a race-free filesystem snapshot. Other native CLI/MCP reads, Git and
 
 ### Launcher supervision (SEC-03v)
 
-The POSIX launcher now always requires Node, including supported native events. It buffers at most 4 MiB of raw stdin for at most 10 seconds, without temporary payload files. The native child and Node fallback each have a 10-second deadline and an 8 MiB limit per output stream. Timeout/overflow kills the process group on a best-effort basis and returns 2 without replay; this avoids knowingly repeating partially completed native side effects. Invalid protocol, unexpected exit and explicit delegation still replay for compatibility, so such runs can duplicate side effects. The limits can reject formerly accepted slow or large responses, and exit-2 handling varies across harnesses. Node is required even if the native binary is present. A Linux x64, Node 22.22.3 synthetic run with 2,000 files, one warmup and five samples gave launcher p50/p95 31.392/37.990 ms versus direct native 3.373/3.829 ms; the launcher benchmark includes a Node preload observer. This is a small sequential warm-cache sample, not a real-harness or controlled comparison with historical figures.
+The POSIX launcher now always requires Node, including supported native events. It buffers at most 4 MiB of raw stdin for at most 10 seconds, without temporary payload files. The native child and Node fallback each have a 10-second deadline and an 8 MiB limit per output stream. Timeout/overflow kills the process group on a best-effort basis and returns 2 without replay; this avoids knowingly repeating partially completed native side effects. SEC-03aa subsequently changed replay: invalid protocol or unexpected exit fails closed; only missing/unstarted binaries and clean framed delegation replay. The limits can reject formerly accepted slow or large responses, and exit-2 handling varies across harnesses. Node is required even if the native binary is present. A Linux x64, Node 22.22.3 synthetic run with 2,000 files, one warmup and five samples gave launcher p50/p95 31.392/37.990 ms versus direct native 3.373/3.829 ms; the launcher benchmark includes a Node preload observer. This is a small sequential warm-cache sample, not a real-harness or controlled comparison with historical figures.
 
 This is not a sandbox or a guarantee that escaped descendants are killed; forced termination may leave partial filesystem changes. The binary and Node environment remain trusted. Direct native entry points do not gain a stdin deadline. Linux x86_64 tested locally; macOS, Windows, real clients and external CI remain unverified.
 
@@ -720,7 +721,7 @@ Checks are not atomic and parent/path races remain. Other native metadata, neste
 
 Native L1 CLI/MCP scans and post-tool `--stdin-path` use optimistic single-link source snapshots of at most 4 MiB each on supported Unix platforms; detected symlinks, special files and changes fail. L1 scan totals at most 256 MiB of source bytes. Native fix also caps planned source inputs at 256 MiB. The shared source collector limits selections to 10,000 files, traversed entries to 100,000 and directory depth to 64. Git file listings are validated for complete UTF-8, safe relative paths, 100,000 entries, 4,096 UTF-16 units per path and 32 MiB. Excluded L1 files are skipped before source reads.
 
-On Linux x86_64/aarch64 and macOS, selected `rev-parse` and `ls-files` calls use nonblocking, size-limited stdout, a 10-second deadline and best-effort POSIX process-group termination. Other Git invocations and native layers have separate behavior. On other platforms the Git output limit is checked only after capture, with no deadline; Windows source reads retain the earlier implementation, although selection/total checks still apply. These checks are not race-free, do not sandbox Git, cannot guarantee termination of escaped descendants, and do not bound all finding/output memory. Git runs in its own process group on supported POSIX systems; if the native parent is forcibly killed before it can supervise Git, that group can survive. Concurrent filesystem changes and partial effects remain possible. Linux x86_64 tested locally; macOS, Windows, real clients and external CI are unverified.
+On Linux x86_64/aarch64 and macOS, selected `rev-parse` and `ls-files` calls use nonblocking, size-limited stdout, a 10-second deadline and best-effort POSIX process-group termination. Other Git invocations and native layers have separate behavior. On other platforms the Git output limit is checked only after capture, with no deadline; Windows source reads retain the earlier implementation, although selection/total checks still apply. These checks are not race-free, do not sandbox Git, cannot guarantee termination of escaped descendants, and do not bound all finding/output memory. Standalone native Git runs in its own process group on supported POSIX systems; if the native parent is forcibly killed before it can supervise Git, that group can survive. Under the launcher, SEC-03aa keeps selected Git calls in the launcher's native process group. Concurrent filesystem changes and partial effects remain possible. Linux x86_64 tested locally; macOS, Windows, real clients and external CI are unverified.
 
 ### Native receipt and corpus reads (SEC-03z)
 
@@ -731,3 +732,9 @@ Checks are not atomic: directory replacement and post-check races remain; receip
 ### Receipt JSON ambiguity (SEC-01r)
 
 Node and native receipt validation now reject duplicate keys (including escaped equivalents and nested keys), NUL strings, invalid Unicode, excessive depth (64) and more than 100,000 values/keys. Native receipt integer fields also enforce JavaScript safe-integer bounds. Previously accepted ambiguous or NUL-bearing receipts must be regenerated. Stop treats them as invalid or delegates; this is a parsing hardening measure, not authentication. The unkeyed SHA-256 digest remains forgeable and filesystem snapshots are not atomic. Some native numeric-format differences from Node remain. Linux Node 18/20/22 and Rust 1.88 tested locally; other platforms, real clients and external CI remain unverified.
+
+### Native replay and process lifecycle (SEC-03aa)
+
+The POSIX launcher now replays only when no native process started, or when it returns exit 75 with exactly the correct frame and no other output. Crashes, unexpected statuses, invalid frames, timeouts and output overflows return exit 2 without replay because native side effects may already exist. Native breaker read/validation errors can still delegate before a write; an error from a write attempt now blocks, even when no modification actually happened. Older or incompatible binaries may therefore block instead of automatically falling back: unset `STOP_AI_SLOP_NATIVE_BIN` or migrate to a compatible binary after review.
+
+The launcher marks its native child with `STOP_AI_SLOP_NATIVE_LAUNCHER_GROUP=1`; selected native Git calls then stay in the child's process group. The supervisor tries to kill remaining group members even after a successful native exit and on interruption. Direct native execution normally retains its separate Git process group. This is best effort, not a sandbox: descendants can escape groups, SIGKILL of the supervisor cannot run cleanup, and a trusted but faulty binary can falsely return a clean 75 after side effects. The internal environment marker is not an authentication or security boundary. Exit-2 semantics depend on each harness. Linux Node 18/20/22 and Rust 1.88 tested locally; macOS, Windows, real clients and external CI remain unverified.

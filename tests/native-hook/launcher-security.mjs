@@ -25,7 +25,7 @@ try {
   const noisy = join(root, "noisy")
   // A fake child can have side effects before overflow/timeout; the supervisor must not replay.
   writeFileSync(noisy, '#!/bin/sh\ntouch "' + join(overflow, 'marker') + '"\nyes x | head -c 9000000\n', { mode: 0o755 })
-  const sleeper = join(root, "sleeper"); writeFileSync(sleeper, '#!/bin/sh\ntouch "' + join(slow, 'marker') + '"\nsleep 30\n', { mode: 0o755 })
+  const sleeper = join(root, "sleeper"); writeFileSync(sleeper, '#!/bin/sh\ntouch "' + join(slow, 'marker') + '"\n(/bin/sleep 11; touch "' + join(slow, 'late-marker') + '") >/dev/null 2>&1 &\nsleep 30\n', { mode: 0o755 })
   const a = start(overflow, noisy); a.child.stdin.end(payload)
   const b = start(slow, sleeper); b.child.stdin.end(payload)
   const c = start(inputWait, sleeper); c.child.stdin.write("{")
@@ -45,5 +45,7 @@ try {
   assert.equal(rf.code, 0); assert.equal(rf.stdout, ""); assert.equal(rf.stderr, "")
   assert.ok(existsSync(join(overflow, "marker"))); assert.ok(existsSync(join(slow, "marker")))
   assert.ok(!existsSync(join(overflow, "state"))); assert.ok(!existsSync(join(slow, "state")))
+  await new Promise(resolve => setTimeout(resolve, 1400))
+  assert.ok(!existsSync(join(slow, "late-marker")), "timeout left a descendant running")
   console.log("native launcher: bounded input, deadlines, output limits and no unsafe replay passed")
 } finally { rmSync(root, { recursive: true, force: true }) }

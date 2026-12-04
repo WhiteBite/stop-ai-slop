@@ -27,7 +27,8 @@ try {
   assert.deepEqual(run("sh", [launcher, "--prompt-guard"], malformed), node(malformed), "malformed JSON replay")
   const fake = join(dir, "old-native")
   writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--native-hook-protocol" ]; then echo stop-ai-slop-pre-tool-v1; exit 0; fi\nexit 0\n', { mode: 0o755 })
-  assert.deepEqual(run("sh", [launcher, "--prompt-guard"], input, { STOP_AI_SLOP_NATIVE_BIN: fake }), node(input), "old protocol replay")
+  const oldResult = run("sh", [launcher, "--prompt-guard"], input, { STOP_AI_SLOP_NATIVE_BIN: fake })
+  assert.equal(oldResult.status, 2); assert.match(oldResult.stderr, /native invalid frame/)
   const log = join(dir, "node.log"), observer = join(dir, "observer.cjs")
   writeFileSync(observer, `if (process.argv[1]?.endsWith('/scan.mjs')) require('node:fs').appendFileSync(process.env.NODE_OBSERVER_LOG, 'invoked\\n')`)
   const observe = { NODE_OPTIONS: `--require=${observer}`, NODE_OBSERVER_LOG: log }

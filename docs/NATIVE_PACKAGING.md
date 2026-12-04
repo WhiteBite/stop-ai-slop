@@ -91,9 +91,10 @@ installation; the filesystem checks are not race-free. No automatic rollback or
 updates are provided. Static target checks do not prove dynamic library or OS
 compatibility.
 
-The variable must be present in the harness process environment. Missing,
-unsupported or failed native invocations use Node as described in
-`V4_REMAINING.md`; the launcher does not authenticate the binary. Removing the
+The variable must be present in the harness process environment. Missing binaries
+and clean framed delegation use Node; incompatible frames, crashes or uncertain
+native effects now fail closed without replay. See `V4_REMAINING.md`; the launcher
+does not authenticate the binary. Removing the
 variable makes the installed launcher use Node. Reinstalling with a different
 opt-in does not rewrite existing scanner-like hooks; review and manually migrate
 the intended entries if you want to change the installed command. The launcher

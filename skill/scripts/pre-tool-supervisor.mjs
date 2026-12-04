@@ -40,10 +40,10 @@ for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, () => {
   }
   process.exit(2)
 })
-function run(command, args, input) {
+function run(command, args, input, native = false) {
   return new Promise((resolve) => {
     let child
-    try { child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], detached: process.platform !== "win32" }) }
+    try { child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], detached: process.platform !== "win32", env: native ? { ...process.env, STOP_AI_SLOP_NATIVE_LAUNCHER_GROUP: "1" } : process.env }) }
     catch { resolve({ failed: "spawn" }); return }
     activeChild = child
     const out = [], err = []; let outSize = 0, errSize = 0, failure = null, finished = false
@@ -54,8 +54,10 @@ function run(command, args, input) {
     function finish(code, signal) {
       if (finished) return
       finished = true; clearTimeout(timer); activeChild = null
+      // Reap lingering descendants even after the leader has exited.
+      if (native && child.pid) kill()
       if (failure) { child.stdin.destroy(); child.stdout.destroy(); child.stderr.destroy() }
-      resolve({ code, signal, failed: failure, stdout: Buffer.concat(out), stderr: Buffer.concat(err) })
+      resolve({ code, signal, failed: failure, started: Boolean(child.pid), stdout: Buffer.concat(out), stderr: Buffer.concat(err) })
     }
     function collect(chunk, chunks, stream) {
       if (stream === "out") outSize += chunk.length; else errSize += chunk.length
@@ -80,16 +82,19 @@ if (input) {
   try { if (native) { accessSync(native, constants.X_OK); executable = statSync(native).isFile() } } catch { /* fallback */ }
   let replay = true
   if (executable) {
-    const result = await run(native, [nativeMode], input)
-    if (result.failed === "timeout" || result.failed === "output limit") {
-      // The child may already have updated state; replaying would duplicate effects.
-      fail(`native ${result.failed}`); replay = false
-    } else if (!result.failed && !result.signal && validStatus(result.code)) {
-      const prefix = Buffer.from(`${header}\n`)
-      if (result.stdout.subarray(0, prefix.length).equals(prefix)) {
-        const payload = result.stdout.subarray(prefix.length)
-        if (nodeMode !== "--pre-tool" || payload.length === 0) { publish({ ...result, stdout: payload }); replay = false }
-      }
+    const result = await run(native, [nativeMode], input, true)
+    const prefix = Buffer.from(`${header}\n`)
+    if (result.failed === "spawn" && !result.started) {
+      // No native process began, so replay cannot repeat its side effects.
+    } else if (!result.failed && !result.signal && result.code === 75 && result.stdout.equals(prefix) && result.stderr.length === 0) {
+      // The framed protocol reserves a clean 75 for delegation before state writes.
+    } else if (!result.failed && !result.signal && validStatus(result.code) && result.stdout.subarray(0, prefix.length).equals(prefix)) {
+      const payload = result.stdout.subarray(prefix.length)
+      if (nodeMode !== "--pre-tool" || payload.length === 0) { publish({ ...result, stdout: payload }); replay = false }
+      else { fail("native invalid frame"); replay = false }
+    } else {
+      // A started child might have changed state, even after a crash or bad frame.
+      fail(`native ${result.failed ?? "invalid frame or exit"}`); replay = false
     }
   }
   if (replay) {

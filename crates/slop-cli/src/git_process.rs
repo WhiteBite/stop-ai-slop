@@ -31,13 +31,19 @@ pub(crate) fn run(args: &[&str], cwd: &Path, limit: usize) -> Result<Option<Outp
     const NONBLOCK: i32 = 0o4000;
     #[cfg(target_os = "macos")]
     const NONBLOCK: i32 = 0x4;
+    let grouped = std::env::var("STOP_AI_SLOP_NATIVE_LAUNCHER_GROUP")
+        .ok()
+        .as_deref()
+        != Some("1");
     let mut cmd = Command::new("git");
     cmd.args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .process_group(0);
+        .stderr(Stdio::null());
+    if grouped {
+        cmd.process_group(0);
+    }
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -47,8 +53,10 @@ pub(crate) fn run(args: &[&str], cwd: &Path, limit: usize) -> Result<Option<Outp
     let mut stdout = child.stdout.take().ok_or("git stdout unavailable")?;
     let stop = |child: &mut std::process::Child| {
         // The process group can still exist after the group leader exits.
-        unsafe {
-            kill(-pid, 9);
+        if grouped {
+            unsafe {
+                kill(-pid, 9);
+            }
         }
         let _ = child.kill();
         let _ = child.wait();

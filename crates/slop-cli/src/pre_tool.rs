@@ -285,6 +285,11 @@ pub fn run() -> Option<u8> {
     if *failed.borrow() {
         return None;
     }
+    // Enforce the no-delegation-after-write invariant even if extraction gains
+    // a new multi-file shape. Later per-group reads can still delegate.
+    if !disabled && groups.len() > 1 {
+        return None;
+    }
     let mut stderr = String::new();
     let mut blocked = false;
     for group in groups {
@@ -299,9 +304,12 @@ pub fn run() -> Option<u8> {
         .ok()?;
         let path = state_path(&root)?;
         if group.findings.is_empty() {
-            slop_hook::breaker::record_pass_at(&path, normalized, now, disabled)
-                .ok()?
-                .ok()?;
+            let result =
+                slop_hook::breaker::record_pass_at(&path, normalized, now, disabled).ok()?;
+            if result.is_err() {
+                eprintln!("slop-gate: native breaker state write failed; blocking");
+                return Some(2);
+            }
         } else {
             let mut rules: Vec<_> = group.findings.iter().map(|f| f.rule.clone()).collect();
             rules.sort_by(|a, b| cmp_js_strings(a, b));
@@ -309,7 +317,6 @@ pub fn run() -> Option<u8> {
             let record =
                 slop_hook::breaker::record_block_at(&path, normalized, &rules, now, disabled)
                     .ok()?;
-            record.write_result.ok()?;
             let msg = slop_hook::format_hook_findings(
                 &group.file_path,
                 &group.findings,
@@ -318,6 +325,11 @@ pub fn run() -> Option<u8> {
                 default_language(),
             );
             stderr.push_str(&msg);
+            if record.write_result.is_err() {
+                stderr.push_str("\nslop-gate: native breaker state write failed; blocking\n");
+                let _ = io::stderr().write_all(stderr.as_bytes());
+                return Some(2);
+            }
             if record.tripped {
                 stderr.push('\n');
                 stderr.push_str(&slop_hook::format_loop_banner(
