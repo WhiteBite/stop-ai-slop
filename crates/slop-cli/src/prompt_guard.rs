@@ -8,7 +8,7 @@ fn output(raw: &str) -> Result<Option<String>, ()> {
     let trimmed = js_trim(raw);
     let mut is_json = false;
     let prompt = if trimmed.starts_with('{') {
-        let data: Value = serde_json::from_str(trimmed).map_err(|_| ())?;
+        let data = slop_hook::strict_json::parse_object(trimmed).map_err(|_| ())?;
         let value = ["prompt", "user_prompt", "text"]
             .iter()
             .find_map(|key| data.get(key).filter(|v| !v.is_null()));
@@ -35,8 +35,14 @@ fn output(raw: &str) -> Result<Option<String>, ()> {
 
 pub fn run() -> Option<u8> {
     let mut input = Vec::new();
-    io::stdin().read_to_end(&mut input).ok()?;
-    let response = output(&String::from_utf8_lossy(&input)).ok()?;
+    io::stdin()
+        .take(4 * 1024 * 1024 + 1)
+        .read_to_end(&mut input)
+        .ok()?;
+    if input.len() > 4 * 1024 * 1024 || input.contains(&0) {
+        return None;
+    }
+    let response = output(std::str::from_utf8(&input).ok()?).ok()?;
     if let Some(text) = response {
         let mut stdout = io::stdout().lock();
         writeln!(stdout, "{text}").ok()?;

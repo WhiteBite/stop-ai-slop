@@ -35,7 +35,7 @@ fn payload(raw: &str) -> Result<(String, Vec<String>), ()> {
     if !trimmed.starts_with('{') {
         return Ok((trimmed.into(), Vec::new()));
     }
-    let object: Value = serde_json::from_str(trimmed).map_err(|_| ())?;
+    let object = slop_hook::strict_json::parse_object(trimmed).map_err(|_| ())?;
     let obj = object.as_object().ok_or(())?;
     let (transcript_message, transcript_commands) = match obj.get("transcript_path") {
         None | Some(Value::Null) => (String::new(), Vec::new()),
@@ -107,7 +107,13 @@ pub fn run(lang: Language) -> Option<u8> {
     let root = root_dir().ok()?;
     let config = hook_config(&root)?;
     let mut bytes = Vec::new();
-    io::stdin().read_to_end(&mut bytes).ok()?;
+    io::stdin()
+        .take(4 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > 4 * 1024 * 1024 || bytes.contains(&0) {
+        return None;
+    }
     let raw = std::str::from_utf8(&bytes).ok()?;
     let findings = evaluate(raw, &root, &config).ok()?;
     let result = findings_to_text(&findings, false, lang);

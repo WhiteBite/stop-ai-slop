@@ -11,10 +11,15 @@ use std::{
 fn execute(lang: Language) -> Result<u8, String> {
     let mut bytes = Vec::new();
     io::stdin()
+        .take(4 * 1024 * 1024 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    let payload: Value =
-        serde_json::from_slice(&bytes).map_err(|e| format!("invalid hook payload: {e}"))?;
+    if bytes.len() > 4 * 1024 * 1024 || bytes.contains(&0) {
+        return Err("invalid or oversized hook payload".into());
+    }
+    let text = std::str::from_utf8(&bytes).map_err(|e| e.to_string())?;
+    let payload = slop_hook::strict_json::parse_object(text)
+        .map_err(|e| format!("invalid hook payload: {e}"))?;
     let args = payload.get("tool_input");
     let path = args
         .and_then(|v| v.get("file_path"))

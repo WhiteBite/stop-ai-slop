@@ -178,9 +178,16 @@ pub fn run() -> Option<u8> {
         return None;
     }
     let mut payload = Vec::new();
-    io::stdin().read_to_end(&mut payload).ok()?;
+    io::stdin()
+        .take(4 * 1024 * 1024 + 1)
+        .read_to_end(&mut payload)
+        .ok()?;
+    if payload.len() > 4 * 1024 * 1024 || payload.contains(&0) {
+        return None;
+    }
     // Delegate unsupported JSON rather than treating it as a safe edit.
-    let payload = String::from_utf8_lossy(&payload);
+    let payload = std::str::from_utf8(&payload).ok()?;
+    slop_hook::strict_json::parse_object(payload).ok()?;
     let cwd = env::current_dir().ok()?;
     cwd.to_str()?;
     let root = root_dir().ok()?;
@@ -208,7 +215,7 @@ pub fn run() -> Option<u8> {
         text
     };
     // Prime reads before generated checks so I/O failures cannot authorize edits.
-    let facts = slop_hook::extract(&payload, read).ok()?;
+    let facts = slop_hook::extract(payload, read).ok()?;
     if *failed.borrow() {
         return None;
     }
@@ -218,7 +225,7 @@ pub fn run() -> Option<u8> {
         return None;
     }
     let groups = slop_hook::evaluate_with(
-        &payload,
+        payload,
         read,
         |file, lines| {
             let abs = normalize(&cwd.join(file));

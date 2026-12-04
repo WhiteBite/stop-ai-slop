@@ -3,7 +3,7 @@ use serde_json::Value;
 use slop_core::baseline::js_trim;
 use std::{fs, path::Path};
 
-const MAX_TRANSCRIPT: u64 = 8 * 1024 * 1024;
+const MAX_TRANSCRIPT: u64 = 4 * 1024 * 1024;
 
 pub fn read(path: &str) -> Result<(String, Vec<String>), ()> {
     let path = Path::new(path);
@@ -15,15 +15,18 @@ pub fn read(path: &str) -> Result<(String, Vec<String>), ()> {
     if bytes.len() as u64 > MAX_TRANSCRIPT {
         return Err(());
     }
+    if bytes.contains(&0) {
+        return Err(());
+    }
     let text = std::str::from_utf8(&bytes).map_err(|_| ())?;
     let mut message = String::new();
     let mut commands = Vec::new();
     for line in text.split('\n') {
         let line = js_trim(line);
-        if !line.starts_with('{') {
+        if line.is_empty() {
             continue;
         }
-        let event: Value = serde_json::from_str(line).map_err(|_| ())?;
+        let event = slop_hook::strict_json::parse_object(line).map_err(|_| ())?;
         if event.get("role").and_then(Value::as_str) == Some("assistant") {
             if let Some(content) = event.get("content").and_then(Value::as_str) {
                 message = content.to_owned();
