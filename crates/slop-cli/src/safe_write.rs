@@ -1,15 +1,29 @@
 //! Same-directory replacement with static link checks and an optimistic content check.
-use std::{
-    fs::{self, OpenOptions},
-    io::Write,
-    path::Path,
-};
+#[cfg(not(unix))]
+use std::fs;
+use std::path::Path;
+#[cfg(not(unix))]
+use std::{fs::OpenOptions, io::Write};
 
 pub(crate) struct Snapshot {
     pub bytes: Vec<u8>,
-    pub(crate) permissions: fs::Permissions,
+    pub(crate) permissions: std::fs::Permissions,
+    #[cfg(unix)]
+    inner: slop_core::stable_file::Snapshot,
 }
 
+#[cfg(unix)]
+pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
+    Ok(
+        slop_core::stable_file::read_optional(path)?.map(|inner| Snapshot {
+            bytes: inner.bytes.clone(),
+            permissions: inner.permissions(),
+            inner,
+        }),
+    )
+}
+
+#[cfg(not(unix))]
 pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -32,6 +46,12 @@ pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     }))
 }
 
+#[cfg(unix)]
+pub(crate) fn replace(path: &Path, bytes: &[u8], previous: Option<Snapshot>) -> Result<(), String> {
+    slop_core::stable_file::replace(path, previous.map(|s| s.inner), bytes)
+}
+
+#[cfg(not(unix))]
 pub(crate) fn replace(path: &Path, bytes: &[u8], previous: Option<Snapshot>) -> Result<(), String> {
     if previous
         .as_ref()
@@ -81,7 +101,7 @@ pub(crate) fn replace(path: &Path, bytes: &[u8], previous: Option<Snapshot>) -> 
 mod tests {
     use super::*;
     use std::{
-        env,
+        env, fs,
         time::{SystemTime, UNIX_EPOCH},
     };
     #[test]

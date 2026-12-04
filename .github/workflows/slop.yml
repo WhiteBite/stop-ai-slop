@@ -128,6 +128,7 @@ jobs:
       - run: node tests/native-harness/test.mjs target/release/stop-ai-slop
       - run: node tests/native-baseline/test.mjs target/release/stop-ai-slop
       - run: node tests/native-fix/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-write/security.mjs target/release/stop-ai-slop
       - run: node tests/native-detbench/test.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/native.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/challenge.mjs target/release/stop-ai-slop

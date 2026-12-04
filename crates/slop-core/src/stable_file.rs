@@ -14,6 +14,12 @@ pub struct Snapshot {
     meta: Metadata,
 }
 
+impl Snapshot {
+    pub fn permissions(&self) -> fs::Permissions {
+        self.meta.permissions()
+    }
+}
+
 fn check_components(path: &Path) -> Result<bool, String> {
     let mut current = PathBuf::new();
     let components: Vec<_> = path.components().collect();
@@ -124,6 +130,16 @@ pub fn read_optional(path: &Path) -> Result<Option<Snapshot>, String> {
     Ok(Some(Snapshot { bytes, meta: after }))
 }
 
+#[cfg(unix)]
+fn check_staged(temp: &Path, file: &File, bytes: &[u8]) -> Result<(), String> {
+    let staged = read_optional(temp)?.ok_or("temporary file disappeared")?;
+    let descriptor = file.metadata().map_err(|e| e.to_string())?;
+    if !same(&staged.meta, &descriptor) || staged.bytes != bytes {
+        return Err("temporary file changed before publication".into());
+    }
+    Ok(())
+}
+
 pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("updated file exceeds 4 MiB".into());
@@ -171,6 +187,7 @@ pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<
                 }
                 file.sync_all().map_err(|e| e.to_string())?;
                 let current = read_optional(path)?;
+                check_staged(&temp, &file, bytes)?;
                 match (&original, &current) {
                     (None, None) => {
                         check_components(parent)?;
@@ -206,5 +223,40 @@ pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<
     {
         let _ = (path, original, bytes);
         Err("unsupported safe write".into())
+    }
+}
+
+#[cfg(all(
+    test,
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+    #[test]
+    fn staged_replacement_is_refused() {
+        let dir = std::env::temp_dir().join(format!(
+            "slop-staged-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("temp");
+        fs::write(&path, b"expected").unwrap();
+        let file = File::open(&path).unwrap();
+        assert!(check_staged(&path, &file, b"expected").is_ok());
+        fs::write(&path, b"modified").unwrap();
+        assert!(check_staged(&path, &file, b"expected").is_err());
+        fs::remove_file(&path).unwrap();
+        fs::write(&path, b"expected").unwrap();
+        assert!(check_staged(&path, &file, b"expected").is_err());
+        fs::remove_file(&path).unwrap();
+        let foreign = dir.join("foreign");
+        fs::write(&foreign, b"expected").unwrap();
+        symlink(&foreign, &path).unwrap();
+        assert!(check_staged(&path, &file, b"expected").is_err());
+        assert_eq!(fs::read(&foreign).unwrap(), b"expected");
+        fs::remove_dir_all(dir).unwrap();
     }
 }
