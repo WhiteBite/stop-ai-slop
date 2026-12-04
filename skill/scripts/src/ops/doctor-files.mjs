@@ -1,14 +1,10 @@
 import { existsSync } from "node:fs"
-import { TextDecoder } from "node:util"
 import { checkDrift, readMarkerBlock } from "../../vendor/harness-kit/src/index.mjs"
 import { ambiguousMarkers, hasDuplicateJsonKeys } from "./install.mjs"
-import { readOptionalStableFile } from "./file-state/stable-file.mjs"
+import { readOptionalUtf8File } from "./file-state/text-snapshot.mjs"
 
 export function readDoctorText(path, label) {
-  const snapshot = readOptionalStableFile(path, label)
-  if (snapshot === null) return null
-  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) }
-  catch { throw new Error(`${label} is not valid UTF-8`) }
+  return readOptionalUtf8File(path, label)?.text ?? null
 }
 
 function objectFromJson(text) {

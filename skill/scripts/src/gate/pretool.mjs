@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { toRel } from "../runtime/paths.mjs"
 import { profileFor } from "../profiles.mjs"
-import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, loadConfigCached, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "./gate.mjs"
+import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "./gate.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
 import { gitToplevel } from "../runtime/git.mjs"
@@ -11,12 +11,12 @@ import { failsGate, findingsToText, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { T } from "../runtime/i18n.mjs"
+import { loadConfig } from "../runtime/config.mjs"
 
-function loadConfigOrNull(root) {
-  try {
-    return loadConfigCached(root)
-  } catch {
-    return null
+function configOrError(root) {
+  try { return { config: loadConfig(root) } } catch (error) {
+    process.stderr.write(`slop-gate: config read failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    return { error: true }
   }
 }
 
@@ -34,7 +34,9 @@ export function cmdStdinPath(fixSuggestions = false) {
   if (profileFor(filePath) === null || !existsSync(filePath)) return 0
   const text = readScannable(filePath)
   if (text === null) return 0
-  const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loadConfigOrNull(root)).map(
+  const loaded = configOrError(root)
+  if (loaded.error) return 2
+  const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loaded.config).map(
     (f) => ({ ...f, rel: toRel(root, resolve(filePath)) }),
   )
   let baseline
@@ -59,7 +61,9 @@ export function preToolPatch(ti) {
   const deltas = extractPatchDeltas(text)
   if (deltas.length === 0) return 0
   const root = gitToplevel(process.cwd())
-  const config = loadConfigOrNull(root)
+  const loaded = configOrError(root)
+  if (loaded.error) return 2
+  const config = loaded.config
   let blocked = false
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
@@ -90,7 +94,9 @@ export function cmdPreTool() {
   if (shaped === null) return 0
   if (shaped === "apply_patch") return preToolPatch(ti)
   const root = gitToplevel(process.cwd())
-  const config = loadConfigOrNull(root)
+  const loaded = configOrError(root)
+  if (loaded.error) return 2
+  const config = loaded.config
   const extracted = addedFromToolArgs(shaped, normalizeToolArgs(ti), {
     includeGenerated: config?.scanGenerated === true,
     keepGenerated: true,

@@ -14,7 +14,6 @@ import { checkIntegrityFile } from "../integrity/checks.mjs"
 import { checkRulesBackdoorFile, isSupplyChainTarget } from "../integrity/security.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 
-const CONFIG_CACHE = new Map()
 const ROOT_CACHE = new Map()
 const CACHE_MAX = 512
 
@@ -32,15 +31,8 @@ function resolveConfigRoot(filePath) {
   return root
 }
 
-export function loadConfigCached(root) {
-  if (CONFIG_CACHE.has(root)) return CONFIG_CACHE.get(root)
-  const config = loadConfig(root)
-  cacheSet(CONFIG_CACHE, root, config)
-  return config
-}
-
 export function configFindings(root, filePath, lines, diffMode, config) {
-  const cfg = config === undefined ? (root === null ? null : loadConfigCached(root)) : config
+  const cfg = config === undefined ? (root === null ? null : loadConfig(root)) : config
   const detected = detectCommentSlop(lines, profileFor(filePath) ?? undefined, diffMode, null, configOptions(cfg))
   if (root === null) return applyRuleConfig(detected, cfg)
   const rel = toRel(root, resolve(filePath))

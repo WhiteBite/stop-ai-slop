@@ -603,3 +603,7 @@ Ordering: finish drift and parity first, then hook/MCP and harness-kit integrati
 then deep graph, packaging/performance and end-to-end release gates. Some work
 can proceed in parallel. Estimates require scoping the harness matrix and
 benchmarking; no delivery date is committed.
+
+### Node config read hardening (SEC-03d)
+
+Config reads use a 4 MiB optimistic stable snapshot with strict UTF-8 and reject NUL, symlinks, hardlinks and special files. Missing config remains optional. CLI and supported hooks fail closed on config read/validation errors; MCP returns tool errors and stays alive. `evaluateEdit` reloads config for each call. This is not a race-free filesystem transaction, the existing YAML subset is not a complete strict YAML validator, and source selection/read and cache safety remain separate open work. Linux Node 18/20/22 were tested locally; Windows/macOS and external CI were not.
