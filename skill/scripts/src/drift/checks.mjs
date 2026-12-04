@@ -1,10 +1,11 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { existsSync, readdirSync, statSync } from "node:fs"
+import { readAuxText } from "../ops/file-state/aux-text.mjs"
 import { builtinModules } from "node:module"
 import { dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path"
 import { isExcludedPath, toRel } from "../runtime/paths.mjs"
-import { readScannable } from "../runtime/diskio.mjs"
+import { readScannable, readScannableSnapshot } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { collectFiles } from "../runtime/git.mjs"
+import { assertScanCount, collectFiles, countScanBytes } from "../runtime/git.mjs"
 import { buildImportContext, extractRawImports, resolveLocalImport } from "../arch/imports.mjs"
 
 const NODE_BUILTINS = new Set([
@@ -44,11 +45,9 @@ const PY_STDLIB = new Set([
 ])
 
 function readJsonSafe(path) {
-  try {
-    return JSON.parse(readFileSync(path, "utf8"))
-  } catch {
-    return null
-  }
+  const input = readAuxText(path, `drift metadata ${path}`)
+  if (input === null) return null
+  try { return JSON.parse(input.text) } catch { return null }
 }
 
 export function findNearestPackageJson(root, relFile) {
@@ -56,15 +55,12 @@ export function findNearestPackageJson(root, relFile) {
   const normRoot = resolve(root)
   const pkgs = []
   while (true) {
-    const candidate = join(dir, "package.json")
-    if (existsSync(candidate)) {
-      const parsed = readJsonSafe(candidate)
-      if (parsed) pkgs.push({ dir, pkg: parsed })
-    }
+    const fromRoot = relative(normRoot, dir)
+    if (fromRoot === ".." || fromRoot.startsWith(".." + sep) || isAbsolute(fromRoot)) break
+    const parsed = readJsonSafe(join(dir, "package.json"))
+    if (parsed) pkgs.push({ dir, pkg: parsed })
     if (dir === normRoot) break
-    const parent = dirname(dir)
-    if (parent === dir) break
-    dir = parent
+    dir = dirname(dir)
   }
   return pkgs
 }
@@ -108,18 +104,20 @@ export function loadPythonDeps(root) {
   const deps = new Set()
   let hasManifest = false
   const pyproject = join(root, "pyproject.toml")
-  if (existsSync(pyproject)) {
+  const pyInput = readAuxText(pyproject, "drift metadata pyproject.toml")
+  if (pyInput !== null) {
     hasManifest = true
-    const text = readFileSync(pyproject, "utf8")
+    const text = pyInput.text
     for (const m of text.matchAll(/["']([A-Za-z0-9_.-]+)(?:\[[^\]]*\])?\s*(?:[><=!~;]|["'])/g)) {
       const norm = m[1].toLowerCase().replaceAll("-", "_")
       deps.add(norm)
     }
   }
   const reqs = join(root, "requirements.txt")
-  if (existsSync(reqs)) {
+  const reqInput = readAuxText(reqs, "drift metadata requirements.txt")
+  if (reqInput !== null) {
     hasManifest = true
-    for (const line of readFileSync(reqs, "utf8").split("\n")) {
+    for (const line of reqInput.text.split("\n")) {
       const clean = line.split("#")[0].trim()
       const m = /^([A-Za-z0-9_.-]+)/.exec(clean)
       if (m) deps.add(m[1].toLowerCase().replaceAll("-", "_"))
@@ -132,10 +130,11 @@ const RUST_STD_CRATES = new Set(["std", "core", "alloc", "proc_macro", "test"])
 
 export function loadCargoDeps(root) {
   const p = join(root, "Cargo.toml")
-  if (!existsSync(p)) return { hasManifest: false, crates: new Set() }
+  const input = readAuxText(p, "drift metadata Cargo.toml")
+  if (input === null) return { hasManifest: false, crates: new Set() }
   const crates = new Set()
-  try {
-    const lines = readFileSync(p, "utf8").split(/\r?\n/)
+  {
+    const lines = input.text.split(/\r?\n/)
     let section = ""
     for (const raw of lines) {
       const line = raw.split("#")[0].trim()
@@ -153,8 +152,6 @@ export function loadCargoDeps(root) {
         if (depM) crates.add(depM[1].replaceAll("-", "_"))
       }
     }
-  } catch {
-    return { hasManifest: true, crates }
   }
   return { hasManifest: true, crates }
 }
@@ -175,10 +172,11 @@ export function nearestCargoDeps(root, relFile) {
 
 export function loadGoRequires(root) {
   const p = join(root, "go.mod")
-  if (!existsSync(p)) return { hasManifest: false, requires: [] }
+  const input = readAuxText(p, "drift metadata go.mod")
+  if (input === null) return { hasManifest: false, requires: [] }
   const requires = []
-  try {
-    const lines = readFileSync(p, "utf8").split(/\r?\n/)
+  {
+    const lines = input.text.split(/\r?\n/)
     let inBlock = false
     for (const raw of lines) {
       const line = raw.split("//")[0].trim()
@@ -199,8 +197,6 @@ export function loadGoRequires(root) {
         if (entry) requires.push(entry[1])
       }
     }
-  } catch {
-    return { hasManifest: true, requires }
   }
   return { hasManifest: true, requires }
 }
@@ -211,8 +207,12 @@ export function checkUnresolvedImports(paths, root, opts) {
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
   const allFiles = collectFiles(paths, root, excludePaths)
   const records = []
+  assertScanCount(allFiles)
+  let totalBytes = 0
   for (const abs of allFiles) {
-    const text = readScannable(abs)
+    const input = readScannableSnapshot(abs)
+    totalBytes = countScanBytes(totalBytes, input.bytes)
+    const text = input.text
     if (text === null) continue
     const rel = toRel(root, abs)
     if (isExcludedPath(rel, excludePaths)) continue
