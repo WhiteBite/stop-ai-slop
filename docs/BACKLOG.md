@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 62 — UI и диагностика:** SEC-03l — ограниченные optimistic
+  snapshots UI, token inputs, audit и breaker state; небезопасные файлы не
+  перезаписываются. Audit/breaker остаются best effort, native пути и гонки
+  требуют отдельной работы.
 - **Волна 61 — Node hook JSON:** SEC-03k — malformed и неоднозначный JSON
   hooks/MCP/transcript отвергается; полный schema contract и native parity
   отдельных негативных случаев остаются открытыми.
@@ -542,6 +546,16 @@
   fast path может принимать случаи, которые отклоняет Node: это не parity и не
   проверка реального клиента. Linux Node 18/20/22; Windows/macOS и CI не проверены.
 
+- [x] **SEC-03l: ограничить Node UI, audit и breaker файлы.** UI snapshots,
+  design inputs, audit и breaker state используют 4 MiB strict UTF-8 optimistic
+  reads; symlink/hardlink/special, NUL и changed файлы отклоняются. UI snapshot
+  требует валидную структуру; source capture ограничен 10k файлов/256 MiB.
+  Audit и breaker best effort: ошибка записи не разрешает запрещённый edit,
+  но журнал или предупреждение о цикле могут потеряться. Записи проверяют
+  старую версию и используют temporary/exclusive publication; конкурентные
+  записи могут теряться, остаются parent/rename races и потеря ACL/xattrs.
+  Это Node contract, не гарантия native parity или интеграции с клиентами.
+  Linux Node 18/20/22 проверен; Windows/macOS и внешний CI не проверены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

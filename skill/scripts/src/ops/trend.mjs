@@ -1,10 +1,7 @@
-import { mkdirSync } from "node:fs"
 import { execFileSync } from "node:child_process"
-import { dirname, join, resolve } from "node:path"
-import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
-import { readOptionalUtf8File } from "./file-state/text-snapshot.mjs"
+import { join, resolve } from "node:path"
+import { readAuxText, writeAuxText } from "./file-state/aux-text.mjs"
 import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
-import { writeStableFile } from "./file-state/stable-file.mjs"
 
 export const DEFAULT_TREND_REL = ".stop-ai-slop/trend.jsonl"
 
@@ -39,23 +36,14 @@ export function appendTrendEntry(root, metrics, customPath = null) {
     drift: metrics.drift ?? 0,
     totalSloc: metrics.totalSloc ?? 0,
   }
-  assertNoSymlinkComponents(file)
-  const input = readTrendSnapshot(file)
+  const input = readAuxText(file, "trend history")
   const text = (input?.text ?? "") + JSON.stringify(entry) + "\n"
-  const mode = input ? Number(input.snapshot.info.mode & 0o7777n) : 0o666 & ~process.umask()
-  mkdirSync(dirname(file), { recursive: true })
-  writeStableFile(file, input?.snapshot ?? null, text, "trend history", mode)
+  writeAuxText(file, input, text, "trend history", 0o666)
   return { file, entry }
 }
 
-function readTrendSnapshot(filePath) {
-  const input = readOptionalUtf8File(filePath, "trend history")
-  if (input?.text.includes("\0")) throw new Error("trend history contains NUL")
-  return input
-}
-
 export function readTrendHistory(filePath) {
-  const input = readTrendSnapshot(filePath)
+  const input = readAuxText(filePath, "trend history")
   if (input === null) return []
   const out = []
   for (const line of input.text.split("\n")) {
