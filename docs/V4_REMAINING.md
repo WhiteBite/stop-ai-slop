@@ -17,7 +17,11 @@ consistency. Skill-copy and offline npm-install tests exercise hook installation
 12 installed files match the v1.10.5 baseline after the upgrade.
 
 Installer writes are not transactional across surfaces: a later I/O error can
-leave earlier files updated. Static preflight checks hook and rules targets for
+leave earlier files updated. Package updates use a private same-directory temporary
+file with bounded reads and best-effort version checks before rename. The 4 MiB
+limit and read-only refusal apply to package.json; replacement preserves POSIX
+mode bits but may lose ACLs, xattrs or file identity. This is not race-free and a
+crash may leave a temporary file. Static preflight checks hook and rules targets for
 symlinks, hardlinks and non-regular files; `--install` also checks package.json
 and the pre-commit target. Local POSIX tests cover symlinked files and parents,
 hardlinks, conflicts and unsafe command paths. This is not race-free and does

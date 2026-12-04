@@ -1,8 +1,9 @@
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, readdirSync, realpathSync, rmSync, chmodSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, realpathSync, rmSync, chmodSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { TextDecoder } from "node:util"
 import { sameFileVersion } from "../../runtime/file-version.mjs"
+import { readWithGrowthProbe } from "../../runtime/bounded-read.mjs"
 
 const SKIP_COPY = new Set([".git", "node_modules", ".stop-ai-slop", ".next", "dist", "build", "target", ".venv"])
 const MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -18,17 +19,11 @@ export function readMutationFile(path) {
   try {
     const opened = fstatSync(fd, { bigint: true })
     if (!sameFileVersion(before, opened)) throw new Error(`mutation file changed before reading: ${path}`)
-    const buffer = Buffer.allocUnsafe(Number(opened.size) + 1)
-    let used = 0
-    while (used < buffer.length) {
-      const count = readSync(fd, buffer, used, buffer.length - used, null)
-      if (count === 0) break
-      used += count
-    }
+    const bytes = readWithGrowthProbe(fd, Number(opened.size))
     const after = fstatSync(fd, { bigint: true })
     const current = lstatSync(path, { bigint: true })
-    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(used) !== after.size) throw new Error(`mutation file changed during reading: ${path}`)
-    return { bytes: buffer.subarray(0, used), mode: Number(opened.mode & 0o777n) }
+    if (!sameFileVersion(opened, after) || !sameFileVersion(after, current) || BigInt(bytes.length) !== after.size) throw new Error(`mutation file changed during reading: ${path}`)
+    return { bytes, mode: Number(opened.mode & 0o777n) }
   } finally {
     closeSync(fd)
   }

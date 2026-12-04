@@ -1,10 +1,11 @@
-import { chmodSync, existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, lstatSync, readFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { TextDecoder } from "node:util"
 import { T } from "../runtime/i18n.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
+import { readPackageFile, replacePackageFile } from "./package-file.mjs"
 import {
   collectCommands,
   harness,
@@ -164,7 +165,12 @@ export function cmdInstall(strict = false) {
     return 2
   }
   if (existsSync(pkgPath)) {
-    const raw = readUtf8Strict(pkgPath)
+    let snapshot, raw
+    try { snapshot = readPackageFile(pkgPath) } catch (error) {
+      console.error(`slop-gate: не удалось прочитать package.json: ${error.message}`)
+      return 2
+    }
+    try { raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } catch { raw = null }
     if (raw === null) {
       console.error("slop-gate: package.json is not valid UTF-8; file left untouched")
       return 2
@@ -209,7 +215,11 @@ export function cmdInstall(strict = false) {
       const indent = raw.match(/^[ \t]+(?=")/m)?.[0] ?? null
       const body = indent === null ? JSON.stringify(pkg) : JSON.stringify(pkg, null, indent)
       const bom = raw.charCodeAt(0) === 0xfeff ? String.fromCharCode(0xfeff) : ""
-      writeFileSync(pkgPath, bom + (eol === "\r\n" ? body.replace(/\n/g, "\r\n") : body) + (/\r?\n$/.test(raw) ? eol : ""))
+      const updated = bom + (eol === "\r\n" ? body.replace(/\n/g, "\r\n") : body) + (/\r?\n$/.test(raw) ? eol : "")
+      try { replacePackageFile(pkgPath, snapshot, updated) } catch (error) {
+        console.error(`slop-gate: не удалось записать package.json: ${error.message}`)
+        return 2
+      }
       console.log(`slop-gate: package.json — ${had ? "обновлены" : "добавлены"} scripts.stop-ai-slop и scripts.stop-ai-slop:all`)
     }
   } else {
