@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { readRequiredUtf8Text } from "./src/ops/file-state/text-snapshot.mjs"
 
 const scanner = fileURLToPath(new URL("./scan.mjs", import.meta.url))
 const [base, format, strict, annotations, eventPath] = process.argv.slice(2)
@@ -11,7 +11,7 @@ if (!base || !["text", "json", "sarif", "agent"].includes(format) || !eventPath)
 }
 let body
 try {
-  const event = JSON.parse(readFileSync(eventPath, "utf8"))
+  const event = JSON.parse(readRequiredUtf8Text(eventPath, "PR event"))
   if (!event.pull_request || (event.pull_request.body !== null && typeof event.pull_request.body !== "string")) {
     throw new Error("event must contain a pull_request body")
   }
@@ -32,7 +32,7 @@ const runs = [
 let status = 0
 for (const { name, args, input } of runs) {
   if (format === "text") console.log(`pr-triage: ${name}`)
-  const result = spawnSync(process.execPath, [scanner, ...args], { cwd: process.cwd(), input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+  const result = spawnSync(process.execPath, [scanner, ...args], { cwd: process.cwd(), input, encoding: "utf8", timeout: 120000, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 })
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
   if (result.error) console.error(`pr-triage: ${name}: ${result.error.message}`)

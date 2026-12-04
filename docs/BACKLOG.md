@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 63 — process supervision:** SEC-03m — cleanup POSIX process group
+  при ошибке даже после завершения shell; ограничены event input и deadline
+  child-процессов PR triage. Это не process sandbox и не гарантия потомков.
 - **Волна 62 — UI и диагностика:** SEC-03l — ограниченные optimistic
   snapshots UI, token inputs, audit и breaker state; небезопасные файлы не
   перезаписываются. Audit/breaker остаются best effort, native пути и гонки
@@ -556,6 +559,14 @@
   записи могут теряться, остаются parent/rename races и потеря ACL/xattrs.
   Это Node contract, не гарантия native parity или интеграции с клиентами.
   Linux Node 18/20/22 проверен; Windows/macOS и внешний CI не проверены.
+- [x] **SEC-03m: закрыть post-exit cleanup и PR triage.** Node supervisor
+  при deadline/overflow отправляет POSIX группе SIGKILL и после выхода shell,
+  пока оставшиеся потомки удерживают pipes. `pr-triage` ограничивает event input
+  4 MiB и каждый scanner child 120 секундами/64 MiB на поток, ошибки дают 2.
+  Группа и timeout — best effort, не sandbox: detached потомки, успешный shell
+  без открытых pipes, PID reuse, Windows и синхронные вызовы остаются рисками;
+  не доказана полная очистка дерева. Linux Node 18/20/22 проверен локально,
+  Windows/macOS и внешний CI не проверены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
