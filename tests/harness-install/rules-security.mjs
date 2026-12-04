@@ -153,14 +153,14 @@ try {
     const installerModule = resolve("skill/scripts/src/ops/install.mjs")
     const inspectTempMode = `
       const fs = require('node:fs'), assert = require('node:assert/strict');
-      const originalOpen = fs.openSync, originalWrite = fs.writeSync;
+      const originalOpen = fs.openSync, originalWrite = fs.writeFileSync;
       let temporaryMode = null, temporaryFd = null;
       fs.openSync = function(path, ...args) {
         const fd = originalOpen.call(this, path, ...args);
         if (typeof path === 'string' && path.includes('.pre-commit.') && path.endsWith('.tmp')) { temporaryMode = fs.fstatSync(fd).mode & 0o777; temporaryFd = fd; }
         return fd;
       };
-      fs.writeSync = function(fd, ...args) {
+      fs.writeFileSync = function(fd, ...args) {
         if (fd === temporaryFd && process.argv[3] === 'fail') throw new Error('injected temporary write failure');
         return originalWrite.call(this, fd, ...args);
       };

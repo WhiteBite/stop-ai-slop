@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, lstatSync, readFileSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { TextDecoder } from "node:util"
@@ -6,6 +6,7 @@ import { T } from "../runtime/i18n.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./package-file.mjs"
+import { preparePrecommit, installPrecommit } from "./precommit-file.mjs"
 import {
   collectCommands,
   harness,
@@ -140,6 +141,7 @@ export function cmdInstall(strict = false) {
     console.error("slop-gate: scanner path cannot be quoted safely")
     return 2
   }
+  let hookPlan
   try {
     assertNoSymlinkComponents(pkgPath)
     assertRegularOrAbsent(pkgPath)
@@ -147,18 +149,7 @@ export function cmdInstall(strict = false) {
       const hook = join(hooksDir, "pre-commit")
       assertNoSymlinkComponents(hook)
       assertRegularOrAbsent(hook)
-      if (existsSync(hook)) {
-        const text = readFileSync(hook, "utf8")
-        if (ambiguousMarkers(text, MARK, CLOSE)) throw new Error("pre-commit contains ambiguous stop-ai-slop markers; review it manually")
-        if (text.includes(MARK)) {
-          const start = text.indexOf(MARK)
-          const end = text.indexOf(CLOSE, start) + CLOSE.length
-          const current = text.slice(start, end)
-          if (![precommitBlock(false).trimEnd(), precommitBlock(true).trimEnd()].includes(current)) {
-            throw new Error("pre-commit contains a modified or older stop-ai-slop block; review and migrate it manually")
-          }
-        }
-      }
+      hookPlan = preparePrecommit(hook, block, [precommitBlock(false).trimEnd(), precommitBlock(true).trimEnd()], MARK, CLOSE)
     }
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить гейт: ${error instanceof Error ? error.message : String(error)}`)
@@ -230,27 +221,15 @@ export function cmdInstall(strict = false) {
     return 0
   }
   const hookPath = join(hooksDir, "pre-commit")
-  let result
+  let action
   try {
-    const previousUmask = process.platform === "win32" ? null : process.umask()
-    if (previousUmask !== null) process.umask(previousUmask | 0o077)
-    try {
-      result = writeMarkerBlock(hookPath, block, { variant: "shell-block", id: SLOP_GATE_ID, executable: false })
-    } finally {
-      if (previousUmask !== null) process.umask(previousUmask)
-    }
-    if (process.platform !== "win32") {
-      const info = lstatSync(hookPath)
-      if (!info.isFile() || info.nlink !== 1) throw new Error("pre-commit must be a regular single-link file")
-      const mode = info.mode & 0o7777
-      if ((mode & 0o100) === 0) chmodSync(hookPath, mode | 0o100)
-    }
+    action = installPrecommit(hookPath, hookPlan)
   } catch (error) {
     console.error(`slop-gate: не удалось записать pre-commit hook в ${hookPath}: ${error.message}`)
     return 2
   }
-  if (result.action === "created") console.log("slop-gate: pre-commit hook создан")
-  else if (result.action === "appended") console.log("slop-gate: pre-commit hook — добавлен блок после существующего содержимого")
+  if (action === "created") console.log("slop-gate: pre-commit hook создан")
+  else if (action === "appended") console.log("slop-gate: pre-commit hook — добавлен блок после существующего содержимого")
   else console.log(`slop-gate: pre-commit hook — ${SLOP_GATE_ID} блок обновлён`)
   return 0
 }
