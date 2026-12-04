@@ -1,15 +1,20 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
+import { mkdirSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { dirname, join, resolve } from "node:path"
+import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
+import { readOptionalUtf8File } from "./file-state/text-snapshot.mjs"
+import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
+import { writeStableFile } from "./file-state/stable-file.mjs"
 
 export const DEFAULT_TREND_REL = ".stop-ai-slop/trend.jsonl"
 
 function gitInfo(root) {
   try {
-    const sha = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
-    const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+    const sha = execFileSync("git", ["rev-parse", "--short", "HEAD"], { ...GIT_OPTIONS, cwd: root, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).trim()
+    const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { ...GIT_OPTIONS, cwd: root, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).trim()
     return { sha: sha || "nogit", branch: branch || "nogit" }
-  } catch {
+  } catch (error) {
+    if (isProcessLimitError(error)) throw new Error(`trend git failed: ${error.message}`)
     return { sha: "nogit", branch: "nogit" }
   }
 }
@@ -34,15 +39,26 @@ export function appendTrendEntry(root, metrics, customPath = null) {
     drift: metrics.drift ?? 0,
     totalSloc: metrics.totalSloc ?? 0,
   }
+  assertNoSymlinkComponents(file)
+  const input = readTrendSnapshot(file)
+  const text = (input?.text ?? "") + JSON.stringify(entry) + "\n"
+  const mode = input ? Number(input.snapshot.info.mode & 0o7777n) : 0o666 & ~process.umask()
   mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, JSON.stringify(entry) + "\n")
+  writeStableFile(file, input?.snapshot ?? null, text, "trend history", mode)
   return { file, entry }
 }
 
+function readTrendSnapshot(filePath) {
+  const input = readOptionalUtf8File(filePath, "trend history")
+  if (input?.text.includes("\0")) throw new Error("trend history contains NUL")
+  return input
+}
+
 export function readTrendHistory(filePath) {
-  if (!existsSync(filePath)) return []
+  const input = readTrendSnapshot(filePath)
+  if (input === null) return []
   const out = []
-  for (const line of readFileSync(filePath, "utf8").split("\n")) {
+  for (const line of input.text.split("\n")) {
     const t = line.trim()
     if (!t.startsWith("{")) continue
     try {

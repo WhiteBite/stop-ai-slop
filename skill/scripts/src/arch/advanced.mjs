@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { profileFor } from "../profiles.mjs"
+import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
 
 const CAPABILITY_MATCHERS = {
@@ -76,6 +77,7 @@ export function collectGitChurn(root, maxCommits = 200) {
   const counts = new Map()
   try {
     const out = execFileSync("git", ["log", `-n`, String(maxCommits), "--name-only", "--format="], {
+      ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",
       maxBuffer: 8 * 1024 * 1024,
@@ -86,7 +88,8 @@ export function collectGitChurn(root, maxCommits = 200) {
       if (rel === "") continue
       counts.set(rel, (counts.get(rel) ?? 0) + 1)
     }
-  } catch {
+  } catch (error) {
+    if (isProcessLimitError(error)) throw new Error(`git churn failed: ${error.message}`)
     return counts
   }
   return counts

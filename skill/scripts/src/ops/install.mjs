@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process"
 import { existsSync, lstatSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { TextDecoder } from "node:util"
 import { T } from "../runtime/i18n.mjs"
+import { GIT_OPTIONS } from "../runtime/git.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
@@ -117,7 +119,18 @@ function appendHookGroups(existing, template, rootScoped) {
 }
 
 export function hooksDirFor(root) {
-  return resolveHooksDir(root)
+  let failed = null
+  const exec = (args, cwd) => {
+    try { return execFileSync("git", args, { ...GIT_OPTIONS, cwd, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }) }
+    catch (error) {
+      const noConfig = args[0] === "config" && error.status === 1 && !error.signal && !String(error.stderr ?? "").trim()
+      if (!noConfig) failed = error
+      throw error
+    }
+  }
+  const result = resolveHooksDir(root, { exec })
+  if (failed) throw new Error(`git hooks path lookup failed: ${failed.message}`)
+  return result
 }
 
 export function cmdInstall(strict = false) {

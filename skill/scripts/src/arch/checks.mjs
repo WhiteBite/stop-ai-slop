@@ -5,7 +5,7 @@ import { PROFILES, profileFor } from "../profiles.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { collectFiles } from "../runtime/git.mjs"
+import { collectFiles, GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { createPaint, drawBar, drawCircle } from "../runtime/picture.mjs"
 import { coversCycleKey, findSccs, shortestCycle } from "./graph.mjs"
 import { buildImportContext, detectBarrelTarget, extractRawImports, resolveLocalImport } from "./imports.mjs"
@@ -43,9 +43,10 @@ function normalizeLayers(rawLayers) {
 
 export function isDeslopPleaseAvailable() {
   try {
-    execFileSync("deslop-please", ["--version"], { stdio: "ignore" })
+    execFileSync("deslop-please", ["--version"], { ...GIT_OPTIONS, stdio: "ignore" })
     return true
-  } catch {
+  } catch (error) {
+    if (isProcessLimitError(error)) throw new Error(`deslop-please probe failed: ${error.message}`)
     return false
   }
 }
@@ -53,6 +54,7 @@ export function isDeslopPleaseAvailable() {
 export function runDeslopPleaseBridge(root) {
   try {
     const out = execFileSync("deslop-please", ["--format", "sarif", root], {
+      ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,
@@ -60,6 +62,7 @@ export function runDeslopPleaseBridge(root) {
     })
     return parseExternalSarif(out)
   } catch (err) {
+    if (isProcessLimitError(err)) throw new Error(`deslop-please failed: ${err.message}`)
     if (err && typeof err.stdout === "string" && err.stdout.trim().startsWith("{")) {
       return parseExternalSarif(err.stdout)
     }

@@ -61,8 +61,10 @@ these errors. Doctor reads package.json, pre-commit and hook JSON with bounded
 or markers. Doctor also reads config and baseline with 4 MiB limits; OpenCode
 plugin inspection visits at most 5000 directory entries, 256 regular .ts files
 and 32 MiB in total (4 MiB per file), skipping symlink and non-regular entries
-at enumeration. These doctor checks do not change config reads in other modes, do not limit
-external processes, and are not an atomic filesystem snapshot. Races, metadata loss and partial multi-file writes remain.
+at enumeration. Config reads in other Node modes also use bounded snapshots.
+Selected doctor Git and deslop probes now have child deadlines, but other
+processes and descendants are not sandboxed. These checks are not an atomic
+filesystem snapshot; races, metadata loss and partial multi-file writes remain.
 See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
@@ -119,7 +121,8 @@ may report failure when the new file exists. Filesystems without hard links may
 reject creation. Node baseline reads used by scan, staged/diff, post-tool,
 harness and MCP also use the bounded snapshot and reject unsafe input; CLI
 returns 2 or MCP returns a tool error. This is not an authenticated baseline.
-Existing scan traversal can skip unreadable source files, so this does not
+Source reads and selection have since gained separate bounded checks, but
+excluded, ignored or absent tracked files are not covered, so this does not
 guarantee a complete baseline. Other input files and external processes are
 not covered by these baseline limits. Windows/macOS and external CI are not verified.
 
@@ -627,3 +630,9 @@ Source fallback, UI and prose directory walks are iterative and limited to 100,0
 ### Node stdin and MCP framing (SEC-03i)
 
 Pre-tool, stdin-path, prompt guard, stop check and stdin prose accept up to 4 MiB of strict UTF-8 without NUL and wait at most 10 seconds for stdin; size, decoding and read failures exit 2. Existing malformed JSON/no-shape behavior is unchanged and remains a separate policy question. MCP accepts NDJSON lines up to 4 MiB, batches up to 4096 messages and 32 tool calls, caps responses at 8 MiB, honors output backpressure, and recovers after an oversized or malformed line. Its lifetime is not subject to an idle timeout, and the response limit does not bound all computation or intermediate results. Node-only; Linux Node 18/20/22 tested, native new-limit parity, Windows/macOS, external CI and real clients remain open.
+
+### Auxiliary inputs, trend and child processes (SEC-03j)
+
+Node `--input` files, `--layers` files and Stop transcript paths use 4 MiB strict UTF-8 snapshots and reject NUL, symlinks, hardlinks, special files and changed snapshots. A supplied missing transcript or read failure now exits 2; unparseable transcript lines still skip and the payload is not validated against a complete schema. Trend reads are bounded and writes use a checked temporary replacement or exclusive creation, preserving POSIX mode where supported. They are not race-free or multi-file transactional: parent directory creation can remain after failure, ACLs/xattrs and identity may change, directory fsync is absent, and cleanup errors may leave temporary files.
+
+Node doctor Git probes, install hook-path resolution, mutation Git, trend Git, churn and deslop probes use 10-second child deadlines, with bounded output where captured; bench Git uses 120 seconds. Hook-path lookup errors stop installation before writing. Non-timeout failures in some optional diagnostics still have fallback behavior. Timeouts are not sandboxing or process-tree cleanup, other Git/process paths and nested attributes remain open. Linux Node 18/20/22 tested locally; native parity of new limits, Windows/macOS and external CI remain unverified.

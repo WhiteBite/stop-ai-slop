@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { PassThrough } from "node:stream"
+import { serializeMcpResponse } from "../../skill/scripts/src/gate/mcp.mjs"
 import { readInputStream } from "../../skill/scripts/src/gate/input.mjs"
 
 const root = mkdtempSync(join(tmpdir(), "slop-input-sec-")), cli = resolve("skill/scripts/scan.mjs"), limit = 4 * 1024 * 1024
@@ -26,6 +27,8 @@ try {
   await assert.rejects(timed, /timed out/); assert.equal(stream.destroyed, true)
   const failing = new PassThrough(), read = readInputStream(failing, { timeoutMs: 1000 })
   failing.destroy(new Error("injected")); await assert.rejects(read, /injected/)
+  const largeReply = JSON.parse(serializeMcpResponse({ jsonrpc: "2.0", id: 123, result: { text: "x".repeat(8 * 1024 * 1024) } }))
+  assert.equal(largeReply.id, 123); assert.equal(largeReply.error.code, -32603)
   const mcp = (data) => { const out = run(["--mcp"], data); assert.equal(out.error, undefined, out.error?.message); assert.equal(out.status, 0, out.stderr); return out.stdout.trim().split("\n").filter(Boolean).map(JSON.parse) }
   const ping = JSON.stringify({ jsonrpc: "2.0", id: 7, method: "ping" })
   const rows = mcp(Buffer.concat([Buffer.from("x".repeat(limit + 1) + "\n"), Buffer.from([0xff, 10]), Buffer.from([0, 10]), Buffer.from(ping)]))
