@@ -119,12 +119,11 @@ export default async function ({ check, runCli, selfPath }) {
     const res = runCli(["--install-hooks"], gd)
     const list = JSON.parse(readFileSync(join(gd, ".codex", "hooks.json"), "utf8")).hooks.PreToolUse
     check(
-      "golden: merge ordering — чужая запись на месте, наша в конце, набор записей идентичен",
+      "golden: не подтверждённое владение — записи остаются на месте",
       res.status === 0 &&
         list.length === 2 &&
-        JSON.stringify(list[0]) === JSON.stringify(foreign) &&
-        list[1].matcher === staleOwn.matcher &&
-        list[1].hooks[0].command === `node "${selfPath.split(sep).join("/")}" --pre-tool`,
+        JSON.stringify(list[0]) === JSON.stringify(staleOwn) &&
+        JSON.stringify(list[1]) === JSON.stringify(foreign),
       `exit ${res.status}: ${JSON.stringify(list)}`,
     )
   } finally {
@@ -157,11 +156,11 @@ export default async function ({ check, runCli, selfPath }) {
     const res = runCli(["--install-hooks"], gv)
     const list = JSON.parse(readFileSync(join(gv, ".devin", "hooks.v1.json"), "utf8")).PreToolUse
     check(
-      "golden: devin merge ordering — чужая запись на месте, наша в конце",
+      "golden: devin — неподтверждённые записи остаются на месте",
       res.status === 0 &&
         list.length === 2 &&
-        JSON.stringify(list[0]) === JSON.stringify(devinForeign) &&
-        list[1].hooks[0].command === `node "${selfPath.split(sep).join("/")}" --pre-tool`,
+        JSON.stringify(list[0]) === JSON.stringify(devinStale) &&
+        JSON.stringify(list[1]) === JSON.stringify(devinForeign),
       `exit ${res.status}: ${JSON.stringify(list)}`,
     )
   } finally {

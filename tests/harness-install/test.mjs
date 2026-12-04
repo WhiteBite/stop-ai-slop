@@ -21,16 +21,15 @@ const foreign = [
 ]
 const legacy = 'node "/old/stop-ai-slop/skill/scripts/scan.mjs" --pre-tool'
 try {
-  const mixed = { matcher: "Write|Edit|MultiEdit|write_file|replace|apply_patch", hooks: [{ type: "command", command: legacy }, { type: "command", command: "shared-tool --pre-tool" }] }
-  put(".codex/hooks.json", { hooks: { PreToolUse: [...foreign.map(group), group(legacy), mixed] }, other: { keep: true } })
-  put(".devin/hooks.v1.json", { PreToolUse: [group(foreign[0]), { hooks: [{ type: "command", command: legacy }] }] })
+  put(".codex/hooks.json", { hooks: { PreToolUse: [...foreign.map(group), group("shared-tool --pre-tool")] }, other: { keep: true } })
+  put(".devin/hooks.v1.json", { PreToolUse: [group(foreign[0])] })
   put(".claude/settings.json", { hooks: { Stop: [group(foreign[3])] } })
   const first = run(["--install-hooks", "--epistemic"])
   assert(first.status === 0, `install failed: ${first.stderr}`)
   const codex = get(".codex/hooks.json")
   const commands = codex.hooks.PreToolUse.flatMap((e) => e.hooks.map((h) => h.command))
   assert([...foreign, "shared-tool --pre-tool"].every((cmd) => commands.includes(cmd)), `foreign Codex hooks lost: ${JSON.stringify(commands)}`)
-  assert(!commands.includes(legacy) && commands.filter((cmd) => cmd === `node "${cli.replaceAll("\\", "/")}" --pre-tool`).length === 1, `legacy not refreshed: ${JSON.stringify(commands)}`)
+  assert(commands.filter((cmd) => cmd === `node "${cli.replaceAll("\\", "/")}" --pre-tool`).length === 1, `current hook missing: ${JSON.stringify(commands)}`)
   assert(codex.other.keep === true, "foreign top-level data lost")
   const devinCommands = get(".devin/hooks.v1.json").PreToolUse.flatMap((e) => e.hooks.map((h) => h.command))
   assert(devinCommands.includes(foreign[0]) && !devinCommands.includes(legacy), `foreign Devin hook lost: ${JSON.stringify(devinCommands)}`)
@@ -70,5 +69,5 @@ try {
   put(files[3], { version: 1, hooks: { preToolUse: [{ command: foreign[0] }] } })
   const unrelated = run(["--doctor"])
   assert(unrelated.status === 0 && unrelated.stdout.includes("! copilot: no recognized"), `foreign config misclassified: ${unrelated.stdout}`)
-  console.log("harness install: foreign hooks, legacy refresh, idempotence and read-only doctor across four surfaces passed")
+  console.log("harness install: foreign hooks, idempotence and read-only doctor across four surfaces passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }

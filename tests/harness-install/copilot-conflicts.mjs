@@ -29,12 +29,14 @@ try {
     const output = run()
     if (readFileSync(path, "utf8") !== value || !output.includes("чужой или изменённый")) throw new Error(`conflict overwritten: ${value}`)
   }
-  writeFileSync(path, JSON.stringify(template(own)))
+  const unowned = JSON.stringify(template(own))
+  writeFileSync(path, unowned)
+  const output = run()
+  if (readFileSync(path, "utf8") !== unowned || !output.includes("чужой или изменённый")) throw new Error("unowned canonical legacy hook changed")
+  rmSync(path)
   run()
-  const updated = JSON.parse(readFileSync(path, "utf8"))
-  if (updated.hooks.preToolUse[0].command === legacy || !updated.hooks.preToolUse[0].command.includes(cli.replaceAll("\\", "/"))) throw new Error("canonical legacy hook was not refreshed")
   const snapshot = readFileSync(path, "utf8")
   run()
   if (readFileSync(path, "utf8") !== snapshot) throw new Error("repeat install changed canonical hook")
-  console.log("copilot install: foreign, modified and malformed configs preserved; canonical legacy refresh passed")
+  console.log("copilot install: unowned, modified and malformed configs preserved; new install is idempotent")
 } finally { rmSync(dir, { recursive: true, force: true }) }

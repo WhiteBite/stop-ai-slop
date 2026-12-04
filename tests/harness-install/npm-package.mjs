@@ -40,6 +40,9 @@ try {
   if (process.platform !== "win32") {
     const launcher = join(pkg, "skill/scripts/pre-tool-native.sh")
     if (!existsSync(launcher)) throw new Error("native launcher missing from npm package")
+    const config = JSON.parse(readFileSync(configPath, "utf8"))
+    config.hooks.PreToolUse = config.hooks.PreToolUse.filter((entry) => !entry.hooks.some((hook) => hook.command === `node "${scanner.replaceAll("\\", "/")}" --pre-tool`))
+    writeFileSync(configPath, JSON.stringify(config))
     const nativeInstall = spawnSync(process.execPath, [scanner, "--install-hooks"], { cwd: project, encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_EXPERIMENTAL_NATIVE: "1" } })
     if (nativeInstall.status !== 0) throw new Error(`native opt-in install: ${nativeInstall.stderr}`)
     const commands = JSON.parse(readFileSync(configPath, "utf8")).hooks.PreToolUse.flatMap((entry) => entry.hooks.map((hook) => hook.command))

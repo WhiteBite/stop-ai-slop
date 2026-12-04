@@ -402,8 +402,8 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       const rf = runCli(["--install-hooks"], ihDir)
       const rfList = ihJson(ihDir, ihFiles[0])?.hooks?.PreToolUse ?? []
       check(
-        "install-hooks-refresh-path: устаревший command обновлён на месте",
-        rf.status === 0 && rfList.length === 1 && rfList.filter(ours).length === 1 && !JSON.stringify(rfList).includes("/old/stop-ai-slop/"),
+        "install-hooks-preserve-path: неподтверждённый command сохранён",
+        rf.status === 0 && rfList.length === 1 && JSON.stringify(rfList).includes("/old/stop-ai-slop/"),
         `exit ${rf.status}: ${JSON.stringify(rfList).slice(0, 200)}`,
       )
       mkdirSync(join(mpDir, ".codex"), { recursive: true })

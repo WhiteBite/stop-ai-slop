@@ -23,6 +23,7 @@ jobs:
       - run: node tests/skill-install/test.mjs
       - run: node tests/harness-install/test.mjs
       - run: node tests/harness-install/hook-modified.mjs
+      - run: node tests/harness-install/unowned-hooks.mjs
       - run: node tests/harness-install/duplicate-json.mjs
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
