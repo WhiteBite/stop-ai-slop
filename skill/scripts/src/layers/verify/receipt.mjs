@@ -61,17 +61,17 @@ export function hashWorkspaceTree(root, excludePaths = []) {
       try { name = decoder.decode(item.name) } catch {
         throw new Error("non-UTF-8 path in receipt workspace")
       }
+      const full = join(dir, name)
+      const rel = toRel(root, full)
+      if (isExcludedPath(rel, excludePaths)) continue
       if (item.isDirectory()) {
         if (RECEIPT_SKIP_DIRS.has(name)) continue
-        const full = join(dir, name)
-        const rel = toRel(root, full)
-        if (isExcludedPath(rel, excludePaths)) continue
         walk(full)
       } else if (item.isFile()) {
-        const full = join(dir, name)
-        const rel = toRel(root, full)
-        if (rel === DEFAULT_RECEIPT_REL || rel.startsWith(".stop-ai-slop/") || isExcludedPath(rel, excludePaths)) continue
+        if (rel === DEFAULT_RECEIPT_REL || rel.startsWith(".stop-ai-slop/")) continue
         entries.push({ full, rel })
+      } else {
+        throw new Error(`unsupported receipt workspace entry: ${sanitizeQuotedSnippet(rel, 180)}`)
       }
     }
   }
