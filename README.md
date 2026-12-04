@@ -167,7 +167,7 @@ node skill/scripts/scan.mjs --fix --dry-run   # print a unified diff of every pl
 node skill/scripts/scan.mjs --fix             # write the changes, then rescan and report what is left
 ```
 
-`--dry-run` never writes: it prints a per-file unified diff (context 2) and a summary line `запланировано N правок в M файлах; не чинится автоматически: K`, exit 0. Apply mode writes the files, then rescans and prints the surviving findings through the normal text pipeline (exit 1 if an error finding remains outside the baseline, so it chains into CI). `--strict` also treats surviving warnings as a failure. The fixer is idempotent: a second `--fix` is a no-op.
+`--dry-run` never writes: on successful preflight it prints a per-file unified diff (context 2) and a summary line `запланировано N правок в M файлах; не чинится автоматически: K`, exit 0. Apply mode writes the planned files and reports findings calculated from the planned contents (exit 1 if an error finding remains outside the baseline, so it chains into CI). Unsafe inputs or I/O errors return 2. `--strict` also treats surviving warnings as a failure. The fixer is idempotent: a second `--fix` is a no-op.
 
 **Fixed mechanically** (deletion or in-place shrink — "delete" is always an acceptable outcome per the policy):
 
@@ -181,7 +181,19 @@ node skill/scripts/scan.mjs --fix             # write the changes, then rescan a
 
 **Not auto-fixed** — they need a human or an agent to write a replacement, so `--fix` leaves them and reports them: `long-comment` (compress the meaning), `vend/this-function-opener` (rephrase as an invariant), `vend/generic-todo` (add a ticket), `vend/markdown-in-comment` (semantic), `vend/cjk-noise` (rewrite the identifier).
 
-Safety rails: a block-comment opener is never deleted mid-block (only whole runs go); a real invisible character is stripped but its backslash-escape spelling in source (a BOM test literal) is left intact — that is the subject of the code, not slop; a legit emoji ZWJ sequence and a leading BOM are preserved; a `stop-ai-slop-ignore-next-line` directive is dropped together with the code it guarded only when that target line is itself deleted, so no directive is left dangling; suppression directives and the findings they cover are never touched. Generated, binary and git-ignored files are skipped exactly as in the scan.
+Safety rails: a block-comment opener is never deleted mid-block (only whole runs go); a real invisible character is stripped but its backslash-escape spelling in source (a BOM test literal) is left intact — that is the subject of the code, not slop; a legit emoji ZWJ sequence and a leading BOM are preserved; a `stop-ai-slop-ignore-next-line` directive is dropped together with the code it guarded only when that target line is itself deleted, so no directive is left dangling; suppression directives and the findings they cover are never touched. Git-ignored files follow the scan selector; generated files only receive security-rule fixes. Binary and invalid-UTF-8 files are refused rather than skipped.
+
+Node `--fix` accepts UTF-8 (including BOM) with consistent LF or CRLF; UTF-16,
+NUL, mixed line endings, symlink components, hardlinked or non-regular files,
+and paths outside the scan root are refused. Each selected file is limited to
+4 MiB and preflight is limited to 10,000 selected files and 256 MiB total; the
+existing file selector and config loading are not themselves bounded by those
+limits. All edits are planned before writing, and changed files use a temporary
+file and best-effort recheck. POSIX mode bits are preserved, but ACLs, xattrs
+and file identity may be lost. This is not a race-free or multi-file transaction:
+a later failure can leave earlier files changed, and a crash can leave a temp
+file. Review the preview and back up important files. Windows/macOS and external
+CI remain unverified.
 
 For bulk semantic cleanup (the not-auto-fixed rules), the intended flow is: `--fix` first to clear the mechanical majority, then an agent pass over the residual report — or `--baseline-write` to grandfather what the team decides to keep.
 

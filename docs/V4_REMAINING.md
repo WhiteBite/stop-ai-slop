@@ -121,6 +121,21 @@ this does not guarantee a complete baseline. Other baseline reads and other
 modes are not covered by this write preflight. Windows/macOS and external CI
 are not verified.
 
+### Node fix safety
+
+Node `--fix` preflights selected sources before applying changes: paths must
+stay inside the scan root; UTF-8 (including BOM), consistent LF/CRLF, regular
+single-link files and no symlink path components are required. Inputs are
+limited to 4 MiB per file, 10,000 selected files and 256 MiB total. The existing
+selector, config loading and generated-file metadata are not bounded by these
+post-selection limits. Dry run performs the same source preflight without
+writes; apply also checks the baseline before any source write. Existing
+mechanical rules and generated-file filtering remain Node-specific and do not
+imply native parity. Writes preserve POSIX mode bits and recheck the snapshot,
+but a later error can leave earlier files changed, races remain, and replacement
+can lose ACLs, xattrs or file identity. A crash may leave a temporary file; the
+directory is not fsynced. Windows/macOS and external CI remain unverified.
+
 ### Native harness, baseline and post-write check
 
 `--harness` runs L1 plus integrity, architecture, drift and clones using the
