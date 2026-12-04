@@ -548,6 +548,8 @@ node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
 
+Root `.gitattributes` generated metadata uses a bounded UTF-8 snapshot and limited pattern-matching work. Main Git scan/diff calls have a 10-second child timeout; nested metadata, other Git processes and descendants are not sandboxed.
+
 Node config reads use a bounded 4 MiB, strict UTF-8 optimistic snapshot; symlinks, hardlinks, special files and NUL are rejected. Read and validation errors fail closed in scan, supported hooks and MCP. The filesystem checks are best effort, not race-free; the existing config parser is a YAML subset, not a full strict YAML validator.
 
 `node skill/scripts/scan.mjs --doctor` diagnoses the environment in one pass — node version, git on PATH, the pre-commit hook and its embedded scanner path (the moved-scanner case above), the npm scripts, `.stop-ai-slop.yaml` validity, the baseline and the OpenCode plugin stub — and exits 1 naming the broken piece; `!` lines are informational and never fail.

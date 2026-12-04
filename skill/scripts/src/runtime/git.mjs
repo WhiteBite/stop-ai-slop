@@ -6,20 +6,25 @@ import { isExcludedPath, toRel } from "./paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
 import { detectCommentSlop, isCodePath } from "../detect.mjs"
 import { readScannable } from "./diskio.mjs"
-import { isGeneratedFile } from "../generated.mjs"
+import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
 import { T } from "./i18n.mjs"
+
+const GIT_TIMEOUT_MS = 10000
+const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
 
 export function gitListedFiles(root) {
   try {
     const out = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     })
     return out.split("\0").filter((s) => s !== "")
-  } catch {
-    return null
+  } catch (error) {
+    if (isNotARepoError(error)) return null
+    throw new Error(`git ls-files failed: ${gitErrorText(error)}`)
   }
 }
 
@@ -86,9 +91,10 @@ export function scanFiles(files, root, options = null, genCtx = null) {
 }
 export function gitToplevel(root) {
   try {
-    return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
-  } catch {
-    return root
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], { ...GIT_OPTIONS, cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+  } catch (error) {
+    if (isNotARepoError(error)) return root
+    throw new Error(`git rev-parse failed: ${gitErrorText(error)}`)
   }
 }
 export function isNotARepoError(error) {
@@ -101,9 +107,11 @@ export function gitErrorText(error) {
 }
 
 function runGitDiff(root, diffArgs) {
+  loadGitattributesGenerated(root)
   try {
-    execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "diff", ...diffArgs, "-U0", "--no-color"], {
+    execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
+    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv"], {
+      ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
