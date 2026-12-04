@@ -210,6 +210,10 @@ refused rather than represented by size/mtime. This deliberately invalidates
 checks of older v1 receipts while such files remain included. Excluding a file
 removes it from the evidence; it does not verify the file. Workspace preflight
 and the post-command hash each traverse and read the tree, adding I/O cost.
+Node streams directory entries and refuses trees deeper than 64 directories,
+more than 10,000 visited entries, or over 256 MiB of included file content.
+Entries in visited directories count even if excluded; excluded directories are
+not traversed. Native does not yet impose these traversal or total-size limits.
 These best-effort checks are not a consistent snapshot and do not secure
 directory traversal. Existing Node receipts with malformed fields or invalid
 timestamps are rejected even if their digest matches. Stop findings remain subject
