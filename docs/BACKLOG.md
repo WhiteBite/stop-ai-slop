@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 64 — integrity traversal:** SEC-03n — ограниченный обход
+  supply-chain файлов и общий бюджет source inputs для Node integrity.
 - **Волна 63 — process supervision:** SEC-03m — cleanup POSIX process group
   при ошибке даже после завершения shell; ограничены event input и deadline
   child-процессов PR triage. Это не process sandbox и не гарантия потомков.
@@ -567,6 +569,12 @@
   без открытых pipes, PID reuse, Windows и синхронные вызовы остаются рисками;
   не доказана полная очистка дерева. Linux Node 18/20/22 проверен локально,
   Windows/macOS и внешний CI не проверены.
+- [x] **SEC-03n: ограничить Node integrity supply-chain обход.** Общий
+  итеративный обход учитывает 100k entries, depth 64 и 10k выбранных файлов;
+  сохраняет специальные скрытые каталоги и exclusions, ошибки чтения/ссылки
+  не скрывает. Совокупный integrity input ограничен 10k файлов/256 MiB.
+  Это не атомарный snapshot; скрытые/skipped директории вне покрытия, native
+  parity, Windows/macOS и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

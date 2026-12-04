@@ -63,6 +63,7 @@ jobs:
       - run: node tests/source/security.mjs
       - run: node tests/cache/security.mjs
       - run: node tests/traversal/security.mjs
+      - run: node tests/integrity/traversal.mjs
       - run: node tests/input/security.mjs
       - run: node tests/hook-payload/security.mjs
       - run: node tests/hook-state/security.mjs

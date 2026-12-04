@@ -1,6 +1,5 @@
-import { existsSync, readdirSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
-import { isExcludedPath, toRel } from "../runtime/paths.mjs"
+import { resolve } from "node:path"
+import { addSelected, isExcludedPath, MAX_SELECTED_FILES, selectedPath, toRel, walkMatchingFiles } from "../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS } from "../profiles.mjs"
 
 export const INSTRUCTION_FILE_RE =
@@ -173,33 +172,15 @@ export function checkRulesBackdoorFile(rel, lines, opts = {}) {
 const SPECIAL_DIRS = new Set([".claude", ".cursor", ".gemini", ".vscode", ".github"])
 
 export function collectSupplyChainFiles(paths, root, excludePaths = []) {
-  const out = new Set()
-  const walk = (dir) => {
-    let entries
-    try {
-      entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      const full = join(dir, entry.name)
-      const rel = toRel(root, full)
-      if (entry.isDirectory()) {
-        if (CLI_SKIPPED_SEGMENTS.has(entry.name) && !SPECIAL_DIRS.has(entry.name)) continue
-        if (isExcludedPath(rel, excludePaths)) continue
-        if (entry.name.startsWith(".") && !SPECIAL_DIRS.has(entry.name)) continue
-        walk(full)
-      } else if (isSupplyChainTarget(rel) && !isExcludedPath(rel, excludePaths)) {
-        out.add(full)
-      }
-    }
-  }
+  if (paths.length > MAX_SELECTED_FILES) throw new Error("selection exceeds 10000 paths")
+  const out = new Set(), dirs = []
   for (const p of paths) {
-    const abs = resolve(root, p)
-    if (!existsSync(abs)) continue
-    const st = statSync(abs)
-    if (st.isDirectory()) walk(abs)
-    else if (isSupplyChainTarget(toRel(root, abs)) && !isExcludedPath(toRel(root, abs), excludePaths)) out.add(abs)
+    const abs = resolve(root, p), rel = toRel(root, abs)
+    if (isExcludedPath(rel, excludePaths)) continue
+    const info = selectedPath(abs)
+    if (info.isDirectory()) dirs.push(abs)
+    else if (isSupplyChainTarget(rel)) addSelected(out, abs)
   }
-  return [...out].sort()
+  const enter = (name) => SPECIAL_DIRS.has(name) || (!name.startsWith(".") && !CLI_SKIPPED_SEGMENTS.has(name))
+  return [...walkMatchingFiles(dirs, root, isSupplyChainTarget, excludePaths, new Set(), out, enter)].sort()
 }
