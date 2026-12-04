@@ -4,11 +4,14 @@ use slop_cli::mcp_protocol::Protocol;
 use slop_core::baseline::{entries_in_node_order, js_trim};
 use slop_format::{explain_rule, Language};
 use std::{
-    env, fs,
+    env,
     io::{self, Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
 };
+
+#[cfg(not(unix))]
+use std::fs;
 
 fn baseline() -> Option<String> {
     let cwd = env::current_dir().ok()?;
@@ -25,13 +28,23 @@ fn baseline() -> Option<String> {
         }
         _ => cwd,
     };
-    let bytes = match fs::read(root.join("stop-ai-slop.baseline.txt")) {
+    let path = root.join("stop-ai-slop.baseline.txt");
+    #[cfg(unix)]
+    let bytes = match slop_core::stable_file::read_optional(&path).ok()? {
+        Some(snapshot) => snapshot.bytes,
+        None => return Some("baseline пуст".into()),
+    };
+    #[cfg(not(unix))]
+    let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Some("baseline пуст".into())
         }
         Err(_) => return None,
     };
+    if bytes.contains(&0) {
+        return None;
+    }
     let text = std::str::from_utf8(&bytes).ok()?;
     let entries = entries_in_node_order(text);
     Some(if entries.is_empty() {

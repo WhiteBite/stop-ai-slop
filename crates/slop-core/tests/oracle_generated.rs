@@ -91,9 +91,24 @@ fn load_attributes_handles_flags_and_bad_utf8() {
     text.extend_from_slice(&[0xff]);
     text.extend_from_slice(b".js linguist-generated\n");
     fs::write(path.join(".gitattributes"), text).unwrap();
+    assert!(load_gitattributes(&path).is_err());
+    fs::write(path.join(".gitattributes"), "# note\n*.pb.go linguist-generated\nfoo/ linguist-generated=true\nbar -linguist-generated\n").unwrap();
     let attrs = load_gitattributes(&path).unwrap();
-    assert_eq!(attrs, ["*.pb.go", "foo/", "bad\u{fffd}.js"]);
+    assert_eq!(attrs, ["*.pb.go", "foo/"]);
     assert!(gitattr_glob_matches(&attrs[0], "src/a.pb.go"));
     assert!(gitattr_glob_matches(&attrs[1], "foo/x/a"));
     fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn expensive_attributes_do_not_grant_an_exemption() {
+    use slop_core::generated::{gitattr_work_within_limit, is_generated_file, GeneratedOptions};
+    let patterns = vec!["*".repeat(512); 1024];
+    let path = format!("{}.ts", "x".repeat(500));
+    assert!(!gitattr_work_within_limit(&patterns, &path));
+    let options = GeneratedOptions {
+        git_attributes: &patterns,
+        ..Default::default()
+    };
+    assert!(!is_generated_file(&path, "const x = 1", &options));
 }
