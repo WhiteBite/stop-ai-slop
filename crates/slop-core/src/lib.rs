@@ -15,6 +15,7 @@ mod runs;
 pub mod security_scan;
 pub mod sha256;
 pub mod slop_classify;
+pub mod stable_file;
 pub mod suppression;
 pub mod unicode;
 pub mod why;

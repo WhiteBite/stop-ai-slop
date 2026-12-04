@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 70 — native breaker state:** SEC-03t — bounded optimistic
+  read/write для экспериментального hook state; опасные targets делегируются.
 - **Волна 69 — benchmark checkout:** SEC-03s — отдельные временные
   checkout вместо мутации чужого cache, проверка revision и безопаснее cleanup.
 - **Волна 68 — detbench generator:** SEC-03r — bounded corpus preflight,
@@ -624,6 +626,14 @@
   race-free очистка или ограничение сетевого/дискового объёма; потомки и остатки
   после прерывания возможны. Локальный Linux Node 18/20/22; Windows/macOS и
   внешний CI не проверены.
+- [x] **SEC-03t: безопаснее native breaker state.** Native pre-tool читает
+  4 MiB regular single-link snapshot с проверкой symlink компонентов и
+  O_NOFOLLOW/O_NONBLOCK на поддержанных платформах; проверяет JSON/state и
+  публикует обновление через exclusive temp + recheck. Ошибка записи теперь
+  делегируется Node до выдачи вердикта. Нет locking/атомарного snapshot,
+  остаются parent/rename races и потеря ACL/xattrs; unsupported platform может
+  потребовать fallback. Linux x86_64 Rust 1.88 проверен локально, macOS/Windows,
+  реальные клиенты и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
