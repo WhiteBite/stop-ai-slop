@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 73 — native write snapshots:** SEC-03w — bounded optimistic
+  preflight и публикация baseline/fix/verify, с проверкой staged файла.
 - **Волна 72 — bounded native launcher:** SEC-03v — лимиты stdin и вывода,
   deadlines процессов и fail-closed без повтора после таймаута/overflow.
 - **Волна 71 — native hook file inputs:** SEC-03u — bounded snapshots
@@ -650,6 +652,13 @@
   возможных side effects. Process-group kill best effort, не sandbox; legacy
   invalid-frame/crash fallback всё ещё может повторить side effects. Локально
   проверен Linux; macOS, Windows, реальные клиенты и внешний CI не подтверждены.
+- [x] **SEC-03w: native write snapshots на Unix.** Native baseline, fix и
+  verify используют bounded 4 MiB optimistic snapshots с nofollow/nonblocking
+  open на поддержанных Linux/macOS, проверкой metadata/content и exclusive
+  созданием. Перед публикацией проверяются identity и bytes временного файла.
+  Это не транзакция: остаются гонки после проверки, потеря ACL/xattr и возможные
+  частичные изменения. Windows сохраняет прежний путь; macOS и Windows не
+  проверялись, Linux x86_64 и локальные тесты не заменяют внешний CI.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
