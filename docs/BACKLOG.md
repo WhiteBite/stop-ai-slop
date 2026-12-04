@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 66 — diagnostics:** SEC-03p — bounded docs traversal, diff-test
+  cases, bench history и чтение audit для detbench generator.
 - **Волна 65 — architecture/drift metadata:** SEC-03o — bounded reads
   конфигов и манифестов, ошибочные файловые состояния не скрываются.
 - **Волна 64 — integrity traversal:** SEC-03n — ограниченный обход
@@ -584,6 +586,13 @@
   ограничены 10k/256 MiB. Синтаксически неверный JSON по-прежнему игнорируется;
   это не полный parser, atomic snapshot или native parity. Linux Node 18/20/22
   проверен; Windows/macOS и внешний CI не проверены.
+- [x] **SEC-03p: ограничить Node diagnostics inputs и bench history.**
+  Drift docs enumeration/read budget, strict 4 MiB `--cases` до import, 10k
+  cases, optimistic read/write bench history и bounded audit mining; ошибки
+  не маскируются clean result. `--diff-test` выполняет доверенный JS в текущем
+  процессе (не sandbox, timeout отсутствует), генератор всё ещё пишет corpus
+  напрямую, bench cache/Git и гонки не защищены. Linux Node 18/20/22 проверен;
+  native parity, Windows/macOS и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
@@ -697,7 +706,8 @@
 - [x] **QUAL-02e: ограниченный async supervisor Node mutation.** Один путь
   запуска заменил `spawnSync`; stdin закрыт, вывод ограничен, timeout и SIGINT/
   SIGTERM прерывают операцию. На POSIX живая группа процессов получает SIGKILL;
-  при уже завершившейся оболочке каналы закрываются без сигнала старому group ID.
+  post-exit поведение впоследствии изменено в SEC-03m: сигнал группе теперь
+  отправляется и после выхода оболочки, с оговорённым риском повторного PID.
   Локальные тесты `tests/mutation/process.mjs` проверяют timeout, overflow,
   SIGINT/SIGTERM, наследованные pipes и живую группу на Linux. Windows и macOS не
   подтверждены; Windows убивает только shell, detached процессы могут выжить.

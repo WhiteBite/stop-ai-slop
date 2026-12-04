@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
+import { readRequiredUtf8Text } from "../../ops/file-state/text-snapshot.mjs"
+import { parseUnambiguousJson } from "../../gate/json.mjs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { isDeepStrictEqual } from "node:util"
@@ -71,19 +73,18 @@ export function comparePureFunctions(oldFn, newFn, cases = DEFAULT_DIFF_CASES, r
 export async function runDiffTest(oldSpec, newSpec, root, { casesFile = null } = {}) {
   const left = parseSpec(oldSpec, root)
   const right = parseSpec(newSpec, root)
+  let cases = DEFAULT_DIFF_CASES
+  if (casesFile) {
+    const absCases = resolve(root, casesFile)
+    const parsed = parseUnambiguousJson(readRequiredUtf8Text(absCases, "diff-test cases"))
+    if (!Array.isArray(parsed) || parsed.length > 10000) throw new Error("slop-gate: --cases JSON must be an array of at most 10000 cases")
+    cases = parsed
+  }
   const leftMod = await import(pathToFileURL(left.abs).href)
   const rightMod = await import(pathToFileURL(right.abs).href)
   const oldFn = leftMod[left.exportName]
   const newFn = rightMod[right.exportName]
   if (typeof oldFn !== "function") throw new Error(`slop-gate: export "${left.exportName}" is not a function in ${left.fileRel}`)
   if (typeof newFn !== "function") throw new Error(`slop-gate: export "${right.exportName}" is not a function in ${right.fileRel}`)
-  let cases = DEFAULT_DIFF_CASES
-  if (casesFile) {
-    const absCases = resolve(root, casesFile)
-    if (!existsSync(absCases)) throw new Error(`slop-gate: --cases file not found: ${casesFile}`)
-    const parsed = JSON.parse(readFileSync(absCases, "utf8"))
-    if (!Array.isArray(parsed)) throw new Error("slop-gate: --cases JSON must be an array")
-    cases = parsed
-  }
   return { total: cases.length, findings: comparePureFunctions(oldFn, newFn, cases, right.fileRel) }
 }

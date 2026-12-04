@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync } from "node:fs"
+import { readAuxText, writeAuxText } from "./file-state/aux-text.mjs"
+import { parseUnambiguousJson } from "../gate/json.mjs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { collectFiles, gitToplevel, isProcessLimitError, scanFiles } from "../runtime/git.mjs"
@@ -74,7 +76,22 @@ export function benchSorted(perRepo) {
   }
   return out
 }
+export function readBenchHistory(path) {
+  const input = readAuxText(path, "bench history")
+  if (input === null) return { input, history: {} }
+  const history = parseUnambiguousJson(input.text)
+  const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
+  if (!object(history) || Object.values(history).some((rules) => !object(rules) || Object.values(rules).some((n) => !Number.isSafeInteger(n) || n < 0))) throw new Error("invalid bench history")
+  return { input, history }
+}
+
+export function saveBenchHistory(path, input, history) {
+  writeAuxText(path, input, JSON.stringify(history, null, 2) + "\n", "bench history", 0o666)
+}
+
 export function cmdBench(write) {
+  const historyPath = join(gitToplevel(process.cwd()), "bench-history.json")
+  const { input, history } = readBenchHistory(historyPath)
   const perRepo = {}
   for (const { repo, sha } of BENCH_COHORT) {
     const dir = benchEnsureRepo(repo, sha)
@@ -87,23 +104,12 @@ export function cmdBench(write) {
     console.log(`${repo}: ${total}`)
     for (const [rule, n] of Object.entries(rules)) console.log(`  ${rule} ${n}`)
   }
-  const historyPath = join(gitToplevel(process.cwd()), "bench-history.json")
   if (write) {
-    writeFileSync(historyPath, JSON.stringify(sorted, null, 2) + "\n")
+    saveBenchHistory(historyPath, input, sorted)
     console.log(T("benchWritten", BENCH_COHORT.length))
     return 0
   }
-  let history = {}
-  if (existsSync(historyPath)) {
-    try {
-      const parsed = JSON.parse(readFileSync(historyPath, "utf8"))
-      history = typeof parsed === "object" && parsed !== null ? parsed : {}
-    } catch {
-      history = {}
-    }
-  } else {
-    console.log("slop-gate: bench: история пуста — запишите эталон через --bench-write")
-  }
+  if (input === null) console.log("slop-gate: bench: история пуста — запишите эталон через --bench-write")
   const delta = benchDelta(history, perRepo)
   if (delta.length === 0) {
     console.log(T("benchNoGrowth"))

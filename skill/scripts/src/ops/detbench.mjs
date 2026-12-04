@@ -1,7 +1,9 @@
-import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs"
+import { closeSync, constants, existsSync, fstatSync, openSync, readSync, statSync } from "node:fs"
 import { basename, join } from "node:path"
 import { TextDecoder } from "node:util"
 import { auditLogPath } from "../gate/audit.mjs"
+import { readRequiredUtf8Text } from "./file-state/text-snapshot.mjs"
+import { parseUnambiguousJson } from "../gate/json.mjs"
 import { gitToplevel } from "../runtime/git.mjs"
 import { detectCommentSlop } from "../detect.mjs"
 import { profileFor } from "../profiles.mjs"
@@ -43,16 +45,13 @@ export function entryFires(entry) {
 }
 
 export function mineAuditLog(logPath) {
-  const raw = readFileSync(logPath, "utf8")
+  const raw = readRequiredUtf8Text(logPath, "audit log for detbench")
+  if (raw !== "" && !raw.endsWith("\n")) throw new Error("incomplete audit record")
   const findings = []
   for (const line of raw.split(/\r?\n/)) {
     if (line.trim() === "") continue
-    let event
-    try {
-      event = JSON.parse(line)
-    } catch {
-      continue
-    }
+    const event = parseUnambiguousJson(line)
+    if (event === null || typeof event !== "object" || Array.isArray(event)) throw new Error("invalid audit record")
     if (event?.verdict !== "blocked" || !Array.isArray(event.findings)) continue
     const file = typeof event.filePath === "string" ? basename(event.filePath) : null
     if (file === null) continue
