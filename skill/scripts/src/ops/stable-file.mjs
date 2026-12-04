@@ -16,9 +16,7 @@ function sameVersion(a, b) {
   return sameFileVersion(a, b) && a.mode === b.mode && a.nlink === b.nlink
 }
 
-export function readStableFile(path, label) {
-  assertNoSymlinkComponents(path)
-  const before = lstatSync(path, { bigint: true })
+function readOpenedFile(path, label, before) {
   checkInfo(before, label)
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
   try {
@@ -32,6 +30,21 @@ export function readStableFile(path, label) {
     if (!sameVersion(opened, after) || !sameVersion(after, current) || BigInt(bytes.length) !== after.size) throw new Error(`${label} changed during reading`)
     return { bytes, info: after }
   } finally { closeSync(fd) }
+}
+
+export function readStableFile(path, label) {
+  assertNoSymlinkComponents(path)
+  return readOpenedFile(path, label, lstatSync(path, { bigint: true }))
+}
+
+export function readOptionalStableFile(path, label) {
+  assertNoSymlinkComponents(path)
+  let before
+  try { before = lstatSync(path, { bigint: true }) } catch (error) {
+    if (error?.code === "ENOENT") return null
+    throw error
+  }
+  return readOpenedFile(path, label, before)
 }
 
 export function assertSnapshot(path, original, label) {

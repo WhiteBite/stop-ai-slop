@@ -2,14 +2,11 @@ import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
-import { MAX_INSTALL_BYTES, readStableFile, writeStableFile } from "./stable-file.mjs"
+import { MAX_INSTALL_BYTES, readOptionalStableFile, writeStableFile } from "./stable-file.mjs"
 
 export function readInstallText(root, rel) {
-  let snapshot
-  try { snapshot = readStableFile(join(root, rel), rel) } catch (error) {
-    if (error?.code === "ENOENT") return { snapshot: null, raw: null }
-    throw error
-  }
+  const snapshot = readOptionalStableFile(join(root, rel), rel)
+  if (snapshot === null) return { snapshot: null, raw: null }
   try { return { snapshot, raw: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } }
   catch { return { snapshot, raw: null } }
 }
