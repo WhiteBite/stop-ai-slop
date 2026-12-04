@@ -25,7 +25,7 @@ export function addSelected(out, path) {
 }
 
 // Bounds directory traversal itself, not just the files returned to a scanner.
-export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skippedSegments = new Set(), out = new Set()) {
+export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skippedSegments = new Set(), out = new Set(), shouldEnter = () => true) {
   const stack = dirs.map((dir) => ({ dir, depth: 0 })), visited = new Set()
   let count = 0
   while (stack.length > 0) {
@@ -43,7 +43,7 @@ export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skip
         const full = join(dir, entry.name), rel = toRel(root, full)
         if (isExcludedPath(rel, excludePaths)) continue
         if (entry.isDirectory()) {
-          if (!skippedSegments.has(entry.name)) stack.push({ dir: full, depth: depth + 1 })
+          if (!skippedSegments.has(entry.name) && shouldEnter(entry.name, rel)) stack.push({ dir: full, depth: depth + 1 })
         } else if (predicate(rel)) addSelected(out, full)
       }
     } finally { handle.closeSync() }

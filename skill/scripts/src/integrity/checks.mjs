@@ -3,9 +3,9 @@ import { isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, profileFor } from "../profiles.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
 import { isCodePath } from "../detect.mjs"
-import { readScannable } from "../runtime/diskio.mjs"
+import { readScannable, readScannableSnapshot } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { collectFiles } from "../runtime/git.mjs"
+import { assertScanCount, collectFiles, countScanBytes } from "../runtime/git.mjs"
 import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isSupplyChainTarget } from "./security.mjs"
 import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
@@ -495,8 +495,12 @@ export function checkIntegrityFiles(paths, root, opts = {}) {
   const supplyFiles = collectSupplyChainFiles(paths, root, excludePaths)
   const allFiles = [...new Set([...codeFiles, ...supplyFiles])].sort()
   const findings = []
+  assertScanCount(allFiles)
+  let total = 0
   for (const file of allFiles) {
-    const text = readScannable(file)
+    const input = readScannableSnapshot(file)
+    total = countScanBytes(total, input.bytes)
+    const text = input.text
     if (text === null) continue
     const rel = toRel(root, file)
     if (!isSupplyChainTarget(rel) && isGeneratedFile(rel, text, genCtx)) continue
