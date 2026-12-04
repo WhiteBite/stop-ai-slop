@@ -2,14 +2,10 @@ import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
-import { MAX_INSTALL_BYTES, assertSnapshot, readStableFile, writeStableFile } from "./stable-file.mjs"
+import { MAX_INSTALL_BYTES, assertSnapshot, readOptionalStableFile, writeStableFile } from "./stable-file.mjs"
 
 export function preparePrecommit(path, block, alternatives, open, close) {
-  let snapshot
-  try { snapshot = readStableFile(path, "pre-commit") } catch (error) {
-    if (error?.code !== "ENOENT") throw error
-    snapshot = null
-  }
+  const snapshot = readOptionalStableFile(path, "pre-commit")
   let text = null
   if (snapshot) {
     try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } catch { throw new Error("pre-commit is not valid UTF-8") }
