@@ -36,13 +36,14 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
     function abort(message) {
       if (done || failure) return
       failure = new Error(`slop-gate: ${label} command ${message}`)
-      if (!exited && child.pid !== undefined) {
+      if (child.pid !== undefined) {
         try {
-          if (process.platform === "win32") child.kill("SIGKILL")
-          else process.kill(-child.pid, "SIGKILL")
+          // A shell can exit while descendants still hold its pipes open.
+          if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL")
+          else if (!exited) child.kill("SIGKILL")
         } catch {
-          // The process may have exited between the state check and the signal.
-          try { child.kill("SIGKILL") } catch {}
+          // The process or group may have exited between the check and the signal.
+          if (!exited) try { child.kill("SIGKILL") } catch {}
         }
       }
       child.stdout?.destroy()

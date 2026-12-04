@@ -70,6 +70,11 @@ try {
     writeFileSync(script, `import {spawn} from 'node:child_process'; spawn(process.execPath, ['-e', ${JSON.stringify(child)}], {stdio:'inherit'}); setInterval(() => {}, 1000);\n`)
     await assert.rejects(() => runVerifyCommand(cmd, root, { timeoutMs: 250 }), /timed out/)
     pending(receipt); await delay(1400); assert.equal(existsSync(marker), false)
+    const orphanMarker = join(root, "orphan-late")
+    const orphan = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(orphanMarker)}, 'late'), 1200)`
+    const shellExit = `${quote(process.execPath)} -e ${quote(orphan)} & exit 0`
+    await assert.rejects(() => runVerifyCommand(shellExit, root, { timeoutMs: 250 }), /timed out/)
+    pending(receipt); await delay(1400); assert.equal(existsSync(orphanMarker), false, "timed-out descendants with inherited pipes must be signalled after shell exit")
     const ready = join(root, "ready")
     writeFileSync(script, `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(ready)}, 'ready'); setInterval(() => {}, 1000);\n`)
     const processRun = spawn(process.execPath, [cli, "--verify", "--cmd", cmd], { cwd: root, stdio: ["ignore", "pipe", "pipe"] })

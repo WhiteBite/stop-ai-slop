@@ -28,6 +28,7 @@ jobs:
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
       - run: node tests/receipt/process.mjs
+      - run: node tests/process-supervisor/security.mjs
       - run: node tests/receipt/oversize.mjs
       - run: node tests/receipt/path-encoding.mjs
       - run: node tests/receipt/entry-types.mjs
@@ -87,6 +88,7 @@ jobs:
       - run: node tests/reference-links/documentation.mjs
       - run: node skill/scripts/check-reference-links.mjs
       - run: node tests/pr-triage/test.mjs
+      - run: node tests/pr-triage/security.mjs
 
   rust-core:
     runs-on: ubuntu-latest
