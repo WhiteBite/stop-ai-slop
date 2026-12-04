@@ -9,7 +9,6 @@ import {
   collectCommands,
   harness,
   loadRegistry,
-  mergeHooks,
   renderPath,
   scanJsonc,
   resolveHooksDir,
@@ -65,21 +64,6 @@ export function hasDuplicateJsonKeys(text) {
   return false
 }
 
-function isCanonicalCopilotConfig(text, copilot) {
-  let config
-  try { config = JSON.parse(text); if (hasDuplicateJsonKeys(text)) return false } catch { return false }
-  if (!config || Array.isArray(config) || typeof config !== "object") return false
-  if (Object.keys(config).some((key) => key !== "version" && key !== "hooks") || config.version !== 1) return false
-  if (!config.hooks || typeof config.hooks !== "object" || Array.isArray(config.hooks)) return false
-  const event = copilot.events.find((item) => item.startsWith("pre")) ?? "preToolUse"
-  if (Object.keys(config.hooks).length !== 1 || !Array.isArray(config.hooks[event]) || config.hooks[event].length !== 1) return false
-  const hook = config.hooks[event][0]
-  if (!hook || typeof hook !== "object" || Array.isArray(hook)) return false
-  const timeout = copilot.entryFields.timeoutUnit
-  if (Object.keys(hook).length !== 3 || !Object.keys(hook).every((key) => ["type", "command", timeout].includes(key))) return false
-  return hook.type === (copilot.entryFields.type ?? "command") && hook[timeout] === 30 && agentHookPath(hook.command, ["--pre-tool"]) !== null
-}
-
 export function agentHookSurfaces() {
   return AGENT_HOOK_ADAPTERS.map(({ id, modes }) => ({ id, path: hookTarget(id), shape: hooksOf(id).shape, modes }))
 }
@@ -130,26 +114,19 @@ function ownedNpmScript(command, key) {
   return key === "stop-ai-slop" ? match[2].startsWith("--staged") : match[2] === "scan"
 }
 
-function hasModifiedHookEntry(existing, id, isMine, matcher) {
-  const container = id === "devin" ? existing : existing?.hooks
-  if (!container || typeof container !== "object" || Array.isArray(container)) return false
-  const modes = id === "claude" ? { Stop: "--stop-check", UserPromptSubmit: "--prompt-guard" } : { PreToolUse: "--pre-tool" }
-  for (const [event, entries] of Object.entries(container)) {
-    if (!Array.isArray(entries)) continue
-    for (const group of entries) {
-      if (!group || typeof group !== "object" || Array.isArray(group)) continue
-      if (typeof group.command === "string" && isMine(group.command)) return true
-      if (!Array.isArray(group.hooks)) continue
-      const owned = group.hooks.filter((leaf) => typeof leaf?.command === "string" && isMine(leaf.command))
-      if (owned.length === 0) continue
-      if (!modes[event] || Object.keys(group).some((key) => key !== "hooks" && !(id === "codex" && key === "matcher"))) return true
-      if (id === "codex" && group.matcher !== matcher) return true
-      for (const leaf of owned) {
-        if (leaf.type !== "command" || Object.keys(leaf).some((key) => key !== "type" && key !== "command") || !agentHookPath(leaf.command, [modes[event]])) return true
-      }
-    }
+function appendHookGroups(existing, template, rootScoped) {
+  const merged = { ...existing }
+  const current = rootScoped ? existing : existing.hooks ?? {}
+  const incoming = rootScoped ? template : template.hooks
+  if (!current || typeof current !== "object" || Array.isArray(current)) throw new Error("hook event map is not an object")
+  const events = { ...current }
+  for (const [event, groups] of Object.entries(incoming)) {
+    if (Object.prototype.hasOwnProperty.call(events, event) && !Array.isArray(events[event])) throw new Error("hook event is not an array")
+    events[event] = [...(events[event] ?? []), ...groups]
   }
-  return false
+  if (rootScoped) return events
+  merged.hooks = events
+  return merged
 }
 
 export function hooksDirFor(root) {
@@ -302,8 +279,7 @@ export function cmdInstallHooks(epistemic = false) {
   const stopCmd = useNative ? `sh "${launcher}" --stop-check` : `node "${abs}" --stop-check`
   const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
-  const modes = [...new Set(AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic).flatMap(({ modes: supported }) => supported))]
-  const isMine = (cmd) => agentHookPath(cmd, modes) !== null
+  const isRecognized = (cmd) => agentHookPath(cmd) !== null
   const mergeHook = (id, rel, template, shape) => {
     const file = join(root, rel)
     let existing = null
@@ -327,20 +303,19 @@ export function cmdInstallHooks(epistemic = false) {
         return
       }
     }
-    if (existing !== null && hasModifiedHookEntry(existing, id, isMine, matcher)) {
-      console.log(`slop-gate: ${rel} — пропущен (изменённая запись хука; требуется ручная миграция)`)
+    if (existing !== null && collectCommands(existing, { shape }).some(isRecognized)) {
+      console.log(`slop-gate: ${rel} — пропущен (неподтверждённое владение хуком; требуется ручная проверка)`)
       return
     }
     let merged
     try {
-      merged = mergeHooks(existing ?? {}, template, { shape, isMine })
+      merged = appendHookGroups(existing ?? {}, template, id === "devin")
     } catch {
-      console.log(`slop-gate: ${rel} — не объект, пропущен`)
+      console.log(`slop-gate: ${rel} — несовместимая структура хуков, пропущен`)
       return
     }
-    const hadOwn = existing !== null && collectCommands(existing, { shape }).some(isMine)
     writeJsonAtomic(file, merged, { backup: false })
-    console.log(`slop-gate: ${rel} — ${hadOwn ? "хук обновлён" : "хук добавлен"}`)
+    console.log(`slop-gate: ${rel} — хук добавлен`)
   }
   mergeHook(
     "codex", hookTarget("codex"),
@@ -368,11 +343,11 @@ export function cmdInstallHooks(epistemic = false) {
   const prev = copilotExists ? readUtf8Strict(vscodeFile) : null
   if (copilotExists && prev === null) {
     console.log(`slop-gate: ${vscodeRel} — пропущен (не UTF-8)`)
-  } else if (prev !== null && prev !== vscodeData && !isCanonicalCopilotConfig(prev, copilot)) {
+  } else if (prev !== null && prev !== vscodeData) {
     console.log(`slop-gate: ${vscodeRel} — пропущен (чужой или изменённый конфиг)`)
   } else {
     if (prev !== vscodeData) writeJsonAtomic(vscodeFile, vscodeObj, { backup: false })
-    console.log(`slop-gate: ${vscodeRel} — ${prev === null ? "создан" : prev === vscodeData ? "уже на месте" : "обновлён"}`)
+    console.log(`slop-gate: ${vscodeRel} — ${prev === null ? "создан" : "уже на месте"}`)
   }
   console.log(`slop-gate: добавьте в ${hookTarget("gemini")}:`)
   console.log(`"hooks": ${JSON.stringify({ BeforeTool: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool", timeout: 60000 }] }] }, null, 2)}`)
