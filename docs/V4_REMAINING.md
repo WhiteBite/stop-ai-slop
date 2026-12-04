@@ -12,7 +12,7 @@ This is not a completion percentage or proof of full parity.
 the upstream v2.0.0 tag manifest. It is shipped inside `skill/`; it is deliberately
 not an npm runtime dependency. `skill/scripts/src/ops/install.mjs` uses the kit
 for registry paths, hook command inspection, JSON tokenization and path checks;
-`doctor.mjs` uses its install checks. Project-owned installer code plans and
+`doctor.mjs` uses its drift and marker readers. Project-owned installer code plans and
 writes package, pre-commit, hook JSON and rules files. The self-test verifies vendored hashes and lock
 consistency. Skill-copy and offline npm-install tests exercise hook installation;
 12 installed files match the v1.10.5 baseline after the upgrade.
@@ -56,8 +56,11 @@ the same best-effort version checks and exclusive hard-link creation. A
 read-only target requiring changes aborts the plan before writes. Merging
 reserializes existing shared JSON and can change formatting or remove a BOM.
 Duplicate keys and invalid UTF-8 are skipped; package.json instead aborts on
-these errors. Races, metadata loss and partial multi-file writes remain. See
-`docs/HARNESS_SUPPORT.md`.
+these errors. Doctor reads package.json, pre-commit and hook JSON with bounded
+4 MiB snapshots and reports unsafe types, malformed UTF-8 and ambiguous JSON
+or markers; other doctor inputs do not yet share those limits. This is not a
+filesystem snapshot. Races, metadata loss and partial multi-file writes remain.
+See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
 an experimental POSIX launcher can use a user-supplied native binary for its
