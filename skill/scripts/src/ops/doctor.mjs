@@ -1,15 +1,16 @@
 import { execFileSync } from "node:child_process"
-import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { accessSync, constants, existsSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { T } from "../runtime/i18n.mjs"
-import { loadConfig } from "../runtime/config.mjs"
-import { loadBaseline } from "../baseline.mjs"
+import { parseConfigText } from "../runtime/config.mjs"
+import { parseBaselineText } from "../baseline.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 import { agentHookPath, agentHookSurfaces, hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
 import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
 import { extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
-import { doctorHookConfig, doctorPackage, doctorPrecommit } from "./doctor-files.mjs"
+import { doctorHookConfig, doctorPackage, doctorPrecommit, readDoctorText } from "./doctor-files.mjs"
+import { findDoctorPlugin } from "./doctor-plugins.mjs"
 
 const HOOK_INVOCATION_RE = /node\s+"([^"]+)"\s+--staged/
 
@@ -122,27 +123,31 @@ export function cmdDoctor() {
     bad(T("doctorPkgUnreadable", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
-  if (existsSync(join(root, ".stop-ai-slop.yaml"))) {
-    try {
-      loadConfig(root)
-      ok(T("doctorConfigOk"))
-    } catch (error) {
-      bad(T("doctorConfigBad", error instanceof Error ? error.message : String(error)))
-    }
+  const configPath = join(root, ".stop-ai-slop.yaml")
+  try {
+    const text = readDoctorText(configPath, ".stop-ai-slop.yaml")
+    if (text !== null) { parseConfigText(text, configPath); ok(T("doctorConfigOk")) }
+  } catch (error) {
+    bad(T("doctorConfigBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
-  if (existsSync(join(root, "stop-ai-slop.baseline.txt"))) {
-    const baseline = loadBaseline(root)
-    info(T("doctorBaseline", baseline.fp.size > 0 ? baseline.fp.size : baseline.legacy.size))
+  try {
+    const text = readDoctorText(join(root, "stop-ai-slop.baseline.txt"), "baseline")
+    if (text !== null) {
+      const baseline = parseBaselineText(text)
+      info(T("doctorBaseline", baseline.fp.size > 0 ? baseline.fp.size : baseline.legacy.size))
+    }
+  } catch (error) {
+    bad(T("doctorBaselineBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
   const pluginsDir = join(homedir(), ".config", "opencode", "plugins")
-  if (existsSync(pluginsDir)) {
-    const stub = readdirSync(pluginsDir, { withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.endsWith(".ts"))
-      .find((e) => readFileSync(join(pluginsDir, e.name), "utf8").includes("comment-gate.ts"))
-    if (stub === undefined) info(T("doctorPluginNone"))
-    else info(T("doctorPluginFound", stub.name))
+  try {
+    const stub = findDoctorPlugin(pluginsDir)
+    if (stub !== null) info(T("doctorPluginFound", sanitizeQuotedSnippet(stub, 200)))
+    else if (existsSync(pluginsDir)) info(T("doctorPluginNone"))
+  } catch (error) {
+    bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
   if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))

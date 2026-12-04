@@ -106,6 +106,8 @@
   исходной проверки больше не трактуется как заранее отсутствовавший файл.
 - **Волна 49 — bounded doctor surfaces:** SEC-02q — диагностика установленного
   package, pre-commit и hook JSON без неограниченного чтения.
+- **Волна 50 — bounded doctor inputs:** SEC-02r — config, baseline и
+  ограниченное перечисление OpenCode plugins при диагностике.
 - **Далее:** в первую очередь P0-безопасность и P1-интеграции/качество;
   задачи, требующие подтверждения внешних систем, остаются открытыми.
 
@@ -388,8 +390,19 @@
   управляющих символов в диагностике. `tests/harness-install/doctor-stability.mjs`
   проверяет лимит, типы, повреждение и отсутствие записи на Linux Node 18.20.8,
   20.20.2 и 22.22.3. Это не атомарный snapshot или гарантия выполнения hooks;
-  config, baseline, OpenCode plugins и другие источники doctor пока отдельно не
-  ограничены. Windows/macOS и внешний CI не проверены.
+  config, baseline и OpenCode plugins на момент волны отдельно не ограничивались
+  (ограничены в SEC-02r); внешние процессы остаются открыты. Windows/macOS и внешний CI не проверены.
+
+- [x] **SEC-02r: bounded вспомогательные данные doctor.** Config и baseline
+  диагностируются из проверенного 4 MiB snapshot с отказом на не-UTF-8,
+  symlink/hardlink и special files. Переиспользуются отдельные pure parsers;
+  другие режимы продолжают читать эти файлы по прежнему контракту. Перебор
+  OpenCode plugins ограничен 5000 entries, 256 regular `.ts` и суммарно 32 MiB
+  при 4 MiB на файл; symlink и специальные entries при перечислении пропускаются,
+  ошибки чтения выводятся. `tests/harness-install/doctor-aux.mjs` проверяет
+  границы, файлы и подмены на Linux Node 18.20.8, 20.20.2 и 22.22.3. Это
+  best effort, не snapshot дерева и не лимит процессов; Windows/macOS и
+  внешний CI не проверены.
 
 - [ ] **SEC-02: installer и файловые операции.** Спроектировать ownership,
   безопасные миграцию/uninstall, preflight и частичный rollback; протестировать

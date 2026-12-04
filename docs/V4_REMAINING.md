@@ -58,8 +58,11 @@ reserializes existing shared JSON and can change formatting or remove a BOM.
 Duplicate keys and invalid UTF-8 are skipped; package.json instead aborts on
 these errors. Doctor reads package.json, pre-commit and hook JSON with bounded
 4 MiB snapshots and reports unsafe types, malformed UTF-8 and ambiguous JSON
-or markers; other doctor inputs do not yet share those limits. This is not a
-filesystem snapshot. Races, metadata loss and partial multi-file writes remain.
+or markers. Doctor also reads config and baseline with 4 MiB limits; OpenCode
+plugin inspection visits at most 5000 directory entries, 256 regular .ts files
+and 32 MiB in total (4 MiB per file), skipping symlink and non-regular entries
+at enumeration. These doctor checks do not change config/baseline reads in other
+modes, do not limit external processes, and are not an atomic filesystem snapshot. Races, metadata loss and partial multi-file writes remain.
 See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
