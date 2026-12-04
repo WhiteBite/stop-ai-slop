@@ -117,6 +117,7 @@ jobs:
       - run: node tests/native-hook/config.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/patches.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+      - run: node tests/native-hook/launcher-security.mjs
       - run: node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop

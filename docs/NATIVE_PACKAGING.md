@@ -97,6 +97,7 @@ unsupported or failed native invocations use Node as described in
 variable makes the installed launcher use Node. Reinstalling with a different
 opt-in does not rewrite existing scanner-like hooks; review and manually migrate
 the intended entries if you want to change the installed command. The launcher
-is POSIX-only, even though the CLI and local packaging support Windows. Native
+is POSIX-only and requires Node even when the native binary is available; see
+`V4_REMAINING.md` for limits and failure behavior. The CLI and local packaging support Windows. Native
 and fallback semantics still have documented limitations; real harness and
 cross-platform validation remain release blockers.
