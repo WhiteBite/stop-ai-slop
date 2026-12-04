@@ -17,9 +17,9 @@ function run(cmd, args, input, extra = {}) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr }
 }
 const cases = [
-  { arg: [], node: "--pre-tool", mode: "--pre-tool-native-framed", input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: "file.js", content: "export const a = 1;" } }) },
-  { arg: ["--prompt-guard"], node: "--prompt-guard", mode: "--prompt-guard-native-framed", input: JSON.stringify({ prompt: "isn't that right?" }) },
-  { arg: ["--stop-check"], node: "--stop-check", mode: "--stop-check-native-framed", input: JSON.stringify({ commands: ["git commit --no-verify"] }) },
+  { arg: [], node: "--pre-tool", mode: "--pre-tool-native-framed", frame: "stop-ai-slop-pre-tool-frame-v1", input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: "file.js", content: "export const a = 1;" } }) },
+  { arg: ["--prompt-guard"], node: "--prompt-guard", mode: "--prompt-guard-native-framed", frame: "stop-ai-slop-prompt-guard-frame-v1", input: JSON.stringify({ prompt: "isn't that right?" }) },
+  { arg: ["--stop-check"], node: "--stop-check", mode: "--stop-check-native-framed", frame: "stop-ai-slop-stop-guard-frame-v1", input: JSON.stringify({ commands: ["git commit --no-verify"] }) },
 ]
 try {
   const wrapper = join(dir, "wrapper"), log = join(dir, "exec.log")
@@ -42,13 +42,16 @@ try {
     ]) {
       writeFileSync(fake, `#!/bin/sh\n${script}\n`, { mode: 0o755 })
       const actual = run("sh", [launcher, ...c.arg], c.input, { STOP_AI_SLOP_NATIVE_BIN: fake })
-      assert.deepEqual(actual, expected, `fallback ${c.node}: ${script}`)
+      assert.equal(actual.status, 2, `fail closed ${c.node}: ${script}`)
+      assert.equal(actual.stdout, ""); assert.match(actual.stderr, /native invalid frame/)
     }
+    writeFileSync(fake, `#!/bin/sh\nprintf '${c.frame}\\n'\nexit 75\n`, { mode: 0o755 })
+    assert.deepEqual(run("sh", [launcher, ...c.arg], c.input, { STOP_AI_SLOP_NATIVE_BIN: fake }), expected, `clean delegation ${c.node}`)
   }
   writeFileSync(fake, '#!/bin/sh\nprintf "stop-ai-slop-prompt-guard-frame-v1\\nhello\\n\\n"\nprintf "warning\\n" >&2\nexit 0\n', { mode: 0o755 })
   assert.deepEqual(run("sh", [launcher, "--prompt-guard"], "x", { STOP_AI_SLOP_NATIVE_BIN: fake }), { status: 0, stdout: "hello\n\n", stderr: "warning\n" })
   writeFileSync(fake, '#!/bin/sh\nprintf "stop-ai-slop-stop-guard-frame-v1\\nblocked\\n"\nexit 1\n', { mode: 0o755 })
   assert.deepEqual(run("sh", [launcher, "--stop-check"], "x", { STOP_AI_SLOP_NATIVE_BIN: fake }), { status: 1, stdout: "blocked\n", stderr: "" })
   assert.ok(!readdirSync(dir).some((name) => name.startsWith("stop-ai-slop-hook.")), "temporary files cleaned")
-  console.log("framed launcher: single native process, legacy fallback, buffered failure, status and output checks passed")
+  console.log("framed launcher: single native process, clean delegation, fail-closed frames, status and output checks passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }

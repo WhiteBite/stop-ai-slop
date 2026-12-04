@@ -26,7 +26,8 @@ try {
   assert.deepEqual(run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: join(dir, "missing") }), node(safe))
   const old = join(dir, "old-native")
   writeFileSync(old, '#!/bin/sh\nif [ "$1" = "--native-prompt-protocol" ]; then echo stop-ai-slop-prompt-guard-v1; exit 0; fi\nexit 0\n', { mode: 0o755 })
-  assert.deepEqual(run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: old }), node(safe))
+  const oldResult = run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: old })
+  assert.equal(oldResult.status, 2); assert.match(oldResult.stderr, /native invalid frame/)
   const log = join(dir, "node.log"), observer = join(dir, "observer.cjs")
   writeFileSync(observer, `if (process.argv[1]?.endsWith('/scan.mjs')) require('node:fs').appendFileSync(process.env.NODE_OBSERVER_LOG, 'invoked\\n')`)
   const observe = { NODE_OPTIONS: `--require=${observer}`, NODE_OBSERVER_LOG: log }
