@@ -1,14 +1,12 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, lstatSync, readdirSync, statSync } from "node:fs"
+import { lstatSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { SECURITY_RULES } from "../rules.mjs"
-import { isExcludedPath, toRel } from "./paths.mjs"
+import { addSelected, isExcludedPath, selectedPath, toRel, walkMatchingFiles } from "./paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
 import { detectCommentSlop, isCodePath } from "../detect.mjs"
 import { readScannableSnapshot } from "./diskio.mjs"
-import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
-import { T } from "./i18n.mjs"
 
 const GIT_TIMEOUT_MS = 10000
 const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
@@ -18,11 +16,18 @@ export function gitListedFiles(root) {
     const out = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
       ...GIT_OPTIONS,
       cwd: root,
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
+      maxBuffer: 32 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     })
-    return out.split("\0").filter((s) => s !== "")
+    let text
+    try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-files emitted non-UTF-8 paths") }
+    if (text !== "" && !text.endsWith("\0")) throw new Error("git ls-files emitted incomplete paths")
+    const names = text.split("\0").filter((s) => s !== "")
+    if (names.length > 100000) throw new Error("git ls-files exceeds 100000 entries")
+    for (const name of names) {
+      if (name.length > 4096 || isAbsolute(name) || name.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && name.includes("\\"))) throw new Error("git ls-files emitted unsafe path")
+    }
+    return names
   } catch (error) {
     if (isNotARepoError(error)) return null
     throw new Error(`git ls-files failed: ${gitErrorText(error)}`)
@@ -30,53 +35,37 @@ export function gitListedFiles(root) {
 }
 
 export function collectFiles(paths, root, excludePaths = []) {
-  const out = []
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name)
-      if (entry.isDirectory()) {
-        if (!CLI_SKIPPED_SEGMENTS.has(entry.name) && !isExcludedPath(toRel(root, full), excludePaths)) walk(full)
-      } else if (isCodePath(toRel(root, full), [...CLI_SKIPPED_SEGMENTS]) && !isExcludedPath(toRel(root, full), excludePaths)) {
-        out.push(full)
-      }
-    }
-  }
-  const outsideDirs = []
+  if (paths.length > 10000) throw new Error("selection exceeds 10000 paths")
+  const out = new Set(), insideDirs = [], outsideDirs = []
   for (const p of paths) {
-    const abs = resolve(root, p)
-    assertNoSymlinkComponents(abs)
-    if (!existsSync(abs)) throw new Error(T("pathMissing", p))
-    if (!statSync(abs).isDirectory()) {
-      if (profileFor(toRel(root, abs)) !== null && !isExcludedPath(toRel(root, abs), excludePaths)) out.push(abs)
-      continue
-    }
-    const rel = toRel(root, abs)
-    if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
+    const abs = resolve(root, p), info = selectedPath(abs), rel = toRel(root, abs)
+    if (isExcludedPath(rel, excludePaths)) continue
+    if (!info.isDirectory()) {
+      if (profileFor(rel) !== null) addSelected(out, abs)
+    } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
+    else insideDirs.push(abs)
   }
   const listed = gitListedFiles(root)
   if (listed !== null) {
-    const prefixes = paths
-      .map((p) => resolve(root, p))
-      .filter((abs) => existsSync(abs) && statSync(abs).isDirectory() && !outsideDirs.includes(abs))
-      .map((abs) => toRel(root, abs))
+    const prefixes = new Set(insideDirs.map((abs) => toRel(root, abs)))
     for (const rel of listed) {
-      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
-      if (isExcludedPath(rel, excludePaths)) continue
-      if (!prefixes.some((p) => p === "" || rel === p || rel.startsWith(p + "/"))) continue
+      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
+      let parent = rel, included = prefixes.has("") || prefixes.has(rel)
+      while (!included) {
+        const slash = parent.lastIndexOf("/")
+        if (slash < 0) break
+        parent = parent.slice(0, slash)
+        included = prefixes.has(parent)
+      }
+      if (!included) continue
       const abs = join(root, rel)
       // Git includes deleted tracked paths; those are not working-tree scan inputs.
       if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
-      out.push(abs)
+      addSelected(out, abs)
     }
-    for (const d of outsideDirs) walk(d)
-    return [...new Set(out)].sort()
-  }
-  for (const p of paths) {
-    const abs = resolve(root, p)
-    if (existsSync(abs) && statSync(abs).isDirectory() && !outsideDirs.includes(abs)) walk(abs)
-  }
-  for (const d of outsideDirs) walk(d)
-  return [...new Set(out)]
+  } else outsideDirs.push(...insideDirs)
+  walkMatchingFiles(outsideDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out)
+  return [...out].sort()
 }
 
 export function assertScanCount(files) {
