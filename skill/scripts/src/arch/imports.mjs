@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
+import { readAuxText } from "../ops/file-state/aux-text.mjs"
 import { dirname, extname, join, posix, resolve } from "node:path"
 import { toRel } from "../runtime/paths.mjs"
 
@@ -42,9 +43,10 @@ function stripJsonComments(text) {
 export function loadTsConfigPaths(root) {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
     const p = join(root, name)
-    if (!existsSync(p)) continue
+    const input = readAuxText(p, `architecture metadata ${name}`)
+    if (input === null) continue
     try {
-      const parsed = JSON.parse(stripJsonComments(readFileSync(p, "utf8")))
+      const parsed = JSON.parse(stripJsonComments(input.text))
       const opts = parsed?.compilerOptions ?? {}
       const baseUrl = typeof opts.baseUrl === "string" ? opts.baseUrl : "."
       const paths = typeof opts.paths === "object" && opts.paths !== null ? opts.paths : {}
@@ -69,13 +71,10 @@ export function loadTsConfigPaths(root) {
 
 export function loadGoModule(root) {
   const p = join(root, "go.mod")
-  if (!existsSync(p)) return null
-  try {
-    const m = /^module\s+(\S+)/m.exec(readFileSync(p, "utf8"))
-    return m ? m[1] : null
-  } catch {
-    return null
-  }
+  const input = readAuxText(p, "architecture metadata go.mod")
+  if (input === null) return null
+  const m = /^module\s+(\S+)/m.exec(input.text)
+  return m ? m[1] : null
 }
 
 function stripCCommentsPreserveLines(text) {

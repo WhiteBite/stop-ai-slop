@@ -8,6 +8,8 @@
 
 ## Волны
 
+- **Волна 65 — architecture/drift metadata:** SEC-03o — bounded reads
+  конфигов и манифестов, ошибочные файловые состояния не скрываются.
 - **Волна 64 — integrity traversal:** SEC-03n — ограниченный обход
   supply-chain файлов и общий бюджет source inputs для Node integrity.
 - **Волна 63 — process supervision:** SEC-03m — cleanup POSIX process group
@@ -575,6 +577,13 @@
   не скрывает. Совокупный integrity input ограничен 10k файлов/256 MiB.
   Это не атомарный snapshot; скрытые/skipped директории вне покрытия, native
   parity, Windows/macOS и внешний CI не подтверждены.
+- [x] **SEC-03o: ограничить Node architecture/drift metadata.** TS/JS config,
+  go.mod, package.json, Cargo.toml, pyproject.toml и requirements.txt читаются
+  optimistic 4 MiB UTF-8 snapshot; unsafe/changed paths и ошибки дают CLI 2
+  или MCP tool error. Поиск package не выходит за root. Drift source inputs
+  ограничены 10k/256 MiB. Синтаксически неверный JSON по-прежнему игнорируется;
+  это не полный parser, atomic snapshot или native parity. Linux Node 18/20/22
+  проверен; Windows/macOS и внешний CI не проверены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
