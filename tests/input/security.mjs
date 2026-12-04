@@ -15,7 +15,7 @@ const run = (args, input) => spawnSync(process.execPath, [cli, ...args], { cwd: 
 try {
   const modes = [["--pre-tool"], ["--stdin-path"], ["--prompt-guard"], ["--stop-check", "--no-receipt-required"], ["--prose", "--pr-body"]]
   for (const args of modes) {
-    const boundary = run(args, " ".repeat(limit)); assert.equal(boundary.error, undefined, `${args}: ${boundary.error?.message}`); assert.equal(boundary.status, 0, `${args}: ${boundary.stderr}`)
+    const boundary = run(args, "{}" + " ".repeat(limit - 2)); assert.equal(boundary.error, undefined, `${args}: ${boundary.error?.message}`); assert.equal(boundary.status, 0, `${args}: ${boundary.stderr}`)
     for (const [name, input, pattern] of [["oversize", " ".repeat(limit + 1), /exceeds 4 MiB/], ["invalid", Buffer.from([0xff]), /UTF-8/], ["nul", Buffer.from([0]), /NUL/]]) {
       const out = run(args, input)
       // An early close may cause EPIPE in the sending parent after the child rejected input.

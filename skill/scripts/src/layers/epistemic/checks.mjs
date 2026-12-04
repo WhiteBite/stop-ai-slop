@@ -1,4 +1,5 @@
 import { readRequiredUtf8Text } from "../../ops/file-state/text-snapshot.mjs"
+import { parseHookObject } from "../../gate/json.mjs"
 import { checkReceipt } from "../verify/receipt.mjs"
 
 export const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
@@ -21,18 +22,17 @@ function extractFromTranscript(transcriptPath) {
   const raw = readRequiredUtf8Text(transcriptPath, "transcript")
   const commands = []
   let lastAssistant = ""
+  let lineNo = 0
   for (const line of raw.split("\n")) {
+    lineNo++
     const t = line.trim()
-    if (!t.startsWith("{")) continue
-    try {
-      const obj = JSON.parse(t)
-      if (obj.role === "assistant" && typeof obj.content === "string") lastAssistant = obj.content
-      if (typeof obj.last_assistant_message === "string") lastAssistant = obj.last_assistant_message
-      if (obj.tool_name === "Bash" && typeof obj.tool_input?.command === "string") commands.push(obj.tool_input.command)
-      if (typeof obj.command === "string") commands.push(obj.command)
-    } catch {
-      continue
-    }
+    if (t === "") continue
+    let obj
+    try { obj = parseHookObject(t) } catch (error) { throw new Error(`invalid transcript line ${lineNo}: ${error.message}`) }
+    if (obj.role === "assistant" && typeof obj.content === "string") lastAssistant = obj.content
+    if (typeof obj.last_assistant_message === "string") lastAssistant = obj.last_assistant_message
+    if (obj.tool_name === "Bash" && typeof obj.tool_input?.command === "string") commands.push(obj.tool_input.command)
+    if (typeof obj.command === "string") commands.push(obj.command)
   }
   return { text: lastAssistant, commands }
 }
@@ -41,8 +41,7 @@ export function parseStopPayload(rawInput) {
   const trimmed = String(rawInput ?? "").trim()
   if (trimmed === "") return { message: "", commands: [], isJson: false }
   if (trimmed.startsWith("{")) {
-    let parsed
-    try { parsed = JSON.parse(trimmed) } catch { return { message: trimmed, commands: [], isJson: false } }
+    const parsed = parseHookObject(trimmed)
     const fromTranscript = extractFromTranscript(parsed?.transcript_path)
     const message = String(parsed?.last_assistant_message ?? parsed?.message ?? parsed?.text ?? fromTranscript.text ?? "")
     const commands = [
@@ -116,13 +115,9 @@ export function evaluatePromptGuard(rawInput) {
   let prompt = trimmed
   let isJson = false
   if (trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed)
-      prompt = String(parsed.prompt ?? parsed.user_prompt ?? parsed.text ?? "")
-      isJson = true
-    } catch {
-      prompt = trimmed
-    }
+    const parsed = parseHookObject(trimmed)
+    prompt = String(parsed.prompt ?? parsed.user_prompt ?? parsed.text ?? "")
+    isJson = true
   }
   const m = CONFIRMATION_TRAP_RE.exec(prompt)
   if (m === null) return { triggered: false, isJson, additionalContext: "" }

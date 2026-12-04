@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 61 — Node hook JSON:** SEC-03k — malformed и неоднозначный JSON
+  hooks/MCP/transcript отвергается; полный schema contract и native parity
+  отдельных негативных случаев остаются открытыми.
+
 - **Волна 60 — вспомогательные входы и процессы:** SEC-03j — snapshots
   input/layers/transcript, безопаснее trend writer и deadlines выбранных Git/
   doctor/arch/bench вызовов; другие поверхности и race-free модель открыты.
@@ -529,6 +533,14 @@
   malformed transcript lines всё ещё пропускаются, JSON не валидируется как
   полная схема. Linux Node 18/20/22; native parity новых ограничений, другие
   ОС, ACL/xattrs и внешний CI не подтверждены.
+
+- [x] **SEC-03k: строгий Node hook JSON.** Синтаксис, повторные (включая
+  escaped) ключи, некорректный Unicode/NUL, depth 64 и 100000 values/keys
+  проверяются до обработки hook и MCP; malformed transcript lines отклоняются.
+  Pre-tool/stdin-path при некорректном JSON возвращают 2; без цели и неизвестные
+  события всё ещё могут игнорироваться. Нет полной schema-валидации, и native
+  fast path может принимать случаи, которые отклоняет Node: это не parity и не
+  проверка реального клиента. Linux Node 18/20/22; Windows/macOS и CI не проверены.
 
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,

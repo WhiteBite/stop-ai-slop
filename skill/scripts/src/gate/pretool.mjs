@@ -10,9 +10,9 @@ import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { failsGate, findingsToText, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
-import { T } from "../runtime/i18n.mjs"
 import { loadConfig } from "../runtime/config.mjs"
 import { readInputStream } from "./input.mjs"
+import { parseHookObject } from "./json.mjs"
 
 function configOrError(root) {
   try { return { config: loadConfig(root) } } catch (error) {
@@ -29,10 +29,11 @@ export async function cmdStdinPath(fixSuggestions = false) {
   }
   let filePath = null
   try {
-    const parsed = JSON.parse(payload)
+    const parsed = parseHookObject(payload)
     filePath = parsed?.tool_input?.file_path ?? parsed?.tool_input?.filePath ?? null
-  } catch {
-    filePath = null
+  } catch (error) {
+    process.stderr.write(`slop-gate: invalid hook payload: ${error.message}\n`)
+    return 2
   }
   if (typeof filePath !== "string" || filePath === "") return 0
   const root = gitToplevel(process.cwd())
@@ -94,10 +95,10 @@ export async function cmdPreTool() {
   }
   let payload
   try {
-    payload = JSON.parse(raw)
-  } catch {
-    process.stderr.write(T("preToolNotJson") + "\n")
-    return 0
+    payload = parseHookObject(raw)
+  } catch (error) {
+    process.stderr.write(`slop-gate: invalid hook payload: ${error.message}\n`)
+    return 2
   }
   const ti = payload?.tool_input ?? {}
   const shaped = shapeTool(payload?.tool_name, ti)

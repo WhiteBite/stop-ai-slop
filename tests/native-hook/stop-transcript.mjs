@@ -35,7 +35,7 @@ try {
   ]
   let count = 0
   for (const events of transcripts) {
-    writeFileSync(transcript, `not json\n${events.map((e) => JSON.stringify(e)).join("\n")}\n`)
+    writeFileSync(transcript, `${events.map((e) => JSON.stringify(e)).join("\n")}\n`)
     for (const variant of variants) {
       const payload = { transcript_path: transcript, ...variant }
       assert.deepEqual(rust(payload), node(payload), JSON.stringify({ events, variant }))

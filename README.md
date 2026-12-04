@@ -550,6 +550,8 @@ node skill/scripts/scan.mjs --audit 50     # last 50
 
 Node `--input`, `--layers` and Stop transcript files use bounded 4 MiB UTF-8 snapshots. Trend history uses bounded optimistic writes; these are not race-free and may change file metadata. Selected Git, doctor and deslop child processes have deadlines, not sandbox or process-tree guarantees.
 
+Node hook JSON rejects malformed payloads, duplicate keys and invalid Unicode; nonblank Stop transcript lines must be unambiguous JSON objects. This is not full schema validation, and optional native fast paths have not been verified against all these negative cases.
+
 Node one-shot hook/stdin prose input is limited to 4 MiB, strict UTF-8 without NUL, and a 10-second input deadline. MCP limits NDJSON messages to 4 MiB, batches to 4096 messages and 32 tool calls, and responses to 8 MiB; it remains running after malformed or oversized lines. These are input/output bounds, not a sandbox.
 
 Node source, UI and prose selection bounds fallback traversal (100,000 entries, depth 64) and selected files (10,000); Git listing is capped at 32 MiB and 100,000 UTF-8 paths. Selection is not an atomic filesystem snapshot.
