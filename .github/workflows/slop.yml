@@ -136,6 +136,7 @@ jobs:
       - run: node tests/detection-quality/challenge.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/fullscan.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
+      - run: node tests/native-receipt/file-security.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/limits.mjs target/release/stop-ai-slop
       - run: node tests/native-verify/test.mjs target/release/stop-ai-slop
       - run: node tests/native-mutation/test.mjs target/release/stop-ai-slop

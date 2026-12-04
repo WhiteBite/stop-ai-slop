@@ -4,10 +4,12 @@ use serde_json::{Map, Value};
 use slop_core::{cmp_js_strings, sha256, Finding, Severity};
 use std::{
     fs, io,
-    io::Read,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+#[cfg(not(unix))]
+use std::io::Read;
 
 const SKIP: &[&str] = &[
     "node_modules",
@@ -46,6 +48,8 @@ fn walk(
     if depth > MAX_DEPTH {
         return Err("workspace exceeds receipt depth limit (64)".into());
     }
+    #[cfg(unix)]
+    slop_core::stable_file::require_existing_path(dir)?;
     for item in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let item = item.map_err(|e| e.to_string())?;
         *count += 1;
@@ -102,6 +106,7 @@ pub(crate) fn tree(root: &Path, config: &Config) -> Result<(String, usize), Stri
 }
 
 // Best-effort detection of path replacement and changes during a read; not a snapshot lock.
+#[cfg(any(test, not(unix)))]
 pub(crate) fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     if !a.is_file() || !b.is_file() || a.len() != b.len() || a.modified().ok() != b.modified().ok()
     {
@@ -138,36 +143,49 @@ fn read_stable_bounded(
             "{rel}: changed type or exceeds {limit_label}; native receipt check refused"
         ));
     }
-    let file = fs::File::open(path).map_err(|e| format!("{rel}: {e}"))?;
-    let opened = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
-    if !same_version(&before, &opened) {
-        return Err(format!("{rel}: changed before receipt read"));
-    }
-    if remaining.is_some_and(|remaining| opened.len() > remaining) {
-        return Err("workspace exceeds 256 MiB receipt size limit".into());
-    }
-    let mut bytes = Vec::new();
-    (&file)
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("{rel}: {e}"))?;
-    if bytes.len() as u64 > limit {
-        return Err(format!(
-            "{rel}: exceeds {limit_label}; native receipt check refused"
-        ));
-    }
-    let after = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
-    let current = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
-    if !same_version(&opened, &after)
-        || !same_version(&after, &current)
-        || bytes.len() as u64 != after.len()
+    #[cfg(unix)]
     {
-        return Err(format!("{rel}: changed during receipt read"));
+        let snapshot = slop_core::stable_file::read_shared_with_limit(path, limit)
+            .map_err(|e| format!("{rel}: {e}"))?
+            .ok_or_else(|| format!("{rel}: file disappeared"))?;
+        if remaining.is_some_and(|max| snapshot.bytes.len() as u64 > max) {
+            return Err("workspace exceeds 256 MiB receipt size limit".into());
+        }
+        Ok(snapshot.bytes)
     }
-    if remaining.is_some_and(|remaining| bytes.len() as u64 > remaining) {
-        return Err("workspace exceeds 256 MiB receipt size limit".into());
+    #[cfg(not(unix))]
+    {
+        let file = fs::File::open(path).map_err(|e| format!("{rel}: {e}"))?;
+        let opened = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
+        if !same_version(&before, &opened) {
+            return Err(format!("{rel}: changed before receipt read"));
+        }
+        if remaining.is_some_and(|remaining| opened.len() > remaining) {
+            return Err("workspace exceeds 256 MiB receipt size limit".into());
+        }
+        let mut bytes = Vec::new();
+        (&file)
+            .take(limit + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("{rel}: {e}"))?;
+        if bytes.len() as u64 > limit {
+            return Err(format!(
+                "{rel}: exceeds {limit_label}; native receipt check refused"
+            ));
+        }
+        let after = file.metadata().map_err(|e| format!("{rel}: {e}"))?;
+        let current = fs::symlink_metadata(path).map_err(|e| format!("{rel}: {e}"))?;
+        if !same_version(&opened, &after)
+            || !same_version(&after, &current)
+            || bytes.len() as u64 != after.len()
+        {
+            return Err(format!("{rel}: changed during receipt read"));
+        }
+        if remaining.is_some_and(|remaining| bytes.len() as u64 > remaining) {
+            return Err("workspace exceeds 256 MiB receipt size limit".into());
+        }
+        Ok(bytes)
     }
-    Ok(bytes)
 }
 
 // Strictly parse the ISO timestamp written by Date.toISOString().

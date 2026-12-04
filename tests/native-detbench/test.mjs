@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -44,7 +44,14 @@ try {
     writeFileSync(corpus, JSON.stringify([positive]))
     const link = join(dir, "link.json"); symlinkSync(corpus, link)
     const symlinkResult = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: link }, encoding: "utf8", timeout: 5000 })
-    assert.equal(symlinkResult.error, undefined, symlinkResult.error?.message); assert.equal(symlinkResult.status, 0, symlinkResult.stderr)
+    assert.equal(symlinkResult.error, undefined, symlinkResult.error?.message); assert.equal(symlinkResult.status, 2, symlinkResult.stderr)
+    const hard = join(dir, "hard.json"); linkSync(corpus, hard)
+    const hardResult = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: hard }, encoding: "utf8", timeout: 5000 })
+    assert.equal(hardResult.status, 2); assert.equal(readFileSync(corpus, "utf8"), JSON.stringify([positive])); rmSync(hard)
+    const inner = join(dir, "inner"); mkdirSync(inner); writeFileSync(join(inner, "corpus.json"), JSON.stringify([positive]))
+    const parent = join(dir, "linked-parent"); symlinkSync(inner, parent)
+    const parentResult = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: join(parent, "corpus.json") }, encoding: "utf8", timeout: 5000 })
+    assert.equal(parentResult.status, 2)
     const fifo = join(dir, "static.fifo")
     if (spawnSync("mkfifo", [fifo], { timeout: 5000 }).status === 0) {
       const fifoResult = spawnSync(native, ["--detbench"], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: fifo }, encoding: "utf8", timeout: 5000 })

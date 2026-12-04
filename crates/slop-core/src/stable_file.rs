@@ -45,12 +45,12 @@ pub fn require_existing_path(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(unix)]
-fn valid(meta: &Metadata) -> bool {
+fn valid(meta: &Metadata, limit: u64, single_link: bool) -> bool {
     use std::os::unix::fs::MetadataExt;
-    meta.is_file() && meta.nlink() == 1 && meta.len() <= MAX_BYTES
+    meta.is_file() && (!single_link || meta.nlink() == 1) && meta.nlink() > 0 && meta.len() <= limit
 }
 #[cfg(not(unix))]
-fn valid(_meta: &Metadata) -> bool {
+fn valid(_meta: &Metadata, _limit: u64, _single_link: bool) -> bool {
     false
 }
 
@@ -106,21 +106,38 @@ fn open_read(_path: &Path) -> std::io::Result<File> {
 }
 
 pub fn read_optional(path: &Path) -> Result<Option<Snapshot>, String> {
+    read_optional_with_limit(path, MAX_BYTES)
+}
+
+/// Read a snapshot with an explicit cap, up to the maximum supported 8 MiB.
+pub fn read_optional_with_limit(path: &Path, limit: u64) -> Result<Option<Snapshot>, String> {
+    read_with_limit(path, limit, true)
+}
+
+/// Read-only snapshots can accept shared inodes while still checking link count and identity.
+pub fn read_shared_with_limit(path: &Path, limit: u64) -> Result<Option<Snapshot>, String> {
+    read_with_limit(path, limit, false)
+}
+
+fn read_with_limit(path: &Path, limit: u64, single_link: bool) -> Result<Option<Snapshot>, String> {
+    if limit == 0 || limit > 8 * 1024 * 1024 {
+        return Err("invalid snapshot size limit".into());
+    }
     if !check_components(path)? {
         return Ok(None);
     }
     let before = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if !valid(&before) {
+    if !valid(&before, limit, single_link) {
         return Err("expected bounded regular single-link file".into());
     }
     let file = open_read(path).map_err(|e| e.to_string())?;
     let opened = file.metadata().map_err(|e| e.to_string())?;
-    if !valid(&opened) || !same(&before, &opened) {
+    if !valid(&opened, limit, single_link) || !same(&before, &opened) {
         return Err("file changed before read".into());
     }
     let mut bytes = Vec::new();
     (&file)
-        .take(MAX_BYTES + 1)
+        .take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     let after = file.metadata().map_err(|e| e.to_string())?;
@@ -128,8 +145,8 @@ pub fn read_optional(path: &Path) -> Result<Option<Snapshot>, String> {
         return Err("file disappeared during read".into());
     }
     let current = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if !valid(&after)
-        || !valid(&current)
+    if !valid(&after, limit, single_link)
+        || !valid(&current, limit, single_link)
         || !same(&opened, &after)
         || !same(&after, &current)
         || bytes.len() as u64 != after.len()
@@ -243,6 +260,30 @@ pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+    #[test]
+    fn nofollow_and_nonblock_open_do_not_follow_or_wait() {
+        let dir = std::env::temp_dir().join(format!(
+            "slop-open-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&dir).unwrap();
+        let target = dir.join("target");
+        fs::write(&target, b"x").unwrap();
+        let link = dir.join("link");
+        symlink(&target, &link).unwrap();
+        assert!(open_read(&link).is_err());
+        let fifo = dir.join("fifo");
+        assert!(std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success());
+        let mut fd = open_read(&fifo).unwrap();
+        let mut data = [0u8; 1];
+        assert_eq!(fd.read(&mut data).unwrap(), 0);
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn staged_replacement_is_refused() {
         let dir = std::env::temp_dir().join(format!(
