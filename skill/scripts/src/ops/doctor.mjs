@@ -8,7 +8,8 @@ import { loadBaseline } from "../baseline.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 import { agentHookPath, agentHookSurfaces, hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
 import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
-import { checkInstall, extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
+import { extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
+import { doctorHookConfig, doctorPackage, doctorPrecommit } from "./doctor-files.mjs"
 
 const HOOK_INVOCATION_RE = /node\s+"([^"]+)"\s+--staged/
 
@@ -55,33 +56,24 @@ export function cmdDoctor() {
     if (hooksDir === null) {
       info(T("doctorHookAbsent"))
     } else {
-      let scannerPath = null
-      const surface = {
-        id: "git",
-        kind: "marker-block",
-        path: join(hooksDir, "pre-commit"),
-        variant: "shell-block",
-        markerId: SLOP_GATE_ID,
-        extract: (text) => {
-          scannerPath = extractCliPath(text, HOOK_INVOCATION_RE)
-          return scannerPath
-        },
+      const hookPath = join(hooksDir, "pre-commit")
+      try {
+        const finding = doctorPrecommit(hookPath, SLOP_GATE_ID, (text) => extractCliPath(text, HOOK_INVOCATION_RE))
+        if (finding.status === "missing") info(T("doctorHookAbsent"))
+        else if (finding.status === "ok") ok(T("doctorHookOk", sanitizeQuotedSnippet(finding.detail, 200)))
+        else if (finding.status === "stale" && finding.detail !== null) bad(T("doctorHookBroken", sanitizeQuotedSnippet(finding.detail, 200)))
+        else bad(T("doctorHookUnparsed", sanitizeQuotedSnippet(hookPath, 200)))
+      } catch {
+        bad(T("doctorHookUnparsed", sanitizeQuotedSnippet(hookPath, 200)))
       }
-      const [finding] = checkInstall(root, { surfaces: [surface] })
-      if (finding.status === "missing") info(T("doctorHookAbsent"))
-      else if (finding.status === "ok") ok(T("doctorHookOk", scannerPath))
-      else if (finding.status === "stale" && finding.detail === null) bad(T("doctorHookUnparsed", surface.path))
-      else if (finding.status === "broken") bad(T("doctorHookUnparsed", surface.path))
-      else bad(T("doctorHookBroken", finding.detail))
     }
   }
 
   let nativeLauncherPresent = false
   for (const surface of agentHookSurfaces()) {
-    if (!existsSync(join(root, surface.path))) continue
     let finding
     try {
-      ;[finding] = checkInstall(root, { surfaces: [{
+      finding = doctorHookConfig(join(root, surface.path), {
         ...surface,
         kind: "hook-config",
         identify: (command) => agentHookPath(command, surface.modes) !== null,
@@ -94,14 +86,15 @@ export function cmdDoctor() {
           }
           return path
         },
-      }] })
+      })
     } catch (error) {
-      bad(T("doctorAgentUnreadable", surface.id, surface.path, error instanceof Error ? error.message : String(error)))
+      bad(T("doctorAgentUnreadable", surface.id, surface.path, sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
       continue
     }
+    if (finding.status === "absent") continue
     if (finding.status === "ok") ok(T("doctorAgentOk", surface.id, surface.path))
     else if (finding.status === "missing") info(T("doctorAgentAbsent", surface.id, surface.path))
-    else if (finding.status === "stale") bad(T("doctorAgentStale", surface.id, surface.path, finding.detail ?? "?"))
+    else if (finding.status === "stale") bad(T("doctorAgentStale", surface.id, surface.path, sanitizeQuotedSnippet(finding.detail ?? "?", 200)))
     else bad(T("doctorAgentBroken", surface.id, surface.path))
   }
 
@@ -121,19 +114,12 @@ export function cmdDoctor() {
     }
   }
 
-  const pkgPath = join(root, "package.json")
-  if (existsSync(pkgPath)) {
-    let scripts = null
-    try {
-      const pkg = JSON.parse(readFileSync(pkgPath, "utf8"))
-      if (typeof pkg === "object" && pkg !== null && !Array.isArray(pkg) && typeof pkg.scripts === "object" && pkg.scripts !== null) {
-        scripts = pkg.scripts
-      }
-    } catch {
-      scripts = null
-    }
-    if (scripts !== null && typeof scripts["stop-ai-slop"] === "string" && typeof scripts["stop-ai-slop:all"] === "string") ok(T("doctorPkgOk"))
-    else bad(T("doctorPkgMissing"))
+  try {
+    const pkgStatus = doctorPackage(join(root, "package.json"))
+    if (pkgStatus === true) ok(T("doctorPkgOk"))
+    else if (pkgStatus === false) bad(T("doctorPkgMissing"))
+  } catch (error) {
+    bad(T("doctorPkgUnreadable", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
   if (existsSync(join(root, ".stop-ai-slop.yaml"))) {

@@ -87,7 +87,7 @@ function assertRegularOrAbsent(path) {
   }
 }
 
-function ambiguousMarkers(text, open, close) {
+export function ambiguousMarkers(text, open, close) {
   const lines = text.split(/\r?\n/)
   const openings = lines.filter((line) => line.includes(open))
   const closings = lines.filter((line) => line.includes(close))
