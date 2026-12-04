@@ -23,6 +23,7 @@ import { runDiffTest } from "../layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
 import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/checks.mjs"
 import { T } from "./i18n.mjs"
+import { readInputStream } from "../gate/input.mjs"
 
 function resolveDiffInput(root, { staged = false, diffRef = null } = {}) {
   if (!staged && !diffRef) return { diff: null, changedFiles: null, notRepo: false }
@@ -369,7 +370,7 @@ export function cmdDiffTest(opts = {}) {
     })
 }
 
-export function cmdProse(paths, opts = {}) {
+export async function cmdProse(paths, opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   const proseOpts = {
@@ -387,7 +388,7 @@ export function cmdProse(paths, opts = {}) {
       const abs = resolve(ctx.root, opts.inputPath)
       findings = checkProseText(opts.inputPath, readFileSync(abs, "utf8"), proseOpts)
     } else if ((opts.prBody || opts.commitMsg) && paths.length === 1 && paths[0] === ".") {
-      const stdinText = readFileSync(0, "utf8")
+      const stdinText = await readInputStream(process.stdin)
       findings = checkProseText(opts.prBody ? "<pr-body>" : "<commit-msg>", stdinText, proseOpts)
     } else {
       findings = checkProse(paths, ctx.root, proseOpts)
@@ -399,11 +400,11 @@ export function cmdProse(paths, opts = {}) {
   }
 }
 
-export function cmdStopCheck(opts = {}) {
+export async function cmdStopCheck(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   try {
-    const raw = opts.inputPath ? readFileSync(resolve(ctx.root, opts.inputPath), "utf8") : readFileSync(0, "utf8")
+    const raw = opts.inputPath ? readFileSync(resolve(ctx.root, opts.inputPath), "utf8") : await readInputStream(process.stdin)
     const res = evaluateStopCheck(raw, ctx.root, {
       excludePaths: ctx.excludePaths,
       receiptPath: opts.receiptPath ?? null,
@@ -417,9 +418,9 @@ export function cmdStopCheck(opts = {}) {
   }
 }
 
-export function cmdPromptGuard(opts = {}) {
+export async function cmdPromptGuard(opts = {}) {
   try {
-    const raw = opts.inputPath ? readFileSync(resolve(process.cwd(), opts.inputPath), "utf8") : readFileSync(0, "utf8")
+    const raw = opts.inputPath ? readFileSync(resolve(process.cwd(), opts.inputPath), "utf8") : await readInputStream(process.stdin)
     const res = evaluatePromptGuard(raw)
     if (res.triggered) {
       if (res.isJson) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: res.additionalContext } }))

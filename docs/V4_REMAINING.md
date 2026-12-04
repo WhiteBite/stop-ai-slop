@@ -623,3 +623,7 @@ Node no longer reads or writes persistent scan caches. `--cache` uses a bounded 
 ### Node traversal limits (SEC-03h)
 
 Source fallback, UI and prose directory walks are iterative and limited to 100,000 visited entries, depth 64, and 10,000 selected paths/files; errors no longer silently skip unreadable directories. Git listing is capped at 32 MiB and 100,000 UTF-8 names (each at most 4,096 characters), rejecting unsafe paths; only selected names count toward the 10,000 file limit. Existing deleted tracked paths are still omitted. Selection and directory checks are optimistic, not race-free; ignored directories and other repository traversals remain outside these guarantees. Linux Node 18/20/22 were tested locally, not Windows/macOS or external CI.
+
+### Node stdin and MCP framing (SEC-03i)
+
+Pre-tool, stdin-path, prompt guard, stop check and stdin prose accept up to 4 MiB of strict UTF-8 without NUL and wait at most 10 seconds for stdin; size, decoding and read failures exit 2. Existing malformed JSON/no-shape behavior is unchanged and remains a separate policy question. MCP accepts NDJSON lines up to 4 MiB, batches up to 4096 messages and 32 tool calls, caps responses at 8 MiB, honors output backpressure, and recovers after an oversized or malformed line. Its lifetime is not subject to an idle timeout, and the response limit does not bound all computation or intermediate results. Node-only; Linux Node 18/20/22 tested, native new-limit parity, Windows/macOS, external CI and real clients remain open.

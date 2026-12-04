@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 59 — stdin и MCP:** SEC-03i — ограниченные stdin и MCP framing,
+  timeout для одноразовых hooks и backpressure ответа; native parity для
+  новых пределов, malformed payload policy и живые клиенты остаются открыты.
+
 - **Волна 58 — ограниченный обход:** SEC-03h — лимиты и fail-closed
   перечисление source/UI/prose, проверка Git paths; файловые гонки и другие
   обходы остаются открытыми.
@@ -501,6 +505,15 @@
   Git ls-files ограничен 32 MiB и 100000 именами; invalid UTF-8 и unsafe paths
   отклоняются. Не атомарный snapshot: races, другие traversal и неоткрываемые
   непопавшие в выбор ссылки остаются. Linux Node 18/20/22; другие OS и CI нет.
+
+- [x] **SEC-03i: ограничить stdin и MCP framing Node.** Pre-tool, stdin-path,
+  prompt, stop и stdin prose: 4 MiB, строгий UTF-8, NUL rejection, 10-секундный
+  deadline получения входа. MCP NDJSON ограничивает строку 4 MiB, batch 4096
+  сообщений/32 tool calls, ответ 8 MiB, учитывает backpressure и продолжает
+  работу после неверной строки. Ошибки размера/чтения завершают hooks exit 2;
+  прежняя обработка malformed JSON остаётся открытой политикой. Deadline не
+  ограничивает последующее исполнение; потоковый MCP не имеет idle deadline.
+  Linux Node 18/20/22; native новые лимиты, другие ОС и реальный клиент не проверены.
 
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,

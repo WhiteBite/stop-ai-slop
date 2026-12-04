@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from "node:fs"
+import { lstatSync } from "node:fs"
 import { resolve } from "node:path"
 import { toRel } from "../runtime/paths.mjs"
 import { profileFor } from "../profiles.mjs"
@@ -12,6 +12,7 @@ import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { loadConfig } from "../runtime/config.mjs"
+import { readInputStream } from "./input.mjs"
 
 function configOrError(root) {
   try { return { config: loadConfig(root) } } catch (error) {
@@ -20,8 +21,12 @@ function configOrError(root) {
   }
 }
 
-export function cmdStdinPath(fixSuggestions = false) {
-  const payload = readFileSync(0, "utf8")
+export async function cmdStdinPath(fixSuggestions = false) {
+  let payload
+  try { payload = await readInputStream(process.stdin) } catch (error) {
+    process.stderr.write(`slop-gate: ${error.message}\n`)
+    return 2
+  }
   let filePath = null
   try {
     const parsed = JSON.parse(payload)
@@ -81,10 +86,15 @@ export function preToolPatch(ti) {
   return blocked ? 2 : 0
 }
 
-export function cmdPreTool() {
+export async function cmdPreTool() {
+  let raw
+  try { raw = await readInputStream(process.stdin) } catch (error) {
+    process.stderr.write(`slop-gate: ${error.message}\n`)
+    return 2
+  }
   let payload
   try {
-    payload = JSON.parse(readFileSync(0, "utf8"))
+    payload = JSON.parse(raw)
   } catch {
     process.stderr.write(T("preToolNotJson") + "\n")
     return 0

@@ -1,4 +1,5 @@
-import { createInterface } from "node:readline"
+import { once } from "node:events"
+import { decodeInput, MAX_INPUT_BYTES } from "./input.mjs"
 import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { gitToplevel, collectFiles, scanFiles } from "../runtime/git.mjs"
@@ -160,35 +161,72 @@ export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTo
     return null
   }
 }
-export function cmdMcp() {
+export async function cmdMcp() {
   const handleMessage = createMcpHandler()
-  const write = (msg) => process.stdout.write(JSON.stringify(msg) + "\n")
-  const rl = createInterface({ input: process.stdin })
-  return new Promise((resolvePromise) => {
-    rl.on("line", (line) => {
-      const trimmed = line.trim()
-      if (trimmed === "") return
-      let msg
-      try {
-        msg = JSON.parse(trimmed)
-      } catch {
-        write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
+  const maxResponseBytes = 8 * 1024 * 1024
+  const write = async (msg) => {
+    let text = JSON.stringify(msg)
+    if (Buffer.byteLength(text) > maxResponseBytes) text = JSON.stringify({ jsonrpc: "2.0", id: Array.isArray(msg) ? null : (msg?.id ?? null), error: { code: -32603, message: "MCP response exceeds 8 MiB" } })
+    if (!process.stdout.write(text + "\n")) await once(process.stdout, "drain")
+  }
+  async function processLine(bytes) {
+    let msg
+    try {
+      const text = decodeInput(bytes, "MCP message").trim()
+      if (text === "") return
+      msg = JSON.parse(text)
+    } catch {
+      await write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
+      return
+    }
+    if (Array.isArray(msg)) {
+      if (msg.length === 0 || msg.length > 4096 || msg.filter((item) => item?.method === "tools/call").length > 32) {
+        await write({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
         return
       }
-      if (Array.isArray(msg)) {
-        if (msg.length === 0) {
-          write({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
+      const responses = []
+      let bytes = 2
+      for (const item of msg) {
+        const response = handleMessage(item)
+        if (response === null) continue
+        bytes += Buffer.byteLength(JSON.stringify(response)) + 1
+        if (bytes > maxResponseBytes) {
+          await write({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "MCP response exceeds 8 MiB" } })
           return
         }
-        const responses = msg.map(handleMessage).filter((r) => r !== null)
-        if (responses.length > 0) write(responses)
-        return
+        responses.push(response)
       }
-      const response = handleMessage(msg)
-      if (response !== null) write(response)
-    })
-    rl.on("close", () => {
-      process.stdout.write("", () => resolvePromise(0))
-    })
-  })
+      if (responses.length > 0) await write(responses)
+      return
+    }
+    const response = handleMessage(msg)
+    if (response !== null) await write(response)
+  }
+  let parts = [], size = 0, rejected = false
+  try {
+    for await (const incoming of process.stdin) {
+      const chunk = Buffer.isBuffer(incoming) ? incoming : Buffer.from(incoming)
+      let start = 0
+      while (start < chunk.length) {
+        const newline = chunk.indexOf(10, start), end = newline < 0 ? chunk.length : newline
+        if (!rejected) {
+          const part = chunk.subarray(start, end)
+          size += part.length
+          if (size > MAX_INPUT_BYTES) {
+            rejected = true; parts = []; size = 0
+            await write({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "MCP message exceeds 4 MiB" } })
+          } else if (part.length > 0) parts.push(part)
+        }
+        if (newline < 0) break
+        if (!rejected) await processLine(Buffer.concat(parts, size))
+        parts = []; size = 0; rejected = false; start = newline + 1
+      }
+    }
+    if (!rejected && size > 0) await processLine(Buffer.concat(parts, size))
+    process.stdout.write("")
+    return 0
+  } catch (error) {
+    console.error(`slop-gate: MCP input/output failed: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
 }
