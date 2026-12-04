@@ -548,6 +548,8 @@ node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
 
+Node source, UI and prose selection bounds fallback traversal (100,000 entries, depth 64) and selected files (10,000); Git listing is capped at 32 MiB and 100,000 UTF-8 paths. Selection is not an atomic filesystem snapshot.
+
 Node source reads use optimistic snapshots capped at 4 MiB per file; full scan and MCP scan additionally cap selected inputs at 10,000 files and 256 MiB. Symlinks, hardlinks, special files and changed snapshots are rejected; binary NUL inputs are skipped. These checks are not race-free, and other traversals have separate limitations.
 
 `--cache` uses a bounded, process-local cache keyed by the current source contents and policy. It does not read, write or delete persistent cache files; a normal one-shot CLI scan gets no cross-run speedup. The former `STOP_AI_SLOP_CACHE` and `STOP_AI_SLOP_CACHE_PATH` environment variables no longer configure scanning.

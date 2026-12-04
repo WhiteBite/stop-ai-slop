@@ -1,5 +1,10 @@
-import { existsSync, readdirSync, statSync } from "node:fs"
+import { lstatSync, opendirSync } from "node:fs"
 import { join, relative, resolve, sep } from "node:path"
+import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
+
+export const MAX_WALK_ENTRIES = 100000
+export const MAX_WALK_DEPTH = 64
+export const MAX_SELECTED_FILES = 10000
 
 export function toRel(root, absPath) {
   return relative(root, absPath).split(sep).join("/")
@@ -9,32 +14,51 @@ export function isExcludedPath(rel, excludePaths) {
   return excludePaths.some((p) => rel === p || rel.startsWith(p + "/"))
 }
 
-export function collectMatchingFiles(paths, root, predicate, excludePaths = [], skippedSegments = new Set()) {
-  const out = new Set()
-  const walk = (dir) => {
-    let entries
+export function selectedPath(path) {
+  assertNoSymlinkComponents(path)
+  return lstatSync(path)
+}
+
+export function addSelected(out, path) {
+  out.add(path)
+  if (out.size > MAX_SELECTED_FILES) throw new Error("selection exceeds 10000 files")
+}
+
+// Bounds directory traversal itself, not just the files returned to a scanner.
+export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skippedSegments = new Set(), out = new Set()) {
+  const stack = dirs.map((dir) => ({ dir, depth: 0 })), visited = new Set()
+  let count = 0
+  while (stack.length > 0) {
+    const { dir, depth } = stack.pop()
+    if (visited.has(dir)) continue
+    visited.add(dir)
+    if (depth > MAX_WALK_DEPTH) throw new Error("directory traversal exceeds depth 64")
+    const info = selectedPath(dir)
+    if (!info.isDirectory()) throw new Error(`directory changed during traversal: ${dir}`)
+    const handle = opendirSync(dir)
     try {
-      entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      const full = join(dir, entry.name)
-      const rel = toRel(root, full)
-      if (entry.isDirectory()) {
-        if (skippedSegments.has(entry.name) || isExcludedPath(rel, excludePaths)) continue
-        walk(full)
-      } else if (predicate(rel) && !isExcludedPath(rel, excludePaths)) {
-        out.add(full)
+      let entry
+      while ((entry = handle.readSync()) !== null) {
+        if (++count > MAX_WALK_ENTRIES) throw new Error("directory traversal exceeds 100000 entries")
+        const full = join(dir, entry.name), rel = toRel(root, full)
+        if (isExcludedPath(rel, excludePaths)) continue
+        if (entry.isDirectory()) {
+          if (!skippedSegments.has(entry.name)) stack.push({ dir: full, depth: depth + 1 })
+        } else if (predicate(rel)) addSelected(out, full)
       }
-    }
+    } finally { handle.closeSync() }
   }
+  return out
+}
+
+export function collectMatchingFiles(paths, root, predicate, excludePaths = [], skippedSegments = new Set()) {
+  if (paths.length > MAX_SELECTED_FILES) throw new Error("selection exceeds 10000 paths")
+  const out = new Set(), dirs = []
   for (const p of paths) {
-    const abs = resolve(root, p)
-    if (!existsSync(abs)) continue
-    const rel = toRel(root, abs)
-    if (statSync(abs).isDirectory()) walk(abs)
-    else if (predicate(rel) && !isExcludedPath(rel, excludePaths)) out.add(abs)
+    const abs = resolve(root, p), info = selectedPath(abs), rel = toRel(root, abs)
+    if (isExcludedPath(rel, excludePaths)) continue
+    if (info.isDirectory()) dirs.push(abs)
+    else if (predicate(rel)) addSelected(out, abs)
   }
-  return [...out].sort()
+  return [...walkMatchingFiles(dirs, root, predicate, excludePaths, skippedSegments, out)].sort()
 }

@@ -619,3 +619,7 @@ Node uses a bounded stable 4 MiB UTF-8 snapshot for root `.gitattributes`, rejec
 ### Node scan cache (SEC-03g)
 
 Node no longer reads or writes persistent scan caches. `--cache` uses a bounded process-local LRU, rereads each source snapshot, compares exact decoded text, and includes scan policy, profile and generated status. Hits return copies, and the ordinary scan count and byte limits still apply. A one-shot CLI invocation has no cross-run cache speedup; the old `STOP_AI_SLOP_CACHE` and `STOP_AI_SLOP_CACHE_PATH` variables no longer control scanning. Existing cache files are left untouched. This is not authentication or a filesystem sandbox. Linux Node 18/20/22 tested locally; Windows/macOS and external CI remain open.
+
+### Node traversal limits (SEC-03h)
+
+Source fallback, UI and prose directory walks are iterative and limited to 100,000 visited entries, depth 64, and 10,000 selected paths/files; errors no longer silently skip unreadable directories. Git listing is capped at 32 MiB and 100,000 UTF-8 names (each at most 4,096 characters), rejecting unsafe paths; only selected names count toward the 10,000 file limit. Existing deleted tracked paths are still omitted. Selection and directory checks are optimistic, not race-free; ignored directories and other repository traversals remain outside these guarantees. Linux Node 18/20/22 were tested locally, not Windows/macOS or external CI.
