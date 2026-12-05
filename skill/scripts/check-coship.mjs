@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { gitDiffRef, gitStagedDiff, gitToplevel } from "./src/runtime/git.mjs"
+import { diffHeaderPath, gitDiffRef, gitStagedDiff, gitToplevel } from "./src/runtime/git.mjs"
 
 const DETECTOR_SEMANTICS = [
   "skill/scripts/src/markers.mjs",
@@ -47,8 +47,8 @@ function diffPaths(diff) {
     }
     if (inHunk) continue
     if (raw.startsWith("--- ") || raw.startsWith("+++ ")) {
-      const p = raw.slice(4).trim().replace(/^"|"$/g, "")
-      if (p !== "/dev/null") paths.add(p.replace(/^[ab]\//, ""))
+      const p = diffHeaderPath(raw.slice(4), raw.startsWith("--- ") ? "a" : "b")
+      if (p !== null) paths.add(p)
     }
   }
   return [...paths]
@@ -116,7 +116,11 @@ function main(argv) {
     console.log("coship-gate: не git-репозиторий — проверка пропущена")
     return 0
   }
-  const paths = diffPaths(diff)
+  let paths
+  try { paths = diffPaths(diff) } catch (error) {
+    console.error(`coship-gate: invalid diff: ${error.message}`)
+    return 2
+  }
   const detector = hits(paths, DETECTOR_SEMANTICS)
   const baseline = hits(paths, BASELINE_SEMANTICS)
   if (detector.length > 0 && baseline.length > 0) {

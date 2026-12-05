@@ -5,7 +5,7 @@ import { makeLineClassifier } from "../runtime/classify.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable, readScannableSnapshot } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
-import { assertScanCount, collectFiles, countScanBytes } from "../runtime/git.mjs"
+import { assertScanCount, collectFiles, countScanBytes, diffHeaderPath } from "../runtime/git.mjs"
 import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isSupplyChainTarget } from "./security.mjs"
 import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
@@ -332,15 +332,15 @@ export function parseDiffChanges(diffText) {
     }
     if (cur === null) continue
     if (!inHunk && raw.startsWith("--- ")) {
-      if (raw.slice(4).trim() === "/dev/null") cur.isNew = true
+      if (diffHeaderPath(raw.slice(4), "a") === null) cur.isNew = true
       continue
     }
     if (!inHunk && raw.startsWith("+++ ")) {
-      const p = raw.slice(4).trim()
-      if (p === "/dev/null") {
+      const p = diffHeaderPath(raw.slice(4), "b")
+      if (p === null) {
         cur.isDeleted = true
       } else {
-        cur.rel = p.replace(/^b\//, "")
+        cur.rel = p
         files.set(cur.rel, cur)
       }
       continue

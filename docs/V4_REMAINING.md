@@ -844,3 +844,14 @@ process-tree cleanup. Detached/regrouped children, forced runner termination,
 signal failures, races and Windows descendants remain outside the guarantee.
 Linux Node 18/20/22 process and verify tests ran locally; macOS, Windows, native
 supervisors and external CI are not verified by this change.
+
+### Git diff path parsing (SEC-03ac)
+
+Node's comment gate, integrity diff and coship now share C-quoted Git header
+path decoding, preserve unquoted spaces and reject unsafe path components; Git
+diff explicitly requests `a/` and `b/` prefixes. Real Git fixtures cover spaces,
+quotes, Unicode and POSIX newline/tab/backslash filenames. Integrity findings
+still normalize a literal POSIX backslash to a slash in displayed paths; other
+Git settings, path encodings, pure renames and concurrent changes are not
+fully addressed. This does not establish native parity or real-client behavior.
+Linux Node 18/20/22 tested; Windows, macOS and external CI remain unverified.
