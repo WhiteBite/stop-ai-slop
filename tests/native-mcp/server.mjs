@@ -43,8 +43,12 @@ async function request(method, params) {
 async function call(name, args = {}) { return (await request("tools/call", { name, arguments: args })).result }
 const text = (result) => result.content[0].text
 try {
-  await write('{"id":900,'); await write('"method":"ping"}\n')
+  await write('{"jsonrpc":"2.0","id":900,'); await write('"method":"ping"}\n')
   assert.deepEqual(await receive(), { jsonrpc: "2.0", id: 900, result: {} })
+  await write(JSON.stringify({ jsonrpc: "2.0", method: "initialize", params: { protocolVersion: "2026-07-28" } }) + "\n")
+  await write(JSON.stringify({ id: 901, method: "ping" }) + "\n")
+  assert.equal((await receive()).error.code, -32600)
+  assert.equal((await request("initialize", {})).error.code, -32602)
   const old = await request("initialize", { protocolVersion: "2024-11-05" })
   assert.equal(old.result.protocolVersion, "2024-11-05")
   const list = await request("tools/list", {})
@@ -83,11 +87,11 @@ try {
   await request("initialize", { protocolVersion: "2026-07-28" })
   const typed = await call("slop_baseline")
   assert.equal(typed.resultType, "complete"); assert.equal(text(typed), "baseline пуст")
-  const group = [{ id: 1001, method: "initialize", params: { protocolVersion: "2024-11-05" } }, { id: 1002, method: "tools/call", params: { name: "slop_baseline" } }, { id: 1003, method: "initialize", params: { protocolVersion: "2026-07-28" } }, { id: 1004, method: "tools/call", params: { name: "slop_baseline" } }]
+  const group = [{ jsonrpc: "2.0", id: 1001, method: "initialize", params: { protocolVersion: "2024-11-05" } }, { jsonrpc: "2.0", id: 1002, method: "tools/call", params: { name: "slop_baseline" } }, { jsonrpc: "2.0", id: 1003, method: "initialize", params: { protocolVersion: "2026-07-28" } }, { jsonrpc: "2.0", id: 1004, method: "tools/call", params: { name: "slop_baseline" } }]
   await write(JSON.stringify(group) + "\n")
   const batch = await receive()
   assert.equal(batch[1].result.resultType, undefined); assert.equal(batch[3].result.resultType, "complete")
-  await write('{oops\n[]\n{"method":"notifications/initialized"}\n')
+  await write('{oops\n[]\n{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
   assert.equal((await receive()).error.code, -32700); assert.equal((await receive()).error.code, -32600)
   assert.deepEqual((await request("ping", {})).result, {})
   await write("x".repeat(8 * 1024 * 1024 + 2) + "\n")
@@ -97,29 +101,29 @@ try {
   writeFileSync(join(dir, "stop-ai-slop.baseline.txt"), large)
   const big = await call("slop_baseline")
   assert.ok(text(big).length > 200000); assert.equal(text(big), large.trimEnd())
-  await write('{"id":999,"method":"ping"}')
+  await write('{"jsonrpc":"2.0","id":999,"method":"ping"}')
   child.stdin.end()
   assert.equal((await receive()).id, 999)
   const [code] = await once(child, "exit"); assert.equal(code, 0, stderr); assert.equal(stderr, "")
   const slow = spawn(native, ["--mcp"], { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] })
   const slowExit = once(slow, "exit")
   slow.stdout.pause()
-  slow.stdin.end(JSON.stringify({ id: 1, method: "tools/call", params: { name: "slop_baseline" } }) + "\n")
+  slow.stdin.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_baseline" } }) + "\n")
   await new Promise((done) => setTimeout(done, 100))
   let slowOutput = ""
   slow.stdout.setEncoding("utf8")
   for await (const chunk of slow.stdout) slowOutput += chunk
   const [slowCode] = await slowExit
   assert.equal(slowCode, 0); assert.equal(text(JSON.parse(slowOutput).result), large.trimEnd())
-  const badBytes = Buffer.concat([Buffer.from([0xff, 0x0a]), Buffer.from('{"id":7,"method":"ping"}\n')])
+  const badBytes = Buffer.concat([Buffer.from([0xff, 0x0a]), Buffer.from('{"jsonrpc":"2.0","id":7,"method":"ping"}\n')])
   const invalid = spawnSync(native, ["--mcp"], { cwd: dir, env, input: badBytes, encoding: "utf8" })
   assert.equal(invalid.status, 0, invalid.stderr)
   const recovered = invalid.stdout.trim().split("\n").map(JSON.parse)
   assert.equal(recovered[0].error.code, -32700); assert.deepEqual(recovered[1].result, {})
-  const repoBaseline = spawnSync(native, ["--mcp"], { cwd: nested, env, input: JSON.stringify({ id: 1, method: "tools/call", params: { name: "slop_baseline" } }) + "\n", encoding: "utf8" })
+  const repoBaseline = spawnSync(native, ["--mcp"], { cwd: nested, env, input: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_baseline" } }) + "\n", encoding: "utf8" })
   assert.equal(repoBaseline.status, 0, repoBaseline.stderr)
   assert.equal(text(JSON.parse(repoBaseline.stdout).result), "root.ts:1\nfp:abc")
-  const noNode = spawnSync(native, ["--mcp"], { cwd: plain, env: { ...env, PATH: join(dir, "no-executables") }, input: JSON.stringify({ id: 1, method: "tools/call", params: { name: "slop_scan" } }) + "\n", encoding: "utf8" })
-  assert.equal(noNode.status, 0, noNode.stderr); assert.match(text(JSON.parse(noNode.stdout).result), /multi-line-comment/)
+  const noNode = spawnSync(native, ["--mcp"], { cwd: plain, env: { ...env, PATH: join(dir, "no-executables") }, input: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan" } }) + "\n", encoding: "utf8" })
+  assert.equal(noNode.status, 0, noNode.stderr); assert.equal(JSON.parse(noNode.stdout).result.isError, true)
   console.log(`native MCP server: four tools, ${assertions} interactive checks, batches, isolation, oversized input, slow-pipe and large output passed`)
 } finally { child.kill(); rmSync(dir, { recursive: true, force: true }) }

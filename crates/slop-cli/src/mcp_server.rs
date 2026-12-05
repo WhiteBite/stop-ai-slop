@@ -32,7 +32,8 @@ fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
         Some(output) if output.success => PathBuf::from(js_trim(
             std::str::from_utf8(&output.stdout).map_err(|_| "non-UTF-8 git root")?,
         )),
-        _ => start.to_path_buf(),
+        Some(_) => start.to_path_buf(),
+        None => return Err("git unavailable".into()),
     };
     if !root.is_absolute() {
         return Err("git returned a non-absolute root".into());
@@ -93,6 +94,14 @@ fn call_tool(
     let name = name
         .and_then(Value::as_str)
         .ok_or("tool name must be a string")?;
+    if name == "slop_explain"
+        && args
+            .and_then(|v| v.get("ruleId"))
+            .and_then(Value::as_str)
+            .is_none_or(|s| s.is_empty())
+    {
+        return Err("ruleId must be a non-empty string".into());
+    }
     match name {
         "slop_explain" | "slop_baseline" => mcp_tool::evaluate(
             &json!({"name":name,"arguments":args,"protocolVersion":protocol}),
@@ -188,7 +197,7 @@ mod tests {
     fn recovers_after_invalid_and_oversized_input() {
         let mut bytes = vec![0xff, b'\n'];
         bytes.extend(vec![b'x'; MAX_LINE + 2]);
-        bytes.extend_from_slice(b"\n{\"id\":7,\"method\":\"ping\"}\n");
+        bytes.extend_from_slice(b"\n{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"ping\"}\n");
         let mut output = Vec::new();
         serve(Cursor::new(bytes), &mut output, Language::En).unwrap();
         let messages: Vec<Value> = std::str::from_utf8(&output)
@@ -207,9 +216,9 @@ mod tests {
     fn tool_validation_and_negotiation_are_explicit() {
         let mut output = Vec::new();
         let input = concat!(
-            "{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2026-07-28\"}}\n",
-            "{\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_explain\",\"arguments\":{\"ruleId\":\"multi-line-comment\"}}}\n",
-            "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_scan\",\"arguments\":[]}}\n"
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2026-07-28\"}}\n",
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_explain\",\"arguments\":{\"ruleId\":\"multi-line-comment\"}}}\n",
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_scan\",\"arguments\":[]}}\n"
         );
         serve(Cursor::new(input), &mut output, Language::En).unwrap();
         let messages: Vec<Value> = std::str::from_utf8(&output)

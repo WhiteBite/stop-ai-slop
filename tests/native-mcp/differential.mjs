@@ -10,7 +10,7 @@ const bin = process.argv[2]
 if (!bin) throw new Error("usage: node tests/native-mcp/differential.mjs <probe binary>")
 const nodeProbe = "tests/native-mcp/node-probe.mjs"
 const call = (id, name = "slop_scan", args = {}) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
-const init = (id, version) => ({ id, method: "initialize", params: { protocolVersion: version } })
+const init = (id, version) => ({ jsonrpc: "2.0", id, method: "initialize", params: { protocolVersion: version } })
 const cases = [
   "", "  ", "{", "null", "true", '"foo"', "42", "[]", "[null,1,{},[]]",
   JSON.stringify([{ method: "notifications/initialized", id: 1 }, { method: "notifications/cancelled" }]),
@@ -28,11 +28,24 @@ const cases = [
   JSON.stringify({ id: 11, method: "initialize", params: { protocolVersion: [MCP_PROTOCOLS[0]] } }),
   JSON.stringify([{ method: "notifications/cancelled" }, { id: 1, method: "ping" }, 42]),
 ]
+// Valid envelopes and edge cases cover the stricter reference protocol.
+for (const id of [0, -1, "", "x", 9007199254740991, -9007199254740991, null, true, {}, [], 1.5, 9007199254740992]) {
+  cases.push(JSON.stringify({ jsonrpc: "2.0", id, method: "ping" }))
+}
+cases.push(...[
+  { jsonrpc: "2.0", method: "initialize", params: { protocolVersion: MCP_PROTOCOLS.at(-1) } },
+  { jsonrpc: "2.0", method: "tools/call", params: { name: "throw" } },
+  { jsonrpc: "2.0", id: 41, method: "notifications/initialized" },
+  { jsonrpc: "2.0", id: 42, method: "initialize", params: null },
+  { jsonrpc: "2.0", id: 43, method: "initialize", params: { protocolVersion: "" } },
+  { jsonrpc: "2.0", id: 44, method: "tools/call", params: { name: "" } },
+  { jsonrpc: "2.0", id: 45, method: "ping", params: [] },
+].map(JSON.stringify))
 // Deterministic mixtures exercise state transitions and batches in one session.
 const methods = ["initialize", "ping", "tools/list", "tools/call", "notifications/initialized", "notifications/cancelled", "missing"]
 const versions = [...MCP_PROTOCOLS, "unsupported", null]
 for (let i = 0; i < 240; i++) {
-  const item = (n) => ({ ...(n % 4 === 0 ? {} : { id: n }), method: methods[n % methods.length], params: { protocolVersion: versions[n % versions.length], name: n % 13 === 0 ? "throw" : n % 9 === 0 ? "error" : "stub", arguments: { value: n } } })
+  const item = (n) => ({ jsonrpc: "2.0", ...(n % 4 === 0 ? {} : { id: n }), method: methods[n % methods.length], params: { protocolVersion: versions[n % versions.length], name: n % 13 === 0 ? "throw" : n % 9 === 0 ? "error" : "stub", arguments: { value: n } } })
   cases.push(JSON.stringify(i % 3 === 0 ? [item(i), item(i + 1), item(i + 2)] : item(i)))
 }
 const input = cases.join("\n") + "\n"
@@ -71,7 +84,7 @@ async function exchange(message) {
   } finally { clearTimeout(timer) }
 }
 try {
-  child.stdin.write(JSON.stringify({ method: "notifications/initialized" }) + "\n" + JSON.stringify({ method: "unknown" }) + "\n")
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n" + JSON.stringify({ jsonrpc: "2.0", method: "unknown" }) + "\n")
   assert.equal((await exchange(init(1, MCP_PROTOCOLS[0]))).result.protocolVersion, MCP_PROTOCOLS[0])
   assert.equal((await exchange(call(2))).result.resultType, undefined)
   assert.equal((await exchange(init(3, MCP_PROTOCOLS.at(-1)))).result.protocolVersion, MCP_PROTOCOLS.at(-1))
