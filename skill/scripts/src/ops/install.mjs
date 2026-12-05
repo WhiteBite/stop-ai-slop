@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { TextDecoder } from "node:util"
 import { T } from "../runtime/i18n.mjs"
 import { GIT_OPTIONS } from "../runtime/git.mjs"
+import { parseUnambiguousJson } from "../gate/json.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
@@ -15,7 +16,6 @@ import {
   harness,
   loadRegistry,
   renderPath,
-  scanJsonc,
   resolveHooksDir,
 } from "../../vendor/harness-kit/src/index.mjs"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
@@ -41,25 +41,16 @@ export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "-
   return null
 }
 
-// Call only after JSON.parse has validated syntax; compare decoded keys per object.
-export function hasDuplicateJsonKeys(text) {
-  const tokens = scanJsonc(text).filter((token) => token.type !== "ws")
-  const stack = []
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i]
-    if (token.type === "punct") {
-      const c = text[token.start]
-      if (c === "{") stack.push(new Set())
-      else if (c === "[") stack.push(null)
-      else if (c === "}" || c === "]") stack.pop()
-    } else if (token.type === "string" && tokens[i + 1]?.type === "punct" && text[tokens[i + 1].start] === ":") {
-      const keys = stack[stack.length - 1]
-      const key = JSON.parse(text.slice(token.start, token.end))
-      if (keys.has(key)) return true
-      keys.add(key)
-    }
+// Refuse JSON that cannot survive the installer's parse/stringify round trip safely.
+export function parseInstallerJson(text) {
+  const value = parseUnambiguousJson(text)
+  const pending = [value]
+  while (pending.length) {
+    const item = pending.pop()
+    if (typeof item === "number" && Number.isInteger(item) && !Number.isSafeInteger(item)) throw new Error("unsafe JSON integer")
+    if (item !== null && typeof item === "object") for (const child of Object.values(item)) pending.push(child)
   }
-  return false
+  return value
 }
 
 export function agentHookSurfaces() {
@@ -179,13 +170,11 @@ export function cmdInstall(strict = false) {
       pkg = {}
     } else {
       try {
-        pkg = JSON.parse(noBom)
-      } catch {
-        console.error(T("pkgNotJson", pkgPath))
-        return 2
-      }
-      if (hasDuplicateJsonKeys(noBom)) {
-        console.error("slop-gate: package.json contains duplicate keys; file left untouched")
+        pkg = parseInstallerJson(noBom)
+      } catch (error) {
+        if (error instanceof SyntaxError) console.error(T("pkgNotJson", pkgPath))
+        else if (error.message === "duplicate JSON key") console.error("slop-gate: package.json contains duplicate keys; file left untouched")
+        else console.error(`slop-gate: package.json has invalid or unsupported JSON; file left untouched (${error.message})`)
         return 2
       }
     }
@@ -273,9 +262,8 @@ export function cmdInstallHooks(epistemic = false) {
     if (snapshot) {
       if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }
       const text = raw.replace(/^\uFEFF/, "")
-      try { existing = JSON.parse(text) } catch { plans.push({ rel, message: "не JSON, пропущен" }); return }
+      try { existing = parseInstallerJson(text) } catch (error) { plans.push({ rel, message: error instanceof SyntaxError ? "не JSON, пропущен" : "неоднозначный или неподдерживаемый JSON, пропущен" }); return }
       if (existing === null || typeof existing !== "object" || Array.isArray(existing)) { plans.push({ rel, message: "не объект, пропущен" }); return }
-      if (hasDuplicateJsonKeys(text)) { plans.push({ rel, message: "повторяющиеся ключи JSON, пропущен" }); return }
     }
     if (existing !== null && collectCommands(existing, { shape }).some(isRecognized)) {
       plans.push({ rel, message: "пропущен (неподтверждённое владение хуком; требуется ручная проверка)" }); return

@@ -762,3 +762,18 @@ SHA identifiers; JSON output retains original data and consumers must handle it
 as untrusted. The existing 4 MiB optimistic filesystem snapshot is not atomic
 and cannot authenticate or prevent forged measurements. Linux Node 18/20/22
 are tested locally; Windows, macOS and external CI remain unconfirmed.
+
+### Installer JSON fidelity (SEC-02a)
+
+Node installer and doctor now use the bounded unambiguous JSON parser for
+package.json and managed hook objects: duplicate keys, invalid Unicode or NUL,
+non-finite numbers, unsafe integers, depth over 64 and over 100,000 values or
+keys are rejected. An unsupported package stops installation without changing
+it or the pre-commit hook; an unsupported hook object is skipped, while other
+hook plans may still be installed. Doctor marks those inputs invalid. This is a
+compatibility change requiring manual review of affected configs. It is not a
+lossless JSON editor: valid JSON is still reserialized and fractional numeric
+precision and formatting can change. Copilot's existing foreign-file protection
+and optimistic snapshots remain; multi-file installation and parent directory
+checks are not transactional or race-free. Linux Node 18/20/22 tested locally;
+Windows, macOS, real harnesses and external CI remain unverified.

@@ -25,6 +25,7 @@ jobs:
       - run: node tests/harness-install/hook-modified.mjs
       - run: node tests/harness-install/unowned-hooks.mjs
       - run: node tests/harness-install/duplicate-json.mjs
+      - run: node tests/harness-install/json-fidelity.mjs
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
       - run: node tests/receipt/process.mjs

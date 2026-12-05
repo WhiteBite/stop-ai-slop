@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { checkDrift, readMarkerBlock } from "../../vendor/harness-kit/src/index.mjs"
-import { ambiguousMarkers, hasDuplicateJsonKeys } from "./install.mjs"
+import { ambiguousMarkers, parseInstallerJson } from "./install.mjs"
 import { readOptionalUtf8File } from "./file-state/text-snapshot.mjs"
 
 export function readDoctorText(path, label) {
@@ -9,8 +9,9 @@ export function readDoctorText(path, label) {
 
 function objectFromJson(text) {
   const source = text.replace(/^\uFEFF/, "")
-  const config = JSON.parse(source)
-  if (!config || typeof config !== "object" || Array.isArray(config) || hasDuplicateJsonKeys(source)) throw new Error("invalid or ambiguous JSON object")
+  let config
+  try { config = parseInstallerJson(source) } catch { throw new Error("invalid or ambiguous JSON object") }
+  if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("invalid or ambiguous JSON object")
   return config
 }
 
