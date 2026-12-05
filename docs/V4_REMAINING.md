@@ -825,11 +825,10 @@ limits instead of returning an empty clean report. HTTP discovery and received
 message text are capped at 2 MiB, probe result arrays and heading text are
 bounded, and sockets are closed on failure. The WebSocket implementation may
 buffer a frame before the limit is checked. CDP and target pages are trusted:
-this is not an SSRF filter, browser sandbox, security boundary, or a guarantee
-that navigation completed after the fixed wait. The probe does not populate
-contrast samples or calculate heading widow words reliably. Mock protocol and
-CLI failure tests ran on Linux Node 18/20/22; real CDP requires Node 22+ and no
-browser, macOS, Windows, real client or external CI run was performed.
+this is not an SSRF filter, browser sandbox, or security boundary. The original
+version used a fixed wait and did not populate contrast or widow samples; see
+the later real-browser follow-up below. Mock protocol and CLI failure tests ran
+on Linux Node 18/20/22; real CDP requires Node 22+.
 
 ### Verify/mutation normal-exit process cleanup (QUAL-02g)
 
@@ -1036,3 +1035,26 @@ passed locally. Git output bounding is weaker on non-POSIX targets; byte content
 outside emitted hunks, non-NUL binary formats, Git configuration and races are
 not comprehensively resolved. Other platforms, real clients and remote CI remain
 unverified.
+
+### CDP real-browser and load follow-up (UI-01b)
+
+The Node render audit now waits for the matching frame/loader `load` lifecycle
+event at each viewport. Missing loader IDs and load timeouts are errors rather
+than clean results. This is not a guarantee of stable post-load SPA state, fonts,
+animations, network activity or DOM. The probe samples visible direct-text
+candidates with simple opaque RGB backgrounds and excludes many ambiguous
+styles; it measures wrapped single-text-node horizontal headings using bounded
+word ranges. The 20-heading, 50-target and 50-contrast-candidate caps mean
+findings can be missed; gradients, transparency, overlays, pseudo-elements,
+complex text markup, shadow DOM and frames are not a full WCAG analysis.
+
+`tests/ui/real-browser.mjs` exercised localhost fixtures at 375 and 1280 pixels,
+including real CLI output, overflow, small buttons, simple contrast and widow,
+slow streaming load and a timed-out response. It ran on Linux Node 22 with
+Chromium 158.0.8127.0 from a third-party npm distribution, locally built NSPR
+and additional third-party NSS libraries; `--no-sandbox` was explicitly enabled
+for this isolated test. This does not establish provenance or security of that
+browser, broader page coverage, or browser/OS compatibility. CI attempts the
+smoke only when Chrome is installed and reports a skip otherwise; actual CI
+execution is not confirmed. Do not browse untrusted pages without an appropriate
+sandbox; this audit itself is neither a network filter nor a browser sandbox.
