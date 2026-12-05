@@ -983,16 +983,19 @@ parity, real clients, other OS and external CI remain unverified.
 
 Native now preserves the last root `linguist-generated` assignment, including
 unset and arbitrary non-true values, rather than collecting only positive patterns.
-For a matching root exemption, any nested `.gitattributes` or metadata error
-withholds the exemption; native scans it rather than reading the nested file.
-Unlike Node, native CLI does not report malformed or unsafe nested attributes as
-an error, and does not cache ancestor checks. The native pre-tool path validates
-nested metadata before state changes, with optimistic 4 MiB per file, 16 MiB
-aggregate and 10,000 directory bounds; unsafe inputs delegate to Node. Native
+For a matching root exemption, any nested `.gitattributes` withholds the
+exemption. SEC-03ao subsequently changed the native CLI to read and validate
+nested metadata, cache ancestor checks and report errors rather than silently
+scanning through unsafe inputs. On supported Unix, snapshots are limited to
+4 MiB per file, 16 MiB aggregate and 10,000 directories per context; malformed
+UTF-8, NUL, symlinks, hardlinks, special files and detected changes fail closed.
+The native pre-tool path checks metadata before state changes and delegates on
+unsupported or unsafe inputs. Windows native currently rejects an existing
+nested attributes file even if valid: safe native snapshots are unsupported. Native
 staged/diff Git commands can themselves read a nested FIFO before these checks,
 and neither approach is race-free. The glob subset, global/info attributes and
-nested positive exemptions remain incomplete. Cross-engine scan, integrity,
-staged, diff and hook fixtures passed locally on Linux; Windows/macOS, actual
+nested positive exemptions remain incomplete. Cross-engine scan, integrity, architecture, drift, clones, harness, fix,
+staged, diff, MCP and hook fixtures passed locally on Linux; Windows/macOS, actual
 clients and external CI have not been verified. Native Rust tests/build used a
 third-party toolchain and patched sources, not a trusted locked release build.
 
