@@ -9,27 +9,27 @@ import { runMutationTest } from "../../skill/scripts/src/layers/verify/mutate.mj
 const parent = fs.mkdtempSync(join(tmpdir(), "slop-mutation-stability-"))
 const root = join(parent, "project")
 const app = join(root, "app.js")
-const originalReadDir = fs.readdirSync
+const originalOpenDir = fs.opendirSync
 const previousTmp = process.env.TMPDIR
 fs.mkdirSync(root)
 if (process.platform !== "win32") process.env.TMPDIR = parent
 try {
   fs.writeFileSync(app, "const x = 1 === 1;\n")
   let changed = false
-  fs.readdirSync = function (path, ...args) {
+  fs.opendirSync = function (path, ...args) {
     if (!changed && String(path) === root) {
       changed = true
       fs.writeFileSync(app, "const x = 2 === 2;\n")
     }
-    return originalReadDir.call(this, path, ...args)
+    return originalOpenDir.call(this, path, ...args)
   }
   syncBuiltinESMExports()
   await assert.rejects(() => runMutationTest(["app.js"], root, { testCmd: "exit 0" }), /source changed while preparing workspace/)
   assert.equal(changed, true)
-  if (process.platform !== "win32") assert.ok(!originalReadDir(parent).some((name) => name.startsWith("slop-mutation-")))
+  if (process.platform !== "win32") assert.ok(!fs.readdirSync(parent).some((name) => name.startsWith("slop-mutation-")))
   console.log("Node mutation snapshot: source drift rejected and temporary files removed")
 } finally {
-  fs.readdirSync = originalReadDir
+  fs.opendirSync = originalOpenDir
   syncBuiltinESMExports()
   if (previousTmp === undefined) delete process.env.TMPDIR
   else process.env.TMPDIR = previousTmp
