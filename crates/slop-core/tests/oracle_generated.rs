@@ -49,11 +49,15 @@ fn generated_exemptions_match_node() {
 #[test]
 fn excludes_gitattr_and_scan_generated_precedence() {
     let paths = vec!["vendor/generated".to_owned()];
-    let attrs = vec!["*.min.js".to_owned()];
+    let attrs = vec![slop_core::generated::GitAttribute {
+        pattern: "*.min.js".to_owned(),
+        generated: true,
+    }];
     let opts = GeneratedOptions {
         generated_paths: &paths,
         git_attributes: &attrs,
         scan_generated: false,
+        root: None,
     };
     assert!(is_generated_file("vendor/generated/a.ts", "", &opts));
     assert!(!is_generated_file("vendor/generated-other/a.ts", "", &opts));
@@ -94,9 +98,15 @@ fn load_attributes_handles_flags_and_bad_utf8() {
     assert!(load_gitattributes(&path).is_err());
     fs::write(path.join(".gitattributes"), "# note\n*.pb.go linguist-generated\nfoo/ linguist-generated=true\nbar -linguist-generated\n").unwrap();
     let attrs = load_gitattributes(&path).unwrap();
-    assert_eq!(attrs, ["*.pb.go", "foo/"]);
-    assert!(gitattr_glob_matches(&attrs[0], "src/a.pb.go"));
-    assert!(!gitattr_glob_matches(&attrs[1], "foo/x/a"));
+    assert_eq!(
+        attrs
+            .iter()
+            .map(|a| (&*a.pattern, a.generated))
+            .collect::<Vec<_>>(),
+        [("*.pb.go", true), ("foo/", true), ("bar", false)]
+    );
+    assert!(gitattr_glob_matches(&attrs[0].pattern, "src/a.pb.go"));
+    assert!(!gitattr_glob_matches(&attrs[1].pattern, "foo/x/a"));
     fs::remove_dir_all(path).unwrap();
 }
 
@@ -107,7 +117,13 @@ fn expensive_attributes_do_not_grant_an_exemption() {
     let path = format!("{}.ts", "x".repeat(500));
     assert!(!gitattr_work_within_limit(&patterns, &path));
     let options = GeneratedOptions {
-        git_attributes: &patterns,
+        git_attributes: &patterns
+            .iter()
+            .map(|p| slop_core::generated::GitAttribute {
+                pattern: p.clone(),
+                generated: true,
+            })
+            .collect::<Vec<_>>(),
         ..Default::default()
     };
     assert!(!is_generated_file(&path, "const x = 1", &options));

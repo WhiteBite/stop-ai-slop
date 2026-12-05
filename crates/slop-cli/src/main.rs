@@ -898,6 +898,7 @@ fn scan_l1_unmasked(
     let attributes = load_gitattributes(&root).map_err(|e| e.to_string())?;
     let gen = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(&root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -986,6 +987,7 @@ fn integrity_scan(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -1090,6 +1092,7 @@ fn drift_scan(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -1187,6 +1190,7 @@ fn arch_scan(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -1300,6 +1304,7 @@ fn clone_scan(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -1374,6 +1379,7 @@ fn ui_scan(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -1437,6 +1443,7 @@ fn prose_scan(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };

@@ -4,15 +4,21 @@ use crate::{
     baseline::{js_trim, js_whitespace},
     profiles::{by_name, comment_lines, profile_for},
 };
-#[cfg(not(unix))]
-use std::fs;
-use std::{io, path::Path};
+use std::{fs, io, path::Path};
 
 #[derive(Debug, Default)]
 pub struct GeneratedOptions<'a> {
     pub scan_generated: bool,
     pub generated_paths: &'a [String],
-    pub git_attributes: &'a [String],
+    pub git_attributes: &'a [GitAttribute],
+    /// When provided, a nested .gitattributes prevents a root-based exemption.
+    pub root: Option<&'a Path>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitAttribute {
+    pub pattern: String,
+    pub generated: bool,
 }
 
 fn ends_any(text: &str, endings: &[&str]) -> bool {
@@ -110,13 +116,57 @@ pub fn is_generated_file(rel: &str, text: &str, opts: &GeneratedOptions<'_>) -> 
     }
     let base = rel.rsplit(['/', '\\']).next().unwrap_or("");
     generated_name(base)
-        || (gitattr_work_within_limit(opts.git_attributes, rel)
-            && opts
-                .git_attributes
-                .iter()
-                .any(|p| gitattr_glob_matches(p, rel)))
+        || root_attributes_match(opts.git_attributes, rel)
+            && opts.root.is_none_or(|root| no_nested_attributes(root, rel))
         || excluded(rel, opts.generated_paths)
         || has_generated_header(rel, text)
+}
+
+// Do not open nested metadata: special files can block; withhold the exemption on any error.
+fn no_nested_attributes(root: &Path, rel: &str) -> bool {
+    if Path::new(rel).is_absolute() || (cfg!(windows) && rel.contains('\\')) {
+        return false;
+    }
+    let parts: Vec<_> = rel.split('/').collect();
+    if parts.len() > 129
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || *p == "." || *p == "..")
+    {
+        return false;
+    }
+    let mut dir = root.to_path_buf();
+    for part in &parts[..parts.len().saturating_sub(1)] {
+        dir.push(part);
+        match fs::symlink_metadata(dir.join(".gitattributes")) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn root_attributes_match(rules: &[GitAttribute], rel: &str) -> bool {
+    let length = rel.encode_utf16().count().saturating_add(1);
+    let cost = rules.iter().fold(0usize, |sum, rule| {
+        sum.saturating_add(
+            rule.pattern
+                .encode_utf16()
+                .count()
+                .saturating_add(3)
+                .saturating_mul(length),
+        )
+    });
+    if cost > 4 * 1024 * 1024 {
+        return false;
+    }
+    let mut generated = false;
+    for rule in rules {
+        if gitattr_glob_matches(&rule.pattern, rel) {
+            generated = rule.generated;
+        }
+    }
+    generated
 }
 
 /// Conservatively bound dynamic-programming work; over-budget patterns cannot grant an exemption.
@@ -188,7 +238,7 @@ pub fn gitattr_glob_matches(pattern: &str, path: &str) -> bool {
 }
 
 /// Missing `.gitattributes` means no exemptions; other read errors are reported.
-pub fn load_gitattributes(root: &Path) -> io::Result<Vec<String>> {
+pub fn load_gitattributes(root: &Path) -> io::Result<Vec<GitAttribute>> {
     let path = root.join(".gitattributes");
     #[cfg(unix)]
     let bytes = match crate::stable_file::read_optional(&path).map_err(io::Error::other)? {
@@ -208,7 +258,11 @@ pub fn load_gitattributes(root: &Path) -> io::Result<Vec<String>> {
         .map_err(io::Error::other)?
         .trim_start_matches('\u{feff}');
     let patterns = parse_gitattributes(text);
-    if patterns.len() > 1024 || patterns.iter().any(|p| p.encode_utf16().count() > 512) {
+    if patterns.len() > 1024
+        || patterns
+            .iter()
+            .any(|p| p.pattern.encode_utf16().count() > 512)
+    {
         return Err(io::Error::other(
             ".gitattributes generated patterns exceed limits",
         ));
@@ -216,7 +270,7 @@ pub fn load_gitattributes(root: &Path) -> io::Result<Vec<String>> {
     Ok(patterns)
 }
 
-pub fn parse_gitattributes(text: &str) -> Vec<String> {
+pub fn parse_gitattributes(text: &str) -> Vec<GitAttribute> {
     let mut result = Vec::new();
     for raw in text.lines() {
         let line = js_trim(raw);
@@ -224,10 +278,27 @@ pub fn parse_gitattributes(text: &str) -> Vec<String> {
             continue;
         }
         let mut parts = line.split(js_whitespace).filter(|part| !part.is_empty());
-        if let Some(pattern) = parts.next() {
-            if parts.any(|a| a == "linguist-generated" || a == "linguist-generated=true") {
-                result.push(pattern.to_owned());
+        let Some(pattern) = parts.next() else {
+            continue;
+        };
+        if pattern.starts_with('!') || pattern.starts_with("[attr]") {
+            continue;
+        }
+        let mut assignment = None;
+        for attr in parts {
+            if matches!(attr, "linguist-generated" | "linguist-generated=true") {
+                assignment = Some(true);
+            } else if matches!(attr, "-linguist-generated" | "!linguist-generated")
+                || attr.starts_with("linguist-generated=")
+            {
+                assignment = Some(false);
             }
+        }
+        if let Some(generated) = assignment {
+            result.push(GitAttribute {
+                pattern: pattern.to_owned(),
+                generated,
+            });
         }
     }
     result
