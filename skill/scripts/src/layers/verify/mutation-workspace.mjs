@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, realpathSync, rmSync, chmodSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, opendirSync, realpathSync, rmSync, chmodSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { TextDecoder } from "node:util"
@@ -57,24 +57,27 @@ function copyTree(source, destination) {
     const info = lstatSync(src)
     if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(`mutation directory changed or is a symlink: ${src}`)
     mkdirSync(dst, { mode: 0o700 })
-    for (const nameBytes of readdirSync(src, { encoding: "buffer" })) {
-      let name
-      try { name = decoder.decode(nameBytes) } catch { throw new Error("non-UTF-8 workspace path") }
-      if (SKIP_COPY.has(name)) continue
-      if (++count > MAX_ENTRIES) throw new Error("workspace exceeds mutation copy entry limit")
-      const path = join(src, name)
-      const target = join(dst, name)
-      const entry = lstatSync(path)
-      if (entry.isSymbolicLink()) throw new Error(`symlink in mutation workspace: ${path}`)
-      if (entry.isDirectory()) walk(path, target, depth + 1)
-      else if (entry.isFile()) {
-        const { bytes, mode } = readMutationFile(path)
-        total += bytes.length
-        if (total > MAX_TOTAL_BYTES) throw new Error("workspace exceeds mutation copy size limit")
-        writeFileSync(target, bytes, { flag: "wx", mode: 0o600 })
-        chmodSync(target, mode)
-      } else throw new Error(`non-regular entry in mutation workspace: ${path}`)
-    }
+    const directory = opendirSync(src, { encoding: "buffer" })
+    try {
+      for (let item = directory.readSync(); item !== null; item = directory.readSync()) {
+        if (++count > MAX_ENTRIES) throw new Error("workspace exceeds mutation copy entry limit")
+        let name
+        try { name = decoder.decode(item.name) } catch { throw new Error("non-UTF-8 workspace path") }
+        if (SKIP_COPY.has(name)) continue
+        const path = join(src, name)
+        const target = join(dst, name)
+        const entry = lstatSync(path)
+        if (entry.isSymbolicLink()) throw new Error(`symlink in mutation workspace: ${path}`)
+        if (entry.isDirectory()) walk(path, target, depth + 1)
+        else if (entry.isFile()) {
+          const { bytes, mode } = readMutationFile(path)
+          total += bytes.length
+          if (total > MAX_TOTAL_BYTES) throw new Error("workspace exceeds mutation copy size limit")
+          writeFileSync(target, bytes, { flag: "wx", mode: 0o600 })
+          chmodSync(target, mode)
+        } else throw new Error(`non-regular entry in mutation workspace: ${path}`)
+      }
+    } finally { directory.closeSync() }
   }
   walk(source, destination, 0)
 }

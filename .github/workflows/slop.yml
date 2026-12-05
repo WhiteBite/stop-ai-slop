@@ -40,6 +40,7 @@ jobs:
       - run: node tests/mutation/paths.mjs
       - run: node tests/mutation/isolation.mjs
       - run: node tests/mutation/snapshot-stability.mjs
+      - run: node tests/mutation/directory-bounds.mjs
       - run: node tests/mutation/diff.mjs
       - run: node tests/receipt/workspace-stability.mjs
       - run: node tests/detection-quality/test.mjs

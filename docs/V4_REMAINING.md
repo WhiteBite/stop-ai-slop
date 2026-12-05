@@ -804,3 +804,15 @@ modules and filesystem side effects are not detected. Loaded JavaScript is still
 trusted, executes in the main process, and can hang or terminate it; there is no
 sandbox or synchronous timeout. Finite cases are not proof of equivalence. Node
 18/20/22 tested on Linux; no native diff-test, macOS/Windows or external CI run.
+
+### Mutation workspace directory bounds (QUAL-02f)
+
+Node mutation's seed and per-run workspace copies enumerate directory entries
+incrementally instead of loading a whole directory before checking the 10,000
+entry limit. Skipped names also count, directories are closed on errors, and
+temporary workspace cleanup is attempted on preparation failure. This may now
+reject trees with many skipped directories or entries that formerly fit only
+because skipped names were not counted. Existing per-file, total-byte and depth
+limits remain. Copying is still optimistic, not a filesystem snapshot or sandbox,
+and parent substitution, escaped processes and partial cleanup remain possible.
+Linux Node 18/20/22 tested; Windows, macOS and external CI unconfirmed.
