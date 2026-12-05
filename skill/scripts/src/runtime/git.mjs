@@ -130,6 +130,10 @@ function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
+    const unmerged = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "--unmerged", "-z"], {
+      ...GIT_OPTIONS, cwd: root, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    })
+    if (unmerged.length !== 0) throw new Error("unmerged Git index is unsupported for diff")
     const args = ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/"]
     const run = (extra) => execFileSync("git", [...args, ...extra], { ...GIT_OPTIONS, cwd: root, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
     const initial = run(["-U0", "--"])
@@ -150,7 +154,8 @@ function runGitDiff(root, diffArgs) {
       const patch = run(["--text", "-U0", "--", `:(literal)${name}`])
       total += patch.length
       if (total > 64 * 1024 * 1024) throw new Error("Git diff exceeds total output limit")
-      if (!patch.includes(0)) diff += decodeGitDiff(patch)
+      if (patch.includes(0)) throw new Error(`Git diff contains binary data for ${JSON.stringify(name)}`)
+      diff += decodeGitDiff(patch)
     }
     return diff
   } catch (error) {
@@ -160,16 +165,7 @@ function runGitDiff(root, diffArgs) {
 }
 
 export function gitStagedDiff(root) {
-  const diff = runGitDiff(root, ["--cached"])
-  if (diff === null) return null
-  let unmerged
-  try {
-    unmerged = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "--unmerged", "-z"], {
-      ...GIT_OPTIONS, cwd: root, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
-    })
-  } catch (error) { throw new Error(`git index lookup failed: ${gitErrorText(error)}`) }
-  if (unmerged.length !== 0) throw new Error("unmerged Git index is unsupported for staged diff")
-  return diff
+  return runGitDiff(root, ["--cached"])
 }
 
 const C_ESCAPES = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
