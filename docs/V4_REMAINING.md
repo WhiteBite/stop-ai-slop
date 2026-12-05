@@ -866,3 +866,12 @@ rejected; coship Git errors exit 2 rather than silently passing. Outside a Git
 repository the existing skip behavior remains. Git/repository trust, untracked
 files, concurrent changes and native parity are not solved. Tested locally on
 Linux with Node 18/20/22, not other platforms or external CI.
+
+### Node Git rename handling (SEC-03ae)
+
+Node diff forces `--no-renames --no-relative`, including when repository config
+requests rename detection. A move is reported as a deletion and a full addition;
+this allows coship to see protected source paths and may flag pre-existing
+content at the new path. Binary attributes, non-text files, races, other Git
+configuration and native parity remain outside this fix. Linux Node 18/20/22
+were tested locally; other OS and external CI were not.

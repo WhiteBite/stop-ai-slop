@@ -119,7 +119,7 @@ function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--"], {
+    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "--"], {
       ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",

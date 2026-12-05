@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 89 — Git renames:** SEC-03ae — детерминированная обработка
+  переименований для Node gate, integrity и coship.
+
 - **Волна 88 — Git diff refs:** SEC-03ad — single commit, защита от
   Git option injection и fail-closed Git errors в coship.
 
@@ -759,6 +762,12 @@
   Non-repo по-прежнему пропускается; Git выполняется без sandbox, не защищает
   от подмены Git/repository или конкурентной смены файлов. Проверено Linux Node
   18/20/22, иные OS и внешний CI не подтверждены.
+- [x] **SEC-03ae: Git rename/relative config.** Node diff принудительно
+  отключает rename detection и relative paths: чистый rename рассматривается
+  как удаление и добавление, а coship видит старые защищённые пути. Это может
+  выявить старые находки как новые при переносе; обходы через binary attributes,
+  нетекстовые файлы, races и прочие Git config не закрыты. Linux Node 18/20/22;
+  другие платформы и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
