@@ -63,6 +63,11 @@ try {
   await assert.rejects(() => runVerifyCommand(cmd, root, { receiptPath: custom }), /pending receipt changed/)
   pending(receipt); assert.equal(readFileSync(custom, "utf8"), "changed")
   if (process.platform !== "win32") {
+    const backgroundMarker = join(root, "background-after-success")
+    const background = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(backgroundMarker)}, 'late'), 1100)`
+    writeFileSync(script, `import {spawn} from 'node:child_process'; spawn(process.execPath, ['-e', ${JSON.stringify(background)}], {stdio:'ignore'}).unref(); process.exit(0);\n`)
+    result = await runVerifyCommand(cmd, root); assert.equal(result.exitCode, 0); assert.equal(checkReceipt(root).ok, true)
+    await delay(1300); assert.equal(existsSync(backgroundMarker), false); assert.equal(checkReceipt(root).ok, true)
     await assert.rejects(() => runVerifyCommand("kill -9 $$", root), /terminated without an exit status/)
     pending(receipt)
     const marker = join(root, "late")

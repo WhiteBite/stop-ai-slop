@@ -26,6 +26,13 @@ try {
   await assert.rejects(() => runMutationCommand(cmd, root, 2000), /output limit exceeded/)
   if (process.platform !== "win32") {
     const marker = join(root, "late-write")
+    for (const exitCode of [0, 7]) {
+      const delayed = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'bad'), 1100)`
+      writeFileSync(join(root, "worker.mjs"), `import {spawn} from 'node:child_process'; spawn(process.execPath, ['-e', ${JSON.stringify(delayed)}], {stdio:'ignore'}).unref(); process.exit(${exitCode});\n`)
+      assert.equal(await runMutationCommand(cmd, root, 2000), exitCode)
+      await delay(1300)
+      assert.equal(existsSync(marker), false, `normal exit ${exitCode} must terminate same-group descendants that closed pipes`)
+    }
     const child = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'bad'), 1100)`
     writeFileSync(join(root, "worker.mjs"), `import {spawn} from 'node:child_process'; spawn(process.execPath, ['-e', ${JSON.stringify(child)}], {stdio:'inherit'}); setInterval(() => {}, 1000);\n`)
     const start = Date.now()

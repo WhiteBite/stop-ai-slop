@@ -254,9 +254,9 @@ These checks are best-effort, not an atomic or authenticated transaction. A
 command can change or forge receipt files, including writing a valid forged
 receipt before interruption; changed pending data is not blindly overwritten.
 Concurrent path replacement, parent-component symlinks, power loss and races
-between checks and writes remain possible. POSIX termination attempts to kill
-the live shell's process group; Windows attempts only the shell, and detached
-children or children of an already-exited shell can survive. Commands are not
+between checks and writes remain possible. POSIX cleanup attempts to kill the
+shell's process group on failure and after normal exit; Windows attempts only the
+shell, and detached or escaped children can survive. Commands are not
 sandboxed. Linux integration tests cover deadlines, output limits, normal
 failure, signals, pending changes and custom targets on Node 18.20.8, 20.20.2 and
 22.22.3; Windows, macOS and external CI have not been confirmed.
@@ -377,10 +377,10 @@ signals the live shell's process group with SIGKILL, best-effort. A signal recei
 by the runner aborts the operation and returns 2. After failure it destroys the
 pipes and waits at most two additional seconds for shell exit before releasing its
 process handle; the deadline covers inherited pipes even if the shell exits first.
-If the shell has already exited, it does not signal the old process group (the ID
-may be reused). Windows attempts to kill only the shell, not its process tree.
-Detached children, descendants holding closed pipes, forced termination of the
-runner, signal failures and a stalled event loop can still leave processes running
+After the shell exits, the supervisor now also signals its former group on timeout
+or normal close (the group ID may have been reused). Windows attempts to kill
+only the shell, not its process tree. Detached or regrouped children, forced
+termination of the runner, signal failures and a stalled event loop can still leave processes running
 or delay cleanup. Only trusted commands are supported; this is not a sandbox.
 Node `--verify` uses the same supervisor with a separate output and deadline policy.
 
@@ -653,7 +653,7 @@ This is not locking or a race-free transaction: parent/rename races, partial dir
 
 ### Process cleanup and PR triage (SEC-03m)
 
-The Node verify/mutation command supervisor now attempts POSIX group SIGKILL on timeout, output overflow or interruption even after its shell exits, when descendants retain its pipes. This remains best effort, not a sandbox or complete process-tree cleanup: detached/re-grouped descendants, a successful shell whose descendants close the pipes, process-group identifier reuse, races and Windows remain outside the guarantee. Prior synchronous Git/doctor probes still only target their direct child.
+The Node verify/mutation command supervisor now attempts POSIX group SIGKILL on timeout, output overflow or interruption even after its shell exits, when descendants retain its pipes. This remains best effort, not a sandbox or complete process-tree cleanup: detached/re-grouped descendants, process-group identifier reuse, races and Windows remain outside the guarantee. Since QUAL-02g, normal close also triggers a best-effort group kill even when descendants closed their pipes. Prior synchronous Git/doctor probes still only target their direct child.
 
 `pr-triage.mjs` reads a required 4 MiB strict UTF-8 event snapshot, rejecting NUL, symlinks, hardlinks, special files and detected changes; it gives each direct scanner child 120 seconds, SIGKILL and 64 MiB per captured stream. A failed child produces exit 2, while subsequent checks still run. The deadline does not clean up the scanner's descendants and up to four deadlines can accumulate. Linux Node 18/20/22 tested locally; Windows/macOS and external CI are unverified.
 
@@ -830,3 +830,17 @@ that navigation completed after the fixed wait. The probe does not populate
 contrast samples or calculate heading widow words reliably. Mock protocol and
 CLI failure tests ran on Linux Node 18/20/22; real CDP requires Node 22+ and no
 browser, macOS, Windows, real client or external CI run was performed.
+
+### Verify/mutation normal-exit process cleanup (QUAL-02g)
+
+On POSIX, the shared Node command supervisor now sends SIGKILL to the shell's
+process group after normal close, including nonzero exit. This covers same-group
+background children that close captured pipes before the shell finishes. The
+command's exit code and captured output remain unchanged. Background services in
+the same group must not be expected to survive; trusted commands should wait for
+all required work before exiting. A group ID could be reused between shell exit
+and the signal; killing by group is best effort, not a sandbox or a guaranteed
+process-tree cleanup. Detached/regrouped children, forced runner termination,
+signal failures, races and Windows descendants remain outside the guarantee.
+Linux Node 18/20/22 process and verify tests ran locally; macOS, Windows, native
+supervisors and external CI are not verified by this change.
