@@ -875,3 +875,18 @@ this allows coship to see protected source paths and may flag pre-existing
 content at the new path. Binary attributes, non-text files, races, other Git
 configuration and native parity remain outside this fix. Linux Node 18/20/22
 were tested locally; other OS and external CI were not.
+
+### Node staged index/worktree consistency (SEC-03af)
+
+Before scanning a staged textual patch, Node gate and harness compare each
+changed non-deleted file's stable working-tree bytes against the SHA-1 or
+SHA-256 Git index blob ID. A mismatch, unsupported file type, missing file,
+oversize source or unmerged index now fails with exit 2. Coship independently
+refuses unmerged indexes, but does not need worktree equality. This intentionally
+refuses partial staging, and clean filters or line-ending conversions can also
+make bytes differ; stage the complete file or use a separate checkout. Binary
+patches and Git-suppressed changes are not made scannable. Unstaged config and
+attributes, paths outside the textual patch, concurrent index/filesystem edits
+and changes after preflight remain outside the guarantee; reads are optimistic,
+not a sandbox. Native parity is not claimed. Locally tested Linux Node 18/20/22;
+Windows, macOS and external CI remain unverified.
