@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 105 — native generated metadata:** SEC-03an — приоритет
+  root-атрибутов и консервативные вложенные правила в native scan и hook.
+
 - **Волна 104 — MCP framing и SDK:** MCP-01d — native strict JSON,
   ограничения ввода/ответов и batch; локальный interop Node/native с TypeScript SDK.
 
@@ -878,7 +881,16 @@
   ограниченно и с проверкой типа. Это консервативно и может давать новые
   находки даже для корректно сгенерированных файлов. Синтаксис glob по-прежнему
   неполон, global/info attributes и гонки не разрешены; Git может читать вложенный
-  FIFO до этой проверки. Linux Node 18/20/22; native parity, другие ОС и CI нет.
+  FIFO до этой проверки. Linux Node 18/20/22; native покрытие позднее расширено
+  в SEC-03an, полная parity, другие ОС и CI не подтверждены.
+- [x] **SEC-03an: приоритет native generated attributes.** Последнее назначение
+  root `linguist-generated` теперь учитывает также снятие/значение false.
+  При наличии вложенного `.gitattributes` native не применяет root exemption;
+  native hook проверяет вложенные файлы ограниченно и при небезопасных данных
+  делегирует до изменения состояния. Scan, staged, diff, integrity и hook
+  сравнены с Node локально на Linux. Native scan при ошибке вложенной metadata
+  консервативно сканирует вместо ошибки, а Git может прочитать FIFO раньше;
+  отсутствие кэша, гонки, полная семантика Git и внешние OS/CI остаются открыты.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
