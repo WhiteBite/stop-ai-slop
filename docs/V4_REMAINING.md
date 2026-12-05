@@ -934,3 +934,14 @@ is still skipped, including potentially relevant coship paths. This does not
 fix binary content, all Git attributes or snapshot races between commands.
 Linux Node 18/20/22 were tested locally; other OS, real clients, native parity
 and external CI remain unverified.
+
+### Refuse NUL patches and unmerged indexes (SEC-03aj)
+
+For Node staged and reference diffs, the bounded forced patch of a relevant
+binary-reported source, harness or baseline path now fails with exit 2 if it
+contains NUL instead of silently skipping it. An unmerged Git index also fails
+reference diff, harness and coship, as already done for staged mode. This can
+reject genuine binary files with source extensions. A NUL outside the emitted
+hunks, non-NUL binary encodings, files outside the classified paths, Git/config
+and filesystem races remain outside the guarantee. Linux Node 18/20/22 tested;
+other OS, native parity and external CI are unverified.

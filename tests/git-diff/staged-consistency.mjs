@@ -30,7 +30,7 @@ try {
   const oid = git("hash-object", "-w", "--", name).trim()
   const conflict = spawnSync("git", ["update-index", "--index-info"], { cwd: root, encoding: "utf8", input: `100644 ${oid} 1\tconflict.ts\n100644 ${oid} 2\tconflict.ts\n100644 ${oid} 3\tconflict.ts\n` })
   assert.equal(conflict.status, 0, conflict.stderr)
-  for (const [file, args] of [[cli, ["--staged"]], [cli, ["--harness", "--staged"]], [coship, ["--staged"]]]) {
+  for (const [file, args] of [[cli, ["--staged"]], [cli, ["--harness", "--staged"]], [coship, ["--staged"]], [cli, ["--diff", "HEAD"]], [cli, ["--harness", "--diff", "HEAD"]], [coship, ["--diff", "HEAD"]]]) {
     const r = run(file, ...args); assert.equal(r.status, 2, r.stdout + r.stderr); assert.match(r.stderr, /unmerged/)
   }
   console.log("staged consistency: byte-exact index/worktree context refusal across Node modes passed")

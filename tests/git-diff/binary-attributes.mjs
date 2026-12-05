@@ -34,7 +34,11 @@ try {
   }
   writeFileSync(join(root, "a.ts"), Buffer.from([0, 1, 2, 3])); git("add", "a.ts")
   assert.throws(() => selectMutationChanges(root, { staged: true }), /binary data/)
-  const binary = parseUnifiedDiff(gitStagedDiff(root)); assert.ok(!binary.has("a.ts"))
+  for (const read of [() => gitStagedDiff(root), () => gitDiffRef("HEAD", root)]) assert.throws(read, /binary data/)
+  for (const [file, args] of [[cli, ["--staged"]], [cli, ["--diff", "HEAD"]], [cli, ["--harness", "--staged"]], [coship, ["--staged"]], [coship, ["--diff", "HEAD"]]]) {
+    const r = run(file, ...args); assert.equal(r.status, 2, r.stdout + r.stderr); assert.match(r.stderr, /binary data/)
+  }
+  writeFileSync(join(root, "a.ts"), "const a = 1\n// alpha beta\n// gamma delta\nconst b = a >= 1\n"); git("add", "a.ts")
   for (let i = 0; i < 257; i++) writeFileSync(join(root, `bulk${i}.ts`), "const n = 1\n")
   git("add", "-A")
   assert.throws(() => gitStagedDiff(root), /binary source limit/)

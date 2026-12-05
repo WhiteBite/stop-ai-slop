@@ -77,8 +77,8 @@ export default async function ({ check, runCli }) {
     git(binDir, ["add", "blob.ts"])
     const staged = runCli(["--staged"], binDir)
     check(
-      "staged-binary: staged binary file is skipped without a crash [exit 0]",
-      staged.status === 0 && !staged.out.includes("blob.ts"),
+      "staged-binary: binary source patch is refused [exit 2]",
+      staged.status === 2 && staged.out.includes("binary data"),
       `exit ${staged.status}: ${staged.out.slice(0, 200)}`,
     )
   } finally {
