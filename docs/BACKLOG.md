@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 107 — Git attributes preflight:** SEC-03ap — проверка root,
+  info и вложенных attributes до Node/native Git diff и mutation selection.
+
 - **Волна 106 — native nested metadata fail-closed:** SEC-03ao — bounded
   снимки, кэш и распространение ошибок в сканы, fix, integrity и MCP.
 
@@ -884,24 +887,36 @@
   ограниченно и с проверкой типа. Это консервативно и может давать новые
   находки даже для корректно сгенерированных файлов. Синтаксис glob по-прежнему
   неполон, global/info attributes и гонки не разрешены; Git может читать вложенный
-  FIFO до этой проверки. Linux Node 18/20/22; native покрытие позднее расширено
-  в SEC-03an, полная parity, другие ОС и CI не подтверждены.
+  FIFO до этой проверки. В SEC-03ap добавлен ранний статический Git preflight;
+  полная parity, другие ОС и CI не подтверждены.
 - [x] **SEC-03an: приоритет native generated attributes.** Последнее назначение
   root `linguist-generated` теперь учитывает также снятие/значение false.
   При наличии вложенного `.gitattributes` native не применяет root exemption;
   native hook проверяет вложенные файлы ограниченно и при небезопасных данных
   делегирует до изменения состояния. Scan, staged, diff, integrity и hook
   сравнены с Node локально на Linux. Последующая волна SEC-03ao добавила
-  fail-closed чтение и кэш для CLI; Git может прочитать FIFO раньше проверки,
-  гонки, полная семантика Git и внешние OS/CI остаются открыты.
+  fail-closed чтение и кэш для CLI; SEC-03ap добавил ранний Git preflight.
+  Гонки, полная семантика Git и внешние OS/CI остаются открыты.
 - [x] **SEC-03ao: ошибки вложенной metadata native CLI.** Если root exemption
   применим, вложенные `.gitattributes` на Unix читаются ограниченно и
   проверяются: ошибки, некорректный UTF-8/NUL, ссылки и FIFO теперь приводят к
   exit 2 или MCP tool error, а не к ложному чистому результату. Кэш ограничен
   10 000 директорий и 16 MiB, файл — 4 MiB; исправления проверяются до записи.
   На Windows существующие вложенные файлы пока отклоняются, даже корректные;
-  Git diff может обратиться к FIFO раньше проверки, гонки остаются. Linux
-  локально с недоверенным Rust toolchain; другие платформы и CI не проверены.
+  Git diff может обратиться к FIFO при гонке или через иные атрибуты; ранний
+  статический preflight добавлен в SEC-03ap. Linux локально с недоверенным
+  Rust toolchain; другие платформы и CI не проверены.
+- [x] **SEC-03ap: статические Git attributes до diff.** Node/native проверяют
+  root `.gitattributes`, Git `info/attributes`, настроенный или обычный
+  XDG/HOME attributes path и предков путей индекса и базового дерева до
+  content diff; Node mutation использует тот же preflight.
+  Статические FIFO, symlink, чрезмерно большие и на Unix hardlink файлы дают
+  ошибку; тесты включают удалённые и новые файлы, linked worktree, пустой HEAD,
+  некорректные списки, scan/harness/coship/mutation. Есть лимиты на списки и
+  директории. Из-за консервативного охвата могут отклоняться неизменённые пути;
+  system и нестандартные global attributes, подмены после проверки,
+  неподконтрольный Git и семантика на других OS остаются открытыми. Linux Node 18/20/22, Rust 1.88
+  стороннего происхождения; внешний CI не подтверждён.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или
