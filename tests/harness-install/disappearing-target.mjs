@@ -5,6 +5,10 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
+import { initGit, isolateGitEnvironment } from "./git-fixture.mjs"
+
+isolateGitEnvironment()
+
 const parent = mkdtempSync(join(tmpdir(), "slop-disappearing-"))
 const installer = resolve("skill/scripts/src/ops/install.mjs")
 const pkg = '{"name":"fixture"}\n', script = "#!/bin/sh\necho old\n", json = '{"team":true}\n', rules = "# team policy\n"
@@ -40,7 +44,7 @@ try {
   for (const [index, entry] of cases.entries()) for (const timing of ["open", "read"]) {
     const root = join(parent, `${index}-${timing}`); mkdirSync(root)
     const target = join(root, entry.rel)
-    if (entry.mode === "install") { put(join(root, "package.json"), pkg); mkdirSync(join(root, ".git/hooks"), { recursive: true }) }
+    if (entry.mode === "install") { initGit(root); put(join(root, "package.json"), pkg) }
     put(target, entry.content)
     const result = spawnSync(process.execPath, ["-e", code, installer, target, entry.mode, timing], { cwd: root, encoding: "utf8", timeout: 30000 })
     assert.equal(result.error, undefined, `${entry.rel}: ${result.error?.message}`)

@@ -777,3 +777,17 @@ precision and formatting can change. Copilot's existing foreign-file protection
 and optimistic snapshots remain; multi-file installation and parent directory
 checks are not transactional or race-free. Linux Node 18/20/22 tested locally;
 Windows, macOS, real harnesses and external CI remain unverified.
+
+### Installer Git regression fixtures (SEC-02b)
+
+Installer security tests now use initialized, isolated Git repositories instead
+of a bare `.git/hooks` directory, so they reach the intended package and hook
+race/failure paths under strict hooks lookup. A process test exercises default,
+relative and absolute `core.hooksPath`, linked worktree common hooks, repeated
+installation, malformed `.git`, and POSIX symlink refusal. On Linux it also
+runs actual Git commits: a staged multi-line comment is blocked and a clean
+commit succeeds. Linked worktrees share the common hooks directory; absolute
+hooksPath may point outside the project and must be trusted. Git settings and
+hook scripts are not sandboxed. Tests do not establish transactional rollback,
+resistance to concurrent changes, live agent integration, Windows hook execution
+or macOS behavior. Linux Node 18/20/22 tested; external CI remains unconfirmed.

@@ -5,6 +5,9 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { parseInstallerJson } from "../../skill/scripts/src/ops/install.mjs"
+import { initGit, isolateGitEnvironment } from "./git-fixture.mjs"
+
+isolateGitEnvironment()
 
 const cli = resolve("skill/scripts/scan.mjs"), temp = mkdtempSync(join(tmpdir(), "slop-duplicate-json-"))
 const positive = [
@@ -31,7 +34,7 @@ function put(dir, rel, contents) {
 try {
   for (const [index, text] of ['{"name":"one","name":"two"}\n', '{"scripts":{"test":"first","\\u0074est":"second"}}\n'].entries()) {
     const dir = join(temp, `package-${index}`), pkg = put(dir, "package.json", text)
-    assert.equal(spawnSync("git", ["init", "-q", dir]).status, 0)
+    initGit(dir)
     const out = run(dir, ["--install"])
     assert.equal(out.status, 2); assert.match(out.stderr, /duplicate keys/)
     assert.equal(readFileSync(pkg, "utf8"), text)
@@ -54,7 +57,7 @@ try {
   assert.ok(out.stdout.includes("чужой или изменённый"))
   const invalidUtf8 = Buffer.concat([Buffer.from('{"name":"'), Buffer.from([0xff]), Buffer.from('"}\n')])
   const badPackageDir = join(temp, "bad-package-utf8"), badPackage = put(badPackageDir, "package.json", invalidUtf8)
-  assert.equal(spawnSync("git", ["init", "-q", badPackageDir]).status, 0)
+  initGit(badPackageDir)
   const badPackageResult = run(badPackageDir, ["--install"])
   assert.equal(badPackageResult.status, 2); assert.match(badPackageResult.stderr, /UTF-8/)
   assert.deepEqual(readFileSync(badPackage), invalidUtf8)
