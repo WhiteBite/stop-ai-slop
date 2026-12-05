@@ -141,20 +141,27 @@ export function mcpCallTool(name, args, protocolVersion) {
 }
 export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTool } = {}) {
   let negotiated = null
-  return (msg) => {
+  let ready = false
+  return (msg, options = {}) => {
     const invalid = () => ({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
     if (typeof msg !== "object" || msg === null || Array.isArray(msg)) return invalid()
     const { id, method, params } = msg
     const hasId = Object.hasOwn(msg, "id")
     if (msg.jsonrpc !== "2.0" || typeof method !== "string" || method === "" ||
         (hasId && !(typeof id === "string" || Number.isSafeInteger(id)))) return invalid()
-    if (!hasId) return null
+    if (!hasId) {
+      if (options.allowInitialized !== false && method === "notifications/initialized" && negotiated !== null && !ready &&
+          (params === undefined || (params !== null && typeof params === "object" && !Array.isArray(params)))) ready = true
+      return null
+    }
     if (method.startsWith("notifications/")) return invalid()
     const badParams = () => ({ jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid params" } })
     if (params !== undefined && (params === null || typeof params !== "object" || Array.isArray(params))) return badParams()
     if (method === "initialize" && (typeof params?.protocolVersion !== "string" || params.protocolVersion === "")) return badParams()
     if (method === "tools/call" && (typeof params?.name !== "string" || params.name === "")) return badParams()
+    const stateError = (message) => ({ jsonrpc: "2.0", id, error: { code: -32002, message } })
     if (method === "initialize") {
+      if (negotiated !== null) return stateError("MCP session is already initialized")
       const requested = params?.protocolVersion
       negotiated = MCP_PROTOCOLS.includes(requested) ? requested : MCP_PROTOCOLS[MCP_PROTOCOLS.length - 1]
       return {
@@ -170,6 +177,7 @@ export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTo
     if (method === "ping") {
       return { jsonrpc: "2.0", id, result: {} }
     }
+    if (!ready) return stateError("MCP session is not ready")
     if (method === "tools/list") {
       return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } }
     }
@@ -213,9 +221,11 @@ export async function cmdMcp() {
         return
       }
       const responses = []
+      // Initialization cannot complete before this batch's response is sent.
+      const allowInitialized = !msg.some((item) => item?.method === "initialize")
       let bytes = 2
       for (const item of msg) {
-        const response = handleMessage(item)
+        const response = handleMessage(item, { allowInitialized })
         if (response === null) continue
         bytes += Buffer.byteLength(JSON.stringify(response)) + 1
         if (bytes > MAX_MCP_RESPONSE_BYTES) {

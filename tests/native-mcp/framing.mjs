@@ -54,6 +54,8 @@ try {
         assert.equal((await receive()).error.code, -32600, name)
         assert.deepEqual((await receive()).result, {}, name)
       }
+      await write(JSON.stringify({ jsonrpc: "2.0", id: 88, method: "initialize", params: { protocolVersion: "2025-11-25" } }) + "\n" + JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n")
+      assert.equal((await receive()).result.protocolVersion, "2025-11-25", name)
       // Escaping can expand a bounded input file into an oversized response.
       writeFileSync(join(fixture, "stop-ai-slop.baseline.txt"), "fp:" + "\\".repeat(4 * 1024 * 1024 - 3))
       await write(JSON.stringify({ jsonrpc: "2.0", id: 77, method: "tools/call", params: { name: "slop_baseline" } }) + "\n" + ping)

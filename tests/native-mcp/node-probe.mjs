@@ -10,6 +10,6 @@ for await (const line of createInterface({ input: process.stdin })) {
   try { msg = JSON.parse(line) } catch { write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }); continue }
   if (Array.isArray(msg)) {
     if (!msg.length) write({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
-    else { const results = msg.map(handle).filter((item) => item !== null); if (results.length) write(results) }
+    else { const results = msg.map((item) => handle(item, { allowInitialized: !msg.some((entry) => entry?.method === "initialize") })).filter((item) => item !== null); if (results.length) write(results) }
   } else { const result = handle(msg); if (result !== null) write(result) }
 }

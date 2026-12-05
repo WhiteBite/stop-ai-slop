@@ -14,10 +14,18 @@ assert.equal(handle({ jsonrpc: "2.0", method: "initialize", params: { protocolVe
 assert.equal(handle({ jsonrpc: "2.0", method: "notifications/initialized", id: 1 }).error.code, -32600)
 for (const msg of [{ ...call, id: 1, params: [] }, { ...call, id: 2, params: {} }, { jsonrpc: "2.0", id: 3, method: "initialize" }, { jsonrpc: "2.0", id: 4, method: "initialize", params: { protocolVersion: 42 } }]) assert.equal(handle(msg).error.code, -32602)
 assert.equal(calls, 0)
+assert.equal(handle({ ...call, id: 0 }).error.code, -32002); assert.equal(calls, 0)
+assert.equal(handle({ jsonrpc: "2.0", id: 8, method: "initialize", params: { protocolVersion: "2024-11-05" } }).result.protocolVersion, "2024-11-05")
+assert.equal(handle({ ...call, id: 0 }).error.code, -32002)
+assert.equal(handle({ jsonrpc: "2.0", method: "notifications/initialized", params: [] }), null)
+assert.equal(handle({ ...call, id: 0 }).error.code, -32002)
+assert.equal(handle({ jsonrpc: "2.0", method: "notifications/initialized" }), null)
 assert.equal(handle({ ...call, id: 0 }).id, 0); assert.equal(calls, 1)
+assert.equal(handle({ jsonrpc: "2.0", id: 9, method: "initialize", params: { protocolVersion: "2026-07-28" } }).error.code, -32002)
 assert.equal(handle({ jsonrpc: "2.0", id: "a", method: "ping" }).id, "a")
 const input = [
   call, { ...call, id: false }, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05" } },
+  { jsonrpc: "2.0", method: "notifications/initialized" },
   { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "slop_explain", arguments: { ruleId: ["changelog-marker"] } } },
   [{ ...call }, { jsonrpc: "2.0", id: "ping", method: "ping" }, { ...call, id: {}, params: {} }],
   { jsonrpc: "2.0", id: 3, method: "ping" },
