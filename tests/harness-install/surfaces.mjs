@@ -46,6 +46,17 @@ try {
     for (const adapter of AGENT_HOOK_ADAPTERS) {
       const path = doctor.find((item) => item.id === adapter.id).path
       assert.equal(existsSync(join(project, path)), !adapter.optional || epistemic, `${adapter.id}: installed surface mismatch`)
+      if (!adapter.optional || epistemic) {
+        const config = JSON.parse(readFileSync(join(project, path), "utf8"))
+        const events = adapter.kind === "root-merge" ? config : config.hooks
+        assert.deepEqual(Object.keys(events), adapter.events.map((event) => event.name), adapter.id)
+        for (const event of adapter.events) {
+          const group = events[event.name][0]
+          const action = adapter.kind === "versioned-exact" ? group : group.hooks[0]
+          assert.equal(action.type, "command"); assert.ok(action.command.endsWith(` ${event.mode}`), `${adapter.id}: ${event.name}`)
+          assert.equal(Object.hasOwn(group, "matcher"), event.matcher === true, `${adapter.id}: matcher`)
+        }
+      }
     }
     for (const id of PRINTED_HOOK_ADAPTERS) {
       const path = renderPath(harness(registry, id).hooks.config.project, { tool: "stop-ai-slop" })

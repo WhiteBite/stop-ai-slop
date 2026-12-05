@@ -32,7 +32,6 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **REL-01** | Run artifact workflows on the intended default branch and runners; verify download, expected workflow/ref/commit attestations and negative cases. | No artifact workflow run has been established. A checksum next to an artifact is not independent authentication. |
 | **REL-02** | Decide and verify supported platforms, architectures and ABI; test install, update, removal, trusted distribution, npm and skills.sh before release. | Requires real Linux/macOS/Windows runners and release/publishing policy; do not enable native by default prematurely. |
 | **MCP-01** | Validate lifecycle, version negotiation, errors, input bounds and stateful engine choice with real MCP clients; expand native/Node protocol parity. | Node/native now require initialization and ready notification before tools and reject reinitialization; parameter/schema validation is still partial. TypeScript SDK 1.32.2 smoke passed locally for both engines, but real client applications and full interoperability remain unverified. |
-| **REG-01** | Reduce duplicated registry/installer/doctor facts using shared declarations, preserve explicit adapter logic and verify generated docs against actual surfaces. | Paths are partly centralized; hook event shapes, matchers and installer decisions still need review. Registry metadata is not live-client evidence. |
 | **REG-02b** | Map remaining generator inputs and outputs, cover nonconventional generators and verify real CI execution and semantic drift. | The current inventory covers `gen-*.mjs` non-ignored Git paths and literal workflow steps only; it cannot prove YAML reachability or execution. |
 | **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | A temporary workspace is not a sandbox, test commands are trusted, shell status can obscure failures, and detached descendants/races remain. |
 | **QUAL-01** | Build independently reviewed, representative positive and clean/silence corpora across rules, languages and surfaces; report false positives and misses with methodology. | Existing challenge cases are synthetic and non-independent; their counts are not production precision/FPR. DetBench does not cover all rules. |
@@ -65,6 +64,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 - Linux Node 18/20/22 focused tests and local self-test are evidence only for
   those tested paths. Real clients, other OS, remote CI and a trusted `--locked`
   Rust build remain unverified until separately run and recorded.
+- Installer, doctor and generated harness inventory share adapter declarations;
+  registry consistency checks do not verify real client behavior, ownership or
+  transactional installation. Claude optional events remain explicit overrides.
 - Native CLI triage is recorded in `docs/NATIVE_MODE_MATRIX.md`; direct native
   rejects 27 Node-only flags, it does not automatically delegate. This closes
   the inventory decision, not the missing ports or semantic/platform parity.

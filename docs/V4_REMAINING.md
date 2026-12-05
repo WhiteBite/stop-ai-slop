@@ -1144,3 +1144,18 @@ real client applications require separate validation. Lifecycle process tests
 and SDK 1.32.2 interop passed on Linux; Windows/macOS and external CI were not
 run. Rust checks used a third-party toolchain and patched GitHub tag sources,
 not a trusted locked crates.io build.
+
+### Harness adapter declarations (REG-01)
+
+Installer planning, doctor hook surfaces and generated harness inventory now
+share project-owned adapter declarations for hook strategies, events and modes,
+rule strategies and printed snippets. Registry shape, selected events, rule
+formats, marker fields and safe relative paths are checked before installation.
+The installer also refuses duplicate or overlapping selected targets, and resolves printed
+paths before writing. Claude Stop/UserPromptSubmit remain explicit project
+overrides because those events are not in the vendored registry's list.
+Incompatible registry changes require an intentional adapter update; equality
+with registry metadata is not proof of actual client compatibility. Golden
+fixtures, install/doctor tests and injected registry-drift tests passed on Linux;
+Node 18/20/22 focused tests passed. File-system races, non-transactional
+multi-file publication, real clients, macOS/Windows and external CI remain open.
