@@ -69,24 +69,62 @@ export function evaluateRenderAudit(url, snapshots) {
   return findings
 }
 
+const MAX_CDP_BYTES = 2 * 1024 * 1024
+
+function checkedEndpoint(url, schemes) {
+  if (typeof url !== "string" || url.length > 2048) throw new Error("invalid CDP endpoint")
+  let parsed
+  try { parsed = new URL(url) } catch { throw new Error("invalid CDP endpoint") }
+  if (!schemes.includes(parsed.protocol) || parsed.username || parsed.password) throw new Error("invalid CDP endpoint")
+  return url
+}
+
 async function resolveCdpWsUrl(cdpEndpoint) {
-  if (cdpEndpoint.startsWith("ws://") || cdpEndpoint.startsWith("wss://")) return cdpEndpoint
+  if (typeof cdpEndpoint === "string" && /^wss?:\/\//i.test(cdpEndpoint)) return checkedEndpoint(cdpEndpoint, ["ws:", "wss:"])
+  checkedEndpoint(cdpEndpoint, ["http:", "https:"])
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 5000)
   try {
     const res = await fetch(`${cdpEndpoint.replace(/\/+$/, "")}/json/list`, { signal: ctrl.signal })
     if (!res.ok) throw new Error(`CDP HTTP ${res.status}`)
-    const list = await res.json()
-    const page = Array.isArray(list) ? list.find((t) => t.type === "page" && t.webSocketDebuggerUrl) : null
+    if (!res.body) throw new Error("empty CDP target list")
+    const reader = res.body.getReader(), chunks = []
+    let size = 0
+    try {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > MAX_CDP_BYTES) { ctrl.abort(); throw new Error("CDP target list exceeds 2 MiB") }
+        chunks.push(value)
+      }
+    } finally { reader.releaseLock() }
+    let list
+    try { list = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))) } catch { throw new Error("invalid CDP target list") }
+    const page = Array.isArray(list) ? list.find((t) => t?.type === "page" && t.webSocketDebuggerUrl) : null
     if (!page) throw new Error("no inspectable CDP page target found")
-    return page.webSocketDebuggerUrl
+    return checkedEndpoint(page.webSocketDebuggerUrl, ["ws:", "wss:"])
   } finally {
     clearTimeout(timer)
   }
 }
 
+function validateSnapshot(value, width) {
+  const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
+  const metric = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 10000000
+  if (!object(value) || !metric(value.innerWidth) || value.innerWidth === 0 || !metric(value.scrollWidth) ||
+      !Array.isArray(value.headings) || value.headings.length > 20 || !Array.isArray(value.smallTargets) || value.smallTargets.length > 50 ||
+      !Array.isArray(value.contrastSamples) || value.contrastSamples.length > 50) throw new Error("invalid CDP snapshot")
+  if (!value.headings.every((h) => object(h) && typeof h.text === "string" && h.text.length <= 2048 && metric(h.lineCount) && metric(h.lastLineWords)) ||
+      !value.smallTargets.every((t) => object(t) && typeof t.tag === "string" && t.tag.length <= 100 && metric(t.width) && metric(t.height)) ||
+      !value.contrastSamples.every((c) => object(c) && typeof c.color === "string" && c.color.length <= 256 && typeof c.backgroundColor === "string" && c.backgroundColor.length <= 256 && metric(c.fontSize) && metric(c.fontWeight))) throw new Error("invalid CDP snapshot entries")
+  return { width, height: 900, innerWidth: value.innerWidth, scrollWidth: value.scrollWidth, headings: value.headings, smallTargets: value.smallTargets, contrastSamples: value.contrastSamples }
+}
+
 export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cdpUrl = null, widths = [375, 1280], timeoutMs = 15000 } = {}) {
   validateRenderUrl(url)
+  if (!Array.isArray(widths) || widths.length < 1 || widths.length > 8 || widths.some((w) => !Number.isInteger(w) || w < 1 || w > 8192) ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error("invalid CDP audit limits")
   const endpoint = cdpUrl ?? cdp
   if (typeof globalThis.WebSocket !== "function") {
     throw new Error("slop-gate: --render requires Node WebSocket support (Node 22+)")
@@ -95,6 +133,7 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
   const ws = new globalThis.WebSocket(wsUrl)
   let seq = 0
   const pending = new Map()
+  const rejectPending = (error) => { for (const p of pending.values()) p.reject(error); pending.clear() }
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = ++seq
@@ -103,71 +142,65 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
         reject(new Error(`CDP timeout on ${method}`))
       }, timeoutMs)
       pending.set(id, {
-        resolve: (v) => {
-          clearTimeout(timer)
-          resolve(v)
-        },
-        reject: (e) => {
-          clearTimeout(timer)
-          reject(e)
-        },
+        resolve: (v) => { clearTimeout(timer); resolve(v) },
+        reject: (e) => { clearTimeout(timer); reject(e) },
       })
-      ws.send(JSON.stringify({ id, method, params }))
+      try { ws.send(JSON.stringify({ id, method, params })) } catch {
+        pending.delete(id); clearTimeout(timer); reject(new Error(`CDP send failed: ${method}`))
+      }
     })
 
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("CDP connect timeout")), 5000)
-    ws.addEventListener("open", () => {
-      clearTimeout(timer)
-      resolve()
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("CDP connect timeout")), 5000)
+      ws.addEventListener("open", () => { clearTimeout(timer); resolve() }, { once: true })
+      ws.addEventListener("error", () => { clearTimeout(timer); reject(new Error("CDP connection failed")) }, { once: true })
+      ws.addEventListener("close", () => { clearTimeout(timer); reject(new Error("CDP connection closed")) }, { once: true })
     })
-    ws.addEventListener("error", (e) => {
-      clearTimeout(timer)
-      reject(new Error(`CDP connection failed: ${e.message ?? "error"}`))
-    })
-  })
-  ws.addEventListener("message", (ev) => {
-    try {
-      const msg = JSON.parse(String(ev.data))
-      if (msg.id && pending.has(msg.id)) {
+    ws.addEventListener("close", () => rejectPending(new Error("CDP connection closed")))
+    ws.addEventListener("error", () => rejectPending(new Error("CDP connection failed")))
+    ws.addEventListener("message", (ev) => {
+      if (typeof ev.data !== "string" || Buffer.byteLength(ev.data) > MAX_CDP_BYTES) { rejectPending(new Error("invalid or oversized CDP message")); return }
+      let msg
+      try { msg = JSON.parse(ev.data) } catch { rejectPending(new Error("invalid CDP message")); return }
+      if (msg?.id && pending.has(msg.id)) {
         const p = pending.get(msg.id)
         pending.delete(msg.id)
-        if (msg.error) p.reject(new Error(msg.error.message ?? "CDP error"))
+        if (msg.error) p.reject(new Error("CDP command failed"))
         else p.resolve(msg.result)
       }
-    } catch {
-      // ignore non-JSON frames
-    }
-  })
+    })
 
-  const probeExpr = `(() => {
-    const headings = [...document.querySelectorAll("h1,h2,h3")].slice(0, 20).map((el) => {
-      const text = (el.innerText || "").trim();
-      const cs = getComputedStyle(el);
-      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2 || 24;
-      const rect = el.getBoundingClientRect();
-      const lineCount = Math.max(1, Math.round(rect.height / lh));
-      return { text, lineCount, lastLineWords: lineCount >= 2 ? 0 : text.split(/\\s+/).length };
-    });
-    const smallTargets = [...document.querySelectorAll("button,a,[role=button]")].slice(0, 50).map((el) => {
-      const r = el.getBoundingClientRect();
-      return { tag: el.tagName.toLowerCase(), width: r.width, height: r.height };
-    }).filter((x) => x.width > 0 && x.height > 0 && (x.width < 44 || x.height < 44));
-    return { innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, headings, smallTargets, contrastSamples: [] };
-  })()`
+    const probeExpr = `(() => {
+      const headings = Array.prototype.slice.call(document.querySelectorAll("h1,h2,h3"), 0, 20).map((el) => {
+        const text = (el.innerText || "").trim().slice(0, 2048);
+        const cs = getComputedStyle(el);
+        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2 || 24;
+        const rect = el.getBoundingClientRect();
+        const lineCount = Math.max(1, Math.round(rect.height / lh));
+        return { text, lineCount, lastLineWords: lineCount >= 2 ? 0 : text.split(/\\s+/).length };
+      });
+      const smallTargets = Array.prototype.slice.call(document.querySelectorAll("button,a,[role=button]"), 0, 50).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { tag: el.tagName.toLowerCase(), width: r.width, height: r.height };
+      }).filter((x) => x.width > 0 && x.height > 0 && (x.width < 44 || x.height < 44));
+      return { innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, headings, smallTargets, contrastSamples: [] };
+    })()`
 
-  const snapshots = []
-  try {
+    const snapshots = []
     await send("Page.enable")
     for (const width of widths) {
       await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width <= 480 })
-      await send("Page.navigate", { url })
+      const navigation = await send("Page.navigate", { url })
+      if (!navigation || navigation.errorText || !navigation.frameId) throw new Error("CDP navigation failed")
       await new Promise((r) => setTimeout(r, 800))
       const evalRes = await send("Runtime.evaluate", { expression: probeExpr, returnByValue: true })
-      if (evalRes?.result?.value) snapshots.push({ width, height: 900, ...evalRes.result.value })
+      if (!evalRes || evalRes.exceptionDetails || !evalRes.result || !Object.hasOwn(evalRes.result, "value")) throw new Error("CDP evaluation failed")
+      snapshots.push(validateSnapshot(evalRes.result.value, width))
     }
+    return evaluateRenderAudit(url, snapshots)
   } finally {
-    ws.close()
+    rejectPending(new Error("CDP audit closed"))
+    try { ws.close() } catch { /* best effort */ }
   }
-  return evaluateRenderAudit(url, snapshots)
 }

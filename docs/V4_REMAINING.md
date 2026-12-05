@@ -816,3 +816,17 @@ because skipped names were not counted. Existing per-file, total-byte and depth
 limits remain. Copying is still optimistic, not a filesystem snapshot or sandbox,
 and parent substitution, escaped processes and partial cleanup remain possible.
 Linux Node 18/20/22 tested; Windows, macOS and external CI unconfirmed.
+
+### CDP render response validation (UI-01a)
+
+Node render audit rejects CDP navigation errors, evaluation exceptions, missing
+or malformed snapshots, connection and message failures, and invalid viewport
+limits instead of returning an empty clean report. HTTP discovery and received
+message text are capped at 2 MiB, probe result arrays and heading text are
+bounded, and sockets are closed on failure. The WebSocket implementation may
+buffer a frame before the limit is checked. CDP and target pages are trusted:
+this is not an SSRF filter, browser sandbox, security boundary, or a guarantee
+that navigation completed after the fixed wait. The probe does not populate
+contrast samples or calculate heading widow words reliably. Mock protocol and
+CLI failure tests ran on Linux Node 18/20/22; real CDP requires Node 22+ and no
+browser, macOS, Windows, real client or external CI run was performed.
