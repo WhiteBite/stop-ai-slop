@@ -920,3 +920,17 @@ existing fallback when Git runs. Consequently full scans that formerly worked
 without Git now require it. Detection still depends on Git stderr and does not
 protect against an untrusted executable or all locale/configuration behaviors.
 Linux Node 18/20/22 were tested; other OS and external CI remain unverified.
+
+### Git binary attributes and text patches (SEC-03ai)
+
+Node diff uses NUL-delimited Git numstat to identify binary-reported source,
+integrity, baseline and harness paths, then requests a literal-path `--text`
+patch. This exposes UTF-8 text hidden by attributes such as `-diff` to the gate,
+integrity and coship. Up to 256 such paths and 64 MiB aggregate Git output are
+accepted; larger cases fail, and the extra Git processes add overhead. The
+mutation selector requests text patches for selected files and rejects NUL.
+Other binary formats are not scanned; for normal diff a NUL in the forced patch
+is still skipped, including potentially relevant coship paths. This does not
+fix binary content, all Git attributes or snapshot races between commands.
+Linux Node 18/20/22 were tested locally; other OS, real clients, native parity
+and external CI remain unverified.

@@ -1,3 +1,5 @@
+import { isHarnessConfig, isBaselineFile } from "../integrity/file-policy.mjs"
+import { isSupplyChainTarget } from "../integrity/security.mjs"
 import { execFileSync } from "node:child_process"
 import { lstatSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
@@ -115,18 +117,42 @@ export function gitErrorText(error) {
   return stderr === "" ? String(error.message ?? error) : stderr
 }
 
+function decodeGitDiff(bytes) {
+  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) }
+  catch { throw new Error("Git diff contains invalid UTF-8") }
+}
+
+function diffRelevantBinary(name) {
+  return profileFor(name) !== null || isHarnessConfig(name) || isBaselineFile(name) || isSupplyChainTarget(name)
+}
+
 function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
-    const bytes = execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "--"], {
-      ...GIT_OPTIONS,
-      cwd: root,
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-    try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) }
-    catch { throw new Error("Git diff contains invalid UTF-8") }
+    const args = ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/"]
+    const run = (extra) => execFileSync("git", [...args, ...extra], { ...GIT_OPTIONS, cwd: root, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+    const initial = run(["-U0", "--"])
+    let diff = decodeGitDiff(initial), total = initial.length
+    const stats = run(["--numstat", "-z", "--"])
+    total += stats.length
+    if (total > 64 * 1024 * 1024) throw new Error("Git diff exceeds total output limit")
+    const statText = decodeGitDiff(stats)
+    if (statText !== "" && !statText.endsWith("\0")) throw new Error("incomplete Git diff numstat")
+    const relevant = []
+    for (const record of statText === "" ? [] : statText.slice(0, -1).split("\0")) {
+      const match = /^(\d+|-)\t(\d+|-)\t([\s\S]+)$/.exec(record)
+      if (!match || (match[1] === "-") !== (match[2] === "-")) throw new Error("invalid Git diff numstat")
+      if (match[1] === "-" && diffRelevantBinary(match[3])) relevant.push(match[3])
+    }
+    if (relevant.length > 256) throw new Error("Git diff exceeds binary source limit")
+    for (const name of relevant) {
+      const patch = run(["--text", "-U0", "--", `:(literal)${name}`])
+      total += patch.length
+      if (total > 64 * 1024 * 1024) throw new Error("Git diff exceeds total output limit")
+      if (!patch.includes(0)) diff += decodeGitDiff(patch)
+    }
+    return diff
   } catch (error) {
     if (isNotARepoError(error)) return null
     throw new Error(gitErrorText(error))
