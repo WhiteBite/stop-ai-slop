@@ -55,6 +55,16 @@ try {
   out = mutate("--test-cmd", "sleep 2", "--mutation-timeout-ms", "100"); assert.equal(out.status, 2); assert.match(out.stderr, /baseline.*timed out/)
   out = mutate("--test-cmd", "if grep -q '!==' source.js; then sleep 2; fi", "--mutation-timeout-ms", "100"); assert.equal(out.status, 2); assert.match(out.stderr, /timed out/)
   out = mutate("--test-cmd", "if grep -q '!==' source.js; then kill -9 $$; fi"); assert.equal(out.status, 2); assert.match(out.stderr, /signal/)
+  writeFileSync(join(root, "not-executable"), "#!/bin/sh\nexit 0\n", { mode: 0o644 })
+  for (const [command, code] of [["./missing-command", 127], ["./not-executable", 126]]) {
+    out = mutate("--test-cmd", `if grep -q '!==' source.js; then ${command}; fi`)
+    assert.equal(out.status, 2, out.stderr); assert.match(out.stderr, new RegExp(`exit ${code}`)); assert.doesNotMatch(out.stdout, /killed/)
+    out = mutate("--test-cmd", `if grep -q '!==' source.js; then exit ${code}; fi`, "--format", "json")
+    assert.equal(out.status, 2, out.stderr); assert.match(out.stderr, new RegExp(`exit ${code}`)); assert.equal(out.stdout.trim(), "")
+  }
+  rmSync(join(root, "not-executable"))
+  out = mutate("--test-cmd", "if grep -q '!==' source.js; then exit 1; elif grep -q 'return false' source.js; then exit 127; fi")
+  assert.equal(out.status, 2); assert.match(out.stderr, /return-true:.*exit 127/); assert.equal(out.stdout.trim(), "")
   writeFileSync(join(root, "big.dat"), Buffer.alloc(4 * 1024 * 1024 + 1))
   assert.equal(mutate("--test-cmd", cmd).status, 2); rmSync(join(root, "big.dat"))
   const bad = join(root, "unsafe-link"); symlinkSync(join(dir, "outside"), bad)

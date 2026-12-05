@@ -446,6 +446,14 @@ mod workspace {
                     m.rel, m.line, m.op
                 ));
             }
+            // These shell statuses may indicate an invocation failure rather
+            // than a test failure; explicit test exits are indistinguishable.
+            if result.code == 126 || result.code == 127 {
+                return Err(format!(
+                    "{}:{} {}: test command returned ambiguous shell exit {}; mutation result not measured",
+                    m.rel, m.line, m.op, result.code
+                ));
+            }
             if result.code != 0 {
                 killed += 1;
             } else {
