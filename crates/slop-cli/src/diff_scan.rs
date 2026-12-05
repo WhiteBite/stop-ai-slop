@@ -13,10 +13,8 @@ use slop_core::{
     Finding,
 };
 use std::{
-    collections::HashSet,
-    fs,
+    collections::{HashMap, HashSet},
     path::Path,
-    process::{Command, Stdio},
 };
 
 #[derive(Debug)]
@@ -25,52 +23,9 @@ pub(crate) struct AddedLine {
     pub(crate) text: String,
 }
 
-fn unquote_path(path: &str) -> String {
-    if !(path.starts_with('"') && path.ends_with('"')) {
-        return path.to_owned();
-    }
-    let bytes = path.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 1;
-    while i + 1 < bytes.len() {
-        if bytes[i] != b'\\' {
-            out.push(bytes[i]);
-            i += 1;
-            continue;
-        }
-        i += 1;
-        if i + 1 >= bytes.len() {
-            out.push(b'\\');
-            break;
-        }
-        if (b'0'..=b'7').contains(&bytes[i]) {
-            let mut val = 0_u16;
-            let mut count = 0;
-            while i + 1 < bytes.len() && count < 3 && (b'0'..=b'7').contains(&bytes[i]) {
-                val = (val << 3) | u16::from(bytes[i] - b'0');
-                count += 1;
-                i += 1;
-            }
-            out.push(val as u8);
-        } else {
-            out.push(match bytes[i] {
-                b'a' => 7,
-                b'b' => 8,
-                b'f' => 12,
-                b'n' => 10,
-                b'r' => 13,
-                b't' => 9,
-                b'v' => 11,
-                other => other,
-            });
-            i += 1;
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 pub(crate) fn parse_diff(diff: &str) -> Vec<(String, Vec<AddedLine>)> {
     let mut files: Vec<(String, Vec<AddedLine>)> = Vec::new();
+    let mut indexes: HashMap<String, usize> = HashMap::new();
     let mut file: Option<String> = None;
     let mut hunk = false;
     let mut line_no = 0;
@@ -82,9 +37,7 @@ pub(crate) fn parse_diff(diff: &str) -> Vec<(String, Vec<AddedLine>)> {
         }
         if !hunk {
             if let Some(path) = raw.strip_prefix("+++ ") {
-                let path = unquote_path(path.trim());
-                file = (path != "/dev/null")
-                    .then(|| path.strip_prefix("b/").unwrap_or(&path).to_owned());
+                file = slop_core::git_diff::header_path(path, 'b').ok().flatten();
                 continue;
             }
         }
@@ -109,13 +62,10 @@ pub(crate) fn parse_diff(diff: &str) -> Vec<(String, Vec<AddedLine>)> {
         }
         if let Some(text) = raw.strip_prefix('+') {
             let name = file.as_ref().unwrap();
-            let index = files
-                .iter()
-                .position(|(p, _)| p == name)
-                .unwrap_or_else(|| {
-                    files.push((name.clone(), Vec::new()));
-                    files.len() - 1
-                });
+            let index = *indexes.entry(name.clone()).or_insert_with(|| {
+                files.push((name.clone(), Vec::new()));
+                files.len() - 1
+            });
             files[index].1.push(AddedLine {
                 number: line_no,
                 text: text.strip_suffix('\r').unwrap_or(text).to_owned(),
@@ -154,30 +104,9 @@ pub fn scan_diff(
     diff_ref: Option<&str>,
     config: &Config,
 ) -> Result<Option<Vec<Finding>>, String> {
-    let in_git = Command::new("git")
-        .args(["rev-parse", "--is-inside-work-tree"])
-        .current_dir(root)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    if !in_git.is_ok_and(|status| status.success()) {
+    let Some(diff) = crate::git_diff_input::read(root, diff_ref)? else {
         return Ok(None);
-    }
-    let mut command = Command::new("git");
-    command.args(["-c", "core.quotepath=false", "diff"]);
-    if let Some(reference) = diff_ref {
-        command.arg(reference);
-    } else {
-        command.arg("--cached");
-    }
-    let result = command
-        .args(["-U0", "--no-color"])
-        .current_dir(root)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !result.status.success() {
-        return Err(String::from_utf8_lossy(&result.stderr).trim().to_owned());
-    }
+    };
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let gen = GeneratedOptions {
         git_attributes: &attributes,
@@ -185,11 +114,15 @@ pub fn scan_diff(
         scan_generated: config.scan_generated,
     };
     let mut all = Vec::new();
-    for (file, lines) in parse_diff(&String::from_utf8_lossy(&result.stdout)) {
+    for (file, lines) in parse_diff(&diff) {
         if !is_code_path(&file, true) || config.excluded(&file) {
             continue;
         }
-        let disk = fs::read(root.join(&file))
+        #[cfg(unix)]
+        let disk = slop_core::stable_file::read_optional(&root.join(&file))?
+            .map(|snapshot| decode_text(&snapshot.bytes));
+        #[cfg(not(unix))]
+        let disk = std::fs::read(root.join(&file))
             .ok()
             .map(|bytes| decode_text(&bytes));
         if disk.as_deref().is_some_and(|text| !is_scannable(text)) {

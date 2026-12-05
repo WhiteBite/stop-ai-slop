@@ -5,6 +5,7 @@ mod config;
 mod detbench;
 mod diff_scan;
 mod fix;
+mod git_diff_input;
 mod git_process;
 mod harness;
 mod mcp_server;
@@ -41,7 +42,7 @@ use std::{
     env, fs,
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
-    process::{Command, ExitCode, Stdio},
+    process::ExitCode,
 };
 
 struct Options {
@@ -989,40 +990,18 @@ fn integrity_scan(
         scan_generated: config.scan_generated,
     };
     if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) {
-        let in_git = Command::new("git")
-            .args(["rev-parse", "--is-inside-work-tree"])
-            .current_dir(root)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        if !in_git.is_ok_and(|status| status.success()) {
-            return Ok(None);
-        }
-        let mut command = Command::new("git");
-        command.args(["-c", "core.quotepath=false", "diff"]);
-        match &options.mode {
-            ScanMode::Staged => {
-                command.arg("--cached");
-            }
-            ScanMode::Diff(reference) => {
-                command.arg(reference);
-            }
+        let reference = match &options.mode {
+            ScanMode::Staged => None,
+            ScanMode::Diff(reference) => Some(reference.as_str()),
             _ => unreachable!(),
-        }
-        let result = command
-            .args(["-U0", "--no-color"])
-            .current_dir(root)
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !result.status.success() {
-            return Err(String::from_utf8_lossy(&result.stderr).trim().to_owned());
-        }
-        let findings = slop_integrity::diff::check_integrity_diff(
-            &String::from_utf8_lossy(&result.stdout),
-            Some(root),
-            &generated,
-            &|rel| config.excluded(rel),
-        );
+        };
+        let Some(diff) = git_diff_input::read(root, reference)? else {
+            return Ok(None);
+        };
+        let findings =
+            slop_integrity::diff::check_integrity_diff(&diff, Some(root), &generated, &|rel| {
+                config.excluded(rel)
+            });
         return Ok(Some(config.apply(findings)));
     }
     let mut files: BTreeSet<_> = collect(root, &options.paths)?.into_iter().collect();
@@ -1089,37 +1068,15 @@ fn changed_for_mode(
     if !matches!(mode, ScanMode::Staged | ScanMode::Diff(_)) {
         return Ok(Some(None));
     }
-    let in_git = Command::new("git")
-        .args(["rev-parse", "--is-inside-work-tree"])
-        .current_dir(root)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    if !in_git.is_ok_and(|status| status.success()) {
-        return Ok(None);
-    }
-    let mut command = Command::new("git");
-    command.args(["-c", "core.quotepath=false", "diff"]);
-    match mode {
-        ScanMode::Staged => {
-            command.arg("--cached");
-        }
-        ScanMode::Diff(reference) => {
-            command.arg(reference);
-        }
+    let reference = match mode {
+        ScanMode::Staged => None,
+        ScanMode::Diff(reference) => Some(reference.as_str()),
         _ => unreachable!(),
-    }
-    let output = command
-        .args(["-U0", "--no-color"])
-        .current_dir(root)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
-    }
-    Ok(Some(Some(slop_integrity::diff::changed_paths(
-        &String::from_utf8_lossy(&output.stdout),
-    ))))
+    };
+    let Some(diff) = git_diff_input::read(root, reference)? else {
+        return Ok(None);
+    };
+    Ok(Some(Some(slop_integrity::diff::changed_paths(&diff))))
 }
 
 fn drift_scan(

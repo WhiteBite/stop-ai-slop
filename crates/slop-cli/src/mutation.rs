@@ -13,7 +13,6 @@ use std::{
     collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 struct Op {
@@ -128,16 +127,9 @@ fn generate(
     result
 }
 fn git_output(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let out = Command::new("git")
-        .current_dir(root)
-        .args(args)
-        .output()
-        .map_err(|e| format!("git: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "git failed: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
+    let out = crate::git_process::run(args, root, 4 * 1024 * 1024)?.ok_or("git unavailable")?;
+    if !out.success {
+        return Err("git command failed".into());
     }
     Ok(out.stdout)
 }
@@ -146,52 +138,14 @@ fn diff_selection(
     root: &Path,
     scope: &MutationScope,
 ) -> Result<HashMap<String, Vec<crate::diff_scan::AddedLine>>, String> {
-    if !git_output(root, &["ls-files", "--unmerged", "-z"])?.is_empty() {
-        return Err("unmerged Git index is unsupported for mutation diff".into());
-    }
-    let resolved = match scope {
+    let reference = match scope {
         MutationScope::Staged => None,
-        MutationScope::Diff(reference) => {
-            let spec = format!("{reference}^{{commit}}");
-            let bytes = git_output(root, &["rev-parse", "--verify", "--end-of-options", &spec])?;
-            let hash = std::str::from_utf8(&bytes)
-                .map_err(|_| "git returned non-UTF-8 revision")?
-                .trim();
-            if ![40, 64].contains(&hash.len()) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-                return Err("invalid resolved revision".into());
-            }
-            Some(hash.to_owned())
-        }
+        MutationScope::Diff(reference) => Some(reference.as_str()),
     };
-    let mut args = vec![
-        "-c",
-        "core.quotepath=false",
-        "diff",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-renames",
-        "-U0",
-        "--no-color",
-    ];
-    match &resolved {
-        None => args.push("--cached"),
-        Some(commit) => args.push(commit),
-    }
-    args.push("--");
-    let bytes = git_output(root, &args)?;
-    if bytes.len() > 16 * 1024 * 1024 {
-        return Err("mutation diff exceeds 16 MiB".into());
-    }
-    let text = std::str::from_utf8(&bytes).map_err(|_| "mutation diff is not UTF-8")?;
+    let text = crate::git_diff_input::read(root, reference)?
+        .ok_or("mutation diff requires a Git repository")?;
     let mut result = HashMap::new();
-    for (rel, lines) in crate::diff_scan::parse_diff(text) {
-        if rel.contains('�')
-            || Path::new(&rel)
-                .components()
-                .any(|c| !matches!(c, std::path::Component::Normal(_)))
-        {
-            return Err("unsafe path in mutation diff".into());
-        }
+    for (rel, lines) in crate::diff_scan::parse_diff(&text) {
         result.insert(rel, lines);
     }
     Ok(result)

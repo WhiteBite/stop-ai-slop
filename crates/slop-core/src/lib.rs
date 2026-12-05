@@ -6,6 +6,7 @@ pub mod cross_reference;
 pub mod diff;
 pub mod diskio;
 pub mod generated;
+pub mod git_diff;
 pub mod marker_scan;
 mod obvious;
 mod profile_data;
