@@ -13,8 +13,8 @@ fn breaker_state_matches_node_transitions() {
             "mixed-invalid-and-expired",
             "cap-200",
         ]
-            .iter()
-            .any(|name| case["name"] == *name)
+        .iter()
+        .any(|name| case["name"] == *name)
         {
             continue;
         }
