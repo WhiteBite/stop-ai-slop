@@ -37,7 +37,6 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | A temporary workspace is not a sandbox, test commands are trusted, shell status can obscure failures, and detached descendants/races remain. |
 | **QUAL-01** | Build independently reviewed, representative positive and clean/silence corpora across rules, languages and surfaces; report false positives and misses with methodology. | Existing challenge cases are synthetic and non-independent; their counts are not production precision/FPR. DetBench does not cover all rules. |
 | **PERF-01** | Measure cold-machine and end-to-end latency, including median/tail, real client startup, payloads and representative projects across supported platforms. | Synthetic warm Linux process timings do not prove a cold-start target or release readiness. |
-| **NATIVE-01** | For each missing mode, including diff-test, trend, unused ignores and CDP, explicitly implement, delegate or reject; test fallback and compatibility. | Native implementation is partial. Do not claim complete parity from the current oracle or enable unsupported modes silently. |
 | **NATIVE-02** | Expand native fix, configuration and hook payload coverage with adversarial and differential tests; preserve safe Node fallback for unsupported inputs. | Native fix/config/hook support is intentionally limited; cross-platform and real-client validation remain open. |
 | **NATIVE-03** | Specify measurable type-graph and AST-clone scope, language resolution, diagnostics, budgets and acceptance cases; then implement or explicitly abandon the proposed features. | Deep Type Graph and AST clones are not implemented; dependency, performance and precision decisions are still required. |
 | **UI-01** | Exercise the Node CDP audit against more browsers and representative pages, including dynamic layout and accessibility signals; decide native support. | One local Chromium smoke is not broad compatibility. Contrast and heading-widow checks are bounded heuristics; render is not a network sandbox. |
@@ -66,6 +65,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 - Linux Node 18/20/22 focused tests and local self-test are evidence only for
   those tested paths. Real clients, other OS, remote CI and a trusted `--locked`
   Rust build remain unverified until separately run and recorded.
+- Native CLI triage is recorded in `docs/NATIVE_MODE_MATRIX.md`; direct native
+  rejects 27 Node-only flags, it does not automatically delegate. This closes
+  the inventory decision, not the missing ports or semantic/platform parity.
 - Native staged preflight compares bounded worktree snapshots to Git index
   blobs and rejects unmerged or non-regular entries, but is not atomic; it can
   reject clean-filter/partial staging and unsupported platforms. Native diff

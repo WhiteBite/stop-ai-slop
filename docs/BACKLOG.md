@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 110 — triage native CLI:** NATIVE-01 — явная таблица всех Node CLI
+  flags, отказ direct native от неподдерживаемых режимов и тесты альтернатив.
+
 - **Волна 109 — состояние MCP-сессии:** MCP-01e — Node/native требуют
   успешный initialize и уведомление готовности до вызова инструментов.
 
@@ -1155,9 +1158,14 @@
   bigint/циклические результаты. Исполняемый JS остаётся доверенным, запускается
   в основном процессе без sandbox/таймаута; проверки не доказывают чистоту или
   эквивалентность вне конечного набора. Native режима нет.
-- [ ] **NATIVE-01: triage незавершённых режимов.** Для `--diff-test`, `--trend`,
-  `--report-unused-ignores`, CDP и прочих возможностей выбрать native порт,
-  явный fallback или документированное исключение; не объявлять parity до тестов.
+- [x] **NATIVE-01: triage незавершённых режимов.** `docs/NATIVE_MODE_MATRIX.md`
+  классифицирует все текущие Node CLI flags: экспериментальные/условные native
+  режимы и 27 намеренно отклоняемых flags с Node-альтернативой. Direct native
+  сообщает об отказе и рекомендует Node; автоматического fallback нет, кроме
+  отдельно оговорённых opt-in hook launchers. `tests/native-compat/triage.mjs`
+  проверяет полный inventory, отказы без вывода/записи и реальные Node diff-test,
+  trend и unused-ignores. Закрыт именно triage, не native parity или порты: fix,
+  config, hook coverage, CDP, другие OS и доверенный CI остаются открытыми.
 - [ ] **NATIVE-02: fix/config/hook coverage.** Расширять ограниченные native
   `--fix`, YAML/config и payload dialects с безопасными тестами и Node fallback.
 - [ ] **NATIVE-03: Deep Type Graph и AST-клоны.** Сначала отдельная спецификация,

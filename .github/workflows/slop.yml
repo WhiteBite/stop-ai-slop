@@ -138,6 +138,7 @@ jobs:
       - run: cargo build -p slop-cli --release --locked
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
       - run: node tests/native-mcp/differential.mjs target/release/examples/mcp_protocol_probe
+      - run: node tests/native-compat/triage.mjs target/release/stop-ai-slop
       - run: node tests/native-mcp/tools.mjs target/release/stop-ai-slop
       - run: node tests/native-mcp/server.mjs target/release/stop-ai-slop
       - run: node tests/native-mcp/framing.mjs target/release/stop-ai-slop
@@ -305,6 +306,7 @@ jobs:
           node tests/native-mcp/differential.mjs "$probe"
           cli=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then cli="$cli.exe"; fi
+          node tests/native-compat/triage.mjs "$cli"
           node tests/native-mcp/tools.mjs "$cli"
           node tests/native-mcp/server.mjs "$cli"
           node tests/native-mcp/framing.mjs "$cli"

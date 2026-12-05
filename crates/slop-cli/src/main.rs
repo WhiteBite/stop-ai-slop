@@ -419,7 +419,11 @@ fn parse_options() -> Result<Options, String> {
             "--strict" => options.strict = true,
             "--terse" => options.terse = true,
             _ if arg.starts_with("--format=") => options.format = arg[9..].to_owned(),
-            _ if arg.starts_with('-') => return Err(format!("unsupported native option: {arg}")),
+            _ if arg.starts_with('-') => {
+                return Err(format!(
+                    "unsupported native option: {arg}; use the Node CLI"
+                ))
+            }
             _ => options.paths.push(arg),
         }
     }
