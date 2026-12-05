@@ -890,3 +890,14 @@ attributes, paths outside the textual patch, concurrent index/filesystem edits
 and changes after preflight remain outside the guarantee; reads are optimistic,
 not a sandbox. Native parity is not claimed. Locally tested Linux Node 18/20/22;
 Windows, macOS and external CI remain unverified.
+
+### Deleted integrity inputs (QUAL-01i)
+
+Node integrity diff retains deleted-file paths and removed lines. Deleting a
+test with assertions can now trigger `integrity/assert-drop`; deleting a
+harness configuration or guardrail-bearing instruction alongside production
+changes can trigger `integrity/harness-tamper`. Because rename detection is
+disabled, a moved test can trigger assert-drop even if its assertions survive
+elsewhere. The rules remain heuristics; binary patches, semantic equivalence,
+native parity and real-world precision are not established. Locally tested on
+Linux Node 18/20/22; other platforms and external CI remain unverified.

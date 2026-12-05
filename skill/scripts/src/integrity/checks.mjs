@@ -326,23 +326,21 @@ export function parseDiffChanges(diffText) {
   let newLine = 0
   for (const raw of String(diffText).split("\n")) {
     if (raw.startsWith("diff --git ")) {
-      cur = { rel: null, isNew: false, isDeleted: false, added: [], removed: [] }
+      cur = { rel: null, oldRel: null, isNew: false, isDeleted: false, added: [], removed: [] }
       inHunk = false
       continue
     }
     if (cur === null) continue
     if (!inHunk && raw.startsWith("--- ")) {
-      if (diffHeaderPath(raw.slice(4), "a") === null) cur.isNew = true
+      cur.oldRel = diffHeaderPath(raw.slice(4), "a")
+      if (cur.oldRel === null) cur.isNew = true
       continue
     }
     if (!inHunk && raw.startsWith("+++ ")) {
       const p = diffHeaderPath(raw.slice(4), "b")
-      if (p === null) {
-        cur.isDeleted = true
-      } else {
-        cur.rel = p
-        files.set(cur.rel, cur)
-      }
+      cur.isDeleted = p === null
+      cur.rel = p ?? cur.oldRel
+      if (cur.rel !== null) files.set(cur.rel, cur)
       continue
     }
     if (raw.startsWith("@@ ")) {
@@ -395,7 +393,6 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
   const prodEntries = []
 
   for (const [rel, entry] of changes) {
-    if (entry.isDeleted) continue
     if (isExcludedPath(rel, excludePaths)) continue
     if (isBaselineFile(rel)) {
       touchedBaselines.push(entry)
@@ -446,6 +443,7 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
       }
     }
 
+    if (entry.isDeleted) continue
     const supplyTarget = isSupplyChainTarget(rel)
     if (!supplyTarget && !isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
     const disk = root ? readScannable(join(root, rel)) : null

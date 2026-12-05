@@ -71,6 +71,7 @@ jobs:
       - run: node tests/integrity/traversal.mjs
       - run: node tests/metadata/security.mjs
       - run: node tests/difftest/semantics.mjs
+      - run: node tests/integrity/deleted-files.mjs
       - run: node tests/git-diff/staged-consistency.mjs
       - run: node tests/git-diff/renames.mjs
       - run: node tests/git-diff/revisions.mjs
