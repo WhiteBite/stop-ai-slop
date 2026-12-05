@@ -31,6 +31,7 @@ jobs:
       - run: node tests/receipt/test.mjs
       - run: node tests/receipt/process.mjs
       - run: node tests/process-supervisor/security.mjs
+      - run: node tests/process-supervisor/normal-exit.mjs
       - run: node tests/receipt/oversize.mjs
       - run: node tests/receipt/path-encoding.mjs
       - run: node tests/receipt/entry-types.mjs

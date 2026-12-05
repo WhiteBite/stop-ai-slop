@@ -33,19 +33,20 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
       if (error) reject(error)
       else resolve(result)
     }
+    function killGroup() {
+      if (child.pid === undefined) return
+      try {
+        if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL")
+        else if (!exited) child.kill("SIGKILL")
+      } catch {
+        // The process or group may have exited between the check and the signal.
+        if (!exited) try { child.kill("SIGKILL") } catch {}
+      }
+    }
     function abort(message) {
       if (done || failure) return
       failure = new Error(`slop-gate: ${label} command ${message}`)
-      if (child.pid !== undefined) {
-        try {
-          // A shell can exit while descendants still hold its pipes open.
-          if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL")
-          else if (!exited) child.kill("SIGKILL")
-        } catch {
-          // The process or group may have exited between the check and the signal.
-          if (!exited) try { child.kill("SIGKILL") } catch {}
-        }
-      }
+      killGroup()
       child.stdout?.destroy()
       child.stderr?.destroy()
       if (exited || child.pid === undefined) finish(failure)
@@ -73,6 +74,8 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
       if (failure) finish(failure)
     })
     child.on("close", (code, signal) => {
+      // The shell can exit successfully after descendants close the captured pipes.
+      if (!failure && process.platform !== "win32") killGroup()
       if (failure) finish(failure)
       else if (signal !== null || typeof code !== "number") finish(new Error(`slop-gate: ${label} shell terminated without an exit status${signal ? ` (${signal})` : ""}`))
       else finish(null, { exitCode: code, stdout: Buffer.concat(stdout.chunks).toString("utf8"), stderr: Buffer.concat(stderr.chunks).toString("utf8") })
