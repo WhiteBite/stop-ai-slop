@@ -63,6 +63,9 @@ export function mcpCallTool(name, args, protocolVersion) {
   if ((name === "slop_scan" || name === "slop_harness") && args?.path != null && typeof args.path !== "string") {
     return mcpToolResult("path must be a string", true, protocolVersion)
   }
+  if (name === "slop_explain" && (typeof args?.ruleId !== "string" || args.ruleId === "")) {
+    return mcpToolResult("ruleId must be a non-empty string", true, protocolVersion)
+  }
   if (name === "slop_harness") {
     if (args?.layer != null && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones"].includes(args.layer))) {
       return mcpToolResult("unsupported layer", true, protocolVersion)
@@ -139,11 +142,18 @@ export function mcpCallTool(name, args, protocolVersion) {
 export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTool } = {}) {
   let negotiated = null
   return (msg) => {
-    if (typeof msg !== "object" || msg === null || Array.isArray(msg)) {
-      return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }
-    }
+    const invalid = () => ({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
+    if (typeof msg !== "object" || msg === null || Array.isArray(msg)) return invalid()
     const { id, method, params } = msg
-    if (method === "notifications/initialized" || method === "notifications/cancelled") return null
+    const hasId = Object.hasOwn(msg, "id")
+    if (msg.jsonrpc !== "2.0" || typeof method !== "string" || method === "" ||
+        (hasId && !(typeof id === "string" || Number.isSafeInteger(id)))) return invalid()
+    if (!hasId) return null
+    if (method.startsWith("notifications/")) return invalid()
+    const badParams = () => ({ jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid params" } })
+    if (params !== undefined && (params === null || typeof params !== "object" || Array.isArray(params))) return badParams()
+    if (method === "initialize" && (typeof params?.protocolVersion !== "string" || params.protocolVersion === "")) return badParams()
+    if (method === "tools/call" && (typeof params?.name !== "string" || params.name === "")) return badParams()
     if (method === "initialize") {
       const requested = params?.protocolVersion
       negotiated = MCP_PROTOCOLS.includes(requested) ? requested : MCP_PROTOCOLS[MCP_PROTOCOLS.length - 1]

@@ -80,6 +80,7 @@ jobs:
       - run: node tests/git-diff/revisions.mjs
       - run: node tests/git-diff/path-parity.mjs
       - run: node tests/diagnostics/security.mjs
+      - run: node tests/mcp/protocol-validation.mjs
       - run: node tests/mcp/validation.mjs
       - run: node tests/input/security.mjs
       - run: node tests/hook-payload/security.mjs
