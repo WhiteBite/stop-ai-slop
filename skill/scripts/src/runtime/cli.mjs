@@ -1,3 +1,5 @@
+import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
+import { parseDiffChanges } from "../integrity/checks.mjs"
 import { HELP_EN, HELP_RU } from "../../messages.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
 import { runDiffGate } from "../gate/diffgate.mjs"
@@ -179,6 +181,7 @@ export function cmdStaged(strict = false, format = "text", annotations = false, 
   let diff
   try {
     diff = gitStagedDiff(root)
+    if (diff !== null) assertStagedConsistency(root, parseDiffChanges(diff))
   } catch (error) {
     console.error(T("gitError", error.message))
     return 2

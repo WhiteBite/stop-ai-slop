@@ -1,3 +1,4 @@
+import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
 import { resolve } from "node:path"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
 import { collectDiffFindings } from "../gate/diffgate.mjs"
@@ -30,6 +31,7 @@ function resolveDiffInput(root, { staged = false, diffRef = null } = {}) {
   const diff = staged ? gitStagedDiff(root) : gitDiffRef(diffRef, root)
   if (diff === null) return { diff: null, changedFiles: null, notRepo: true }
   const changes = parseDiffChanges(diff)
+  if (staged) assertStagedConsistency(root, changes)
   const changedFiles = new Set()
   for (const [rel, entry] of changes) {
     if (!entry.isDeleted) changedFiles.add(rel)

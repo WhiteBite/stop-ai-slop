@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 90 — staged context:** SEC-03af — индекс и рабочий файл
+  не смешиваются молча; unmerged index даёт ошибку.
+
 - **Волна 89 — Git renames:** SEC-03ae — детерминированная обработка
   переименований для Node gate, integrity и coship.
 
@@ -768,6 +771,15 @@
   выявить старые находки как новые при переносе; обходы через binary attributes,
   нетекстовые файлы, races и прочие Git config не закрыты. Linux Node 18/20/22;
   другие платформы и внешний CI не подтверждены.
+- [x] **SEC-03af: staged index/worktree.** Node gate и harness сверяют байты
+  изменённых текстовых файлов с blob ID индекса (SHA-1/SHA-256) до чтения
+  контекста; расхождение или непригодный файл — exit 2. Частичный staging и
+  CRLF/clean filters могут требовать полного stage или отдельной копии; это
+  изменение совместимости. Unmerged index блокирует также coship. Binary diff,
+  игнорируемые Git изменения, конфиг вне diff, concurrent index/filesystem
+  races и post-check замены остаются вне гарантии. Snapshot оптимистический,
+  не sandbox; native parity не утверждается. Проверено Linux Node 18/20/22;
+  Windows/macOS и внешний CI не проверены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

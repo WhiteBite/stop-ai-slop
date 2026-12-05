@@ -133,7 +133,16 @@ function runGitDiff(root, diffArgs) {
 }
 
 export function gitStagedDiff(root) {
-  return runGitDiff(root, ["--cached"])
+  const diff = runGitDiff(root, ["--cached"])
+  if (diff === null) return null
+  let unmerged
+  try {
+    unmerged = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "--unmerged", "-z"], {
+      ...GIT_OPTIONS, cwd: root, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    })
+  } catch (error) { throw new Error(`git index lookup failed: ${gitErrorText(error)}`) }
+  if (unmerged.length !== 0) throw new Error("unmerged Git index is unsupported for staged diff")
+  return diff
 }
 
 const C_ESCAPES = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
