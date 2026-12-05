@@ -35,6 +35,7 @@ oracle fixtures were stale. They were regenerated; the Rust directory-pattern
 matcher and pure-breaker oracle test were adjusted to match the respective
 fixture contracts. The four invalid/oversize persistence scenarios remain
 covered by the separate persistence test rather than the pure transition oracle.
-All 63 generator `--check` commands passed locally with Node 22. No Rust compiler
-was available in that environment, so those Rust changes and tests were not
-compiled or run; they must be checked on a Rust-capable runner before release.
+All 63 generator `--check` commands passed locally with Node 22. A later Linux
+Rust 1.88 workspace test passed with an npm-distributed toolchain and GitHub tag
+source patches, not locked crates.io archives. Trusted `--locked` CI remains
+required before release.

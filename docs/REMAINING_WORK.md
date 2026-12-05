@@ -9,10 +9,11 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 
 ## Immediate release blockers
 
-- The changes to Rust generated attributes, drift flags and breaker oracle in
-  wave 99 have **not been compiled or tested**: this environment has no Rust
-  toolchain. Run Rust formatting, workspace tests, clippy, release build and the
-  relevant differential and native suites on a trusted Rust-capable runner.
+- Run Rust formatting, `--locked` workspace tests, all-features clippy, release
+  build and native suites on a trusted Rust-capable runner. A local Linux Rust
+  1.88 sweep now passes with a third-party npm-distributed toolchain and local
+  dependency patches from GitHub version tags, but those sources were not checked
+  against the locked crates.io archives; it is not a trusted release build.
 - No workflow runs were returned for this branch when checked on 2026-11-29.
   Run the actual CI matrix and investigate failures; local Node results do not
   establish CI, Windows or macOS success.
@@ -30,7 +31,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **INT-01** | Test installation, hook events, payloads, stdout/stderr, exit and fallback against actual versions of Codex, Devin, Copilot and Claude; extend to other advertised surfaces. | Registry entries and mocked adapters do not prove compatibility. Requires access to the actual clients and documented versions. |
 | **REL-01** | Run artifact workflows on the intended default branch and runners; verify download, expected workflow/ref/commit attestations and negative cases. | No artifact workflow run has been established. A checksum next to an artifact is not independent authentication. |
 | **REL-02** | Decide and verify supported platforms, architectures and ABI; test install, update, removal, trusted distribution, npm and skills.sh before release. | Requires real Linux/macOS/Windows runners and release/publishing policy; do not enable native by default prematurely. |
-| **MCP-01** | Validate lifecycle, version negotiation, errors, input bounds and stateful engine choice with real MCP clients; expand native/Node protocol parity. | Node envelope validation is partial; pre-initialize requests and repeated initialization are still allowed. Client interoperability has not been demonstrated. |
+| **MCP-01** | Validate lifecycle, version negotiation, errors, input bounds and stateful engine choice with real MCP clients; expand native/Node protocol parity. | Node and native envelope validation is partial; pre-initialize requests and repeated initialization are still allowed. Client interoperability has not been demonstrated. |
 | **REG-01** | Reduce duplicated registry/installer/doctor facts using shared declarations, preserve explicit adapter logic and verify generated docs against actual surfaces. | Paths are partly centralized; hook event shapes, matchers and installer decisions still need review. Registry metadata is not live-client evidence. |
 | **REG-02b** | Map remaining generator inputs and outputs, cover nonconventional generators and verify real CI execution and semantic drift. | The current inventory covers `gen-*.mjs` non-ignored Git paths and literal workflow steps only; it cannot prove YAML reachability or execution. |
 | **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | A temporary workspace is not a sandbox, test commands are trusted, shell status can obscure failures, and detached descendants/races remain. |
@@ -61,5 +62,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   Mutation/verify commands also execute with user privileges; receipts cannot
   authenticate their issuer. CDP can access network targets and is not a sandbox.
 - Linux Node 18/20/22 focused tests and local self-test are evidence only for
-  those tested paths. Real clients, other OS, remote CI and the wave 99 Rust
-  changes remain unverified until separately run and recorded.
+  those tested paths. Real clients, other OS, remote CI and a trusted `--locked`
+  Rust build remain unverified until separately run and recorded.
+- Native staged preflight compares bounded worktree snapshots to Git index
+  blobs and rejects unmerged or non-regular entries, but is not atomic; it can
+  reject clean-filter/partial staging and unsupported platforms. Native diff
+  parsing and binary/UTF-8 handling still do not have full Node parity.
