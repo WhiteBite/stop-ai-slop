@@ -27,10 +27,10 @@ function compare(cwd, lang, calls, protocols, extraEnv = {}) {
   const messages = [], expected = []
   let id = 1
   for (const protocol of protocols) {
-    if (protocol !== null) messages.push({ id: id++, method: "initialize", params: { protocolVersion: protocol } })
+    if (protocol !== null) messages.push({ jsonrpc: "2.0", id: id++, method: "initialize", params: { protocolVersion: protocol } })
     const selected = protocol === null ? null : MCP_PROTOCOLS.includes(protocol) ? protocol : MCP_PROTOCOLS.at(-1)
     for (const call of calls) {
-      messages.push({ id, method: "tools/call", params: { name: call.name, arguments: call.arguments } })
+      messages.push({ jsonrpc: "2.0", id, method: "tools/call", params: { name: call.name, arguments: call.arguments } })
       expected.push({ id: id++, call, selected })
     }
   }
@@ -76,7 +76,8 @@ try {
   writeFileSync(join(repo, "stop-ai-slop.baseline.txt"), "root:1\nfp:root\nroot:1\n")
   writeFileSync(join(nested, "stop-ai-slop.baseline.txt"), "nested:1\n")
   compare(nested, "en", [baseline], [null, ...MCP_PROTOCOLS])
-  compare(nested, "en", [baseline], [null], { PATH: join(dir, "missing-path") })
+  const missingGit = run(native, ["--mcp-tool-native"], { cwd: nested, env: { ...cleanEnv, PATH: join(dir, "missing-path") }, input: JSON.stringify(baseline) })
+  assert.equal(missingGit.status, 75, "missing git must trigger fallback")
   for (const input of ["{", '{"name":"slop_explain","arguments":{"ruleId":"\\ud800"}}', JSON.stringify({ name: "slop_explain", arguments: { ruleId: 1 } }), JSON.stringify({ name: "slop_explain", arguments: { ruleId: [] } }), JSON.stringify({ name: "slop_explain", arguments: { ruleId: {} } }), JSON.stringify({ name: "slop_scan" }), JSON.stringify({ name: "slop_harness" }), JSON.stringify({ name: "unknown" }), "null"]) fallback(dir, input)
   writeFileSync(file, Buffer.from([0xff, 0xfe, 0x00]))
   fallback(dir, JSON.stringify(baseline))

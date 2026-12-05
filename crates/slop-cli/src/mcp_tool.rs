@@ -23,7 +23,8 @@ fn baseline() -> Option<String> {
             }
             root
         }
-        _ => cwd,
+        Some(_) => cwd,
+        None => return None,
     };
     let path = root.join("stop-ai-slop.baseline.txt");
     #[cfg(unix)]
@@ -63,6 +64,13 @@ pub(crate) fn evaluate(request: &Value, lang: Language) -> Option<Value> {
                 Some(Value::String(id)) => id.as_str(),
                 _ => return None,
             };
+            if id.is_empty() {
+                return Some(Protocol::tool_result(
+                    "ruleId must be a non-empty string",
+                    true,
+                    protocol,
+                ));
+            }
             match explain_rule(id, lang) {
                 Some(text) => (text, false),
                 None => ("правило не найдено".into(), true),

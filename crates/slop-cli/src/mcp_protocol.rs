@@ -42,20 +42,53 @@ impl Protocol {
     where
         F: FnMut(Option<&Value>, Option<&Value>, Option<&str>) -> Result<Value, String>,
     {
+        let invalid = || json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}});
         let Some(obj) = msg.as_object() else {
-            return Some(
-                json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}),
-            );
+            return Some(invalid());
         };
-        let method = obj.get("method").and_then(Value::as_str);
-        if matches!(
-            method,
-            Some("notifications/initialized" | "notifications/cancelled")
-        ) {
-            return None;
+        let method = obj
+            .get("method")
+            .and_then(Value::as_str)
+            .filter(|m| !m.is_empty());
+        let valid_id = obj.get("id").is_none_or(|id| {
+            id.is_string()
+                || id
+                    .as_i64()
+                    .is_some_and(|n| (-9_007_199_254_740_991..=9_007_199_254_740_991).contains(&n))
+                || id.as_u64().is_some_and(|n| n <= 9_007_199_254_740_991)
+                || id.as_f64().is_some_and(|n| {
+                    n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0
+                })
+        });
+        if obj.get("jsonrpc").and_then(Value::as_str) != Some("2.0")
+            || method.is_none()
+            || !valid_id
+        {
+            return Some(invalid());
+        }
+        let id = obj.get("id")?;
+        let method = method.expect("validated method");
+        if method.starts_with("notifications/") {
+            return Some(invalid());
         }
         let params = obj.get("params");
-        let result = match method {
+        let bad_params =
+            || json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"Invalid params"}});
+        if params.is_some_and(|p| !p.is_object())
+            || (method == "initialize"
+                && params
+                    .and_then(|p| p.get("protocolVersion"))
+                    .and_then(Value::as_str)
+                    .is_none_or(|s| s.is_empty()))
+            || (method == "tools/call"
+                && params
+                    .and_then(|p| p.get("name"))
+                    .and_then(Value::as_str)
+                    .is_none_or(|s| s.is_empty()))
+        {
+            return Some(bad_params());
+        }
+        let result = match Some(method) {
             Some("initialize") => {
                 let protocols = self.data["protocols"].as_array().expect("protocols");
                 let requested = params.and_then(|p| p.get("protocolVersion"));
