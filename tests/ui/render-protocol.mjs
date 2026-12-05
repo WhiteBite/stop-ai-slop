@@ -6,7 +6,7 @@ import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { runCdpRenderAudit } from "../../skill/scripts/src/layers/ui/render.mjs"
 
-const originalWs = globalThis.WebSocket, originalFetch = globalThis.fetch, originalTimeout = globalThis.setTimeout
+const originalWs = globalThis.WebSocket, originalFetch = globalThis.fetch
 let mode = "ok", closed = 0, calls = []
 const sample = { innerWidth: 375, scrollWidth: 410, headings: [], smallTargets: [{ tag: "button", width: 20, height: 20 }], contrastSamples: [] }
 class MockSocket {
@@ -22,8 +22,11 @@ class MockSocket {
       if (mode === "oversized") return this.emit("message", { data: "x".repeat(2 * 1024 * 1024 + 1) })
       if (mode === "malformed") return this.emit("message", { data: "{" })
       let result = {}
-      if (method === "Page.navigate") result = mode === "navigation" ? { frameId: "f", errorText: "ERR_FAILED" } : { frameId: "f" }
-      if (method === "Runtime.evaluate") result = mode === "exception" ? { exceptionDetails: {} } : mode === "missing" ? { result: {} } : mode === "invalid" ? { result: { value: { ...sample, innerWidth: null } } } : { result: { value: sample } }
+      if (method === "Page.navigate") result = mode === "navigation" ? { frameId: "f", errorText: "ERR_FAILED" } : { frameId: "f", loaderId: "loader" }
+      if (method === "Page.navigate" && mode !== "load-timeout") {
+        this.emit("message", { data: JSON.stringify({ method: "Page.lifecycleEvent", params: { name: "load", frameId: mode === "wrong-frame" ? "other" : "f", loaderId: mode === "wrong-loader" ? "other" : "loader" } }) })
+      }
+      if (method === "Runtime.evaluate") result = mode === "exception" ? { exceptionDetails: {} } : mode === "missing" ? { result: {} } : mode === "invalid" ? { result: { value: { ...sample, innerWidth: null } } } : mode === "invalid-selector" ? { result: { value: { ...sample, smallTargets: [{ tag: "button", width: 20, height: 20, selector: {} }] } } } : { result: { value: sample } }
       this.emit("message", { data: JSON.stringify({ id, result }) })
     })
   }
@@ -31,10 +34,9 @@ class MockSocket {
 }
 try {
   globalThis.WebSocket = MockSocket
-  globalThis.setTimeout = (fn, ms, ...args) => originalTimeout(fn, ms === 800 ? 1 : ms, ...args)
   const run = () => runCdpRenderAudit("https://example.invalid/", { cdpUrl: "ws://example.invalid/debug", widths: [375], timeoutMs: 50 })
   const findings = await run(); assert.ok(findings.some((f) => f.rule === "ui/render-craft")); assert.ok(findings.some((f) => f.rule === "ui/a11y-basics")); assert.equal(closed, 1)
-  for (const item of ["navigation", "exception", "missing", "invalid", "closed", "connect-close", "oversized", "malformed", "send", "timeout"]) {
+  for (const item of ["navigation", "load-timeout", "wrong-frame", "wrong-loader", "exception", "missing", "invalid", "invalid-selector", "closed", "connect-close", "oversized", "malformed", "send", "timeout"]) {
     mode = item; const before = closed
     await assert.rejects(run, /CDP|snapshot/); assert.equal(closed, before + 1, `${item}: socket must close`)
   }
@@ -54,5 +56,5 @@ try {
     const result = spawnSync(process.execPath, ["-r", preload, resolve("skill/scripts/scan.mjs"), "--ui", "--render", "https://example.invalid/", "--cdp", "ws://example.invalid", "page.html"], { cwd: dir, encoding: "utf8", timeout: 10000 })
     assert.equal(result.error, undefined, result.error?.message); assert.equal(result.status, 2, result.stderr); assert.match(result.stderr, /navigation failed/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
-  console.log("CDP protocol: mock navigation, snapshot validation, limits, failures and CLI exit passed; no browser tested")
-} finally { globalThis.WebSocket = originalWs; globalThis.fetch = originalFetch; globalThis.setTimeout = originalTimeout }
+  console.log("CDP protocol: mock navigation/load, snapshot validation, limits, failures and CLI exit passed; no browser tested")
+} finally { globalThis.WebSocket = originalWs; globalThis.fetch = originalFetch }
