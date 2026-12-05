@@ -30,7 +30,7 @@ const HELP = [
   "",
   "Правка обеих групп одним ченджсетом делает регресс маскинга неотличимым от намеренного",
   "изменения: новый слоп поверх легаси может молча перестать флагаться.",
-  "Выход: 0 — чисто или пропущено (не репо, git error), 1 — co-ship, 2 — ошибка аргументов.",
+  "Выход: 0 — чисто или не репо, 1 — co-ship, 2 — ошибка аргументов или Git.",
 ]
 
 function diffPaths(diff) {
@@ -109,8 +109,8 @@ function main(argv) {
   try {
     diff = mode === "staged" ? gitStagedDiff(root) : gitDiffRef(ref, root)
   } catch (error) {
-    console.log(`coship-gate: git error — проверка пропущена: ${error.message}`)
-    return 0
+    console.error(`coship-gate: git error: ${error.message}`)
+    return 2
   }
   if (diff === null) {
     console.log("coship-gate: не git-репозиторий — проверка пропущена")
