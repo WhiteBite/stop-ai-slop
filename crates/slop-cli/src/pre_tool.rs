@@ -261,6 +261,7 @@ pub fn run() -> Option<u8> {
         root: Some(&root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let disk = RefCell::new(HashMap::<String, Option<String>>::new());
     let failed = RefCell::new(false);
@@ -318,7 +319,13 @@ pub fn run() -> Option<u8> {
             let rel = relative(&root, &abs);
             let text = read(file);
             let fallback = lines.join("\n");
-            is_generated_file(&rel, text.as_deref().unwrap_or(&fallback), &generated)
+            match is_generated_file(&rel, text.as_deref().unwrap_or(&fallback), &generated) {
+                Ok(value) => value,
+                Err(_) => {
+                    *failed.borrow_mut() = true;
+                    false
+                }
+            }
         },
         env::var("STOP_AI_SLOP_INTEGRITY").ok().as_deref() == Some("1"),
         &slop_core::marker_scan::MarkerOptions {

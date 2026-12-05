@@ -46,7 +46,8 @@ fn payload_extraction_matches_node() {
                         generated_paths: &generated_paths,
                         ..Default::default()
                     },
-                );
+                )
+                .unwrap();
                 let options = slop_core::marker_scan::MarkerOptions {
                     max_length: case["settings"]["maxLength"].as_u64().map(|v| v as usize),
                     ..Default::default()

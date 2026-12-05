@@ -113,6 +113,7 @@ pub fn scan_diff(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut all = Vec::new();
     for (file, lines) in parse_diff(&diff) {
@@ -161,7 +162,7 @@ pub fn scan_diff(
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        if is_generated_file(&file, &content, &gen) {
+        if is_generated_file(&file, &content, &gen)? {
             findings.retain(|f| is_security_rule(&f.rule));
         }
         all.extend(findings);

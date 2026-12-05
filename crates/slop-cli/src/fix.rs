@@ -61,7 +61,7 @@ fn detect(
     profile: &Profile,
     config: &Config,
     generated: &GeneratedOptions<'_>,
-) -> Vec<Finding> {
+) -> Result<Vec<Finding>, String> {
     let normalized = text.replace("\r\n", "\n");
     let lines: Vec<_> = normalized.split('\n').collect();
     let mut findings = detect_selected(
@@ -74,10 +74,10 @@ fn detect(
             ..Default::default()
         },
     );
-    if is_generated_file(rel, text, generated) {
+    if is_generated_file(rel, text, generated)? {
         findings.retain(|f| slop_core::is_security_rule(&f.rule));
     }
-    config.apply(findings)
+    Ok(config.apply(findings))
 }
 
 fn execute(options: &Options) -> Result<u8, String> {
@@ -90,6 +90,7 @@ fn execute(options: &Options) -> Result<u8, String> {
         root: Some(&root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut plans = Vec::new();
     let mut remaining = Vec::new();
@@ -121,7 +122,7 @@ fn execute(options: &Options) -> Result<u8, String> {
         }
         let lines: Vec<_> = normalized.split('\n').collect();
         let profile = profile_for(&rel).ok_or("unsupported file profile")?;
-        let findings = detect(&rel, text, profile, &config, &generated);
+        let findings = detect(&rel, text, profile, &config, &generated)?;
         let mut removed = BTreeSet::new();
         for finding in &findings {
             if !["multi-line-comment", "vend/file-summary-header"].contains(&finding.rule.as_str())
@@ -152,7 +153,7 @@ fn execute(options: &Options) -> Result<u8, String> {
             .filter_map(|(i, line)| (!removed.contains(&i)).then_some(*line))
             .collect::<Vec<_>>()
             .join(eol);
-        remaining.extend(detect(&rel, &new_text, profile, &config, &generated));
+        remaining.extend(detect(&rel, &new_text, profile, &config, &generated)?);
         plans.push(Plan {
             path,
             rel,

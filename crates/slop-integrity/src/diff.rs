@@ -136,7 +136,7 @@ pub fn check_integrity_diff(
     root: Option<&Path>,
     generated: &GeneratedOptions<'_>,
     excluded: &impl Fn(&str) -> bool,
-) -> Vec<Finding> {
+) -> Result<Vec<Finding>, String> {
     let entries = parse(diff);
     let mut findings = Vec::new();
     let mut harnesses = Vec::new();
@@ -250,7 +250,7 @@ pub fn check_integrity_diff(
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        if !supply && is_generated_file(rel, &text, generated) {
+        if !supply && is_generated_file(rel, &text, generated)? {
             continue;
         }
         let normalized = text.replace("\r\n", "\n");
@@ -330,7 +330,7 @@ pub fn check_integrity_diff(
             }
         }
     }
-    findings
+    Ok(findings)
 }
 
 /// Paths with a new-side entry in a unified diff, including files without added lines.

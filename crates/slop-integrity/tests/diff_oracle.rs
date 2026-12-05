@@ -16,6 +16,7 @@ fn diff_integrity_matches_node() {
         let (diff, expected) = row.split_once('\t').unwrap();
         let diff = decode(diff);
         let actual = check_integrity_diff(&diff, None, &GeneratedOptions::default(), &|_| false)
+            .unwrap()
             .iter()
             .map(|f| {
                 format!(

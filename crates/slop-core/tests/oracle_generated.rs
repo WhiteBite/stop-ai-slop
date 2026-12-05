@@ -31,7 +31,8 @@ fn generated_exemptions_match_node() {
                     scan_generated: fields[3] == "scan",
                     ..Default::default()
                 },
-            ),
+            )
+            .unwrap(),
             other => panic!("unknown fixture {other}"),
         };
         assert_eq!(
@@ -58,20 +59,17 @@ fn excludes_gitattr_and_scan_generated_precedence() {
         git_attributes: &attrs,
         scan_generated: false,
         root: None,
+        ..Default::default()
     };
-    assert!(is_generated_file("vendor/generated/a.ts", "", &opts));
-    assert!(!is_generated_file("vendor/generated-other/a.ts", "", &opts));
-    assert!(is_generated_file("src/a.min.js", "", &opts));
-    assert!(!is_generated_file("src/a.ts", "", &opts));
+    assert!(is_generated_file("vendor/generated/a.ts", "", &opts).unwrap());
+    assert!(!is_generated_file("vendor/generated-other/a.ts", "", &opts).unwrap());
+    assert!(is_generated_file("src/a.min.js", "", &opts).unwrap());
+    assert!(!is_generated_file("src/a.ts", "", &opts).unwrap());
     let scan = GeneratedOptions {
         scan_generated: true,
         ..opts
     };
-    assert!(!is_generated_file(
-        "vendor/generated/a.ts",
-        "// @generated",
-        &scan
-    ));
+    assert!(!is_generated_file("vendor/generated/a.ts", "// @generated", &scan).unwrap());
 }
 
 #[test]
@@ -126,5 +124,54 @@ fn expensive_attributes_do_not_grant_an_exemption() {
             .collect::<Vec<_>>(),
         ..Default::default()
     };
-    assert!(!is_generated_file(&path, "const x = 1", &options));
+    assert!(!is_generated_file(&path, "const x = 1", &options).unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn nested_attribute_snapshots_are_cached_and_bounded() {
+    use slop_core::generated::{parse_gitattributes, GeneratedOptions};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    let root = std::env::temp_dir().join(format!(
+        "slop-nested-attrs-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root).unwrap();
+    let attrs = parse_gitattributes("*.ts linguist-generated\n");
+    let options = GeneratedOptions {
+        git_attributes: &attrs,
+        root: Some(&root),
+        ..Default::default()
+    };
+    let large = vec![b' '; 4 * 1024 * 1024];
+    for i in 0..5 {
+        let dir = root.join(format!("d{i}"));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join(".gitattributes"), &large).unwrap();
+        let rel = format!("d{i}/a.ts");
+        if i < 4 {
+            assert!(!is_generated_file(&rel, "", &options).unwrap());
+            assert!(!is_generated_file(&rel, "", &options).unwrap());
+        } else {
+            assert!(is_generated_file(&rel, "", &options).is_err());
+        }
+    }
+    let missing = GeneratedOptions {
+        git_attributes: &attrs,
+        root: Some(&root),
+        ..Default::default()
+    };
+    for i in 0..10_000 {
+        assert!(is_generated_file(&format!("missing-{i}/a.ts"), "", &missing).unwrap());
+    }
+    assert!(is_generated_file("missing-0/a.ts", "", &missing).unwrap());
+    assert!(is_generated_file("missing-extra/a.ts", "", &missing).is_err());
+    fs::remove_dir_all(root).unwrap();
 }
