@@ -5,6 +5,10 @@ import { chmodSync, cpSync, existsSync, linkSync, mkdtempSync, mkdirSync, readFi
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
+import { initGit, isolateGitEnvironment } from "./git-fixture.mjs"
+
+isolateGitEnvironment()
+
 const scanner = resolve("skill/scripts/scan.mjs")
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "slop-rules-security-")))
 const ruleFiles = [".cursor/rules/stop-ai-slop.mdc", ".windsurfrules", "CONVENTIONS.md", ".clinerules", ".devin/rules/stop-ai-slop.md", ".github/copilot-instructions.md"]
@@ -59,7 +63,7 @@ try {
   assert.equal(run(markedRoot, ["--install-rules"]).status, 0)
   for (const rel of [ruleFiles[1], ruleFiles[2], ruleFiles[3]]) assert.match(readFileSync(join(markedRoot, rel), "utf8"), /Handwritten team rules/)
   const precommitRoot = join(temp, "ambiguous-precommit"); mkdirSync(precommitRoot)
-  mkdirSync(join(precommitRoot, ".git/hooks"), { recursive: true })
+  initGit(precommitRoot)
   const prePkg = '{"name":"untouched"}\n'; put(precommitRoot, "package.json", prePkg)
   const shellOpen = "# >>> slop-gate >>>", shellClose = "# <<< slop-gate <<<"
   for (const text of [`#!/bin/sh\n${shellOpen}\necho keep\n`, `${shellClose}\n${shellOpen}\n`, `${shellOpen}\n${shellClose}\n${shellOpen}\n${shellClose}\n`, `echo ${shellOpen}\n${shellClose}\n`]) {
@@ -70,7 +74,7 @@ try {
     assert.equal(readFileSync(join(precommitRoot, "package.json"), "utf8"), prePkg)
   }
   const precommitSafe = join(temp, "modified-precommit"); mkdirSync(precommitSafe)
-  mkdirSync(join(precommitSafe, ".git/hooks"), { recursive: true })
+  initGit(precommitSafe)
   put(precommitSafe, "package.json", '{"name":"fixture"}\n')
   put(precommitSafe, ".git/hooks/pre-commit", "#!/bin/sh\necho before\n")
   assert.equal(run(precommitSafe, ["--install"]).status, 0)
@@ -125,7 +129,7 @@ try {
   const packageSnapshot = readFileSync(join(npmRoot, "package.json"), "utf8")
   result = run(npmRoot, ["--install"])
   assert.equal(result.status, 0, result.stderr); assert.equal(readFileSync(join(npmRoot, "package.json"), "utf8"), packageSnapshot)
-  const strictRoot = join(temp, "npm-mode-conflict"); mkdirSync(join(strictRoot, ".git/hooks"), { recursive: true })
+  const strictRoot = join(temp, "npm-mode-conflict"); initGit(strictRoot)
   put(strictRoot, "package.json", JSON.stringify({ scripts: {} }))
   assert.equal(run(strictRoot, ["--install"]).status, 0)
   const strictPackage = readFileSync(join(strictRoot, "package.json"), "utf8")
@@ -142,7 +146,7 @@ try {
   if (process.platform !== "win32") {
     for (const [i, mode] of [0o600, 0o700, 0o640, 0o750].entries()) {
       const modeRoot = join(temp, `hook-mode-${i}`), hook = join(modeRoot, ".git/hooks/pre-commit")
-      mkdirSync(dirname(hook), { recursive: true }); writeFileSync(hook, "#!/bin/sh\necho private\n"); chmodSync(hook, mode)
+      initGit(modeRoot); writeFileSync(hook, "#!/bin/sh\necho private\n"); chmodSync(hook, mode)
       const expected = mode | 0o100
       const first = run(modeRoot, ["--install"])
       assert.equal(first.status, 0, first.stderr)
@@ -175,14 +179,14 @@ try {
       });`
     for (const mask of [0o022, 0o777]) {
       const tempModeRoot = join(temp, `temporary-hook-mode-${mask}`), modeHook = join(tempModeRoot, ".git/hooks/pre-commit")
-      mkdirSync(dirname(modeHook), { recursive: true }); writeFileSync(modeHook, "#!/bin/sh\necho private\n"); chmodSync(modeHook, 0o600)
+      initGit(tempModeRoot); writeFileSync(modeHook, "#!/bin/sh\necho private\n"); chmodSync(modeHook, 0o600)
       const tempCheck = spawnSync(process.execPath, ["-e", inspectTempMode, installerModule, String(mask)], { cwd: tempModeRoot, encoding: "utf8", timeout: 30000 })
       assert.equal(tempCheck.error, undefined, tempCheck.error?.message)
       assert.equal(tempCheck.status, 0, tempCheck.stderr)
       assert.equal(statSync(modeHook).mode & 0o777, 0o700)
     }
     const failingModeRoot = join(temp, "temporary-hook-mode-failure"), failingHook = join(failingModeRoot, ".git/hooks/pre-commit")
-    mkdirSync(dirname(failingHook), { recursive: true }); writeFileSync(failingHook, "#!/bin/sh\necho private\n"); chmodSync(failingHook, 0o600)
+    initGit(failingModeRoot); writeFileSync(failingHook, "#!/bin/sh\necho private\n"); chmodSync(failingHook, 0o600)
     const failureCheck = spawnSync(process.execPath, ["-e", inspectTempMode, installerModule, String(0o022), "fail"], { cwd: failingModeRoot, encoding: "utf8", timeout: 30000 })
     assert.equal(failureCheck.error, undefined, failureCheck.error?.message)
     assert.equal(failureCheck.status, 0, failureCheck.stderr)
@@ -219,17 +223,17 @@ try {
     result = run(hardRules, ["--install-rules"])
     assert.equal(result.status, 2); assert.equal(readFileSync(hardOutside, "utf8"), "outside\n")
     assert.equal(existsSync(join(hardRules, cursor)), false)
-    const root = join(temp, "install-package-link"); mkdirSync(root); mkdirSync(join(root, ".git/hooks"), { recursive: true })
+    const root = join(temp, "install-package-link"); initGit(root)
     const pkg = join(temp, "external-package.json"); writeFileSync(pkg, '{"name":"unchanged"}\n'); symlinkSync(pkg, join(root, "package.json"))
     result = run(root, ["--install"])
     assert.equal(result.status, 2, result.stderr); assert.equal(readFileSync(pkg, "utf8"), '{"name":"unchanged"}\n')
     assert.equal(existsSync(join(root, ".git/hooks/pre-commit")), false)
-    const hardProject = join(temp, "install-hardlink"); mkdirSync(hardProject); mkdirSync(join(hardProject, ".git/hooks"), { recursive: true })
+    const hardProject = join(temp, "install-hardlink"); initGit(hardProject)
     linkSync(pkg, join(hardProject, "package.json"))
     result = run(hardProject, ["--install"])
     assert.equal(result.status, 2); assert.equal(readFileSync(pkg, "utf8"), '{"name":"unchanged"}\n')
     assert.equal(existsSync(join(hardProject, ".git/hooks/pre-commit")), false)
-    const root2 = join(temp, "install-hook-link"); mkdirSync(root2); mkdirSync(join(root2, ".git/hooks"), { recursive: true })
+    const root2 = join(temp, "install-hook-link"); initGit(root2)
     const pkgText = '{"name":"unchanged"}\n'; put(root2, "package.json", pkgText)
     const external = join(temp, "external-hook"); writeFileSync(external, "untouched\n"); symlinkSync(external, join(root2, ".git/hooks/pre-commit"))
     result = run(root2, ["--install"])

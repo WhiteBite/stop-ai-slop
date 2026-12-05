@@ -5,12 +5,16 @@ import { chmodSync, existsSync, linkSync, lstatSync, mkdtempSync, mkdirSync, rea
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
+import { initGit, isolateGitEnvironment } from "./git-fixture.mjs"
+
+isolateGitEnvironment()
+
 const temp = mkdtempSync(join(tmpdir(), "slop-precommit-stability-"))
 const cli = resolve("skill/scripts/scan.mjs"), installer = resolve("skill/scripts/src/ops/install.mjs")
 const original = "#!/bin/sh\necho original\n", pkg = '{"name":"fixture"}\n'
 function project(name, initial = original) {
   const root = join(temp, name), hook = join(root, ".git/hooks/pre-commit")
-  mkdirSync(dirname(hook), { recursive: true }); writeFileSync(join(root, "package.json"), pkg)
+  initGit(root); writeFileSync(join(root, "package.json"), pkg)
   if (initial !== null) writeFileSync(hook, initial)
   return { root, hook, packagePath: join(root, "package.json") }
 }

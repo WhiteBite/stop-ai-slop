@@ -6,11 +6,15 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { readPackageFile, replacePackageFile } from "../../skill/scripts/src/ops/file-state/package-file.mjs"
 
+import { initGit, isolateGitEnvironment } from "./git-fixture.mjs"
+
+isolateGitEnvironment()
+
 const parent = mkdtempSync(join(tmpdir(), "slop-package-stability-"))
 const cli = resolve("skill/scripts/scan.mjs"), installer = resolve("skill/scripts/src/ops/install.mjs")
 const original = '{"name":"fixture"}\n'
 function project(name) {
-  const root = join(parent, name); mkdirSync(join(root, ".git/hooks"), { recursive: true })
+  const root = join(parent, name); initGit(root)
   writeFileSync(join(root, "package.json"), original)
   return root
 }

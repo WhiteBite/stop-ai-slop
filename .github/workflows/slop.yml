@@ -22,6 +22,7 @@ jobs:
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node tests/skill-install/test.mjs
       - run: node tests/harness-install/test.mjs
+      - run: node tests/harness-install/git-worktrees.mjs
       - run: node tests/harness-install/hook-modified.mjs
       - run: node tests/harness-install/unowned-hooks.mjs
       - run: node tests/harness-install/duplicate-json.mjs
