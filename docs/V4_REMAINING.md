@@ -901,3 +901,12 @@ disabled, a moved test can trigger assert-drop even if its assertions survive
 elsewhere. The rules remain heuristics; binary patches, semantic equivalence,
 native parity and real-world precision are not established. Locally tested on
 Linux Node 18/20/22; other platforms and external CI remain unverified.
+
+### Strict UTF-8 Git diffs (SEC-03ag)
+
+Node diff consumers decode Git patch bytes as strict UTF-8, and validate quoted
+path octal bytes and C escapes without replacement. Malformed input fails with
+exit 2, including invalid POSIX filenames and changed text in legacy encodings;
+valid Unicode names remain supported. Binary patches and attributes, races and
+native parity are not addressed. Linux Node 18/20/22 were tested locally;
+Windows, macOS and external CI were not.
