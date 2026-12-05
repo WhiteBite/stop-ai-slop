@@ -910,3 +910,13 @@ exit 2, including invalid POSIX filenames and changed text in legacy encodings;
 valid Unicode names remain supported. Binary patches and attributes, races and
 native parity are not addressed. Linux Node 18/20/22 were tested locally;
 Windows, macOS and external CI were not.
+
+### Missing Git is not a non-repository (SEC-03ah)
+
+Node Git discovery no longer treats an `ENOENT` spawn or missing working
+directory as evidence of a non-repository. Scan/diff/harness, coship and MCP
+report errors when Git is unavailable; a genuine non-repository still uses its
+existing fallback when Git runs. Consequently full scans that formerly worked
+without Git now require it. Detection still depends on Git stderr and does not
+protect against an untrusted executable or all locale/configuration behaviors.
+Linux Node 18/20/22 were tested; other OS and external CI remain unverified.
