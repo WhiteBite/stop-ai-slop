@@ -76,6 +76,7 @@ jobs:
       - run: node tests/hook-payload/security.mjs
       - run: node tests/hook-state/security.mjs
       - run: node tests/ui/security.mjs
+      - run: node tests/ui/render-protocol.mjs
       - run: node tests/aux/trend-history.mjs
       - run: node tests/aux/security.mjs
       - run: node tests/aux/process.mjs
