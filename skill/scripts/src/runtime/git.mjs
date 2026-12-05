@@ -119,7 +119,7 @@ function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv"], {
+    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"], {
       ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",
@@ -136,7 +136,7 @@ export function gitStagedDiff(root) {
   return runGitDiff(root, ["--cached"])
 }
 
-const C_ESCAPES = { a: "\a", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
+const C_ESCAPES = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
 
 function cUnquote(quoted) {
   let text = ""
@@ -165,6 +165,28 @@ function cUnquote(quoted) {
   return text
 }
 
+// Git quotes tabs, newlines and other unusual path bytes using C-style escapes.
+export function diffHeaderPath(header, side) {
+  let path
+  if (header.startsWith('"')) {
+    let end = 1
+    for (; end < header.length; end++) {
+      if (header[end] === "\\") { end++; continue }
+      if (header[end] === '"') break
+    }
+    if (end >= header.length || (header.slice(end + 1) !== "" && !header.slice(end + 1).startsWith("\t"))) throw new Error("invalid quoted diff path")
+    path = cUnquote(header.slice(1, end))
+  } else {
+    path = header.split("\t", 1)[0]
+  }
+  if (path === "/dev/null") return null
+  if (!path.startsWith(`${side}/`)) throw new Error("invalid diff path prefix")
+  path = path.slice(2)
+  if (path === "" || path.includes("\0") || path.startsWith("/") || /^[A-Za-z]:/.test(path) ||
+      path.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && path.includes("\\"))) throw new Error("unsafe diff path")
+  return path
+}
+
 export function parseUnifiedDiff(diff) {
   const byFile = new Map()
   let file = null
@@ -177,9 +199,7 @@ export function parseUnifiedDiff(diff) {
       continue
     }
     if (!inHunk && raw.startsWith("+++ ")) {
-      let p = raw.slice(4).trim()
-      if (p.length >= 2 && p.startsWith('"') && p.endsWith('"')) p = cUnquote(p.slice(1, -1))
-      file = p === "/dev/null" ? null : p.replace(/^b\//, "")
+      file = diffHeaderPath(raw.slice(4), "b")
       continue
     }
     if (raw.startsWith("@@ ")) {
