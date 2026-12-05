@@ -104,6 +104,7 @@ jobs:
       - run: node tests/bench/security.mjs
       - run: node tests/fix/security.mjs
       - run: node tests/harness-install/surfaces.mjs
+      - run: node tests/harness-install/adapter-registry.mjs
       - run: node tests/cli-output/test.mjs
       - run: node tests/harness-install/golden.mjs
       - run: node tests/harness-install/vendor-integrity.mjs

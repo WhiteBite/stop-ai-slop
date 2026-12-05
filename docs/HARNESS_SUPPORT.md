@@ -4,6 +4,8 @@ Generated from vendored harness-kit 2.0.0; run `node skill/scripts/gen-harness-s
 
 Registry status and surfaces below are kit metadata, **not** evidence that stop-ai-slop has been tested with that harness or version. Only the final column describes this project's current integration. A dash or absent surface is not a statement about what the product itself supports.
 
+Installer, doctor and this inventory share adapter declarations for hook modes/events, rule strategies and printed snippets. Registry metadata is checked against those declarations before installation; unsafe paths and duplicate or overlapping selected targets are refused before writes. Claude Stop/UserPromptSubmit are explicit project overrides absent from the vendored event list. This consistency check does not validate client compatibility or make writes transactional.
+
 Automatic installer tests exercise config generation, preservation of representative foreign hooks and idempotence. They do not launch the agents. The Node `--mcp` stdio server can be configured manually by compatible clients; client-by-client MCP setup and interoperability are not established by this table. Skill discovery, hook events, payloads and exits require testing against real product versions.
 
 For shared Codex, Devin and optional Claude hook files, a recognized scanner-like command causes the entire file to be left untouched for manual review; path conventions are not proof of ownership. Existing Copilot configs are also preserved unless byte-identical to the requested content. New entries are appended only when there is no recognized scanner-like command and the target event has a compatible shape; unrelated event arrays are preserved. Repeated installs do not duplicate recognized hooks, but changing paths, matcher, mode or launcher requires manual review and migration. Command recognition can miss other spellings and is not authentication. Hook JSON with duplicate keys or invalid UTF-8 is skipped. All selected targets are planned before writing; input and generated output are limited to 4 MiB, and read-only targets requiring changes abort before writes. Existing configs use bounded descriptor/path and byte checks before replacement; new configs are published by exclusive hard link and may fail on filesystems that disallow hard links. POSIX mode bits are preserved for replacements. JSON merge reserializes shared configs and can change formatting or remove a BOM. Replacement may lose ACLs, xattrs or file identity; a crash or cleanup failure may leave a temporary file, and a cleanup error after publication can report failure even though the config was created. Path checks are not race-free, and installation is not transactional: a later error may leave other surfaces updated.
@@ -20,9 +22,9 @@ A POSIX-only experimental native pre-tool launcher can be explicitly installed f
 | gemini | Gemini CLI | stable | hooks, mcp | Hook snippet printed by `--install-hooks`; manual configuration |
 | qwen | Qwen Code | experimental | hooks | Hook snippet printed by `--install-hooks`; manual configuration |
 | cursor | Cursor | stable | hooks, rules, mcp | Project rules via `--install-rules` |
-| windsurf | Windsurf | stable | rules, mcp | Rules via `--install-rules` |
-| aider | Aider | stable | rules | Rules via `--install-rules`; invoke Aider with `--read CONVENTIONS.md` |
-| cline | Cline | stable | rules, plugin, mcp | Rules via `--install-rules` |
+| windsurf | Windsurf | stable | rules, mcp | Project rules via `--install-rules` |
+| aider | Aider | stable | rules | Project rules via `--install-rules`; invoke Aider with `--read CONVENTIONS.md` |
+| cline | Cline | stable | rules, plugin, mcp | Project rules via `--install-rules` |
 | kiro | Kiro | stable | hooks, mcp | No harness-specific automatic adapter |
 | devin | Devin CLI | stable | hooks, rules | Project hook and rules via `--install-hooks` / `--install-rules` |
 | copilot | VS Code Copilot (local hooks) | preview | hooks, rules | Project hook and rules via `--install-hooks` / `--install-rules` |

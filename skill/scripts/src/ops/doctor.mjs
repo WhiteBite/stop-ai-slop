@@ -76,7 +76,9 @@ export function cmdDoctor() {
   }
 
   let nativeLauncherPresent = false
-  for (const surface of agentHookSurfaces()) {
+  let surfaces = []
+  try { surfaces = agentHookSurfaces() } catch (error) { bad(sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)) }
+  for (const surface of surfaces) {
     let finding
     try {
       finding = doctorHookConfig(join(root, surface.path), {

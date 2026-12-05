@@ -7,7 +7,7 @@ import { T } from "../runtime/i18n.mjs"
 import { GIT_OPTIONS } from "../runtime/git.mjs"
 import { parseUnambiguousJson } from "../gate/json.mjs"
 import { RULES } from "../rules.mjs"
-import { AGENT_HOOK_ADAPTERS, RULE_ADAPTERS } from "./harness-surfaces.mjs"
+import { AGENT_HOOK_ADAPTERS, PRINTED_HOOK_SPECS, RULE_ADAPTER_SPECS, validateHarnessSurfaces } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
 import { preparePrecommit, installPrecommit } from "./file-state/precommit-file.mjs"
 import { applyInstallPlans, planInstallWrite, readInstallText } from "./file-state/install-files.mjs"
@@ -54,11 +54,16 @@ export function parseInstallerJson(text) {
 }
 
 export function agentHookSurfaces() {
+  assertSurfaceMetadata({ hooks: true, rules: false, printed: false })
   return AGENT_HOOK_ADAPTERS.map(({ id, modes }) => ({ id, path: hookTarget(id), shape: hooksOf(id).shape, modes }))
 }
 
 const REGISTRY = loadRegistry()
 const TOOL = "stop-ai-slop"
+function assertSurfaceMetadata(sections) {
+  const errors = validateHarnessSurfaces(REGISTRY, sections)
+  if (errors.length) throw new Error(`harness registry mismatch: ${errors.join("; ")}`)
+}
 const hooksOf = (id) => {
   const hooks = harness(REGISTRY, id).hooks
   if (hooks === null || hooks === undefined) throw new Error(`stop-ai-slop: harness "${id}" has no hooks config`)
@@ -77,6 +82,20 @@ function assertRegularOrAbsent(path) {
     if (!info.isFile() || info.nlink !== 1) throw new Error(`target must be a regular single-link file: ${path}`)
   } catch (error) {
     if (error?.code !== "ENOENT") throw error
+  }
+}
+
+// Validate the complete target set before reading or publishing any plan.
+function preflightTargets(root, targets, label) {
+  const keys = targets.map((target) => process.platform === "win32" ? resolve(root, target).toLowerCase() : resolve(root, target))
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+    if (keys[i] === keys[j]) throw new Error(`duplicate ${label} target paths`)
+    if (keys[i].startsWith(keys[j] + sep) || keys[j].startsWith(keys[i] + sep)) throw new Error(`overlapping ${label} target paths`)
+  }
+  for (const target of targets) {
+    const path = join(root, target)
+    assertNoSymlinkComponents(path)
+    assertRegularOrAbsent(path)
   }
 }
 
@@ -232,13 +251,13 @@ export function cmdInstall(strict = false) {
 
 export function cmdInstallHooks(epistemic = false) {
   const root = process.cwd()
-  const targets = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic).map(({ id }) => hookTarget(id))
+  const adapters = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic)
+  let printed
   try {
-    for (const target of targets) {
-      const path = join(root, target)
-      assertNoSymlinkComponents(path)
-      assertRegularOrAbsent(path)
-    }
+    assertSurfaceMetadata({ hooks: true, rules: false, printed: true })
+    const targets = adapters.map(({ id }) => hookTarget(id))
+    printed = PRINTED_HOOK_SPECS.map((spec) => ({ ...spec, path: hookTarget(spec.id) }))
+    preflightTargets(root, targets, "hook")
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
     return 2
@@ -256,7 +275,8 @@ export function cmdInstallHooks(epistemic = false) {
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
   const isRecognized = (cmd) => agentHookPath(cmd) !== null
   const plans = []
-  const mergeHook = (id, rel, template, shape) => {
+  const mergeHook = (adapter, rel, template) => {
+    const { shape, kind } = adapter
     const { snapshot, raw } = readInstallText(root, rel)
     let existing = null
     if (snapshot) {
@@ -269,59 +289,48 @@ export function cmdInstallHooks(epistemic = false) {
       plans.push({ rel, message: "пропущен (неподтверждённое владение хуком; требуется ручная проверка)" }); return
     }
     let merged
-    try { merged = appendHookGroups(existing ?? {}, template, id === "devin") } catch {
+    try { merged = appendHookGroups(existing ?? {}, template, kind === "root-merge") } catch {
       plans.push({ rel, message: "несовместимая структура хуков, пропущен" }); return
     }
     plans.push(planInstallWrite(rel, snapshot, JSON.stringify(merged, null, 2) + "\n", "хук добавлен"))
   }
   try {
-    mergeHook(
-      "codex", hookTarget("codex"),
-      { hooks: { PreToolUse: [{ matcher, hooks: [{ type: "command", command }] }] } },
-      hooksOf("codex").shape,
-    )
-    mergeHook(
-      "devin", hookTarget("devin"),
-      { PreToolUse: [{ hooks: [{ type: "command", command }] }] },
-      hooksOf("devin").shape,
-    )
-    const vscodeRel = hookTarget("copilot")
-    const copilot = hooksOf("copilot")
-    const vscodeObj = {
-      ...(copilot.envelope ?? {}),
-      hooks: {
-        [copilot.events.find((event) => event.startsWith("pre")) ?? "preToolUse"]: [
-          { type: copilot.entryFields.type ?? "command", command, [copilot.entryFields.timeoutUnit]: 30 },
-        ],
-      },
-    }
-    const vscodeData = JSON.stringify(vscodeObj, null, 2) + "\n"
-    const { snapshot, raw } = readInstallText(root, vscodeRel)
-    if (snapshot && raw === null) plans.push({ rel: vscodeRel, message: "пропущен (не UTF-8)" })
-    else if (snapshot && raw !== vscodeData) plans.push({ rel: vscodeRel, message: "пропущен (чужой или изменённый конфиг)" })
-    else if (snapshot) plans.push({ rel: vscodeRel, message: "уже на месте" })
-    else plans.push(planInstallWrite(vscodeRel, null, vscodeData, "создан"))
-    if (epistemic) {
-      mergeHook(
-        "claude", hookTarget("claude"),
-        {
-          hooks: {
-            Stop: [{ hooks: [{ type: "command", command: stopCmd }] }],
-            UserPromptSubmit: [{ hooks: [{ type: "command", command: promptCmd }] }],
-          },
-        },
-        hooksOf("claude").shape,
-      )
+    const commands = { "--pre-tool": command, "--stop-check": stopCmd, "--prompt-guard": promptCmd }
+    for (const adapter of adapters) {
+      const rel = hookTarget(adapter.id)
+      const events = {}
+      for (const event of adapter.events) {
+        const action = { type: "command", command: commands[event.mode] }
+        if (adapter.kind === "versioned-exact") {
+          action[hooksOf(adapter.id).entryFields.timeoutUnit] = 30
+          events[event.name] = [action]
+        } else {
+          events[event.name] = [{ ...(event.matcher ? { matcher } : {}), hooks: [action] }]
+        }
+      }
+      if (adapter.kind === "versioned-exact") {
+        const data = JSON.stringify({ ...(hooksOf(adapter.id).envelope ?? {}), hooks: events }, null, 2) + "\n"
+        const { snapshot, raw } = readInstallText(root, rel)
+        if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
+        else if (snapshot && raw !== data) plans.push({ rel, message: "пропущен (чужой или изменённый конфиг)" })
+        else if (snapshot) plans.push({ rel, message: "уже на месте" })
+        else plans.push(planInstallWrite(rel, null, data, "создан"))
+      } else {
+        const template = adapter.kind === "root-merge" ? events : { hooks: events }
+        mergeHook(adapter, rel, template)
+      }
     }
     applyInstallPlans(root, plans)
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
-  console.log(`slop-gate: добавьте в ${hookTarget("gemini")}:`)
-  console.log(`"hooks": ${JSON.stringify({ BeforeTool: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool", timeout: 60000 }] }] }, null, 2)}`)
-  console.log(`slop-gate: добавьте в ${hookTarget("qwen")}:`)
-  console.log(`"hooks": ${JSON.stringify({ PreToolUse: [{ matcher: "write_file|replace", hooks: [{ type: "command", command: "npx stop-ai-slop --pre-tool" }] }] }, null, 2)}`)
+  for (const spec of printed) {
+    const action = { type: "command", command: "npx stop-ai-slop --pre-tool", ...(spec.timeout === undefined ? {} : { timeout: spec.timeout }) }
+    const events = { [spec.event]: [{ matcher: "write_file|replace", hooks: [action] }] }
+    console.log(`slop-gate: добавьте в ${spec.path}:`)
+    console.log(`"hooks": ${JSON.stringify(events, null, 2)}`)
+  }
   return 0
 }
 
@@ -354,11 +363,9 @@ export function cmdInstallRules() {
   const root = process.cwd()
   const body = generateRulesContent()
   try {
-    for (const id of RULE_ADAPTERS) {
-      const target = join(root, ruleTarget(id))
-      assertNoSymlinkComponents(target)
-      assertRegularOrAbsent(target)
-    }
+    assertSurfaceMetadata({ hooks: false, rules: true, printed: false })
+    const targets = RULE_ADAPTER_SPECS.map((spec) => ruleTarget(spec.id))
+    preflightTargets(root, targets, "rule")
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить правила: ${error instanceof Error ? error.message : String(error)}`)
     return 2
@@ -376,35 +383,36 @@ export function cmdInstallRules() {
     } else plans.push(planInstallWrite(rel, null, content, "создан"))
   }
   try {
-    const cursor = ruleTarget("cursor")
-    const fields = [
-      ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
-      ["globs", '"**/*"'],
-      ["alwaysApply", "true"],
-    ]
-    const cursorContent = `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}`
-    planStandalone(cursor, cursorContent)
-    for (const [id, marker] of [["windsurf", hashMarker], ["aider", generatedMarker], ["cline", hashMarker]]) {
-      const content = `${marker}\n${id === "aider" ? "\n" : ""}${body}`
-      planStandalone(ruleTarget(id), content)
-    }
-    planStandalone(ruleTarget("devin"), `${generatedMarker}\n\n${body}`)
-    const copilot = ruleTarget("copilot")
-    const copilotBlock = `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`
-    const { snapshot, raw } = readInstallText(root, copilot)
-    if (snapshot && raw === null) plans.push({ rel: copilot, message: "пропущен (не UTF-8)" })
-    else if (raw !== null && raw.includes("\0")) plans.push({ rel: copilot, message: "пропущен (NUL)" })
-    else if (raw !== null && ambiguousMarkers(raw, blockOpen, blockClose)) {
-      plans.push({ rel: copilot, message: "пропущен (неоднозначные маркеры)" })
-    } else if (raw !== null && raw.includes(blockOpen)) {
-      const start = raw.indexOf(blockOpen), end = raw.indexOf(blockClose, start) + blockClose.length
-      const message = raw.slice(start, end) === copilotBlock.trimEnd() ? "уже на месте" : "пропущен (чужой контент)"
-      plans.push({ rel: copilot, message })
-    } else {
-      let end = raw?.length ?? 0
-      while (end > 0 && raw.charCodeAt(end - 1) === 10) end--
-      const content = raw === null ? copilotBlock : raw + "\n".repeat(Math.max(0, 2 - (raw.length - end))) + copilotBlock
-      plans.push(planInstallWrite(copilot, snapshot, content, snapshot ? "обновлён" : "создан"))
+    for (const spec of RULE_ADAPTER_SPECS) {
+      const rel = ruleTarget(spec.id)
+      if (spec.kind === "cursor") {
+        const fields = [
+          ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
+          ["globs", '"**/*"'],
+          ["alwaysApply", "true"],
+        ]
+        planStandalone(rel, `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}`)
+      } else if (spec.kind === "hash" || spec.kind === "generated") {
+        const marker = spec.kind === "hash" ? hashMarker : generatedMarker
+        planStandalone(rel, `${marker}\n${spec.kind === "generated" ? "\n" : ""}${body}`)
+      } else if (spec.kind === "block") {
+        const copilotBlock = `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`
+        const { snapshot, raw } = readInstallText(root, rel)
+        if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
+        else if (raw !== null && raw.includes("\0")) plans.push({ rel, message: "пропущен (NUL)" })
+        else if (raw !== null && ambiguousMarkers(raw, blockOpen, blockClose)) {
+          plans.push({ rel, message: "пропущен (неоднозначные маркеры)" })
+        } else if (raw !== null && raw.includes(blockOpen)) {
+          const start = raw.indexOf(blockOpen), end = raw.indexOf(blockClose, start) + blockClose.length
+          const message = raw.slice(start, end) === copilotBlock.trimEnd() ? "уже на месте" : "пропущен (чужой контент)"
+          plans.push({ rel, message })
+        } else {
+          let end = raw?.length ?? 0
+          while (end > 0 && raw.charCodeAt(end - 1) === 10) end--
+          const content = raw === null ? copilotBlock : raw + "\n".repeat(Math.max(0, 2 - (raw.length - end))) + copilotBlock
+          plans.push(planInstallWrite(rel, snapshot, content, snapshot ? "обновлён" : "создан"))
+        }
+      } else throw new Error(`unsupported rule adapter: ${spec.kind}`)
     }
     applyInstallPlans(root, plans)
   } catch (error) {
