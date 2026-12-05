@@ -40,7 +40,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **NATIVE-01** | For each missing mode, including diff-test, trend, unused ignores and CDP, explicitly implement, delegate or reject; test fallback and compatibility. | Native implementation is partial. Do not claim complete parity from the current oracle or enable unsupported modes silently. |
 | **NATIVE-02** | Expand native fix, configuration and hook payload coverage with adversarial and differential tests; preserve safe Node fallback for unsupported inputs. | Native fix/config/hook support is intentionally limited; cross-platform and real-client validation remain open. |
 | **NATIVE-03** | Specify measurable type-graph and AST-clone scope, language resolution, diagnostics, budgets and acceptance cases; then implement or explicitly abandon the proposed features. | Deep Type Graph and AST clones are not implemented; dependency, performance and precision decisions are still required. |
-| **UI-01** | Exercise the Node CDP audit against real browsers and representative pages, including navigation readiness, layout and accessibility signals; decide native support. | Mocks do not prove browser behavior. Contrast samples and heading-widow detection remain incomplete; render is not a network sandbox. |
+| **UI-01** | Exercise the Node CDP audit against more browsers and representative pages, including dynamic layout and accessibility signals; decide native support. | One local Chromium smoke is not broad compatibility. Contrast and heading-widow checks are bounded heuristics; render is not a network sandbox. |
 | **PROSE-01** | Establish version/security-update policy and compare experimental Node-derived rhythm compression across Node/OS matrices and adversarial cases. | Native rhythm remains feature-gated; do not enable by default on the strength of a single Linux result. |
 
 ## Operational caveats to keep visible
@@ -71,3 +71,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   checks across scan, layers and mutation; complete Node parity is not claimed.
   Git process bounding is weaker on non-POSIX platforms; integrity preflight
   and subsequent reads are not an atomic snapshot.
+
+- CDP render waits for the matching frame/loader `load` event, not a fixed delay;
+  missing loaders, timeouts or protocol errors fail closed. Post-load SPA, font
+  and animation changes are not awaited. Contrast samples cover only simple
+  opaque styles and up to 50 candidate elements; widow detection covers simple
+  single-text-node horizontal headings. Absence of findings is not an a11y pass.

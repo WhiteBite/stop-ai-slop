@@ -18,4 +18,4 @@ Never mix generic marketing filler into either file.
    - Run `stop-ai-slop --ui --kept ui-before.json <ui-dir>`.
    - **Floor errors** (`ui/wcag-contrast`, `ui/motion-perf`, `ui/a11y-basics`, `ui/placeholder-asset`, `ui/wiring-lost`) must reach zero and cannot be bypassed via `reflex-override`.
    - **Reflex warnings** (`ui/ai-visual-tells`, `ui/copy-slop`, `ui/boolean-prop-hell`) must either use project tokens or carry an explicit brand token in `DESIGN.md` / `uiAllowTokens` or a justified `/* reflex-override: <rule> — <reason> */`.
-   - When a live dev server and Chrome CDP are available, run `--ui --render <url>` to verify 375px and 1280px overflow and heading balance.
+   - When a live dev server and Chrome CDP are available, run `--ui --render <url>` to verify 375px and 1280px overflow and heading balance. The CDP endpoint and page must be trusted: render can access the network and is not a sandbox. The bounded checks sample simple text/opaque contrast and plain headings; a clean result is not an accessibility certification. Load completion does not guarantee post-load UI stability.
