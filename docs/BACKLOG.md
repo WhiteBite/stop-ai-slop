@@ -8,6 +8,10 @@
 
 ## Волны
 
+- **Волна 101 — native staged и MCP:** SEC-03al, MCP-01c — безопасный
+  staged preflight и согласование JSON-RPC envelope с Node; локальная Rust
+  проверка с ограничениями доверия к toolchain и зависимостям.
+
 - **Волна 100 — полный остаток:** `docs/REMAINING_WORK.md` перечисляет все
   открытые задачи и проверяется по этому backlog автоматически.
 
@@ -810,6 +814,15 @@
   races и post-check замены остаются вне гарантии. Snapshot оптимистический,
   не sandbox; native parity не утверждается. Проверено Linux Node 18/20/22;
   Windows/macOS и внешний CI не проверены.
+- [x] **SEC-03al: native staged preflight.** До native staged scan/harness
+  изменённые файлы сверяются с bounded snapshot blob индекса; unmerged index,
+  symlinks и неподдерживаемые modes блокируются. Linux тестирует SHA-1/SHA-256,
+  бинарные изменения, удаления и частичное staging. Snapshot оптимистический,
+  повторные замены и Git config остаются рисками; filters могут дать отказ.
+  Без безопасного чтения на Windows непустой staged scan откажет. Native diff
+  parsing и обработка binary/UTF-8 ещё не полностью согласованы с Node.
+  Локальная Rust-сборка использовала сторонний npm toolchain и GitHub tag
+  source patches; доверенный locked CI и другие OS не подтверждены.
 - [x] **SEC-03ag: строгий UTF-8 Git diff в Node.** Некорректные байты diff
   и некорректные Git C-escapes завершают проверку с exit 2, а не подменяются
   символом замены. Тесты включают реальные файлы и POSIX filenames с неверными
@@ -893,6 +906,12 @@
   ruleId. Это не полная MCP state machine: pre-init requests и повторный init
   ещё разрешены; native и реальные клиенты не проверены. Linux Node 18/20/22;
   внешние OS/CI не подтверждены.
+- [x] **MCP-01c: native JSON-RPC envelope.** Native проверяет jsonrpc,
+  method, безопасный id и params, не исполняет notifications и не меняет на них
+  negotiated protocol. Пустой ruleId отклоняется, отсутствие Git не маскируется
+  как non-repo для MCP scan/one-shot baseline. Сравнены stub protocol,
+  one-shot tools и интерактивный native server с Node на Linux; полная lifecycle
+  state machine, фактические MCP-клиенты и внешний CI по-прежнему не проверены.
 - [ ] **MCP-01: проверка реальных MCP-клиентов.** Версионирование, жизненный
   цикл, ошибки и ограничения ввода; выбор движка на всю stateful-сессию без
   опасного replay после ответа.

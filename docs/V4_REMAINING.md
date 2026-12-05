@@ -994,6 +994,25 @@ names, establish source/output mappings, interpret job reachability, validate
 semantic correctness or prove remote CI ran. It requires Git. A full local generator sweep exposed stale native flags and
 Node-derived generated/breaker fixtures; these were regenerated and the Rust
 matcher and pure/persistence test split adjusted. All 63 `--check` commands
-pass on Node 22, but no Rust compiler was available to compile or run those Rust
-changes. Linux Node 18/20/22 discovery tests passed; other platforms and
-external CI remain unverified.
+pass on Node 22. A later Linux Rust 1.88 workspace test passed with a third-party
+npm-distributed toolchain and locally patched GitHub tag dependencies, not the
+locked crates.io archives. Linux Node 18/20/22 discovery tests passed; trusted
+`--locked` CI and other platforms remain unverified.
+
+### Local native staged and MCP follow-up
+
+The native JSON-RPC handler now checks envelopes, safe IDs and params before
+executing tools or changing negotiation state; tests compare it to the Node
+handler, and the one-shot evaluator rejects an empty explain rule. This is not a
+complete lifecycle implementation or evidence of real client interoperability.
+Native staged scans preflight changed index entries against bounded worktree
+snapshots and reject unmerged indexes, changed/missing files and unsupported
+entry modes. Tests cover Git SHA-1/SHA-256, binary changes, deleted files and
+symlinks on Linux. This is an optimistic snapshot, not atomic; non-POSIX safe
+file reading is unsupported and Git filters can cause refusals. Native diff
+semantics, especially binary patches, path decoding, and races, remain different
+from Node and require further work. The local Linux release build passed the 48
+Node commands through `gen-oracle --diff-bin` in the rust-core workflow after
+fixing protocol fixtures, but was built using unverified npm toolchain binaries
+and GitHub tag source patches rather than the original locked crates.io inputs.
+Remote CI, actual clients and other platforms are not established.
