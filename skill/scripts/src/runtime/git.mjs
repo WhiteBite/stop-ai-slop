@@ -1,3 +1,4 @@
+import { preflightGitDiffTrees } from "../gate/git-attributes-preflight.mjs"
 import { isHarnessConfig, isBaselineFile } from "../integrity/file-policy.mjs"
 import { isSupplyChainTarget } from "../integrity/security.mjs"
 import { execFileSync } from "node:child_process"
@@ -136,6 +137,7 @@ function runGitDiff(root, diffArgs) {
     if (unmerged.length !== 0) throw new Error("unmerged Git index is unsupported for diff")
     const args = ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/"]
     const run = (extra) => execFileSync("git", [...args, ...extra], { ...GIT_OPTIONS, cwd: root, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+    preflightGitDiffTrees(root, diffArgs[0] === "--cached" ? null : diffArgs[0])
     const initial = run(["-U0", "--"])
     let diff = decodeGitDiff(initial), total = initial.length
     const stats = run(["--numstat", "-z", "--"])

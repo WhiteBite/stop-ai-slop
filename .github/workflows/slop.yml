@@ -74,6 +74,7 @@ jobs:
       - run: node tests/metadata/security.mjs
       - run: node tests/difftest/semantics.mjs
       - run: node tests/git-diff/binary-attributes.mjs
+      - run: node tests/git-diff/attribute-preflight.mjs
       - run: node tests/git-diff/missing-git.mjs
       - run: node tests/git-diff/utf8.mjs
       - run: node tests/integrity/deleted-files.mjs
@@ -144,6 +145,7 @@ jobs:
       - run: node tests/native-scan/staged-consistency.mjs target/release/stop-ai-slop
       - run: node tests/native-scan/attribute-precedence.mjs target/release/stop-ai-slop
       - run: node tests/native-diff/security.mjs target/release/stop-ai-slop
+      - run: node tests/git-diff/attribute-preflight.mjs target/release/stop-ai-slop
       - run: node tests/native-diff/process.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/payload-security.mjs target/release/stop-ai-slop
@@ -310,6 +312,7 @@ jobs:
           bin=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
           node tests/native-scan/attribute-precedence.mjs "$bin"
+          node tests/git-diff/attribute-preflight.mjs "$bin"
           node tests/native-package/test.mjs "$bin"
           node tests/native-ui-snapshot/test.mjs "$bin"
           node tests/native-bench/test.mjs "$bin"

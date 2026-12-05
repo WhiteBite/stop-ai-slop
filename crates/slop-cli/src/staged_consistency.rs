@@ -28,6 +28,7 @@ pub fn check(root: &Path) -> Result<(), String> {
     {
         return Err("unmerged Git index is unsupported".into());
     }
+    crate::git_attribute_preflight::trees(root, None)?;
     let raw = git(
         root,
         &[

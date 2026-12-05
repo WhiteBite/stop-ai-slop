@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { TextDecoder } from "node:util"
 import { isExcludedPath } from "../../runtime/paths.mjs"
+import { preflightGitDiffTrees } from "../../gate/git-attributes-preflight.mjs"
 import { GIT_OPTIONS } from "../../runtime/git.mjs"
 import { isMutationSource } from "./mutation-policy.mjs"
 
@@ -54,6 +55,7 @@ export function selectMutationChanges(root, { staged, diffRef, excludePaths = []
     if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(commit)) throw new Error("invalid resolved mutation revision")
   }
   const base = ["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--diff-filter=AM", ...(staged ? ["--cached"] : [commit])]
+  preflightGitDiffTrees(root, staged ? null : commit)
   const namesBytes = git(root, [...base, "--name-only", "-z", "--"])
   const names = utf8(namesBytes, "mutation diff paths").split("\0")
   if (names.pop() !== "") throw new Error("invalid mutation diff path list")
