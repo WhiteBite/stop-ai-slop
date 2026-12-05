@@ -136,4 +136,7 @@ function main(argv) {
   return 0
 }
 
-process.exit(main(process.argv.slice(2)))
+try { process.exitCode = main(process.argv.slice(2)) } catch (error) {
+  console.error(`coship-gate: ${error instanceof Error ? error.message : String(error)}`)
+  process.exitCode = 2
+}

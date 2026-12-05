@@ -107,7 +107,7 @@ export function gitToplevel(root) {
   }
 }
 export function isNotARepoError(error) {
-  return error.code === "ENOENT" || /not a git repository/i.test(String(error.stderr ?? ""))
+  return error?.code !== "ENOENT" && /not a git repository/i.test(String(error?.stderr ?? ""))
 }
 
 export function gitErrorText(error) {
