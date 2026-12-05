@@ -119,13 +119,14 @@ function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "--"], {
+    const bytes = execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", "--"], {
       ...GIT_OPTIONS,
       cwd: root,
-      encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     })
+    try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) }
+    catch { throw new Error("Git diff contains invalid UTF-8") }
   } catch (error) {
     if (isNotARepoError(error)) return null
     throw new Error(gitErrorText(error))
@@ -152,7 +153,8 @@ function cUnquote(quoted) {
   const bytes = []
   const flush = () => {
     if (bytes.length > 0) {
-      text += Buffer.from(bytes).toString("utf8")
+      try { text += new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.from(bytes)) }
+      catch { throw new Error("Git diff path contains invalid UTF-8") }
       bytes.length = 0
     }
   }
@@ -164,10 +166,14 @@ function cUnquote(quoted) {
     } else if (quoted[i + 1] >= "0" && quoted[i + 1] <= "7") {
       let digits = ""
       while (digits.length < 3 && quoted[i + 1] >= "0" && quoted[i + 1] <= "7") digits += quoted[++i]
-      bytes.push(Number.parseInt(digits, 8))
+      const byte = Number.parseInt(digits, 8)
+      if (digits.length !== 3 || byte > 255) throw new Error("invalid Git diff path escape")
+      bytes.push(byte)
     } else {
       flush()
-      text += C_ESCAPES[quoted[++i]] ?? quoted[i] ?? "\\"
+      const escape = quoted[++i]
+      if (!Object.hasOwn(C_ESCAPES, escape)) throw new Error("invalid Git diff path escape")
+      text += C_ESCAPES[escape]
     }
   }
   flush()
