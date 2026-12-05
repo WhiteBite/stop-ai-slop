@@ -738,3 +738,13 @@ Node and native receipt validation now reject duplicate keys (including escaped 
 The POSIX launcher now replays only when no native process started, or when it returns exit 75 with exactly the correct frame and no other output. Crashes, unexpected statuses, invalid frames, timeouts and output overflows return exit 2 without replay because native side effects may already exist. Native breaker read/validation errors can still delegate before a write; an error from a write attempt now blocks, even when no modification actually happened. Older or incompatible binaries may therefore block instead of automatically falling back: unset `STOP_AI_SLOP_NATIVE_BIN` or migrate to a compatible binary after review.
 
 The launcher marks its native child with `STOP_AI_SLOP_NATIVE_LAUNCHER_GROUP=1`; selected native Git calls then stay in the child's process group. The supervisor tries to kill remaining group members even after a successful native exit and on interruption. Direct native execution normally retains its separate Git process group. This is best effort, not a sandbox: descendants can escape groups, SIGKILL of the supervisor cannot run cleanup, and a trusted but faulty binary can falsely return a clean 75 after side effects. The internal environment marker is not an authentication or security boundary. Exit-2 semantics depend on each harness. Linux Node 18/20/22 and Rust 1.88 tested locally; macOS, Windows, real clients and external CI remain unverified.
+
+### MCP tool scope validation (MCP-01a)
+
+Node's MCP tool handler rejects non-object arguments, non-string scan paths and
+unknown or incorrectly typed harness layers and formats with a tool error. A
+misspelled layer no longer produces an empty successful report. Missing or null
+optional fields retain their existing defaults. Native MCP already rejects
+unknown layers and formats but full protocol/tool parity, arbitrary arguments,
+real MCP clients and OS coverage are not established by this change. Local
+process tests run on Linux; CI and other platforms require confirmation.
