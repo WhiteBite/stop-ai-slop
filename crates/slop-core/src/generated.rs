@@ -4,7 +4,14 @@ use crate::{
     baseline::{js_trim, js_whitespace},
     profiles::{by_name, comment_lines, profile_for},
 };
-use std::{fs, io, path::Path};
+#[cfg(not(unix))]
+use std::fs;
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    io,
+    path::{Path, PathBuf},
+};
 
 #[derive(Debug, Default)]
 pub struct GeneratedOptions<'a> {
@@ -13,6 +20,18 @@ pub struct GeneratedOptions<'a> {
     pub git_attributes: &'a [GitAttribute],
     /// When provided, a nested .gitattributes prevents a root-based exemption.
     pub root: Option<&'a Path>,
+    pub nested: NestedAttributes,
+}
+
+#[derive(Debug, Default)]
+pub struct NestedAttributes {
+    state: RefCell<NestedState>,
+}
+
+#[derive(Debug, Default)]
+struct NestedState {
+    files: HashMap<PathBuf, bool>,
+    bytes: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,22 +129,33 @@ fn excluded(path: &str, excludes: &[String]) -> bool {
         .any(|p| path == p || path.strip_prefix(p).is_some_and(|s| s.starts_with('/')))
 }
 
-pub fn is_generated_file(rel: &str, text: &str, opts: &GeneratedOptions<'_>) -> bool {
+pub fn is_generated_file(
+    rel: &str,
+    text: &str,
+    opts: &GeneratedOptions<'_>,
+) -> Result<bool, String> {
     if opts.scan_generated {
-        return false;
+        return Ok(false);
     }
     let base = rel.rsplit(['/', '\\']).next().unwrap_or("");
-    generated_name(base)
-        || root_attributes_match(opts.git_attributes, rel)
-            && opts.root.is_none_or(|root| no_nested_attributes(root, rel))
-        || excluded(rel, opts.generated_paths)
-        || has_generated_header(rel, text)
+    if generated_name(base) {
+        return Ok(true);
+    }
+    if root_attributes_match(opts.git_attributes, rel)
+        && match opts.root {
+            Some(root) => no_nested_attributes(root, rel, &opts.nested)?,
+            None => true,
+        }
+    {
+        return Ok(true);
+    }
+    Ok(excluded(rel, opts.generated_paths) || has_generated_header(rel, text))
 }
 
-// Do not open nested metadata: special files can block; withhold the exemption on any error.
-fn no_nested_attributes(root: &Path, rel: &str) -> bool {
+// Optimistic, bounded snapshots: any nested attributes withhold the root exemption.
+fn no_nested_attributes(root: &Path, rel: &str, nested: &NestedAttributes) -> Result<bool, String> {
     if Path::new(rel).is_absolute() || (cfg!(windows) && rel.contains('\\')) {
-        return false;
+        return Ok(false);
     }
     let parts: Vec<_> = rel.split('/').collect();
     if parts.len() > 129
@@ -133,17 +163,42 @@ fn no_nested_attributes(root: &Path, rel: &str) -> bool {
             .iter()
             .any(|p| p.is_empty() || *p == "." || *p == "..")
     {
-        return false;
+        return Ok(false);
     }
     let mut dir = root.to_path_buf();
+    let mut state = nested.state.borrow_mut();
     for part in &parts[..parts.len().saturating_sub(1)] {
         dir.push(part);
-        match fs::symlink_metadata(dir.join(".gitattributes")) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-            _ => return false,
+        let path = dir.join(".gitattributes");
+        if let Some(exists) = state.files.get(&path) {
+            if *exists {
+                return Ok(false);
+            }
+            continue;
+        }
+        if state.files.len() >= 10_000 {
+            return Err("nested .gitattributes exceeds directory limit".into());
+        }
+        let snapshot = crate::stable_file::read_optional(&path)
+            .map_err(|error| format!("nested .gitattributes {}: {error}", path.display()))?;
+        let exists = snapshot.is_some();
+        if let Some(snapshot) = snapshot {
+            state.bytes = state
+                .bytes
+                .checked_add(snapshot.bytes.len())
+                .ok_or("nested .gitattributes size overflow")?;
+            if state.bytes > 16 * 1024 * 1024 || snapshot.bytes.contains(&0) {
+                return Err("nested .gitattributes exceeds limits or contains NUL".into());
+            }
+            std::str::from_utf8(&snapshot.bytes)
+                .map_err(|_| "nested .gitattributes is not valid UTF-8")?;
+        }
+        state.files.insert(path, exists);
+        if exists {
+            return Ok(false);
         }
     }
-    true
+    Ok(true)
 }
 
 fn root_attributes_match(rules: &[GitAttribute], rel: &str) -> bool {

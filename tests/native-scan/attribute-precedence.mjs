@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { linkSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -59,9 +59,11 @@ try {
   writeFileSync(attr, "*.ts linguist-generated\n")
   for (const data of ["*.ts -linguist-generated\n", "*.ts linguist-generated\n", "*.ts other=value\n"]) {
     writeFileSync(nested, data)
-    assert.match(scan("native", ["--fix", "--dry-run", "src/sub/a.ts"]).stdout, /remove lines/)
+    const fixed = scan("native", ["--fix", "--dry-run", "src/sub/a.ts"])
+    if (process.platform === "win32") assert.equal(fixed.status, 2)
+    else assert.match(fixed.stdout, /remove lines/)
     for (const engine of ["node", "native"]) {
-      for (const args of [["scan", "src/sub/a.ts"], ["--staged"], ["--diff", "HEAD"]]) assert.equal(scan(engine, args).status, 1, `${engine} nested ${args}`)
+      for (const args of [["scan", "src/sub/a.ts"], ["--staged"], ["--diff", "HEAD"], ["--integrity", "src/sub/a.ts"], ["--integrity", "--staged"], ["--integrity", "--diff", "HEAD"]]) assert.equal(scan(engine, args).status, engine === "native" && process.platform === "win32" ? 2 : 1, `${engine} nested ${args}`)
       writeFileSync(file, clean)
       const hook = scan(engine, ["--pre-tool"], JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: slop } }))
       assert.equal(hook.status, engine === "native" && process.platform === "win32" ? 75 : 2, `${engine} nested hook`)
@@ -71,6 +73,30 @@ try {
   }
   writeFileSync(file, clean)
   const hookPayload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: clean } })
+  const unsafeScan = (gitDiff = false) => {
+    const before = readFileSync(file, "utf8")
+    for (const engine of ["node", "native"]) {
+      for (const args of [["scan", "src/sub/a.ts"], ["--integrity", "src/sub/a.ts"], ["--arch", "src/sub/a.ts"], ["--drift", "src/sub/a.ts"], ["--clones", "src/sub/a.ts"], ["--harness", "src/sub/a.ts"], ["--fix", "--dry-run", "src/sub/a.ts"], ["--fix", "src/sub/a.ts"]]) {
+        const out = scan(engine, args)
+        assert.equal(out.status, 2, `${engine} ${args}: ${out.stdout} ${out.stderr}`)
+        assert.equal(readFileSync(file, "utf8"), before, `${engine} must not modify source`)
+      }
+      if (gitDiff) for (const args of [["--staged"], ["--diff", "HEAD"], ["--integrity", "--staged"], ["--integrity", "--diff", "HEAD"]]) {
+        const out = scan(engine, args)
+        assert.equal(out.status, 2, `${engine} ${args}: ${out.stdout} ${out.stderr}`)
+      }
+      const messages = [
+        { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } },
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "slop_scan", arguments: { path: "src/sub/a.ts" } } },
+        { jsonrpc: "2.0", id: 3, method: "ping" },
+      ]
+      const out = scan(engine, ["--mcp"], messages.map(JSON.stringify).join("\n") + "\n")
+      assert.equal(out.status, 0, out.stderr)
+      const responses = out.stdout.trim().split("\n").map(JSON.parse)
+      assert.equal(responses[1].result.isError, true, `${engine} MCP should surface unsafe metadata`)
+      assert.deepEqual(responses[2].result, {})
+    }
+  }
   const unsafeHook = () => {
     const result = scan("native", ["--pre-tool"], hookPayload)
     assert.equal(result.status, 75, `unsafe nested metadata must delegate: ${result.stderr}`)
@@ -83,20 +109,26 @@ try {
     }
   }
   for (const data of [Buffer.from([0xff]), "bad\0value", Buffer.alloc(4 * 1024 * 1024 + 1, 97)]) {
-    writeFileSync(nested, data); unsafeHook(); rmSync(nested)
+    writeFileSync(nested, data); writeFileSync(file, slop); unsafeScan(true); writeFileSync(file, clean); unsafeHook(); rmSync(nested)
   }
-  writeFileSync(file, slop)
+  // A later unsafe candidate must not allow an earlier planned fix to be written.
+  const first = join(root, "first.ts")
+  writeFileSync(attr, "*.ts linguist-generated\nfirst.ts -linguist-generated\n")
+  writeFileSync(first, slop); writeFileSync(file, slop); writeFileSync(nested, "bad\0value")
+  for (const engine of ["node", "native"]) {
+    const fix = scan(engine, ["--fix", "first.ts", "src/sub/a.ts"])
+    assert.equal(fix.status, 2, `${engine}: later metadata failure must abort fixes`)
+    assert.equal(readFileSync(first, "utf8"), slop); assert.equal(readFileSync(file, "utf8"), slop)
+  }
+  rmSync(first); rmSync(nested); writeFileSync(attr, "*.ts linguist-generated\n")
   if (process.platform !== "win32") {
     const other = join(root, "other-attributes"); writeFileSync(other, "*.ts text\n")
     symlinkSync(other, nested)
-    // Native never opens nested metadata and withholds the exemption, even for a symlink.
-    assert.equal(scan("native", ["scan", "src/sub/a.ts"]).status, 1)
-    writeFileSync(file, clean); unsafeHook(); writeFileSync(file, slop)
+    writeFileSync(file, slop); unsafeScan(); writeFileSync(file, clean); unsafeHook(); writeFileSync(file, slop)
     rmSync(nested)
-    linkSync(other, nested); writeFileSync(file, clean); unsafeHook(); writeFileSync(file, slop); rmSync(nested)
+    linkSync(other, nested); writeFileSync(file, slop); unsafeScan(); writeFileSync(file, clean); unsafeHook(); writeFileSync(file, slop); rmSync(nested)
     const fifo = run("mkfifo", [nested]); assert.equal(fifo.status, 0, fifo.stderr)
-    assert.equal(scan("native", ["scan", "src/sub/a.ts"]).status, 1)
-    writeFileSync(file, clean); unsafeHook(); writeFileSync(file, slop)
+    writeFileSync(file, slop); unsafeScan(); writeFileSync(file, clean); unsafeHook(); writeFileSync(file, slop)
     rmSync(nested)
   }
   console.log("native generated attributes: root precedence and conservative nested handling across scan, diff, staged and hook passed")

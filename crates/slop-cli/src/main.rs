@@ -901,6 +901,7 @@ fn scan_l1_unmasked(
         root: Some(&root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut findings = Vec::new();
     let strict = matches!(
@@ -935,7 +936,7 @@ fn scan_l1_unmasked(
                 ..Default::default()
             },
         );
-        if is_generated_file(&rel, &text, &gen) {
+        if is_generated_file(&rel, &text, &gen)? {
             found.retain(|finding| is_security_rule(&finding.rule));
         }
         findings.extend(found);
@@ -990,6 +991,7 @@ fn integrity_scan(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) {
         let reference = match &options.mode {
@@ -1003,7 +1005,7 @@ fn integrity_scan(
         let findings =
             slop_integrity::diff::check_integrity_diff(&diff, Some(root), &generated, &|rel| {
                 config.excluded(rel)
-            });
+            })?;
         return Ok(Some(config.apply(findings)));
     }
     let mut files: BTreeSet<_> = collect(root, &options.paths)?.into_iter().collect();
@@ -1023,7 +1025,7 @@ fn integrity_scan(
             continue;
         };
         if !slop_integrity::is_supply_chain_target(&rel)
-            && is_generated_file(&rel, &text, &generated)
+            && is_generated_file(&rel, &text, &generated)?
         {
             continue;
         }
@@ -1095,6 +1097,7 @@ fn drift_scan(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut paths = Vec::new();
     let mut files = Vec::new();
@@ -1107,7 +1110,7 @@ fn drift_scan(
         let Ok(Some(text)) = read_scannable(&path) else {
             continue;
         };
-        if !is_generated_file(&rel, &text, &generated) {
+        if !is_generated_file(&rel, &text, &generated)? {
             files.push((rel, text));
         }
     }
@@ -1193,6 +1196,7 @@ fn arch_scan(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut files = Vec::new();
     for path in collect(root, &options.paths)? {
@@ -1203,7 +1207,7 @@ fn arch_scan(
         let Ok(Some(text)) = read_scannable(&path) else {
             continue;
         };
-        if is_generated_file(&rel, &text, &generated) {
+        if is_generated_file(&rel, &text, &generated)? {
             continue;
         }
         files.push((rel, text));
@@ -1307,6 +1311,7 @@ fn clone_scan(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut files = Vec::new();
     for path in collect(root, &options.paths)? {
@@ -1323,7 +1328,7 @@ fn clone_scan(
         let Ok(Some(text)) = read_scannable(&path) else {
             continue;
         };
-        if is_generated_file(&rel, &text, &generated) {
+        if is_generated_file(&rel, &text, &generated)? {
             continue;
         }
         files.push((rel, text, profile));
@@ -1382,6 +1387,7 @@ fn ui_scan(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let mut files = BTreeSet::new();
     for path in &options.paths {
@@ -1398,7 +1404,7 @@ fn ui_scan(
         let Ok(Some(text)) = read_scannable(&path) else {
             continue;
         };
-        if is_generated_file(&rel, &text, &generated) {
+        if is_generated_file(&rel, &text, &generated)? {
             continue;
         }
         findings.extend(slop_ui::checks::check_ui_file(&rel, &text, Some(&project)));
@@ -1446,6 +1452,7 @@ fn prose_scan(
         root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
+        ..Default::default()
     };
     let Some(changed) = changed_for_mode(root, &options.mode)? else {
         return Ok(None);
@@ -1499,7 +1506,7 @@ fn prose_scan(
         let Ok(Some(text)) = read_scannable(&path) else {
             continue;
         };
-        if is_generated_file(&rel, &text, &generated) {
+        if is_generated_file(&rel, &text, &generated)? {
             continue;
         }
         findings.extend(prose_text(

@@ -46,6 +46,7 @@ fn composed_payload_checks_and_messages_match_node() {
                             ..Default::default()
                         },
                     )
+                    .unwrap()
                 },
                 integrity,
                 &options,
