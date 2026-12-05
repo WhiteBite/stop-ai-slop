@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 91 — удалённые проверки:** QUAL-01i — Node integrity diff
+  учитывает удалённые тесты, инструкции и конфигурацию harness.
+
 - **Волна 90 — staged context:** SEC-03af — индекс и рабочий файл
   не смешиваются молча; unmerged index даёт ошибку.
 
@@ -942,6 +945,12 @@
   Windows/macOS, внешний CI, конфиги, staged/diff и реальные проекты не подтверждены.
   Offline source archives Rust-зависимостей не сверены с crates.io архивами.
 
+- [x] **QUAL-01i: удалённые проверки в Node integrity diff.** Git deletion
+  сохраняет старый путь и удалённые строки: удаление assertions определяется,
+  как и удаление guardrails/harness config вместе с production changes. Из-за
+  `--no-renames` перенос теста может дать assert-drop; проверки эвристические,
+  binary diff и native parity не покрыты. Linux Node 18/20/22; другие ОС,
+  реальные репозитории и внешний CI не проверены.
 - [ ] **QUAL-01: расширить положительный и чистый корпус.** DetBench сейчас
   покрывает только `multi-line-comment`; добавить репрезентативные правила,
   реальные безопасно обезличенные примеры и negative/silence corpus с методикой
