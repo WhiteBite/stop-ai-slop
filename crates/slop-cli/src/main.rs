@@ -15,6 +15,7 @@ mod prompt_guard;
 mod prompt_guard_data;
 mod receipt;
 mod safe_write;
+mod staged_consistency;
 mod stdin_path;
 mod stop_guard;
 mod stop_guard_data;
@@ -840,6 +841,9 @@ fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
 fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root.to_path_buf();
     let config = config::Config::load(&root)?;
+    if matches!(options.mode, ScanMode::Staged) {
+        staged_consistency::check(&root).map_err(|e| format!("slop-gate: git error: {e}"))?;
+    }
     if options.harness {
         return harness::scan(&root, options, &config, "all", true);
     }
