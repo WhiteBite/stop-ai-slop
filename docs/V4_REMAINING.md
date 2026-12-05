@@ -434,18 +434,25 @@ Native behavior has the scanner's existing config, traversal and layer limits;
 unsupported config, invalid tool arguments, missing paths and errors surfaced by
 the native engines are reported as tool errors. Some engine I/O paths still
 skip unreadable files; full I/O behavior needs further hardening. Inputs must be UTF-8
-JSON separated by LF, with an 8 MiB per-line limit; invalid or oversized input
-returns an error and the session continues. This is not complete protocol or
-Node parity. A Linux smoke with MCP TypeScript SDK 1.32.2 passed for initialization and all
-four tools. Harness-client integration, adversarial filesystem behavior,
+JSON separated by LF, with a 4 MiB per-line limit (excluding LF); duplicate keys,
+NUL, invalid Unicode and excessive nesting/value counts are rejected. Batches
+are limited to 4096 items and 32 tool calls, and responses to 8 MiB. Invalid or
+oversized input returns an error and the session continues; exceeding the line
+limit is reported before a terminating LF arrives. These limits do not bound all
+intermediate allocations or tool work. This is not complete protocol or Node
+parity. Linux MCP TypeScript SDK 1.32.2 smoke tests passed for initialization,
+listing, four concurrent tool calls and an error on both Node and native. Harness-client integration, adversarial filesystem behavior,
 cancellation, cross-platform behavior and the full JSON/Unicode space are not
 yet validated; cancellation is not implemented.
 Tests cover interactive requests, batch state, all tools, native CLI comparisons,
 foreign git roots, baseline/config handling, malformed/large input and slow
 output pipes. Run `node tests/native-mcp/server.mjs target/debug/stop-ai-slop`.
 For the optional real-client smoke, install `@modelcontextprotocol/sdk@1.32.2`
-separately and pass its package directory to `tests/native-mcp/sdk-smoke.mjs`;
-the SDK is not a runtime dependency.
+separately and pass its package directory to `tests/native-mcp/sdk-smoke.mjs`.
+For both engines, run `SLOP_TEST_MCP_SDK=/path/to/node_modules/@modelcontextprotocol/sdk SLOP_TEST_NATIVE_BIN=/path/to/stop-ai-slop node tests/mcp/sdk-interop.mjs`.
+Run `node tests/native-mcp/framing.mjs target/release/stop-ai-slop` for the
+cross-engine framing checks. The SDK is optional, not a runtime dependency or a
+CI prerequisite; the local SDK and native toolchain are not trusted CI evidence.
 
 Node's `--mcp` remains the supported default and the installer is unchanged.
 There is no automatic server fallback: an MCP session is stateful and replaying
@@ -633,7 +640,7 @@ Source fallback, UI and prose directory walks are iterative and limited to 100,0
 
 ### Node stdin and MCP framing (SEC-03i)
 
-Pre-tool, stdin-path, prompt guard, stop check and stdin prose accept up to 4 MiB of strict UTF-8 without NUL and wait at most 10 seconds for stdin; size, decoding and read failures exit 2. Malformed hook JSON is rejected as described in SEC-03k; unsupported or targetless events can still be ignored. MCP accepts NDJSON lines up to 4 MiB, batches up to 4096 messages and 32 tool calls, caps responses at 8 MiB, honors output backpressure, and recovers after an oversized or malformed line. Its lifetime is not subject to an idle timeout, and the response limit does not bound all computation or intermediate results. Node-only; Linux Node 18/20/22 tested, native new-limit parity, Windows/macOS, external CI and real clients remain open.
+Pre-tool, stdin-path, prompt guard, stop check and stdin prose accept up to 4 MiB of strict UTF-8 without NUL and wait at most 10 seconds for stdin; size, decoding and read failures exit 2. Malformed hook JSON is rejected as described in SEC-03k; unsupported or targetless events can still be ignored. MCP accepts NDJSON lines up to 4 MiB, batches up to 4096 messages and 32 tool calls, caps responses at 8 MiB, honors output backpressure, and recovers after an oversized or malformed line. Its lifetime is not subject to an idle timeout, and the response limit does not bound all computation or intermediate results. Initially Node-only; native MCP framing now has corresponding limits and cross-engine Linux tests (MCP-01d). Full parity, Windows/macOS and external CI remain open.
 
 ### Auxiliary inputs, trend and child processes (SEC-03j)
 
@@ -643,7 +650,7 @@ Node doctor Git probes, install hook-path resolution, mutation Git, trend Git, c
 
 ### Node hook JSON ambiguity (SEC-03k)
 
-Node pre-tool and stdin-path reject malformed, non-object, duplicate-key, invalid Unicode/NUL and excessively nested or large JSON with exit 2. Prompt/Stop object-shaped JSON and every nonblank transcript line use the same checks; MCP emits a parse error and remains alive. Plain-text prompt/Stop inputs remain supported; unknown or targetless events can still be ignored and this is not a complete schema. The optional native fast paths have not been proven to enforce all these new checks and may accept ambiguous input instead of replaying to Node. Do not infer native parity or real-client integration from the Node tests. Tested locally on Linux Node 18/20/22; Windows/macOS and external CI remain open.
+Node pre-tool and stdin-path reject malformed, non-object, duplicate-key, invalid Unicode/NUL and excessively nested or large JSON with exit 2. Prompt/Stop object-shaped JSON and every nonblank transcript line use the same checks; MCP emits a parse error and remains alive. Plain-text prompt/Stop inputs remain supported; unknown or targetless events can still be ignored and this is not a complete schema. Native MCP now uses strict JSON checks, with cross-engine framing fixtures (MCP-01d); other optional native fast paths require separate verification. Do not infer native parity or real-client integration from the Node tests. Tested locally on Linux Node 18/20/22; Windows/macOS and external CI remain open.
 
 ### UI, audit and breaker file surfaces (SEC-03l)
 
