@@ -57,6 +57,20 @@ export function mcpToolResult(text, isError = false, protocolVersion) {
   }
 }
 export function mcpCallTool(name, args, protocolVersion) {
+  if (args !== undefined && args !== null && (typeof args !== "object" || Array.isArray(args))) {
+    return mcpToolResult("tool arguments must be an object", true, protocolVersion)
+  }
+  if ((name === "slop_scan" || name === "slop_harness") && args?.path != null && typeof args.path !== "string") {
+    return mcpToolResult("path must be a string", true, protocolVersion)
+  }
+  if (name === "slop_harness") {
+    if (args?.layer != null && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones"].includes(args.layer))) {
+      return mcpToolResult("unsupported layer", true, protocolVersion)
+    }
+    if (args?.format != null && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
+      return mcpToolResult("unsupported format", true, protocolVersion)
+    }
+  }
   if (name === "slop_scan") {
     const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
     const abs = resolve(path)
