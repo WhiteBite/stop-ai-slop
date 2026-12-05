@@ -945,3 +945,14 @@ reject genuine binary files with source extensions. A NUL outside the emitted
 hunks, non-NUL binary encodings, files outside the classified paths, Git/config
 and filesystem races remain outside the guarantee. Linux Node 18/20/22 tested;
 other OS, native parity and external CI are unverified.
+
+### Node MCP JSON-RPC validation (MCP-01b)
+
+Node validates JSON-RPC version, method, string/safe-integer IDs and structured
+request parameters. Invalid envelopes return -32600; invalid method parameters
+return -32602. Notifications do not execute tools or alter protocol selection;
+requests using the notification namespace are invalid. `slop_explain` requires a
+non-empty string rule ID. Sequential and batch process tests cover recovery.
+This is not full MCP lifecycle enforcement: pre-initialize requests and repeated
+initialization remain accepted, and real client interoperability/native parity
+are not claimed. Tested locally on Linux Node 18/20/22, not other OS or CI.
