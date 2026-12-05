@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 104 — MCP framing и SDK:** MCP-01d — native strict JSON,
+  ограничения ввода/ответов и batch; локальный interop Node/native с TypeScript SDK.
+
 - **Волна 103 — реальный CDP smoke:** UI-01b — дождаться события load,
   ограниченная выборка контраста и widow, проверка на локальном Chromium.
 
@@ -928,7 +931,12 @@
   negotiated protocol. Пустой ruleId отклоняется, отсутствие Git не маскируется
   как non-repo для MCP scan/one-shot baseline. Сравнены stub protocol,
   one-shot tools и интерактивный native server с Node на Linux; полная lifecycle
-  state machine, фактические MCP-клиенты и внешний CI по-прежнему не проверены.
+  state machine, интеграции приложений MCP и внешний CI по-прежнему не проверены.
+- [x] **MCP-01d: native framing и SDK smoke.** Native отклоняет неоднозначный
+  JSON, ограничивает строки 4 MiB, batch (4096 сообщений, 32 вызова) и ответы
+  8 MiB, продолжает сессию после ошибок. Сопоставление транспорта Node/native и
+  TypeScript SDK 1.32.2 проверены локально на Linux; полная совместимость,
+  lifecycle, реальные приложения MCP и внешний CI остаются открытыми.
 - [ ] **MCP-01: проверка реальных MCP-клиентов.** Версионирование, жизненный
   цикл, ошибки и ограничения ввода; выбор движка на всю stateful-сессию без
   опасного replay после ответа.
