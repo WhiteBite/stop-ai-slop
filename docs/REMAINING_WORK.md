@@ -60,7 +60,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   versus hook 6/18/1/23 for the selected rule; these are not real-world rates.
 - Node diff-test executes trusted JS in-process without sandbox or timeout.
   Mutation/verify commands also execute with user privileges; receipts cannot
-  authenticate their issuer. CDP can access network targets and is not a sandbox.
+  authenticate their issuer. Mutation rejects shell exit 126/127 as ambiguous,
+  including intentional test exits, but other infrastructure failures can still
+  be counted as kills. CDP can access network targets and is not a sandbox.
 - Linux Node 18/20/22 focused tests and local self-test are evidence only for
   those tested paths. Real clients, other OS, remote CI and a trusted `--locked`
   Rust build remain unverified until separately run and recorded.

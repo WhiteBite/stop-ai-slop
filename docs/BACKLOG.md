@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 108 — коды запуска mutation:** QUAL-02h — Node/native отказывают
+  при неоднозначных shell exit 126/127 вместо ложного зачёта убитого мутанта.
+
 - **Волна 107 — Git attributes preflight:** SEC-03ap — проверка root,
   info и вложенных attributes до Node/native Git diff и mutation selection.
 
@@ -1088,6 +1091,14 @@
   nonzero и валидность receipt после ожидания. Background jobs больше нельзя
   оставлять в этой группе. Возможны PID reuse, detached потомки и SIGKILL runner;
   Windows очищает только shell, sandbox и гарантированный cleanup не заявлены.
+- [x] **QUAL-02h: неоднозначные shell-коды mutation.** После успешного baseline
+  Node/native отклоняют результат мутанта с exit 126/127, не публикуя частичный
+  score: это может означать отсутствующую или неисполняемую команду. Явный exit
+  теста с этими кодами также отклоняется. `tests/mutation/outcomes.mjs` и
+  `tests/native-mutation/test.mjs` проверяют реальные процессы, text/JSON и
+  обычный неуспех теста на Linux Node 18/20/22. Rust offline workspace tests,
+  clippy и release прошли с непроверенными npm toolchain и GitHub source patches.
+  Другие коды могут скрывать сбои и сигналы; Windows/macOS и CI не подтверждены.
 - [ ] **QUAL-02: достоверность и изоляция mutation runner.** Остаются
   семантическая классификация неуспешных тестов, атомарность Git/файлов, надёжное
   завершение потомков и более широкое межплатформенное подтверждение. Временная

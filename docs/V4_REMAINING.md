@@ -323,8 +323,12 @@ workspace to a private temporary directory, runs a baseline and each mutant in a
 fresh copy, and reports survivors. It supports the native report formats and
 `--strict`. A failed baseline, no candidates, filesystem errors, timeout or output
 overflow or direct shell termination by signal returns 2; these are **not**
-counted as killed mutants. A shell can convert a child process signal to a normal
-nonzero exit, which remains indistinguishable from a failing test. The per-run
+counted as killed mutants. Both Node and native also reject mutant command exit
+126 or 127, which can indicate a shell invocation failure; an intentional test
+exit with either status is indistinguishable and is rejected too. Other nonzero
+statuses are still counted as killed: a shell or test runner can mask launch
+errors, signals, and infrastructure failures as ordinary test failures. A passing
+baseline does not prove that a mutant was killed for the intended reason. The per-run
 timeout defaults to 30 seconds (`--mutation-timeout-ms` allows 1–1,200,000 ms),
 and output is bounded to 8 MiB per stream. Windows only supports planning; native
 mutation execution fails closed.
