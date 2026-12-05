@@ -8,7 +8,7 @@ use slop_core::{
 };
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     env,
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -174,6 +174,47 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
     crate::config::Config::parse(root, &text).ok()
 }
 
+// Validate nested metadata before changing hook state; unsafe inputs delegate to Node.
+fn preflight_nested_attributes(
+    root: &Path,
+    rel: &str,
+    seen: &mut HashSet<PathBuf>,
+    total: &mut usize,
+) -> Option<()> {
+    if Path::new(rel).is_absolute()
+        || rel
+            .split('/')
+            .any(|p| p.is_empty() || p == "." || p == "..")
+    {
+        return Some(()); // no root exemption can apply to this path
+    }
+    let parts: Vec<_> = rel.split('/').collect();
+    if parts.len() > 129 || (cfg!(windows) && rel.contains('\\')) {
+        return None;
+    }
+    let mut dir = root.to_path_buf();
+    for part in &parts[..parts.len().saturating_sub(1)] {
+        dir.push(part);
+        let path = dir.join(".gitattributes");
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        if seen.len() > 10_000 {
+            return None;
+        }
+        if let Some(snapshot) = stable_file::read_optional(&path).ok()? {
+            *total = total.checked_add(snapshot.bytes.len())?;
+            if *total > 16 * 1024 * 1024
+                || snapshot.bytes.contains(&0)
+                || std::str::from_utf8(&snapshot.bytes).is_err()
+            {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
+
 pub fn run() -> Option<u8> {
     if !cfg!(unix) {
         return None;
@@ -205,7 +246,11 @@ pub fn run() -> Option<u8> {
                 .ok()?
                 .trim_start_matches('\u{feff}');
             let patterns = parse_gitattributes(text);
-            if patterns.len() > 1024 || patterns.iter().any(|p| p.encode_utf16().count() > 512) {
+            if patterns.len() > 1024
+                || patterns
+                    .iter()
+                    .any(|p| p.pattern.encode_utf16().count() > 512)
+            {
                 return None;
             }
             patterns
@@ -213,6 +258,7 @@ pub fn run() -> Option<u8> {
     };
     let generated = GeneratedOptions {
         git_attributes: &attrs,
+        root: Some(&root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
@@ -241,15 +287,22 @@ pub fn run() -> Option<u8> {
         serde_json::Value::Object(_) => vec![&facts["extracted"]],
         _ => Vec::new(),
     };
+    let mut nested_seen = HashSet::new();
+    let mut nested_bytes = 0usize;
     for entry in extracted {
         if let Some(file) = entry.get("filePath").and_then(serde_json::Value::as_str) {
             let rel = relative(&root, &normalize(&cwd.join(file)));
             let len = rel.encode_utf16().count().saturating_add(1);
             let cost = attrs.iter().fold(0usize, |sum, p| {
-                sum.saturating_add((p.encode_utf16().count().saturating_add(3)).saturating_mul(len))
+                sum.saturating_add(
+                    (p.pattern.encode_utf16().count().saturating_add(3)).saturating_mul(len),
+                )
             });
             if cost > 4 * 1024 * 1024 {
                 return None;
+            }
+            if !attrs.is_empty() {
+                preflight_nested_attributes(&root, &rel, &mut nested_seen, &mut nested_bytes)?;
             }
         }
     }

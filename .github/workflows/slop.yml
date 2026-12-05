@@ -142,6 +142,7 @@ jobs:
       - run: node tests/native-metadata/security.mjs target/release/stop-ai-slop
       - run: node tests/native-scan/security.mjs target/release/stop-ai-slop
       - run: node tests/native-scan/staged-consistency.mjs target/release/stop-ai-slop
+      - run: node tests/native-scan/attribute-precedence.mjs target/release/stop-ai-slop
       - run: node tests/native-diff/security.mjs target/release/stop-ai-slop
       - run: node tests/native-diff/process.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
@@ -308,6 +309,7 @@ jobs:
         run: |
           bin=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
+          node tests/native-scan/attribute-precedence.mjs "$bin"
           node tests/native-package/test.mjs "$bin"
           node tests/native-ui-snapshot/test.mjs "$bin"
           node tests/native-bench/test.mjs "$bin"

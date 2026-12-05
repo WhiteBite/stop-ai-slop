@@ -110,6 +110,7 @@ pub fn scan_diff(
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let gen = GeneratedOptions {
         git_attributes: &attributes,
+        root: Some(root),
         generated_paths: &config.generated_paths,
         scan_generated: config.scan_generated,
     };
