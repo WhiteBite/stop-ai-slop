@@ -1,6 +1,8 @@
 //! Stateful JSON-RPC dispatch shared by the native MCP server and its probe.
 use serde_json::{json, Value};
 
+pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+
 pub struct Protocol {
     data: Value,
     version: String,
@@ -125,15 +127,34 @@ impl Protocol {
         F: FnMut(Option<&Value>, Option<&Value>, Option<&str>) -> Result<Value, String>,
     {
         if let Some(batch) = msg.as_array() {
-            if batch.is_empty() {
+            if batch.is_empty()
+                || batch.len() > 4096
+                || batch
+                    .iter()
+                    .filter(|v| v.get("method").and_then(Value::as_str) == Some("tools/call"))
+                    .count()
+                    > 32
+            {
                 return Some(
                     json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}),
                 );
             }
-            let results: Vec<_> = batch
-                .iter()
-                .filter_map(|item| self.message(item, &mut call))
-                .collect();
+            let mut results = Vec::new();
+            let mut bytes = 2usize;
+            for item in batch {
+                if let Some(response) = self.message(item, &mut call) {
+                    let len = serde_json::to_vec(&response)
+                        .expect("JSON value serializes")
+                        .len();
+                    bytes = bytes.saturating_add(len).saturating_add(1);
+                    if bytes > MAX_RESPONSE_BYTES {
+                        return Some(
+                            json!({"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"MCP response exceeds 8 MiB"}}),
+                        );
+                    }
+                    results.push(response);
+                }
+            }
             if results.is_empty() {
                 None
             } else {

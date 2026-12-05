@@ -1,7 +1,7 @@
 //! Native MCP stdio server. It does not switch engines after a session begins.
 use crate::{config::Config, default_options, harness, mcp_tool, normalize, scan_in};
 use serde_json::{json, Value};
-use slop_cli::mcp_protocol::Protocol;
+use slop_cli::mcp_protocol::{Protocol, MAX_RESPONSE_BYTES};
 use slop_core::baseline::js_trim;
 use slop_format::{findings_to_text, to_agent, to_rdjson, AgentOptions, Language};
 use std::{
@@ -10,7 +10,7 @@ use std::{
     path::PathBuf,
 };
 
-const MAX_LINE: usize = 8 * 1024 * 1024;
+const MAX_LINE: usize = 4 * 1024 * 1024;
 
 fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
     let path = match args.and_then(|v| v.get("path")) {
@@ -115,31 +115,43 @@ fn call_tool(
 }
 
 // Bound input memory and discard the rest of an oversized line before resuming.
-fn read_line<R: BufRead>(reader: &mut R, line: &mut Vec<u8>) -> io::Result<Option<bool>> {
+fn read_line<R: BufRead>(
+    reader: &mut R,
+    line: &mut Vec<u8>,
+    discarding: &mut bool,
+) -> io::Result<Option<bool>> {
     line.clear();
-    let mut overflow = false;
     let mut received = false;
     loop {
         let buf = reader.fill_buf()?;
         if buf.is_empty() {
-            return Ok(if received { Some(overflow) } else { None });
+            return Ok(if received { Some(false) } else { None });
         }
-        received = true;
         let end = buf
             .iter()
             .position(|b| *b == b'\n')
             .map(|p| p + 1)
             .unwrap_or(buf.len());
         let finished = buf[end - 1] == b'\n';
-        if line.len().saturating_add(end) > MAX_LINE {
-            overflow = true;
+        if *discarding {
+            reader.consume(end);
+            if finished {
+                *discarding = false;
+            }
+            continue;
         }
-        if !overflow {
-            line.extend_from_slice(&buf[..end]);
+        received = true;
+        let payload = end - usize::from(finished);
+        if line.len().saturating_add(payload) > MAX_LINE {
+            reader.consume(end);
+            *discarding = !finished;
+            line.clear();
+            return Ok(Some(true));
         }
+        line.extend_from_slice(&buf[..payload]);
         reader.consume(end);
         if finished {
-            return Ok(Some(overflow));
+            return Ok(Some(false));
         }
     }
 }
@@ -147,16 +159,17 @@ fn read_line<R: BufRead>(reader: &mut R, line: &mut Vec<u8>) -> io::Result<Optio
 fn serve<R: BufRead, W: Write>(mut input: R, mut output: W, lang: Language) -> io::Result<()> {
     let mut protocol = Protocol::new(env!("CARGO_PKG_VERSION"));
     let mut line = Vec::new();
-    while let Some(overflow) = read_line(&mut input, &mut line)? {
+    let mut discarding = false;
+    while let Some(overflow) = read_line(&mut input, &mut line, &mut discarding)? {
         let response = if overflow {
             Some(
-                json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Input line too large"}}),
+                json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"MCP message exceeds 4 MiB"}}),
             )
         } else {
             let parsed = std::str::from_utf8(&line).map(js_trim);
             match parsed {
                 Ok("") => None,
-                Ok(text) => match serde_json::from_str::<Value>(text) {
+                Ok(text) => match slop_hook::strict_json::parse_value(text) {
                     Ok(msg) => protocol.handle(&msg, |name, args, version| {
                         call_tool(name, args, version, lang)
                     }),
@@ -170,7 +183,14 @@ fn serve<R: BufRead, W: Write>(mut input: R, mut output: W, lang: Language) -> i
             }
         };
         if let Some(response) = response {
-            serde_json::to_writer(&mut output, &response)?;
+            let mut bytes = serde_json::to_vec(&response)?;
+            if bytes.len().saturating_add(1) > MAX_RESPONSE_BYTES {
+                let id = response.get("id").cloned().unwrap_or(Value::Null);
+                bytes = serde_json::to_vec(
+                    &json!({"jsonrpc":"2.0","id":id,"error":{"code":-32603,"message":"MCP response exceeds 8 MiB"}}),
+                )?;
+            }
+            output.write_all(&bytes)?;
             writeln!(output)?;
             output.flush()?;
         }
