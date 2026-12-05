@@ -624,7 +624,7 @@ Config reads use a 4 MiB optimistic stable snapshot with strict UTF-8 and reject
 
 ### Root generated metadata and Git process limits (SEC-03e)
 
-Node uses a bounded stable 4 MiB UTF-8 snapshot for root `.gitattributes`, rejects NUL and unsafe file types, and limits generated patterns and matching work. Main rev-parse, ls-files and diff calls have a 10-second child timeout and output limits; diff disables external diff, textconv and fsmonitor. Root attributes are checked before Git diff, preventing a static FIFO there from hanging the call. These checks are optimistic, not race-free: nested attributes and other Git invocations remain outside this preflight, Git descendants may survive, and timeouts are not a sandbox. Only Linux Node 18/20/22 were checked locally; Windows/macOS and external CI remain open.
+Node uses a bounded stable 4 MiB UTF-8 snapshot for root `.gitattributes`, rejects NUL and unsafe file types, and limits generated patterns and matching work. Main rev-parse, ls-files and diff calls have a 10-second child timeout and output limits; diff disables external diff, textconv and fsmonitor. Root attributes are checked before Git diff, preventing a static FIFO there from hanging the call. These checks are optimistic, not race-free. SEC-03ap subsequently added a static index/base-tree preflight for nested and Git info attributes before the main diff and mutation selector; other Git invocations, system/nonstandard global attributes and descendants remain outside that protection, and timeouts are not a sandbox. Only Linux Node 18/20/22 were checked locally; Windows/macOS and external CI remain open.
 
 ### Node source reads (SEC-03f)
 
@@ -975,8 +975,9 @@ Nested reads are optimistic, UTF-8/regular-file checked, at most 4 MiB each,
 16 MiB aggregate, 10,000 directories and 128 ancestor levels per context.
 Caching and all filesystem checks remain race-prone. Glob syntax is not full Git
 semantics; Git info/global attributes, macros, nested positive exemptions and
-Git's own reads of nested FIFOs are not handled. Native root precedence and
-conservative nested handling were subsequently added in SEC-03an; complete
+Git's own reads of nested FIFOs were not handled by this wave; SEC-03ap later
+added a static preflight. Native root precedence and conservative nested
+handling were subsequently added in SEC-03an; complete
 parity, real clients, other OS and external CI remain unverified.
 
 ### Native generated attribute precedence (SEC-03an)
@@ -992,12 +993,40 @@ UTF-8, NUL, symlinks, hardlinks, special files and detected changes fail closed.
 The native pre-tool path checks metadata before state changes and delegates on
 unsupported or unsafe inputs. Windows native currently rejects an existing
 nested attributes file even if valid: safe native snapshots are unsupported. Native
-staged/diff Git commands can themselves read a nested FIFO before these checks,
-and neither approach is race-free. The glob subset, global/info attributes and
+staged/diff Git commands can read a nested FIFO under races or through other
+attribute locations; SEC-03ap added a static preflight before content diff, but
+neither approach is race-free. The glob subset, global/info attributes and
 nested positive exemptions remain incomplete. Cross-engine scan, integrity, architecture, drift, clones, harness, fix,
 staged, diff, MCP and hook fixtures passed locally on Linux; Windows/macOS, actual
 clients and external CI have not been verified. Native Rust tests/build used a
 third-party toolchain and patched sources, not a trusted locked release build.
+
+### Git attribute preflight before diff (SEC-03ap)
+
+Node's scan/harness/coship diff adapter and mutation selector, and native's
+shared diff adapter and staged preflight, now inspect static metadata for root
+`.gitattributes`, Git's resolved `info/attributes`, the configured
+`core.attributesfile` or ordinary absolute XDG/HOME default, and ancestors of all
+index and selected base-commit tree paths **before** Git content diff. A worktree
+`git diff --name-only` can itself consult attributes, so the preflight instead
+uses bounded `ls-files --cached` and `ls-tree` output. An unborn HEAD has no
+base tree. Each list is capped at 32 MiB and 100,000 paths; paths must be UTF-8,
+relative and bounded, with at most 128 ancestor levels and 10,000 checked
+directories. Regular attributes must be at most 4 MiB; symlinks, non-regular
+files and (on Unix) multiple hard links are rejected. Node's existing root
+snapshot also validates text; this new Git preflight checks metadata, not the
+contents of every nested file. Native non-Unix link counts are not verified.
+
+This is intentionally conservative: an unsafe attributes file above an
+unchanged tracked path can block the diff. The index/tree and filesystem can
+change between checks and use; system attributes, unusual Git HOME/default
+resolution, untrusted Git output, other Git commands, Git descendants and all possible configuration paths are
+not sandboxed. Git enumeration or later commands can still hang on other inputs;
+non-POSIX native process supervision remains weaker. Tests used real Git on
+Linux, including static FIFOs, hardlinks, symlinks, configured and XDG global
+attributes, deletions, new paths, unborn HEAD and a linked worktree, plus malformed fake-Git outputs. Node 18/20/22 and
+native Linux passed locally. Rust used a third-party compiler and patched
+dependency sources; Windows/macOS and external CI remain unverified.
 
 ### Challenge across Node diff and hooks (QUAL-01k)
 
