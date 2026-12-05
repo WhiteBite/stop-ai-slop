@@ -64,9 +64,10 @@ export function selectMutationChanges(root, { staged, diffRef, excludePaths = []
     if (!safeName(name)) throw new Error(`unsafe path in mutation diff: ${name}`)
     if (isExcludedPath(name, excludePaths)) continue
     if (!isMutationSource(name)) continue
-    const bytes = git(root, [...base, "-U0", "--", `:(literal)${name}`])
+    const bytes = git(root, [...base, "--text", "-U0", "--", `:(literal)${name}`])
     totalBytes += bytes.length
     if (totalBytes > MAX_DIFF_BYTES) throw new Error("mutation diff exceeds 16 MiB")
+    if (bytes.includes(0)) throw new Error(`mutation diff contains binary data: ${name}`)
     const added = parseAddedLines(utf8(bytes, "mutation diff"))
     if (added.length) selection.set(name, added)
   }

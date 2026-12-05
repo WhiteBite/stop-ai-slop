@@ -1,3 +1,5 @@
+import { isHarnessConfig, isBaselineFile } from "./file-policy.mjs"
+export { HARNESS_CONFIG_RE, BASELINE_FILE_RE, isHarnessConfig, isBaselineFile } from "./file-policy.mjs"
 import { join } from "node:path"
 import { isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, profileFor } from "../profiles.mjs"
@@ -13,11 +15,6 @@ import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 export const TEST_FILE_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
 
-export const HARNESS_CONFIG_RE =
-  /(?:^|\/)(?:\.stop-ai-slop\.ya?ml|\.github\/workflows\/[^/]+\.ya?ml|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.husky\/[^/]+|\.claude\/hooks\/[^/]+|\.claude\/settings(?:\.local)?\.json|\.opencode\/plugin\/[^/]+|\.cursor\/hooks\/[^/]+|eslint\.config\.[^/]+|\.eslintrc[^/]*|biome\.jsonc?|\.?oxlintrc\.json|oxlint\.json|ruff\.toml|\.flake8|mypy\.ini|\.pylintrc|clippy\.toml|\.golangci\.ya?ml|detekt\.ya?ml|tsconfig(?:\.[^/]+)?\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|pytest\.ini)$/i
-
-export const BASELINE_FILE_RE =
-  /(?:^|\/)(?:stop-ai-slop\.baseline\.txt|\.eslint-baseline[^/]*|phpstan-baseline\.neon|mypy-baseline[^/]*|detekt-baseline\.xml|rubocop_todo\.yml|psalm-baseline\.xml)$/i
 
 export const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|forbidden|required|prohibited|always\s+run|не\s+удаля|запрещ)\b/i
 
@@ -79,13 +76,6 @@ export function isTestFile(rel) {
   return TEST_FILE_RE.test(String(rel).replaceAll("\\", "/"))
 }
 
-export function isHarnessConfig(rel) {
-  return HARNESS_CONFIG_RE.test(String(rel).replaceAll("\\", "/"))
-}
-
-export function isBaselineFile(rel) {
-  return BASELINE_FILE_RE.test(String(rel).replaceAll("\\", "/"))
-}
 
 function isRuleSuppressed(lines, idx, ruleId) {
   const check = (raw) => {
