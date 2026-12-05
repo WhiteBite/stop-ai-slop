@@ -68,6 +68,7 @@ jobs:
       - run: node tests/traversal/security.mjs
       - run: node tests/integrity/traversal.mjs
       - run: node tests/metadata/security.mjs
+      - run: node tests/difftest/semantics.mjs
       - run: node tests/diagnostics/security.mjs
       - run: node tests/mcp/validation.mjs
       - run: node tests/input/security.mjs

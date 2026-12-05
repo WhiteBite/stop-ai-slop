@@ -791,3 +791,16 @@ hooksPath may point outside the project and must be trusted. Git settings and
 hook scripts are not sandboxed. Tests do not establish transactional rollback,
 resistance to concurrent changes, live agent integration, Windows hook execution
 or macOS behavior. Linux Node 18/20/22 tested; external CI remains unconfirmed.
+
+### Node diff-test semantics (NATIVE-01a)
+
+Each synchronous function now receives separately cloned case arguments; a
+mutation detectable after return or a thenable result fails with exit 2 rather
+than silently comparing shared state or promises. Exceptions compare both type
+and message; cyclic, undefined and bigint result descriptions no longer depend
+on JSON serialization. This changes the contract: async and mutating functions
+must be tested elsewhere. Mutation reverted before return, globals, time,
+modules and filesystem side effects are not detected. Loaded JavaScript is still
+trusted, executes in the main process, and can hang or terminate it; there is no
+sandbox or synchronous timeout. Finite cases are not proof of equivalence. Node
+18/20/22 tested on Linux; no native diff-test, macOS/Windows or external CI run.
