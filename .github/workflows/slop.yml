@@ -119,6 +119,9 @@ jobs:
       - run: node tests/reference-links/backlog-inventory.mjs
       - run: node tests/reference-links/generator-discovery.mjs
       - run: node tests/reference-links/generator-ci.mjs
+      - run: node tests/reference-links/generator-manifest.mjs
+      - if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+        run: node tests/reference-links/generator-behavior.mjs
       - run: node skill/scripts/check-generator-ci.mjs
       - run: node tests/reference-links/test.mjs
       - run: node tests/reference-links/documentation.mjs

@@ -1,0 +1,644 @@
+{
+  "version": 1,
+  "generators": [
+    {
+      "script": "skill/scripts/gen-catalog.mjs",
+      "directInputs": [
+        "skill/scripts/scan.mjs"
+      ],
+      "outputs": [
+        "detekt-rules/rule-catalog.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-detbench.mjs",
+      "directInputs": [
+        "skill/scripts/src/gate/json.mjs",
+        "skill/scripts/src/ops/detbench.mjs",
+        "skill/scripts/src/ops/file-state/aux-text.mjs",
+        "skill/scripts/src/profiles.mjs",
+        "skill/scripts/src/rules.mjs"
+      ],
+      "outputs": [
+        "detbench-corpus.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-docs.mjs",
+      "directInputs": [
+        "skill/scripts/scan.mjs"
+      ],
+      "outputs": [
+        "README.md",
+        "README.ru.md",
+        "skill/SKILL.md"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-harness-support.mjs",
+      "directInputs": [
+        "skill/scripts/src/ops/harness-surfaces.mjs",
+        "skill/scripts/vendor/harness-kit/registry/harnesses.json",
+        "skill/scripts/vendor/harness-kit/src/index.mjs"
+      ],
+      "outputs": [
+        "docs/HARNESS_SUPPORT.md"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-marker-manifest.mjs",
+      "directInputs": [
+        "detekt-rules/src/main/kotlin/whitebite/slop/SlopMarkers.kt",
+        "skill/scripts/src/markers.mjs"
+      ],
+      "outputs": [
+        "detekt-rules/src/test/resources/marker-manifest.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-oracle.mjs",
+      "directInputs": [
+        "skill/scripts/scan.mjs",
+        "skill/scripts/src/arch/checks.mjs",
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/clone/checks.mjs",
+        "skill/scripts/src/drift/checks.mjs",
+        "skill/scripts/src/integrity/checks.mjs",
+        "skill/scripts/src/layers/prose/checks.mjs",
+        "skill/scripts/src/layers/ui/checks.mjs",
+        "skill/scripts/src/ops/fix.mjs",
+        "skill/scripts/src/rules.mjs",
+        "skill/scripts/src/runtime/report.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-oracle.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-parity-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/scan.mjs",
+        "skill/scripts/src/rules.mjs"
+      ],
+      "outputs": [
+        "detekt-rules/src/test/resources/parity-corpus.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-rust-fingerprints.mjs",
+      "directInputs": [
+        "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/scan.mjs",
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/rules.mjs",
+        "tests/oracle/v2-oracle.json"
+      ],
+      "outputs": [
+        "tests/oracle/v2-fingerprints.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-rust-rules.mjs",
+      "directInputs": [
+        "skill/scripts/src/rules.mjs"
+      ],
+      "outputs": [
+        "crates/slop-core/src/rules.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/gen-schema.mjs",
+      "directInputs": [
+        "package.json",
+        "skill/scripts/scan.mjs",
+        "skill/scripts/src/runtime/version.mjs"
+      ],
+      "outputs": [
+        "schema/stop-ai-slop.schema.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-analysis-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-analysis.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-capability-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/advanced.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-capability.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-context-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/imports.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-context.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-graph-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/graph.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-graph.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-hotspot-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/advanced.mjs",
+        "skill/scripts/src/arch/checks.mjs",
+        "skill/scripts/src/profiles.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-hotspot.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-import-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/imports.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-imports.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-resolve-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/imports.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-resolve.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-arch-structure-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/arch/checks.mjs",
+        "skill/scripts/src/profiles.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-arch-structure.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-clone-data.mjs",
+      "directInputs": [
+        "skill/scripts/src/clone/checks.mjs"
+      ],
+      "outputs": [
+        "crates/slop-clone/src/data.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-clone-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/src/clone/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-clones.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-comment-regex.mjs",
+      "directInputs": [
+        "skill/scripts/src/markers.mjs"
+      ],
+      "outputs": [
+        "crates/slop-core/src/comment_regex_data.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-cross-reference-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/markers.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-cross-reference.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-drift-doc-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/drift/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-drift-docs.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-drift-flags.mjs",
+      "directInputs": [
+        "skill/scripts/src/runtime/cli.mjs"
+      ],
+      "outputs": [
+        "crates/slop-drift/src/flags.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-drift-import-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/drift/checks.mjs",
+        "skill/scripts/src/runtime/git.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-drift-imports.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-drift-manifest-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/drift/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-drift-manifests.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-drift-nearest-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/drift/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-drift-nearest.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-explain-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/rules.mjs",
+        "skill/scripts/src/runtime/harness-rules.mjs",
+        "skill/scripts/src/runtime/i18n.mjs",
+        "skill/scripts/src/runtime/report.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-explain.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-format-catalog.mjs",
+      "directInputs": [
+        "skill/scripts/src/rules.mjs",
+        "skill/scripts/src/runtime/harness-rules.mjs",
+        "skill/scripts/src/runtime/i18n.mjs",
+        "skill/scripts/src/runtime/report.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-format-catalog.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-format-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/runtime/i18n.mjs",
+        "skill/scripts/src/runtime/report.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-format.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-format-rules.mjs",
+      "directInputs": [
+        "skill/scripts/messages.mjs",
+        "skill/scripts/src/rules.mjs",
+        "skill/scripts/src/runtime/harness-rules.mjs"
+      ],
+      "outputs": [
+        "crates/slop-format/src/metadata.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-generated-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/generated.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-generated.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-hook-breaker-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/gate/spinner.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-hook-breaker.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-hook-format-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/gate/gate.mjs",
+        "skill/scripts/src/gate/spinner.mjs",
+        "skill/scripts/src/rules.mjs",
+        "skill/scripts/src/runtime/harness-rules.mjs",
+        "skill/scripts/src/runtime/i18n.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-hook-format.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-hook-payload-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/detect.mjs",
+        "skill/scripts/src/gate/gate.mjs",
+        "skill/scripts/src/runtime/config.mjs",
+        "skill/scripts/src/runtime/i18n.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-hook-payload.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-diff-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/integrity/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-integrity-diff.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-file-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/integrity/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-integrity-file.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-file-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/src/integrity/checks.mjs"
+      ],
+      "outputs": [
+        "crates/slop-integrity/src/file_patterns.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-reward-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/integrity/checks.mjs",
+        "skill/scripts/src/integrity/reward.mjs",
+        "skill/scripts/src/profiles.mjs",
+        "skill/scripts/src/runtime/classify.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-integrity-reward.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-reward-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/src/integrity/reward.mjs"
+      ],
+      "outputs": [
+        "crates/slop-integrity/src/reward_patterns.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-security-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/integrity/security.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-integrity-security.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-integrity-security-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/src/integrity/security.mjs"
+      ],
+      "outputs": [
+        "crates/slop-integrity/src/patterns.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-io-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/detect.mjs",
+        "skill/scripts/src/runtime/diskio.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-io.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-marker-scan-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/detect.mjs",
+        "skill/scripts/src/profiles.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-marker-scan.tsv",
+        "tests/oracle/v2-selected-scan.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-mcp-protocol-data.mjs",
+      "directInputs": [
+        "skill/scripts/src/gate/mcp.mjs"
+      ],
+      "outputs": [
+        "crates/slop-cli/src/mcp_protocol_data.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-mutation-data.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/verify/mutate.mjs"
+      ],
+      "outputs": [
+        "crates/slop-cli/src/mutation_data.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-profiles.mjs",
+      "directInputs": [
+        "skill/scripts/src/profiles.mjs",
+        "skill/scripts/src/runtime/classify.mjs"
+      ],
+      "outputs": [
+        "crates/slop-core/src/profile_data.rs",
+        "tests/oracle/v2-profiles.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-prompt-guard-data.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/epistemic/checks.mjs"
+      ],
+      "outputs": [
+        "crates/slop-cli/src/prompt_guard_data.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-prose-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/layers/prose/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-prose.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-prose-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/prose/checks.mjs"
+      ],
+      "outputs": [
+        "crates/slop-prose/src/patterns.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-prose-rhythm-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/prose/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-prose-rhythm.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-security-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/detect.mjs",
+        "skill/scripts/src/profiles.mjs",
+        "skill/scripts/src/rules.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-security-scan.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-skill-version.mjs",
+      "directInputs": [
+        "package.json"
+      ],
+      "outputs": [
+        "skill/version.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-stop-guard-data.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/epistemic/checks.mjs"
+      ],
+      "outputs": [
+        "crates/slop-cli/src/stop_guard_data.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-suppression-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/detect.mjs",
+        "skill/scripts/src/profiles.mjs",
+        "skill/scripts/src/runtime/classify.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-suppression.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-type-discipline-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/integrity/type-discipline.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-type-discipline.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-type-discipline-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/src/integrity/type-discipline.mjs"
+      ],
+      "outputs": [
+        "crates/slop-integrity/src/type_patterns.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-ui-color-data.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/ui/wcag.mjs"
+      ],
+      "outputs": [
+        "crates/slop-ui/src/color_data.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-ui-color-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/ui/wcag.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-ui-colors.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-ui-file-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/baseline.mjs",
+        "skill/scripts/src/layers/ui/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-ui-file.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-ui-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/src/layers/ui/checks.mjs",
+        "skill/scripts/src/layers/ui/snapshot.mjs",
+        "skill/scripts/src/layers/ui/tokens.mjs"
+      ],
+      "outputs": [
+        "crates/slop-ui/src/patterns.rs"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-unicode-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/markers.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-unicode.tsv"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-why-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/src/markers.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-why.tsv"
+      ]
+    }
+  ]
+}
