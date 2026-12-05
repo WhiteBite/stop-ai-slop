@@ -112,12 +112,13 @@ async function resolveCdpWsUrl(cdpEndpoint) {
 function validateSnapshot(value, width) {
   const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
   const metric = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 10000000
+  const selector = (v) => v === undefined || (typeof v === "string" && v.length <= 256)
   if (!object(value) || !metric(value.innerWidth) || value.innerWidth === 0 || !metric(value.scrollWidth) ||
       !Array.isArray(value.headings) || value.headings.length > 20 || !Array.isArray(value.smallTargets) || value.smallTargets.length > 50 ||
       !Array.isArray(value.contrastSamples) || value.contrastSamples.length > 50) throw new Error("invalid CDP snapshot")
   if (!value.headings.every((h) => object(h) && typeof h.text === "string" && h.text.length <= 2048 && metric(h.lineCount) && metric(h.lastLineWords)) ||
-      !value.smallTargets.every((t) => object(t) && typeof t.tag === "string" && t.tag.length <= 100 && metric(t.width) && metric(t.height)) ||
-      !value.contrastSamples.every((c) => object(c) && typeof c.color === "string" && c.color.length <= 256 && typeof c.backgroundColor === "string" && c.backgroundColor.length <= 256 && metric(c.fontSize) && metric(c.fontWeight))) throw new Error("invalid CDP snapshot entries")
+      !value.smallTargets.every((t) => object(t) && typeof t.tag === "string" && t.tag.length <= 100 && selector(t.selector) && metric(t.width) && metric(t.height)) ||
+      !value.contrastSamples.every((c) => object(c) && typeof c.color === "string" && c.color.length <= 256 && typeof c.backgroundColor === "string" && c.backgroundColor.length <= 256 && selector(c.selector) && metric(c.fontSize) && metric(c.fontWeight))) throw new Error("invalid CDP snapshot entries")
   return { width, height: 900, innerWidth: value.innerWidth, scrollWidth: value.scrollWidth, headings: value.headings, smallTargets: value.smallTargets, contrastSamples: value.contrastSamples }
 }
 
@@ -132,8 +133,21 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
   const wsUrl = await resolveCdpWsUrl(endpoint)
   const ws = new globalThis.WebSocket(wsUrl)
   let seq = 0
-  const pending = new Map()
-  const rejectPending = (error) => { for (const p of pending.values()) p.reject(error); pending.clear() }
+  const pending = new Map(), loaded = new Set()
+  let loadWaiter = null
+  const rejectPending = (error) => {
+    for (const p of pending.values()) p.reject(error)
+    pending.clear()
+    if (loadWaiter) { const waiter = loadWaiter; loadWaiter = null; waiter.reject(error) }
+  }
+  const waitForLoad = (frameId, loaderId) => {
+    const key = JSON.stringify([frameId, loaderId])
+    if (loaded.has(key)) return Promise.resolve()
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { loadWaiter = null; reject(new Error("CDP navigation load timeout")) }, timeoutMs)
+      loadWaiter = { key, resolve: () => { clearTimeout(timer); resolve() }, reject: (error) => { clearTimeout(timer); reject(error) } }
+    })
+  }
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = ++seq
@@ -163,6 +177,14 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
       if (typeof ev.data !== "string" || Buffer.byteLength(ev.data) > MAX_CDP_BYTES) { rejectPending(new Error("invalid or oversized CDP message")); return }
       let msg
       try { msg = JSON.parse(ev.data) } catch { rejectPending(new Error("invalid CDP message")); return }
+      if (msg?.method === "Page.lifecycleEvent" && msg.params?.name === "load" &&
+          typeof msg.params.frameId === "string" && msg.params.frameId.length <= 256 &&
+          typeof msg.params.loaderId === "string" && msg.params.loaderId.length <= 256) {
+        const key = JSON.stringify([msg.params.frameId, msg.params.loaderId])
+        loaded.add(key)
+        if (loaded.size > 128) loaded.delete(loaded.values().next().value)
+        if (loadWaiter?.key === key) { const waiter = loadWaiter; loadWaiter = null; waiter.resolve() }
+      }
       if (msg?.id && pending.has(msg.id)) {
         const p = pending.get(msg.id)
         pending.delete(msg.id)
@@ -174,26 +196,63 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
     const probeExpr = `(() => {
       const headings = Array.prototype.slice.call(document.querySelectorAll("h1,h2,h3"), 0, 20).map((el) => {
         const text = (el.innerText || "").trim().slice(0, 2048);
-        const cs = getComputedStyle(el);
-        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2 || 24;
-        const rect = el.getBoundingClientRect();
-        const lineCount = Math.max(1, Math.round(rect.height / lh));
-        return { text, lineCount, lastLineWords: lineCount >= 2 ? 0 : text.split(/\\s+/).length };
+        const result = { text, lineCount: 1, lastLineWords: 0 };
+        if (el.childNodes.length !== 1 || el.firstChild.nodeType !== 3 || el.firstChild.length > 2048 || getComputedStyle(el).writingMode !== "horizontal-tb") return result;
+        const node = el.firstChild, words = [...node.data.matchAll(/\\S+/g)];
+        if (words.length === 0 || words.length > 200) return result;
+        const range = document.createRange(), lines = [];
+        for (const word of words) {
+          range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+          const rects = range.getClientRects();
+          if (rects.length !== 1 || rects[0].width === 0 || rects[0].height === 0) return result;
+          const top = rects[0].top, last = lines[lines.length - 1];
+          if (!last || Math.abs(last.top - top) > 1) lines.push({ top, words: 1 });
+          else last.words++;
+        }
+        result.lineCount = lines.length; result.lastLineWords = lines[lines.length - 1].words;
+        return result;
       });
+      const contrastSamples = [];
+      for (const el of Array.prototype.slice.call(document.querySelectorAll("p,h1,h2,h3,h4,h5,h6,span,a,button,label,li,td,th"), 0, 50)) {
+        let hasText = false;
+        for (let i = 0; i < Math.min(el.childNodes.length, 256); i++) {
+          const node = el.childNodes[i]; if (node.nodeType === 3 && /\\S/.test(node.data)) { hasText = true; break; }
+        }
+        if (!hasText) continue;
+        const rect = el.getBoundingClientRect(), own = getComputedStyle(el);
+        if (rect.width <= 0 || rect.height <= 0 || own.visibility !== "visible" || own.textShadow !== "none") continue;
+        let background = null, safe = true, ancestor = el, depth = 0;
+        while (ancestor && depth++ < 32) {
+          const style = getComputedStyle(ancestor);
+          if (style.opacity !== "1" || style.backgroundImage !== "none" || style.filter !== "none" || style.mixBlendMode !== "normal") { safe = false; break; }
+          if (!background && style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.backgroundColor !== "transparent") {
+            if (!style.backgroundColor.startsWith("rgb(")) { safe = false; break; }
+            background = style.backgroundColor;
+          }
+          ancestor = ancestor.parentElement;
+        }
+        if (ancestor || !safe || !background || !own.color.startsWith("rgb(")) continue;
+        const fontSize = parseFloat(own.fontSize), fontWeight = parseFloat(own.fontWeight);
+        if (!Number.isFinite(fontSize) || !Number.isFinite(fontWeight)) continue;
+        contrastSamples.push({ color: own.color, backgroundColor: background, fontSize, fontWeight, selector: el.tagName.toLowerCase() });
+      }
       const smallTargets = Array.prototype.slice.call(document.querySelectorAll("button,a,[role=button]"), 0, 50).map((el) => {
         const r = el.getBoundingClientRect();
         return { tag: el.tagName.toLowerCase(), width: r.width, height: r.height };
       }).filter((x) => x.width > 0 && x.height > 0 && (x.width < 44 || x.height < 44));
-      return { innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, headings, smallTargets, contrastSamples: [] };
+      return { innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, headings, smallTargets, contrastSamples };
     })()`
 
     const snapshots = []
     await send("Page.enable")
+    await send("Page.setLifecycleEventsEnabled", { enabled: true })
     for (const width of widths) {
       await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width <= 480 })
+      loaded.clear()
       const navigation = await send("Page.navigate", { url })
-      if (!navigation || navigation.errorText || !navigation.frameId) throw new Error("CDP navigation failed")
-      await new Promise((r) => setTimeout(r, 800))
+      if (!navigation || navigation.errorText || typeof navigation.frameId !== "string" || !navigation.frameId ||
+          navigation.frameId.length > 256 || typeof navigation.loaderId !== "string" || !navigation.loaderId || navigation.loaderId.length > 256) throw new Error("CDP navigation failed")
+      await waitForLoad(navigation.frameId, navigation.loaderId)
       const evalRes = await send("Runtime.evaluate", { expression: probeExpr, returnByValue: true })
       if (!evalRes || evalRes.exceptionDetails || !evalRes.result || !Object.hasOwn(evalRes.result, "value")) throw new Error("CDP evaluation failed")
       snapshots.push(validateSnapshot(evalRes.result.value, width))
