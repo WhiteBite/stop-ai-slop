@@ -34,6 +34,7 @@ pattern!(vacuous, VACUOUS_ASSERT_RE);
 struct Entry {
     rel: String,
     is_new: bool,
+    is_deleted: bool,
     added: Vec<(usize, String)>,
     removed: Vec<String>,
 }
@@ -42,6 +43,7 @@ fn parse(diff: &str) -> Vec<Entry> {
     let mut current: Option<Entry> = None;
     let mut hunk = false;
     let mut line = 0;
+    let mut old_path = None;
     for raw in diff.split('\n') {
         if raw.starts_with("diff --git ") {
             if let Some(entry) = current.take().filter(|e| !e.rel.is_empty()) {
@@ -49,6 +51,7 @@ fn parse(diff: &str) -> Vec<Entry> {
             }
             current = Some(Entry::default());
             hunk = false;
+            old_path = None;
             continue;
         }
         let Some(entry) = current.as_mut() else {
@@ -56,15 +59,16 @@ fn parse(diff: &str) -> Vec<Entry> {
         };
         if !hunk {
             if let Some(path) = raw.strip_prefix("--- ") {
-                if path.trim() == "/dev/null" {
-                    entry.is_new = true;
+                if let Ok(path) = slop_core::git_diff::header_path(path, 'a') {
+                    entry.is_new = path.is_none();
+                    old_path = path;
                 }
                 continue;
             }
             if let Some(path) = raw.strip_prefix("+++ ") {
-                let path = path.trim();
-                if path != "/dev/null" {
-                    entry.rel = path.strip_prefix("b/").unwrap_or(path).to_owned();
+                if let Ok(path) = slop_core::git_diff::header_path(path, 'b') {
+                    entry.is_deleted = path.is_none();
+                    entry.rel = path.or_else(|| old_path.clone()).unwrap_or_default();
                 }
                 continue;
             }
@@ -95,6 +99,11 @@ fn parse(diff: &str) -> Vec<Entry> {
     }
     entries
 }
+pub fn is_diff_sensitive(path: &str) -> bool {
+    let path = path.replace('\\', "/");
+    regex_match(harness(), &path) || regex_match(baseline(), &path)
+}
+
 fn trim(s: &str) -> &str {
     s.trim_matches(js_whitespace)
 }
@@ -225,6 +234,9 @@ pub fn check_integrity_diff(
                 }
             }
         }
+        if entry.is_deleted {
+            continue;
+        }
         let supply = is_supply_chain_target(rel);
         if !supply && !is_code_path(rel, true) {
             continue;
@@ -323,5 +335,9 @@ pub fn check_integrity_diff(
 
 /// Paths with a new-side entry in a unified diff, including files without added lines.
 pub fn changed_paths(diff: &str) -> HashSet<String> {
-    parse(diff).into_iter().map(|entry| entry.rel).collect()
+    parse(diff)
+        .into_iter()
+        .filter(|entry| !entry.is_deleted)
+        .map(|entry| entry.rel)
+        .collect()
 }

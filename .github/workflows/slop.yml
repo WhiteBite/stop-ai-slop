@@ -134,6 +134,8 @@ jobs:
       - run: node tests/native-metadata/security.mjs target/release/stop-ai-slop
       - run: node tests/native-scan/security.mjs target/release/stop-ai-slop
       - run: node tests/native-scan/staged-consistency.mjs target/release/stop-ai-slop
+      - run: node tests/native-diff/security.mjs target/release/stop-ai-slop
+      - run: node tests/native-diff/process.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/payload-security.mjs target/release/stop-ai-slop
       - run: node tests/native-hook/state-security.mjs target/release/stop-ai-slop
