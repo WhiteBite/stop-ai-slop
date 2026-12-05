@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { hasDuplicateJsonKeys } from "../../skill/scripts/src/ops/install.mjs"
+import { parseInstallerJson } from "../../skill/scripts/src/ops/install.mjs"
 
 const cli = resolve("skill/scripts/scan.mjs"), temp = mkdtempSync(join(tmpdir(), "slop-duplicate-json-"))
 const positive = [
@@ -17,8 +17,8 @@ const negative = [
   '{"array":[{"x":1},{"x":2}]}', '{"x":"a:b", "a:b":"x"}',
   '{"a":"brace } quote \\\" colon :", "b":[{"a":1}]}',
 ]
-for (const text of positive) { JSON.parse(text); assert.equal(hasDuplicateJsonKeys(text), true, text) }
-for (const text of negative) { JSON.parse(text); assert.equal(hasDuplicateJsonKeys(text), false, text) }
+for (const text of positive) { JSON.parse(text); assert.throws(() => parseInstallerJson(text), /duplicate JSON key/, text) }
+for (const text of negative) { JSON.parse(text); assert.deepEqual(parseInstallerJson(text), JSON.parse(text), text) }
 function run(dir, args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: "utf8", timeout: 30000 })
   assert.equal(result.error, undefined, result.error?.message)
@@ -31,7 +31,7 @@ function put(dir, rel, contents) {
 try {
   for (const [index, text] of ['{"name":"one","name":"two"}\n', '{"scripts":{"test":"first","\\u0074est":"second"}}\n'].entries()) {
     const dir = join(temp, `package-${index}`), pkg = put(dir, "package.json", text)
-    mkdirSync(join(dir, ".git/hooks"), { recursive: true })
+    assert.equal(spawnSync("git", ["init", "-q", dir]).status, 0)
     const out = run(dir, ["--install"])
     assert.equal(out.status, 2); assert.match(out.stderr, /duplicate keys/)
     assert.equal(readFileSync(pkg, "utf8"), text)
@@ -54,7 +54,7 @@ try {
   assert.ok(out.stdout.includes("чужой или изменённый"))
   const invalidUtf8 = Buffer.concat([Buffer.from('{"name":"'), Buffer.from([0xff]), Buffer.from('"}\n')])
   const badPackageDir = join(temp, "bad-package-utf8"), badPackage = put(badPackageDir, "package.json", invalidUtf8)
-  mkdirSync(join(badPackageDir, ".git/hooks"), { recursive: true })
+  assert.equal(spawnSync("git", ["init", "-q", badPackageDir]).status, 0)
   const badPackageResult = run(badPackageDir, ["--install"])
   assert.equal(badPackageResult.status, 2); assert.match(badPackageResult.stderr, /UTF-8/)
   assert.deepEqual(readFileSync(badPackage), invalidUtf8)
