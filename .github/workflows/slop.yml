@@ -106,6 +106,7 @@ jobs:
       - run: node skill/scripts/gen-marker-manifest.mjs --check
       - run: node skill/scripts/gen-parity-fixtures.mjs --check
       - run: node skill/scripts/gen-schema.mjs --check
+      - run: node tests/reference-links/generator-discovery.mjs
       - run: node tests/reference-links/generator-ci.mjs
       - run: node skill/scripts/check-generator-ci.mjs
       - run: node tests/reference-links/test.mjs

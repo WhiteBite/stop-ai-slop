@@ -983,3 +983,17 @@ override; it does not gate on the human labels or equate warnings to blocked
 edits. Labels are not independently reviewed, examples are not representative,
 and other rules may fire. No real agents, native diff parity, non-Linux OS or
 external CI are claimed.
+
+### Repository-wide conventional generator discovery (REG-02c)
+
+The Node generator CI inventory discovers tracked and untracked non-ignored
+`gen-*.mjs` files throughout the Git working tree and rejects unsafe names and
+non-regular candidates before checking literal CI steps. Tests cover nested,
+untracked, ignored and hostile entries. It still cannot discover unconventional
+names, establish source/output mappings, interpret job reachability, validate
+semantic correctness or prove remote CI ran. It requires Git. A full local generator sweep exposed stale native flags and
+Node-derived generated/breaker fixtures; these were regenerated and the Rust
+matcher and pure/persistence test split adjusted. All 63 `--check` commands
+pass on Node 22, but no Rust compiler was available to compile or run those Rust
+changes. Linux Node 18/20/22 discovery tests passed; other platforms and
+external CI remain unverified.

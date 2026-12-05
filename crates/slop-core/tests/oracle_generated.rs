@@ -96,7 +96,7 @@ fn load_attributes_handles_flags_and_bad_utf8() {
     let attrs = load_gitattributes(&path).unwrap();
     assert_eq!(attrs, ["*.pb.go", "foo/"]);
     assert!(gitattr_glob_matches(&attrs[0], "src/a.pb.go"));
-    assert!(gitattr_glob_matches(&attrs[1], "foo/x/a"));
+    assert!(!gitattr_glob_matches(&attrs[1], "foo/x/a"));
     fs::remove_dir_all(path).unwrap();
 }
 
