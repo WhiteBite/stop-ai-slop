@@ -76,10 +76,10 @@ try {
       try {appendTrendEntry(root, {}, target); process.exit(1)} catch {if (!triggered) process.exit(2)}
     });`
   for (const mode of ["collision", "change", "appears"]) {
-    const root = project(`inject-${mode}`), file = join(root, "trend.jsonl"); if (mode !== "appears") writeFileSync(file, "original\n")
+    const root = project(`inject-${mode}`), file = join(root, "trend.jsonl"); if (mode !== "appears") writeFileSync(file, "")
     const out = spawnSync(process.execPath, ["-e", injection, trendModule, file, mode, root], { cwd: root, env, encoding: "utf8", timeout: 20000 })
     assert.equal(out.status, 0, `${mode}: ${out.stderr}`)
-    assert.equal(readFileSync(file, "utf8"), mode === "change" ? "concurrent\n" : mode === "appears" ? "appeared\n" : "original\n")
+    assert.equal(readFileSync(file, "utf8"), mode === "change" ? "concurrent\n" : mode === "appears" ? "appeared\n" : "")
     const temps = readdirSync(root).filter((f) => f.startsWith(".trend.jsonl.") && f.endsWith(".tmp"))
     if (mode === "collision") { assert.equal(temps.length, 1); assert.equal(readFileSync(join(root, temps[0]), "utf8"), "foreign temp") } else assert.equal(temps.length, 0)
   }

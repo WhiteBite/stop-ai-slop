@@ -2,8 +2,37 @@ import { execFileSync } from "node:child_process"
 import { join, resolve } from "node:path"
 import { readAuxText, writeAuxText } from "./file-state/aux-text.mjs"
 import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
+import { parseUnambiguousJson } from "../gate/json.mjs"
+import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 
 export const DEFAULT_TREND_REL = ".stop-ai-slop/trend.jsonl"
+
+const MAX_TREND_ENTRIES = 10000, MAX_TREND_LINE_BYTES = 64 * 1024
+const COUNTS = ["slop", "integrity", "arch", "clones", "drift", "totalSloc"]
+
+function validEntry(entry) {
+  return entry !== null && typeof entry === "object" && !Array.isArray(entry) && entry.version === 1 &&
+    ["timestamp", "sha", "branch"].every((key) => typeof entry[key] === "string" && entry[key].length <= 1024) &&
+    COUNTS.every((key) => Number.isSafeInteger(entry[key]) && entry[key] >= 0) &&
+    typeof entry.cloneDensityPct === "number" && Number.isFinite(entry.cloneDensityPct) && entry.cloneDensityPct >= 0 && entry.cloneDensityPct <= Number.MAX_SAFE_INTEGER
+}
+
+function parseHistory(text) {
+  const entries = []
+  for (const [index, line] of text.split("\n").entries()) {
+    if (line.trim() === "") continue
+    if (entries.length >= MAX_TREND_ENTRIES || Buffer.byteLength(line) > MAX_TREND_LINE_BYTES) throw new Error("trend history exceeds entry limits")
+    let entry
+    try { entry = parseUnambiguousJson(line) } catch { throw new Error(`invalid trend history at line ${index + 1}`) }
+    if (!validEntry(entry)) throw new Error(`invalid trend history entry at line ${index + 1}`)
+    entries.push(entry)
+  }
+  return entries
+}
+
+function displaySha(sha) {
+  return sanitizeQuotedSnippet(sha.replace(/[\u0080-\u009f\u2028\u2029|]/g, " "), 80)
+}
 
 function gitInfo(root) {
   try {
@@ -37,7 +66,10 @@ export function appendTrendEntry(root, metrics, customPath = null) {
     totalSloc: metrics.totalSloc ?? 0,
   }
   const input = readAuxText(file, "trend history")
-  const text = (input?.text ?? "") + JSON.stringify(entry) + "\n"
+  const existing = input?.text ?? ""
+  if (!validEntry(entry)) throw new Error("invalid trend metrics")
+  if (parseHistory(existing).length >= MAX_TREND_ENTRIES) throw new Error("trend history exceeds entry limits")
+  const text = existing + (existing && !existing.endsWith("\n") ? "\n" : "") + JSON.stringify(entry) + "\n"
   writeAuxText(file, input, text, "trend history", 0o666)
   return { file, entry }
 }
@@ -45,17 +77,7 @@ export function appendTrendEntry(root, metrics, customPath = null) {
 export function readTrendHistory(filePath) {
   const input = readAuxText(filePath, "trend history")
   if (input === null) return []
-  const out = []
-  for (const line of input.text.split("\n")) {
-    const t = line.trim()
-    if (!t.startsWith("{")) continue
-    try {
-      out.push(JSON.parse(t))
-    } catch {
-      continue
-    }
-  }
-  return out
+  return parseHistory(input.text)
 }
 
 function fmtDelta(cur, prev) {
@@ -74,7 +96,7 @@ export function formatTrendHistory(entries, format = "text") {
     const e = tail[i]
     const prev = i > 0 ? tail[i - 1] : undefined
     lines.push(
-      `${String(e.sha).padEnd(8)} | ${String(e.slop).padStart(4)} | ${String(e.integrity).padStart(4)} | ${String(e.arch).padStart(4)} | ${String(e.clones).padStart(5)} | ${String(e.cloneDensityPct).padStart(5)} | ${String(e.drift).padStart(4)} | ${e.totalSloc}`,
+      `${displaySha(e.sha).padEnd(8)} | ${String(e.slop).padStart(4)} | ${String(e.integrity).padStart(4)} | ${String(e.arch).padStart(4)} | ${String(e.clones).padStart(5)} | ${String(e.cloneDensityPct).padStart(5)} | ${String(e.drift).padStart(4)} | ${e.totalSloc}`,
     )
     if (i === tail.length - 1 && prev !== undefined) {
       const deltas = [
@@ -85,7 +107,7 @@ export function formatTrendHistory(entries, format = "text") {
         `density${fmtDelta(e.cloneDensityPct, prev.cloneDensityPct)}%`,
         `drift${fmtDelta(e.drift, prev.drift)}`,
       ].join(", ")
-      lines.push(`delta vs ${prev.sha}: ${deltas}`)
+      lines.push(`delta vs ${displaySha(prev.sha)}: ${deltas}`)
     }
   }
   return lines.join("\n")
