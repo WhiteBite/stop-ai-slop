@@ -855,3 +855,14 @@ still normalize a literal POSIX backslash to a slash in displayed paths; other
 Git settings, path encodings, pure renames and concurrent changes are not
 fully addressed. This does not establish native parity or real-client behavior.
 Linux Node 18/20/22 tested; Windows, macOS and external CI remain unverified.
+
+### Node Git diff revisions (SEC-03ad)
+
+`--diff` for the Node gate, harness and coship resolves one commit-ish to a
+commit ID before calling `git diff`, rejects leading options, ranges and invalid
+references, and passes an explicit empty pathspec separator. Annotated tags and
+commit expressions remain supported. Ranges previously accepted by Git are now
+rejected; coship Git errors exit 2 rather than silently passing. Outside a Git
+repository the existing skip behavior remains. Git/repository trust, untracked
+files, concurrent changes and native parity are not solved. Tested locally on
+Linux with Node 18/20/22, not other platforms or external CI.

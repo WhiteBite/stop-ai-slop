@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 88 — Git diff refs:** SEC-03ad — single commit, защита от
+  Git option injection и fail-closed Git errors в coship.
+
 - **Волна 87 — Git diff paths:** SEC-03ac — общий разбор путей diff для
   Node gate, integrity и coship с проверкой реальными Git-файлами.
 
@@ -748,6 +751,14 @@
   проверены для gate/integrity. Integrity всё ещё нормализует обратный слеш в
   отображаемом пути POSIX; нестандартные Git-конфигурации, races и native parity
   не исчерпаны. Linux Node 18/20/22; остальные OS и внешний CI не подтверждены.
+- [x] **SEC-03ad: revision аргументы Node Git diff.** `--diff` разрешает
+  одиночный commit/tag expression, предварительно фиксирует commit ID и отделяет
+  его от pathspec; options, ranges и неизвестные ref отклоняются. Coship теперь
+  завершает Git errors с exit 2, а не пропускает. Это изменение совместимости:
+  ranges больше не принимаются, косвенно неподдерживаемые expressions тоже.
+  Non-repo по-прежнему пропускается; Git выполняется без sandbox, не защищает
+  от подмены Git/repository или конкурентной смены файлов. Проверено Linux Node
+  18/20/22, иные OS и внешний CI не подтверждены.
 - [ ] **SEC-03: остальные файловые операции Node CLI.** Ограничить остальные
   traversal и другие writers; проверить другие Git-вызовы,
   вложенные attributes и lifecycle потомков. Не объявлять CLI sandbox или

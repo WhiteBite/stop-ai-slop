@@ -119,7 +119,7 @@ function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
     execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
-    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"], {
+    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--"], {
       ...GIT_OPTIONS,
       cwd: root,
       encoding: "utf8",
@@ -237,5 +237,16 @@ export function consecutiveRuns(lines) {
 }
 
 export function gitDiffRef(ref, root) {
-  return runGitDiff(root, [ref])
+  if (typeof ref !== "string" || ref === "" || ref.length > 1024 || ref.startsWith("-") || ref.includes("..") || ref.includes("\0")) throw new Error("--diff requires a single commit reference")
+  let resolved
+  try {
+    resolved = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], {
+      ...GIT_OPTIONS, cwd: root, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    }).trim()
+  } catch (error) {
+    if (isNotARepoError(error)) return null
+    throw new Error(`git revision lookup failed for ${JSON.stringify(ref)}: ${gitErrorText(error)}`)
+  }
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(resolved)) throw new Error("git returned an invalid commit id")
+  return runGitDiff(root, [resolved])
 }
