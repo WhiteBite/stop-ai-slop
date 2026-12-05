@@ -135,10 +135,7 @@ pub fn gitattr_work_within_limit(patterns: &[String], path: &str) -> bool {
 
 /// Matches the simplified `.gitattributes` glob syntax used by the Node engine.
 pub fn gitattr_glob_matches(pattern: &str, path: &str) -> bool {
-    let mut pattern = pattern.strip_prefix('/').unwrap_or(pattern).to_owned();
-    if pattern.ends_with('/') {
-        pattern.push_str("**");
-    }
+    let pattern = pattern.strip_prefix('/').unwrap_or(pattern);
     let anchored = pattern.contains('/');
     let pattern: Vec<u16> = pattern.encode_utf16().collect();
     let path: Vec<u16> = path.encode_utf16().collect();

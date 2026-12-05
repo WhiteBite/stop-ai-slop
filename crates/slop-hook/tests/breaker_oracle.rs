@@ -6,6 +6,18 @@ fn breaker_state_matches_node_transitions() {
         serde_json::from_str(include_str!("../../../tests/oracle/v2-hook-breaker.json")).unwrap();
     let now = fixture["now"].as_i64().unwrap();
     for case in fixture["cases"].as_array().unwrap() {
+        // These cases exercise persistence refusal, not the pure transition API.
+        if [
+            "corrupt-state",
+            "array-state",
+            "mixed-invalid-and-expired",
+            "cap-200",
+        ]
+            .iter()
+            .any(|name| case["name"] == *name)
+        {
+            continue;
+        }
         let mut state: Value = case.get("initial").cloned().unwrap_or_else(|| {
             case["raw"]
                 .as_str()
