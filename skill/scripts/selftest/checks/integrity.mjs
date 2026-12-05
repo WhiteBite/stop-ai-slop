@@ -108,6 +108,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
 
   const mcpInput = [
     JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2026-07-28" } }),
+    JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "slop_harness", arguments: { path: cliDir, layer: "integrity", format: "agent" } } }),
   ].join("\n") + "\n"
   const mcpOut = execFileSync(process.execPath, [selfPath, "--mcp"], { input: mcpInput, encoding: "utf8", cwd: dir })

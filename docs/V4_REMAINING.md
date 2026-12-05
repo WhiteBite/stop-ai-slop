@@ -963,9 +963,10 @@ request parameters. Invalid envelopes return -32600; invalid method parameters
 return -32602. Notifications do not execute tools or alter protocol selection;
 requests using the notification namespace are invalid. `slop_explain` requires a
 non-empty string rule ID. Sequential and batch process tests cover recovery.
-This is not full MCP lifecycle enforcement: pre-initialize requests and repeated
-initialization remain accepted, and real client interoperability/native parity
-are not claimed. Tested locally on Linux Node 18/20/22, not other OS or CI.
+At that point pre-initialize requests and repeated initialization remained
+accepted; MCP-01e later introduced a stricter state machine for Node and native.
+Full interoperability is not claimed. Tested locally on Linux Node 18/20/22,
+not other OS or CI.
 
 ### Generated attribute precedence (SEC-03ak)
 
@@ -1119,3 +1120,27 @@ browser, broader page coverage, or browser/OS compatibility. CI attempts the
 smoke only when Chrome is installed and reports a skip otherwise; actual CI
 execution is not confirmed. Do not browse untrusted pages without an appropriate
 sandbox; this audit itself is neither a network filter nor a browser sandbox.
+
+### MCP session state (MCP-01e)
+
+The [MCP 2025-06-18 lifecycle](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/e1effa02221f6406a7ae04940df16801c9e16351/docs/specification/2025-06-18/basic/lifecycle.mdx)
+requires an initialize request and an initialized notification; the gating below
+is this project's conservative policy, not a claim that every rejection is a
+specification requirement.
+
+Node and native stdio servers now negotiate once per process. They allow ping
+before readiness, but reject other requests with -32002 until a successful
+`initialize` response and `notifications/initialized`; repeated `initialize`
+is rejected without changing the version. Early, malformed or duplicate ready
+notifications have no effect. If a batch contains an `initialize` method, its
+initialized notification is ignored so that a new notification must follow
+the batch response. The batches still run sequentially and are not atomic.
+This strict policy intentionally rejects clients that omit the notification or
+try to reinitialize an existing process. Version negotiation and notifications
+are not a complete MCP schema: initialize currently validates the protocol
+version but not all client capability and implementation fields. Supported
+versions, shutdown, cancellation, other transports, full client behavior and
+real client applications require separate validation. Lifecycle process tests
+and SDK 1.32.2 interop passed on Linux; Windows/macOS and external CI were not
+run. Rust checks used a third-party toolchain and patched GitHub tag sources,
+not a trusted locked crates.io build.

@@ -362,11 +362,11 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
     const mcpById = new Map(mcpResponses.filter((r) => typeof r === "object" && r !== null && "id" in r).map((r) => [r.id, r]))
     const init = mcpById.get(1)
     check(
-      "mcp-handshake: неизвестная версия → latest, поддерживаемая → эхо [exit 0]",
+      "mcp-handshake: неизвестная версия → latest, повторная инициализация отклонена [exit 0]",
       mcpStatus === 0 &&
         init?.result !== undefined &&
         init.result.protocolVersion === "2026-07-28" &&
-        mcpById.get(7)?.result?.protocolVersion === "2025-11-25" &&
+        mcpById.get(7)?.error?.code === -32002 &&
         init.result.capabilities?.tools !== undefined &&
         init.result.serverInfo?.name === "stop-ai-slop",
       `exit ${mcpStatus}: ${mcpOut.slice(0, 300)}`,

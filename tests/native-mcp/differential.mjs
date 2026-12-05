@@ -16,6 +16,8 @@ const cases = [
   JSON.stringify([{ method: "notifications/initialized", id: 1 }, { method: "notifications/cancelled" }]),
   JSON.stringify({ id: null, method: "unknown" }), JSON.stringify({ method: "unknown" }),
   JSON.stringify({ method: "ping" }), JSON.stringify({ id: 0, method: "ping" }),
+  JSON.stringify(call(50)), JSON.stringify(init(51, MCP_PROTOCOLS[0])), JSON.stringify(call(52)),
+  JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
   JSON.stringify({ id: "list", method: "tools/list" }), JSON.stringify(call(2)),
   JSON.stringify(call(3, "error", { x: [true, null, 4] })), JSON.stringify(call(99, "throw")),
   ...MCP_PROTOCOLS.flatMap((p, i) => [JSON.stringify(init(i, p)), JSON.stringify(call(i, "slop_explain", { ruleId: "x" }))]),
@@ -60,8 +62,12 @@ assert.deepEqual(actual, expected)
 assert.equal(actual.find((r) => r.id === 99).result.content[0].text, "stub failure")
 assert.equal(actual.find((r) => r.id === 99).result.isError, true)
 const batch = actual.find((r) => Array.isArray(r) && r.some((x) => x.id === 9))
+assert.equal(batch.find((r) => r.id === 6).error.code, -32002)
 assert.equal(batch.find((r) => r.id === 7).result.resultType, undefined)
-assert.equal(batch.find((r) => r.id === 9).result.resultType, "complete")
+assert.equal(batch.find((r) => r.id === 8).error.code, -32002)
+assert.equal(batch.find((r) => r.id === 9).result.resultType, undefined)
+assert.equal(actual.find((r) => r.id === 50).error.code, -32002)
+assert.equal(actual.find((r) => r.id === 52).error.code, -32002)
 
 // WHY: verify that extracting the handler did not change the real CLI transport.
 const realInput = ["{", "[]", "null", JSON.stringify(init(1, MCP_PROTOCOLS[0])), JSON.stringify({ id: "list", method: "tools/list" }), JSON.stringify([{ method: "notifications/initialized" }, { id: 2, method: "ping" }, { id: 3, method: "bogus" }]), JSON.stringify(init(4, "unsupported"))].join("\n") + "\n"
@@ -86,9 +92,11 @@ async function exchange(message) {
 try {
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n" + JSON.stringify({ jsonrpc: "2.0", method: "unknown" }) + "\n")
   assert.equal((await exchange(init(1, MCP_PROTOCOLS[0]))).result.protocolVersion, MCP_PROTOCOLS[0])
-  assert.equal((await exchange(call(2))).result.resultType, undefined)
-  assert.equal((await exchange(init(3, MCP_PROTOCOLS.at(-1)))).result.protocolVersion, MCP_PROTOCOLS.at(-1))
-  assert.equal((await exchange(call(4))).result.resultType, "complete")
+  assert.equal((await exchange(call(2))).error.code, -32002)
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n")
+  assert.equal((await exchange(call(4))).result.resultType, undefined)
+  assert.equal((await exchange(init(3, MCP_PROTOCOLS.at(-1)))).error.code, -32002)
+  assert.equal((await exchange(call(5))).result.resultType, undefined)
   child.stdin.end()
   const [code] = await once(child, "exit")
   assert.equal(code, 0, stderr)

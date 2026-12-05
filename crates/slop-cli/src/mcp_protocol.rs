@@ -7,6 +7,7 @@ pub struct Protocol {
     data: Value,
     version: String,
     negotiated: Option<String>,
+    ready: bool,
 }
 
 impl Protocol {
@@ -16,6 +17,7 @@ impl Protocol {
                 .expect("generated MCP protocol data"),
             version: version.to_owned(),
             negotiated: None,
+            ready: false,
         }
     }
 
@@ -40,7 +42,7 @@ impl Protocol {
     }
 
     // The caller supplies the actual tool implementations.
-    fn message<F>(&mut self, msg: &Value, call: &mut F) -> Option<Value>
+    fn message<F>(&mut self, msg: &Value, call: &mut F, allow_initialized: bool) -> Option<Value>
     where
         F: FnMut(Option<&Value>, Option<&Value>, Option<&str>) -> Result<Value, String>,
     {
@@ -68,8 +70,18 @@ impl Protocol {
         {
             return Some(invalid());
         }
-        let id = obj.get("id")?;
         let method = method.expect("validated method");
+        let Some(id) = obj.get("id") else {
+            if allow_initialized
+                && method == "notifications/initialized"
+                && self.negotiated.is_some()
+                && !self.ready
+                && obj.get("params").is_none_or(Value::is_object)
+            {
+                self.ready = true;
+            }
+            return None;
+        };
         if method.starts_with("notifications/") {
             return Some(invalid());
         }
@@ -89,6 +101,16 @@ impl Protocol {
                     .is_none_or(|s| s.is_empty()))
         {
             return Some(bad_params());
+        }
+        if method == "initialize" && self.negotiated.is_some() {
+            return Some(
+                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32002,"message":"MCP session is already initialized"}}),
+            );
+        }
+        if method != "initialize" && method != "ping" && !self.ready {
+            return Some(
+                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32002,"message":"MCP session is not ready"}}),
+            );
         }
         let result = match Some(method) {
             Some("initialize") => {
@@ -139,10 +161,14 @@ impl Protocol {
                     json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}),
                 );
             }
+            // The initialization response cannot precede another item in this batch.
+            let allow_initialized = !batch
+                .iter()
+                .any(|v| v.get("method").and_then(Value::as_str) == Some("initialize"));
             let mut results = Vec::new();
             let mut bytes = 2usize;
             for item in batch {
-                if let Some(response) = self.message(item, &mut call) {
+                if let Some(response) = self.message(item, &mut call, allow_initialized) {
                     let len = serde_json::to_vec(&response)
                         .expect("JSON value serializes")
                         .len();
@@ -161,7 +187,7 @@ impl Protocol {
                 Some(Value::Array(results))
             }
         } else {
-            self.message(msg, &mut call)
+            self.message(msg, &mut call, true)
         }
     }
 }
