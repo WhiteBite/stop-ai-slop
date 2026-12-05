@@ -975,8 +975,26 @@ Nested reads are optimistic, UTF-8/regular-file checked, at most 4 MiB each,
 16 MiB aggregate, 10,000 directories and 128 ancestor levels per context.
 Caching and all filesystem checks remain race-prone. Glob syntax is not full Git
 semantics; Git info/global attributes, macros, nested positive exemptions and
-Git's own reads of nested FIFOs are not handled. Native parity, real clients,
-other OS and external CI remain unverified; Linux Node 18/20/22 tested locally.
+Git's own reads of nested FIFOs are not handled. Native root precedence and
+conservative nested handling were subsequently added in SEC-03an; complete
+parity, real clients, other OS and external CI remain unverified.
+
+### Native generated attribute precedence (SEC-03an)
+
+Native now preserves the last root `linguist-generated` assignment, including
+unset and arbitrary non-true values, rather than collecting only positive patterns.
+For a matching root exemption, any nested `.gitattributes` or metadata error
+withholds the exemption; native scans it rather than reading the nested file.
+Unlike Node, native CLI does not report malformed or unsafe nested attributes as
+an error, and does not cache ancestor checks. The native pre-tool path validates
+nested metadata before state changes, with optimistic 4 MiB per file, 16 MiB
+aggregate and 10,000 directory bounds; unsafe inputs delegate to Node. Native
+staged/diff Git commands can themselves read a nested FIFO before these checks,
+and neither approach is race-free. The glob subset, global/info attributes and
+nested positive exemptions remain incomplete. Cross-engine scan, integrity,
+staged, diff and hook fixtures passed locally on Linux; Windows/macOS, actual
+clients and external CI have not been verified. Native Rust tests/build used a
+third-party toolchain and patched sources, not a trusted locked release build.
 
 ### Challenge across Node diff and hooks (QUAL-01k)
 
