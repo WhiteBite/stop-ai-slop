@@ -748,3 +748,17 @@ optional fields retain their existing defaults. Native MCP already rejects
 unknown layers and formats but full protocol/tool parity, arbitrary arguments,
 real MCP clients and OS coverage are not established by this change. Local
 process tests run on Linux; CI and other platforms require confirmation.
+
+### Trend history validation (SEC-03ab)
+
+Node trend reads and appends only version-1 JSONL entries with expected string
+fields and finite, nonnegative numeric metrics; count fields must be safe
+integers. Duplicate keys, invalid Unicode, invalid rows, unknown versions, more
+than 10,000 entries or a line over 64 KiB fail with exit 2. Empty lines remain
+allowed, and an unterminated final record is separated before append. Invalid
+existing histories are left untouched and require manual review or migration;
+unknown additional JSON fields are retained. Text output sanitizes and truncates
+SHA identifiers; JSON output retains original data and consumers must handle it
+as untrusted. The existing 4 MiB optimistic filesystem snapshot is not atomic
+and cannot authenticate or prevent forged measurements. Linux Node 18/20/22
+are tested locally; Windows, macOS and external CI remain unconfirmed.
