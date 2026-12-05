@@ -90,6 +90,7 @@ pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, Stri
         "--src-prefix=a/",
         "--dst-prefix=b/",
     ]);
+    crate::git_attribute_preflight::trees(root, resolved.as_deref())?;
     let mut patch_args = args.clone();
     patch_args.extend(["-U0", "--"]);
     let bytes = run(root, &patch_args, LIMIT)?;

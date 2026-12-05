@@ -7,6 +7,7 @@ use std::{
 pub(crate) struct Output {
     pub stdout: Vec<u8>,
     pub success: bool,
+    pub code: Option<i32>,
 }
 
 #[cfg(any(
@@ -108,6 +109,7 @@ pub(crate) fn run(args: &[&str], cwd: &Path, limit: usize) -> Result<Option<Outp
                 return Ok(Some(Output {
                     stdout: data,
                     success: status.success(),
+                    code: status.code(),
                 }));
             }
         }
@@ -143,6 +145,7 @@ pub(crate) fn run(args: &[&str], cwd: &Path, limit: usize) -> Result<Option<Outp
     }
     Ok(Some(Output {
         success: result.status.success(),
+        code: result.status.code(),
         stdout: result.stdout,
     }))
 }

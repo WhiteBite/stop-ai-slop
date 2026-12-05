@@ -5,6 +5,7 @@ mod config;
 mod detbench;
 mod diff_scan;
 mod fix;
+mod git_attribute_preflight;
 mod git_diff_input;
 mod git_process;
 mod harness;
