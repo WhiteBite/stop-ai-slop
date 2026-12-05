@@ -956,3 +956,18 @@ non-empty string rule ID. Sequential and batch process tests cover recovery.
 This is not full MCP lifecycle enforcement: pre-initialize requests and repeated
 initialization remain accepted, and real client interoperability/native parity
 are not claimed. Tested locally on Linux Node 18/20/22, not other OS or CI.
+
+### Generated attribute precedence (SEC-03ak)
+
+For Node's supported root `.gitattributes` subset, the last assignment to
+`linguist-generated` wins, including unset and unspecified; a directory-only
+pattern no longer grants an exemption recursively. If any nested
+`.gitattributes` exists above a candidate file, the root attribute exemption is
+withheld rather than interpreting that nested file. This conservative rule can
+increase findings, even when the nested file only contains unrelated settings.
+Nested reads are optimistic, UTF-8/regular-file checked, at most 4 MiB each,
+16 MiB aggregate, 10,000 directories and 128 ancestor levels per context.
+Caching and all filesystem checks remain race-prone. Glob syntax is not full Git
+semantics; Git info/global attributes, macros, nested positive exemptions and
+Git's own reads of nested FIFOs are not handled. Native parity, real clients,
+other OS and external CI remain unverified; Linux Node 18/20/22 tested locally.
