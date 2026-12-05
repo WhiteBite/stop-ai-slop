@@ -67,4 +67,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 - Native staged preflight compares bounded worktree snapshots to Git index
   blobs and rejects unmerged or non-regular entries, but is not atomic; it can
   reject clean-filter/partial staging and unsupported platforms. Native diff
-  parsing and binary/UTF-8 handling still do not have full Node parity.
+  now shares strict revision, UTF-8/path, unmerged-index and relevant binary
+  checks across scan, layers and mutation; complete Node parity is not claimed.
+  Git process bounding is weaker on non-POSIX platforms; integrity preflight
+  and subsequent reads are not an atomic snapshot.

@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 102 — native Git diff:** SEC-03am — единый ограниченный Git diff,
+  безопасные ревизии и пути, binary attributes и удалённые integrity-файлы.
+
 - **Волна 101 — native staged и MCP:** SEC-03al, MCP-01c — безопасный
   staged preflight и согласование JSON-RPC envelope с Node; локальная Rust
   проверка с ограничениями доверия к toolchain и зависимостям.
@@ -823,6 +826,17 @@
   parsing и обработка binary/UTF-8 ещё не полностью согласованы с Node.
   Локальная Rust-сборка использовала сторонний npm toolchain и GitHub tag
   source patches; доверенный locked CI и другие OS не подтверждены.
+- [x] **SEC-03am: native Git diff и mutation selection.** Native L1,
+  integrity/harness, changed-file layers и mutation используют общий сбор diff:
+  ревизия разрешается как один commit, external diff/textconv/renames отключены,
+  unmerged index, неправильные UTF-8 и небезопасные quoted paths отклоняются.
+  Relevant `-diff` файлы анализируются через принудительный текстовый patch с
+  отказом при NUL; удалённые тесты и harness-файлы не теряются в integrity.
+  На Linux реальные Git fixtures и fake Git проверяют эти случаи, лимит вывода,
+  пути и symlinks; workspace Rust tests, clippy, release и 50 native-команд
+  прошли с npm toolchain/GitHub tag patches вместо доверенных locked inputs.
+  Проверки снимков оптимистические, ограничение процесса на non-POSIX слабее;
+  NUL вне hunks, Git config, races, Windows/macOS и внешний CI не закрыты.
 - [x] **SEC-03ag: строгий UTF-8 Git diff в Node.** Некорректные байты diff
   и некорректные Git C-escapes завершают проверку с exit 2, а не подменяются
   символом замены. Тесты включают реальные файлы и POSIX filenames с неверными

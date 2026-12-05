@@ -1016,3 +1016,23 @@ Node commands through `gen-oracle --diff-bin` in the rust-core workflow after
 fixing protocol fixtures, but was built using unverified npm toolchain binaries
 and GitHub tag source patches rather than the original locked crates.io inputs.
 Remote CI, actual clients and other platforms are not established.
+
+### Native diff hardening follow-up
+
+Native scan, integrity, harness, changed-file layers and mutation selection now
+share the same Git diff input: single resolved commit, no external diff,
+textconv or rename detection, unmerged-index rejection, strict UTF-8 and path
+validation, plus text patches for relevant binary-reported files. NUL in a
+forced patch is rejected. Native integrity now retains deleted test/harness
+entries and decodes quoted paths. On Unix an optimistic bounded source preflight
+rejects obvious unsafe inputs; it cannot close races with subsequent reads.
+Linux fixtures compare Node and native on revisions, binary attributes, deleted
+paths, malformed filenames, symlinks and conflicts; fake Git tests malformed
+headers, incomplete numstat and the output limit. The local Rust 1.88 workspace,
+all-features clippy and release build passed with a third-party npm toolchain
+and GitHub tag patches, not independently verified `--locked` crates.io inputs.
+The 49 native workflow commands through the oracle plus the new process test
+passed locally. Git output bounding is weaker on non-POSIX targets; byte content
+outside emitted hunks, non-NUL binary formats, Git configuration and races are
+not comprehensively resolved. Other platforms, real clients and remote CI remain
+unverified.
