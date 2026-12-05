@@ -47,6 +47,7 @@ jobs:
       - run: node tests/detection-quality/test.mjs
       - run: node tests/detection-quality/challenge.mjs
       - run: node tests/detection-quality/fullscan.mjs
+      - run: node tests/detection-quality/diff-hook.mjs
       - run: node tests/detbench/validation.mjs
       - run: node tests/detbench/stability.mjs
       - run: node tests/detbench/generator-security.mjs
@@ -153,7 +154,8 @@ jobs:
       - run: node tests/native-detbench/test.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/native.mjs target/release/stop-ai-slop
       - run: node tests/detection-quality/challenge.mjs target/release/stop-ai-slop
-      - run: node tests/detection-quality/fullscan.mjs target/release/stop-ai-slop
+      - run: node tests/detection-quality/fullscan.mjs
+      - run: node tests/detection-quality/diff-hook.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
       - run: node tests/receipt/ambiguity.mjs target/release/stop-ai-slop
       - run: node tests/native-receipt/file-security.mjs target/release/stop-ai-slop

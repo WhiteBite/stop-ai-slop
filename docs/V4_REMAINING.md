@@ -891,7 +891,7 @@ and changes after preflight remain outside the guarantee; reads are optimistic,
 not a sandbox. Native parity is not claimed. Locally tested Linux Node 18/20/22;
 Windows, macOS and external CI remain unverified.
 
-### Deleted integrity inputs (QUAL-01i)
+### Deleted integrity inputs (QUAL-01j)
 
 Node integrity diff retains deleted-file paths and removed lines. Deleting a
 test with assertions can now trigger `integrity/assert-drop`; deleting a
@@ -971,3 +971,15 @@ Caching and all filesystem checks remain race-prone. Glob syntax is not full Git
 semantics; Git info/global attributes, macros, nested positive exemptions and
 Git's own reads of nested FIFOs are not handled. Native parity, real clients,
 other OS and external CI remain unverified; Linux Node 18/20/22 tested locally.
+
+### Challenge across Node diff and hooks (QUAL-01k)
+
+The 48-case synthetic challenge now runs through full scan, real Git staged
+and reference diffs, and individual pre-tool Write payloads. Selected-rule
+results for Linux Node 18/20/22: full and staged TP=22 FN=2 FP=3 TN=21;
+pre-tool TP=6 FN=18 FP=1 TN=23 because it only reports error-severity rules.
+The test asserts staged/reference equality for these samples and checks a rule
+override; it does not gate on the human labels or equate warnings to blocked
+edits. Labels are not independently reviewed, examples are not representative,
+and other rules may fire. No real agents, native diff parity, non-Linux OS or
+external CI are claimed.

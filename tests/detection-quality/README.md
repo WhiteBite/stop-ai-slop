@@ -52,3 +52,13 @@ label disagreements remain reported separately, not converted into accuracy
 gates. Linux Node 18/20/22 and native release were exercised; Windows, macOS
 and external CI are not confirmed. All examples are synthetic, hand-authored with detector knowledge, and
 are not independent, representative or real-project evidence.
+
+
+`node tests/detection-quality/diff-hook.mjs` exercises all 48 challenge samples
+in a real Git fixture via full scan, staged and reference diff, and 48 separate
+pre-tool Write payloads. It reports selected-rule TP/FN/FP/TN and surface
+mismatches, checks staged/reference agreement for these examples and a rule
+override. On Linux Node 18/20/22 full and staged give 22/2/3/21 and pre-tool
+6/18/1/23; the latter reports only errors, not warning-level findings. Other
+rules may trigger the same payload. These are synthetic, non-independent cases,
+not measured production precision or evidence about real agent integrations.

@@ -8,6 +8,9 @@
 
 ## Волны
 
+- **Волна 98 — проверка качества на поверхностях:** QUAL-01k — весь
+  синтетический challenge через реальный Git diff и pre-tool с метриками.
+
 - **Волна 97 — generated attributes:** SEC-03ak — порядок root-атрибутов и
   консервативная обработка вложенных `.gitattributes`.
 
@@ -26,7 +29,7 @@
 - **Волна 92 — Git UTF-8:** SEC-03ag — некорректная кодировка diff и
   неоднозначные C-escaped пути не заменяются на U+FFFD.
 
-- **Волна 91 — удалённые проверки:** QUAL-01i — Node integrity diff
+- **Волна 91 — удалённые проверки:** QUAL-01j — Node integrity diff
   учитывает удалённые тесты, инструкции и конфигурацию harness.
 
 - **Волна 90 — staged context:** SEC-03af — индекс и рабочий файл
@@ -1006,12 +1009,19 @@
   Windows/macOS, внешний CI, конфиги, staged/diff и реальные проекты не подтверждены.
   Offline source archives Rust-зависимостей не сверены с crates.io архивами.
 
-- [x] **QUAL-01i: удалённые проверки в Node integrity diff.** Git deletion
+- [x] **QUAL-01j: удалённые проверки в Node integrity diff.** Git deletion
   сохраняет старый путь и удалённые строки: удаление assertions определяется,
   как и удаление guardrails/harness config вместе с production changes. Из-за
   `--no-renames` перенос теста может дать assert-drop; проверки эвристические,
   binary diff и native parity не покрыты. Linux Node 18/20/22; другие ОС,
   реальные репозитории и внешний CI не проверены.
+- [x] **QUAL-01k: challenge для Node diff и pre-tool.** 48 размеченных
+  синтетических cases прогоняются через full scan, настоящий Git staged/ref и
+  48 отдельных pre-tool процессов, плюс проверка rule override. По выбранному
+  правилу Linux Node 18/20/22: full и staged TP=22 FN=2 FP=3 TN=21; hook
+  TP=6 FN=18 FP=1 TN=23, потому что hook возвращает только errors. Метки и
+  поверхность требуют независимой проверки; это не precision/FPR и не реальные
+  клиенты/проекты. Native и Windows/macOS/CI не подтверждены.
 - [ ] **QUAL-01: расширить положительный и чистый корпус.** DetBench сейчас
   покрывает только `multi-line-comment`; добавить репрезентативные правила,
   реальные безопасно обезличенные примеры и negative/silence corpus с методикой
