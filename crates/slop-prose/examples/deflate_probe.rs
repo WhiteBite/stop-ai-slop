@@ -12,7 +12,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("odd hex input".into());
         }
         let mut bytes = Vec::with_capacity(line.len() / 2);
-        for pair in line.as_bytes().chunks_exact(2) {
+        for pair in line.as_bytes().as_chunks::<2>().0 {
             let hex = std::str::from_utf8(pair)?;
             bytes.push(u8::from_str_radix(hex, 16)?);
         }

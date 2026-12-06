@@ -14,12 +14,13 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 triggered the actual GitHub matrix. On commit `0944330`,
-  `slop` run 47590561829 failed: Node self-test, Rust clippy, Windows/macOS
-  native tests, Windows rhythm differential and the co-ship gate require
-  investigation. Linux and macOS deflate jobs and RDK generated-block checks
-  passed in that run. Subsequent fixes must be re-run; do not infer a green
-  matrix from local tests or individual passing jobs.
+- Draft PR #11 triggered the actual GitHub matrix. On commit `5441054`,
+  `slop` run 47590942183 failed: a baseline MCP test, Windows receipt tests,
+  Rust clippy, Windows/macOS native differential tests, Windows staged rhythm
+  and the co-ship gate require investigation. Linux and macOS deflate jobs,
+  locked Rust workspace tests on all three platforms, install smoke and the RDK
+  generated-block job passed in that run. Subsequent fixes must be re-run; do
+  not infer a green matrix from local tests or individual passing jobs.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 

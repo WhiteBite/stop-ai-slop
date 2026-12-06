@@ -30,7 +30,7 @@ jobs:
       - run: node tests/harness-install/json-fidelity.mjs
       - run: node tests/native-doctor/test.mjs
       - run: node tests/receipt/test.mjs
-      - run: node tests/receipt/process.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/process.mjs
       - run: node tests/process-supervisor/security.mjs
       - run: node tests/process-supervisor/normal-exit.mjs
       - run: node tests/receipt/oversize.mjs
@@ -63,7 +63,7 @@ jobs:
       - run: node tests/harness-install/doctor-stability.mjs
       - run: node tests/harness-install/doctor-aux.mjs
       - run: node tests/baseline/security.mjs
-      - run: node tests/baseline/read-security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/baseline/read-security.mjs
       - run: node tests/config/security.mjs
       - run: node tests/generated/attribute-precedence.mjs
       - run: node tests/generated/security.mjs
@@ -314,53 +314,53 @@ jobs:
       - name: Compare experimental native hook against Node
         if: runner.os == 'macOS'
         run: |
-          node tests/native-hook/differential.mjs target/release/stop-ai-slop
-          node tests/native-hook/config.mjs target/release/stop-ai-slop
-          node tests/native-hook/patches.mjs target/release/stop-ai-slop
-          node tests/native-hook/launcher.mjs target/release/stop-ai-slop
-          node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
-          node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
-          node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/differential.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/config.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/patches.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
       - name: Compare test-only MCP protocol against Node
         shell: bash
         run: |
           probe=target/release/examples/mcp_protocol_probe
           if [ "$RUNNER_OS" = "Windows" ]; then probe="$probe.exe"; fi
-          node tests/native-mcp/differential.mjs "$probe"
+          node skill/scripts/ci-annotate.mjs node tests/native-mcp/differential.mjs "$probe"
           cli=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then cli="$cli.exe"; fi
-          node tests/native-compat/triage.mjs "$cli"
-          node tests/native-mcp/tools.mjs "$cli"
-          node tests/mcp/arguments.mjs "$cli"
-          node tests/native-mcp/server.mjs "$cli"
-          node tests/native-mcp/framing.mjs "$cli"
-          node tests/mcp/lifecycle.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node tests/native-compat/triage.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node tests/native-mcp/tools.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node tests/mcp/arguments.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node tests/native-mcp/server.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node tests/native-mcp/framing.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node tests/mcp/lifecycle.mjs "$cli"
       - name: Compare native scanner against Node
         shell: bash
         run: |
           bin=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
-          node tests/native-scan/attribute-precedence.mjs "$bin"
-          node tests/git-diff/attribute-preflight.mjs "$bin"
-          node tests/native-package/test.mjs "$bin"
-          node tests/native-ui-snapshot/test.mjs "$bin"
-          node tests/native-bench/test.mjs "$bin"
-          node tests/native-hook/prompt-guard.mjs "$bin"
-          node tests/native-hook/stop-guard.mjs "$bin"
-          node tests/native-hook/stop-transcript.mjs "$bin"
-          node tests/native-hook/stdin-path.mjs "$bin"
-          node tests/native-harness/test.mjs "$bin"
-          node tests/native-baseline/test.mjs "$bin"
-          node tests/native-fix/test.mjs "$bin"
-          node tests/native-detbench/test.mjs "$bin"
-          node tests/detection-quality/challenge.mjs "$bin"
-          node tests/detection-quality/fullscan.mjs "$bin"
-          node tests/native-receipt/test.mjs "$bin"
-          node tests/native-receipt/limits.mjs "$bin"
-          node tests/native-verify/test.mjs "$bin"
-          node tests/native-mutation/test.mjs "$bin"
-          node tests/native-mutation/diff.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-scan/attribute-precedence.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/git-diff/attribute-preflight.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-package/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-ui-snapshot/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-bench/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-guard.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-guard.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-transcript.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-harness/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-detbench/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/detection-quality/fullscan.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-receipt/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-receipt/limits.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-verify/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-mutation/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-mutation/diff.mjs "$bin"
           node skill/scripts/rust/test-native-prose.mjs "$bin"
           node skill/scripts/rust/test-native-ui.mjs "$bin"
           node skill/scripts/rust/test-native-clones.mjs "$bin"
