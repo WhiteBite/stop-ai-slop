@@ -21,6 +21,12 @@ for (const n of [0, 1, 2, 3, 99, 100, 257, 258, 259, 599, 600, 601, 16383, 16384
     push(`bytes/${n}/${kind}`, buf)
   }
 }
+for (const size of [65535, 65536, 65537, 1048576, 4 * 1024 * 1024]) {
+  push(`constant/${size}`, Buffer.alloc(size, 0x61))
+  const periodic = Buffer.alloc(size)
+  for (let i = 0; i < size; i++) periodic[i] = (i * 73 + Math.floor(i / 4096)) & 255
+  push(`periodic/${size}`, periodic)
+}
 for (let vocabulary = 280; vocabulary <= 390; vocabulary += 2) {
   const words = Array.from({ length: vocabulary }, () => Array.from({ length: 8 }, () => String.fromCharCode(97 + random() % 26)).join(""))
   const text = Array.from({ length: 900 }, () => words[random() % vocabulary]).join(" ")
@@ -35,7 +41,7 @@ for (let i = 0; i < 200; i++) {
   push(`mixed/${i}`, buf)
 }
 const reference = corpus.map(({ data }) => deflateRawSync(data).length)
-const result = spawnSync(executable, [], { input: corpus.map(({ data }) => data.toString("hex")).join("\n") + "\n", encoding: "utf8", maxBuffer: 16 * 1024 * 1024 })
+const result = spawnSync(executable, [], { input: corpus.map(({ data }) => data.toString("hex")).join("\n") + "\n", encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 120000 })
 if (result.error) throw result.error
 if (result.status !== 0) throw new Error(`probe exited ${result.status}: ${result.stderr}`)
 const output = result.stdout.trim().split("\n")
