@@ -42,8 +42,7 @@ export function checkLlms(sourceRoot) {
     if (config.git.isRepo) throw new Error("RDK temporary directory must not be inside a Git repository")
     const badConfig = config.warnings.filter((warning) => ["config.not_a_mapping", "config.parse_error", "config.schema_version"].includes(warning.code))
     if (badConfig.length) throw new Error(`invalid RDK config: ${badConfig.map((warning) => warning.message).join("; ")}`)
-    // Without an explicit issues link RDK can derive one from a Git remote,
-    // which this intentionally minimal copy does not carry.
+    // Require an issues link because this minimal copy has no Git remote for RDK fallback.
     if (!config.config.links?.issues) throw new Error("RDK issues link must be explicit in config or package.json")
     const result = spawnSync(process.execPath, [cli, "fix", "--apply", "--only", "llms.generate"], { cwd: temp, encoding: "utf8", timeout: 120000, maxBuffer: 4 * 1024 * 1024 })
     if (result.error || result.signal || result.status !== 0) throw new Error(`rdk failed: ${result.error ?? result.signal ?? result.stderr}`)
