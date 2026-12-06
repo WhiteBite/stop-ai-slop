@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { linkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
 const native = resolve(process.argv[2] ?? "target/release/stop-ai-slop")
 const scanner = resolve("skill/scripts/scan.mjs")
 const launcher = resolve("skill/scripts/pre-tool-native.sh")
-const root = mkdtempSync(join(tmpdir(), "native-attr-precedence-"))
+const root = realpathSync(mkdtempSync(join(tmpdir(), "native-attr-precedence-")))
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en", STOP_AI_SLOP_NO_BREAKER: "1", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null" }
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[key]
 function run(command, args, input) {

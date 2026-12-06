@@ -609,10 +609,10 @@ on both sides of the 0.36 cutoff. Rhythm findings also match the recorded Node
 fixtures with this provider. On Linux, 86 feature-enabled CLI differential
 checks cover fixtures, 64 generated stress files, configuration, reporting,
 stdin, diff and staged modes against Node 18.20.8, 20.19.6 and 22.22.3.
-GitHub run 47594541137 passed the Linux, macOS and Windows `node-deflate-experiment`
-jobs against Node 18/20/22, including staged rhythm. The extended 379-input,
-4 MiB corpus passed locally against Linux Node 18/20/22 but still needs the same
-matrix run. This finite corpus is not proof of parity for
+GitHub run 47596195201 passed all nine Linux, macOS and Windows
+`node-deflate-experiment` jobs against Node 18/20/22, including staged rhythm
+and the extended 379-input, 4 MiB compression corpus. This finite corpus is not
+proof of parity for
 other versions, architectures or inputs. `docs/NATIVE_RHYTHM_POLICY.md` sets a
 conservative update and advisory-review policy, but no actual security review or
 advisory-monitoring infrastructure is claimed.
