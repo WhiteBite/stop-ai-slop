@@ -14,21 +14,16 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 triggered the GitHub matrix. On commit `c9cf390`, `slop` run
-  47597010571 passed Rust core, Windows native smoke, Linux/Windows self-tests
-  and all nine compression/rhythm jobs. Run 47609571680 progressed beyond the
-  invalid filename and transcript tests, but macOS native smoke failed at a
-  detbench fixture with a non-physical temporary path, and Linux browser smoke
-  failed cleaning up the Chrome profile. Follow-up changes require another run.
-  The PR co-ship gate also failed because the combined PR diff modifies detector
-  and baseline semantics. A subsequent regression test exposed a real masking
-  bug: a new duplicate in staged/diff could consume a pre-existing baseline
-  fingerprint. Node and native now report added-line findings without baseline
-  suppression; CI is configured to test both. The narrowly pinned PR #11
-  exception and macOS oracle fix still need a confirming run. Windows handle
-  snapshot and junction tests passed, but broader adversarial tests and independent review
-  remain necessary; native Windows writes use a separate legacy implementation.
-  Passing jobs do not establish a green matrix or release readiness.
+- Draft PR #11 GitHub `slop` run 47614864532 on commit `06bca67` passed all
+  22 jobs, including the Windows/macOS native suites, Linux/Windows Node tests,
+  the co-ship job and the nine compression/rhythm jobs. The co-ship job uses a
+  narrowly pinned PR #11 exception after a regression test exposed a real bug:
+  a new duplicate in staged/diff could consume an old baseline fingerprint.
+  Node and native now report added-line findings without baseline suppression;
+  both passed the regression on Linux, Windows and macOS. The exception does
+  not provide independent security review. Windows handle snapshot and junction
+  tests passed, but broader adversarial tests remain necessary and native Windows
+  writes use a separate legacy implementation. A green CI is not release readiness.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 
@@ -44,7 +39,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **REL-01** | Run artifact workflows on the intended default branch and runners; verify download, expected workflow/ref/commit attestations and negative cases. | No artifact workflow run has been established. A checksum next to an artifact is not independent authentication. |
 | **REL-02** | Decide and verify supported platforms, architectures and ABI; test install, update, removal, trusted distribution, npm and skills.sh before release. | Requires real Linux/macOS/Windows runners and release/publishing policy; do not enable native by default prematurely. |
 | **MCP-01** | Validate lifecycle, version negotiation, errors, input bounds and stateful engine choice with real MCP clients; expand native/Node protocol parity. | Node/native require initialization and ready notification; tools reject unknown keys, nulls and invalid types, matching their advertised input schemas. Other parameter/schema validation remains partial. TypeScript SDK 1.32.2 smoke passed locally for both engines, but real client applications and full interoperability remain unverified. |
-| **REG-02b** | Complete the generator input/output audit, cover nonconventional generators and verify real CI execution and semantic drift. | `docs/generator-manifest.json` inventories 63 conventional scripts and 67 outputs, with selected direct inputs; isolated mutation/restore checks cover each output. The RDK llms job passed on GitHub, but the overall `slop` run failed before all generators ran. Other RDK patches, dynamic/transitive inputs, semantic quality and a full green CI remain open; see `docs/GENERATOR_MAP.md`. |
+| **REG-02b** | Complete the generator input/output audit, cover nonconventional generators and verify semantic drift. | `docs/generator-manifest.json` inventories 63 conventional scripts and 67 outputs, with selected direct inputs; isolated mutation/restore checks cover each output. GitHub run 47614864532 passed `slop`, including generator checks and RDK llms. Other RDK patches, dynamic/transitive inputs and semantic quality remain open; see `docs/GENERATOR_MAP.md`. |
 | **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | A temporary workspace is not a sandbox, test commands are trusted, shell status can obscure failures, and detached descendants/races remain. |
 | **QUAL-01** | Build independently reviewed, representative positive and clean/silence corpora across rules, languages and surfaces; report false positives and misses with methodology. | Existing challenge cases are synthetic and non-independent; their counts are not production precision/FPR. DetBench does not cover all rules. |
 | **PERF-01** | Measure cold-machine and end-to-end latency, including median/tail, real client startup, payloads and representative projects across supported platforms. | Synthetic warm Linux process timings do not prove a cold-start target or release readiness. |
@@ -74,9 +69,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   including intentional test exits, but other infrastructure failures can still
   be counted as kills. CDP can access network targets and is not a sandbox.
 - GitHub CI exercises a locked Rust build and selected suites on Linux, Windows
-  and macOS; run 47597010571 was not fully green. Passing those suites is not
-  evidence of comprehensive platform coverage, real-client interoperability or
-  a verified release artifact.
+  and macOS; run 47614864532 passed. Passing those suites is not evidence of
+  comprehensive platform coverage, real-client interoperability or a verified
+  release artifact.
 - Installer, doctor and generated harness inventory share adapter declarations;
   registry consistency checks do not verify real client behavior, ownership or
   transactional installation. Claude optional events remain explicit overrides.
