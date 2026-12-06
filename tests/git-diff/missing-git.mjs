@@ -22,6 +22,7 @@ try {
     }
     const input = [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
       { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "slop_scan", arguments: { path: "." } } },
     ].map(JSON.stringify).join("\n") + "\n"
     const r = run(cli, cwd, ["--mcp"], env, input); assert.equal(r.status, 0, r.stderr)

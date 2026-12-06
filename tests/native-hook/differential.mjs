@@ -28,6 +28,15 @@ function compare(name, cwd, input, extra = {}) {
     return false
   }
   const node = run(process.execPath, [scanner, "--pre-tool"], cwd, input, extra)
+  for (const field of ["status", "stdout", "stderr"]) {
+    if (rust[field] !== node[field]) {
+      const a = String(rust[field]), b = String(node[field])
+      let index = 0
+      while (index < a.length && index < b.length && a[index] === b[index]) index++
+      console.error(`FAIL ${name}: ${field} differs at ${index}; native=${JSON.stringify(a.slice(Math.max(0, index - 60), index + 100))}; node=${JSON.stringify(b.slice(Math.max(0, index - 60), index + 100))}`)
+      break
+    }
+  }
   assert.deepEqual(rust, node, name)
   compared++
   return true

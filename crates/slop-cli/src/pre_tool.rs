@@ -24,7 +24,9 @@ fn disk_text(path: &Path) -> Result<Option<String>, ()> {
     if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
         let little = bytes[0] == 0xff;
         let units: Vec<_> = bytes[2..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| {
                 if little {
                     u16::from_le_bytes([c[0], c[1]])

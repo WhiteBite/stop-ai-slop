@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { join } from "node:path"
 
 const CLEANUP_WAIT_MS = 2000
 
@@ -22,6 +23,7 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
     let failure = null
     let cleanupTimer = null
     let timer = null
+    let cleanupInProgress = false
     function finish(error, result) {
       if (done) return
       done = true
@@ -46,11 +48,34 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
     function abort(message) {
       if (done || failure) return
       failure = new Error(`slop-gate: ${label} command ${message}`)
-      killGroup()
+      if (process.platform === "win32" && child.pid !== undefined && !exited) {
+        cleanupInProgress = true
+        const systemRoot = process.env.SystemRoot || process.env.SYSTEMROOT
+        const executable = systemRoot ? join(systemRoot, "System32", "taskkill.exe") : "taskkill.exe"
+        const killer = spawn(executable, ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
+        let cleanupError = null
+        killer.on("error", (error) => { cleanupError = error.message })
+        killer.on("close", (code) => {
+          cleanupInProgress = false
+          if (cleanupError || code !== 0) {
+            failure.message += `; process tree cleanup failed (${cleanupError || `exit ${code}`})`
+            killGroup()
+          }
+          finish(failure)
+        })
+        cleanupTimer = setTimeout(() => {
+          failure.message += "; process tree cleanup timed out"
+          try { killer.kill() } catch {}
+          killGroup()
+          finish(failure)
+        }, CLEANUP_WAIT_MS)
+      } else {
+        killGroup()
+        if (exited || child.pid === undefined) finish(failure)
+        else cleanupTimer = setTimeout(() => finish(failure), CLEANUP_WAIT_MS)
+      }
       child.stdout?.destroy()
       child.stderr?.destroy()
-      if (exited || child.pid === undefined) finish(failure)
-      else cleanupTimer = setTimeout(() => finish(failure), CLEANUP_WAIT_MS)
     }
     const onInterrupt = () => abort("interrupted by SIGINT")
     const onTerminate = () => abort("interrupted by SIGTERM")
@@ -71,12 +96,13 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
     child.on("error", (error) => abort(`could not run: ${error.message}`))
     child.on("exit", () => {
       exited = true
-      if (failure) finish(failure)
+      if (failure && !cleanupInProgress) finish(failure)
     })
     child.on("close", (code, signal) => {
       // The shell can exit successfully after descendants close the captured pipes.
       if (!failure && process.platform !== "win32") killGroup()
-      if (failure) finish(failure)
+      if (failure && !cleanupInProgress) finish(failure)
+      else if (failure) return
       else if (signal !== null || typeof code !== "number") finish(new Error(`slop-gate: ${label} shell terminated without an exit status${signal ? ` (${signal})` : ""}`))
       else finish(null, { exitCode: code, stdout: Buffer.concat(stdout.chunks).toString("utf8"), stderr: Buffer.concat(stderr.chunks).toString("utf8") })
     })
