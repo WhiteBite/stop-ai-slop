@@ -64,6 +64,8 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/doctor-aux.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/read-security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-ci.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/config/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/generated/attribute-precedence.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/generated/security.mjs
@@ -190,6 +192,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-harness/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-write/security.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-detbench/test.mjs target/release/stop-ai-slop
@@ -355,6 +358,7 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-harness/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-detbench/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs "$bin"
@@ -405,4 +409,10 @@ jobs:
       - uses: ./
         with:
           base: ${{ github.base_ref }}
-      - run: node skill/scripts/check-coship.mjs --diff origin/${{ github.base_ref }}
+      - name: Check added-line baseline masking
+        run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs
+      - name: Enforce co-ship policy
+        run: node skill/scripts/check-coship-ci.mjs
+        env:
+          COSHIP_PR_NUMBER: ${{ github.event.pull_request.number }}
+          COSHIP_BASE_REF: ${{ github.base_ref }}

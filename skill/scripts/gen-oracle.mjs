@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -252,7 +252,7 @@ export const WORKSPACE_CASES = [
 ]
 
 function materialize(files) {
-  const dir = mkdtempSync(join(tmpdir(), "slop-oracle-"))
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-oracle-")))
   for (const [rel, content] of Object.entries(files)) {
     const full = join(dir, rel)
     mkdirSync(dirname(full), { recursive: true })
@@ -409,7 +409,7 @@ function diffAgainstBinary(binPath, oracle, workspaceModes = null) {
   }
 
   for (const c of oracle.integrityDiffs) {
-    const dir = mkdtempSync(join(tmpdir(), "slop-oracle-diff-"))
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-oracle-diff-")))
     try {
       const before = new Map()
       const after = new Map()

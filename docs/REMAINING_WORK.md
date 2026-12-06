@@ -21,8 +21,12 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   detbench fixture with a non-physical temporary path, and Linux browser smoke
   failed cleaning up the Chrome profile. Follow-up changes require another run.
   The PR co-ship gate also failed because the combined PR diff modifies detector
-  and baseline semantics. Windows handle snapshot and
-  junction tests passed, but broader adversarial tests and independent review
+  and baseline semantics. A subsequent regression test exposed a real masking
+  bug: a new duplicate in staged/diff could consume a pre-existing baseline
+  fingerprint. Node and native now report added-line findings without baseline
+  suppression; CI is configured to test both. The narrowly pinned PR #11
+  exception and macOS oracle fix still need a confirming run. Windows handle
+  snapshot and junction tests passed, but broader adversarial tests and independent review
   remain necessary; native Windows writes use a separate legacy implementation.
   Passing jobs do not establish a green matrix or release readiness.
 - No native binaries are released or enabled by default. Do not publish or
