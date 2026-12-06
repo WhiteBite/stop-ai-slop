@@ -8,8 +8,8 @@ export const EXCEPTION = Object.freeze({
   pr: "11",
   base: "main",
   baseOid: "0e85af68637f2b079605697c90f7cc7e12c281ea",
-  nodeTree: "036ad9c265ff85e381edcc0d7eecf05206981663",
-  nativeTree: "afe86996168f96cdec22350b8530bff3ded6d88c",
+  nodeTree: "3cb8850bf7f292222a11859362896b2b6dc7dc7c",
+  nativeTree: "98dfd8f7b23b44a7f36b743fb04214698aaafee0",
   regressionBlob: "81d7c1c5de69e1f7b97e5743543116eac6c563f6",
 })
 export function matchesException(snapshot) {

@@ -63,8 +63,18 @@ try {
     assert.equal(out.status, 2, out.stderr); assert.match(out.stderr, new RegExp(`exit ${code}`)); assert.equal(out.stdout.trim(), "")
   }
   rmSync(join(root, "not-executable"))
-  out = mutate("--test-cmd", "if grep -q '!==' source.js; then exit 1; elif grep -q 'return false' source.js; then exit 127; fi")
-  assert.equal(out.status, 2); assert.match(out.stderr, /return-true:.*exit 127/); assert.equal(out.stdout.trim(), "")
+  for (const code of [128, 129, 137, 143, 255]) {
+    out = mutate("--test-cmd", `if grep -q '!==' source.js; then exit ${code}; fi`, "--format", "json")
+    assert.equal(out.status, 2, out.stderr); assert.match(out.stderr, new RegExp(`exit ${code}`)); assert.equal(out.stdout.trim(), "")
+  }
+  out = mutate("--test-cmd", "if grep -q '!==' source.js; then sh -c 'kill -TERM $$'; result=$?; exit \"$result\"; fi")
+  assert.equal(out.status, 2); assert.match(out.stderr, /ambiguous shell exit 143/); assert.equal(out.stdout.trim(), "")
+  out = mutate("--test-cmd", "if grep -q '!==' source.js; then exit 125; fi")
+  assert.equal(out.status, 0, out.stderr); assert.match(out.stdout, /killed 1\/3/)
+  for (const code of [127, 143]) {
+    out = mutate("--test-cmd", `if grep -q '!==' source.js; then exit 1; elif grep -q 'return false' source.js; then exit ${code}; fi`)
+    assert.equal(out.status, 2); assert.match(out.stderr, new RegExp(`return-true:.*exit ${code}`)); assert.equal(out.stdout.trim(), "")
+  }
   writeFileSync(join(root, "big.dat"), Buffer.alloc(4 * 1024 * 1024 + 1))
   assert.equal(mutate("--test-cmd", cmd).status, 2); rmSync(join(root, "big.dat"))
   const bad = join(root, "unsafe-link"); symlinkSync(join(dir, "outside"), bad)

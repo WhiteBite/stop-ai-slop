@@ -446,8 +446,11 @@ mod workspace {
                     m.rel, m.line, m.op
                 ));
             }
-            // Invocation failures and explicit test exits 126/127 are indistinguishable.
-            if result.code == 126 || result.code == 127 {
+            // POSIX shells can translate a child signal into 128+signal, indistinguishable from an explicit exit.
+            if result.code == 126
+                || result.code == 127
+                || (cfg!(unix) && (128..=255).contains(&result.code))
+            {
                 return Err(format!(
                     "{}:{} {}: test command returned ambiguous shell exit {}; mutation result not measured",
                     m.rel, m.line, m.op, result.code

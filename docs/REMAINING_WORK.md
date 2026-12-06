@@ -40,7 +40,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **REL-02** | Decide and verify supported platforms, architectures and ABI; test install, update, removal, trusted distribution, npm and skills.sh before release. | Requires real Linux/macOS/Windows runners and release/publishing policy; do not enable native by default prematurely. |
 | **MCP-01** | Validate lifecycle, version negotiation, errors, input bounds and stateful engine choice with real MCP clients; expand native/Node protocol parity. | Node/native require initialization and ready notification; tools reject unknown keys, nulls and invalid types, matching their advertised input schemas. Other parameter/schema validation remains partial. TypeScript SDK 1.32.2 smoke passed locally for both engines, but real client applications and full interoperability remain unverified. |
 | **REG-02b** | Complete the generator input/output audit, cover nonconventional generators and verify semantic drift. | `docs/generator-manifest.json` inventories 63 conventional scripts and 67 outputs, with selected direct inputs; isolated mutation/restore checks cover each output. GitHub run 47614864532 passed `slop`, including generator checks and RDK llms. Other RDK patches, dynamic/transitive inputs and semantic quality remain open; see `docs/GENERATOR_MAP.md`. |
-| **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | A temporary workspace is not a sandbox, test commands are trusted, shell status can obscure failures, and detached descendants/races remain. |
+| **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | Node and native reject shell exits 126/127 and POSIX 128–255 as ambiguous rather than report a kill. Other statuses can still obscure failures; a temporary workspace is not a sandbox, test commands are trusted, and detached descendants/races remain. |
 | **QUAL-01** | Build independently reviewed, representative positive and clean/silence corpora across rules, languages and surfaces; report false positives and misses with methodology. | Existing challenge cases are synthetic and non-independent; their counts are not production precision/FPR. DetBench does not cover all rules. |
 | **PERF-01** | Measure cold-machine and end-to-end latency, including median/tail, real client startup, payloads and representative projects across supported platforms. | Synthetic warm Linux process timings do not prove a cold-start target or release readiness. |
 | **NATIVE-02** | Expand native fix, configuration and hook payload coverage with adversarial and differential tests; preserve safe Node fallback for unsupported inputs. | Native fix/config/hook support is intentionally limited; cross-platform and real-client validation remain open. |
@@ -65,9 +65,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   versus hook 6/18/1/23 for the selected rule; these are not real-world rates.
 - Node diff-test executes trusted JS in-process without sandbox or timeout.
   Mutation/verify commands also execute with user privileges; receipts cannot
-  authenticate their issuer. Mutation rejects shell exit 126/127 as ambiguous,
-  including intentional test exits, but other infrastructure failures can still
-  be counted as kills. CDP can access network targets and is not a sandbox.
+  authenticate their issuer. Mutation rejects shell exit 126/127 and, on POSIX,
+  128–255 as ambiguous, including intentional test exits; other infrastructure
+  failures can still be counted as kills. CDP can access network targets and is not a sandbox.
 - GitHub CI exercises a locked Rust build and selected suites on Linux, Windows
   and macOS; run 47614864532 passed. Passing those suites is not evidence of
   comprehensive platform coverage, real-client interoperability or a verified

@@ -142,8 +142,8 @@ export async function runMutationTest(paths, root, opts = {}) {
         throw new Error(`${m.rel}:${m.lineNo} ${m.op}: ${error instanceof Error ? error.message : String(error)}`)
       }
       workspace.remove(workDir)
-      // Exit 126/127 can mean invocation failure or an explicit test exit; neither proves a kill.
-      if (code === 126 || code === 127) {
+      // POSIX shells can translate a child signal into 128+signal; explicit exits are indistinguishable.
+      if (code === 126 || code === 127 || (process.platform !== "win32" && code >= 128 && code <= 255)) {
         throw new Error(`${m.rel}:${m.lineNo} ${m.op}: test command returned ambiguous shell exit ${code}; mutation result not measured`)
       }
       if (code !== 0) {
