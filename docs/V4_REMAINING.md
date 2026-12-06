@@ -255,9 +255,12 @@ command can change or forge receipt files, including writing a valid forged
 receipt before interruption; changed pending data is not blindly overwritten.
 Concurrent path replacement, parent-component symlinks, power loss and races
 between checks and writes remain possible. POSIX cleanup attempts to kill the
-shell's process group on failure and after normal exit; Windows attempts only the
-shell, and detached or escaped children can survive. Commands are not
-sandboxed. Linux integration tests cover deadlines, output limits, normal
+shell's process group on failure and after normal exit. On Windows, failure cleanup
+attempts `taskkill /T /F` while the shell is live, reports a failed or timed-out
+cleanup, and falls back to killing the shell; this change awaits Windows CI.
+Once the shell has exited its descendants cannot be reliably identified; normal
+exit, escaped children, PID reuse and races remain outside the guarantee. Commands
+are not sandboxed. Linux integration tests cover deadlines, output limits, normal
 failure, signals, pending changes and custom targets on Node 18.20.8, 20.20.2 and
 22.22.3; Windows, macOS and external CI have not been confirmed.
 

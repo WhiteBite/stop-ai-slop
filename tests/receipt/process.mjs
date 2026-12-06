@@ -62,6 +62,17 @@ try {
   writeFileSync(script, "import {writeFileSync} from 'node:fs'; writeFileSync('.stop-ai-slop/custom.json', 'changed');\n")
   await assert.rejects(() => runVerifyCommand(cmd, root, { receiptPath: custom }), /pending receipt changed/)
   pending(receipt); assert.equal(readFileSync(custom, "utf8"), "changed")
+  if (process.platform === "win32") {
+    const ready = join(root, "windows-child-ready"), marker = join(root, "windows-child-late")
+    const grandchild = `require('fs').writeFileSync(${JSON.stringify(ready)}, 'ready'); setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'late'), 3500)`
+    writeFileSync(script, `import {spawn} from 'node:child_process'; spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], {stdio:'inherit'}); setInterval(() => {}, 1000);\n`)
+    const running = assert.rejects(runVerifyCommand(cmd, root, { timeoutMs: 1500 }), (error) => { assert.match(error.message, /timed out/); assert.doesNotMatch(error.message, /cleanup failed|cleanup timed out/); return true })
+    for (let i = 0; i < 100 && !existsSync(ready); i++) await delay(10)
+    assert.equal(existsSync(ready), true, "grandchild started before deadline")
+    await running
+    pending(receipt); await delay(2300)
+    assert.equal(existsSync(marker), false, "timed-out Windows descendants must not outlive cleanup")
+  }
   if (process.platform !== "win32") {
     const backgroundMarker = join(root, "background-after-success")
     const background = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(backgroundMarker)}, 'late'), 1100)`
