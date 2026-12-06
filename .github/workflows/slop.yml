@@ -293,10 +293,10 @@ jobs:
         run: |
           bin=target/release/examples/deflate_probe
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
-          node skill/scripts/rust/test-node-deflate.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-node-deflate.mjs "$bin"
           cli=target/release/stop-ai-slop
           if [ "$RUNNER_OS" = "Windows" ]; then cli="$cli.exe"; fi
-          node skill/scripts/rust/test-native-rhythm.mjs "$cli"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-native-rhythm.mjs "$cli"
 
   rust-platform-smoke:
     runs-on: ${{ matrix.os }}

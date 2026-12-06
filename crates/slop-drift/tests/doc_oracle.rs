@@ -5,7 +5,9 @@ use std::{collections::HashSet, fs};
 fn documentation_references_match_node() {
     let data: Value =
         serde_json::from_str(include_str!("../../../tests/oracle/v2-drift-docs.json")).unwrap();
-    let root = std::env::temp_dir().join(format!("slop-drift-doc-oracle-{}", std::process::id()));
+    let root = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("slop-drift-doc-oracle-{}", std::process::id()));
     for case in data["cases"].as_array().unwrap() {
         let dir = root.join(case["name"].as_str().unwrap());
         for (rel, text) in case["files"].as_object().unwrap() {
@@ -28,7 +30,9 @@ fn documentation_references_match_node() {
 }
 #[test]
 fn invalid_percent_encoding_fails_closed() {
-    let dir = std::env::temp_dir().join(format!("slop-drift-bad-uri-{}", std::process::id()));
+    let dir = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("slop-drift-bad-uri-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     for anchor in ["%ZZ", "%+1", "%E0%A4%A"] {
         fs::write(dir.join("AGENTS.md"), format!("[broken](#{anchor})\n")).unwrap();

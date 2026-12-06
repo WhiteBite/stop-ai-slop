@@ -31,7 +31,8 @@ nested and untracked discovery, ignored files, unsafe names, symlinks, missing,
 commented and incorrect-mode steps. This remains a convention check, not a YAML
 interpreter: scripts with other names or extensions and ignored files are not
 discovered; it does not prove a job is reachable, enabled or executed, or verify
-all input/output mapping or semantic quality. Remote CI execution is unverified.
+all input/output mapping or semantic quality. Draft PR #11 has executed CI, but
+`slop` run 47590561829 failed before completing all generator steps.
 
 `node tests/reference-links/generator-manifest.mjs` checks manifest coverage,
 existing safe paths, unique output ownership, ordinary static relative imports
@@ -69,8 +70,9 @@ patch there, compares the results and verifies hand-written text is preserved.
 It requires an explicit issues link from config or package metadata, avoiding
 Git-remote-dependent fallback in this minimal copy. `node tests/rdk/test.mjs`
 exercises source/output drift, marker corruption and version mismatches. The
-workflow schedules both checks on Ubuntu/Node 22; its execution is unverified.
-This checks only the llms patch, not all other `rdk fix` patch groups, semantic
+workflow schedules both checks on Ubuntu/Node 22; the RDK generated-block job
+passed in GitHub `slop` run 47590561829 on commit `0944330`. This checks only
+the llms patch, not all other `rdk fix` patch groups, semantic
 accuracy of README claims, tool provenance, or the external `rdk-audit.yml`
 action. Cargo's `crates/slop-prose/build.rs` builds vendored C files into
 ephemeral Cargo build outputs, not committed fixtures. Neither is covered by

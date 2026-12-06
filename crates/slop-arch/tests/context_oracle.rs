@@ -36,7 +36,9 @@ fn contexts_and_barrels_match_node() {
 }
 #[test]
 fn first_existing_config_wins_even_if_invalid() {
-    let path = std::env::temp_dir().join(format!("slop-arch-context-{}", std::process::id()));
+    let path = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("slop-arch-context-{}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     std::fs::write(
         path.join("jsconfig.json"),

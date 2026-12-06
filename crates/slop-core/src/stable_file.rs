@@ -262,11 +262,13 @@ mod tests {
     use std::os::unix::fs::symlink;
     #[test]
     fn nofollow_and_nonblock_open_do_not_follow_or_wait() {
-        let dir = std::env::temp_dir().join(format!(
-            "slop-open-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let dir = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!(
+                "slop-open-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
         fs::create_dir(&dir).unwrap();
         let target = dir.join("target");
         fs::write(&target, b"x").unwrap();
@@ -286,11 +288,13 @@ mod tests {
     }
     #[test]
     fn staged_replacement_is_refused() {
-        let dir = std::env::temp_dir().join(format!(
-            "slop-staged-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let dir = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!(
+                "slop-staged-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("temp");
         fs::write(&path, b"expected").unwrap();

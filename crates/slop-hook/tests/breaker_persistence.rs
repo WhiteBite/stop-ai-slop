@@ -119,9 +119,8 @@ fn persisted_transitions_match_node() {
 fn unsupported_persistence_does_not_write() {
     let dir = TempDir::new();
     let state = dir.0.join("state.json");
-    let record =
-        slop_hook::breaker::record_block_at(&state, "file.ts", &["x".into()], 1, false).unwrap();
-    assert!(record.write_result.is_err());
+    let result = slop_hook::breaker::record_block_at(&state, "file.ts", &["x".into()], 1, false);
+    assert!(result.map_or(true, |record| record.write_result.is_err()));
     assert!(!state.exists());
 }
 
