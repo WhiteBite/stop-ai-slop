@@ -1,5 +1,5 @@
-import { lstatSync, opendirSync } from "node:fs"
-import { join, relative, resolve, sep } from "node:path"
+import { lstatSync, opendirSync, realpathSync } from "node:fs"
+import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
 
 export const MAX_WALK_ENTRIES = 100000
@@ -8,6 +8,25 @@ export const MAX_SELECTED_FILES = 10000
 
 export function toRel(root, absPath) {
   return relative(root, absPath).split(sep).join("/")
+}
+
+// Call after the normal path safety check; Windows Git and Node may use different aliases.
+function windowsPhysicalPath(path) {
+  let current = resolve(path)
+  const suffix = []
+  for (let i = 0; i <= 128; i++) {
+    try { return join(realpathSync.native(current), ...suffix) } catch (error) {
+      if (error?.code !== "ENOENT") throw error
+      const parent = dirname(current)
+      if (parent === current || i === 128) throw error
+      suffix.unshift(basename(current)); current = parent
+    }
+  }
+  throw new Error("path exceeds resolution depth")
+}
+
+export function toRelPhysical(root, path) {
+  return process.platform === "win32" ? toRel(windowsPhysicalPath(root), windowsPhysicalPath(path)) : toRel(root, path)
 }
 
 export function isExcludedPath(rel, excludePaths) {

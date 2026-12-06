@@ -11,6 +11,16 @@ isolateGitEnvironment(); process.env.STOP_AI_SLOP_LANG = "en"
 const root = mkdtempSync(join(tmpdir(), "slop-attrs-priority-")), cli = resolve("skill/scripts/scan.mjs")
 function git(...args) { const r = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args], { cwd: root, encoding: "utf8", timeout: 10000 }); assert.equal(r.status, 0, r.stderr); return r.stdout }
 function run(...args) { const r = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: "utf8", timeout: 30000 }); assert.equal(r.error, undefined, r.error?.message); return r }
+function mcpScan(path) {
+  const messages = [
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "slop_scan", arguments: { path } } },
+  ]
+  const r = spawnSync(process.execPath, [cli, "--mcp"], { cwd: root, input: messages.map(JSON.stringify).join("\n") + "\n", encoding: "utf8", timeout: 30000 })
+  assert.equal(r.error, undefined, r.error?.message); assert.equal(r.status, 0, r.stderr)
+  return r.stdout.trim().split("\n").map(JSON.parse).find((reply) => reply.id === 2).result
+}
 try {
   initGit(root); mkdirSync(join(root, "src")); mkdirSync(join(root, "other"))
   const file = join(root, "src/a.ts"), attrs = join(root, ".gitattributes"), nested = join(root, "src/.gitattributes")
@@ -42,6 +52,9 @@ try {
   assert.equal(evaluateEdit("write", { filePath: join(root, "src/new.ts"), content: slop }, { root: gitRoot, disableBreaker: true }).blocked, false, "new file under aliased root")
   assert.equal(evaluateEdit("write", { filePath: join(root, "../outside.ts"), content: slop }, { root: gitRoot, disableBreaker: true }).blocked, true, "outside file must not inherit root exemptions")
   writeFileSync(file, slop)
+  const generatedMcp = mcpScan(file)
+  assert.notEqual(generatedMcp.isError, true)
+  assert.doesNotMatch(JSON.stringify(generatedMcp), /multi-line-comment/)
   for (const nestedText of ["*.ts -linguist-generated\n", "*.ts linguist-generated\n", "*.ts other=value\n"]) {
     writeFileSync(nested, nestedText)
     assert.equal(loadGitattributesGenerated(root)("src/a.ts"), false)
@@ -53,6 +66,7 @@ try {
   }
   rmSync(nested); assert.equal(loadGitattributesGenerated(root)("src/a.ts"), true)
   writeFileSync(nested, Buffer.from([0xff])); assert.throws(() => loadGitattributesGenerated(root)("src/a.ts"), /UTF-8/); assert.equal(run("scan", "src/a.ts").status, 2)
+  assert.equal(mcpScan(file).isError, true, "MCP must inspect nested metadata even when Git and file paths use different aliases")
   rmSync(nested); writeFileSync(nested, "invalid\0"); assert.throws(() => loadGitattributesGenerated(root)("src/a.ts"), /NUL/)
   rmSync(nested)
   if (process.platform !== "win32") {

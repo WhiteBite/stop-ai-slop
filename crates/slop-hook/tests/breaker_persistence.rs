@@ -3,9 +3,11 @@ use serde_json::{json, Value};
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 struct TempDir(PathBuf);
 impl TempDir {
     fn new() -> Self {
@@ -15,8 +17,12 @@ impl TempDir {
             .as_nanos();
         let dir = fs::canonicalize(std::env::temp_dir())
             .unwrap()
-            .join(format!("slop-hook-test-{}-{unique}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+            .join(format!(
+                "slop-hook-test-{}-{unique}-{}",
+                std::process::id(),
+                NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+            ));
+        fs::create_dir(&dir).unwrap();
         Self(dir)
     }
 }

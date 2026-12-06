@@ -1,5 +1,4 @@
-import { realpathSync } from "node:fs"
-import { basename, dirname, join, resolve } from "node:path"
+import { dirname, resolve } from "node:path"
 import { SECURITY_RULES } from "../rules.mjs"
 import { findHarnessRule, harnessRuleField } from "../runtime/harness-rules.mjs"
 import { T, rt } from "../runtime/i18n.mjs"
@@ -8,7 +7,7 @@ import { readDisk } from "../runtime/diskio.mjs"
 import { genContext, isGeneratedFile } from "../generated.mjs"
 import { profileFor } from "../profiles.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
-import { toRel } from "../runtime/paths.mjs"
+import { toRelPhysical } from "../runtime/paths.mjs"
 import { gitToplevel } from "../runtime/git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "../integrity/checks.mjs"
@@ -32,29 +31,12 @@ function resolveConfigRoot(filePath) {
   return root
 }
 
-// Resolve Windows long/short aliases without requiring a not-yet-created leaf to exist.
-function windowsPhysicalPath(path) {
-  let current = resolve(path)
-  const suffix = []
-  for (let i = 0; i <= 128; i++) {
-    try { return join(realpathSync.native(current), ...suffix) } catch (error) {
-      if (error?.code !== "ENOENT") throw error
-      const parent = dirname(current)
-      if (parent === current || i === 128) throw error
-      suffix.unshift(basename(current)); current = parent
-    }
-  }
-  throw new Error("path exceeds resolution depth")
-}
-
 export function configFindings(root, filePath, lines, diffMode, config) {
   const cfg = config === undefined ? (root === null ? null : loadConfig(root)) : config
   const detected = detectCommentSlop(lines, profileFor(filePath) ?? undefined, diffMode, null, configOptions(cfg))
   if (root === null) return applyRuleConfig(detected, cfg)
   const disk = readDisk(filePath)
-  const rel = process.platform === "win32"
-    ? toRel(windowsPhysicalPath(root), windowsPhysicalPath(filePath))
-    : toRel(root, resolve(filePath))
+  const rel = toRelPhysical(root, resolve(filePath))
   const text = typeof disk === "string" ? disk : lines.join("\n")
   const visible = isGeneratedFile(rel, text, genContext(root, cfg))
     ? detected.filter((f) => SECURITY_RULES.has(f.rule))

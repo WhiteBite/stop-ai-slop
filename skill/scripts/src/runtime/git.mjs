@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process"
 import { lstatSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { SECURITY_RULES } from "../rules.mjs"
-import { addSelected, isExcludedPath, selectedPath, toRel, walkMatchingFiles } from "./paths.mjs"
+import { addSelected, isExcludedPath, selectedPath, toRelPhysical, walkMatchingFiles } from "./paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
 import { detectCommentSlop, isCodePath } from "../detect.mjs"
 import { readScannableSnapshot } from "./diskio.mjs"
@@ -45,7 +45,7 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
   if (paths.length > 10000) throw new Error("selection exceeds 10000 paths")
   const out = new Set(), insideDirs = [], outsideDirs = []
   for (const p of paths) {
-    const abs = resolve(root, p), info = selectedPath(abs), rel = toRel(root, abs)
+    const abs = resolve(root, p), info = selectedPath(abs), rel = toRelPhysical(root, abs)
     if (isExcludedPath(rel, excludePaths)) continue
     if (!info.isDirectory()) {
       if (profileFor(rel) !== null) addSelected(out, abs)
@@ -54,7 +54,7 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
   }
   const listed = gitListedFiles(root, gitEnv)
   if (listed !== null) {
-    const prefixes = new Set(insideDirs.map((abs) => toRel(root, abs)))
+    const prefixes = new Set(insideDirs.map((abs) => toRelPhysical(root, abs)))
     for (const rel of listed) {
       if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
       let parent = rel, included = prefixes.has("") || prefixes.has(rel)
@@ -93,7 +93,7 @@ export function scanFiles(files, root, options = null, genCtx = null) {
     total = countScanBytes(total, input.bytes)
     const text = input.text
     if (text === null) continue
-    const rel = toRel(root, file)
+    const rel = toRelPhysical(root, file)
     const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), profileFor(file) ?? PROFILES.legacy, false, null, options)
     for (const v of isGeneratedFile(rel, text, genCtx) ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible) {
       findings.push({ rel, ...v })

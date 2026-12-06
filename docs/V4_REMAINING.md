@@ -1195,6 +1195,8 @@ filesystems may provide unreliable identities or timestamps, and network or
 hostile filesystems have not been validated. Windows native writes and other
 Git paths still have separate weaker implementations; the native pre-tool
 continues to delegate on Windows. A cross-target compile check used a third-party
-Rust toolchain; Windows execution, adversarial filesystem tests and external
-review are still required. The GitHub matrix must be rerun before claiming
-Windows parity.
+Rust toolchain; additional Windows adversarial filesystem tests and external
+review are still required. GitHub run 47594541137 passed locked Rust workspace
+and Windows handle/junction tests, plus deflate and staged-rhythm differential
+jobs on Windows Node 18/20/22. That run still failed other Windows and macOS
+checks; a green matrix and broad Windows parity are not established.
