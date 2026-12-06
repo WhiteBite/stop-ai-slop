@@ -1,8 +1,6 @@
 import { renderPath } from "../../vendor/harness-kit/src/index.mjs"
 
-// Project adapters, not a statement of live compatibility with any harness.
-// Event names intentionally remain explicit: the registry does not enumerate
-// Claude's optional Stop/UserPromptSubmit events.
+// Event names stay explicit because the registry omits Claude optional events; these adapters do not prove client compatibility.
 const hookAdapters = [
   { id: "codex", optional: false, kind: "nested-merge", shape: "nested-hooks", write: "merge", events: [{ name: "PreToolUse", mode: "--pre-tool", matcher: true, registryEvent: true }] },
   { id: "devin", optional: false, kind: "root-merge", shape: "root-events", write: "merge", events: [{ name: "PreToolUse", mode: "--pre-tool", registryEvent: true }] },
@@ -45,8 +43,7 @@ function checkTargetPaths(items, label, errors) {
   }
 }
 
-// Fail before writes if an updated vendored registry conflicts with our adapter
-// assumptions. This is structural consistency, not proof of client behavior.
+// Prevent writes on registry drift; structural consistency does not prove client compatibility.
 export function validateHarnessSurfaces(registry, { hooks = true, rules = true, printed = true } = {}) {
   const errors = []
   const harnesses = registry?.harnesses ?? {}

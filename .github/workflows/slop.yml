@@ -9,6 +9,7 @@ jobs:
   self-test:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node-version: [18, 20, 22]
@@ -99,9 +100,9 @@ jobs:
           chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$chrome" ]; then echo "Chrome not installed: skipped"; exit 0; fi
           SLOP_TEST_CHROME="$chrome" SLOP_TEST_CHROME_NO_SANDBOX=1 node tests/ui/real-browser.mjs
-      - run: node tests/aux/trend-history.mjs
-      - run: node tests/aux/security.mjs
-      - run: node tests/aux/process.mjs
+      - run: node tests/aux-files/trend-history.mjs
+      - run: node tests/aux-files/security.mjs
+      - run: node tests/aux-files/process.mjs
       - run: node tests/bench/security.mjs
       - run: node tests/fix/security.mjs
       - run: node tests/harness-install/surfaces.mjs
@@ -118,6 +119,7 @@ jobs:
       - run: node skill/scripts/gen-parity-fixtures.mjs --check
       - run: node skill/scripts/gen-schema.mjs --check
       - run: node tests/reference-links/backlog-inventory.mjs
+      - run: node tests/reference-links/windows-paths.mjs
       - run: node tests/reference-links/generator-discovery.mjs
       - run: node tests/reference-links/generator-ci.mjs
       - run: node tests/reference-links/generator-manifest.mjs
@@ -150,7 +152,14 @@ jobs:
           node-version: 22
       - run: cargo fmt --all -- --check
       - run: cargo test --workspace --locked
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Clippy (locked)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings 2>&1 | tee "$RUNNER_TEMP/clippy.log" || {
+            tail -35 "$RUNNER_TEMP/clippy.log" | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
+            exit 1
+          }
       - run: cargo build -p slop-cli --release --locked
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
       - run: node tests/native-mcp/differential.mjs target/release/examples/mcp_protocol_probe
@@ -281,7 +290,14 @@ jobs:
       - run: cargo test -p slop-prose --features node-deflate --locked
       - run: cargo build -p slop-prose --example deflate_probe --features node-deflate --release --locked
       - run: cargo build -p slop-cli --features node-deflate --release --locked
-      - run: node tests/node-deflate/symbols.mjs
+      - name: Check deflate symbol namespace
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/node-deflate/symbols.mjs 2>&1 | tee "$RUNNER_TEMP/deflate-symbols.log" || {
+            tail -20 "$RUNNER_TEMP/deflate-symbols.log" | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
+            exit 1
+          }
       - name: Compare experimental raw DEFLATE with Node
         shell: bash
         run: |
@@ -295,6 +311,7 @@ jobs:
   rust-platform-smoke:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     steps:
@@ -379,7 +396,13 @@ jobs:
         with:
           node-version: 22
       - run: |
-          node skill/scripts/scan.mjs --install && test -x .git/hooks/pre-commit && echo exec-bit-ok
+          fixture=$(mktemp -d)
+          trap 'rm -rf "$fixture"' EXIT
+          cd "$fixture"
+          git init -q
+          printf '%s\n' '{"name":"install-smoke","version":"1.0.0"}' > package.json
+          node "$GITHUB_WORKSPACE/skill/scripts/scan.mjs" --install
+          test -x .git/hooks/pre-commit && echo exec-bit-ok
 
   dogfood-pr:
     runs-on: ubuntu-latest

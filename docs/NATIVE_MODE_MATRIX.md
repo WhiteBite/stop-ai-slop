@@ -8,7 +8,7 @@ automatic Node fallback. The table describes current decisions, not future ports
 | Surface | Direct native disposition | Node alternative / evidence |
 | --- | --- | --- |
 | `--diff-test`, `--old`, `--new`, `--cases` | Explicitly rejected, exit 2 | Run Node `--diff-test`; `tests/difftest/semantics.mjs` and native triage test exercise it. Node executes trusted JS without sandbox or deadline. |
-| `--trend`, `--record`, `--trend-file` | Explicitly rejected, exit 2 | Run Node `--trend`; triage and `tests/aux/trend-history.mjs` exercise history. |
+| `--trend`, `--record`, `--trend-file` | Explicitly rejected, exit 2 | Run Node `--trend`; triage and `tests/aux-files/trend-history.mjs` exercise history. |
 | `--report-unused-ignores` | Explicitly rejected, exit 2 | Run Node `--report-unused-ignores`; triage and self-test cover a stale directive. |
 | `--ui --render`, `--cdp` | Render/CDP options explicitly rejected, exit 2; static UI and snapshots are partial native modes | Run Node `--ui --render URL` with CDP; `tests/ui/render-protocol.mjs` and the conditional real-browser smoke cover limited cases. CDP is not a network sandbox. |
 | `--pre-tool`, `--stop-check`, `--prompt-guard`, `--no-receipt-required` | Standard Node flags rejected, exit 2 | Node handles these modes. Separate opt-in POSIX hook launchers use narrow framed native entry points and can delegate supported clean fallback responses to Node; crashes/uncertain side effects fail closed. See `NATIVE_PACKAGING.md`. |
