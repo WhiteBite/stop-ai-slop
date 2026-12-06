@@ -19,7 +19,8 @@
             "description": "Каталог или файл (по умолчанию текущий)"
           }
         },
-        "required": []
+        "required": [],
+        "additionalProperties": false
       }
     },
     {
@@ -29,12 +30,14 @@
         "type": "object",
         "properties": {
           "ruleId": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "ruleId"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -43,7 +46,8 @@
       "inputSchema": {
         "type": "object",
         "properties": {},
-        "required": []
+        "required": [],
+        "additionalProperties": false
       }
     },
     {
@@ -77,7 +81,8 @@
             "description": "Формат вывода (по умолчанию agent)"
           }
         },
-        "required": []
+        "required": [],
+        "additionalProperties": false
       }
     }
   ]

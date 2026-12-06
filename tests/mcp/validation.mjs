@@ -31,6 +31,6 @@ try {
   assert.equal(responses.length, requests.length - 1)
   for (let i = 1; i <= 9; i++) { assert.equal(responses[i].id, i); assert.equal(responses[i].result.isError, true, JSON.stringify(inputs[i - 1])); assert.equal(responses[i].result.resultType, "complete") }
   assert.equal(responses[10].result.isError, undefined); assert.match(responses[10].result.content[0].text, /integrity\/empty-catch/)
-  assert.equal(responses[11].result.isError, undefined)
+  assert.equal(responses[11].result.isError, true)
   console.log("MCP tool validation: invalid scopes and formats fail without reporting a clean scan")
 } finally { rmSync(dir, { recursive: true, force: true }) }
