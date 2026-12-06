@@ -79,7 +79,13 @@ try {
   child.kill("SIGTERM")
   let timer
   await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 3000) })])
-  clearTimeout(timer); child.kill("SIGKILL")
+  clearTimeout(timer)
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill("SIGKILL")
+    await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("browser did not exit after SIGKILL")), 3000) })])
+    clearTimeout(timer)
+  }
   server.closeAllConnections?.()
-  await new Promise((resolve) => server.close(resolve)); rmSync(profile, { recursive: true, force: true })
+  await new Promise((resolve) => server.close(resolve))
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 }
