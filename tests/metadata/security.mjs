@@ -35,9 +35,9 @@ try {
     for(const mode of modes){const out=spawnSync(process.execPath,[cli,mode,files[0]],{cwd:dir,env,encoding:"utf8",timeout:10000});assert.equal(out.error,undefined,out.error?.message);assert.equal(out.status,2,`${mode} ${path} ${kind}: ${out.stdout} ${out.stderr}`)}
   }
   const broken=join(root,"mcp"); mkdirSync(broken); writeFileSync(join(broken,"main.js"),"import x from 'external';\n"); writeFileSync(join(broken,"go.mod"),Buffer.from([0xff]))
-  const requests=[{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"drift"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
+  const requests=[{jsonrpc:"2.0",id:99,method:"initialize",params:{protocolVersion:"2025-11-25"}},{jsonrpc:"2.0",method:"notifications/initialized"},{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"drift"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
   const response=spawnSync(process.execPath,[cli,"--mcp"],{cwd:broken,env,encoding:"utf8",input:requests.map(JSON.stringify).join("\n")+"\n",timeout:10000})
-  assert.equal(response.status,0,response.stderr); const replies=response.stdout.trim().split("\n").map(JSON.parse);assert.equal(replies[0].result.isError,true);assert.deepEqual(replies[1].result,{})
+  assert.equal(response.status,0,response.stderr); const replies=response.stdout.trim().split("\n").map(JSON.parse);assert.equal(replies.find((r) => r.id === 1).result.isError,true);assert.deepEqual(replies.find((r) => r.id === 2).result,{})
   const race=join(root,"race");mkdirSync(race);const file=join(race,"tsconfig.json");writeFileSync(file,'{"compilerOptions":{}}')
   const modulePath=resolve("skill/scripts/src/arch/imports.mjs"), injection=`
     const fs=require('node:fs'), {syncBuiltinESMExports}=require('node:module'); const [modulePath, root, target]=process.argv.slice(1), open=fs.openSync; let hit=false;

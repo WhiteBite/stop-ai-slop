@@ -29,10 +29,10 @@ try {
     const out = run(deep, args); assert.equal(out.error, undefined, out.error?.message); assert.equal(out.status, 2, `${args}: ${out.stdout} ${out.stderr}`); assert.match(out.stderr, /depth 64/)
   }
   assert.equal(readFileSync(join(deep, "stop-ai-slop.baseline.txt"), "utf8"), "unchanged\n")
-  const requests = [{ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan", arguments: { path: "." } } }, { jsonrpc: "2.0", id: 2, method: "ping" }]
+  const requests = [{jsonrpc:"2.0",id:99,method:"initialize",params:{protocolVersion:"2025-11-25"}},{jsonrpc:"2.0",method:"notifications/initialized"},{ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan", arguments: { path: "." } } }, { jsonrpc: "2.0", id: 2, method: "ping" }]
   const response = run(deep, ["--mcp"], requests.map(JSON.stringify).join("\n") + "\n")
   assert.equal(response.status, 0, response.stderr); const replies = response.stdout.trim().split("\n").map(JSON.parse)
-  assert.equal(replies[0].result.isError, true); assert.deepEqual(replies[1].result, {})
+  assert.equal(replies.find((r) => r.id === 1).result.isError, true); assert.deepEqual(replies.find((r) => r.id === 2).result, {})
   const script = `
     const fs = require('node:fs'), {syncBuiltinESMExports} = require('node:module');
     const [modulePath, root, mode] = process.argv.slice(1); let reads = 0, closed = false;

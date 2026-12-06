@@ -21,78 +21,78 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node skill/scripts/scan.mjs --self-test
       - run: node skill/scripts/gen-oracle.mjs --check
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
-      - run: node tests/skill-install/test.mjs
-      - run: node tests/harness-install/test.mjs
-      - run: node tests/harness-install/git-worktrees.mjs
-      - run: node tests/harness-install/hook-modified.mjs
-      - run: node tests/harness-install/unowned-hooks.mjs
-      - run: node tests/harness-install/duplicate-json.mjs
-      - run: node tests/harness-install/json-fidelity.mjs
-      - run: node tests/native-doctor/test.mjs
-      - run: node tests/receipt/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/skill-install/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/git-worktrees.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/hook-modified.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/unowned-hooks.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/duplicate-json.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/json-fidelity.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-doctor/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/test.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/receipt/process.mjs
-      - run: node tests/process-supervisor/security.mjs
-      - run: node tests/process-supervisor/normal-exit.mjs
-      - run: node tests/receipt/oversize.mjs
-      - run: node tests/receipt/path-encoding.mjs
-      - run: node tests/receipt/entry-types.mjs
-      - run: node tests/receipt/workspace-limits.mjs
-      - run: node tests/mutation/outcomes.mjs
-      - run: node tests/mutation/process.mjs
-      - run: node tests/mutation/paths.mjs
-      - run: node tests/mutation/isolation.mjs
-      - run: node tests/mutation/snapshot-stability.mjs
-      - run: node tests/mutation/directory-bounds.mjs
-      - run: node tests/mutation/diff.mjs
-      - run: node tests/receipt/workspace-stability.mjs
-      - run: node tests/detection-quality/test.mjs
-      - run: node tests/detection-quality/challenge.mjs
-      - run: node tests/detection-quality/fullscan.mjs
-      - run: node tests/detection-quality/diff-hook.mjs
-      - run: node tests/detbench/validation.mjs
-      - run: node tests/detbench/stability.mjs
-      - run: node tests/detbench/generator-security.mjs
-      - run: node tests/harness-install/copilot-conflicts.mjs
-      - run: node tests/harness-install/symlinks.mjs
-      - run: node tests/harness-install/rules-security.mjs
-      - run: node tests/harness-install/package-stability.mjs
-      - run: node tests/harness-install/precommit-stability.mjs
-      - run: node tests/harness-install/hook-stability.mjs
-      - run: node tests/harness-install/rules-stability.mjs
-      - run: node tests/harness-install/disappearing-target.mjs
-      - run: node tests/harness-install/doctor-stability.mjs
-      - run: node tests/harness-install/doctor-aux.mjs
-      - run: node tests/baseline/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/process-supervisor/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/process-supervisor/normal-exit.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/oversize.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/path-encoding.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/entry-types.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/workspace-limits.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/outcomes.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/process.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/paths.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/isolation.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/snapshot-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/directory-bounds.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/diff.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/workspace-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/fullscan.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/diff-hook.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detbench/validation.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detbench/stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detbench/generator-security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/copilot-conflicts.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/symlinks.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/rules-security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/package-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/precommit-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/hook-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/rules-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/disappearing-target.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/doctor-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/doctor-aux.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/baseline/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/read-security.mjs
-      - run: node tests/config/security.mjs
-      - run: node tests/generated/attribute-precedence.mjs
-      - run: node tests/generated/security.mjs
-      - run: node tests/generated/git-process.mjs
-      - run: node tests/source/security.mjs
-      - run: node tests/cache/security.mjs
-      - run: node tests/traversal/security.mjs
-      - run: node tests/integrity/traversal.mjs
-      - run: node tests/metadata/security.mjs
-      - run: node tests/difftest/semantics.mjs
-      - run: node tests/git-diff/binary-attributes.mjs
-      - run: node tests/git-diff/attribute-preflight.mjs
-      - run: node tests/git-diff/missing-git.mjs
-      - run: node tests/git-diff/utf8.mjs
-      - run: node tests/integrity/deleted-files.mjs
-      - run: node tests/git-diff/staged-consistency.mjs
-      - run: node tests/git-diff/renames.mjs
-      - run: node tests/git-diff/revisions.mjs
-      - run: node tests/git-diff/path-parity.mjs
-      - run: node tests/diagnostics/security.mjs
-      - run: node tests/mcp/protocol-validation.mjs
-      - run: node tests/mcp/lifecycle.mjs
-      - run: node tests/mcp/validation.mjs
-      - run: node tests/mcp/arguments.mjs
-      - run: node tests/input/security.mjs
-      - run: node tests/hook-payload/security.mjs
-      - run: node tests/hook-state/security.mjs
-      - run: node tests/ui/security.mjs
-      - run: node tests/ui/render-protocol.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/config/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/generated/attribute-precedence.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/generated/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/generated/git-process.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/source/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/cache/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/traversal/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/integrity/traversal.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/metadata/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/difftest/semantics.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/binary-attributes.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/attribute-preflight.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/missing-git.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/utf8.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/integrity/deleted-files.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/staged-consistency.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/renames.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/revisions.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/path-parity.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/diagnostics/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mcp/protocol-validation.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mcp/lifecycle.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mcp/validation.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mcp/arguments.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/input/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/hook-payload/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/hook-state/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/ui/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/ui/render-protocol.mjs
       - name: CDP real-browser smoke (when Chrome is installed)
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         shell: bash
@@ -100,17 +100,17 @@ jobs:
           chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$chrome" ]; then echo "Chrome not installed: skipped"; exit 0; fi
           SLOP_TEST_CHROME="$chrome" SLOP_TEST_CHROME_NO_SANDBOX=1 node tests/ui/real-browser.mjs
-      - run: node tests/aux-files/trend-history.mjs
-      - run: node tests/aux-files/security.mjs
-      - run: node tests/aux-files/process.mjs
-      - run: node tests/bench/security.mjs
-      - run: node tests/fix/security.mjs
-      - run: node tests/harness-install/surfaces.mjs
-      - run: node tests/harness-install/adapter-registry.mjs
-      - run: node tests/cli-output/test.mjs
-      - run: node tests/harness-install/golden.mjs
-      - run: node tests/harness-install/vendor-integrity.mjs
-      - run: node tests/harness-install/npm-package.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/trend-history.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/process.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/bench/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/fix/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/surfaces.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/adapter-registry.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/cli-output/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/golden.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/vendor-integrity.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/npm-package.mjs
       - run: node skill/scripts/gen-harness-support.mjs --check
       - run: node skill/scripts/gen-catalog.mjs --check
       - run: node skill/scripts/gen-detbench.mjs --check
@@ -118,20 +118,20 @@ jobs:
       - run: node skill/scripts/gen-marker-manifest.mjs --check
       - run: node skill/scripts/gen-parity-fixtures.mjs --check
       - run: node skill/scripts/gen-schema.mjs --check
-      - run: node tests/reference-links/backlog-inventory.mjs
-      - run: node tests/reference-links/windows-paths.mjs
-      - run: node tests/reference-links/ci-annotate.mjs
-      - run: node tests/reference-links/generator-discovery.mjs
-      - run: node tests/reference-links/generator-ci.mjs
-      - run: node tests/reference-links/generator-manifest.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/backlog-inventory.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/windows-paths.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/ci-annotate.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/generator-discovery.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/generator-ci.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/generator-manifest.mjs
       - if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: node tests/reference-links/generator-behavior.mjs
       - run: node skill/scripts/check-generator-ci.mjs
-      - run: node tests/reference-links/test.mjs
-      - run: node tests/reference-links/documentation.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/documentation.mjs
       - run: node skill/scripts/check-reference-links.mjs
-      - run: node tests/pr-triage/test.mjs
-      - run: node tests/pr-triage/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/pr-triage/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/pr-triage/security.mjs
 
   rdk-generated-blocks:
     runs-on: ubuntu-latest
@@ -141,8 +141,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --prefix tests/rdk --ignore-scripts --no-audit --no-fund
-      - run: node tests/rdk/check-llms.mjs
-      - run: node tests/rdk/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/rdk/check-llms.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/rdk/test.mjs
 
   rust-core:
     runs-on: ubuntu-latest
@@ -157,55 +157,55 @@ jobs:
         run: node skill/scripts/ci-annotate.mjs cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
-      - run: node tests/native-mcp/differential.mjs target/release/examples/mcp_protocol_probe
-      - run: node tests/native-compat/triage.mjs target/release/stop-ai-slop
-      - run: node tests/native-mcp/tools.mjs target/release/stop-ai-slop
-      - run: node tests/mcp/arguments.mjs target/release/stop-ai-slop
-      - run: node tests/native-mcp/server.mjs target/release/stop-ai-slop
-      - run: node tests/native-mcp/framing.mjs target/release/stop-ai-slop
-      - run: node tests/mcp/lifecycle.mjs target/release/stop-ai-slop
-      - run: node tests/native-metadata/security.mjs target/release/stop-ai-slop
-      - run: node tests/native-scan/security.mjs target/release/stop-ai-slop
-      - run: node tests/native-scan/staged-consistency.mjs target/release/stop-ai-slop
-      - run: node tests/native-scan/attribute-precedence.mjs target/release/stop-ai-slop
-      - run: node tests/native-diff/security.mjs target/release/stop-ai-slop
-      - run: node tests/git-diff/attribute-preflight.mjs target/release/stop-ai-slop
-      - run: node tests/native-diff/process.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/differential.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/payload-security.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/state-security.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/file-security.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/config.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/patches.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/launcher.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/launcher-security.mjs
-      - run: node tests/native-hook/replay-security.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/stop-guard.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/stop-transcript.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
-      - run: node tests/native-hook/stdin-path.mjs target/release/stop-ai-slop
-      - run: node tests/native-harness/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-baseline/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-fix/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-write/security.mjs target/release/stop-ai-slop
-      - run: node tests/native-detbench/test.mjs target/release/stop-ai-slop
-      - run: node tests/detection-quality/native.mjs target/release/stop-ai-slop
-      - run: node tests/detection-quality/challenge.mjs target/release/stop-ai-slop
-      - run: node tests/detection-quality/fullscan.mjs
-      - run: node tests/detection-quality/diff-hook.mjs target/release/stop-ai-slop
-      - run: node tests/native-receipt/test.mjs target/release/stop-ai-slop
-      - run: node tests/receipt/ambiguity.mjs target/release/stop-ai-slop
-      - run: node tests/native-receipt/file-security.mjs target/release/stop-ai-slop
-      - run: node tests/native-receipt/limits.mjs target/release/stop-ai-slop
-      - run: node tests/native-verify/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-mutation/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-mutation/diff.mjs target/release/stop-ai-slop
-      - run: node tests/native-package/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-ui-snapshot/test.mjs target/release/stop-ai-slop
-      - run: node tests/native-bench/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-mcp/differential.mjs target/release/examples/mcp_protocol_probe
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-compat/triage.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-mcp/tools.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/mcp/arguments.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-mcp/server.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-mcp/framing.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/mcp/lifecycle.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-metadata/security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-scan/security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-scan/staged-consistency.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-scan/attribute-precedence.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-diff/security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/attribute-preflight.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-diff/process.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/differential.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/payload-security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/state-security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/file-security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/config.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/patches.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/launcher.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/launcher-security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/replay-security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-guard.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-transcript.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-harness/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-write/security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-detbench/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/native.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/fullscan.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/diff-hook.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-receipt/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/ambiguity.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-receipt/file-security.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-receipt/limits.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-verify/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-mutation/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-mutation/diff.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-package/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-ui-snapshot/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-bench/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-ui.mjs target/release/stop-ai-slop
@@ -281,8 +281,8 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - run: node skill/scripts/rust/check-node-zlib.mjs
-      - run: node tests/node-deflate/integrity.mjs
-      - run: node tests/node-deflate/symbol-layout.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/node-deflate/integrity.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/node-deflate/symbol-layout.mjs
       - run: node skill/scripts/ci-annotate.mjs cargo test -p slop-prose --features node-deflate --locked
       - run: cargo build -p slop-prose --example deflate_probe --features node-deflate --release --locked
       - run: cargo build -p slop-cli --features node-deflate --release --locked

@@ -257,7 +257,8 @@ Concurrent path replacement, parent-component symlinks, power loss and races
 between checks and writes remain possible. POSIX cleanup attempts to kill the
 shell's process group on failure and after normal exit. On Windows, failure cleanup
 attempts `taskkill /T /F` while the shell is live, reports a failed or timed-out
-cleanup, and falls back to killing the shell; this change awaits Windows CI.
+cleanup, and falls back to killing the shell. GitHub run 47592051197 passed the
+receipt process and descendant tests on Windows Node 18, 20 and 22.
 Once the shell has exited its descendants cannot be reliably identified; normal
 exit, escaped children, PID reuse and races remain outside the guarantee. Commands
 are not sandboxed. Linux integration tests cover deadlines, output limits, normal
