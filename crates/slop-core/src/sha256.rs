@@ -13,7 +13,7 @@ const K: [u32; 64] = [
 
 fn compress(state: &mut [u32; 8], block: &[u8]) {
     let mut w = [0_u32; 64];
-    for (word, bytes) in w.iter_mut().zip(block.chunks_exact(4)) {
+    for (word, bytes) in w.iter_mut().zip(block.as_chunks::<4>().0.iter()) {
         *word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     }
     for i in 16..64 {
@@ -56,22 +56,21 @@ pub fn digest(bytes: &[u8]) -> [u8; 32] {
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
         0x5be0cd19,
     ];
-    let mut blocks = bytes.chunks_exact(64);
-    for block in &mut blocks {
+    let (blocks, remainder) = bytes.as_chunks::<64>();
+    for block in blocks {
         compress(&mut state, block);
     }
-    let remainder = blocks.remainder();
     let mut padding = [0_u8; 128];
     padding[..remainder.len()].copy_from_slice(remainder);
     padding[remainder.len()] = 0x80;
     let length = if remainder.len() < 56 { 64 } else { 128 };
     let bit_len = (bytes.len() as u64).wrapping_mul(8);
     padding[length - 8..length].copy_from_slice(&bit_len.to_be_bytes());
-    for block in padding[..length].chunks_exact(64) {
+    for block in padding[..length].as_chunks::<64>().0 {
         compress(&mut state, block);
     }
     let mut out = [0_u8; 32];
-    for (chunk, value) in out.chunks_exact_mut(4).zip(state) {
+    for (chunk, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(state) {
         chunk.copy_from_slice(&value.to_be_bytes());
     }
     out

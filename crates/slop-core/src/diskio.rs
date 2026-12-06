@@ -5,9 +5,9 @@ use std::{fs, io, path::Path};
 pub fn decode_text(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
         let little = bytes[0] == 0xff;
-        let mut chunks = bytes[2..].chunks_exact(2);
+        let (chunks, remainder) = bytes[2..].as_chunks::<2>();
         let mut units: Vec<u16> = chunks
-            .by_ref()
+            .iter()
             .map(|pair| {
                 if little {
                     u16::from_le_bytes([pair[0], pair[1]])
@@ -20,7 +20,7 @@ pub fn decode_text(bytes: &[u8]) -> String {
             units.remove(0);
         }
         let mut text = String::from_utf16_lossy(&units);
-        if !chunks.remainder().is_empty() {
+        if !remainder.is_empty() {
             text.push('\u{fffd}');
         }
         text

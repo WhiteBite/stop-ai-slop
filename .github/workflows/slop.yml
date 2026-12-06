@@ -282,6 +282,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: node skill/scripts/rust/check-node-zlib.mjs
       - run: node tests/node-deflate/integrity.mjs
+      - run: node tests/node-deflate/symbol-layout.mjs
       - run: node skill/scripts/ci-annotate.mjs cargo test -p slop-prose --features node-deflate --locked
       - run: cargo build -p slop-prose --example deflate_probe --features node-deflate --release --locked
       - run: cargo build -p slop-cli --features node-deflate --release --locked

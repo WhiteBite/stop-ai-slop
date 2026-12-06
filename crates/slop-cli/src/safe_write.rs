@@ -110,7 +110,9 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = env::temp_dir().join(format!("slop-safe-write-{}-{id}", std::process::id()));
+        let dir = fs::canonicalize(env::temp_dir())
+            .unwrap()
+            .join(format!("slop-safe-write-{}-{id}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("target");
         fs::write(&path, b"original").unwrap();

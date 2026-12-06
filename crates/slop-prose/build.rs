@@ -5,6 +5,9 @@ fn main() {
     println!("cargo:rerun-if-changed=src/node_deflate.c");
     let mut build = cc::Build::new();
     build.include(source).define("Z_PREFIX", None);
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        build.define("CPU_NO_SIMD", None);
+    }
     // Z_PREFIX misses Chromium helpers; namespace all exported symbols to avoid collisions.
     for symbol in [
         "z_deflate",
