@@ -6,7 +6,7 @@ import { detectCommentSlop, fileSuppressIds, isCodePath } from "../detect.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { applyRuleConfig, configOptions } from "../runtime/config.mjs"
-import { loadBaseline, maskBaselined } from "../baseline.mjs"
+import { loadBaseline } from "../baseline.mjs"
 import { failsGate, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { consecutiveRuns, parseUnifiedDiff } from "../runtime/git.mjs"
@@ -33,8 +33,9 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
       findings.push(v)
     }
   }
-  const baseline = loadBaseline(root)
-  return maskBaselined(baseline, applyRuleConfig(findings, config))
+  // Validate metadata even though new diff lines cannot consume old baseline entries.
+  loadBaseline(root)
+  return applyRuleConfig(findings, config)
 }
 
 export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false) {

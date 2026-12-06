@@ -167,6 +167,7 @@ pub fn scan_diff(
         }
         all.extend(findings);
     }
-    let baseline = Baseline::load(root).map_err(|e| e.to_string())?;
-    Ok(Some(baseline.mask(config.apply(all))))
+    // Validate the baseline even though added lines cannot consume old entries.
+    Baseline::load(root).map_err(|e| e.to_string())?;
+    Ok(Some(config.apply(all)))
 }

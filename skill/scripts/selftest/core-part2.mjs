@@ -234,7 +234,9 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       check("quotepath: --staged печатает читаемый не-ASCII путь", beforeBaseline.out.includes("файл.ts:1"), beforeBaseline.out)
       runCli(["--baseline-write"], uniDir)
       const afterBaseline = runCli(["--staged"], uniDir)
-      check("quotepath: --staged видит baseline по не-ASCII пути [exit 0]", afterBaseline.status === 0, afterBaseline.out)
+      check("quotepath: baseline не скрывает добавленные строки в --staged [exit 1]", afterBaseline.status === 1 && afterBaseline.out.includes("файл.ts:1"), afterBaseline.out)
+      const fullWithBaseline = runCli(["scan"], uniDir)
+      check("quotepath: полный scan применяет baseline к не-ASCII пути [exit 0]", fullWithBaseline.status === 0, fullWithBaseline.out)
     } finally {
       rmSync(uniDir, { recursive: true, force: true })
     }
