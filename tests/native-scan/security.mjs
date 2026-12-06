@@ -10,8 +10,8 @@ const env = { ...process.env, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1",
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[key]
 function run(dir, args, input, extra = {}) { const r = spawnSync(cli, args, { cwd: dir, env: { ...env, ...extra }, input, encoding: "utf8", timeout: 30000 }); assert.equal(r.error, undefined, r.error?.message); assert.equal(r.signal, null); return r }
 function mcp(dir) {
-  const input = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan", arguments: {} } }) + "\n"
-  const r = run(dir, ["--mcp"], input); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout).result
+  const input = [ { jsonrpc: "2.0", id: 99, method: "initialize", params: { protocolVersion: "2025-11-25" } }, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan", arguments: {} } } ].map(JSON.stringify).join("\n") + "\n"
+  const r = run(dir, ["--mcp"], input); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split("\n").map(JSON.parse).find((reply) => reply.id === 1).result
 }
 try {
   for (const kind of ["fifo", "symlink", "dangling", "hardlink", "oversize"]) {

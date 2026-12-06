@@ -48,9 +48,9 @@ try {
   if(process.platform!=="win32"){
     rmSync(join(docs,"docs"),{recursive:true});symlinkSync(diff,join(docs,"docs"));assert.throws(()=>checkBrokenDocRefs(docs),/symlink/)
     writeFileSync(join(docs,"main.js"),"const x = 1\n");const out=run(docs,"--drift","main.js");assert.equal(out.status,2);assert.match(out.stderr,/symlink/)
-    const requests=[{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"drift"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
+    const requests=[{jsonrpc:"2.0",id:99,method:"initialize",params:{protocolVersion:"2025-11-25"}},{jsonrpc:"2.0",method:"notifications/initialized"},{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"drift"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
     const response=spawnSync(process.execPath,[cli,"--mcp"],{cwd:docs,env,encoding:"utf8",input:requests.map(JSON.stringify).join("\n")+"\n",timeout:15000})
-    assert.equal(response.status,0,response.stderr);const replies=response.stdout.trim().split("\n").map(JSON.parse);assert.equal(replies[0].result.isError,true);assert.deepEqual(replies[1].result,{})
+    assert.equal(response.status,0,response.stderr);const replies=response.stdout.trim().split("\n").map(JSON.parse);assert.equal(replies.find((r) => r.id === 1).result.isError,true);assert.deepEqual(replies.find((r) => r.id === 2).result,{})
   }
   const fakeDir=join(root,"fake");mkdirSync(fakeDir);writeFileSync(join(fakeDir,"AGENTS.md"),"hello\n")
   const injection=`

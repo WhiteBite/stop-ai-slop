@@ -28,9 +28,9 @@ try {
   assert.throws(()=>collectSupplyChainFiles(["."],deep),/depth 64/)
   const out=spawnSync(process.execPath,[cli,"--integrity"],{cwd:deep,env,encoding:"utf8",timeout:15000})
   assert.equal(out.error,undefined,out.error?.message); assert.equal(out.status,2); assert.match(out.stderr,/depth 64/)
-  const request = [{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"integrity"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
+  const request = [{jsonrpc:"2.0",id:99,method:"initialize",params:{protocolVersion:"2025-11-25"}},{jsonrpc:"2.0",method:"notifications/initialized"},{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"integrity"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
   const mcp=spawnSync(process.execPath,[cli,"--mcp"],{cwd:deep,env,encoding:"utf8",input:request.map(JSON.stringify).join("\n")+"\n",timeout:15000})
-  assert.equal(mcp.status,0,mcp.stderr); const replies=mcp.stdout.trim().split("\n").map(JSON.parse); assert.equal(replies[0].result.isError,true); assert.deepEqual(replies[1].result,{})
+  assert.equal(mcp.status,0,mcp.stderr); const replies=mcp.stdout.trim().split("\n").map(JSON.parse); assert.equal(replies.find((r) => r.id === 1).result.isError,true); assert.deepEqual(replies.find((r) => r.id === 2).result,{})
   const inject=`
     const fs = require('node:fs'), {syncBuiltinESMExports} = require('node:module'); const [mod, root, mode]=process.argv.slice(1); let n=0, closed=false;
     const open=fs.opendirSync; fs.opendirSync=function(path,...args) { if(path!==root)return open.call(this,path,...args); if(mode==='open')throw new Error('denied'); return {readSync(){if(mode==='read')throw new Error('injected read'); n++; return {name: mode==='selected' ? 'README.'+n+'.md' : 'x'+n+'.txt',isDirectory(){return false}}},closeSync(){closed=true}} };

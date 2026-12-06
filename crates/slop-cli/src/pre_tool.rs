@@ -106,12 +106,11 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
                     if sub != "paths" || !safe_path_pattern(path, true) {
                         return None;
                     }
-                } else if let Some(entry) = raw.strip_prefix("      ") {
+                } else {
+                    let entry = raw.strip_prefix("      ")?;
                     if sub != "rules" || !safe_rule_entry(entry) {
                         return None;
                     }
-                } else {
-                    return None;
                 }
             } else {
                 let body = raw.strip_prefix("  ")?;
@@ -152,7 +151,8 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
                 {
                     return None;
                 }
-            } else if let Some(pattern) = raw.strip_prefix("ticketPattern: ") {
+            } else {
+                let pattern = raw.strip_prefix("ticketPattern: ")?;
                 let pattern = if (pattern.starts_with('\'') && pattern.ends_with('\''))
                     || (pattern.starts_with('"') && pattern.ends_with('"'))
                 {
@@ -168,8 +168,6 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
                 {
                     return None;
                 }
-            } else {
-                return None;
             }
         }
     }

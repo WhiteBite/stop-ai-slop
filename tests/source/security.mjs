@@ -25,7 +25,7 @@ function verify(root) {
     const out = run(root, args, input); assert.equal(out.error, undefined, `${args}: ${out.error?.message}`); assert.equal(out.status, 2, `${args}: ${out.stdout} ${out.stderr}`)
   }
   assert.equal(readFileSync(join(root, "stop-ai-slop.baseline.txt"), "utf8"), saved)
-  const messages = [{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_scan",arguments:{path:"."}}},{jsonrpc:"2.0",id:2,method:"ping"}]
+  const messages = [{jsonrpc:"2.0",id:99,method:"initialize",params:{protocolVersion:"2025-11-25"}},{jsonrpc:"2.0",method:"notifications/initialized"},{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_scan",arguments:{path:"."}}},{jsonrpc:"2.0",id:2,method:"ping"}]
   const out = run(root, ["--mcp"], messages.map(JSON.stringify).join("\n") + "\n")
   assert.equal(out.status, 0, out.stderr); const replies = out.stdout.trim().split("\n").map(JSON.parse)
   assert.equal(replies.find((r) => r.id === 1).result.isError, true); assert.deepEqual(replies.find((r) => r.id === 2).result, {})

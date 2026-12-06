@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url))
 const scanner = join(root, "skill/scripts/scan.mjs")
 const native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
 const fixtures = JSON.parse(readFileSync(join(root, "tests/oracle/v2-hook-payload.json"), "utf8"))
-const dir = mkdtempSync(join(tmpdir(), "slop-native-hook-"))
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-native-hook-")))
 let compared = 0, delegated = 0
 function run(executable, args, cwd, input, extra = {}) {
   const env = { ...process.env, STOP_AI_SLOP_NO_BREAKER: "1", STOP_AI_SLOP_LANG: "en", ...extra }
