@@ -1,3 +1,4 @@
+#[cfg(unix)]
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -12,8 +13,9 @@ impl TempDir {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("slop-hook-test-{}-{unique}", std::process::id()));
+        let dir = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("slop-hook-test-{}-{unique}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -24,6 +26,7 @@ impl Drop for TempDir {
     }
 }
 
+#[cfg(unix)]
 fn substitute(value: &Value, from: &str, to: &str) -> Value {
     let serialized = serde_json::to_string(value).unwrap();
     let from = serde_json::to_string(from).unwrap();
@@ -32,6 +35,7 @@ fn substitute(value: &Value, from: &str, to: &str) -> Value {
         .unwrap()
 }
 
+#[cfg(unix)]
 #[test]
 fn persisted_transitions_match_node() {
     let fixture: Value =
@@ -108,6 +112,17 @@ fn persisted_transitions_match_node() {
             );
         }
     }
+}
+
+#[cfg(not(unix))]
+#[test]
+fn unsupported_persistence_does_not_write() {
+    let dir = TempDir::new();
+    let state = dir.0.join("state.json");
+    let record =
+        slop_hook::breaker::record_block_at(&state, "file.ts", &["x".into()], 1, false).unwrap();
+    assert!(record.write_result.is_err());
+    assert!(!state.exists());
 }
 
 #[test]

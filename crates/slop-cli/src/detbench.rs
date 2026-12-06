@@ -159,14 +159,16 @@ mod tests {
 
     #[test]
     fn refuses_changed_corpus_after_preflight() {
-        let dir = std::env::temp_dir().join(format!(
-            "slop-detbench-version-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let dir = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!(
+                "slop-detbench-version-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("corpus.json");
         fs::write(&path, b"[1]").unwrap();

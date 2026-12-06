@@ -8,9 +8,9 @@ let tail = "", lines = "", pending = "", spawnError = null
 const collect = (chunk, stream) => {
   stream.write(chunk)
   const text = chunk.toString("utf8")
-  tail = (tail + text).slice(-12000)
+  tail = (tail + text).slice(-900)
   const pieces = (pending + text).split(/\r?\n/); pending = pieces.pop()
-  for (const line of pieces) if (/\b(?:FAIL|FAILED|error|panicked)\b/i.test(line)) lines = (lines + line + "\n").slice(-6000)
+  for (const line of pieces) if (/^(?:FAIL\b|error(?:\[|:)|.*\bFAILED\b|thread .*panicked|self-test:)/i.test(line)) lines = (lines + line + "\n").slice(-900)
 }
 child.stdout.on("data", (chunk) => collect(chunk, process.stdout))
 child.stderr.on("data", (chunk) => collect(chunk, process.stderr))

@@ -12,15 +12,14 @@ pub fn zero_width_hit(line: &str, line_index: Option<usize>) -> bool {
         match ch {
             '\u{200b}' | '\u{200c}' | '\u{2060}' => return true,
             '\u{feff}' if !(line_index == Some(0) && idx == 0) => return true,
-            '\u{200d}' => {
+            '\u{200d}'
                 if !idx
                     .checked_sub(1)
                     .and_then(|p| chars.get(p))
                     .is_some_and(|c| emoji(*c))
-                    || !chars.get(idx + 1).is_some_and(|c| emoji(*c))
-                {
-                    return true;
-                }
+                    || !chars.get(idx + 1).is_some_and(|c| emoji(*c)) =>
+            {
+                return true;
             }
             _ => {}
         }
