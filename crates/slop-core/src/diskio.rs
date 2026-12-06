@@ -40,14 +40,14 @@ pub fn read_scannable(path: &Path) -> io::Result<Option<String>> {
     Ok(is_scannable(&text).then_some(text))
 }
 
-/// Bounded optimistic source read on Unix; other platforms retain the legacy reader.
+/// Bounded optimistic source read on Unix and Windows; other platforms retain the legacy reader.
 pub fn read_scannable_snapshot(path: &Path) -> io::Result<(Option<String>, usize)> {
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let bytes = crate::stable_file::read_optional(path)
         .map_err(io::Error::other)?
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "source file disappeared"))?
         .bytes;
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     let bytes = fs::read(path)?;
     let size = bytes.len();
     let text = decode_text(&bytes);

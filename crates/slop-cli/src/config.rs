@@ -7,7 +7,7 @@ use slop_core::{
 };
 use slop_format::is_harness_rule;
 use std::{collections::HashMap, path::Path};
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 use std::{fs, io};
 
 #[derive(Default)]
@@ -145,7 +145,7 @@ fn path_matches(rel: &str, pattern: &str) -> bool {
 impl Config {
     pub fn load(root: &Path) -> Result<Self, String> {
         let path = root.join(".stop-ai-slop.yaml");
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         let text = match slop_core::stable_file::read_optional(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?
         {
@@ -154,7 +154,7 @@ impl Config {
             }
             None => return Ok(Self::default()),
         };
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),

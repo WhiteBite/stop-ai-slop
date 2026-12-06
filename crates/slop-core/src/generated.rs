@@ -4,7 +4,7 @@ use crate::{
     baseline::{js_trim, js_whitespace},
     profiles::{by_name, comment_lines, profile_for},
 };
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 use std::fs;
 use std::{
     cell::RefCell,
@@ -295,12 +295,12 @@ pub fn gitattr_glob_matches(pattern: &str, path: &str) -> bool {
 /// Missing `.gitattributes` means no exemptions; other read errors are reported.
 pub fn load_gitattributes(root: &Path) -> io::Result<Vec<GitAttribute>> {
     let path = root.join(".gitattributes");
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let bytes = match crate::stable_file::read_optional(&path).map_err(io::Error::other)? {
         Some(snapshot) => snapshot.bytes,
         None => return Ok(Vec::new()),
     };
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     let bytes = match fs::read(path) {
         Ok(text) => text,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),

@@ -1177,3 +1177,24 @@ with registry metadata is not proof of actual client compatibility. Golden
 fixtures, install/doctor tests and injected registry-drift tests passed on Linux;
 Node 18/20/22 focused tests passed. File-system races, non-transactional
 multi-file publication, real clients, macOS/Windows and external CI remain open.
+
+### Windows optimistic read snapshots (SEC-03 follow-up)
+
+The Windows native reader now checks path components for reparse points and
+uses an `OPEN_REPARSE_POINT` handle, disk file type, volume and file index,
+link count, file size, attributes and creation/write/change times. It bounds
+reads and compares independently opened handles before and after the read;
+unsupported handle information fails closed. Source, config, baseline and root
+attributes now use this reader on Windows as well as staged consistency and
+nested attributes. The Node hook resolves Windows short/long aliases for
+existing files and missing leaves before matching repository-relative generated
+rules, after the normal source path check.
+
+These are optimistic checks, not an atomic snapshot: component checks can race,
+filesystems may provide unreliable identities or timestamps, and network or
+hostile filesystems have not been validated. Windows native writes and other
+Git paths still have separate weaker implementations; the native pre-tool
+continues to delegate on Windows. A cross-target compile check used a third-party
+Rust toolchain; Windows execution, adversarial filesystem tests and external
+review are still required. The GitHub matrix must be rerun before claiming
+Windows parity.
