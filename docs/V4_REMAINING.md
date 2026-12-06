@@ -608,11 +608,14 @@ include the 50 prose fixtures, binary data, chunk boundaries and prose examples
 on both sides of the 0.36 cutoff. Rhythm findings also match the recorded Node
 fixtures with this provider. On Linux, 86 feature-enabled CLI differential
 checks cover fixtures, 64 generated stress files, configuration, reporting,
-stdin, diff and staged modes against Node 18.20.8, 20.19.6 and 22.22.3. `node-deflate-experiment` adds Linux, macOS and
-Windows CI jobs against Node 18/20/22; their results are not yet confirmed.
-This finite corpus is not proof of parity for other versions, architectures or
-inputs. The pinned copy also needs a security-update policy and review before
-distribution.
+stdin, diff and staged modes against Node 18.20.8, 20.19.6 and 22.22.3.
+GitHub run 47594541137 passed the Linux, macOS and Windows `node-deflate-experiment`
+jobs against Node 18/20/22, including staged rhythm. The extended 379-input,
+4 MiB corpus passed locally against Linux Node 18/20/22 but still needs the same
+matrix run. This finite corpus is not proof of parity for
+other versions, architectures or inputs. `docs/NATIVE_RHYTHM_POLICY.md` sets a
+conservative update and advisory-review policy, but no actual security review or
+advisory-monitoring infrastructure is claimed.
 
 The Chromium modification matters: on Linux, zlib-rs 0.6.9 had 109 different
 lengths in 200 exploratory inputs, and stock zlib 1.3.1 via flate2 had 158 in

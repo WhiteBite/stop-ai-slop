@@ -3,12 +3,12 @@ import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
 const native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
-const dir = mkdtempSync(join(tmpdir(), "native-mcp-"))
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "native-mcp-")))
 const repo = join(dir, "foreign repo"), nested = join(repo, "nested"), plain = join(dir, "plain")
 mkdirSync(nested, { recursive: true }); mkdirSync(plain)
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null" }
