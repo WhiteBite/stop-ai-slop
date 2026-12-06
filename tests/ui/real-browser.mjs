@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { rm } from "node:fs/promises"
 import { createServer } from "node:http"
 import { once } from "node:events"
 import { tmpdir } from "node:os"
@@ -33,7 +34,7 @@ const server = createServer((request, response) => {
 await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve) })
 const args = ["--headless=new", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--remote-allow-origins=*", `--user-data-dir=${profile}`, "about:blank"]
 if (process.env.SLOP_TEST_CHROME_NO_SANDBOX === "1") args.unshift("--no-sandbox")
-const child = spawn(chrome, args, { stdio: ["ignore", "ignore", "pipe"] })
+const child = spawn(chrome, args, { detached: process.platform !== "win32", stdio: ["ignore", "ignore", "pipe"] })
 let stderr = ""
 child.stderr.setEncoding("utf8"); child.stderr.on("data", (data) => { stderr += data })
 const exited = once(child, "exit").catch(() => [])
@@ -76,16 +77,25 @@ try {
   await assert.rejects(() => runCdpRenderAudit(`${base}/hang`, { cdp: endpoint, widths: [375], timeoutMs: 500 }), /load timeout/)
   console.log("real CDP browser: overflow, targets, contrast, widow, slow load and timeout passed")
 } finally {
-  child.kill("SIGTERM")
+  const signalBrowser = (signal) => {
+    if (child.pid === undefined) return
+    try {
+      if (process.platform === "win32") child.kill(signal)
+      else process.kill(-child.pid, signal)
+    } catch (error) { if (error.code !== "ESRCH") throw error }
+  }
+  signalBrowser("SIGTERM")
   let timer
   await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 3000) })])
   clearTimeout(timer)
-  if (child.exitCode === null && child.signalCode === null) {
-    child.kill("SIGKILL")
-    await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("browser did not exit after SIGKILL")), 3000) })])
-    clearTimeout(timer)
+  // Chrome may leave descendants running after its main process exits.
+  signalBrowser("SIGKILL")
+  if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
+    try {
+      await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("browser did not exit after SIGKILL")), 3000) })])
+    } finally { clearTimeout(timer) }
   }
   server.closeAllConnections?.()
   await new Promise((resolve) => server.close(resolve))
-  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  await rm(profile, { recursive: true, force: true, maxRetries: 12, retryDelay: 100 })
 }

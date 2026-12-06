@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("../..", import.meta.url)), native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
-const dir = mkdtempSync(join(tmpdir(), "slop-native-detbench-")), corpus = join(dir, "corpus.json")
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-native-detbench-"))), corpus = join(dir, "corpus.json")
 function run(input, args = ["--detbench"]) {
   if (input !== null) writeFileSync(corpus, input)
   const out = spawnSync(native, args, { cwd: dir, env: { ...process.env, STOP_AI_SLOP_DETBENCH: corpus }, encoding: "utf8", timeout: 30000 })

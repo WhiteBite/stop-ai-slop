@@ -16,10 +16,10 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   against the locked crates.io archives; it is not a trusted release build.
 - Draft PR #11 triggered the GitHub matrix. On commit `c9cf390`, `slop` run
   47597010571 passed Rust core, Windows native smoke, Linux/Windows self-tests
-  and all nine compression/rhythm jobs. The macOS native smoke failed while
-  creating an invalid UTF-8 filename on a filesystem that rejects it. In run
-  47609260928 the fixture progressed past that test and failed later on the
-  macOS `/var` alias in a transcript path; another fixture change needs a run.
+  and all nine compression/rhythm jobs. Run 47609571680 progressed beyond the
+  invalid filename and transcript tests, but macOS native smoke failed at a
+  detbench fixture with a non-physical temporary path, and Linux browser smoke
+  failed cleaning up the Chrome profile. Follow-up changes require another run.
   The PR co-ship gate also failed because the combined PR diff modifies detector
   and baseline semantics. Windows handle snapshot and
   junction tests passed, but broader adversarial tests and independent review
