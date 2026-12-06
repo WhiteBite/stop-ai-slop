@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 if (process.platform === "win32") { console.log("prompt launcher: POSIX only; skipped"); process.exit(0) }
 const root = fileURLToPath(new URL("../..", import.meta.url)), native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
-const dir = mkdtempSync(join(tmpdir(), "slop-prompt-launcher-")), project = join(dir, "project"), skill = join(dir, "copy with spaces", "stop-ai-slop", "skill")
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-prompt-launcher-"))), project = join(dir, "project"), skill = join(dir, "copy with spaces", "stop-ai-slop", "skill")
 mkdirSync(project); mkdirSync(join(dir, "copy with spaces", "stop-ai-slop"), { recursive: true }); cpSync(join(root, "skill"), skill, { recursive: true })
 const scanner = join(skill, "scripts/scan.mjs"), launcher = join(skill, "scripts/pre-tool-native.sh")
 const env = { ...process.env, STOP_AI_SLOP_NATIVE_BIN: native, STOP_AI_SLOP_NO_BREAKER: "1", STOP_AI_SLOP_LANG: "en", TMPDIR: dir }

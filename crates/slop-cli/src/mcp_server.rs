@@ -38,6 +38,15 @@ fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
     if !root.is_absolute() {
         return Err("git returned a non-absolute root".into());
     }
+    #[cfg(windows)]
+    let (abs, root) = {
+        slop_core::stable_file::require_existing_path(&abs)?;
+        slop_core::stable_file::require_existing_path(&root)?;
+        (
+            fs::canonicalize(&abs).map_err(|e| e.to_string())?,
+            fs::canonicalize(&root).map_err(|e| e.to_string())?,
+        )
+    };
     Ok((abs.to_str().ok_or("non-UTF-8 path")?.to_owned(), root))
 }
 

@@ -99,7 +99,7 @@ jobs:
         run: |
           chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$chrome" ]; then echo "Chrome not installed: skipped"; exit 0; fi
-          SLOP_TEST_CHROME="$chrome" SLOP_TEST_CHROME_NO_SANDBOX=1 node tests/ui/real-browser.mjs
+          SLOP_TEST_CHROME="$chrome" SLOP_TEST_CHROME_NO_SANDBOX=1 node skill/scripts/ci-annotate.mjs node tests/ui/real-browser.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/trend-history.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/process.mjs
