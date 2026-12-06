@@ -14,15 +14,15 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 triggered the actual GitHub matrix. On commit `ea0b4e6`,
-  `slop` run 47595236903 was still in progress when recorded; Rust core and the
-  deflate/rhythm differential jobs passed on Windows, macOS and Linux across
-  Node 18/20/22. Windows handle snapshot and junction unit tests passed, but
-  broader adversarial tests and independent review remain necessary; native
-  Windows writes use a separate legacy implementation. The run has failures in
-  macOS launcher fixtures, Windows native MCP path aliases, the Linux browser
-  smoke and the co-ship gate. Follow-up changes need another run; passing jobs do
-  not establish a green matrix.
+- Draft PR #11 triggered the GitHub matrix. On commit `c9cf390`, `slop` run
+  47597010571 passed Rust core, Windows native smoke, Linux/Windows self-tests
+  and all nine compression/rhythm jobs. The macOS native smoke failed while
+  creating an invalid UTF-8 filename on a filesystem that rejects it; a fixture
+  change needs another run. The PR co-ship gate also failed because the combined
+  PR diff modifies detector and baseline semantics. Windows handle snapshot and
+  junction tests passed, but broader adversarial tests and independent review
+  remain necessary; native Windows writes use a separate legacy implementation.
+  Passing jobs do not establish a green matrix or release readiness.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 
@@ -32,7 +32,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | --- | --- | --- |
 | **REF-03** | Audit all remaining cited research and numerical claims against pinned primary sources; record license, claim, accepted/rejected idea, implementation and test. | Selected references only have been audited; no external corpus or third-party experiment has been reproduced. |
 | **SEC-01** | Review and implement a trusted-verifier receipt protocol, protected issuer, snapshot binding, challenges/replay protection and adversarial validation. | Requires independent trust policy, key custody and isolation design; v1 SHA-256 receipts are not signatures or proof of execution. |
-| **SEC-03** | Audit remaining Node file/process/Git surfaces, nested attributes, bounded traversal and writer failures; test hostile inputs and races. | Optimistic snapshots and process groups are not a sandbox or atomic transaction. Native respects root precedence and fails closed on unsafe nested metadata; a Windows handle-based reader is pending platform validation. Diff now has a static index/base-tree preflight, but races and system/nonstandard global attributes remain; other Git and filesystem gaps remain. |
+| **SEC-03** | Audit remaining Node file/process/Git surfaces, nested attributes, bounded traversal and writer failures; test hostile inputs and races. | Optimistic snapshots and process groups are not a sandbox or atomic transaction. Native respects root precedence and fails closed on unsafe nested metadata; Windows handle-based reader tests and native smoke passed in CI, but security review is pending. Diff now has a static index/base-tree preflight, but races and system/nonstandard global attributes remain; other Git and filesystem gaps remain. |
 | **SEC-02** | Design ownership, migration/uninstall and multi-file preflight/rollback for installer surfaces; exercise conflicts, interruptions, links and permission handling. | Current writes are optimistic and non-transactional; cross-platform and real-harness behavior is not established. |
 | **INT-01** | Test installation, hook events, payloads, stdout/stderr, exit and fallback against actual versions of Codex, Devin, Copilot and Claude; extend to other advertised surfaces. | Registry entries and mocked adapters do not prove compatibility. Requires access to the actual clients and documented versions. |
 | **REL-01** | Run artifact workflows on the intended default branch and runners; verify download, expected workflow/ref/commit attestations and negative cases. | No artifact workflow run has been established. A checksum next to an artifact is not independent authentication. |
@@ -67,9 +67,10 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   authenticate their issuer. Mutation rejects shell exit 126/127 as ambiguous,
   including intentional test exits, but other infrastructure failures can still
   be counted as kills. CDP can access network targets and is not a sandbox.
-- Linux Node 18/20/22 focused tests and local self-test are evidence only for
-  those tested paths. Real clients, other OS, remote CI and a trusted `--locked`
-  Rust build remain unverified until separately run and recorded.
+- GitHub CI exercises a locked Rust build and selected suites on Linux, Windows
+  and macOS; run 47597010571 was not fully green. Passing those suites is not
+  evidence of comprehensive platform coverage, real-client interoperability or
+  a verified release artifact.
 - Installer, doctor and generated harness inventory share adapter declarations;
   registry consistency checks do not verify real client behavior, ownership or
   transactional installation. Claude optional events remain explicit overrides.

@@ -65,7 +65,7 @@ function report(detector, baseline) {
   console.log("baseline-semantics:")
   for (const p of baseline) console.log("  - " + p)
   console.log(
-    'правка детектора и baseline одним ченджсетом скрывает причину регресса маскинга — разнесите на два коммита или дайте --allow-coship "<причина>" (docs/TECH_DEBT.md)',
+    'правка детектора и baseline одним ченджсетом скрывает причину регресса маскинга — разделите changeset (для CI это весь PR diff) или дайте --allow-coship "<причина>" (docs/TECH_DEBT.md)',
   )
 }
 
@@ -91,8 +91,8 @@ function main(argv) {
       i++
     } else if (a === "--allow-coship") {
       allowReason = argv[i + 1]
-      if (allowReason === undefined || allowReason.startsWith("--")) {
-        console.error("coship-gate: --allow-coship требует причину")
+      if (allowReason === undefined || allowReason.startsWith("--") || allowReason.trim() === "" || allowReason.length > 1000 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(allowReason)) {
+        console.error("coship-gate: --allow-coship требует непустую однострочную причину (не более 1000 символов, без управляющих символов)")
         return 2
       }
       i++

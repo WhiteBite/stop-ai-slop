@@ -59,8 +59,15 @@ try {
   for (const args of [["--before", "x"], ["--ui", "--before", "x", "--kept", "node.json"], ["--ui", "--before", "../outside"], ["--ui", "--kept", "../outside"], ["--ui", "--before", "x", "--staged"], ["--ui", "--before", "x", "--format", "json"]]) assert.equal(native(...args).status, 2, args.join(" "))
   if (process.platform !== "win32") {
     const badName = Buffer.concat([Buffer.from(`${dir}/`), Buffer.from([0xff]), Buffer.from(".html")])
-    writeFileSync(badName, "<a href='/x'>x</a>")
-    assert.equal(native("--ui", "--before", "non-utf.json").status, 2); rmSync(badName)
+    let supportsInvalidName = true
+    try { writeFileSync(badName, "<a href='/x'>x</a>") } catch (error) {
+      if (!["EILSEQ", "EINVAL"].includes(error.code)) throw error
+      supportsInvalidName = false
+      console.log(`native UI snapshots: invalid UTF-8 filename test skipped (filesystem ${error.code})`)
+    }
+    if (supportsInvalidName) {
+      try { assert.equal(native("--ui", "--before", "non-utf.json").status, 2) } finally { rmSync(badName) }
+    }
     symlinkSync(join(dir, "node.json"), join(dir, "linked.json")); assert.equal(native("--ui", "--kept", "linked.json").status, 2)
     symlinkSync(join(dir, "skip"), join(dir, "linked-dir")); assert.equal(native("--ui", "--before", "linked-dir/new.json").status, 2)
     symlinkSync(join(dir, "page.html"), join(dir, "linked.html")); assert.equal(native("--ui", "--before", "new.json").status, 2)
