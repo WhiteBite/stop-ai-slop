@@ -64,16 +64,23 @@ function hslToRgb(h, s, l) {
 
 export function parseColor(raw, cssVars = null) {
   if (typeof raw !== "string") return null
-  let s = raw.trim().replace(CSS_IMPORTANT_RE, "").trim()
-  const varMatch = CSS_VAR_RE.exec(s)
-  if (varMatch !== null) {
+  let s = raw
+  const seen = new Set()
+  for (;;) {
+    if (typeof s !== "string") return null
+    s = s.trim().replace(CSS_IMPORTANT_RE, "").trim()
+    const varMatch = CSS_VAR_RE.exec(s)
+    if (varMatch === null) break
     const resolved = cssVars?.get(varMatch[1])
-    if (resolved) return parseColor(resolved, cssVars)
-    if (varMatch[2]) return parseColor(varMatch[2], cssVars)
-    return null
+    if (resolved) {
+      if (seen.has(varMatch[1]) || seen.size >= 256) return null
+      seen.add(varMatch[1])
+      s = resolved
+    } else if (varMatch[2]) s = varMatch[2]
+    else return null
   }
   const lower = s.toLowerCase()
-  if (lower in NAMED_COLORS) {
+  if (Object.hasOwn(NAMED_COLORS, lower)) {
     const [r, g, b, a] = NAMED_COLORS[lower]
     return { r, g, b, a }
   }
