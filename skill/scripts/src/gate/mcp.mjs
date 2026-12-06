@@ -23,17 +23,17 @@ export const MCP_TOOLS = [
   {
     name: "slop_scan",
     description: "Полное сканирование каталога на slop-комментарии",
-    inputSchema: { type: "object", properties: { path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" } }, required: [] },
+    inputSchema: { type: "object", properties: { path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" } }, required: [], additionalProperties: false },
   },
   {
     name: "slop_explain",
     description: "Обоснование правила (Why/Instead/Write/Ignore)",
-    inputSchema: { type: "object", properties: { ruleId: { type: "string" } }, required: ["ruleId"] },
+    inputSchema: { type: "object", properties: { ruleId: { type: "string", minLength: 1 } }, required: ["ruleId"], additionalProperties: false },
   },
   {
     name: "slop_baseline",
     description: "Записи baseline текущего git-корня",
-    inputSchema: { type: "object", properties: {}, required: [] },
+    inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   {
     name: "slop_harness",
@@ -46,6 +46,7 @@ export const MCP_TOOLS = [
         format: { type: "string", enum: ["agent", "text", "json"], description: "Формат вывода (по умолчанию agent)" },
       },
       required: [],
+      additionalProperties: false,
     },
   },
 ]
@@ -57,20 +58,24 @@ export function mcpToolResult(text, isError = false, protocolVersion) {
   }
 }
 export function mcpCallTool(name, args, protocolVersion) {
-  if (args !== undefined && args !== null && (typeof args !== "object" || Array.isArray(args))) {
+  if (args !== undefined && (args === null || typeof args !== "object" || Array.isArray(args))) {
     return mcpToolResult("tool arguments must be an object", true, protocolVersion)
   }
-  if ((name === "slop_scan" || name === "slop_harness") && args?.path != null && typeof args.path !== "string") {
+  const schema = MCP_TOOLS.find((tool) => tool.name === name)?.inputSchema
+  if (schema && Object.keys(args ?? {}).some((key) => !Object.hasOwn(schema.properties, key))) {
+    return mcpToolResult("unknown tool argument", true, protocolVersion)
+  }
+  if ((name === "slop_scan" || name === "slop_harness") && args?.path !== undefined && typeof args.path !== "string") {
     return mcpToolResult("path must be a string", true, protocolVersion)
   }
   if (name === "slop_explain" && (typeof args?.ruleId !== "string" || args.ruleId === "")) {
     return mcpToolResult("ruleId must be a non-empty string", true, protocolVersion)
   }
   if (name === "slop_harness") {
-    if (args?.layer != null && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones"].includes(args.layer))) {
+    if (args?.layer !== undefined && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones"].includes(args.layer))) {
       return mcpToolResult("unsupported layer", true, protocolVersion)
     }
-    if (args?.format != null && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
+    if (args?.format !== undefined && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
       return mcpToolResult("unsupported format", true, protocolVersion)
     }
   }

@@ -88,23 +88,13 @@ fn call_tool(
     protocol: Option<&str>,
     lang: Language,
 ) -> Result<Value, String> {
-    if args.is_some_and(|v| !v.is_null() && !v.is_object()) {
-        return Err("tool arguments must be an object".into());
-    }
     let name = name
         .and_then(Value::as_str)
         .ok_or("tool name must be a string")?;
-    if name == "slop_explain"
-        && args
-            .and_then(|v| v.get("ruleId"))
-            .and_then(Value::as_str)
-            .is_none_or(|s| s.is_empty())
-    {
-        return Err("ruleId must be a non-empty string".into());
-    }
+    mcp_tool::validate_args(name, args).map_err(str::to_owned)?;
     match name {
         "slop_explain" | "slop_baseline" => mcp_tool::evaluate(
-            &json!({"name":name,"arguments":args,"protocolVersion":protocol}),
+            &json!({"name":name,"arguments":args.unwrap_or(&json!({})),"protocolVersion":protocol}),
             lang,
         )
         .ok_or_else(|| "unsupported tool arguments or baseline I/O".into()),

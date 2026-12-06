@@ -52,10 +52,63 @@ fn baseline() -> Option<String> {
     })
 }
 
+pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'static str> {
+    let obj = match args {
+        None => None,
+        Some(Value::Object(obj)) => Some(obj),
+        Some(_) => return Err("tool arguments must be an object"),
+    };
+    let allowed: Option<&[&str]> = match name {
+        "slop_scan" => Some(&["path"]),
+        "slop_explain" => Some(&["ruleId"]),
+        "slop_baseline" => Some(&[]),
+        "slop_harness" => Some(&["path", "layer", "format"]),
+        _ => None,
+    };
+    if let (Some(obj), Some(allowed)) = (obj, allowed) {
+        if obj.keys().any(|key| !allowed.contains(&key.as_str())) {
+            return Err("unknown tool argument");
+        }
+    }
+    let get = |key: &str| obj.and_then(|value| value.get(key));
+    if matches!(name, "slop_scan" | "slop_harness")
+        && get("path").is_some_and(|value| !value.is_string())
+    {
+        return Err("path must be a string");
+    }
+    if name == "slop_explain"
+        && get("ruleId")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
+        return Err("ruleId must be a non-empty string");
+    }
+    if name == "slop_harness" {
+        if get("layer").is_some_and(|value| {
+            value
+                .as_str()
+                .is_none_or(|s| !["all", "integrity", "arch", "drift", "clones"].contains(&s))
+        }) {
+            return Err("unsupported layer");
+        }
+        if get("format").is_some_and(|value| {
+            value
+                .as_str()
+                .is_none_or(|s| !["agent", "text", "json"].contains(&s))
+        }) {
+            return Err("unsupported format");
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn evaluate(request: &Value, lang: Language) -> Option<Value> {
     let obj = request.as_object()?;
     let protocol = obj.get("protocolVersion").and_then(Value::as_str);
     let name = obj.get("name")?.as_str()?;
+    if let Err(error) = validate_args(name, obj.get("arguments")) {
+        return Some(Protocol::tool_result(error, true, protocol));
+    }
     let (text, error) = match name {
         "slop_explain" => {
             let id = obj.get("arguments").and_then(|args| args.get("ruleId"));

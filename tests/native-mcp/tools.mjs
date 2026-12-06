@@ -54,7 +54,8 @@ try {
   const calls = rules.map(({ id }) => ({ name: "slop_explain", arguments: { ruleId: id } }))
   calls.push(...rules.filter(({ id }) => id.includes("/")).map(({ id }) => ({ name: "slop_explain", arguments: { ruleId: id.split("/").slice(1).join("/") } })))
   calls.push(...["", "unknown", "😀", "__proto__"].map((ruleId) => ({ name: "slop_explain", arguments: { ruleId } })),
-    { name: "slop_explain" }, { name: "slop_explain", arguments: null }, { name: "slop_explain", arguments: { ruleId: null } })
+    { name: "slop_explain" }, { name: "slop_explain", arguments: null }, { name: "slop_explain", arguments: { ruleId: null } },
+    ...[1, [], {}].map((ruleId) => ({ name: "slop_explain", arguments: { ruleId } })))
   for (const lang of ["ru", "en"]) compare(dir, lang, calls, [...MCP_PROTOCOLS, "unknown-version"])
   const baseline = { name: "slop_baseline" }
   compare(dir, "en", [baseline], [...MCP_PROTOCOLS, "unknown-version"])
@@ -76,7 +77,7 @@ try {
   compare(nested, "en", [baseline], [...MCP_PROTOCOLS])
   const missingGit = run(native, ["--mcp-tool-native"], { cwd: nested, env: { ...cleanEnv, PATH: join(dir, "missing-path") }, input: JSON.stringify(baseline) })
   assert.equal(missingGit.status, 75, "missing git must trigger fallback")
-  for (const input of ["{", '{"name":"slop_explain","arguments":{"ruleId":"\\ud800"}}', JSON.stringify({ name: "slop_explain", arguments: { ruleId: 1 } }), JSON.stringify({ name: "slop_explain", arguments: { ruleId: [] } }), JSON.stringify({ name: "slop_explain", arguments: { ruleId: {} } }), JSON.stringify({ name: "slop_scan" }), JSON.stringify({ name: "slop_harness" }), JSON.stringify({ name: "unknown" }), "null"]) fallback(dir, input)
+  for (const input of ["{", '{"name":"slop_explain","arguments":{"ruleId":"\\ud800"}}', JSON.stringify({ name: "slop_scan" }), JSON.stringify({ name: "slop_harness" }), JSON.stringify({ name: "unknown" }), "null"]) fallback(dir, input)
   writeFileSync(file, Buffer.from([0xff, 0xfe, 0x00]))
   fallback(dir, JSON.stringify(baseline))
   rmSync(file); mkdirSync(file)

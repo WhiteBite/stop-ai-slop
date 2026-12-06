@@ -754,11 +754,11 @@ The launcher marks its native child with `STOP_AI_SLOP_NATIVE_LAUNCHER_GROUP=1`;
 
 Node's MCP tool handler rejects non-object arguments, non-string scan paths and
 unknown or incorrectly typed harness layers and formats with a tool error. A
-misspelled layer no longer produces an empty successful report. Missing or null
-optional fields retain their existing defaults. Native MCP already rejects
-unknown layers and formats but full protocol/tool parity, arbitrary arguments,
-real MCP clients and OS coverage are not established by this change. Local
-process tests run on Linux; CI and other platforms require confirmation.
+misspelled layer no longer produces an empty successful report. At that stage,
+missing or null optional fields retained their defaults; MCP-01f below later
+changed the null behavior. Native MCP already rejected unknown layers and
+formats but full protocol/tool parity, real MCP clients and OS coverage were
+not established by this change.
 
 ### Trend history validation (SEC-03ab)
 
@@ -1144,6 +1144,20 @@ real client applications require separate validation. Lifecycle process tests
 and SDK 1.32.2 interop passed on Linux; Windows/macOS and external CI were not
 run. Rust checks used a third-party toolchain and patched GitHub tag sources,
 not a trusted locked crates.io build.
+
+### MCP tool argument validation (MCP-01f)
+
+Node and native reject unknown argument keys, explicit null arguments or null
+optional fields, incorrect types, empty `ruleId`, and unsupported harness
+layers or formats as tool errors before executing the tool. Omitted optional
+arguments still use defaults. The advertised tool schemas now forbid unknown
+properties and declare a nonempty rule ID. Previously some nulls and unknown
+keys were silently ignored, so clients using them must be corrected. Tests
+exercise rejected and valid calls through both stdio servers and compare the
+native one-shot explain/baseline evaluator with Node. This does not validate all
+MCP envelope and lifecycle schemas or prove compatibility with real apps.
+Local native tests use third-party Rust and GitHub tag patches, not the locked
+crates.io build; other platforms and remote CI remain unverified.
 
 ### Harness adapter declarations (REG-01)
 
