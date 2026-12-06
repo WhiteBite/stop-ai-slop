@@ -12,3 +12,14 @@ are project code. This experimental copy is opt-in and must be reviewed for
 security updates when the Node pin changes. `manifest.json` records SHA-256
 hashes of the copied files; `skill/scripts/rust/check-node-zlib.mjs` checks them
 offline. It is not a runtime Node dependency.
+
+For a separate comparison against Git objects in an independently obtained local
+Node repository, run `node skill/scripts/rust/check-node-zlib-upstream.mjs
+/path/to/node-repository`. The repository must contain the pinned commit and
+all 17 relevant blobs locally; lazy fetching is disabled. This comparison checks
+17 files from `deps/zlib`; `CHROMIUM-LICENSE` is checked only against the local
+manifest, not against a pinned Chromium commit. GitHub's API reported the Node
+v22.22.3 annotated tag as verified and pointing at the recorded commit, and the
+17 Node files matched on 2026-11-29. Neither this comparison nor GitHub's
+verification independently establishes the signing key's trust, the complete
+supply chain, the Chromium license provenance, or security of the code.
