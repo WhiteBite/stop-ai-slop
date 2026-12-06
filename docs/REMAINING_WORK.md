@@ -17,9 +17,11 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 - Draft PR #11 triggered the GitHub matrix. On commit `c9cf390`, `slop` run
   47597010571 passed Rust core, Windows native smoke, Linux/Windows self-tests
   and all nine compression/rhythm jobs. The macOS native smoke failed while
-  creating an invalid UTF-8 filename on a filesystem that rejects it; a fixture
-  change needs another run. The PR co-ship gate also failed because the combined
-  PR diff modifies detector and baseline semantics. Windows handle snapshot and
+  creating an invalid UTF-8 filename on a filesystem that rejects it. In run
+  47609260928 the fixture progressed past that test and failed later on the
+  macOS `/var` alias in a transcript path; another fixture change needs a run.
+  The PR co-ship gate also failed because the combined PR diff modifies detector
+  and baseline semantics. Windows handle snapshot and
   junction tests passed, but broader adversarial tests and independent review
   remain necessary; native Windows writes use a separate legacy implementation.
   Passing jobs do not establish a green matrix or release readiness.

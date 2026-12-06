@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, realpathSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-const bin = resolve(process.argv[2] ?? "target/debug/stop-ai-slop"), dir = mkdtempSync(join(tmpdir(), "slop-mutation-diff-"))
+const bin = resolve(process.argv[2] ?? "target/debug/stop-ai-slop"), dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-mutation-diff-")))
 const root = join(dir, "repo"); mkdirSync(root)
 const env = { ...process.env, TMPDIR: dir, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", GIT_AUTHOR_NAME: "tester", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "tester", GIT_COMMITTER_EMAIL: "test@example.invalid" }
 for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[k]

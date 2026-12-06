@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, linkSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 if (process.platform === "win32") {
-  const dir = mkdtempSync(join(tmpdir(), "slop-verify-unsupported-"))
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-verify-unsupported-")))
   try {
     const out = spawnSync(resolve(process.argv[2] ?? "target/debug/stop-ai-slop.exe"), ["--verify", "--cmd", "echo no"], { cwd: dir, encoding: "utf8", timeout: 15000 })
     assert.equal(out.status, 2); assert.match(out.stderr, /POSIX-only/); assert.ok(!existsSync(join(dir, ".stop-ai-slop")))
@@ -15,7 +15,7 @@ if (process.platform === "win32") {
   process.exit(0)
 }
 const repo = fileURLToPath(new URL("../..", import.meta.url)), cli = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
-const nodeCli = join(repo, "skill/scripts/scan.mjs"), dir = mkdtempSync(join(tmpdir(), "slop-native-verify-")), root = join(dir, "project")
+const nodeCli = join(repo, "skill/scripts/scan.mjs"), dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-native-verify-"))), root = join(dir, "project")
 mkdirSync(root)
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[key]
