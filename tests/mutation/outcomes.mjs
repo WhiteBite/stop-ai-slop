@@ -41,11 +41,23 @@ try {
       const json = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", explicit, "--format", "json", "app.js"], { cwd: root, encoding: "utf8" })
       assert.equal(json.status, 2); assert.equal(json.stdout.trim(), ""); assert.match(json.stderr, new RegExp(`exit ${code}`))
     }
+    for (const code of [128, 129, 137, 143, 255]) {
+      const explicit = `if grep -q '!==' app.js; then exit ${code}; fi`
+      await assert.rejects(() => runMutationTest([file], root, { testCmd: explicit }), new RegExp(`exit ${code}`))
+      const json = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", explicit, "--format", "json", "app.js"], { cwd: root, encoding: "utf8" })
+      assert.equal(json.status, 2); assert.equal(json.stdout.trim(), ""); assert.match(json.stderr, new RegExp(`exit ${code}`))
+    }
+    const shellSignal = "if grep -q '!==' app.js; then sh -c 'kill -TERM $$'; result=$?; exit \"$result\"; fi"
+    await assert.rejects(() => runMutationTest([file], root, { testCmd: shellSignal }), /ambiguous shell exit 143/)
+    const ordinary = await runMutationTest([file], root, { testCmd: "if grep -q '!==' app.js; then exit 125; fi" })
+    assert.equal(ordinary.killed, 1)
     // A prior kill must not leak a partial score if a later mutant is ambiguous.
     writeFileSync(file, "if (value === 1) return true;\n")
     const late = "if grep -q '!==' app.js; then exit 1; elif grep -q 'return false' app.js; then exit 127; fi"
     const partial = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", late, "app.js"], { cwd: root, encoding: "utf8" })
     assert.equal(partial.status, 2); assert.match(partial.stderr, /return-true:.*exit 127/); assert.equal(partial.stdout.trim(), "")
+    const partialSignal = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", late.replace("exit 127", "exit 143"), "app.js"], { cwd: root, encoding: "utf8" })
+    assert.equal(partialSignal.status, 2); assert.match(partialSignal.stderr, /return-true:.*exit 143/); assert.equal(partialSignal.stdout.trim(), "")
     writeFileSync(file, source)
     const cliRun = spawnSync(process.execPath, [cli, "--mutate", "--test-cmd", "kill -9 $$", "app.js"], { cwd: root, encoding: "utf8" })
     assert.equal(cliRun.status, 2); assert.doesNotMatch(cliRun.stdout, /killed/)
