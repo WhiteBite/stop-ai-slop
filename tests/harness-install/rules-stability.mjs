@@ -26,7 +26,7 @@ try {
   const expanded = project("expanded"), expandedFile = put(expanded, paths[5], "x".repeat(4 * 1024 * 1024))
   const tooLarge = run(expanded); assert.equal(tooLarge.status, 2); assert.match(tooLarge.stderr, /updated .* exceeds 4 MiB/)
   assert.equal(statSync(expandedFile).size, 4 * 1024 * 1024); missingOthers(expanded, paths[5])
-  const binary = project("nul"), binaryFile = put(binary, paths[5], "text\0binary\n")
+  const binary = project("nul-input"), binaryFile = put(binary, paths[5], "text\0binary\n")
   assert.equal(run(binary).status, 0); assert.equal(readFileSync(binaryFile, "utf8"), "text\0binary\n")
   const manyLines = project("many-lines"), lines = "\n".repeat(512 * 1024) + "x"
   const linesFile = put(manyLines, paths[5], lines), linesResult = run(manyLines)
