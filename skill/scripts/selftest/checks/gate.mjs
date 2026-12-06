@@ -153,8 +153,8 @@ export default async function ({ check, runCli, selfPath }) {
 
     const a6json = runWithInput(selfPath, cfgRoot, ["--pre-tool"], "definitely not json{{{")
     check(
-      "pre-tool A6: битый JSON в stdin — fail-open [exit 0]",
-      a6json.status === 0,
+      "pre-tool A6: битый JSON в stdin — отказ [exit 2]",
+      a6json.status === 2,
       `exit ${a6json.status}: ${a6json.out.slice(0, 200)}`,
     )
 

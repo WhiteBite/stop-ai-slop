@@ -1,0 +1,465 @@
+//! Report formatting for the native engine. No terminal colors are emitted.
+
+mod json;
+mod metadata;
+mod sarif;
+
+use crate::metadata::RULE_TEXTS;
+pub use crate::sarif::to_sarif;
+use slop_core::{cmp_js_strings, Finding, Severity};
+use std::cmp::Ordering;
+
+pub struct TextFields {
+    message: &'static str,
+    why: &'static str,
+    instead: &'static str,
+    write: &'static str,
+    ignore_when: &'static str,
+    do_not: &'static str,
+    if_blocked: &'static str,
+}
+
+pub struct RuleText {
+    id: &'static str,
+    severity: &'static str,
+    harness: bool,
+    ru: TextFields,
+    en: TextFields,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Language {
+    En,
+    Ru,
+}
+
+pub fn is_harness_rule(id: &str) -> bool {
+    rule(id).is_some_and(|r| r.harness)
+}
+
+fn rule(id: &str) -> Option<&'static RuleText> {
+    RULE_TEXTS.iter().find(|rule| rule.id == id)
+}
+
+fn fields(id: &str, lang: Language) -> Option<&'static TextFields> {
+    rule(id).map(|r| match lang {
+        Language::En => &r.en,
+        Language::Ru => &r.ru,
+    })
+}
+
+/// Formats the documented rule, including Node-compatible unqualified IDs.
+pub fn explain_rule(id: &str, lang: Language) -> Option<String> {
+    let found = rule(id).or_else(|| {
+        [
+            "vend/",
+            "integrity/",
+            "arch/",
+            "drift/",
+            "clone/",
+            "ui/",
+            "prose/",
+            "verify/",
+            "epistemic/",
+        ]
+        .iter()
+        .find_map(|prefix| rule(&format!("{prefix}{id}")))
+    })?;
+    let text = match lang {
+        Language::En => &found.en,
+        Language::Ru => &found.ru,
+    };
+    let mut out = format!(
+        "{} [{}]\nMessage: {}\nWhy: {}\nInstead of: {}\nWrite: {}\nIgnore it when: {}",
+        found.id,
+        found.severity,
+        text.message,
+        text.why,
+        text.instead,
+        text.write,
+        text.ignore_when
+    );
+    if found.harness {
+        out.push_str(&format!(
+            "\nDo not: {}\nIf blocked: {}",
+            text.do_not, text.if_blocked
+        ));
+    }
+    Some(out)
+}
+
+pub fn policy(lang: Language) -> String {
+    let first = match lang {
+        Language::En => metadata::POLICY_EN,
+        Language::Ru => metadata::POLICY_RU,
+    };
+    let mut lines = vec![first.to_owned()];
+    lines.extend(RULE_TEXTS.iter().filter(|r| !r.harness).map(|r| {
+        let text = match lang {
+            Language::En => &r.en,
+            Language::Ru => &r.ru,
+        };
+        format!("{} [{}] {}", r.id, r.severity, text.message)
+    }));
+    lines.join("\n")
+}
+
+pub fn known_rule_ids() -> String {
+    RULE_TEXTS
+        .iter()
+        .map(|r| r.id)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn raw_message(id: &str) -> &str {
+    rule(id).map_or(id, |r| r.ru.message)
+}
+
+fn js_space(c: char) -> bool {
+    matches!(c, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}' |
+        '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' |
+        '\u{3000}' | '\u{feff}')
+}
+
+fn sanitize_units(text: &str, max_len: usize) -> Vec<u16> {
+    let mut clean = String::new();
+    let mut space = false;
+    for ch in text.chars() {
+        let cp = ch as u32;
+        if matches!(cp, 9 | 10 | 13) {
+            space = !clean.is_empty();
+        } else if cp < 0x20
+            || cp == 0x7f
+            || matches!(cp, 0x200b..=0x200f | 0x2060 | 0xfeff | 0x202a..=0x202e | 0x2066..=0x2069 | 0xe0000..=0xe007f | 0xe0100..=0xe01ef)
+        {
+            continue;
+        } else if js_space(ch) {
+            space = !clean.is_empty();
+        } else {
+            if space {
+                clean.push(' ');
+                space = false;
+            }
+            clean.push(ch);
+        }
+    }
+    let mut units: Vec<u16> = clean.encode_utf16().collect();
+    if units.len() > max_len {
+        units.truncate(max_len.saturating_sub(3).max(1));
+        while units
+            .last()
+            .is_some_and(|unit| char::from_u32(*unit as u32).is_some_and(js_space))
+        {
+            units.pop();
+        }
+        units.extend("...".encode_utf16());
+    }
+    units
+}
+
+/// Removes controls and collapses whitespace. Split surrogate pairs become U+FFFD for text output.
+pub fn sanitize_snippet(text: &str, max_len: usize) -> String {
+    String::from_utf16_lossy(&sanitize_units(text, max_len))
+}
+
+fn message_json(f: &Finding, raw: &str) -> String {
+    let mut units: Vec<u16> = raw.encode_utf16().collect();
+    if let Some(reason) = &f.reason {
+        units.extend(" (".encode_utf16());
+        units.extend(sanitize_units(reason, 80));
+        units.push(')' as u16);
+    }
+    json::quote_utf16(&units)
+}
+
+fn message(f: &Finding, raw: &str) -> String {
+    match &f.reason {
+        Some(reason) => format!("{} ({})", raw, sanitize_snippet(reason, 80)),
+        None => raw.to_owned(),
+    }
+}
+
+fn sorted(findings: &[Finding]) -> Vec<&Finding> {
+    let mut out: Vec<_> = findings.iter().collect();
+    out.sort_by(|a, b| cmp_js_strings(&a.rel, &b.rel).then_with(|| a.line_no.cmp(&b.line_no)));
+    out
+}
+
+pub fn fails_gate(findings: &[Finding], strict: bool) -> bool {
+    if strict {
+        !findings.is_empty()
+    } else {
+        findings.iter().any(|f| f.severity == Severity::Error)
+    }
+}
+
+/// RDJSON, with Node's rule messages and ordering.
+pub fn to_rdjson(findings: &[Finding]) -> String {
+    let sorted = sorted(findings);
+    let diagnostics = sorted.iter().map(|f| format!(
+        "{{\"message\":{},\"location\":{{\"path\":{},\"range\":{{\"start\":{{\"line\":{}}}}}}},\"code\":{{\"value\":{}}},\"ruleId\":{},\"severity\":{}}}",
+        message_json(f, raw_message(&f.rule)), json::quote(&f.rel), f.line_no, json::quote(&f.rule), json::quote(&f.rule), json::quote(f.severity.as_upper())
+    )).collect::<Vec<_>>().join(",");
+    let severity = if sorted.is_empty() {
+        String::new()
+    } else if sorted.iter().any(|f| f.severity == Severity::Error) {
+        ",\"severity\":\"ERROR\"".to_owned()
+    } else {
+        ",\"severity\":\"WARNING\"".to_owned()
+    };
+    format!("{{\"source\":{{\"name\":\"stop-ai-slop\",\"url\":\"https://github.com/WhiteBite/stop-ai-slop\"}},\"diagnostics\":[{diagnostics}]{severity}}}")
+}
+
+fn agent_order(a: &&Finding, b: &&Finding) -> Ordering {
+    let rank = |f: &Finding| if f.severity == Severity::Error { 0 } else { 1 };
+    rank(a)
+        .cmp(&rank(b))
+        .then_with(|| cmp_js_strings(&a.rel, &b.rel))
+        .then_with(|| a.line_no.cmp(&b.line_no))
+        .then_with(|| cmp_js_strings(&a.rule, &b.rule))
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AgentOptions {
+    pub strict: bool,
+    pub terse: bool,
+    pub max_items: usize,
+    pub language: Language,
+}
+impl Default for AgentOptions {
+    fn default() -> Self {
+        Self {
+            strict: false,
+            terse: false,
+            max_items: 5,
+            language: Language::Ru,
+        }
+    }
+}
+
+pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
+    if findings.is_empty() {
+        return if opts.terse {
+            "PASS 0"
+        } else {
+            "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
+        }
+        .to_owned();
+    }
+    let mut ordered: Vec<_> = findings.iter().collect();
+    ordered.sort_by(agent_order);
+    let errors = ordered
+        .iter()
+        .filter(|f| f.severity == Severity::Error)
+        .count();
+    let warnings = ordered.len() - errors;
+    let status = if errors > 0 || opts.strict {
+        "FAIL"
+    } else {
+        "WARN"
+    };
+    let mut out = if opts.terse {
+        vec![format!("{status} {errors}E {warnings}W")]
+    } else {
+        vec![format!(
+            "STOP-AI-SLOP HARNESS [{status}] — {errors} error(s), {warnings} warning(s)"
+        )]
+    };
+    for (i, f) in ordered.iter().take(opts.max_items).enumerate() {
+        let meta = fields(&f.rule, opts.language);
+        let fix = f
+            .fix_hint
+            .as_deref()
+            .unwrap_or_else(|| meta.map_or("", |m| m.instead));
+        if opts.terse {
+            let tag = if f.severity == Severity::Error {
+                "E"
+            } else {
+                "W"
+            };
+            let reason = f
+                .reason
+                .as_ref()
+                .filter(|s| !s.is_empty())
+                .map_or_else(String::new, |s| format!(" | {}", sanitize_snippet(s, 60)));
+            let fix = sanitize_snippet(fix, 70);
+            let fix = if fix.is_empty() {
+                String::new()
+            } else {
+                format!(" -> {fix}")
+            };
+            out.push(format!(
+                "{}. {tag} [{}] {}:{}{reason}{fix}",
+                i + 1,
+                f.rule,
+                f.rel,
+                f.line_no
+            ));
+            continue;
+        }
+        let tag = if f.severity == Severity::Error {
+            "ERROR"
+        } else {
+            "WARN"
+        };
+        out.push(String::new());
+        out.push(format!(
+            "[{}/{}] {tag} [{}] {}:{}",
+            i + 1,
+            ordered.len(),
+            f.rule,
+            f.rel,
+            f.line_no
+        ));
+        out.push(format!(
+            "MSG: {}",
+            message(f, meta.map_or("", |m| m.message))
+        ));
+        if let Some(pic) = &f.picture {
+            if !pic.is_empty() {
+                out.push("GRAPH:".to_owned());
+                out.push(pic.clone());
+            }
+        }
+        if let Some(m) = meta.filter(|m| !m.why.is_empty()) {
+            out.push(format!("WHY: {}", m.why));
+        }
+        if !fix.is_empty() {
+            out.push(format!("FIX: {fix}"));
+        }
+        let no = meta.filter(|m| !m.do_not.is_empty()).map_or_else(|| match opts.language {
+            Language::En => "Do not rephrase the slop comment or add a blind ignore directive to bypass this rule.",
+            Language::Ru => "Не перефразируйте мусорный комментарий и не добавляйте слепое подавление ради обхода.",
+        }, |m| m.do_not);
+        let blocked = meta.filter(|m| !m.if_blocked.is_empty()).map_or_else(|| match opts.language {
+            Language::En => "If this finding blocks a required invariant, pause and ask the user instead of working around the gate.",
+            Language::Ru => "Если правило мешает обязательному требованию, остановитесь и спросите пользователя вместо обхода.",
+        }, |m| m.if_blocked);
+        out.push(format!("DO NOT: {no}"));
+        out.push(format!("IF BLOCKED: {blocked}"));
+    }
+    let hidden = ordered.len().saturating_sub(opts.max_items);
+    if hidden > 0 {
+        if opts.terse {
+            out.push(format!("+{hidden} more"));
+        } else {
+            out.push(String::new());
+            out.push(match opts.language {
+                Language::En => format!("... +{hidden} more finding(s) hidden to protect context budget; fix the above first and re-run."),
+                Language::Ru => format!("... ещё {hidden} находок скрыто для экономии контекста; исправьте верхние и перезапустите проверку."),
+            });
+        }
+    }
+    out.join("\n")
+}
+
+pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> String {
+    let mut lines = Vec::new();
+    for f in sorted(findings) {
+        let meta = fields(&f.rule, lang);
+        lines.push(format!(
+            "{}:{} {} [{}] {}",
+            f.rel,
+            f.line_no,
+            f.rule,
+            f.severity.as_str(),
+            message(f, meta.map_or("", |m| m.message))
+        ));
+        lines.push(format!(
+            "  instead: {}",
+            f.fix_hint
+                .as_deref()
+                .unwrap_or_else(|| meta.map_or("", |m| m.instead))
+        ));
+        if let Some(pic) = &f.picture {
+            if !pic.is_empty() {
+                lines.push(pic.clone());
+            }
+        }
+    }
+    let errors = findings
+        .iter()
+        .filter(|f| f.severity == Severity::Error)
+        .count();
+    let n = findings.len();
+    lines.push(match (lang, n, strict && errors == 0) {
+        (Language::En, 0, _) => "slop-gate: clean".to_owned(),
+        (Language::Ru, 0, _) => "slop-gate: чисто".to_owned(),
+        (Language::En, _, true) => {
+            format!("slop-gate: {n} finding(s), 0 error(s) (warnings block because of --strict)")
+        }
+        (Language::Ru, _, true) => {
+            format!("slop-gate: {n} находок, ошибок: 0 (warning блокируют из-за --strict)")
+        }
+        (Language::En, _, false) => format!("slop-gate: {n} finding(s), {errors} error(s)"),
+        (Language::Ru, _, false) => format!("slop-gate: {n} находок, ошибок: {errors}"),
+    });
+    lines.join("\n")
+}
+
+/// Format pre-tool findings with the same rule metadata and policy as the Node gate.
+/// Patch inputs do not provide reliable line numbers and must set `patch` to true.
+pub fn format_hook_findings(
+    file: &str,
+    findings: &[Finding],
+    patch: bool,
+    prefix: &str,
+    lang: Language,
+) -> String {
+    let mut blocks = Vec::new();
+    for finding in findings {
+        let at = if patch {
+            file.to_owned()
+        } else {
+            format!("{file}:{}", finding.line_no)
+        };
+        // The Node hook checks the harness catalog first, unlike normal reports.
+        let meta = RULE_TEXTS
+            .iter()
+            .find(|r| r.harness && r.id == finding.rule)
+            .or_else(|| rule(&finding.rule));
+        let text = meta.map(|r| match lang {
+            Language::En => &r.en,
+            Language::Ru => &r.ru,
+        });
+        let snippet = sanitize_snippet(
+            &finding
+                .lines
+                .iter()
+                .take(3)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" | "),
+            80,
+        );
+        let mut block = format!(
+            "{prefix}: {} [{}] at {at}\n{snippet}\ninstead: {}",
+            finding.rule,
+            finding.severity.as_str(),
+            text.map_or("", |t| t.instead)
+        );
+        if meta.is_some_and(|r| r.harness) {
+            let text = text.expect("harness rule has text");
+            block.push_str(&format!(
+                "\nDO NOT: {}\nIF BLOCKED: {}",
+                text.do_not, text.if_blocked
+            ));
+        }
+        blocks.push(block);
+    }
+    let policy = match lang {
+        Language::En => metadata::POLICY_EN,
+        Language::Ru => metadata::POLICY_RU,
+    };
+    format!("{}\nPolicy: {policy}", blocks.join("\n\n"))
+}
+
+/// The caller supplies sorted, deduplicated rule IDs, as done by the Node breaker.
+pub fn format_loop_banner(file: &str, rules: &[String], count: i64, lang: Language) -> String {
+    let rules = rules.join(", ");
+    match lang {
+        Language::En => format!("LOOP DETECTED ({count} consecutive blocks on {file} for [{rules}]):\n  STOP making cosmetic rewrites to bypass the gate.\n  FIX: Delete the offending comment/construct cleanly or redesign the code so no workaround is needed.\n  IF BLOCKED: Pause immediately and ask the user for clarification instead of retrying."),
+        Language::Ru => format!("ОБНАРУЖЕН ЦИКЛ ({count} блокировок подряд для {file}, правила [{rules}]):\n  ОСТАНОВИТЕСЬ: прекратите косметические правки ради обхода гейта.\n  FIX: Удалите проблемный комментарий/конструкцию целиком или перепроектируйте код.\n  IF BLOCKED: Остановитесь и запросите уточнение у пользователя вместо повторных попыток."),
+    }
+}

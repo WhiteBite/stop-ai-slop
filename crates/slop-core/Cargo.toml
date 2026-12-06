@@ -1,0 +1,8 @@
+[package]
+name = "slop-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+regress = { version = "=0.12.0", features = ["utf16"] }

@@ -1,0 +1,73 @@
+name: Experimental native artifacts
+
+# Manual experiments only: this does not create a release or publish to npm.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x64
+            executable: stop-ai-slop
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+            executable: stop-ai-slop
+          - os: macos-15-intel
+            target: darwin-x64
+            executable: stop-ai-slop
+          - os: macos-15
+            target: darwin-arm64
+            executable: stop-ai-slop
+          - os: windows-2022
+            target: win32-x64
+            executable: stop-ai-slop.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.88.0
+      - name: Test and build
+        run: |
+          cargo test --workspace --locked
+          cargo build -p slop-cli --release --locked
+      - name: Test packaging and installation
+        run: node tests/native-package/test.mjs target/release/${{ matrix.executable }}
+      - name: Test hook launcher and fallback (POSIX)
+        if: runner.os != 'Windows'
+        run: |
+          node tests/native-hook/launcher.mjs target/release/${{ matrix.executable }}
+          node tests/native-hook/framed-launcher.mjs target/release/${{ matrix.executable }}
+          node tests/native-hook/prompt-launcher.mjs target/release/${{ matrix.executable }}
+          node tests/native-hook/stop-launcher.mjs target/release/${{ matrix.executable }}
+      - name: Stage binary
+        run: node skill/scripts/rust/package-native.mjs stage target/release/${{ matrix.executable }} ${{ matrix.target }} native-artifact
+      - name: Verify staged binary
+        run: node skill/scripts/rust/package-native.mjs verify native-artifact
+      - name: Attest binary provenance
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: native-artifact/${{ matrix.executable }}
+      - name: Upload experimental artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-${{ matrix.target }}
+          path: native-artifact/
+          if-no-files-found: error
+          retention-days: 14

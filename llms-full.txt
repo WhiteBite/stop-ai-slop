@@ -20,6 +20,8 @@ This is the concatenated documentation intended for LLM grounding. Regenerate wi
 
 <p align="center"><img src="./assets/stop-ai-slop-hero.png" width="100%" alt="stop-ai-slop preview: a comment gate with 19 rules and zero runtime dependencies"></p>
 
+![stop-ai-slop demo: 12 slop comment lines reduced to 1](assets/stop-ai-slop.png)
+
 > **stop-ai-slop is a zero-dependency comment linter and gate that blocks AI-generated comment slop before it lands in your codebase.** One scanner (`skill/scripts/scan.mjs`, the `RULES` table) is the single source of truth for a one-line, why-only comment policy. It is enforced at write-time (OpenCode plugin, Claude Code PreToolUse hook), at commit-time (pre-commit hook installed with `--install`), and in CI (GitHub Action, GitLab CI template) — and it also runs as an MCP server. Node >= 18, zero npm dependencies, MIT licensed, works on Windows, Linux and macOS.
 
 AI coding agents over-comment: multi-line narrative blocks, `// was X, now Y` changelog notes, `Step 1 / Step 2` filler, banner dividers, markdown inside comments, `TODO` without a ticket, comments that restate the code line beneath them, rotting `file.py:123` pointers, even invisible zero-width and BiDi characters. stop-ai-slop catches all of it deterministically — no LLM, no scoring threshold, no network — and blocks the offending edit or commit.
@@ -97,10 +99,10 @@ Error rules block (exit 1; the write-time gate throws). Warning rules teach: the
 
 ## Enforcement points
 
-1. **OpenCode write-time plugin** — `plugin/comment-gate.ts` intercepts `write`/`edit`/`multiedit` and rejects an edit that has error findings at the moment of the write; unknown or capitalized tool names whose payload is write-shaped (`file_path`+`content`, `file_path`+`old_string`+`new_string`, `file_path`+`edits[]`, or patch text with `*** Begin Patch`) are evaluated by shape too, and a mutating-shaped call that cannot be evaluated is recorded in the audit log with verdict `unevaluated`. It applies the `.stop-ai-slop.yaml` of the edited file's repository root (resolved from the file, not `process.cwd()`, so a file in repo B is judged by repo B's policy even when OpenCode runs from repo A). Mounted into `~/.config/opencode/plugins/` via a re-export stub. The default export `{ id: "stop-ai-slop", server: CommentGate, setup }` serves both APIs: OpenCode 1.18.29+ calls `server()` (v1 hook `tool.execute.before`), OpenCode 2.x calls `setup()` (registers `ctx.tool.hook("execute.before")`, the only V2 hook that may reject a call); the legacy named export `CommentGate` keeps old stubs on older 1.x working. OpenCode displays local plugins by their stub file name — name the stub `stop-ai-slop.ts` instead of `comment-gate.ts` if you want that label.
+1. **OpenCode write-time plugin** — `plugin/comment-gate.ts` intercepts `write`/`edit`/`multiedit` and rejects an edit that has error findings at the moment of the write; unknown or capitalized tool names whose payload is write-shaped (`file_path`+`content`, `file_path`+`old_string`+`new_string`, `file_path`+`edits[]`, or patch text with `*** Begin Patch`) are evaluated by shape too, and a mutating-shaped call against a lintable file that cannot be evaluated is recorded in the audit log with verdict `unevaluated` — a target with no comment syntax (`.json`, `.txt`) is not logged. It applies the `.stop-ai-slop.yaml` of the edited file's repository root (resolved from the file, not `process.cwd()`, so a file in repo B is judged by repo B's policy even when OpenCode runs from repo A). Mounted into `~/.config/opencode/plugins/` via a re-export stub. The default export `{ id: "stop-ai-slop", server: CommentGate, setup }` serves both APIs: OpenCode 1.18.29+ calls `server()` (v1 hook `tool.execute.before`), OpenCode 2.x calls `setup()` (registers `ctx.tool.hook("execute.before")`, the only V2 hook that may reject a call); the legacy named export `CommentGate` keeps old stubs on older 1.x working. OpenCode displays local plugins by their stub file name — name the stub `stop-ai-slop.ts` instead of `comment-gate.ts` if you want that label.
 2. **Pre-commit hook via `--install`** — one command weaves `node .../scan.mjs --staged` into `.git/hooks/pre-commit` (idempotent: appends a marked block without clobbering an existing hook) and adds the `stop-ai-slop` / `stop-ai-slop:all` npm scripts to package.json. The hook and npm scripts embed the absolute path to the scanner as of install time — after moving or re-cloning the scanner, run `--install` again.
 3. **Agent skill** — `skill/SKILL.md` (name: `stop-ai-slop`): the policy, the rule table, the run modes. Mounts into OpenCode and Claude Code.
-4. **Baseline for legacy** — 1) `--install`, 2) `--baseline-write` (records current findings), 3) commit the baseline, 4) from then on the gate sees only new findings. Baseline v2 stores each finding as a pair of lines — `relpath:line` plus `fp:<hash>`, the fingerprint being a SHA-256 hash (first 16 hex chars) of the rule id and the trimmed comment text — and matches by fingerprint, not by position: edits above a baselined line no longer resurrect legacy, while changed comment text surfaces as new slop. The same text pasted again is masked only up to the number of baselined occurrences, so a fresh copy of legacy slop still counts as new slop. Old v1 baselines (`relpath:line` lines only) keep masking by position until the next `--baseline-write`. `--baseline-prune` removes entries that have no live finding (in v2 the pair dies together); a repeated `--baseline-write` would also amnesty new slop — do not do that.
+4. **Baseline for legacy** — 1) `--install`, 2) `--baseline-write` (records current findings), 3) commit the baseline, 4) from then on the gate sees only new findings. Baseline v2 stores each finding as a pair of lines — `relpath:line` plus `fp:<hash>`, the fingerprint being a SHA-256 hash (first 16 hex chars) of the rule id and the trimmed comment text — and matches by fingerprint, not by position: edits above a baselined line no longer resurrect legacy, while changed comment text surfaces as new slop. Duplicate fingerprints collapse to one entry, so at most one matching finding is masked even if multiple occurrences were originally baselined. For `--staged` and `--diff` (including `--harness`), added-line findings are never suppressed by a baseline: otherwise a new duplicate could consume an old entry. Moving existing flagged text into added lines can therefore report it again. Old v1 baselines (`relpath:line` lines only) keep masking full scans by position until the next `--baseline-write`. `--baseline-prune` removes entries that have no live finding (in v2 the pair dies together); a repeated `--baseline-write` would also amnesty new slop — do not do that.
 
 ## Quick start
 
@@ -125,11 +127,13 @@ node skill/scripts/scan.mjs --help              # help for all flags
 
 Suppression directives: `// stop-ai-slop-ignore-next-line [rule-id]` (next line), `// stop-ai-slop-ignore-line [rule-id]` (current line), `// stop-ai-slop-ignore-file` (whole file); after `--` give a reason. Directives are honored only in real comment segments — the same text inside a string literal does not suppress anything.
 
-Exit 1 — there are error findings outside the baseline; otherwise 0. Exit 2 — a usage or git error (bad flag, nonexistent ref).
+Exit 1 — there are error findings outside the baseline; otherwise 0. Exit 2 — a usage, git, or safety/read error (for example a bad flag, nonexistent ref, or unsafe baseline).
 
 ## Output formats
 
-By default — human-readable text with a final `slop-gate: …` line. The `--format <text|json|sarif>` flag (modes `scan`, `--staged`, `--diff`) switches stdout to a machine-readable format: only JSON is printed, the summary line is omitted. Exit codes do not depend on the format — still 0/1/2.
+By default — human-readable text with a final `slop-gate: …` line (colorized automatically on a TTY; respects `NO_COLOR` / `FORCE_COLOR`). The `--format <text|json|sarif|agent>` flag switches stdout to a machine- or agent-readable format. Exit codes do not depend on the format — still 0/1/2.
+
+`--format agent` — token-budgeted protocol for AI coding agents: caps output at the top 5 findings (errors first), strips ANSI noise, and renders `GRAPH` (when available), `WHY`, `FIX`, `DO NOT`, and `IF BLOCKED` escalation guidance.
 
 `--format json` — Reviewdog RDFormat: a single JSON object on one line (pipe-friendly), `diagnostics` sorted by path and line, an empty result is `diagnostics: []`:
 
@@ -137,7 +141,7 @@ By default — human-readable text with a final `slop-gate: …` line. The `--fo
 npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporter=github-pr-review
 ```
 
-`--format sarif` — SARIF 2.1.0 with two-space indent; the `rules` array lists every rule regardless of findings, `results` only the real findings. Upload to GitHub code scanning:
+`--format sarif` — SARIF 2.1.0 with two-space indent, `partialFingerprints`, `ruleIndex`, RFC-3986 URIs, `startColumn`/`endLine`, and `relatedLocations`; `rules` lists every L1 rule plus any active harness rules. Upload to GitHub code scanning:
 
 ```yaml
 - run: npx stop-ai-slop --diff origin/${{ github.base_ref }} --format sarif > results.sarif
@@ -146,9 +150,31 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
     sarif_file: results.sarif
 ```
 
+## Agent-First Harness (v3 layers)
+
+Beyond comment slop, v3 adds four deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md`, `docs/RUST_MIGRATION.md`, and `docs/ROADMAP.md`):
+
+```
+npx stop-ai-slop --integrity --staged        # anti-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
+npx stop-ai-slop --arch --diff main          # Tarjan SCC import cycles (+ Unicode diagram), layer boundaries, SLOC file limit, wide directories
+npx stop-ai-slop --drift                     # hallucinated/unresolved imports (JS/TS/Py/Go/Rust) + broken paths/scripts in AGENTS.md/docs/*.md
+npx stop-ai-slop --clones --diff main        # structural copy-paste block detector (Type-2 identifier-normalized, clone/block-dup)
+npx stop-ai-slop --harness --format agent    # all layers together in one agent-budgeted pass
+npx stop-ai-slop scan . --cache              # process-local scan memoization (no reuse across CLI invocations)
+```
+
+In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker appends `LOOP DETECTED` after 3 consecutive blocks on the same `(file, rules)` (disable with `STOP_AI_SLOP_NO_BREAKER=1`); set `STOP_AI_SLOP_INTEGRITY=1` to also block `integrity/*` errors at write time. All v3 settings are configurable in `.stop-ai-slop.yaml` via `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (monotone cycle allowlist), `archLayers`, and `cloneMinLines`.
+
 ## Output language
 
 Messages are Russian by default; `--lang en` switches findings, `--explain`, `--help`, error messages, `--fix`, bench and audit output to English. Without the flag, the language is auto-detected: `STOP_AI_SLOP_LANG` > `LC_ALL`/`LANG` (anything not starting with `ru` selects English; unset — Russian). Rule ids and the `instead:` labels are English in both languages. The `--install`/`--install-hooks`/`--install-rules` output and the generated hook text remain Russian in this version.
+
+Node reads the baseline as a UTF-8 regular single-link file of at most 4 MiB;
+NUL, symlink components and special files are refused. Scan, staged/diff,
+post-tool and harness return an error rather than silently accepting an unsafe
+baseline; MCP baseline/scan tools return an error result. Baseline write/prune
+also check the target before replacement. These checks are best effort, not a
+race-free snapshot, and a baseline is not authenticated.
 
 ## Autofix (`--fix`)
 
@@ -159,7 +185,7 @@ node skill/scripts/scan.mjs --fix --dry-run   # print a unified diff of every pl
 node skill/scripts/scan.mjs --fix             # write the changes, then rescan and report what is left
 ```
 
-`--dry-run` never writes: it prints a per-file unified diff (context 2) and a summary line `запланировано N правок в M файлах; не чинится автоматически: K`, exit 0. Apply mode writes the files, then rescans and prints the surviving findings through the normal text pipeline (exit 1 if an error finding remains outside the baseline, so it chains into CI). `--strict` also treats surviving warnings as a failure. The fixer is idempotent: a second `--fix` is a no-op.
+`--dry-run` never writes: on successful preflight it prints a per-file unified diff (context 2) and a summary line `запланировано N правок в M файлах; не чинится автоматически: K`, exit 0. Apply mode writes the planned files and reports findings calculated from the planned contents (exit 1 if an error finding remains outside the baseline, so it chains into CI). Unsafe inputs or I/O errors return 2. `--strict` also treats surviving warnings as a failure. The fixer is idempotent: a second `--fix` is a no-op.
 
 **Fixed mechanically** (deletion or in-place shrink — "delete" is always an acceptable outcome per the policy):
 
@@ -173,7 +199,19 @@ node skill/scripts/scan.mjs --fix             # write the changes, then rescan a
 
 **Not auto-fixed** — they need a human or an agent to write a replacement, so `--fix` leaves them and reports them: `long-comment` (compress the meaning), `vend/this-function-opener` (rephrase as an invariant), `vend/generic-todo` (add a ticket), `vend/markdown-in-comment` (semantic), `vend/cjk-noise` (rewrite the identifier).
 
-Safety rails: a block-comment opener is never deleted mid-block (only whole runs go); a real invisible character is stripped but its backslash-escape spelling in source (a BOM test literal) is left intact — that is the subject of the code, not slop; a legit emoji ZWJ sequence and a leading BOM are preserved; a `stop-ai-slop-ignore-next-line` directive is dropped together with the code it guarded only when that target line is itself deleted, so no directive is left dangling; suppression directives and the findings they cover are never touched. Generated, binary and git-ignored files are skipped exactly as in the scan.
+Safety rails: a block-comment opener is never deleted mid-block (only whole runs go); a real invisible character is stripped but its backslash-escape spelling in source (a BOM test literal) is left intact — that is the subject of the code, not slop; a legit emoji ZWJ sequence and a leading BOM are preserved; a `stop-ai-slop-ignore-next-line` directive is dropped together with the code it guarded only when that target line is itself deleted, so no directive is left dangling; suppression directives and the findings they cover are never touched. Git-ignored files follow the scan selector; generated files only receive security-rule fixes. Binary and invalid-UTF-8 files are refused rather than skipped.
+
+Node `--fix` accepts UTF-8 (including BOM) with consistent LF or CRLF; UTF-16,
+NUL, mixed line endings, symlink components, hardlinked or non-regular files,
+and paths outside the scan root are refused. Each selected file is limited to
+4 MiB and preflight is limited to 10,000 selected files and 256 MiB total; the
+existing file selector and config loading are not themselves bounded by those
+limits. All edits are planned before writing, and changed files use a temporary
+file and best-effort recheck. POSIX mode bits are preserved, but ACLs, xattrs
+and file identity may be lost. This is not a race-free or multi-file transaction:
+a later failure can leave earlier files changed, and a crash can leave a temp
+file. Review the preview and back up important files. Windows/macOS and external
+CI remain unverified.
 
 For bulk semantic cleanup (the not-auto-fixed rules), the intended flow is: `--fix` first to clear the mechanical majority, then an agent pass over the residual report — or `--baseline-write` to grandfather what the team decides to keep.
 
@@ -214,7 +252,7 @@ Severity remap is applied after detection and before baseline filtering and exit
 `schema/stop-ai-slop.schema.json` (draft-07, shipped in the npm tarball). Modeline at top of `.stop-ai-slop.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/WhiteBite/stop-ai-slop/v2.0.0/schema/stop-ai-slop.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/WhiteBite/stop-ai-slop/v2.1.2/schema/stop-ai-slop.schema.json
 ```
 
 (or node_modules path `./node_modules/stop-ai-slop/schema/stop-ai-slop.schema.json`). Parity with the parser is enforced by a self-test gate (`schema-parity-config` / `schema-parity-rules`).
@@ -229,7 +267,7 @@ npx stop-ai-slop --mcp
 
 The server supports protocols `2024-11-05`, `2025-11-25` and `2026-07-28` — the version is negotiated on `initialize`. JSON-RPC batch requests (an array in) are answered with an array of responses. stdout carries only protocol messages; logs go to stderr. `slop_scan` resolves `.stop-ai-slop.yaml` and the baseline from the git root of the scanned path, not from the server's cwd.
 
-Three tools:
+Four tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — runs v3 `integrity`/`arch`/`drift`/`clones`/`all` layers in `agent` format by default):
 
 | Tool | Arguments | Description |
 | --- | --- | --- |
@@ -309,10 +347,12 @@ Beyond Claude Code's `Write`/`Edit`/`MultiEdit`, `--pre-tool` now understands:
 
 ### `--install-hooks`
 
+The installer already uses the vendored [WhiteBite/harness-kit](https://github.com/WhiteBite/harness-kit) registry and merge/write primitives. The copy is pinned in `skill/scripts/vendor/harness-kit/` and travels with the skill; it is not a runtime npm dependency. A registry entry alone does not mean this tool automatically installs or has been tested on that harness. See `docs/V4_REMAINING.md` for the integration and Rust migration work still open. The registry and actual installer coverage are compared in `docs/HARNESS_SUPPORT.md`. Shared-file merges recognize the current scanner and legacy paths containing a `stop-ai-slop` directory; ambiguous old commands are left untouched and may need manual removal. This is a path heuristic, not a sidecar ownership guarantee.
+
 Writes agent hook configs invoking `node <abs>/scan.mjs --pre-tool`:
 
 - **`.codex/hooks.json`** — Codex CLI, Claude-style envelope; matcher `Write|Edit|MultiEdit|write_file|replace|apply_patch`; merges with existing entries, never clobbers foreign hooks; broken JSON skipped with warning.
-- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); own file rewritten each run; no matcher in that format — shape-gating keeps it safe; timeout 30s.
+- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); canonical owned hook refreshed when needed; foreign, modified or malformed configs are preserved and reported as skipped (other surfaces may still be installed); no matcher in that format — shape-gating keeps it safe; timeout 30s.
 - **`.devin/hooks.v1.json`** — Devin CLI, no matcher → all tools → shape-gating. Idempotent; refreshes the embedded scanner path in place.
 
 Prints ready-to-paste snippets for Gemini CLI (`.gemini/settings.json`, `hooks.BeforeTool`, matcher `write_file|replace`, timeout ms) and Qwen Code (`.qwen/settings.json`, `hooks.PreToolUse`) — `settings.json` is user-global so it is never auto-edited.
@@ -407,6 +447,13 @@ pipelines:
             - npx stop-ai-slop --diff origin/$BITBUCKET_PR_DESTINATION_BRANCH
 ```
 
+## Agent skill installation
+
+Install the bundled skill with `npx skills add WhiteBite/stop-ai-slop`. The skill
+includes the zero-dependency Node scanner; the standalone skill carries its own
+version metadata so `--version` and SARIF remain accurate when copied outside
+this repository. Use a release ref when you need a pinned installation.
+
 ## CI (GitHub Actions)
 
 ```yaml
@@ -422,6 +469,22 @@ on: pull_request:
 ```
 
 The action fetches the base ref itself, so a standard shallow checkout is enough; `strict: "true"` enables warnings-as-errors; `format: "json"` or `format: "sarif"` switches the action output to a machine-readable format (see "Output formats"). The action fails when no base ref is resolvable (a push event without the `base` input) instead of scanning an empty diff — use `pull_request` or pass `base` explicitly. The `annotations` input (default `"true"`) adds `--annotations` to the text-format scan: every finding is also emitted as a GitHub Actions workflow command (`::error file=<rel>,line=<n>::…` / `::warning …`) and shows up inline on the PR diff; with `format: "json"` or `"sarif"` the flag is a no-op.
+
+For a pull request, the opt-in `mode: pr-triage` runs the diff-scoped code
+harness, changed UI, changed prose, and PR-description prose checks. It requires
+a `pull_request` event and reads its description from the event JSON as data;
+it does not run content from the PR. As with the individual commands, warnings
+fail only with `strict: "true"`. The four reports are printed separately (for
+`json` and `sarif`, this means four individual JSON documents, not one combined
+report):
+
+```yaml
+- uses: WhiteBite/stop-ai-slop@main
+  with:
+    mode: pr-triage
+    strict: "true"
+```
+
 
 ## Publishing to npm
 
@@ -454,7 +517,7 @@ The cmd.exe equivalent is `mklink /J`; on Linux/macOS use `ln -s`. In any git re
 ```yaml
 repos:
   - repo: https://github.com/WhiteBite/stop-ai-slop
-    rev: v2.0.0
+    rev: v2.1.2
     hooks:
       - id: stop-ai-slop
 ```
@@ -495,6 +558,22 @@ The OpenCode plugin writes every gate decision to a JSONL log (`~/.config/openco
 node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
+
+Node `--input`, `--layers` and Stop transcript files use bounded 4 MiB UTF-8 snapshots. Trend history uses bounded optimistic writes; these are not race-free and may change file metadata. Selected Git, doctor and deslop child processes have deadlines, not sandbox or process-tree guarantees.
+
+Node hook JSON rejects malformed payloads, duplicate keys and invalid Unicode; nonblank Stop transcript lines must be unambiguous JSON objects. This is not full schema validation, and optional native fast paths have not been verified against all these negative cases.
+
+Node one-shot hook/stdin prose input is limited to 4 MiB, strict UTF-8 without NUL, and a 10-second input deadline. MCP limits NDJSON messages to 4 MiB, batches to 4096 messages and 32 tool calls, and responses to 8 MiB; it remains running after malformed or oversized lines. These are input/output bounds, not a sandbox.
+
+Node source, UI and prose selection bounds fallback traversal (100,000 entries, depth 64) and selected files (10,000); Git listing is capped at 32 MiB and 100,000 UTF-8 paths. Selection is not an atomic filesystem snapshot.
+
+Node source reads use optimistic snapshots capped at 4 MiB per file; full scan and MCP scan additionally cap selected inputs at 10,000 files and 256 MiB. Symlinks, hardlinks, special files and changed snapshots are rejected; binary NUL inputs are skipped. These checks are not race-free, and other traversals have separate limitations.
+
+`--cache` uses a bounded, process-local cache keyed by the current source contents and policy. It does not read, write or delete persistent cache files; a normal one-shot CLI scan gets no cross-run speedup. The former `STOP_AI_SLOP_CACHE` and `STOP_AI_SLOP_CACHE_PATH` environment variables no longer configure scanning.
+
+Root `.gitattributes` generated metadata uses a bounded UTF-8 snapshot and limited pattern-matching work. Main Git scan/diff calls have a 10-second child timeout; nested metadata, other Git processes and descendants are not sandboxed.
+
+Node config reads use a bounded 4 MiB, strict UTF-8 optimistic snapshot; symlinks, hardlinks, special files and NUL are rejected. Read and validation errors fail closed in scan, supported hooks and MCP. The filesystem checks are best effort, not race-free; the existing config parser is a YAML subset, not a full strict YAML validator.
 
 `node skill/scripts/scan.mjs --doctor` diagnoses the environment in one pass — node version, git on PATH, the pre-commit hook and its embedded scanner path (the moved-scanner case above), the npm scripts, `.stop-ai-slop.yaml` validity, the baseline and the OpenCode plugin stub — and exits 1 naming the broken piece; `!` lines are informational and never fail.
 
@@ -606,9 +685,23 @@ node skill/scripts/scan.mjs --bench-write   # overwrite bench-history.json with 
 
 Semantics: any increase of a rule's count on any repo is a regression — `--bench` prints the delta entries and exits 1; decreases and equal counts are fine (exit 0). A missing `bench-history.json` is treated as empty history (every finding counts as an increase), with a hint to run `--bench-write`. The history file is committed to this repository — it is the pinned FP baseline.
 
-The first run needs network and git: each repo is fetched once (`git init` + `git fetch --depth 1 <sha>`) into `~/.cache/stop-ai-slop/bench/<owner>--<name>` (override with the `STOP_AI_SLOP_BENCH_CACHE` environment variable). Later runs reuse the cache; a cached checkout at the wrong SHA is re-fetched. A fetch failure exits 2.
+Each Node run needs network and Git: every pinned repository is fetched into a fresh temporary directory and removed after scanning. Existing benchmark caches are left untouched; `STOP_AI_SLOP_BENCH_CACHE` no longer changes this behavior. A fetch, checkout, scan or cleanup failure exits 2. Temporary files may remain after interruption or a refused cleanup; Git is not sandboxed.
 
 Refreshing the cohort: edit `BENCH_COHORT` (repo + pinned SHA), re-run `--bench-write`, and review the resulting `bench-history.json` delta in the PR — every count increase must be explainable as a true positive, otherwise the rule change is a false-positive regression.
+
+## DetBench (recall regression corpus)
+
+`--detbench` runs the detector over `detbench-corpus.json` — a committed corpus of real agent comment slop mined from the write-time gate's audit log (the findings of every `blocked` event). The bench cohort pins false positives on human code; detbench pins recall on real agent output: a rule change that stops firing on a corpus entry fails the mode with exit 1. Each entry stores the source file name (for profile resolution), the reconstructed line run, and the rule that must fire.
+
+```
+node skill/scripts/scan.mjs --detbench
+```
+
+Corpus semantics: a `multi-line-comment` finding is recorded as its line repeated three times — runs of 3+ lines always flag, so the reconstruction is immune to the two-line wrapped-why exemption; single-line rules are recorded as-is. Only error rules appear: the write-time gate blocks error findings only, so warnings never reach the audit log. `long-comment` findings cannot be mined — the audit log truncates the recorded text at 120 characters, and a truncated line can never exceed the length limit again.
+
+Regeneration: `node skill/scripts/gen-detbench.mjs --write` re-mines the local audit log (`STOP_AI_SLOP_LOG` overrides the path), keeps only entries that fire today, and reports the dropped ones; `--check` (CI-safe — it never reads the log) fails when a committed entry stops firing, the recall-regression tripwire, or when shape or sort order drifts; `--normalize` re-sorts the file after manual edits. The corpus path resolves from the git root (`STOP_AI_SLOP_DETBENCH` overrides). Refresh discipline mirrors `--bench-write`: regenerate, review the diff — corpus texts derive from real blocked edits, so rewrite identifying content before committing — and commit.
+
+The current corpus was mined 2026-10-15 from one machine's audit log: 180 blocked write-time edits → 181 unique entries after deduplication, all `multi-line-comment`.
 
 ## Playground
 
@@ -628,7 +721,8 @@ Facts from the competitors' READMEs, GitHub metadata and npm download counts, ch
 
 | Tool | What it scans | Languages / natural languages | Blocks at write | Gate model | Custom rules | Runtime | Traction |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **stop-ai-slop** | comments in code, 16 rules | 160 extensions, 26 file names, 34 profiles / RU, EN, DE, FR, ES; messages RU or EN (`--lang`) | yes — OpenCode plugin, Claude Code, Codex, Gemini, Qwen, Devin hooks | policy: rule → exit 1; errors vs warnings | RULES table in one file; severity remap; `--explain` | Node >= 18, zero deps, one .mjs scanner | 449 dl/mo |
+| **stop-ai-slop** | comments & security (19 rules) + v3 agent harness (13 rules: anti-reward-hacking `integrity/*`, Tarjan-SCC `arch/*`, hallucination/doc `drift/*`, copy-paste `clone/block-dup`) | 160 extensions, 26 file names, 35 profiles / RU, EN, DE, FR, ES; messages RU or EN (`--lang`); `--format agent` | yes — OpenCode plugin, Claude Code, Codex, Gemini, Qwen, Devin hooks + spinning circuit breaker | policy: rule → exit 1; errors vs warnings; SARIF 2.1.0; MCP (`slop_harness`) | RULES + HARNESS_RULES tables; severity remap; `--explain` | Node >= 18, zero deps (Rust native core spec in `docs/V3_SPEC.md`) | 449 dl/mo |
+| [deslop-please](https://github.com/deterministic-machines/deslop-please) | architectural slop: 6 lints (import cycles, type tangles, field leaks, shallow modules, long files, wide directories) | Rust, TS/JS, Go, Python / EN | no (CLI + CI + SARIF 2.1.0 + box-drawing diagrams) | rule → error/warn + monotone allowlist | per-lint thresholds & allowlist | Rust binary (`tree-sitter` + `oxc_resolver` + `rayon`) | 1.4k★ |
 | [windbag](https://github.com/scale-venture-partners/windbag) | change-narration comments, 6 rules (HISTORY_NARRATION, HEDGE_LANGUAGE, TICKET_ID, CROSS_FILE_REF, VERBOSE_COMMENT, OBVIOUS_COMMENT) | Python, JS/TS, Terraform, Rust, Go, Java, SQL (dbt/SQLMesh), YAML/HTML/MD / EN | Claude Code PostToolUse hook; pre-commit; no OpenCode | error rules fail the check, warn rules report | none documented | Rust binary shipped as a PyPI wheel | 25★ |
 | [aislop](https://github.com/scanaislop/aislop) | code slop: 50+ rules — narrative comments, swallowed exceptions, `as any`, dead code, hallucinated imports | 10 targets (TS, JS, Expo/RN, Python, Go, Rust, Ruby, PHP, C#, C/C++) / EN | hooks for 10 agents (Claude, Cursor, Gemini, Pi, Codex, Windsurf, Cline, Kilocode, Antigravity, Copilot); no OpenCode | score 0–100, failBelow; CI mode; SARIF; MCP server | per-rule severity; new rules only in their repo | npm + optional engines (biome, ruff, oxlint); PyPI; Homebrew | 655★, 47k dl/mo |
 | [slop-scan](https://github.com/modem-dev/slop-scan) | AI-associated code patterns; hotspots; repo comparison | JS/TS / EN | no | score + normalized metrics (per KLOC, per function) | config and plugins | npm | 319★, 35k dl/mo |

@@ -1,0 +1,129 @@
+import { lstatSync } from "node:fs"
+import { resolve } from "node:path"
+import { toRel } from "../runtime/paths.mjs"
+import { profileFor } from "../profiles.mjs"
+import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "./gate.mjs"
+import { isCodePath } from "../detect.mjs"
+import { readScannable } from "../runtime/diskio.mjs"
+import { gitToplevel } from "../runtime/git.mjs"
+import { loadBaseline, maskBaselined } from "../baseline.mjs"
+import { failsGate, findingsToText, printFindings } from "../runtime/report.mjs"
+import { printFixSuggestions } from "../ops/fixsuggest.mjs"
+import { recordBlock, recordPass } from "./spinner.mjs"
+import { loadConfig } from "../runtime/config.mjs"
+import { readInputStream } from "./input.mjs"
+import { parseHookObject } from "./json.mjs"
+
+function configOrError(root) {
+  try { return { config: loadConfig(root) } } catch (error) {
+    process.stderr.write(`slop-gate: config read failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    return { error: true }
+  }
+}
+
+export async function cmdStdinPath(fixSuggestions = false) {
+  let payload
+  try { payload = await readInputStream(process.stdin) } catch (error) {
+    process.stderr.write(`slop-gate: ${error.message}\n`)
+    return 2
+  }
+  let filePath = null
+  try {
+    const parsed = parseHookObject(payload)
+    filePath = parsed?.tool_input?.file_path ?? parsed?.tool_input?.filePath ?? null
+  } catch (error) {
+    process.stderr.write(`slop-gate: invalid hook payload: ${error.message}\n`)
+    return 2
+  }
+  if (typeof filePath !== "string" || filePath === "") return 0
+  const root = gitToplevel(process.cwd())
+  if (profileFor(filePath) === null || lstatSync(filePath, { throwIfNoEntry: false }) === undefined) return 0
+  const text = readScannable(filePath)
+  if (text === null) return 0
+  const loaded = configOrError(root)
+  if (loaded.error) return 2
+  const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loaded.config).map(
+    (f) => ({ ...f, rel: toRel(root, resolve(filePath)) }),
+  )
+  let baseline
+  try { baseline = loadBaseline(root) } catch (error) {
+    process.stderr.write(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    return 2
+  }
+  const fresh = maskBaselined(baseline, findings)
+  if (fixSuggestions) printFixSuggestions(root, fresh, "text")
+  if (failsGate(fresh, false)) {
+    // Claude Code delivers hook stderr to the model only on exit 2
+    process.stderr.write(findingsToText(fresh) + "\n")
+    return 2
+  }
+  printFindings(fresh)
+  return 0
+}
+
+export function preToolPatch(ti) {
+  const text = [ti.command, ti.input, ti.patch, ti.text].find((v) => typeof v === "string")
+  if (text === undefined) return 0
+  const deltas = extractPatchDeltas(text)
+  if (deltas.length === 0) return 0
+  const root = gitToplevel(process.cwd())
+  const loaded = configOrError(root)
+  if (loaded.error) return 2
+  const config = loaded.config
+  let blocked = false
+  for (const { filePath, added } of deltas) {
+    const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
+    const violations = [...commentErrors, ...preToolExtraErrors(filePath, added)]
+    if (violations.length > 0) {
+      // V4A patches carry no line numbers, so an index would be a false anchor
+      const msg = formatFindings(filePath, violations.map((v) => ({ ...v, lineNo: null })), "slop-gate")
+      const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root })
+      process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
+      blocked = true
+    } else {
+      recordPass(filePath, { root })
+    }
+  }
+  return blocked ? 2 : 0
+}
+
+export async function cmdPreTool() {
+  let raw
+  try { raw = await readInputStream(process.stdin) } catch (error) {
+    process.stderr.write(`slop-gate: ${error.message}\n`)
+    return 2
+  }
+  let payload
+  try {
+    payload = parseHookObject(raw)
+  } catch (error) {
+    process.stderr.write(`slop-gate: invalid hook payload: ${error.message}\n`)
+    return 2
+  }
+  const ti = payload?.tool_input ?? {}
+  const shaped = shapeTool(payload?.tool_name, ti)
+  if (shaped === null) return 0
+  if (shaped === "apply_patch") return preToolPatch(ti)
+  const root = gitToplevel(process.cwd())
+  const loaded = configOrError(root)
+  if (loaded.error) return 2
+  const config = loaded.config
+  const extracted = addedFromToolArgs(shaped, normalizeToolArgs(ti), {
+    includeGenerated: config?.scanGenerated === true,
+    keepGenerated: true,
+  })
+  if (extracted === null) return 0
+  const commentErrors = isCodePath(extracted.filePath)
+    ? configFindings(root, extracted.filePath, extracted.added, true, config).filter((v) => v.severity === "error")
+    : []
+  const rawViolations = [...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)]
+  const violations = locateViolations(rawViolations, extracted.lineNos)
+  if (violations.length === 0) {
+    recordPass(extracted.filePath, { root })
+    return 0
+  }
+  const msg = formatFindings(extracted.filePath, violations, "slop-gate")
+  const breaker = recordBlock(extracted.filePath, violations.map((v) => v.rule), { root })
+  process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
+  return 2
+}

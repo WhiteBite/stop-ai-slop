@@ -1,12 +1,23 @@
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { readOptionalUtf8File } from "./ops/file-state/text-snapshot.mjs"
+
+export function readBaselineSnapshot(root) {
+  const label = "stop-ai-slop.baseline.txt"
+  const input = readOptionalUtf8File(join(root, label), label)
+  if (!input) return { snapshot: null, baseline: parseBaselineText("") }
+  const { snapshot, text } = input
+  if (text.includes("\0")) throw new Error(`${label} contains NUL`)
+  return { snapshot, baseline: parseBaselineText(text) }
+}
 
 export function loadBaseline(root) {
-  const path = join(root, "stop-ai-slop.baseline.txt")
+  return readBaselineSnapshot(root).baseline
+}
+
+export function parseBaselineText(text) {
   const baseline = { legacy: new Set(), fp: new Set() }
-  if (!existsSync(path)) return baseline
-  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     const t = line.trim()
     if (t === "" || t.startsWith("#")) continue
     if (t.startsWith("fp:")) {
@@ -47,7 +58,7 @@ export function maskBaselined(baseline, findings) {
   })
 }
 
-export function writeBaselineFile(root, findings) {
+export function renderBaselineFile(findings) {
   const seen = new Set()
   const pairs = []
   for (const f of findings) {
@@ -60,6 +71,5 @@ export function writeBaselineFile(root, findings) {
   pairs.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1))
   const lines = ["# slop-gate baseline v2: relpath:line + fp:<hash>"]
   for (const [key, fp] of pairs) lines.push(key, `fp:${fp}`)
-  writeFileSync(join(root, "stop-ai-slop.baseline.txt"), lines.join("\n") + "\n")
-  return pairs.length
+  return { body: lines.join("\n") + "\n", count: pairs.length }
 }

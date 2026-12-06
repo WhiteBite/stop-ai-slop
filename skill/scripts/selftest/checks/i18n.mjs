@@ -1,7 +1,7 @@
 import { RULES } from "../../src/rules.mjs"
 import { RULE_TEXT_EN } from "../../messages.mjs"
-import { explainText } from "../../src/report.mjs"
-import { currentLang, setLang } from "../../src/i18n.mjs"
+import { explainText } from "../../src/runtime/report.mjs"
+import { currentLang, setLang } from "../../src/runtime/i18n.mjs"
 
 const FIELDS = ["message", "why", "instead", "write", "ignoreWhen"]
 

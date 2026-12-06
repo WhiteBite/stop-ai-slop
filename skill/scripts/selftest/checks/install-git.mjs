@@ -42,8 +42,8 @@ export default async function ({ check, runCli, selfPath }) {
     writeFileSync(join(dFakeGit, ".git"), "gitdir: nowhere")
     const res = runCli(["--install"], dFakeGit)
     check(
-      "install-hook-write-failure: битый .git-файл — exit 2 с сообщением про pre-commit, не необработанный крэш",
-      res.status === 2 && res.out.includes("pre-commit"),
+      "install-hook-write-failure: битый .git-файл останавливает поиск hooks с exit 2",
+      res.status === 2 && res.out.includes("hooks path lookup failed"),
       `exit ${res.status}: ${res.out.slice(0, 300)}`,
     )
   } finally {

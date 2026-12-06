@@ -7,3 +7,5 @@
 *.woff binary
 *.woff2 binary
 *.pdf binary
+
+crates/slop-prose/vendor/node-zlib/trees.h -whitespace

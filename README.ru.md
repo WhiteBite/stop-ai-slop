@@ -89,7 +89,7 @@ Error-правила блокируют (exit 1, write-time gate бросает 
 1. **OpenCode write-time плагин** — `plugin/comment-gate.ts` перехватывает `write`/`edit`/`multiedit` и отклоняет правку с error-находками в момент записи; незнакомые или капитализированные имена инструментов с write-формой payload (`file_path`+`content`, `file_path`+`old_string`+`new_string`, `file_path`+`edits[]` или патч-текст с `*** Begin Patch`) тоже оцениваются по форме, а мутирующий вызов по форме к линтуемому файлу, который не удалось оценить, пишется в аудит-лог с вердиктом `unevaluated` (цель без синтаксиса комментариев — `.json`, `.txt` — не логируется). Применяет `.stop-ai-slop.yaml` git-корня редактируемого файла (корень берётся из файла, не из `process.cwd()` — cwd хоста OpenCode часто другой репозиторий). Монтируется в `~/.config/opencode/plugins/` стабом-реэкспортом. Default-экспорт `{ id: "stop-ai-slop", server: CommentGate, setup }` обслуживает оба API: OpenCode 1.18.29+ вызывает `server()` (v1-хук `tool.execute.before`), OpenCode 2.x вызывает `setup()` (регистрирует `ctx.tool.hook("execute.before")`, единственный хук V2, которому разрешено падать); legacy-экспорт `CommentGate` сохраняет работоспособность старых стабов на более старых 1.x; OpenCode показывает локальные плагины по имени файла стаба — назовите стаб `stop-ai-slop.ts` вместо `comment-gate.ts`, если хотите такую метку.
 2. **Pre-commit через `--install`** — одна команда вшивает `node .../scan.mjs --staged` в `.git/hooks/pre-commit` (идемпотентно, дописывает блок с маркером, не затирая существующий hook) и добавляет npm scripts `stop-ai-slop` / `stop-ai-slop:all` в package.json. Hook и npm scripts содержат абсолютный путь к сканеру на момент установки — после переноса или повторного клонирования сканера запустите `--install` заново.
 3. **Agent skill** — `skill/SKILL.md` (name: `stop-ai-slop`): политика, таблица правил, режимы запуска. Монтируется в OpenCode и Claude Code.
-4. **Baseline для легаси** — 1) `--install`, 2) `--baseline-write` (записывает текущие находки), 3) закоммитить baseline, 4) дальше гейт видит только новое. Baseline v2 хранит каждую находку парой строк — `relpath:line` плюс `fp:<hash>`, fingerprint — SHA-256-хэш (первые 16 hex-символов) от id правила и обрезанного текста комментария — и матчится по fingerprint, а не по позиции: правки выше baselined-строки больше не воскрешают легаси, а изменённый текст всплывает как новый слоп. Тот же текст, вставленный заново, маскируется только до числа baselined-вхождений — свежая копия легаси-слопа всё равно считается новой. Старые v1-baseline (только `relpath:line`) маскируют по позиции до следующего `--baseline-write`. `--baseline-prune` удаляет записи без живых находок (в v2 пара умирает вместе); повторный `--baseline-write` амнистирует и новый слоп — не делать.
+4. **Baseline для легаси** — 1) `--install`, 2) `--baseline-write` (записывает текущие находки), 3) закоммитить baseline, 4) дальше гейт видит только новое. Baseline v2 хранит каждую находку парой строк — `relpath:line` плюс `fp:<hash>`, fingerprint — SHA-256-хэш (первые 16 hex-символов) от id правила и обрезанного текста комментария — и матчится по fingerprint, а не по позиции: правки выше baselined-строки больше не воскрешают легаси, а изменённый текст всплывает как новый слоп. Повторяющиеся fingerprint схлопываются: даже если изначально совпадений было несколько, маскируется не более одного. В `--staged` и `--diff` (включая `--harness`) baseline не скрывает находки на добавленных строках: иначе новая копия могла бы использовать старую запись. Поэтому перемещение существующего текста может дать повторную находку. Старые v1-baseline (только `relpath:line`) маскируют полное сканирование по позиции до следующего `--baseline-write`. `--baseline-prune` удаляет записи без живых находок (в v2 пара умирает вместе); повторный `--baseline-write` амнистирует и новый слоп — не делать.
 
 ## Быстрый старт
 
@@ -118,7 +118,9 @@ Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 �
 
 ## Форматы вывода
 
-По умолчанию — человекочитаемый текст с итоговой строкой `slop-gate: …`. Флаг `--format <text|json|sarif>` (режимы `scan`, `--staged`, `--diff`) переключает stdout на машиночитаемый формат: печатается только JSON, итоговая строка не выводится. Коды выхода от формата не зависят — по-прежнему 0/1/2.
+По умолчанию — человекочитаемый текст с итоговой строкой `slop-gate: …` (цвет на TTY; учитывает `NO_COLOR` / `FORCE_COLOR`). Флаг `--format <text|json|sarif|agent>` переключает stdout на машиночитаемый или агентский формат. Коды выхода от формата не зависят — по-прежнему 0/1/2.
+
+`--format agent` — компактный протокол для AI-агентов: ограничивает вывод топ-5 находками (сначала ошибки), без ANSI-шума, с полями `GRAPH` (где применимо), `WHY`, `FIX`, `DO NOT` и каналом эскалации `IF BLOCKED`.
 
 `--format json` — Reviewdog RDFormat: один JSON-объект в одну строку (pipe-friendly), `diagnostics` отсортированы по пути и строке, пустой результат — `diagnostics: []`:
 
@@ -126,7 +128,7 @@ Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 �
 npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporter=github-pr-review
 ```
 
-`--format sarif` — SARIF 2.1.0 с отступом в два пробела; массив `rules` перечисляет все правила независимо от находок, `results` — только реальные находки. Загрузка в GitHub code scanning:
+`--format sarif` — SARIF 2.1.0 с отступом в два пробела, `partialFingerprints`, `ruleIndex`, RFC-3986 URI, `startColumn`/`endLine` и `relatedLocations`; `rules` перечисляет все L1-правила плюс активные harness-правила. Загрузка в GitHub code scanning:
 
 ```yaml
 - run: npx stop-ai-slop --diff origin/${{ github.base_ref }} --format sarif > results.sarif
@@ -134,6 +136,21 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
   with:
     sarif_file: results.sarif
 ```
+
+## Agent-First Harness (v3-слои)
+
+Помимо slop-комментариев, v3 добавляет четыре детерминированных слоя верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`, план v3.1→v4.0 в `docs/ROADMAP.md`):
+
+```
+npx stop-ai-slop --integrity --staged        # анти-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
+npx stop-ai-slop --arch --diff main          # циклы импортов Tarjan SCC (+ Unicode-схема), границы слоёв, SLOC-лимит, широкие каталоги
+npx stop-ai-slop --drift                     # галлюцинированные импорты (JS/TS/Py/Go/Rust) + битые пути/скрипты в AGENTS.md/docs/*.md
+npx stop-ai-slop --clones --diff main        # структурный детектор копипасты (с нормализацией имён переменных, clone/block-dup)
+npx stop-ai-slop --harness --format agent    # все слои вместе в одном компактном проходе
+npx stop-ai-slop scan . --cache              # кэш только в памяти процесса, без ускорения между запусками
+```
+
+В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
 
 ## Язык вывода
 
@@ -218,7 +235,7 @@ npx stop-ai-slop --mcp
 
 Сервер поддерживает протоколы `2024-11-05`, `2025-11-25`, `2026-07-28` — версия согласуется на `initialize`. Пакетные JSON-RPC-запросы (массив на входе) получают ответ массивом. stdout несёт только сообщения протокола, логи пишутся в stderr. `slop_scan` резолвит `.stop-ai-slop.yaml` и baseline из git-корня сканируемого пути, а не из cwd сервера.
 
-Три инструмента:
+Четыре инструмента (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — запуск v3-слоёв `integrity`/`arch`/`drift`/`clones`/`all` в формате `agent` по умолчанию):
 
 | Инструмент | Аргументы | Описание |
 | --- | --- | --- |
@@ -298,10 +315,12 @@ fix-suggestions: [{"file":"src/a.ts","line":3,"rule":"changelog-marker","kind":"
 
 ### `--install-hooks`
 
+Установщик уже использует vendored [WhiteBite/harness-kit](https://github.com/WhiteBite/harness-kit): реестр путей, объединение конфигов и безопасную запись. Зафиксированная копия в `skill/scripts/vendor/harness-kit/` поставляется вместе со skill и не требует npm-зависимости во время работы. Запись в реестре сама по себе не означает автоматическую установку или проверенную поддержку этого харнесса. Оставшиеся интеграции и миграция на Rust перечислены в `docs/V4_REMAINING.md`. Сопоставление реестра и фактической интеграции — в `docs/HARNESS_SUPPORT.md`. В общих конфигах установщик распознаёт текущий сканер и старые пути с каталогом `stop-ai-slop`; неоднозначные старые команды остаются нетронутыми и могут потребовать ручного удаления. Это эвристика пути, а не гарантия владения через sidecar.
+
 Пишет конфиги хуков агентов, вызывающие `node <abs>/scan.mjs --pre-tool`:
 
 - **`.codex/hooks.json`** — Codex CLI, конверт в стиле Claude; matcher `Write|Edit|MultiEdit|write_file|replace|apply_patch`; объединяется с существующими записями, никогда не затирает чужие хуки; сломанный JSON пропускается с предупреждением.
-- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); свой файл перезаписывается каждый раз; без matcher в этом формате — shape-gating держит безопасность; timeout 30s.
+- **`.github/hooks/stop-ai-slop.json`** — VS Code Copilot local hooks (Preview feature); канонический собственный хук обновляется при необходимости; чужой, изменённый или некорректный конфиг сохраняется и отмечается как пропущенный (другие поверхности могут установиться); без matcher в этом формате — shape-gating держит безопасность; timeout 30s.
 - **`.devin/hooks.v1.json`** — Devin CLI, без matcher → все инструменты → shape-gating. Идемпотентно; обновляет встроенный путь к сканеру на месте.
 
 Печатает готовые для вставки сниппеты для Gemini CLI (`.gemini/settings.json`, `hooks.BeforeTool`, matcher `write_file|replace`, timeout ms) и Qwen Code (`.qwen/settings.json`, `hooks.PreToolUse`) — `settings.json` глобален для пользователя, поэтому автоматически не редактируется.
@@ -593,7 +612,7 @@ node skill/scripts/scan.mjs --bench-write   # перезаписать bench-his
 
 Семантика: рост счётчика любого правила в любом репо — регрессия: `--bench` печатает дельту и выходит с кодом 1. Падения и равенства — норма (exit 0). Отсутствие `bench-history.json` трактуется как пустая история (всё считается ростом) с подсказкой запустить `--bench-write`. Файл истории закоммичен в репозиторий — это пин-эталон ложных срабатываний.
 
-Первый запуск требует сеть и git: каждый репозиторий клонируется один раз (`git init` + `fetch --depth 1 <sha>`) в `~/.cache/stop-ai-slop/bench/<owner>--<name>` (переопределяется `STOP_AI_SLOP_BENCH_CACHE`). Последующие запуски переиспользуют кэш; кэш на чужом SHA перекачивается. Ошибка fetch — exit 2.
+Каждый запуск Node требует сеть и Git: репозитории заново загружаются во временные каталоги, удаляемые после проверки. Старые кэши не изменяются; `STOP_AI_SLOP_BENCH_CACHE` больше не влияет на этот режим. Ошибка fetch, checkout, сканирования или очистки — exit 2. После прерывания или отказа очистки временные файлы могут остаться; Git не изолирован sandbox.
 
 Обновление когорты: правите `BENCH_COHORT` (репо + пин SHA), перезапускаете `--bench-write`, ревьюите дельту `bench-history.json` в PR — рост счётчика обязан объясняться истинными срабатываниями, иначе правка правила это регрессия ложняков.
 
@@ -629,7 +648,8 @@ cd playground && npm install && npm run build
 
 | Инструмент | Что сканирует | Языки / естественные языки | Блокирует в момент правки | Модель гейта | Свои правила | Рантайм | Трекшн |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **stop-ai-slop** | комментарии в коде, 16 правил | 160 расширений, 26 имён, 34 профиля / RU, EN, DE, FR, ES; сообщения RU или EN (`--lang`) | да — плагин OpenCode, хуки Claude Code, Codex, Gemini, Qwen, Devin | политика: правило → exit 1; error/warning | таблица RULES в одном файле; remap severity; `--explain` | Node >= 18, ноль зависимостей, один .mjs-сканер | 449 загр/мес |
+| **stop-ai-slop** | комментарии и безопасность (19 правил) + v3 agent harness (13 правил: анти-reward-hacking `integrity/*`, Tarjan-SCC `arch/*`, галлюцинации/доки `drift/*`, дубликаты `clone/block-dup`) | 160 расширений, 26 имён, 35 профилей / RU, EN, DE, FR, ES; сообщения RU или EN (`--lang`); `--format agent` | да — плагин OpenCode, хуки Claude Code, Codex, Gemini, Qwen, Devin + circuit breaker от зацикливания | политика: правило → exit 1; error/warning; SARIF 2.1.0; MCP (`slop_harness`) | таблицы RULES + HARNESS_RULES; remap severity; `--explain` | Node >= 18, ноль зависимостей (спека Rust-ядра в `docs/V3_SPEC.md`) | 449 загр/мес |
+| [deslop-please](https://github.com/deterministic-machines/deslop-please) | архитектурный слоп: 6 линтов (циклы импортов, type tangles, утечки полей, тонкие модули, длинные файлы, широкие каталоги) | Rust, TS/JS, Go, Python / EN | нет (CLI + CI + SARIF 2.1.0 + box-drawing диаграммы) | правило → error/warn + монотонный allowlist | пороги и allowlist на линт | Rust-бинарь (`tree-sitter` + `oxc_resolver` + `rayon`) | 1.4k★ |
 | [windbag](https://github.com/scale-venture-partners/windbag) | комментарии-пересказы изменений, 6 правил (HISTORY_NARRATION, HEDGE_LANGUAGE, TICKET_ID, CROSS_FILE_REF, VERBOSE_COMMENT, OBVIOUS_COMMENT) | Python, JS/TS, Terraform, Rust, Go, Java, SQL (dbt/SQLMesh), YAML/HTML/MD / EN | PostToolUse-хук Claude Code; pre-commit; OpenCode нет | error-правила валят чек, warn — отчёт | не документированы | Rust-бинарь в виде PyPI wheel | 25★ |
 | [aislop](https://github.com/scanaislop/aislop) | код-слоп: 50+ правил — нарративные комментарии, проглоченные исключения, `as any`, мёртвый код, галлюцинированные импорты | 10 таргетов (TS, JS, Expo/RN, Python, Go, Rust, Ruby, PHP, C#, C/C++) / EN | хуки для 10 агентов (Claude, Cursor, Gemini, Pi, Codex, Windsurf, Cline, Kilocode, Antigravity, Copilot); OpenCode нет | скор 0–100, failBelow; CI-режим; SARIF; MCP-сервер | severity на правило; новые правила — только в их репо | npm + опциональные движки (biome, ruff, oxlint); PyPI; Homebrew | 655★, 47k загр/мес |
 | [slop-scan](https://github.com/modem-dev/slop-scan) | AI-паттерны в коде; хотспоты; сравнение репозиториев | JS/TS / EN | нет | скор + нормализованные метрики (на KLOC, на функцию) | конфиг и плагины | npm | 319★, 35k загр/мес |

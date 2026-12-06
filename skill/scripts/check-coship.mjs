@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { gitDiffRef, gitStagedDiff, gitToplevel } from "./src/git.mjs"
+import { diffHeaderPath, gitDiffRef, gitStagedDiff, gitToplevel } from "./src/runtime/git.mjs"
 
 const DETECTOR_SEMANTICS = [
   "skill/scripts/src/markers.mjs",
@@ -30,7 +30,7 @@ const HELP = [
   "",
   "Правка обеих групп одним ченджсетом делает регресс маскинга неотличимым от намеренного",
   "изменения: новый слоп поверх легаси может молча перестать флагаться.",
-  "Выход: 0 — чисто или пропущено (не репо, git error), 1 — co-ship, 2 — ошибка аргументов.",
+  "Выход: 0 — чисто или не репо, 1 — co-ship, 2 — ошибка аргументов или Git.",
 ]
 
 function diffPaths(diff) {
@@ -47,8 +47,8 @@ function diffPaths(diff) {
     }
     if (inHunk) continue
     if (raw.startsWith("--- ") || raw.startsWith("+++ ")) {
-      const p = raw.slice(4).trim().replace(/^"|"$/g, "")
-      if (p !== "/dev/null") paths.add(p.replace(/^[ab]\//, ""))
+      const p = diffHeaderPath(raw.slice(4), raw.startsWith("--- ") ? "a" : "b")
+      if (p !== null) paths.add(p)
     }
   }
   return [...paths]
@@ -65,7 +65,7 @@ function report(detector, baseline) {
   console.log("baseline-semantics:")
   for (const p of baseline) console.log("  - " + p)
   console.log(
-    'правка детектора и baseline одним ченджсетом скрывает причину регресса маскинга — разнесите на два коммита или дайте --allow-coship "<причина>" (docs/TECH_DEBT.md)',
+    'правка детектора и baseline одним ченджсетом скрывает причину регресса маскинга — разделите changeset (для CI это весь PR diff) или дайте --allow-coship "<причина>" (docs/TECH_DEBT.md)',
   )
 }
 
@@ -91,8 +91,8 @@ function main(argv) {
       i++
     } else if (a === "--allow-coship") {
       allowReason = argv[i + 1]
-      if (allowReason === undefined || allowReason.startsWith("--")) {
-        console.error("coship-gate: --allow-coship требует причину")
+      if (allowReason === undefined || allowReason.startsWith("--") || allowReason.trim() === "" || allowReason.length > 1000 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(allowReason)) {
+        console.error("coship-gate: --allow-coship требует непустую однострочную причину (не более 1000 символов, без управляющих символов)")
         return 2
       }
       i++
@@ -109,14 +109,18 @@ function main(argv) {
   try {
     diff = mode === "staged" ? gitStagedDiff(root) : gitDiffRef(ref, root)
   } catch (error) {
-    console.log(`coship-gate: git error — проверка пропущена: ${error.message}`)
-    return 0
+    console.error(`coship-gate: git error: ${error.message}`)
+    return 2
   }
   if (diff === null) {
     console.log("coship-gate: не git-репозиторий — проверка пропущена")
     return 0
   }
-  const paths = diffPaths(diff)
+  let paths
+  try { paths = diffPaths(diff) } catch (error) {
+    console.error(`coship-gate: invalid diff: ${error.message}`)
+    return 2
+  }
   const detector = hits(paths, DETECTOR_SEMANTICS)
   const baseline = hits(paths, BASELINE_SEMANTICS)
   if (detector.length > 0 && baseline.length > 0) {
@@ -132,4 +136,7 @@ function main(argv) {
   return 0
 }
 
-process.exit(main(process.argv.slice(2)))
+try { process.exitCode = main(process.argv.slice(2)) } catch (error) {
+  console.error(`coship-gate: ${error instanceof Error ? error.message : String(error)}`)
+  process.exitCode = 2
+}

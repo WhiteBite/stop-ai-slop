@@ -6,6 +6,7 @@ import { join } from "node:path"
 export default async function ({ check, runCli, selfPath, dir }) {
   const init = (id, protocolVersion) =>
     JSON.stringify({ jsonrpc: "2.0", id, method: "initialize", params: { protocolVersion, capabilities: {}, clientInfo: { name: "t", version: "0" } } })
+  const ready = JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })
   const call = (id) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "slop_explain", arguments: { ruleId: "changelog-marker" } } })
   const list = (id) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/list" })
   const lines = [
@@ -25,7 +26,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   let out = ""
   let status = 0
   try {
-    out = execFileSync(process.execPath, [selfPath, "--mcp"], { input: lines.join("\n") + "\n", encoding: "utf8", stdio: "pipe", cwd: dir })
+    out = [0, 3, 6, 9].map((i) => execFileSync(process.execPath, [selfPath, "--mcp"], { input: [lines[i], ready, ...lines.slice(i + 1, i + 3)].join("\n") + "\n", encoding: "utf8", stdio: "pipe", cwd: dir })).join("")
   } catch (error) {
     status = error.status ?? 1
     out = String(error.stdout ?? "")
@@ -60,7 +61,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   )
   const listClean = [3, 6, 9, 12].every((id) => {
     const result = byId.get(id)?.result
-    return Array.isArray(result?.tools) && result.tools.length === 3 && result.resultType === undefined
+    return Array.isArray(result?.tools) && result.tools.length === 4 && result.resultType === undefined
   })
   check(
     "mcp-resulttype-tools-list: tools/list без resultType при любой negotiate-версии",
@@ -95,7 +96,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   }
 
   const proto = runSession([
-    init(1, "2024-11-05"),
+    init(1, "2024-11-05"), ready,
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }),
     JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "no_such_tool", arguments: {} } }),
     JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "slop_explain", arguments: { ruleId: "no-such-rule" } } }),
@@ -125,8 +126,9 @@ export default async function ({ check, runCli, selfPath, dir }) {
   )
 
   const batch = runSession([
+    init(101, "2024-11-05"), ready,
     JSON.stringify([
-      { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "0" } } },
+      { jsonrpc: "2.0", id: 1, method: "ping" },
       { jsonrpc: "2.0", id: 2, method: "tools/list" },
       { jsonrpc: "2.0", id: 3, method: "ping" },
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "slop_explain", arguments: { ruleId: "changelog-marker" } } },
@@ -145,7 +147,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
     batchJson = false
   }
   const batchOk = batchJson && batch.status === 0
-  const batchFirst = batchParsed?.[0]
+  const batchFirst = batchParsed?.[1]
   const batchIds = Array.isArray(batchFirst) ? batchFirst.map((r) => r.id) : null
   check(
     "mcp-batch: массив запросов → один массив ответов, по элементу на каждый request",
@@ -154,26 +156,26 @@ export default async function ({ check, runCli, selfPath, dir }) {
       batchIds.length === 4 &&
       JSON.stringify(batchIds) === JSON.stringify([1, 2, 3, 4]) &&
       batchFirst.every((r) => r.jsonrpc === "2.0") &&
-      batchFirst[0].result?.protocolVersion === "2024-11-05" &&
+      JSON.stringify(batchFirst[0].result) === "{}" &&
       Array.isArray(batchFirst[1].result?.tools) &&
-      batchFirst[1].result.tools.length === 3 &&
+      batchFirst[1].result.tools.length === 4 &&
       JSON.stringify(batchFirst[2].result) === "{}" &&
       batchFirst[3].result?.content?.[0]?.type === "text" &&
       batchFirst[3].result?.isError !== true,
     `exit ${batch.status}: ${batch.out.slice(0, 400)}`,
   )
   check(
-    "mcp-batch-notifications: batch только из нотификаций не порождает ответа (5 строк входа → 4 строки stdout)",
-    batchOk && batchParsed.length === 4,
+    "mcp-batch-notifications: batch только из нотификаций не порождает ответа (после handshake нотификация без ответа)",
+    batchOk && batchParsed.length === 5,
     `exit ${batch.status}, строк stdout: ${batchParsed === null ? "n/a" : batchParsed.length}: ${batch.out.slice(0, 300)}`,
   )
-  const batchEmpty = batchParsed?.[1]
+  const batchEmpty = batchParsed?.[2]
   check(
     "mcp-batch-empty: пустой batch [] → одиночный ответ с ошибкой -32600",
     batchOk && !Array.isArray(batchEmpty) && batchEmpty?.error?.code === -32600 && batchEmpty?.id === null,
     String(JSON.stringify(batchEmpty)).slice(0, 300),
   )
-  const batchInvalid = batchParsed?.[2]
+  const batchInvalid = batchParsed?.[3]
   check(
     "mcp-batch-invalid-element: невалидный элемент (42) → -32600 c id null, соседний ping отвечает",
     batchOk &&
@@ -185,7 +187,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
       JSON.stringify(batchInvalid[1].result) === "{}",
     String(JSON.stringify(batchInvalid)).slice(0, 300),
   )
-  const batchAfter = batchParsed?.[3]
+  const batchAfter = batchParsed?.[4]
   check(
     "mcp-batch-after: одиночный ping после batch-строк → обычный одиночный ответ",
     batchOk && !Array.isArray(batchAfter) && batchAfter?.id === 9 && JSON.stringify(batchAfter?.result) === "{}",
@@ -213,7 +215,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
     writeFileSync(join(baseDir, "slop.ts"), slopBody)
     runCli(["--baseline-write"], baseDir)
     writeFileSync(join(controlDir, "slop.ts"), slopBody)
-    const l5 = runSession([init(1, "2024-11-05"), scanCall(2, join(repoDir, "sub")), scanCall(3, plainDir), scanCall(4, baseDir), scanCall(5, controlDir)])
+    const l5 = runSession([init(1, "2024-11-05"), ready, scanCall(2, join(repoDir, "sub")), scanCall(3, plainDir), scanCall(4, baseDir), scanCall(5, controlDir)])
     let l5Parsed = null
     let l5Json = true
     try {

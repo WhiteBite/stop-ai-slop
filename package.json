@@ -63,10 +63,11 @@
     "stop-ai-slop": "node ./skill/scripts/scan.mjs --staged --strict",
     "stop-ai-slop:all": "node ./skill/scripts/scan.mjs scan",
     "rdk:audit": "rdk audit",
-    "rdk:fix": "rdk fix"
+    "rdk:fix": "rdk fix",
+    "rdk:llms:write": "rdk fix --apply --only llms.generate"
   },
   "devDependencies": {
-    "repo-aeo": "^1.0.0",
+    "repo-aeo": "1.0.0",
     "typescript": "^7.0.2"
   }
 }

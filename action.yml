@@ -11,9 +11,13 @@ inputs:
     required: false
     default: "false"
   format:
-    description: Output format — text, json (rdjson) or sarif
+    description: Output format — text, json (rdjson), sarif, or agent
     required: false
     default: "text"
+  mode:
+    description: "Gate mode — diff (default comment gate), harness, integrity, arch, drift, clones, or pr-triage"
+    required: false
+    default: "diff"
   annotations:
     description: "true to emit ::error/::warning workflow commands (text format only)"
     required: false
@@ -39,12 +43,22 @@ runs:
     - name: Scan added lines
       shell: bash
       run: |
-        args=(--diff FETCH_HEAD)
+        if [ "$MODE" = "pr-triage" ]; then
+          node "$GITHUB_ACTION_PATH/skill/scripts/pr-triage.mjs" FETCH_HEAD "$FORMAT" "$STRICT" "$ANNOTATIONS" "$GITHUB_EVENT_PATH"
+          exit $?
+        fi
+        args=()
+        case "$MODE" in
+          diff) args=(--diff FETCH_HEAD) ;;
+          harness|integrity|arch|drift|clones) args=("--$MODE" --diff FETCH_HEAD) ;;
+          *) echo "::error::invalid mode: $MODE (expected diff, harness, integrity, arch, drift, clones, or pr-triage)"; exit 2 ;;
+        esac
         if [ "$STRICT" = "true" ]; then args+=(--strict); fi
         args+=(--format "$FORMAT")
         if [ "$ANNOTATIONS" = "true" ] && [ "$FORMAT" = "text" ]; then args+=(--annotations); fi
         node "$GITHUB_ACTION_PATH/skill/scripts/scan.mjs" "${args[@]}"
       env:
+        MODE: "${{ inputs.mode }}"
         STRICT: "${{ inputs.strict }}"
         FORMAT: "${{ inputs.format }}"
         ANNOTATIONS: "${{ inputs.annotations }}"

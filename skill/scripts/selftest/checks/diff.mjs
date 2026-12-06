@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseUnifiedDiff } from "../../src/git.mjs"
+import { parseUnifiedDiff } from "../../src/runtime/git.mjs"
 
 const git = (cwd, args) =>
   execFileSync("git", ["-c", "user.email=slop@test", "-c", "user.name=slop", "-c", "commit.gpgsign=false", ...args], {
@@ -24,6 +24,12 @@ const QUOTED_CASES = [
 
 export default async function ({ check, runCli }) {
   for (const [label, plus, expected] of QUOTED_CASES) {
+    if (process.platform === "win32" && label === "backslash") {
+      let rejected = false
+      try { parseUnifiedDiff(diffFor(plus)) } catch { rejected = true }
+      check("diff-unquote: backslash path is rejected on Windows", rejected)
+      continue
+    }
     const parsed = parseUnifiedDiff(diffFor(plus))
     const lines = parsed.get(expected)
     check(
@@ -77,8 +83,8 @@ export default async function ({ check, runCli }) {
     git(binDir, ["add", "blob.ts"])
     const staged = runCli(["--staged"], binDir)
     check(
-      "staged-binary: staged binary file is skipped without a crash [exit 0]",
-      staged.status === 0 && !staged.out.includes("blob.ts"),
+      "staged-binary: binary source patch is refused [exit 2]",
+      staged.status === 2 && staged.out.includes("binary data"),
       `exit ${staged.status}: ${staged.out.slice(0, 200)}`,
     )
   } finally {

@@ -1,0 +1,169 @@
+import { execFileSync } from "node:child_process"
+import { accessSync, constants, existsSync, statSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
+import { T } from "../runtime/i18n.mjs"
+import { GIT_OPTIONS, isNotARepoError } from "../runtime/git.mjs"
+import { parseConfigText } from "../runtime/config.mjs"
+import { parseBaselineText } from "../baseline.mjs"
+import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { agentHookPath, agentHookSurfaces, hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
+import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
+import { extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
+import { doctorHookConfig, doctorPackage, doctorPrecommit, readDoctorText } from "./doctor-files.mjs"
+import { findDoctorPlugin } from "./doctor-plugins.mjs"
+
+const HOOK_INVOCATION_RE = /node\s+"([^"]+)"\s+--staged/
+
+export function cmdDoctor() {
+  let failed = false
+  const ok = (text) => console.log(`✓ ${text}`)
+  const bad = (text) => {
+    failed = true
+    console.log(`✗ ${text}`)
+  }
+  const info = (text) => console.log(`! ${text}`)
+
+  const nodeMajor = Number(process.versions.node.split(".")[0])
+  if (nodeMajor >= 18) ok(T("doctorNodeOk", process.versions.node))
+  else bad(T("doctorNodeOld", process.versions.node))
+
+  let gitVersion = null
+  try {
+    gitVersion = execFileSync("git", ["--version"], { ...GIT_OPTIONS, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+      .trim()
+      .replace(/^git version /, "")
+  } catch {
+    gitVersion = null
+  }
+  if (gitVersion === null) bad(T("doctorGitMissing"))
+  else ok(T("doctorGitOk", gitVersion))
+
+  let toplevel = null
+  try {
+    toplevel = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      ...GIT_OPTIONS,
+      maxBuffer: 1024 * 1024,
+      cwd: process.cwd(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim()
+  } catch (error) {
+    if (!isNotARepoError(error)) bad(`git root lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`)
+    toplevel = null
+  }
+  if (toplevel === null) info(T("doctorRepoNone"))
+  else ok(T("doctorRepoOk", toplevel))
+  const root = toplevel ?? process.cwd()
+
+  if (toplevel !== null) {
+    let hooksDir = null, hooksError = false
+    try { hooksDir = hooksDirFor(root) } catch (error) { hooksError = true; bad(`git hooks path lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`) }
+    if (!hooksError && hooksDir === null) {
+      info(T("doctorHookAbsent"))
+    } else if (hooksDir !== null) {
+      const hookPath = join(hooksDir, "pre-commit")
+      try {
+        const finding = doctorPrecommit(hookPath, SLOP_GATE_ID, (text) => extractCliPath(text, HOOK_INVOCATION_RE))
+        if (finding.status === "missing") info(T("doctorHookAbsent"))
+        else if (finding.status === "ok") ok(T("doctorHookOk", sanitizeQuotedSnippet(finding.detail, 200)))
+        else if (finding.status === "stale" && finding.detail !== null) bad(T("doctorHookBroken", sanitizeQuotedSnippet(finding.detail, 200)))
+        else bad(T("doctorHookUnparsed", sanitizeQuotedSnippet(hookPath, 200)))
+      } catch {
+        bad(T("doctorHookUnparsed", sanitizeQuotedSnippet(hookPath, 200)))
+      }
+    }
+  }
+
+  let nativeLauncherPresent = false
+  let surfaces = []
+  try { surfaces = agentHookSurfaces() } catch (error) { bad(sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)) }
+  for (const surface of surfaces) {
+    let finding
+    try {
+      finding = doctorHookConfig(join(root, surface.path), {
+        ...surface,
+        kind: "hook-config",
+        identify: (command) => agentHookPath(command, surface.modes) !== null,
+        extract: (command) => {
+          const path = agentHookPath(command, surface.modes)
+          // Native launcher, bounded supervisor and its Node fallback must exist.
+          if (path?.endsWith("/pre-tool-native.sh")) {
+            nativeLauncherPresent = true
+            if (existsSync(path)) {
+              const supervisor = path.replace(/pre-tool-native\.sh$/, "pre-tool-supervisor.mjs")
+              return existsSync(supervisor) ? path.replace(/pre-tool-native\.sh$/, "scan.mjs") : supervisor
+            }
+          }
+          return path
+        },
+      })
+    } catch (error) {
+      bad(T("doctorAgentUnreadable", surface.id, surface.path, sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+      continue
+    }
+    if (finding.status === "absent") continue
+    if (finding.status === "ok") ok(T("doctorAgentOk", surface.id, surface.path))
+    else if (finding.status === "missing") info(T("doctorAgentAbsent", surface.id, surface.path))
+    else if (finding.status === "stale") bad(T("doctorAgentStale", surface.id, surface.path, sanitizeQuotedSnippet(finding.detail ?? "?", 200)))
+    else bad(T("doctorAgentBroken", surface.id, surface.path))
+  }
+
+  if (nativeLauncherPresent) {
+    const binary = process.env.STOP_AI_SLOP_NATIVE_BIN
+    if (process.platform === "win32") info(T("doctorNativeWindows"))
+    else if (!binary) info(T("doctorNativeUnset"))
+    else {
+      const display = sanitizeQuotedSnippet(binary, 120)
+      try {
+        if (!statSync(binary).isFile()) throw new Error("not a file")
+        accessSync(binary, constants.X_OK)
+        info(T("doctorNativeFound", display))
+      } catch {
+        info(T("doctorNativeMissing", display))
+      }
+    }
+  }
+
+  try {
+    const pkgStatus = doctorPackage(join(root, "package.json"))
+    if (pkgStatus === true) ok(T("doctorPkgOk"))
+    else if (pkgStatus === false) bad(T("doctorPkgMissing"))
+  } catch (error) {
+    bad(T("doctorPkgUnreadable", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+  }
+
+  const configPath = join(root, ".stop-ai-slop.yaml")
+  try {
+    const text = readDoctorText(configPath, ".stop-ai-slop.yaml")
+    if (text !== null) { parseConfigText(text, configPath); ok(T("doctorConfigOk")) }
+  } catch (error) {
+    bad(T("doctorConfigBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+  }
+
+  try {
+    const text = readDoctorText(join(root, "stop-ai-slop.baseline.txt"), "baseline")
+    if (text !== null) {
+      const baseline = parseBaselineText(text)
+      info(T("doctorBaseline", baseline.fp.size > 0 ? baseline.fp.size : baseline.legacy.size))
+    }
+  } catch (error) {
+    bad(T("doctorBaselineBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+  }
+
+  const pluginsDir = join(homedir(), ".config", "opencode", "plugins")
+  try {
+    const stub = findDoctorPlugin(pluginsDir)
+    if (stub !== null) info(T("doctorPluginFound", sanitizeQuotedSnippet(stub, 200)))
+    else if (existsSync(pluginsDir)) info(T("doctorPluginNone"))
+  } catch (error) {
+    bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+  }
+
+  try {
+    if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))
+    else info(T("doctorDeslopNone"))
+  } catch (error) { bad(sanitizeQuotedSnippet(error.message ?? String(error), 200)) }
+
+  return failed ? 1 : 0
+}

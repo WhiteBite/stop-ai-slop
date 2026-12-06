@@ -82,13 +82,13 @@ export default async function ({ check, runCli, selfPath }) {
   const gr = mkdtempSync(join(tmpdir(), "slop-gate-golden-replace-"))
   try {
     gitInit(gr)
-    const oldBlock = `${MARK}\nnode "/old/path/scan.mjs" --staged\n${CLOSE}\n`
+    const oldBlock = `${MARK}\nnode "/old/stop-ai-slop/skill/scripts/scan.mjs" --staged\n${CLOSE}\n`
     writeFileSync(join(gr, ".git", "hooks", "pre-commit"), `#!/bin/sh\necho before\n${oldBlock}echo after\n`)
-    runCli(["--install"], gr)
+    const res = runCli(["--install"], gr)
     const hook = readFileSync(join(gr, ".git", "hooks", "pre-commit"), "utf8")
     check(
-      "golden: pre-commit replace — старый блок заменён, обрамление сохранено",
-      hook === `#!/bin/sh\necho before\n${block}echo after\n`,
+      "golden: pre-commit preserve — старый блок требует ручной миграции",
+      res.status === 2 && hook === `#!/bin/sh\necho before\n${oldBlock}echo after\n`,
       JSON.stringify(hook),
     )
   } finally {
@@ -110,7 +110,7 @@ export default async function ({ check, runCli, selfPath }) {
   const foreign = { matcher: "Bash", hooks: [{ type: "command", command: "my-own-check.sh" }] }
   const staleOwn = {
     matcher: "Write|Edit|MultiEdit|write_file|replace|apply_patch",
-    hooks: [{ type: "command", command: 'node "/old/path/scan.mjs" --pre-tool' }],
+    hooks: [{ type: "command", command: 'node "/old/stop-ai-slop/skill/scripts/scan.mjs" --pre-tool' }],
   }
   const gd = mkdtempSync(join(tmpdir(), "slop-gate-golden-order-"))
   try {
@@ -119,32 +119,48 @@ export default async function ({ check, runCli, selfPath }) {
     const res = runCli(["--install-hooks"], gd)
     const list = JSON.parse(readFileSync(join(gd, ".codex", "hooks.json"), "utf8")).hooks.PreToolUse
     check(
-      "golden: merge ordering — чужая запись на месте, наша в конце, набор записей идентичен",
+      "golden: не подтверждённое владение — записи остаются на месте",
       res.status === 0 &&
         list.length === 2 &&
-        JSON.stringify(list[0]) === JSON.stringify(foreign) &&
-        list[1].matcher === staleOwn.matcher &&
-        list[1].hooks[0].command === `node "${selfPath.split(sep).join("/")}" --pre-tool`,
+        JSON.stringify(list[0]) === JSON.stringify(staleOwn) &&
+        JSON.stringify(list[1]) === JSON.stringify(foreign),
       `exit ${res.status}: ${JSON.stringify(list)}`,
     )
   } finally {
     rmSync(gd, { recursive: true, force: true })
   }
 
+  const safe = mkdtempSync(join(tmpdir(), "slop-gate-golden-foreign-flags-"))
+  try {
+    mkdirSync(join(safe, ".codex"), { recursive: true })
+    const other = { matcher: "Write", hooks: [{ type: "command", command: 'node "/other/tool.mjs" --pre-tool' }] }
+    const ambiguous = { matcher: "Write", hooks: [{ type: "command", command: 'node "/old/path/scan.mjs" --pre-tool' }] }
+    writeFileSync(join(safe, ".codex", "hooks.json"), JSON.stringify({ hooks: { PreToolUse: [other, ambiguous] } }))
+    const res = runCli(["--install-hooks"], safe)
+    const list = JSON.parse(readFileSync(join(safe, ".codex", "hooks.json"), "utf8")).hooks.PreToolUse
+    check(
+      "golden: foreign --pre-tool и неоднозначный старый scan.mjs не удаляются",
+      res.status === 0 && list.length === 3 && JSON.stringify(list[0]) === JSON.stringify(other) && JSON.stringify(list[1]) === JSON.stringify(ambiguous),
+      `exit ${res.status}: ${JSON.stringify(list)}`,
+    )
+  } finally {
+    rmSync(safe, { recursive: true, force: true })
+  }
+
   const gv = mkdtempSync(join(tmpdir(), "slop-gate-golden-order-devin-"))
   try {
     mkdirSync(join(gv, ".devin"), { recursive: true })
     const devinForeign = { hooks: [{ type: "command", command: "team-hook.sh" }] }
-    const devinStale = { hooks: [{ type: "command", command: 'node "/old/path/scan.mjs" --pre-tool' }] }
+    const devinStale = { hooks: [{ type: "command", command: 'node "/old/stop-ai-slop/skill/scripts/scan.mjs" --pre-tool' }] }
     writeFileSync(join(gv, ".devin", "hooks.v1.json"), JSON.stringify({ PreToolUse: [devinStale, devinForeign] }, null, 2) + "\n")
     const res = runCli(["--install-hooks"], gv)
     const list = JSON.parse(readFileSync(join(gv, ".devin", "hooks.v1.json"), "utf8")).PreToolUse
     check(
-      "golden: devin merge ordering — чужая запись на месте, наша в конце",
+      "golden: devin — неподтверждённые записи остаются на месте",
       res.status === 0 &&
         list.length === 2 &&
-        JSON.stringify(list[0]) === JSON.stringify(devinForeign) &&
-        list[1].hooks[0].command === `node "${selfPath.split(sep).join("/")}" --pre-tool`,
+        JSON.stringify(list[0]) === JSON.stringify(devinStale) &&
+        JSON.stringify(list[1]) === JSON.stringify(devinForeign),
       `exit ${res.status}: ${JSON.stringify(list)}`,
     )
   } finally {

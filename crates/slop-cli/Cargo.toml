@@ -1,0 +1,25 @@
+[package]
+name = "slop-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "stop-ai-slop"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "=1.0.108", features = ["preserve_order"] }
+slop-arch = { path = "../slop-arch" }
+slop-clone = { path = "../slop-clone" }
+slop-drift = { path = "../slop-drift" }
+slop-core = { path = "../slop-core" }
+slop-hook = { path = "../slop-hook" }
+slop-ui = { path = "../slop-ui" }
+slop-prose = { path = "../slop-prose" }
+slop-integrity = { path = "../slop-integrity" }
+slop-format = { path = "../slop-format" }
+regress = { version = "=0.12.0", features = ["utf16"] }
+
+[features]
+node-deflate = ["slop-prose/node-deflate"]

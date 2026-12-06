@@ -1,0 +1,10 @@
+[package]
+name = "slop-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+slop-core = { path = "../slop-core" }
+serde_json = { version = "=1.0.108", features = ["preserve_order"] }
+regress = { version = "=0.12.0", features = ["utf16"] }

@@ -1,0 +1,74 @@
+[
+  {
+    "name": "strict-eq",
+    "pattern": "===",
+    "flags": "",
+    "replace": "!=="
+  },
+  {
+    "name": "strict-neq",
+    "pattern": "!==",
+    "flags": "",
+    "replace": "==="
+  },
+  {
+    "name": "gte",
+    "pattern": ">=",
+    "flags": "",
+    "replace": ">"
+  },
+  {
+    "name": "lte",
+    "pattern": "<=",
+    "flags": "",
+    "replace": "<"
+  },
+  {
+    "name": "and-to-or",
+    "pattern": "&&",
+    "flags": "",
+    "replace": "||"
+  },
+  {
+    "name": "or-to-and",
+    "pattern": "\\|\\|",
+    "flags": "",
+    "replace": "&&"
+  },
+  {
+    "name": "return-true",
+    "pattern": "\\breturn\\s+true\\b",
+    "flags": "",
+    "replace": "return false"
+  },
+  {
+    "name": "return-false",
+    "pattern": "\\breturn\\s+false\\b",
+    "flags": "",
+    "replace": "return true"
+  },
+  {
+    "name": "py-return-true",
+    "pattern": "\\breturn\\s+True\\b",
+    "flags": "",
+    "replace": "return False"
+  },
+  {
+    "name": "py-return-false",
+    "pattern": "\\breturn\\s+False\\b",
+    "flags": "",
+    "replace": "return True"
+  },
+  {
+    "name": "py-eq",
+    "pattern": "(?<![=!<>])==(?!=)",
+    "flags": "",
+    "replace": "!="
+  },
+  {
+    "name": "py-neq",
+    "pattern": "!=(?!=)",
+    "flags": "",
+    "replace": "=="
+  }
+]

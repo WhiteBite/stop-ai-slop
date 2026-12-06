@@ -1,0 +1,291 @@
+import { preflightGitDiffTrees } from "../gate/git-attributes-preflight.mjs"
+import { isHarnessConfig, isBaselineFile } from "../integrity/file-policy.mjs"
+import { isSupplyChainTarget } from "../integrity/security.mjs"
+import { execFileSync } from "node:child_process"
+import { lstatSync } from "node:fs"
+import { isAbsolute, join, resolve } from "node:path"
+import { SECURITY_RULES } from "../rules.mjs"
+import { addSelected, isExcludedPath, selectedPath, toRelPhysical, walkMatchingFiles } from "./paths.mjs"
+import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
+import { detectCommentSlop, isCodePath } from "../detect.mjs"
+import { readScannableSnapshot } from "./diskio.mjs"
+import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
+
+const GIT_TIMEOUT_MS = 10000
+export const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
+export function isProcessLimitError(error) {
+  return error?.code === "ETIMEDOUT" || error?.code === "ENOBUFS" || error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || error?.signal != null
+}
+
+export function gitListedFiles(root, env = undefined) {
+  try {
+    const out = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      ...GIT_OPTIONS,
+      cwd: root,
+      env,
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    let text
+    try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-files emitted non-UTF-8 paths") }
+    if (text !== "" && !text.endsWith("\0")) throw new Error("git ls-files emitted incomplete paths")
+    const names = text.split("\0").filter((s) => s !== "")
+    if (names.length > 100000) throw new Error("git ls-files exceeds 100000 entries")
+    for (const name of names) {
+      if (name.length > 4096 || isAbsolute(name) || name.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && name.includes("\\"))) throw new Error("git ls-files emitted unsafe path")
+    }
+    return names
+  } catch (error) {
+    if (isNotARepoError(error)) return null
+    throw new Error(`git ls-files failed: ${gitErrorText(error)}`)
+  }
+}
+
+export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
+  if (paths.length > 10000) throw new Error("selection exceeds 10000 paths")
+  const out = new Set(), insideDirs = [], outsideDirs = []
+  for (const p of paths) {
+    const abs = resolve(root, p), info = selectedPath(abs), rel = toRelPhysical(root, abs)
+    if (isExcludedPath(rel, excludePaths)) continue
+    if (!info.isDirectory()) {
+      if (profileFor(rel) !== null) addSelected(out, abs)
+    } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
+    else insideDirs.push(abs)
+  }
+  const listed = gitListedFiles(root, gitEnv)
+  if (listed !== null) {
+    const prefixes = new Set(insideDirs.map((abs) => toRelPhysical(root, abs)))
+    for (const rel of listed) {
+      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
+      let parent = rel, included = prefixes.has("") || prefixes.has(rel)
+      while (!included) {
+        const slash = parent.lastIndexOf("/")
+        if (slash < 0) break
+        parent = parent.slice(0, slash)
+        included = prefixes.has(parent)
+      }
+      if (!included) continue
+      const abs = join(root, rel)
+      // Git includes deleted tracked paths; those are not working-tree scan inputs.
+      if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
+      addSelected(out, abs)
+    }
+  } else outsideDirs.push(...insideDirs)
+  walkMatchingFiles(outsideDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out)
+  return [...out].sort()
+}
+
+export function assertScanCount(files) {
+  if (files.length > 10000) throw new Error("scan scope exceeds 10000 files")
+}
+export function countScanBytes(total, bytes) {
+  const next = total + bytes
+  if (next > 256 * 1024 * 1024) throw new Error("scan scope exceeds 256 MiB")
+  return next
+}
+
+export function scanFiles(files, root, options = null, genCtx = null) {
+  const findings = []
+  assertScanCount(files)
+  let total = 0
+  for (const file of files) {
+    const input = readScannableSnapshot(file)
+    total = countScanBytes(total, input.bytes)
+    const text = input.text
+    if (text === null) continue
+    const rel = toRelPhysical(root, file)
+    const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), profileFor(file) ?? PROFILES.legacy, false, null, options)
+    for (const v of isGeneratedFile(rel, text, genCtx) ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible) {
+      findings.push({ rel, ...v })
+    }
+  }
+  return findings
+}
+export function gitToplevel(root) {
+  try {
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], { ...GIT_OPTIONS, cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+  } catch (error) {
+    if (isNotARepoError(error)) return root
+    throw new Error(`git rev-parse failed: ${gitErrorText(error)}`)
+  }
+}
+export function isNotARepoError(error) {
+  return error?.code !== "ENOENT" && /not a git repository/i.test(String(error?.stderr ?? ""))
+}
+
+export function gitErrorText(error) {
+  const stderr = String(error.stderr ?? "").trim()
+  return stderr === "" ? String(error.message ?? error) : stderr
+}
+
+function decodeGitDiff(bytes) {
+  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) }
+  catch { throw new Error("Git diff contains invalid UTF-8") }
+}
+
+function diffRelevantBinary(name) {
+  return profileFor(name) !== null || isHarnessConfig(name) || isBaselineFile(name) || isSupplyChainTarget(name)
+}
+
+function runGitDiff(root, diffArgs) {
+  loadGitattributesGenerated(root)
+  try {
+    execFileSync("git", ["-c", "core.quotepath=false", "rev-parse", "--is-inside-work-tree"], { ...GIT_OPTIONS, cwd: root, stdio: "pipe" })
+    const unmerged = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "--unmerged", "-z"], {
+      ...GIT_OPTIONS, cwd: root, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    })
+    if (unmerged.length !== 0) throw new Error("unmerged Git index is unsupported for diff")
+    const args = ["-c", "core.quotepath=false", "-c", "core.fsmonitor=false", "diff", ...diffArgs, "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/"]
+    const run = (extra) => execFileSync("git", [...args, ...extra], { ...GIT_OPTIONS, cwd: root, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+    preflightGitDiffTrees(root, diffArgs[0] === "--cached" ? null : diffArgs[0])
+    const initial = run(["-U0", "--"])
+    let diff = decodeGitDiff(initial), total = initial.length
+    const stats = run(["--numstat", "-z", "--"])
+    total += stats.length
+    if (total > 64 * 1024 * 1024) throw new Error("Git diff exceeds total output limit")
+    const statText = decodeGitDiff(stats)
+    if (statText !== "" && !statText.endsWith("\0")) throw new Error("incomplete Git diff numstat")
+    const relevant = []
+    for (const record of statText === "" ? [] : statText.slice(0, -1).split("\0")) {
+      const match = /^(\d+|-)\t(\d+|-)\t([\s\S]+)$/.exec(record)
+      if (!match || (match[1] === "-") !== (match[2] === "-")) throw new Error("invalid Git diff numstat")
+      if (match[1] === "-" && diffRelevantBinary(match[3])) relevant.push(match[3])
+    }
+    if (relevant.length > 256) throw new Error("Git diff exceeds binary source limit")
+    for (const name of relevant) {
+      const patch = run(["--text", "-U0", "--", `:(literal)${name}`])
+      total += patch.length
+      if (total > 64 * 1024 * 1024) throw new Error("Git diff exceeds total output limit")
+      if (patch.includes(0)) throw new Error(`Git diff contains binary data for ${JSON.stringify(name)}`)
+      diff += decodeGitDiff(patch)
+    }
+    return diff
+  } catch (error) {
+    if (isNotARepoError(error)) return null
+    throw new Error(gitErrorText(error))
+  }
+}
+
+export function gitStagedDiff(root) {
+  return runGitDiff(root, ["--cached"])
+}
+
+const C_ESCAPES = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
+
+function cUnquote(quoted) {
+  let text = ""
+  const bytes = []
+  const flush = () => {
+    if (bytes.length > 0) {
+      try { text += new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.from(bytes)) }
+      catch { throw new Error("Git diff path contains invalid UTF-8") }
+      bytes.length = 0
+    }
+  }
+  for (let i = 0; i < quoted.length; i++) {
+    const ch = quoted[i]
+    if (ch !== "\\") {
+      flush()
+      text += ch
+    } else if (quoted[i + 1] >= "0" && quoted[i + 1] <= "7") {
+      let digits = ""
+      while (digits.length < 3 && quoted[i + 1] >= "0" && quoted[i + 1] <= "7") digits += quoted[++i]
+      const byte = Number.parseInt(digits, 8)
+      if (digits.length !== 3 || byte > 255) throw new Error("invalid Git diff path escape")
+      bytes.push(byte)
+    } else {
+      flush()
+      const escape = quoted[++i]
+      if (!Object.hasOwn(C_ESCAPES, escape)) throw new Error("invalid Git diff path escape")
+      text += C_ESCAPES[escape]
+    }
+  }
+  flush()
+  return text
+}
+
+// Git quotes tabs, newlines and other unusual path bytes using C-style escapes.
+export function diffHeaderPath(header, side) {
+  let path
+  if (header.startsWith('"')) {
+    let end = 1
+    for (; end < header.length; end++) {
+      if (header[end] === "\\") { end++; continue }
+      if (header[end] === '"') break
+    }
+    if (end >= header.length || (header.slice(end + 1) !== "" && !header.slice(end + 1).startsWith("\t"))) throw new Error("invalid quoted diff path")
+    path = cUnquote(header.slice(1, end))
+  } else {
+    path = header.split("\t", 1)[0]
+  }
+  if (path === "/dev/null") return null
+  if (!path.startsWith(`${side}/`)) throw new Error("invalid diff path prefix")
+  path = path.slice(2)
+  if (path === "" || path.includes("\0") || path.startsWith("/") || /^[A-Za-z]:/.test(path) ||
+      path.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && path.includes("\\"))) throw new Error("unsafe diff path")
+  return path
+}
+
+export function parseUnifiedDiff(diff) {
+  const byFile = new Map()
+  let file = null
+  let inHunk = false
+  let newLine = 0
+  for (const raw of diff.split("\n")) {
+    if (raw.startsWith("diff --git ")) {
+      file = null
+      inHunk = false
+      continue
+    }
+    if (!inHunk && raw.startsWith("+++ ")) {
+      file = diffHeaderPath(raw.slice(4), "b")
+      continue
+    }
+    if (raw.startsWith("@@ ")) {
+      const m = /\+(\d+)/.exec(raw)
+      newLine = m === null ? 0 : Number(m[1])
+      inHunk = true
+      continue
+    }
+    if (!inHunk || file === null) continue
+    if (raw.startsWith("+")) {
+      if (!byFile.has(file)) byFile.set(file, [])
+      byFile.get(file).push({ lineNo: newLine, text: raw.slice(1).replace(/\r$/, "") })
+      newLine++
+    } else if (raw.startsWith("-") || raw.startsWith("\\")) {
+      continue
+    } else {
+      newLine++
+    }
+  }
+  return byFile
+}
+
+export function consecutiveRuns(lines) {
+  const runs = []
+  let current = []
+  for (const entry of lines) {
+    if (current.length > 0 && entry.lineNo !== current[current.length - 1].lineNo + 1) {
+      runs.push(current)
+      current = []
+    }
+    current.push(entry)
+  }
+  if (current.length > 0) runs.push(current)
+  return runs
+}
+
+export function gitDiffRef(ref, root) {
+  if (typeof ref !== "string" || ref === "" || ref.length > 1024 || ref.startsWith("-") || ref.includes("..") || ref.includes("\0")) throw new Error("--diff requires a single commit reference")
+  let resolved
+  try {
+    resolved = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], {
+      ...GIT_OPTIONS, cwd: root, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    }).trim()
+  } catch (error) {
+    if (isNotARepoError(error)) return null
+    throw new Error(`git revision lookup failed for ${JSON.stringify(ref)}: ${gitErrorText(error)}`)
+  }
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(resolved)) throw new Error("git returned an invalid commit id")
+  return runGitDiff(root, [resolved])
+}

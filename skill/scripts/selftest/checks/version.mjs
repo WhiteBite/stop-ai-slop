@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { packageVersion, versionSurfaces } from "../../src/version.mjs"
+import { packageVersion, versionSurfaces } from "../../src/runtime/version.mjs"
 
 export default async function ({ check, selfRoot, dir }) {
   let surfaces = null
@@ -20,6 +20,8 @@ export default async function ({ check, selfRoot, dir }) {
     packageVersion() === pkgVer,
     `${packageVersion()} vs ${pkgVer}`,
   )
+  const skillVersion = JSON.parse(readFileSync(join(selfRoot, "skill/version.json"), "utf8"))
+  check("version-sync-skill: bundled skill version == package.json", skillVersion.name === "stop-ai-slop" && skillVersion.version === pkgVer, `${skillVersion.version} vs ${pkgVer}`)
   for (const surface of surfaces) {
     check(surface.name, surface.ok, `${surface.relPath}: expected ${surface.expected}, actual ${surface.actual}`)
   }

@@ -82,7 +82,7 @@ export declare function evaluateEdit(
   opts?: { includeGenerated?: boolean; root?: string },
 ): GateResult
 // null: файл отсутствует (ENOENT); undefined: другая ошибка чтения
-export declare function readDisk(filePath: string): string | null | undefined
+export declare function readDisk(filePath: string): string | null
 export declare function loadGitattributesGenerated(root: string): ((rel: string) => boolean) | null
 export declare function collectFiles(paths: string[], root: string, excludePaths?: string[]): string[]
 export declare function scanFiles(
@@ -95,6 +95,11 @@ export interface OverrideEntry {
   paths: string[]
   rules: Map<string, string>
 }
+export interface ArchLayerConfig {
+  name: string
+  match: string[]
+  allow: string[]
+}
 export interface SlopConfig {
   maxCommentLength: number | null
   excludePaths: string[]
@@ -103,6 +108,12 @@ export interface SlopConfig {
   rules: Map<string, string>
   overrides: OverrideEntry[]
   ticketPattern: string | null
+  archMaxFileLines: number | null
+  archMaxDirEntries: number | null
+  archAllowCycles: string[]
+  archLayers: ArchLayerConfig[]
+  cloneMinLines: number | null
+  harnessRules: Map<string, string>
 }
 export declare const CONFIG_KEYS: string[]
 export declare function loadConfig(root: string): SlopConfig | null

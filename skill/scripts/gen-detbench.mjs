@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
+import { readAuxText, writeAuxText } from "./src/ops/file-state/aux-text.mjs"
+import { parseUnambiguousJson } from "./src/gate/json.mjs"
+import { RULE_BY_ID } from "./src/rules.mjs"
+import { profileFor } from "./src/profiles.mjs"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { detbenchEntryFromFileFinding, detbenchLogPath, entryFires, mineAuditLog, normalizeDetBench } from "./src/detbench.mjs"
+import { detbenchEntryFromFileFinding, detbenchLogPath, entryFires, mineAuditLog, normalizeDetBench } from "./src/ops/detbench.mjs"
 
 const CORPUS_PATH = fileURLToPath(new URL("../../detbench-corpus.json", import.meta.url))
 
@@ -25,18 +29,23 @@ function reportDelta(current, next) {
 }
 
 function readCommitted() {
-  if (!existsSync(CORPUS_PATH)) return null
-  try {
-    const parsed = JSON.parse(readFileSync(CORPUS_PATH, "utf8"))
-    return Array.isArray(parsed) ? parsed : null
-  } catch {
-    return null
+  const input = readAuxText(CORPUS_PATH, "detbench corpus")
+  if (input === null) return null
+  const parsed = parseUnambiguousJson(input.text)
+  if (!Array.isArray(parsed) || parsed.length > 20000 || parsed.some((entry) =>
+    entry === null || typeof entry !== "object" || Array.isArray(entry) ||
+    typeof entry.file !== "string" || !profileFor(entry.file) ||
+    typeof entry.rule !== "string" || !RULE_BY_ID.has(entry.rule) ||
+    !Array.isArray(entry.lines) || entry.lines.some((line) => typeof line !== "string"))) {
+    throw new Error("invalid detbench corpus")
   }
+  return { input, parsed }
 }
 
 function main(argv) {
   const mode = argv[0]
   if (mode === "--write") {
+    const committed = readCommitted()
     const logPath = detbenchLogPath()
     if (!existsSync(logPath)) {
       console.error(`detbench: аудит-лог не найден: ${logPath}`)
@@ -50,7 +59,7 @@ function main(argv) {
       else dropped.push(e)
     }
     const corpus = normalizeDetBench(kept)
-    writeFileSync(CORPUS_PATH, serialize(corpus))
+    writeAuxText(CORPUS_PATH, committed?.input ?? null, serialize(corpus), "detbench corpus", 0o666)
     const perRule = {}
     for (const e of corpus) perRule[e.rule] = (perRule[e.rule] ?? 0) + 1
     console.log(`detbench: written ${CORPUS_PATH} (${corpus.length} entries: ${Object.entries(perRule).map(([r, n]) => `${r} ${n}`).join(", ") || "—"})`)
@@ -65,7 +74,7 @@ function main(argv) {
       console.error(`detbench: ${CORPUS_PATH} отсутствует или не массив`)
       return 2
     }
-    writeFileSync(CORPUS_PATH, serialize(normalizeDetBench(committed)))
+    writeAuxText(CORPUS_PATH, committed.input, serialize(normalizeDetBench(committed.parsed)), "detbench corpus", 0o666)
     console.log(`detbench: normalized ${CORPUS_PATH}`)
     return 0
   }
@@ -75,14 +84,14 @@ function main(argv) {
       console.error(`detbench: ${CORPUS_PATH} отсутствует или не массив`)
       return 1
     }
-    const firing = committed.filter(entryFires)
+    const firing = committed.parsed.filter(entryFires)
     const next = serialize(normalizeDetBench(firing))
-    const current = readFileSync(CORPUS_PATH, "utf8")
+    const current = committed.input.text
     if (current === next) {
       console.log("detbench: in sync")
       return 0
     }
-    const lost = committed.length - firing.length
+    const lost = committed.parsed.length - firing.length
     console.error(`detbench: out of sync${lost > 0 ? ` — ${lost} записей перестали стрелять (recall-регрессия)` : " — порядок/форма дрейфнули"}`)
     reportDelta(current, next)
     return 1
@@ -102,4 +111,7 @@ const isMain = (() => {
     }
   }
 })()
-if (isMain) process.exit(main(process.argv.slice(2)))
+if (isMain) {
+  try { process.exitCode = main(process.argv.slice(2)) }
+  catch (error) { console.error(`detbench: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 2 }
+}

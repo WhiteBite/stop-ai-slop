@@ -50,6 +50,10 @@ export default async function ({ check, selfPath }) {
       allowed.status === 0 && allowed.out.includes("coordinated rework KRY-1"),
       `exit ${allowed.status}: ${allowed.out.slice(0, 300)}`,
     )
+    for (const reason of ["", "   ", "\nforged log line", "\x1b[2J", "a".repeat(1001)]) {
+      const rejected = runGate(["--staged", "--allow-coship", reason], repo)
+      check("coship: пустая или небезопасная причина отклоняется [exit 2]", rejected.status === 2, `exit ${rejected.status}: ${rejected.out.slice(0, 300)}`)
+    }
     git(repo, ["commit", "-q", "-m", "coship"])
     const sabDiff = runGate(["--diff", "main"], repo)
     check(

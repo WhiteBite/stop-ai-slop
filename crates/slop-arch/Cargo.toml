@@ -1,0 +1,10 @@
+[package]
+name = "slop-arch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+regress = { version = "=0.12.0", features = ["utf16"] }
+slop-core = { path = "../slop-core" }
+serde_json = { version = "=1.0.108", features = ["preserve_order"] }

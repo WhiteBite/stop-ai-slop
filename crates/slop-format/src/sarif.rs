@@ -1,0 +1,87 @@
+use crate::{json::quote, message_json, raw_message, rule, sorted};
+use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
+use std::collections::HashMap;
+
+pub fn artifact_uri(path: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::new();
+    for &b in path.as_bytes() {
+        if b == b'\\' || b == b'/' {
+            out.push('/');
+        } else if b.is_ascii_alphanumeric()
+            || matches!(
+                b,
+                b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
+            )
+        {
+            out.push(char::from(b));
+        } else {
+            out.push('%');
+            out.push(char::from(HEX[(b >> 4) as usize]));
+            out.push(char::from(HEX[(b & 15) as usize]));
+        }
+    }
+    out
+}
+
+fn rule_entry(id: &str, description: &str, severity: &str) -> String {
+    format!("{{\"id\":{},\"shortDescription\":{{\"text\":{}}},\"defaultConfiguration\":{{\"level\":{}}}}}", quote(id), quote(description), quote(severity))
+}
+
+fn result_fingerprint(f: &Finding) -> String {
+    if !f.lines.is_empty() {
+        fingerprint(f)
+    } else {
+        let text = format!(
+            "{}\0{}\0{}\0{}",
+            f.rel,
+            f.rule,
+            f.line_no,
+            f.reason.as_deref().unwrap_or("")
+        );
+        sha256::hex(&sha256::digest(text.as_bytes())[..8])
+    }
+}
+
+pub fn to_sarif(findings: &[Finding]) -> String {
+    let sorted = sorted(findings);
+    let mut indices = HashMap::new();
+    let mut entries = Vec::new();
+    for r in RULES {
+        indices.insert(r.id.to_owned(), entries.len());
+        entries.push(rule_entry(r.id, r.message, r.severity.as_str()));
+    }
+    for f in &sorted {
+        if !indices.contains_key(&f.rule) {
+            indices.insert(f.rule.clone(), entries.len());
+            let r = rule(&f.rule);
+            entries.push(rule_entry(
+                &f.rule,
+                r.map_or(&f.rule, |r| r.ru.message),
+                r.map_or(f.severity.as_str(), |r| r.severity),
+            ));
+        }
+    }
+    let mut results = Vec::new();
+    for f in sorted {
+        let end = if f.lines.len() > 1 {
+            format!(",\"endLine\":{}", f.line_no + f.lines.len() - 1)
+        } else {
+            String::new()
+        };
+        let related = if f.related.is_empty() {
+            String::new()
+        } else {
+            let locs = f.related.iter().enumerate().map(|(i, r)| format!(
+                "{{\"id\":{},\"message\":{{\"text\":{}}},\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1}}}}}}",
+                i + 1, quote(&r.message), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
+            )).collect::<Vec<_>>().join(",");
+            format!(",\"relatedLocations\":[{locs}]")
+        };
+        results.push(format!(
+            "{{\"ruleId\":{},\"ruleIndex\":{},\"level\":{},\"message\":{{\"text\":{}}},\"partialFingerprints\":{{\"stop-ai-slop/v2\":{}}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1{end}}}}}}}]{related}}}",
+            quote(&f.rule), indices[&f.rule], quote(f.severity.as_str()), message_json(f, raw_message(&f.rule)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
+        ));
+    }
+    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rules\":[{}]}}}},\"results\":[{}]}}]}}", quote(env!("CARGO_PKG_VERSION")), entries.join(","), results.join(","))
+}

@@ -83,8 +83,8 @@ export default async function ({ check, selfRoot }) {
     writeFileSync(join(repoCache, ".stop-ai-slop.yaml"), "rules:\n  multi-line-comment: off\n")
     const second = evaluateEdit("write", { filePath: join(repoCache, "c.ts"), content: SLOP })
     check(
-      "plugin-cfg: конфиг кэширован по root — созданный после первого вызова не подхвачен",
-      first.blocked === true && second.blocked === true,
+      "plugin-cfg: созданный после первого вызова конфиг применяется сразу",
+      first.blocked === true && second.blocked === false,
       `first=${first.blocked} second=${second.blocked}`,
     )
 
@@ -254,7 +254,9 @@ try {
   } finally {
     try {
       process.chdir(startCwd)
-    } catch {}
+    } catch {
+      process.chdir(dir)
+    }
     for (const d of dirs) rmSync(d, { recursive: true, force: true })
   }
 }
