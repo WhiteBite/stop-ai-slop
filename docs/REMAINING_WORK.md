@@ -14,15 +14,15 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 triggered the actual GitHub matrix. On commit `88a1723`,
-  `slop` run 47593477626 passed Windows receipt and installer process fixtures,
-  locked workspace tests including Windows path/junction checks, and Linux/macOS
-  deflate jobs. It still failed on a Windows baseline race fixture, native
-  Windows/macOS differential tests, Windows staged rhythm and the co-ship gate.
-  A follow-up implements optimistic bounded Windows handle snapshots with identity,
-  link and reparse checks, and adjusts path alias handling, but these changes
-  await Windows CI and independent review. Native Windows writes retain their
-  separate legacy implementation. Passing jobs do not establish a green matrix.
+- Draft PR #11 triggered the actual GitHub matrix. On commit `e8532b2`,
+  `slop` run 47594541137 passed Linux self-tests on Node 18/20/22, locked Rust
+  tests and clippy on Linux, locked Rust tests on Windows, and deflate/rhythm
+  differential jobs on Windows, macOS and Linux across Node 18/20/22. Windows
+  handle snapshot and junction unit tests passed, but broader adversarial tests
+  and independent review remain necessary; native Windows writes use a separate
+  legacy implementation. The run still failed on a macOS parallel fixture race,
+  Windows source/MCP path alias handling and the co-ship gate. Follow-up changes
+  require another run; passing jobs do not establish a green matrix.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 
