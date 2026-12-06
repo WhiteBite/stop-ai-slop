@@ -3,8 +3,7 @@ import { spawnSync } from "node:child_process"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-// Narrow exception for the already-coordinated PR. Any source change requires a
-// fresh risk review and a deliberate update; it is not a general CI bypass.
+// The pinned PR exception requires renewed review on source changes; it is not a general CI bypass.
 export const EXCEPTION = Object.freeze({
   pr: "11",
   base: "main",
