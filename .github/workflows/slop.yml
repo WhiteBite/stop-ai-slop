@@ -364,12 +364,12 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/native-verify/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-mutation/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-mutation/diff.mjs "$bin"
-          node skill/scripts/rust/test-native-prose.mjs "$bin"
-          node skill/scripts/rust/test-native-ui.mjs "$bin"
-          node skill/scripts/rust/test-native-clones.mjs "$bin"
-          node skill/scripts/rust/test-native-arch.mjs "$bin"
-          node skill/scripts/rust/test-native-drift.mjs "$bin"
-          node skill/scripts/gen-oracle.mjs --diff-bin "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-native-prose.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-native-ui.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-native-clones.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-native-arch.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/rust/test-native-drift.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node skill/scripts/gen-oracle.mjs --diff-bin "$bin"
 
   typecheck:
     runs-on: ubuntu-latest
