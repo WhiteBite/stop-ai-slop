@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process"
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { checkUiFile } from "../../skill/scripts/src/layers/ui/checks.mjs"
 import { parseColor } from "../../skill/scripts/src/layers/ui/wcag.mjs"
 
@@ -27,7 +28,7 @@ const css = `:root { --self: var(--self); --a: var(--b); --b: var(--a); --good: 
 const direct = checkUiFile("style.css", css).filter((f) => f.rule === "ui/wcag-contrast")
 assert.deepEqual(direct.map((f) => f.lineNo), [5, 6], "unresolved colors must not prevent other findings")
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-ui-colors-")))
-const cli = resolve("skill/scripts/scan.mjs")
+const cli = fileURLToPath(new URL("../../skill/scripts/scan.mjs", import.meta.url))
 const native = process.argv[2] ? resolve(process.argv[2]) : null
 try {
   writeFileSync(join(dir, "style.css"), css)
@@ -37,6 +38,7 @@ try {
     const out = spawnSync(command, args, { cwd: dir, env, encoding: "utf8", timeout: 30000 })
     assert.equal(out.error, undefined, out.error?.message)
     assert.equal(out.status, 1, out.stderr)
+    assert.ok(out.stdout, `expected JSON diagnostics: ${out.stderr}`)
     return JSON.parse(out.stdout)
   }
   const node = run(process.execPath, [cli, "--ui", "style.css", "--format", "json"])
