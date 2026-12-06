@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop"), scanner = join(root, "skill/scripts/scan.mjs"), launcher = join(root, "skill/scripts/pre-tool-native.sh")
-const dir = mkdtempSync(join(tmpdir(), "slop-hook-patches-"))
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-hook-patches-")))
 const payload = (patch) => JSON.stringify({ tool_name: "apply_patch", tool_input: { patch } })
 const cases = [
   "*** Begin Patch\n*** Add File: a.ts\n+// first\n+// second\n*** Add File: b.ts\n+// third\n+// fourth\n*** End Patch",

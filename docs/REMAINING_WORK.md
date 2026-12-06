@@ -14,15 +14,18 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 triggered the actual GitHub matrix. On commit `6dfc4bd`,
-  `slop` run 47592051197 failed: source MCP fixtures, Windows installer stability,
-  Rust 1.100 clippy, Windows/macOS native differentials, Windows staged rhythm
+- Draft PR #11 triggered the actual GitHub matrix. On commit `af483d9`,
+  `slop` run 47592690070 passed Linux self-tests on Node 18/20/22, locked Rust
+  workspace tests, clippy and the Linux native suite, Linux/macOS deflate jobs,
+  install smoke and RDK generated blocks. Windows receipt process cleanup and
+  its descendant regression passed on Node 18/20/22. The run still failed at
+  Windows installer fixtures, Windows/macOS native tests, Windows staged rhythm
   and the co-ship gate. Windows native staged snapshots fail closed because the
-  secure reader is unsupported; this is a real portability gap. Receipt process
-  cleanup and the new Windows descendant regression passed on Windows Node 18,
-  20 and 22. Linux/macOS deflate jobs, install smoke and RDK generated blocks
-  passed. Follow-up MCP fixtures and clippy changes require another run;
-  individual passing jobs do not establish a green matrix.
+  secure reader is unsupported; this is a real portability gap. Follow-up fixes
+  require another run; individual passing jobs do not establish a green matrix.
+  A follow-up fixes Windows drive-prefix traversal and rejects reparse components,
+  with Windows junction tests pending CI; it does not implement safe Windows reads
+  or writes.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 

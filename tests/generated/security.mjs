@@ -66,7 +66,7 @@ try {
   writeFileSync(config, "*.js linguist-generated\n".repeat(1025)); assert.throws(() => loadGitattributesGenerated(valid), /limits/)
   const kinds = ["invalid", "nul", "large", "directory", ...(process.platform === "win32" ? [] : ["fifo", "symlink", "hardlink"])]
   for (const kind of kinds) {
-    const root = project(kind), target = join(root, name), outside = join(root, "outside"), before = readFileSync(join(root, "a.ts"))
+    const root = project(`fixture-${kind}`), target = join(root, name), outside = join(root, "outside"), before = readFileSync(join(root, "a.ts"))
     writeFileSync(outside, "outside\n")
     if (kind === "invalid") writeFileSync(target, Buffer.from([0xff]))
     else if (kind === "nul") writeFileSync(target, "rules:\n\0")

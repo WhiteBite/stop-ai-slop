@@ -21,7 +21,7 @@ try {
   if (process.platform !== "win32") assert.equal(statSync(log).mode & 0o777, 0o600)
   const kinds = ["invalid", "duplicate", "nul", "large", "directory", "foreign", ...(process.platform === "win32" ? [] : ["fifo", "symlink", "hardlink", "readonly"])]
   for (const kind of kinds) {
-    const root = mk(kind), outside = join(root, "outside.txt"), a = join(root, "audit"), s = join(root, "breaker"); writeFileSync(outside, "foreign\n")
+    const root = mk(`fixture-${kind}`), outside = join(root, "outside.txt"), a = join(root, "audit"), s = join(root, "breaker"); writeFileSync(outside, "foreign\n")
     for (const [p, type] of [[a, "audit"], [s, "state"]]) {
       if (kind === "invalid") writeFileSync(p, Buffer.from([0xff]))
       else if (kind === "duplicate") writeFileSync(p, type === "state" ? '{"x":{},"x":{}}' : '{"ts":"now","event":"ok","event":"bad"}\n')

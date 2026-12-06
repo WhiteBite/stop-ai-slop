@@ -2,7 +2,7 @@
 use std::{
     fs::{self, File, Metadata, OpenOptions},
     io::{Read, Write},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -20,13 +20,31 @@ impl Snapshot {
     }
 }
 
+fn is_link(meta: &Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        meta.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        meta.file_type().is_symlink()
+    }
+}
+
 fn check_components(path: &Path) -> Result<bool, String> {
     let mut current = PathBuf::new();
     let components: Vec<_> = path.components().collect();
-    for part in &components {
+    for (index, part) in components.iter().enumerate() {
         current.push(part.as_os_str());
+        if matches!(part, Component::Prefix(_)) {
+            if !matches!(components.get(index + 1), Some(Component::RootDir)) {
+                return Err("drive-relative path".into());
+            }
+            continue;
+        }
         match fs::symlink_metadata(&current) {
-            Ok(meta) if meta.file_type().is_symlink() => return Err("symlink component".into()),
+            Ok(meta) if is_link(&meta) => return Err("symlink or reparse component".into()),
             Ok(_) => (),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(e.to_string()),
@@ -311,6 +329,50 @@ mod tests {
         symlink(&foreign, &path).unwrap();
         assert!(check_staged(&path, &file, b"expected").is_err());
         assert_eq!(fs::read(&foreign).unwrap(), b"expected");
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use std::{
+        process::Command,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn rooted_paths_and_reparse_components() {
+        let dir = std::env::temp_dir().join(format!(
+            "slop-windows-components-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        let canonical = fs::canonicalize(&dir).unwrap();
+        require_existing_path(&dir).unwrap();
+        require_existing_path(&canonical).unwrap();
+        assert!(read_optional(&canonical.join("missing")).unwrap().is_none());
+        let file = dir.join("file");
+        fs::write(&file, b"test").unwrap();
+        assert!(read_optional(&file).is_err());
+        assert!(require_existing_path(Path::new("C:relative")).is_err());
+        let target = dir.join("target");
+        let link = dir.join("junction");
+        fs::create_dir(&target).unwrap();
+        assert!(Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .status()
+            .unwrap()
+            .success());
+        assert!(require_existing_path(&link).is_err());
+        assert!(read_optional(&link.join("missing")).is_err());
+        fs::remove_dir(&link).unwrap();
         fs::remove_dir_all(dir).unwrap();
     }
 }

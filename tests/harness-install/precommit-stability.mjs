@@ -43,7 +43,7 @@ try {
   assert.equal(run(exact.root).status, 0); assert.equal(readFileSync(exact.hook, "utf8"), sized)
   const invalid = project("invalid", Buffer.from([0xff, 0xfe, 0x61]))
   untouched(invalid, /not valid UTF-8/); assert.deepEqual(readFileSync(invalid.hook), Buffer.from([0xff, 0xfe, 0x61]))
-  const nul = project("nul", "#!/bin/sh\n\0echo hello\n")
+  const nul = project("nul-input", "#!/bin/sh\n\0echo hello\n")
   untouched(nul, /contains NUL/); assert.equal(readFileSync(nul.hook, "utf8"), "#!/bin/sh\n\0echo hello\n")
   const big = project("big", "a".repeat(4 * 1024 * 1024 + 1))
   untouched(big, /exceeds 4 MiB/); assert.equal(statSync(big.hook).size, 4 * 1024 * 1024 + 1)

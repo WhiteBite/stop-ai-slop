@@ -30,7 +30,7 @@ try {
   if (process.platform !== "win32") assert.equal(statSync(history).mode & 0o777, 0o640)
   const kinds = ["invalid", "nul", "large", "directory", "missing", ...(process.platform === "win32" ? [] : ["fifo", "symlink", "hardlink", "readonly"])]
   for (const kind of kinds) {
-    const root = project(kind), file = join(root, "payload"), outside = join(root, "outside"); writeFileSync(outside, "outside\n")
+    const root = project(`fixture-${kind}`), file = join(root, "payload"), outside = join(root, "outside"); writeFileSync(outside, "outside\n")
     if (kind === "invalid") writeFileSync(file, Buffer.from([0xff]))
     else if (kind === "nul") writeFileSync(file, "hello\0world")
     else if (kind === "large") writeFileSync(file, "x".repeat(4 * 1024 * 1024 + 1))
