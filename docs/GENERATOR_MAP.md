@@ -52,12 +52,29 @@ Some outputs are only partly owned: `gen-docs` owns marked rule blocks and
 those files. `gen-detbench --write` mines an external local audit log;
 `--check` instead verifies the committed corpus is normalized and entries still
 fire. The behavior test restores that file itself rather than running `--write`.
-Outside the naming convention, `npm run rdk:fix` runs the external `repo-aeo`
-tool using `.discoverability/project.yml` and writes generated blocks in
-`llms.txt` and `llms-full.txt`. Its `rdk-audit.yml` action is an audit, not a
-verified reproducibility check. Cargo's `crates/slop-prose/build.rs` builds
-vendored C files into ephemeral Cargo build outputs, not committed fixtures.
-Neither is covered by the conventional generator behavior test.
+Outside the naming convention, the pinned `repo-aeo` 1.0.0 tool's
+`llms.generate` patch uses `.discoverability/project.yml`, `package.json` and
+`README.md` to maintain marked blocks in `llms.txt` and `llms-full.txt`.
+Correction: `npm run rdk:fix` is a dry-run preview by default, not a write.
+After `npm install --ignore-scripts`, `npm run rdk:llms:write` applies only the
+`llms.generate` patch. `llms-full.txt` was stale and was regenerated locally.
+
+To check it without changing the working tree, run
+`npm ci --prefix tests/rdk --ignore-scripts` and
+`node tests/rdk/check-llms.mjs`. The separate lockfile pins the npm tarball and
+integrity for this test; the root dependency is pinned to the same version.
+The check copies the three inputs and two outputs into a temporary directory,
+refuses missing/duplicate markers and invalid config, runs the actual pinned
+patch there, compares the results and verifies hand-written text is preserved.
+It requires an explicit issues link from config or package metadata, avoiding
+Git-remote-dependent fallback in this minimal copy. `node tests/rdk/test.mjs`
+exercises source/output drift, marker corruption and version mismatches. The
+workflow schedules both checks on Ubuntu/Node 22; its execution is unverified.
+This checks only the llms patch, not all other `rdk fix` patch groups, semantic
+accuracy of README claims, tool provenance, or the external `rdk-audit.yml`
+action. Cargo's `crates/slop-prose/build.rs` builds vendored C files into
+ephemeral Cargo build outputs, not committed fixtures. Neither is covered by
+the conventional generator behavior test.
 
 In the wave 99 local sweep, the generated native drift flags and two Node-derived
 oracle fixtures were stale. They were regenerated; the Rust directory-pattern

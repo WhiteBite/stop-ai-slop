@@ -129,6 +129,17 @@ jobs:
       - run: node tests/pr-triage/test.mjs
       - run: node tests/pr-triage/security.mjs
 
+  rdk-generated-blocks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --prefix tests/rdk --ignore-scripts --no-audit --no-fund
+      - run: node tests/rdk/check-llms.mjs
+      - run: node tests/rdk/test.mjs
+
   rust-core:
     runs-on: ubuntu-latest
     steps:
