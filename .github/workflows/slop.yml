@@ -92,6 +92,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/hook-payload/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/hook-state/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/ui/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/ui/colors.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/ui/render-protocol.mjs
       - name: CDP real-browser smoke (when Chrome is installed)
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
@@ -205,6 +206,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/native-mutation/diff.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-package/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-ui-snapshot/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/ui/colors.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-bench/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-prose.mjs target/release/stop-ai-slop
@@ -345,6 +347,7 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/git-diff/attribute-preflight.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-package/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-ui-snapshot/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/ui/colors.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-bench/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-guard.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-guard.mjs "$bin"
