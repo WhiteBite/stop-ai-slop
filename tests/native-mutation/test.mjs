@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, linkSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { generateLineMutants, MUTATION_OPS } from "../../skill/scripts/src/layers/verify/mutate.mjs"
 import { fileURLToPath } from "node:url"
 const nodeCli = fileURLToPath(new URL("../../skill/scripts/scan.mjs", import.meta.url))
-const native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop"), dir = mkdtempSync(join(tmpdir(), "slop-native-mutation-")), root = join(dir, "project")
+const native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop"), dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-native-mutation-"))), root = join(dir, "project")
 mkdirSync(root)
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", TMPDIR: dir }
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[key]

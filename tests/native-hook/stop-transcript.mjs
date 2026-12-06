@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("../..", import.meta.url)), native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
-const scanner = join(root, "skill/scripts/scan.mjs"), dir = mkdtempSync(join(tmpdir(), "slop-stop-transcript-")), transcript = join(dir, "transcript.jsonl")
+const scanner = join(root, "skill/scripts/scan.mjs"), dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-stop-transcript-"))), transcript = join(dir, "transcript.jsonl")
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en" }
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[key]
 function run(binary, args, input) {
