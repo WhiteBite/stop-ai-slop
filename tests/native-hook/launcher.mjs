@@ -24,7 +24,7 @@ const node = (value) => run(process.execPath, [scanner, "--pre-tool"], value)
 try {
   assert.deepEqual(run("sh", [launcher], input), node(input), "native path")
   assert.deepEqual(run("sh", [launcher], input, { STOP_AI_SLOP_NATIVE_BIN: join(dir, "missing") }), node(input), "missing binary")
-  const unrelated = run("sh", [launcher], input, { STOP_AI_SLOP_NATIVE_BIN: "/bin/true" })
+  const unrelated = run("sh", [launcher], input, { STOP_AI_SLOP_NATIVE_BIN: process.execPath })
   assert.equal(unrelated.status, 2); assert.match(unrelated.stderr, /native invalid frame/)
   writeFileSync(join(workspace, ".stop-ai-slop.yaml"), "ticketPattern: '(?:X)-[0-9]+'\n")
   assert.deepEqual(run("sh", [launcher], input), node(input), "unsupported config fallback")

@@ -53,6 +53,11 @@ try {
       const payload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: slop } })
       const hook = scan(engine, ["--pre-tool"], payload)
       assert.equal(hook.status, engine === "native" && process.platform === "win32" ? 75 : generated ? 0 : 2, `${engine} hook: ${text} ${hook.stderr}`)
+      if (engine === "node" && text === "*.ts linguist-generated\n") {
+        const newFile = join(root, "src/sub/new.ts")
+        const newHook = scan(engine, ["--pre-tool"], JSON.stringify({ tool_name: "Write", tool_input: { file_path: newFile, content: slop } }))
+        assert.equal(newHook.status, 0, `new generated file: ${newHook.stderr}`)
+      }
       writeFileSync(file, slop)
     }
   }
@@ -60,10 +65,9 @@ try {
   for (const data of ["*.ts -linguist-generated\n", "*.ts linguist-generated\n", "*.ts other=value\n"]) {
     writeFileSync(nested, data)
     const fixed = scan("native", ["--fix", "--dry-run", "src/sub/a.ts"])
-    if (process.platform === "win32") assert.equal(fixed.status, 2)
-    else assert.match(fixed.stdout, /remove lines/)
+    assert.match(fixed.stdout, /remove lines/)
     for (const engine of ["node", "native"]) {
-      for (const args of [["scan", "src/sub/a.ts"], ["--staged"], ["--diff", "HEAD"], ["--integrity", "src/sub/a.ts"], ["--integrity", "--staged"], ["--integrity", "--diff", "HEAD"]]) assert.equal(scan(engine, args).status, engine === "native" && process.platform === "win32" ? 2 : 1, `${engine} nested ${args}`)
+      for (const args of [["scan", "src/sub/a.ts"], ["--staged"], ["--diff", "HEAD"], ["--integrity", "src/sub/a.ts"], ["--integrity", "--staged"], ["--integrity", "--diff", "HEAD"]]) assert.equal(scan(engine, args).status, 1, `${engine} nested ${args}`)
       writeFileSync(file, clean)
       const hook = scan(engine, ["--pre-tool"], JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: slop } }))
       assert.equal(hook.status, engine === "native" && process.platform === "win32" ? 75 : 2, `${engine} nested hook`)

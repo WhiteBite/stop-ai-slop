@@ -14,18 +14,15 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 triggered the actual GitHub matrix. On commit `af483d9`,
-  `slop` run 47592690070 passed Linux self-tests on Node 18/20/22, locked Rust
-  workspace tests, clippy and the Linux native suite, Linux/macOS deflate jobs,
-  install smoke and RDK generated blocks. Windows receipt process cleanup and
-  its descendant regression passed on Node 18/20/22. The run still failed at
-  Windows installer fixtures, Windows/macOS native tests, Windows staged rhythm
-  and the co-ship gate. Windows native staged snapshots fail closed because the
-  secure reader is unsupported; this is a real portability gap. Follow-up fixes
-  require another run; individual passing jobs do not establish a green matrix.
-  A follow-up fixes Windows drive-prefix traversal and rejects reparse components,
-  with Windows junction tests pending CI; it does not implement safe Windows reads
-  or writes.
+- Draft PR #11 triggered the actual GitHub matrix. On commit `88a1723`,
+  `slop` run 47593477626 passed Windows receipt and installer process fixtures,
+  locked workspace tests including Windows path/junction checks, and Linux/macOS
+  deflate jobs. It still failed on a Windows baseline race fixture, native
+  Windows/macOS differential tests, Windows staged rhythm and the co-ship gate.
+  A follow-up implements optimistic bounded Windows handle snapshots with identity,
+  link and reparse checks, and adjusts path alias handling, but these changes
+  await Windows CI and independent review. Native Windows writes retain their
+  separate legacy implementation. Passing jobs do not establish a green matrix.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 
@@ -35,7 +32,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | --- | --- | --- |
 | **REF-03** | Audit all remaining cited research and numerical claims against pinned primary sources; record license, claim, accepted/rejected idea, implementation and test. | Selected references only have been audited; no external corpus or third-party experiment has been reproduced. |
 | **SEC-01** | Review and implement a trusted-verifier receipt protocol, protected issuer, snapshot binding, challenges/replay protection and adversarial validation. | Requires independent trust policy, key custody and isolation design; v1 SHA-256 receipts are not signatures or proof of execution. |
-| **SEC-03** | Audit remaining Node file/process/Git surfaces, nested attributes, bounded traversal and writer failures; test hostile inputs and races. | Optimistic snapshots and process groups are not a sandbox or atomic transaction. Native now respects root precedence and fails closed on unsafe nested metadata; Windows native rejects even valid nested attributes. Diff now has a static index/base-tree preflight, but races and system/nonstandard global attributes remain; other Git and filesystem gaps remain. |
+| **SEC-03** | Audit remaining Node file/process/Git surfaces, nested attributes, bounded traversal and writer failures; test hostile inputs and races. | Optimistic snapshots and process groups are not a sandbox or atomic transaction. Native respects root precedence and fails closed on unsafe nested metadata; a Windows handle-based reader is pending platform validation. Diff now has a static index/base-tree preflight, but races and system/nonstandard global attributes remain; other Git and filesystem gaps remain. |
 | **SEC-02** | Design ownership, migration/uninstall and multi-file preflight/rollback for installer surfaces; exercise conflicts, interruptions, links and permission handling. | Current writes are optimistic and non-transactional; cross-platform and real-harness behavior is not established. |
 | **INT-01** | Test installation, hook events, payloads, stdout/stderr, exit and fallback against actual versions of Codex, Devin, Copilot and Claude; extend to other advertised surfaces. | Registry entries and mocked adapters do not prove compatibility. Requires access to the actual clients and documented versions. |
 | **REL-01** | Run artifact workflows on the intended default branch and runners; verify download, expected workflow/ref/commit attestations and negative cases. | No artifact workflow run has been established. A checksum next to an artifact is not independent authentication. |

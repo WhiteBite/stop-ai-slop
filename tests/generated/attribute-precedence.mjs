@@ -36,6 +36,12 @@ try {
     writeFileSync(file, slop)
   }
   writeFileSync(attrs, "*.ts linguist-generated\n")
+  const gitRoot = git("rev-parse", "--show-toplevel").trim()
+  writeFileSync(file, clean)
+  assert.equal(evaluateEdit("write", { filePath: file, content: slop }, { root: gitRoot, disableBreaker: true }).blocked, false, "Git root and filesystem aliases identify the same existing file")
+  assert.equal(evaluateEdit("write", { filePath: join(root, "src/new.ts"), content: slop }, { root: gitRoot, disableBreaker: true }).blocked, false, "new file under aliased root")
+  assert.equal(evaluateEdit("write", { filePath: join(root, "../outside.ts"), content: slop }, { root: gitRoot, disableBreaker: true }).blocked, true, "outside file must not inherit root exemptions")
+  writeFileSync(file, slop)
   for (const nestedText of ["*.ts -linguist-generated\n", "*.ts linguist-generated\n", "*.ts other=value\n"]) {
     writeFileSync(nested, nestedText)
     assert.equal(loadGitattributesGenerated(root)("src/a.ts"), false)

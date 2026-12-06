@@ -85,7 +85,10 @@ try {
     });`
   for (const timing of ["open", "read"]) {
     const root = project(`race-${timing}`), target = join(root, name); writeFileSync(target, "# baseline\n")
-    const out = spawnSync(process.execPath, ["-e", injection, cliModule, target, timing], { cwd: root, env, encoding: "utf8", timeout: 30000 })
+    const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, env, encoding: "utf8", timeout: 30000 })
+    assert.equal(top.status, 0, top.stderr)
+    const actualTarget = join(top.stdout.trim(), name)
+    const out = spawnSync(process.execPath, ["-e", injection, cliModule, actualTarget, timing], { cwd: root, env, encoding: "utf8", timeout: 30000 })
     assert.equal(out.error, undefined, out.error?.message); assert.equal(out.status, 0, out.stderr); assert.equal(existsSync(target), false); assert.equal(readFileSync(target + ".saved", "utf8"), "# baseline\n")
   }
   console.log("baseline reads: CLI, diff, post-tool, harness and MCP fail closed on unsafe input")

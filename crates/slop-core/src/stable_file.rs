@@ -1,12 +1,24 @@
 //! Optimistic bounded file snapshots and same-directory publication; not a transaction.
 use std::{
-    fs::{self, File, Metadata, OpenOptions},
-    io::{Read, Write},
+    fs::{self, Metadata},
     path::{Component, Path, PathBuf},
+};
+#[cfg(not(windows))]
+use std::{
+    fs::{File, OpenOptions},
+    io::Read,
+};
+#[cfg(unix)]
+use std::{
+    io::Write,
     sync::atomic::{AtomicU64, Ordering},
 };
 
+#[cfg(windows)]
+mod windows;
+
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
+#[cfg(unix)]
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
 pub struct Snapshot {
@@ -67,7 +79,7 @@ fn valid(meta: &Metadata, limit: u64, single_link: bool) -> bool {
     use std::os::unix::fs::MetadataExt;
     meta.is_file() && (!single_link || meta.nlink() == 1) && meta.nlink() > 0 && meta.len() <= limit
 }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn valid(_meta: &Metadata, _limit: u64, _single_link: bool) -> bool {
     false
 }
@@ -85,7 +97,7 @@ fn same(a: &Metadata, b: &Metadata) -> bool {
         && a.ctime() == b.ctime()
         && a.ctime_nsec() == b.ctime_nsec()
 }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn same(_a: &Metadata, _b: &Metadata) -> bool {
     false
 }
@@ -114,7 +126,8 @@ fn open_read(path: &Path) -> std::io::Result<File> {
         target_os = "linux",
         any(target_arch = "x86_64", target_arch = "aarch64")
     ),
-    target_os = "macos"
+    target_os = "macos",
+    windows
 )))]
 fn open_read(_path: &Path) -> std::io::Result<File> {
     Err(std::io::Error::new(
@@ -141,6 +154,14 @@ fn read_with_limit(path: &Path, limit: u64, single_link: bool) -> Result<Option<
     if limit == 0 || limit > 8 * 1024 * 1024 {
         return Err("invalid snapshot size limit".into());
     }
+    #[cfg(windows)]
+    return windows::read(path, limit, single_link);
+    #[cfg(not(windows))]
+    read_portable(path, limit, single_link)
+}
+
+#[cfg(not(windows))]
+fn read_portable(path: &Path, limit: u64, single_link: bool) -> Result<Option<Snapshot>, String> {
     if !check_components(path)? {
         return Ok(None);
     }
@@ -358,7 +379,23 @@ mod windows_tests {
         assert!(read_optional(&canonical.join("missing")).unwrap().is_none());
         let file = dir.join("file");
         fs::write(&file, b"test").unwrap();
+        assert_eq!(read_optional(&file).unwrap().unwrap().bytes, b"test");
+        assert_eq!(
+            read_optional(&canonical.join("file"))
+                .unwrap()
+                .unwrap()
+                .bytes,
+            b"test"
+        );
+        assert!(read_optional_with_limit(&file, 3).is_err());
+        let hardlink = dir.join("hardlink");
+        fs::hard_link(&file, &hardlink).unwrap();
         assert!(read_optional(&file).is_err());
+        assert_eq!(
+            read_shared_with_limit(&file, 4).unwrap().unwrap().bytes,
+            b"test"
+        );
+        fs::remove_file(&hardlink).unwrap();
         assert!(require_existing_path(Path::new("C:relative")).is_err());
         let target = dir.join("target");
         let link = dir.join("junction");
