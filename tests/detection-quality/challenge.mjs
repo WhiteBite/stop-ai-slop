@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { entryFires } from "../../skill/scripts/src/ops/detbench.mjs"
@@ -10,7 +10,7 @@ import { RULE_BY_ID } from "../../skill/scripts/src/rules.mjs"
 
 const cases = JSON.parse(readFileSync(new URL("challenge.json", import.meta.url), "utf8"))
 const native = process.argv[2] ? resolve(process.argv[2]) : null
-const dir = mkdtempSync(join(tmpdir(), "slop-quality-challenge-")), corpus = join(dir, "corpus.json")
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-quality-challenge-"))), corpus = join(dir, "corpus.json")
 const env = { ...process.env, STOP_AI_SLOP_DETBENCH: corpus, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null" }
 for (const key of Object.keys(env)) {
   if ((key.startsWith("STOP_AI_SLOP_") && !["STOP_AI_SLOP_DETBENCH", "STOP_AI_SLOP_LANG"].includes(key)) || ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "NODE_OPTIONS", "NODE_PATH"].includes(key)) delete env[key]
