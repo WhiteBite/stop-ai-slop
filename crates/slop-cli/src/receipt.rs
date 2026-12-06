@@ -441,14 +441,16 @@ mod tests {
     };
     #[test]
     fn detects_changed_file_version() {
-        let path = std::env::temp_dir().join(format!(
-            "slop-receipt-version-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let path = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!(
+                "slop-receipt-version-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
         fs::write(&path, b"first").unwrap();
         let first = fs::symlink_metadata(&path).unwrap();
         assert!(same_version(&first, &fs::symlink_metadata(&path).unwrap()));

@@ -6,8 +6,9 @@ use std::{collections::HashSet, fs};
 fn unresolved_imports_match_node() {
     let data: Value =
         serde_json::from_str(include_str!("../../../tests/oracle/v2-drift-imports.json")).unwrap();
-    let root =
-        std::env::temp_dir().join(format!("slop-drift-import-oracle-{}", std::process::id()));
+    let root = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("slop-drift-import-oracle-{}", std::process::id()));
     for case in data["cases"].as_array().unwrap() {
         let dir = root.join(case["name"].as_str().unwrap());
         for (rel, text) in case["files"].as_object().unwrap() {

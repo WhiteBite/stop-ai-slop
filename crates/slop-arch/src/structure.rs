@@ -70,7 +70,7 @@ pub fn analyze_structure(records: &[Record<'_>], opts: &StructureOptions<'_>) ->
             long.push((record.rel, sloc));
         }
     }
-    long.sort_by(|a, b| b.1.cmp(&a.1));
+    long.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     for (rel, sloc) in long {
         let mut f = Finding::new(rel, "arch/long-file", Severity::Warning, 1, vec![])
             .with_reason(format!("{sloc} SLOC (limit {})", opts.max_file_lines));

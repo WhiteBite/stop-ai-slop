@@ -14,9 +14,12 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- No workflow runs were returned for this branch when checked on 2026-11-29.
-  Run the actual CI matrix and investigate failures; local Node results do not
-  establish CI, Windows or macOS success.
+- Draft PR #11 triggered the actual GitHub matrix. On commit `0944330`,
+  `slop` run 47590561829 failed: Node self-test, Rust clippy, Windows/macOS
+  native tests, Windows rhythm differential and the co-ship gate require
+  investigation. Linux and macOS deflate jobs and RDK generated-block checks
+  passed in that run. Subsequent fixes must be re-run; do not infer a green
+  matrix from local tests or individual passing jobs.
 - No native binaries are released or enabled by default. Do not publish or
   claim client compatibility based only on mocks, local builds or checksums.
 
@@ -32,7 +35,7 @@ open IDs are represented here. Detailed limitations and prior evidence are in
 | **REL-01** | Run artifact workflows on the intended default branch and runners; verify download, expected workflow/ref/commit attestations and negative cases. | No artifact workflow run has been established. A checksum next to an artifact is not independent authentication. |
 | **REL-02** | Decide and verify supported platforms, architectures and ABI; test install, update, removal, trusted distribution, npm and skills.sh before release. | Requires real Linux/macOS/Windows runners and release/publishing policy; do not enable native by default prematurely. |
 | **MCP-01** | Validate lifecycle, version negotiation, errors, input bounds and stateful engine choice with real MCP clients; expand native/Node protocol parity. | Node/native require initialization and ready notification; tools reject unknown keys, nulls and invalid types, matching their advertised input schemas. Other parameter/schema validation remains partial. TypeScript SDK 1.32.2 smoke passed locally for both engines, but real client applications and full interoperability remain unverified. |
-| **REG-02b** | Complete the generator input/output audit, cover nonconventional generators and verify real CI execution and semantic drift. | `docs/generator-manifest.json` inventories 63 conventional scripts and 67 outputs, with selected direct inputs; isolated mutation/restore checks cover each output. The pinned RDK llms patch now has a separate isolated drift check; other RDK patches, dynamic/transitive inputs, semantic quality and actual GitHub CI execution remain unverified; see `docs/GENERATOR_MAP.md`. |
+| **REG-02b** | Complete the generator input/output audit, cover nonconventional generators and verify real CI execution and semantic drift. | `docs/generator-manifest.json` inventories 63 conventional scripts and 67 outputs, with selected direct inputs; isolated mutation/restore checks cover each output. The RDK llms job passed on GitHub, but the overall `slop` run failed before all generators ran. Other RDK patches, dynamic/transitive inputs, semantic quality and a full green CI remain open; see `docs/GENERATOR_MAP.md`. |
 | **QUAL-02** | Improve mutation result classification, snapshot consistency and process cleanup; verify failures, descendants and cross-platform behavior. | A temporary workspace is not a sandbox, test commands are trusted, shell status can obscure failures, and detached descendants/races remain. |
 | **QUAL-01** | Build independently reviewed, representative positive and clean/silence corpora across rules, languages and surfaces; report false positives and misses with methodology. | Existing challenge cases are synthetic and non-independent; their counts are not production precision/FPR. DetBench does not cover all rules. |
 | **PERF-01** | Measure cold-machine and end-to-end latency, including median/tail, real client startup, payloads and representative projects across supported platforms. | Synthetic warm Linux process timings do not prove a cold-start target or release readiness. |

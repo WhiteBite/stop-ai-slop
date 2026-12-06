@@ -4,7 +4,9 @@ use slop_drift::manifests::{declared_js_packages, nearest_cargo_deps, nearest_js
 fn nearest_manifests_match_node() {
     let data: Value =
         serde_json::from_str(include_str!("../../../tests/oracle/v2-drift-nearest.json")).unwrap();
-    let root = std::env::temp_dir().join(format!("slop-drift-nearest-{}", std::process::id()));
+    let root = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("slop-drift-nearest-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     for (rel, content) in data["files"].as_object().unwrap() {
         let path = root.join(rel);

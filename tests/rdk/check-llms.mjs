@@ -5,7 +5,7 @@ import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirS
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { loadConfig } from "./node_modules/repo-aeo/src/config.js"
+import { loadConfig } from "repo-aeo"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, "../..")

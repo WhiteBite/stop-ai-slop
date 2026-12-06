@@ -24,6 +24,12 @@ const QUOTED_CASES = [
 
 export default async function ({ check, runCli }) {
   for (const [label, plus, expected] of QUOTED_CASES) {
+    if (process.platform === "win32" && label === "backslash") {
+      let rejected = false
+      try { parseUnifiedDiff(diffFor(plus)) } catch { rejected = true }
+      check("diff-unquote: backslash path is rejected on Windows", rejected)
+      continue
+    }
     const parsed = parseUnifiedDiff(diffFor(plus))
     const lines = parsed.get(expected)
     check(

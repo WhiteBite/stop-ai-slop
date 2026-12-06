@@ -79,14 +79,16 @@ fn load_attributes_handles_flags_and_bad_utf8() {
         fs,
         time::{SystemTime, UNIX_EPOCH},
     };
-    let path = std::env::temp_dir().join(format!(
-        "slop-attrs-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let path = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!(
+            "slop-attrs-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
     fs::create_dir(&path).unwrap();
     assert!(load_gitattributes(&path).unwrap().is_empty());
     let mut text = b"# note\n*.pb.go linguist-generated\nfoo/ linguist-generated=true\nbar -linguist-generated\nbad".to_vec();
@@ -135,14 +137,16 @@ fn nested_attribute_snapshots_are_cached_and_bounded() {
         fs,
         time::{SystemTime, UNIX_EPOCH},
     };
-    let root = std::env::temp_dir().join(format!(
-        "slop-nested-attrs-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let root = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!(
+            "slop-nested-attrs-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
     fs::create_dir(&root).unwrap();
     let attrs = parse_gitattributes("*.ts linguist-generated\n");
     let options = GeneratedOptions {
