@@ -9,7 +9,7 @@ use std::{
     path::PathBuf,
 };
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 use std::fs;
 
 fn baseline() -> Option<String> {
@@ -27,12 +27,12 @@ fn baseline() -> Option<String> {
         None => return None,
     };
     let path = root.join("stop-ai-slop.baseline.txt");
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let bytes = match slop_core::stable_file::read_optional(&path).ok()? {
         Some(snapshot) => snapshot.bytes,
         None => return Some("baseline пуст".into()),
     };
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
