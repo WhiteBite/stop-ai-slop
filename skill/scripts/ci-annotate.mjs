@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Preserve command status while surfacing bounded failure context in Actions annotations.
+import { spawn } from "node:child_process"
+const [command, ...args] = process.argv.slice(2)
+if (!command) { console.error("usage: ci-annotate.mjs <command> [args...]"); process.exit(2) }
+const child = spawn(command, args, { stdio: ["inherit", "pipe", "pipe"], windowsHide: true })
+let tail = "", lines = "", pending = "", spawnError = null
+const collect = (chunk, stream) => {
+  stream.write(chunk)
+  const text = chunk.toString("utf8")
+  tail = (tail + text).slice(-12000)
+  const pieces = (pending + text).split(/\r?\n/); pending = pieces.pop()
+  for (const line of pieces) if (/\b(?:FAIL|FAILED|error|panicked)\b/i.test(line)) lines = (lines + line + "\n").slice(-6000)
+}
+child.stdout.on("data", (chunk) => collect(chunk, process.stdout))
+child.stderr.on("data", (chunk) => collect(chunk, process.stderr))
+child.on("error", (error) => { spawnError = error; console.error(error.message) })
+child.on("close", (code, signal) => {
+  if (code === 0 && !signal && !spawnError) return
+  const message = `${command} failed (${spawnError?.message ?? signal ?? code})\n${lines}\nLast output:\n${tail}`.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")
+  console.error(`::error::${message}`)
+  process.exitCode = spawnError ? 2 : typeof code === "number" && code > 0 ? code : 1
+})

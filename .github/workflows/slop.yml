@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-      - run: node skill/scripts/scan.mjs --self-test
+      - run: node skill/scripts/ci-annotate.mjs node skill/scripts/scan.mjs --self-test
       - run: node skill/scripts/gen-oracle.mjs --check
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node tests/skill-install/test.mjs
@@ -120,6 +120,7 @@ jobs:
       - run: node skill/scripts/gen-schema.mjs --check
       - run: node tests/reference-links/backlog-inventory.mjs
       - run: node tests/reference-links/windows-paths.mjs
+      - run: node tests/reference-links/ci-annotate.mjs
       - run: node tests/reference-links/generator-discovery.mjs
       - run: node tests/reference-links/generator-ci.mjs
       - run: node tests/reference-links/generator-manifest.mjs
@@ -151,15 +152,9 @@ jobs:
         with:
           node-version: 22
       - run: cargo fmt --all -- --check
-      - run: cargo test --workspace --locked
+      - run: node skill/scripts/ci-annotate.mjs cargo test --workspace --locked
       - name: Clippy (locked)
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings 2>&1 | tee "$RUNNER_TEMP/clippy.log" || {
-            tail -35 "$RUNNER_TEMP/clippy.log" | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
-            exit 1
-          }
+        run: node skill/scripts/ci-annotate.mjs cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo build -p slop-cli --release --locked
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
       - run: node tests/native-mcp/differential.mjs target/release/examples/mcp_protocol_probe
@@ -287,17 +282,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: node skill/scripts/rust/check-node-zlib.mjs
       - run: node tests/node-deflate/integrity.mjs
-      - run: cargo test -p slop-prose --features node-deflate --locked
+      - run: node skill/scripts/ci-annotate.mjs cargo test -p slop-prose --features node-deflate --locked
       - run: cargo build -p slop-prose --example deflate_probe --features node-deflate --release --locked
       - run: cargo build -p slop-cli --features node-deflate --release --locked
       - name: Check deflate symbol namespace
-        shell: bash
-        run: |
-          set -o pipefail
-          node tests/node-deflate/symbols.mjs 2>&1 | tee "$RUNNER_TEMP/deflate-symbols.log" || {
-            tail -20 "$RUNNER_TEMP/deflate-symbols.log" | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
-            exit 1
-          }
+        run: node skill/scripts/ci-annotate.mjs node tests/node-deflate/symbols.mjs
       - name: Compare experimental raw DEFLATE with Node
         shell: bash
         run: |
@@ -319,7 +308,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: cargo test --workspace --locked
+      - run: node skill/scripts/ci-annotate.mjs cargo test --workspace --locked
       - run: cargo build -p slop-cli --release --locked
       - name: Compare experimental native hook against Node
         if: runner.os == 'macOS'
