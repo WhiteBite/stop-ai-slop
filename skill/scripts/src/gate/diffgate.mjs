@@ -1,15 +1,13 @@
 import { join } from "node:path"
-import { SECURITY_RULES } from "../rules.mjs"
 import { isExcludedPath } from "../runtime/paths.mjs"
-import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
+import { CLI_SKIPPED_SEGMENTS } from "../profiles.mjs"
 import { detectCommentSlop, fileSuppressIds, isCodePath } from "../detect.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
-import { isGeneratedFile } from "../generated.mjs"
 import { applyRuleConfig, configOptions } from "../runtime/config.mjs"
 import { loadBaseline } from "../baseline.mjs"
 import { failsGate, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
-import { consecutiveRuns, parseUnifiedDiff } from "../runtime/git.mjs"
+import { consecutiveRuns, generatedVisible, parseUnifiedDiff, scanProfile } from "../runtime/git.mjs"
 
 export function collectDiffFindings(diffText, root, config = null, genCtx = null) {
   const findings = []
@@ -20,7 +18,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     if (isExcludedPath(file, excludePaths)) continue
     const disk = readDisk(join(root, file))
     if (typeof disk === "string" && disk.slice(0, 8192).includes("\u0000")) continue
-    const profile = profileFor(file) ?? PROFILES.legacy
+    const profile = scanProfile(file)
     const fileIds = fileSuppressIds(lines.map((l) => l.text), profile)
     const visible = []
     for (const run of consecutiveRuns(lines)) {
@@ -29,7 +27,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
       }
     }
     const genText = typeof disk === "string" ? disk : lines.map((l) => l.text).join("\n")
-    for (const v of isGeneratedFile(file, genText, genCtx) ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible) {
+    for (const v of generatedVisible(visible, file, genText, genCtx)) {
       findings.push(v)
     }
   }

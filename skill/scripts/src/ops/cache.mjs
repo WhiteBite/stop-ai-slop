@@ -1,10 +1,9 @@
 import { resolve } from "node:path"
 import { SECURITY_RULES, RULES } from "../rules.mjs"
-import { toRel } from "../runtime/paths.mjs"
-import { PROFILES, PROSE_PROFILES, profileFor } from "../profiles.mjs"
+import { PROSE_PROFILES } from "../profiles.mjs"
 import { detectCommentSlop } from "../detect.mjs"
 import { readScannableSnapshot } from "../runtime/diskio.mjs"
-import { assertScanCount, countScanBytes } from "../runtime/git.mjs"
+import { applyGeneratedFilter, assertScanCount, countScanBytes, scanProfile, scanRel } from "../runtime/git.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 
 // Private, process-local LRU; never read or write a cache file.
@@ -36,10 +35,10 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
     const input = readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
     if (input.text === null) continue
-    const text = input.text, rel = toRel(root, file)
+    const text = input.text, rel = scanRel(root, file)
     // Generated status is recomputed on every call; it may depend on changed metadata.
     const generated = isGeneratedFile(rel, text, genCtx)
-    const profile = profileFor(file) ?? PROFILES.legacy
+    const profile = scanProfile(file)
     const profileKey = JSON.stringify([profile, PROSE_PROFILES.has(profile)], (_key, value) => value instanceof RegExp ? { source: value.source, flags: value.flags } : value)
     const key = JSON.stringify([resolve(root), resolve(file), rel, policy, generated, profileKey])
     const prior = entries.get(key)
@@ -51,7 +50,7 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
     } else {
       misses++
       const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), profile, false, null, options)
-      serialized = JSON.stringify((generated ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible).map((v) => ({ rel, ...v })))
+      serialized = JSON.stringify(applyGeneratedFilter(visible, generated).map((v) => ({ rel, ...v })))
       remember(key, text, serialized)
     }
     // Returned findings cannot mutate the private cached result.

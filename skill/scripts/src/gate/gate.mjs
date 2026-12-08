@@ -1,14 +1,11 @@
 import { dirname, resolve } from "node:path"
-import { SECURITY_RULES } from "../rules.mjs"
 import { findHarnessRule, harnessRuleField } from "../runtime/harness-rules.mjs"
 import { T, rt } from "../runtime/i18n.mjs"
 import { detectCommentSlop, isCodePath, multisetDiffLines } from "../detect.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
 import { genContext, isGeneratedFile } from "../generated.mjs"
-import { profileFor } from "../profiles.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
-import { toRelPhysical } from "../runtime/paths.mjs"
-import { gitToplevel } from "../runtime/git.mjs"
+import { generatedVisible, gitToplevel, scanProfile, scanRel } from "../runtime/git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "../integrity/checks.mjs"
 import { checkRulesBackdoorFile, isSupplyChainTarget } from "../integrity/security.mjs"
@@ -33,14 +30,12 @@ function resolveConfigRoot(filePath) {
 
 export function configFindings(root, filePath, lines, diffMode, config) {
   const cfg = config === undefined ? (root === null ? null : loadConfig(root)) : config
-  const detected = detectCommentSlop(lines, profileFor(filePath) ?? undefined, diffMode, null, configOptions(cfg))
+  const detected = detectCommentSlop(lines, scanProfile(filePath), diffMode, null, configOptions(cfg))
   if (root === null) return applyRuleConfig(detected, cfg)
   const disk = readDisk(filePath)
-  const rel = toRelPhysical(root, resolve(filePath))
+  const rel = scanRel(root, resolve(filePath))
   const text = typeof disk === "string" ? disk : lines.join("\n")
-  const visible = isGeneratedFile(rel, text, genContext(root, cfg))
-    ? detected.filter((f) => SECURITY_RULES.has(f.rule))
-    : detected
+  const visible = generatedVisible(detected, rel, text, genContext(root, cfg))
   return applyRuleConfig(visible.map((f) => ({ rel, ...f })), cfg)
 }
 

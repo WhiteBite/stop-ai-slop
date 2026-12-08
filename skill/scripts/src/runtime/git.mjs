@@ -84,6 +84,30 @@ export function countScanBytes(total, bytes) {
   return next
 }
 
+// Unknown extensions scan as legacy comments in every pipeline.
+export function scanProfile(path) {
+  return profileFor(path) ?? PROFILES.legacy
+}
+
+// Baseline keys are git-visible paths; toRelPhysical keeps Windows aliases on the same key.
+export function scanRel(root, path) {
+  return toRelPhysical(root, path)
+}
+
+export function applyGeneratedFilter(visible, generated) {
+  return generated ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible
+}
+
+export function generatedVisible(visible, rel, text, genCtx) {
+  return applyGeneratedFilter(visible, isGeneratedFile(rel, text, genCtx))
+}
+
+export function scanFileText(root, file, text, options = null, genCtx = null) {
+  const rel = scanRel(root, file)
+  const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), scanProfile(file), false, null, options)
+  return generatedVisible(visible, rel, text, genCtx).map((v) => ({ rel, ...v }))
+}
+
 export function scanFiles(files, root, options = null, genCtx = null) {
   const findings = []
   assertScanCount(files)
@@ -91,13 +115,8 @@ export function scanFiles(files, root, options = null, genCtx = null) {
   for (const file of files) {
     const input = readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
-    const text = input.text
-    if (text === null) continue
-    const rel = toRelPhysical(root, file)
-    const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), profileFor(file) ?? PROFILES.legacy, false, null, options)
-    for (const v of isGeneratedFile(rel, text, genCtx) ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible) {
-      findings.push({ rel, ...v })
-    }
+    if (input.text === null) continue
+    findings.push(...scanFileText(root, file, input.text, options, genCtx))
   }
   return findings
 }

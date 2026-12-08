@@ -1,11 +1,10 @@
 import { lstatSync } from "node:fs"
 import { resolve } from "node:path"
-import { toRel } from "../runtime/paths.mjs"
 import { profileFor } from "../profiles.mjs"
 import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "./gate.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
-import { gitToplevel } from "../runtime/git.mjs"
+import { gitToplevel, scanRel } from "../runtime/git.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { failsGate, findingsToText, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
@@ -43,7 +42,7 @@ export async function cmdStdinPath(fixSuggestions = false) {
   const loaded = configOrError(root)
   if (loaded.error) return 2
   const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loaded.config).map(
-    (f) => ({ ...f, rel: toRel(root, resolve(filePath)) }),
+    (f) => ({ ...f, rel: scanRel(root, resolve(filePath)) }),
   )
   let baseline
   try { baseline = loadBaseline(root) } catch (error) {
@@ -127,3 +126,25 @@ export async function cmdPreTool() {
   process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
   return 2
 }
+
+// Dialect contract spec; gate.mjs implements, crates/slop-hook mirrors; dialects.mjs test pins rows.
+export const PAYLOAD_DIALECTS = Object.freeze({
+  // tool_name is lowercased before matching; aliases rename before the mutating set.
+  toolNameAliases: Object.freeze({ write_file: "write", replace: "edit" }),
+  mutatingToolNames: Object.freeze(["edit", "write", "multiedit"]),
+  applyPatchToolName: "apply_patch",
+  // Unanchored alternation tested against the lowercased tool_name; a hit returns null (skip) before shape inference.
+  readOnlyNamePattern: "read|view|grep|search|glob|list|ls|bash|shell|exec|run|fetch|web|think|todo|plan",
+  pathFields: Object.freeze(["file_path", "filePath"]),
+  writeContentField: "content",
+  editStringFields: Object.freeze({
+    old: ["old_string", "oldString", "old_str"],
+    new: ["new_string", "newString", "new_str"],
+  }),
+  // edits[] entries accept only snake_case old_string/new_string or camelCase oldString/newString — no *_str spellings.
+  multiEditField: "edits",
+  multiEditEntryFields: Object.freeze({ old: ["old_string", "oldString"], new: ["new_string", "newString"] }),
+  // First string among these fields is scanned for the V4A patch marker.
+  patchTextFields: Object.freeze(["command", "input", "patch", "text"]),
+  patchMarker: "*** Begin Patch",
+})

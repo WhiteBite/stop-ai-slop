@@ -1,5 +1,4 @@
 import { SECURITY_RULES, FIXABLE_RULES } from "../rules.mjs"
-import { toRel } from "../runtime/paths.mjs"
 import { PROFILES, inlineMarkerAt, isCommentLine, profileFor, stripCommentMarker } from "../profiles.mjs"
 import { detectCommentSlop } from "../detect.mjs"
 import { genContext, isGeneratedFile } from "../generated.mjs"
@@ -8,7 +7,7 @@ import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mj
 import { MAX_FIX_FILES, countFixBytes, readFixInput, validateFixPaths } from "./file-state/fix-input.mjs"
 import { MAX_INSTALL_BYTES, modeOf, writeStableFile } from "./file-state/stable-file.mjs"
 import { readBaselineForWrite } from "./file-state/baseline-storage.mjs"
-import { collectFiles, gitToplevel } from "../runtime/git.mjs"
+import { collectFiles, gitToplevel, scanRel } from "../runtime/git.mjs"
 import { maskBaselined } from "../baseline.mjs"
 import { failsGate, printFindings } from "../runtime/report.mjs"
 import { T } from "../runtime/i18n.mjs"
@@ -156,7 +155,7 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
   let total = 0
   try {
     for (const file of files) {
-      const rel = toRel(root, file)
+      const rel = scanRel(root, file)
       const { snapshot, text, eol, lines } = readFixInput(file, rel)
       total = countFixBytes(total, snapshot.bytes.length)
       const profile = profileFor(file) ?? PROFILES.legacy
