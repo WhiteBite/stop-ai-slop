@@ -44,7 +44,9 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/mutation/snapshot-stability.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/mutation/directory-bounds.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/mutation/diff.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/mutation/orphans.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/receipt/workspace-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/trusted.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/test.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/fullscan.mjs
@@ -57,6 +59,8 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/rules-security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/package-stability.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/install-rollback.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/uninstall.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/temp-recovery.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/precommit-stability.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/hook-stability.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/rules-stability.mjs
@@ -68,6 +72,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-ci.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/config/security.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/config/patterns.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/generated/attribute-precedence.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/generated/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/generated/git-process.mjs

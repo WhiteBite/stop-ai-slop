@@ -1,4 +1,5 @@
 import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
+import { resolve } from "node:path"
 import { parseDiffChanges } from "../integrity/checks.mjs"
 import { HELP_EN, HELP_RU } from "../../messages.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
@@ -10,6 +11,7 @@ import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
 import { cmdInstall, cmdInstallHooks, cmdInstallRules } from "../ops/install.mjs"
+import { cmdUninstall, cmdUninstallHooks, cmdUninstallRules } from "../ops/uninstall.mjs"
 import { cmdFix } from "../ops/fix.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
 import { cmdAudit } from "../gate/audit.mjs"
@@ -36,6 +38,8 @@ import {
   cmdVerify,
 } from "./harness.mjs"
 import { scanFilesCached } from "../ops/cache.mjs"
+import { generateDevKeypair, issueChallenge, keyringEntry, keyringJson, trustedKeyFileJson } from "../layers/verify/trusted.mjs"
+import { writeFileSync } from "node:fs"
 
 const VALUE_FLAGS = new Set([
   "--format",
@@ -64,6 +68,19 @@ const VALUE_FLAGS = new Set([
   "--cases",
   "--input",
   "--trend-file",
+  "--attest-key",
+  "--attest-key-id",
+  "--attest-verifier",
+  "--attest-policy",
+  "--challenge",
+  "--challenge-ttl-ms",
+  "--challenge-store",
+  "--trusted-keyring",
+  "--expect-cmd",
+  "--expect-policy",
+  "--expect-challenge",
+  "--key-out",
+  "--keyring-out",
 ])
 
 export function normalizeArgv(argv) {
@@ -226,6 +243,9 @@ export const KNOWN_FLAGS = new Set([
   "--install",
   "--install-hooks",
   "--install-rules",
+  "--uninstall",
+  "--uninstall-hooks",
+  "--uninstall-rules",
   "--staged",
   "--diff",
   "--fix",
@@ -285,6 +305,22 @@ export const KNOWN_FLAGS = new Set([
   "--cache",
   "--terse",
   "--report-unused-ignores",
+  "--attest",
+  "--attest-key",
+  "--attest-key-id",
+  "--attest-verifier",
+  "--attest-policy",
+  "--challenge",
+  "--challenge-ttl-ms",
+  "--challenge-store",
+  "--trusted-keyring",
+  "--expect-cmd",
+  "--expect-policy",
+  "--expect-challenge",
+  "--issue-challenge",
+  "--dev-keygen",
+  "--key-out",
+  "--keyring-out",
   "--max-file-lines",
   "--max-dir-entries",
   "--arch-engine",
@@ -383,6 +419,25 @@ const HARNESS_FLAG_SPECS = [
   { flag: "--cases", key: "casesFile", fallback: null, msg: () => "slop-gate: --cases требует путь к JSON-файлу кейсов" },
   { flag: "--input", key: "inputPath", fallback: null, msg: () => "slop-gate: --input требует путь к файлу" },
   { flag: "--trend-file", key: "trendFile", fallback: null, msg: () => "slop-gate: --trend-file требует путь к JSONL-файлу" },
+  { flag: "--attest-key", key: "attestKey", fallback: null, msg: () => "slop-gate: --attest-key требует путь к файлу ключа верификатора" },
+  { flag: "--attest-key-id", key: "attestKeyId", fallback: null, msg: () => "slop-gate: --attest-key-id требует id ключа" },
+  { flag: "--attest-verifier", key: "attestVerifier", fallback: null, msg: () => "slop-gate: --attest-verifier требует id верификатора" },
+  { flag: "--attest-policy", key: "attestPolicy", fallback: null, msg: () => "slop-gate: --attest-policy требует <id>@<version>" },
+  { flag: "--challenge", key: "challenge", fallback: null, msg: () => "slop-gate: --challenge требует 64-hex nonce из --issue-challenge" },
+  {
+    flag: "--challenge-ttl-ms",
+    key: "challengeTtlMs",
+    parse: Number,
+    valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1000 && Number(v) <= 86400000,
+    msg: () => "slop-gate: --challenge-ttl-ms requires an integer between 1000 and 86400000",
+  },
+  { flag: "--challenge-store", key: "challengeStore", fallback: null, msg: () => "slop-gate: --challenge-store требует каталог хранилища challenge" },
+  { flag: "--trusted-keyring", key: "trustedKeyring", fallback: null, msg: () => "slop-gate: --trusted-keyring требует путь к keyring верификатора" },
+  { flag: "--expect-cmd", key: "expectCmd", fallback: null, msg: () => "slop-gate: --expect-cmd требует ожидаемую команду" },
+  { flag: "--expect-policy", key: "expectPolicy", fallback: null, msg: () => "slop-gate: --expect-policy требует <id>@<version>" },
+  { flag: "--expect-challenge", key: "expectChallenge", fallback: null, msg: () => "slop-gate: --expect-challenge требует 64-hex nonce" },
+  { flag: "--key-out", key: "keyOut", fallback: null, msg: () => "slop-gate: --key-out требует путь к файлу ключа" },
+  { flag: "--keyring-out", key: "keyringOut", fallback: null, msg: () => "slop-gate: --keyring-out требует путь к файлу keyring" },
 ]
 
 const HARNESS_BOOL_FLAGS = [
@@ -394,6 +449,7 @@ const HARNESS_BOOL_FLAGS = [
   ["--hotspots", "hotspots"],
   ["--near-clones", "nearClones"],
   ["--record", "trendRecord"],
+  ["--attest", "attest"],
 ]
 
 function parseHarnessOpts(argv, base) {
@@ -439,8 +495,8 @@ const harnessMode =
   }
 
 function verifyMode(argv, base) {
-  const allowed = new Set(["--verify", "--cmd", "--receipt", "--verify-timeout-ms"])
-  const values = new Set(["--cmd", "--receipt", "--verify-timeout-ms"])
+  const allowed = new Set(["--verify", "--cmd", "--receipt", "--verify-timeout-ms", "--attest", "--attest-key", "--attest-key-id", "--attest-verifier", "--attest-policy", "--challenge"])
+  const values = new Set(["--cmd", "--receipt", "--verify-timeout-ms", "--attest-key", "--attest-key-id", "--attest-verifier", "--attest-policy", "--challenge"])
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith("--") || !allowed.has(arg)) {
@@ -491,6 +547,9 @@ export const MODES = [
   ["--install", (argv, { strict }) => cmdInstall(strict)],
   ["--install-hooks", (argv) => cmdInstallHooks(argv.includes("--epistemic"))],
   ["--install-rules", () => cmdInstallRules()],
+  ["--uninstall", () => cmdUninstall()],
+  ["--uninstall-hooks", (argv) => cmdUninstallHooks(argv.includes("--epistemic"))],
+  ["--uninstall-rules", () => cmdUninstallRules()],
   ["--fix", (argv, { strict }) => cmdFix(positionalPaths(argv), { dryRun: argv.includes("--dry-run"), strict })],
   ["--harness", harnessMode(cmdHarness)],
   ["--arch", harnessMode(cmdArch)],
@@ -501,6 +560,61 @@ export const MODES = [
   ["--ui", harnessMode(cmdUi)],
   ["--verify", verifyMode],
   ["--check-receipt", harnessMode(cmdCheckReceipt, false)],
+  [
+    "--dev-keygen",
+    (argv) => {
+      const valueOf = (flag) => {
+        const idx = argv.indexOf(flag)
+        if (idx === -1) return undefined
+        const value = argv[idx + 1]
+        return value === undefined || value.startsWith("--") ? undefined : value
+      }
+      const verifierIdx = argv.indexOf("--attest-verifier")
+      const verifierId = verifierIdx === -1 ? undefined : argv[verifierIdx + 1]
+      if (verifierId === undefined || verifierId.startsWith("--")) {
+        console.error("slop-gate: --dev-keygen requires --attest-verifier <id>")
+        return 2
+      }
+      try {
+        const pair = generateDevKeypair()
+        const keyPath = resolve(process.cwd(), valueOf("--key-out"))
+        writeFileSync(keyPath, trustedKeyFileJson({ keyId: pair.keyId, privateKey: pair.privateKey }), { flag: "wx", mode: 0o600 })
+        const keyring = keyringJson({ [pair.keyId]: keyringEntry({ verifierId, publicKey: pair.publicKey }) })
+        const keyringPath = valueOf("--keyring-out")
+        if (keyringPath !== undefined) {
+          writeFileSync(resolve(process.cwd(), keyringPath), JSON.stringify(keyring, null, 2) + "\n", { flag: "wx", mode: 0o600 })
+        } else {
+          console.log(JSON.stringify(keyring))
+        }
+        console.error(`slop-gate: dev keypair written (keyId=${pair.keyId}); this key is for development and tests only`)
+        return 0
+      } catch (error) {
+        console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+        return 2
+      }
+    },
+  ],
+  [
+    "--issue-challenge",
+    (argv) => {
+      const storeIdx = argv.indexOf("--challenge-store")
+      const storeDir = storeIdx === -1 ? undefined : argv[storeIdx + 1]
+      if (storeDir === undefined || storeDir.startsWith("--")) {
+        console.error("slop-gate: --issue-challenge requires --challenge-store <dir>")
+        return 2
+      }
+      const ttlIdx = argv.indexOf("--challenge-ttl-ms")
+      const ttlMs = ttlIdx === -1 ? undefined : Number(argv[ttlIdx + 1])
+      try {
+        const issued = issueChallenge(resolve(process.cwd(), storeDir), ttlMs === undefined ? {} : { ttlMs })
+        console.log(JSON.stringify(issued))
+        return 0
+      } catch (error) {
+        console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+        return 2
+      }
+    },
+  ],
   ["--mutate", mutationMode],
   ["--diff-test", harnessMode(cmdDiffTest, false)],
   ["--prose", harnessMode(cmdProse)],
@@ -583,6 +697,36 @@ export function main(argv) {
   }
   if (argv.includes("--verify") && MODES.some(([flag]) => flag !== "--verify" && argv.includes(flag))) {
     console.error("slop-gate: --verify cannot be combined with another mode")
+    return 2
+  }
+  const attestFlags = ["--attest", "--attest-key", "--attest-key-id", "--attest-policy", "--challenge"]
+  if (!argv.includes("--verify") && attestFlags.some((flag) => argv.includes(flag))) {
+    console.error("slop-gate: attestation flags require --verify")
+    return 2
+  }
+  if (!argv.includes("--verify") && !argv.includes("--dev-keygen") && argv.includes("--attest-verifier")) {
+    console.error("slop-gate: --attest-verifier requires --verify or --dev-keygen")
+    return 2
+  }
+  const trustedFlags = ["--trusted-keyring", "--expect-cmd", "--expect-policy", "--expect-challenge"]
+  if (!argv.includes("--check-receipt") && trustedFlags.some((flag) => argv.includes(flag))) {
+    console.error("slop-gate: trusted receipt flags require --check-receipt")
+    return 2
+  }
+  if (!argv.includes("--check-receipt") && !argv.includes("--issue-challenge") && argv.includes("--challenge-store")) {
+    console.error("slop-gate: --challenge-store requires --check-receipt or --issue-challenge")
+    return 2
+  }
+  if (argv.includes("--issue-challenge") && !argv.includes("--challenge-store")) {
+    console.error("slop-gate: --issue-challenge requires --challenge-store <dir>")
+    return 2
+  }
+  if (!argv.includes("--dev-keygen") && (argv.includes("--key-out") || argv.includes("--keyring-out"))) {
+    console.error("slop-gate: --key-out and --keyring-out require --dev-keygen")
+    return 2
+  }
+  if (argv.includes("--dev-keygen") && !argv.includes("--key-out")) {
+    console.error("slop-gate: --dev-keygen requires --key-out <path>")
     return 2
   }
   if (argv.includes("--mutation-timeout-ms") && !argv.includes("--mutate")) {

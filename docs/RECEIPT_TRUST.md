@@ -1,75 +1,104 @@
-# Receipt trust model: design proposal, not implemented
+# Receipt trust model
 
-A v1 `--verify` receipt is an unkeyed local checksum. Anyone able to change the
-receipt can recompute its digest; a verification command can also alter the
-project or receipt. Treat it as an accidental-drift indicator, **not proof of a
-run, identity, or security authorization**. Existing behavior and filesystem
-limitations are documented in `docs/V4_REMAINING.md`.
+Two receipt formats exist. The v1 `--verify` receipt is an unkeyed local
+checksum: anyone able to change the receipt can recompute its digest, and a
+verification command can also alter the project or receipt. Treat it as an
+accidental-drift indicator, **not proof of a run, identity, or security
+authorization**.
 
-## Goal and threat boundary
+The v2 trusted receipt (`--verify --attest`, Node implementation only) is an
+Ed25519-signed statement issued by a verifier identity the consumer trusts
+out of band. It binds a specific command, its observed exit status, a
+workspace snapshot digest, a consumer-issued single-use challenge, a policy
+id/version, validity window and verifier identity. Verification is offline:
+`--check-receipt --trusted-keyring <file> --challenge-store <dir>` re-checks
+the signature, key validity/revocation, policy, command, expiry, snapshot and
+challenge consumption, and fails closed on any mismatch. The native
+(`crates/slop-cli`) receipt path remains v1-only; there is no Rust parity for
+the v2 protocol yet.
 
-An independent consumer wants evidence that a specific trusted verifier ran a
-specific command against a specific input snapshot and observed a particular
-exit status. Assume a malicious change author can edit repository files,
-configs, tests and the v1 receipt; can choose and run commands with the local
-user's privileges; and can attempt to replay old evidence. The consumer's trust
-policy, challenge and verifier identity must be outside that author's control.
-If the verifier, its signing authority, the host/runner or trust policy is
-compromised, signatures cannot make its statement true.
+## Protocol (v2)
 
-## Candidate protocol to evaluate
+- Statement fields (exact key set, unknown fields rejected): `v:2`,
+  `kind:"stop-ai-slop-verification"`, `challenge` (64-hex nonce),
+  `issuedAt`/`expiresAt` (strict ISO-8601 UTC), `policy:{id,version}`,
+  `verifier:{id,keyId,alg:"Ed25519"}`, `command:{cmd,shell:true}`,
+  `environment:{platform,arch,node,shell}`, `snapshot`, `result`.
+- `snapshot` declares `algorithm:"workspace-tree-v1"` (the same bounded
+  `hashWorkspaceTree` walk as v1: regular files only, sorted relative paths,
+  SHA-256 per file, `node_modules`/`.git`/`.stop-ai-slop`/CLI skip segments
+  excluded, 4 MiB/file, 256 MiB and 10000-entry/64-depth limits), plus
+  `treeHash`, `fileCount`, sorted unique `excludePaths`, and explicit
+  coverage tokens: `covers:["workspace-regular-files"]` (dirty and untracked
+  files are included because the walk covers the working tree, not a commit),
+  `dependencies:"excluded"` (dependency directories are NOT covered — a
+  changed `node_modules` does not invalidate the receipt), and
+  `submodules:"contents-hashed"` (a submodule's working files are hashed like
+  normal files; its `.git` pointer file is included, nested `.git`
+  directories are skipped).
+- `result` records `exitCode`, `durationMs`, `timedOut:false` (a timed-out or
+  supervisor-aborted run produces no statement at all — `runCommand` rejects
+  and the receipt stays at the pending marker), `outputDigest` (SHA-256 of
+  `stdout + "\n" + stderr`, bounded to 8 MiB by the supervisor) and a
+  sanitized 10-line `outputTail`.
+- The signed bytes are `"stop-ai-slop-trusted-receipt-v2\0" + canonicalJson`
+  where canonicalJson is a strict deterministic serialization (sorted keys,
+  no non-finite numbers, no lone surrogates/NUL). The envelope is
+  `{keyId, signature, statement}` with a base64url Ed25519 signature.
+- Keys are OKP/Ed25519 JWK. The trusted keyring is a consumer-held JSON file
+  `{version:1, keys:{<keyId>:{alg,verifierId,publicKey,notBefore,notAfter,
+  revoked}}}`; `notBefore`/`notAfter` bound key validity, `revoked` kills a
+  key. Rotation = add the new key, revoke or expire the old one. The private
+  key file (`--attest-key`) is separate from the keyring and is never written
+  into the workspace.
+- Challenges live in a consumer-side store directory (`--issue-challenge
+  --challenge-store <dir>`): each challenge is a random 32-byte nonce with an
+  expiry record; consumption is an atomic `O_EXCL` claim file, so concurrent
+  verifiers cannot spend one challenge twice and a crash leaves the claim in
+  place (fail closed). `--check-receipt` consumes the challenge only after
+  signature, key, policy, command, time and snapshot checks have passed;
+  without `--challenge-store` verification fails.
 
-1. The consumer selects a protected verifier identity and reviewed policy out
-   of band, and creates a fresh unpredictable, single-use challenge. It does
-   not accept trust roots, command selection or a source revision merely
-   because they appear in a repository or downloaded receipt.
-2. A verifier obtains an immutable input snapshot by a trusted procedure. The
-   statement must specify the snapshot algorithm and every covered component,
-   including whether untracked files, submodules, symlinks, dependencies and
-   generated files are included. A commit ID alone does not describe a dirty
-   workspace or prove the checkout was faithful.
-3. The verifier executes the approved command in a controlled environment,
-   separates test code from credentials/signing authority, captures the actual
-   process result, and records a digest of the bounded output and environment
-   identity. Tests can require network, mutate files, spawn descendants or
-   produce nondeterministic results; isolation, timeout, output limits and
-   process cleanup need explicit engineering and adversarial tests. Merely
-   setting a temporary working directory is not a sandbox.
-4. Only the trusted verifier (not the tested process) issues a signed statement
-   with an explicit schema/version, snapshot identity, command and arguments,
-   verifier identity, environment/policy version, result, challenge, issuance
-   time and relevant limitations. Use a vetted serialization and signing format;
-   do not implement ad hoc JSON canonicalization or claim an HMAC shared with
-   the checked process provides separation.
-5. The consumer verifies cryptographic identity and policy, the exact expected
-   snapshot and command, expiry and challenge, and one-time challenge use.
-   Missing data, ambiguous encodings, signature errors, clock uncertainty,
-   untrusted identities or failed execution must fail closed. Replay prevention
-   requires trusted consumer-side state or an equivalent external mechanism.
+## What is and is not proven
 
-A protected CI or remote attestation service could be a candidate issuer, but a
-workflow controlled by the change author, a key exposed to its tests, or a
-manifest digest downloaded with the artifact is not independent proof. GitHub
-artifact provenance verifies a particular build statement under its own policy;
-it is not automatically a test-result attestation. Evaluate runner, dependency,
-workflow-ref, signing and approval trust separately.
+The signature proves that the holder of the verifier private key produced this
+exact statement. It does not prove the command was meaningful, that tests
+passed for the right reasons, or that the verifier host was uncompromised.
+The snapshot binds file contents at hash time; a command that mutates the
+tree is attested against the post-run tree, and any later edit invalidates
+the receipt. Process cleanup (process-group kill, `taskkill /T` on Windows)
+is best-effort: a deliberately detached descendant can outlive the verified
+command on POSIX, and the tested command runs with the verifier's user
+privileges — there is no sandbox. Key isolation relies on the signer seam:
+`attestCommand` accepts any `{alg:"Ed25519", keyId, sign}` object, so an
+HSM/KMS/remote signer keeps key material away from the tested command; the
+local file signer and the `--dev-keygen` dev issuer are for development and
+tests only.
 
-## Required acceptance tests before implementation is trusted
+## Still required externally (SEC-01 remainder)
 
-- Reject unsigned or modified statements, wrong signer, schema, policy,
-  snapshot, command, result or expired timestamp, as well as unknown keys and
-  invalid encodings; never silently fall back to v1 as equivalent evidence.
-- Reject duplicate/reused challenges and evidence from another repository,
-  revision, environment or unapproved workflow ref. Test concurrent challenge
-  consumption and crash recovery.
-- Test adversarial commands trying to read signing credentials, forge outputs,
-  alter the snapshot, escape or survive timeout, and make changes outside the
-  working directory. Document all mechanisms that do not resist such attempts.
-- Test trust-root rotation/revocation, unavailable verifier and offline behavior;
-  measure runtime, service and operational cost. Confirm that users can inspect
-  exactly what was and was not checked.
+- Real key custody: an HSM, KMS or remote signing service holding the
+  production verifier key; the repo ships only the dev-key issuer.
+- A policy owner: who may issue challenges, approve `policy.id@version`
+  values, and operate the challenge store (today it is a local directory —
+  adequate for a single consumer, not for multi-party use).
+- Independent infrastructure for the challenge store if replay protection
+  must span machines (the local `O_EXCL` claim only serializes one host).
+- Native (Rust) parity for `--verify --attest` / trusted `--check-receipt`,
+  or an explicit decision that v2 stays Node-only.
+- Revocation freshness for offline consumers: `notAfter` bounds staleness
+  but cannot communicate a fresh revocation without an updated keyring.
 
-This proposal makes no claim that such a service, a sandbox, a signature
-verifier or reliable proof of test quality exists today. SEC-01 in
-`docs/BACKLOG.md` remains open until a design is reviewed, implemented and
-validated against these boundaries.
+## Acceptance coverage
+
+`tests/receipt/trusted.mjs` covers: valid round-trip, forged/modified
+statements and signatures, unknown/revoked/not-yet-valid/expired keys,
+policy/command/verifier/exit-code/challenge expectation mismatches, replay
+(single and concurrent consumption), expired and unknown challenges,
+snapshot mutation (added, deleted, modified files), nonzero exit recording,
+timeout leaving only the pending marker, surviving-descendant cleanup,
+private-key absence from the envelope, malformed/duplicate-key/ambiguous
+JSON, lone-surrogate and unknown-field fail-closed behavior, key rotation
+and revocation, missing store/root fail-closed paths, and a CLI end-to-end
+(`--dev-keygen`, `--issue-challenge`, `--verify --attest`,
+`--check-receipt --trusted-keyring`).

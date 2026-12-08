@@ -1,5 +1,6 @@
 import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
 import { resolve } from "node:path"
+import { toRel } from "./paths.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
 import { collectDiffFindings } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
@@ -17,6 +18,7 @@ import { checkUi, collectUiFiles } from "../layers/ui/checks.mjs"
 import { captureUiSnapshot, compareUiSnapshots, loadUiSnapshot, writeUiSnapshot } from "../layers/ui/snapshot.mjs"
 import { runCdpRenderAudit } from "../layers/ui/render.mjs"
 import { checkReceipt, runVerifyCommand } from "../layers/verify/receipt.mjs"
+import { attestCommand, createLocalSigner, loadTrustedKeyFile, loadTrustedKeyring, readTrustedEnvelope, resolveTrustedReceiptPath, verifyTrustedReceipt } from "../layers/verify/trusted.mjs"
 import { runMutationTest } from "../layers/verify/mutate.mjs"
 import { selectMutationChanges } from "../layers/verify/mutation-diff.mjs"
 import { runDiffTest } from "../layers/verify/difftest.mjs"
@@ -293,12 +295,62 @@ export function cmdUi(paths, opts = {}) {
   return finishHarness(findings, ctx.config, opts)
 }
 
+function parsePolicySpec(spec) {
+  if (typeof spec !== "string") return null
+  const at = spec.lastIndexOf("@")
+  if (at <= 0 || at === spec.length - 1) return null
+  return { id: spec.slice(0, at), version: spec.slice(at + 1) }
+}
+
 export async function cmdVerify(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   if (!opts.verifyCmd) {
     console.error('slop-gate: --verify requires --cmd "<command>"')
     return 2
+  }
+  if (opts.attest !== true && (opts.attestKey || opts.attestKeyId || opts.attestVerifier || opts.attestPolicy || opts.challenge)) {
+    console.error("slop-gate: attestation options require --attest")
+    return 2
+  }
+  if (opts.attest === true) {
+    try {
+      if (!opts.attestKey || !opts.attestVerifier || !opts.attestPolicy || !opts.challenge) {
+        console.error("slop-gate: --attest requires --attest-key, --attest-verifier, --attest-policy <id>@<version> and --challenge")
+        return 2
+      }
+      const policy = parsePolicySpec(opts.attestPolicy)
+      if (policy === null) {
+        console.error("slop-gate: --attest-policy must be <id>@<version>")
+        return 2
+      }
+      const key = loadTrustedKeyFile(resolve(ctx.root, opts.attestKey))
+      if (opts.attestKeyId !== null && opts.attestKeyId !== undefined && opts.attestKeyId !== key.keyId) {
+        console.error("slop-gate: --attest-key-id does not match the key file keyId")
+        return 2
+      }
+      const signer = createLocalSigner({ keyId: key.keyId, privateKey: key.privateKey })
+      const res = await attestCommand({
+        cmd: opts.verifyCmd,
+        root: ctx.root,
+        signer,
+        challenge: opts.challenge,
+        policy,
+        verifierId: opts.attestVerifier,
+        excludePaths: ctx.excludePaths,
+        timeoutMs: opts.verifyTimeoutMs,
+        receiptPath: opts.receiptPath ?? null,
+      })
+      if (res.stdout) process.stdout.write(res.stdout)
+      if (res.stderr) process.stderr.write(res.stderr)
+      console.log(
+        `slop-gate: trusted receipt ${res.exitCode === 0 ? "PASS" : "FAIL"} (exit=${res.exitCode}, key=${res.statement.verifier.keyId}, tree=${res.statement.snapshot.treeHash.slice(0, 12)}) -> ${res.receiptPath}`,
+      )
+      return res.exitCode === 0 ? 0 : 1
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      return 2
+    }
   }
   try {
     const res = await runVerifyCommand(opts.verifyCmd, ctx.root, {
@@ -321,6 +373,38 @@ export async function cmdVerify(opts = {}) {
 export function cmdCheckReceipt(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
+  if (opts.trustedKeyring !== null && opts.trustedKeyring !== undefined) {
+    try {
+      const keyring = loadTrustedKeyring(resolve(ctx.root, opts.trustedKeyring))
+      const receiptPath = resolveTrustedReceiptPath(ctx.root, opts.receiptPath ?? null)
+      const envelope = readTrustedEnvelope(receiptPath)
+      const expectedPolicy = opts.expectPolicy !== null && opts.expectPolicy !== undefined ? parsePolicySpec(opts.expectPolicy) : null
+      if (opts.expectPolicy !== null && opts.expectPolicy !== undefined && expectedPolicy === null) {
+        console.error("slop-gate: --expect-policy must be <id>@<version>")
+        return 2
+      }
+      const res = verifyTrustedReceipt({
+        envelope,
+        keyring,
+        root: ctx.root,
+        challengeStoreDir: opts.challengeStore !== null && opts.challengeStore !== undefined ? resolve(ctx.root, opts.challengeStore) : null,
+        expected: {
+          cmd: opts.expectCmd ?? undefined,
+          policyId: expectedPolicy?.id,
+          policyVersion: expectedPolicy?.version,
+          challenge: opts.expectChallenge ?? undefined,
+          excludePaths: ctx.excludePaths,
+        },
+      })
+      const rel = toRel(ctx.root, receiptPath)
+      const findings = res.failures.map((reason) => ({ rel, rule: "verify/trusted-receipt-invalid", severity: "error", lineNo: 1, lines: [rel], reason }))
+      if (res.ok) console.log(`slop-gate: trusted receipt OK (key=${res.statement.verifier.keyId}, verifier=${res.statement.verifier.id})`)
+      return finishHarness(findings, null, opts)
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      return 2
+    }
+  }
   try {
     const res = checkReceipt(ctx.root, {
       excludePaths: ctx.excludePaths,

@@ -11,6 +11,7 @@ import { AGENT_HOOK_ADAPTERS, PRINTED_HOOK_SPECS, RULE_ADAPTER_SPECS, validateHa
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
 import { preparePrecommit, installPrecommit } from "./file-state/precommit-file.mjs"
 import { applyInstallPlans, planInstallWrite, readInstallText } from "./file-state/install-files.mjs"
+import { sweepStaleTemps } from "./file-state/stable-file.mjs"
 import {
   collectCommands,
   harness,
@@ -60,7 +61,7 @@ export function agentHookSurfaces() {
 
 const REGISTRY = loadRegistry()
 const TOOL = "stop-ai-slop"
-function assertSurfaceMetadata(sections) {
+export function assertSurfaceMetadata(sections) {
   const errors = validateHarnessSurfaces(REGISTRY, sections)
   if (errors.length) throw new Error(`harness registry mismatch: ${errors.join("; ")}`)
 }
@@ -69,8 +70,8 @@ const hooksOf = (id) => {
   if (hooks === null || hooks === undefined) throw new Error(`stop-ai-slop: harness "${id}" has no hooks config`)
   return hooks
 }
-const hookTarget = (id) => renderPath(hooksOf(id).config.project, { tool: TOOL })
-const ruleTarget = (id) => {
+export const hookTarget = (id) => renderPath(hooksOf(id).config.project, { tool: TOOL })
+export const ruleTarget = (id) => {
   const rules = harness(REGISTRY, id).rules
   if (!Array.isArray(rules) || rules.length === 0) throw new Error(`stop-ai-slop: harness "${id}" has no rules path`)
   return renderPath(rules[0].path, { id: TOOL, tool: TOOL })
@@ -86,7 +87,7 @@ function assertRegularOrAbsent(path) {
 }
 
 // Validate the complete target set before reading or publishing any plan.
-function preflightTargets(root, targets, label) {
+export function preflightTargets(root, targets, label) {
   const keys = targets.map((target) => process.platform === "win32" ? resolve(root, target).toLowerCase() : resolve(root, target))
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     if (keys[i] === keys[j]) throw new Error(`duplicate ${label} target paths`)
@@ -107,6 +108,23 @@ export function ambiguousMarkers(text, open, close) {
   if (openings.length !== 1 || closings.length !== 1) return true
   if (openings[0] !== open || closings[0] !== close) return true
   return lines.indexOf(open) >= lines.indexOf(close)
+}
+
+export const PRECOMMIT_OPEN = `# >>> ${SLOP_GATE_ID} >>>`
+export const PRECOMMIT_CLOSE = `# <<< ${SLOP_GATE_ID} <<<`
+
+export function precommitBlockFor(strict = false) {
+  const abs = scannerPath()
+  return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strict ? " --strict" : ""}\n${PRECOMMIT_CLOSE}\n`
+}
+
+// Round-trips package.json byte layout (BOM, EOL, indent); callers must pass the raw text the snapshot was decoded from.
+export function serializeInstallerJson(raw, value) {
+  const eol = raw.includes("\r\n") ? "\r\n" : "\n"
+  const indent = raw.match(/^[ \t]+(?=")/m)?.[0] ?? null
+  const body = indent === null ? JSON.stringify(value) : JSON.stringify(value, null, indent)
+  const bom = raw.charCodeAt(0) === 0xfeff ? String.fromCharCode(0xfeff) : ""
+  return bom + (eol === "\r\n" ? body.replace(/\n/g, "\r\n") : body) + (/\r?\n$/.test(raw) ? eol : "")
 }
 
 function shellPathIsSafe(path) {
@@ -148,12 +166,13 @@ export function cmdInstall(strict = false) {
   const abs = scannerPath()
   const stagedCmd = `node "${abs}" --staged${strict ? " --strict" : ""}`
   const allCmd = `node "${abs}" scan`
-  const MARK = `# >>> ${SLOP_GATE_ID} >>>`
-  const CLOSE = `# <<< ${SLOP_GATE_ID} <<<`
-  const precommitBlock = (strictMode) => `${MARK}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strictMode ? " --strict" : ""}\n${CLOSE}\n`
-  const block = precommitBlock(strict)
+  const MARK = PRECOMMIT_OPEN
+  const CLOSE = PRECOMMIT_CLOSE
+  const block = precommitBlockFor(strict)
   const pkgPath = join(root, "package.json")
   const hooksDir = hooksDirFor(root)
+  sweepStaleTemps(root)
+  if (hooksDir !== null) sweepStaleTemps(hooksDir)
   if (!shellPathIsSafe(abs)) {
     console.error("slop-gate: scanner path cannot be quoted safely")
     return 2
@@ -166,7 +185,7 @@ export function cmdInstall(strict = false) {
       const hook = join(hooksDir, "pre-commit")
       assertNoSymlinkComponents(hook)
       assertRegularOrAbsent(hook)
-      hookPlan = preparePrecommit(hook, block, [precommitBlock(false).trimEnd(), precommitBlock(true).trimEnd()], MARK, CLOSE)
+      hookPlan = preparePrecommit(hook, block, [precommitBlockFor(false).trimEnd(), precommitBlockFor(true).trimEnd()], MARK, CLOSE)
     }
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить гейт: ${error instanceof Error ? error.message : String(error)}`)
@@ -217,11 +236,7 @@ export function cmdInstall(strict = false) {
     for (const [key, value] of desired) if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key)) pkg.scripts[key] = value
     if (JSON.stringify(pkg.scripts) === before) console.log("slop-gate: package.json — scripts уже на месте")
     else {
-      const eol = raw.includes("\r\n") ? "\r\n" : "\n"
-      const indent = raw.match(/^[ \t]+(?=")/m)?.[0] ?? null
-      const body = indent === null ? JSON.stringify(pkg) : JSON.stringify(pkg, null, indent)
-      const bom = raw.charCodeAt(0) === 0xfeff ? String.fromCharCode(0xfeff) : ""
-      const updated = bom + (eol === "\r\n" ? body.replace(/\n/g, "\r\n") : body) + (/\r?\n$/.test(raw) ? eol : "")
+      const updated = serializeInstallerJson(raw, pkg)
       try { replacePackageFile(pkgPath, snapshot, updated) } catch (error) {
         console.error(`slop-gate: не удалось записать package.json: ${error.message}`)
         return 2
@@ -252,16 +267,6 @@ export function cmdInstall(strict = false) {
 export function cmdInstallHooks(epistemic = false) {
   const root = process.cwd()
   const adapters = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic)
-  let printed
-  try {
-    assertSurfaceMetadata({ hooks: true, rules: false, printed: true })
-    const targets = adapters.map(({ id }) => hookTarget(id))
-    printed = PRINTED_HOOK_SPECS.map((spec) => ({ ...spec, path: hookTarget(spec.id) }))
-    preflightTargets(root, targets, "hook")
-  } catch (error) {
-    console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
-    return 2
-  }
   const abs = scannerPath()
   const useNative = process.env.STOP_AI_SLOP_EXPERIMENTAL_NATIVE === "1" && process.platform !== "win32"
   const launcher = abs.replace(/scan\.mjs$/, "pre-tool-native.sh")
@@ -273,17 +278,17 @@ export function cmdInstallHooks(epistemic = false) {
   const stopCmd = useNative ? `sh "${launcher}" --stop-check` : `node "${abs}" --stop-check`
   const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `node "${abs}" --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
+  const commands = { "--pre-tool": command, "--stop-check": stopCmd, "--prompt-guard": promptCmd }
   const isRecognized = (cmd) => agentHookPath(cmd) !== null
-  const plans = []
-  const mergeHook = (adapter, rel, template) => {
+  const mergeHook = (adapter, template, plans) => {
     const { shape, kind } = adapter
-    const { snapshot, raw } = readInstallText(root, rel)
+    const { rel, snapshot, raw } = hookTargetInput(root, adapter)
     let existing = null
     if (snapshot) {
       if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }
-      const text = raw.replace(/^\uFEFF/, "")
-      try { existing = parseInstallerJson(text) } catch (error) { plans.push({ rel, message: error instanceof SyntaxError ? "не JSON, пропущен" : "неоднозначный или неподдерживаемый JSON, пропущен" }); return }
-      if (existing === null || typeof existing !== "object" || Array.isArray(existing)) { plans.push({ rel, message: "не объект, пропущен" }); return }
+      const parsed = parseHookConfigDoc(raw)
+      if (parsed.error) { plans.push({ rel, message: hookConfigSkipMessage(parsed.error) }); return }
+      existing = parsed.doc
     }
     if (existing !== null && collectCommands(existing, { shape }).some(isRecognized)) {
       plans.push({ rel, message: "пропущен (неподтверждённое владение хуком; требуется ручная проверка)" }); return
@@ -294,38 +299,32 @@ export function cmdInstallHooks(epistemic = false) {
     }
     plans.push(planInstallWrite(rel, snapshot, JSON.stringify(merged, null, 2) + "\n", "хук добавлен"))
   }
-  try {
-    const commands = { "--pre-tool": command, "--stop-check": stopCmd, "--prompt-guard": promptCmd }
-    for (const adapter of adapters) {
-      const rel = hookTarget(adapter.id)
-      const events = {}
-      for (const event of adapter.events) {
-        const action = { type: "command", command: commands[event.mode] }
-        if (adapter.kind === "versioned-exact") {
-          action[hooksOf(adapter.id).entryFields.timeoutUnit] = 30
-          events[event.name] = [action]
-        } else {
-          events[event.name] = [{ ...(event.matcher ? { matcher } : {}), hooks: [action] }]
-        }
-      }
+  const code = runHookPlans(root, adapters, { printed: true, action: "установить хуки" }, (adapter, plans) => {
+    const rel = hookTarget(adapter.id)
+    const events = {}
+    for (const event of adapter.events) {
+      const action = { type: "command", command: commands[event.mode] }
       if (adapter.kind === "versioned-exact") {
-        const data = JSON.stringify({ ...(hooksOf(adapter.id).envelope ?? {}), hooks: events }, null, 2) + "\n"
-        const { snapshot, raw } = readInstallText(root, rel)
-        if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
-        else if (snapshot && raw !== data) plans.push({ rel, message: "пропущен (чужой или изменённый конфиг)" })
-        else if (snapshot) plans.push({ rel, message: "уже на месте" })
-        else plans.push(planInstallWrite(rel, null, data, "создан"))
+        action[hooksOf(adapter.id).entryFields.timeoutUnit] = 30
+        events[event.name] = [action]
       } else {
-        const template = adapter.kind === "root-merge" ? events : { hooks: events }
-        mergeHook(adapter, rel, template)
+        events[event.name] = [{ ...(event.matcher ? { matcher } : {}), hooks: [action] }]
       }
     }
-    applyInstallPlans(root, plans)
-  } catch (error) {
-    console.error(`slop-gate: не удалось безопасно установить хуки: ${error instanceof Error ? error.message : String(error)}`)
-    return 2
-  }
-  for (const spec of printed) {
+    if (adapter.kind === "versioned-exact") {
+      const data = JSON.stringify({ ...(hooksOf(adapter.id).envelope ?? {}), hooks: events }, null, 2) + "\n"
+      const { snapshot, raw } = readInstallText(root, rel)
+      if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
+      else if (snapshot && raw !== data) plans.push({ rel, message: "пропущен (чужой или изменённый конфиг)" })
+      else if (snapshot) plans.push({ rel, message: "уже на месте" })
+      else plans.push(planInstallWrite(rel, null, data, "создан"))
+    } else {
+      const template = adapter.kind === "root-merge" ? events : { hooks: events }
+      mergeHook(adapter, template, plans)
+    }
+  })
+  if (code !== 0) return code
+  for (const spec of PRINTED_HOOK_SPECS.map((s) => ({ ...s, path: hookTarget(s.id) }))) {
     const action = { type: "command", command: "npx stop-ai-slop --pre-tool", ...(spec.timeout === undefined ? {} : { timeout: spec.timeout }) }
     const events = { [spec.event]: [{ matcher: "write_file|replace", hooks: [action] }] }
     console.log(`slop-gate: добавьте в ${spec.path}:`)
@@ -359,65 +358,139 @@ export function generateRulesContent() {
   return lines.join("\n") + "\n"
 }
 
-export function cmdInstallRules() {
-  const root = process.cwd()
-  const body = generateRulesContent()
+export const RULES_BLOCK_OPEN = "<!-- >>> stop-ai-slop >>> -->"
+export const RULES_BLOCK_CLOSE = "<!-- <<< stop-ai-slop <<< -->"
+
+// Single source for the bytes --install-rules writes, so --uninstall-rules can recognize exactly what we added.
+export function ruleInstallContent(spec, body) {
+  if (spec.kind === "cursor") {
+    const fields = [
+      ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
+      ["globs", '"**/*"'],
+      ["alwaysApply", "true"],
+    ]
+    return { shape: "file", needle: "stop-ai-slop — политика комментариев", content: `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}` }
+  }
+  if (spec.kind === "hash" || spec.kind === "generated") {
+    const needle = spec.kind === "hash" ? "# stop-ai-slop generated rules" : "Generated by stop-ai-slop"
+    return { shape: "file", needle, content: `${needle}\n${spec.kind === "generated" ? "\n" : ""}${body}` }
+  }
+  if (spec.kind === "block") {
+    return { shape: "block", open: RULES_BLOCK_OPEN, close: RULES_BLOCK_CLOSE, block: `${RULES_BLOCK_OPEN}\n# stop-ai-slop\n\n${body}${RULES_BLOCK_CLOSE}\n` }
+  }
+  throw new Error(`unsupported rule adapter: ${spec.kind}`)
+}
+
+export function preflightHookTargets(root, adapters, { printed = false } = {}) {
+  assertSurfaceMetadata({ hooks: true, rules: false, printed })
+  preflightTargets(root, adapters.map(({ id }) => hookTarget(id)), "hook")
+}
+
+export function hookTargetInput(root, adapter) {
+  const rel = hookTarget(adapter.id)
+  const { snapshot, raw } = readInstallText(root, rel)
+  return { rel, snapshot, raw }
+}
+
+export function parseHookConfigDoc(raw) {
+  const text = raw.replace(/^\uFEFF/, "")
+  let doc
+  try { doc = parseInstallerJson(text) } catch (error) { return { error: error instanceof SyntaxError ? "syntax" : "invalid" } }
+  if (doc === null || typeof doc !== "object" || Array.isArray(doc)) return { error: "not-object" }
+  return { doc }
+}
+
+export function hookConfigSkipMessage(error) {
+  return error === "syntax" ? "не JSON, пропущен" : error === "not-object" ? "не объект, пропущен" : "неоднозначный или неподдерживаемый JSON, пропущен"
+}
+
+// Shared preflight/plan/apply driver; planFor fills plans per adapter or rule spec.
+export function runHookPlans(root, adapters, { printed = false, action }, planFor) {
   try {
-    assertSurfaceMetadata({ hooks: false, rules: true, printed: false })
-    const targets = RULE_ADAPTER_SPECS.map((spec) => ruleTarget(spec.id))
-    preflightTargets(root, targets, "rule")
+    preflightHookTargets(root, adapters, { printed })
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно установить правила: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
-  const hashMarker = "# stop-ai-slop generated rules"
-  const generatedMarker = "Generated by stop-ai-slop"
-  const blockOpen = "<!-- >>> stop-ai-slop >>> -->"
-  const blockClose = "<!-- <<< stop-ai-slop <<< -->"
   const plans = []
-  const planStandalone = (rel, content) => {
-    const { snapshot, raw } = readInstallText(root, rel)
-    if (snapshot) {
-      const message = raw === null ? "пропущен (не UTF-8)" : raw === content ? "уже на месте" : "пропущен (чужой контент)"
-      plans.push({ rel, message })
-    } else plans.push(planInstallWrite(rel, null, content, "создан"))
-  }
   try {
-    for (const spec of RULE_ADAPTER_SPECS) {
-      const rel = ruleTarget(spec.id)
-      if (spec.kind === "cursor") {
-        const fields = [
-          ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
-          ["globs", '"**/*"'],
-          ["alwaysApply", "true"],
-        ]
-        planStandalone(rel, `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}`)
-      } else if (spec.kind === "hash" || spec.kind === "generated") {
-        const marker = spec.kind === "hash" ? hashMarker : generatedMarker
-        planStandalone(rel, `${marker}\n${spec.kind === "generated" ? "\n" : ""}${body}`)
-      } else if (spec.kind === "block") {
-        const copilotBlock = `${blockOpen}\n# stop-ai-slop\n\n${body}${blockClose}\n`
-        const { snapshot, raw } = readInstallText(root, rel)
-        if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
-        else if (raw !== null && raw.includes("\0")) plans.push({ rel, message: "пропущен (NUL)" })
-        else if (raw !== null && ambiguousMarkers(raw, blockOpen, blockClose)) {
-          plans.push({ rel, message: "пропущен (неоднозначные маркеры)" })
-        } else if (raw !== null && raw.includes(blockOpen)) {
-          const start = raw.indexOf(blockOpen), end = raw.indexOf(blockClose, start) + blockClose.length
-          const message = raw.slice(start, end) === copilotBlock.trimEnd() ? "уже на месте" : "пропущен (чужой контент)"
-          plans.push({ rel, message })
-        } else {
-          let end = raw?.length ?? 0
-          while (end > 0 && raw.charCodeAt(end - 1) === 10) end--
-          const content = raw === null ? copilotBlock : raw + "\n".repeat(Math.max(0, 2 - (raw.length - end))) + copilotBlock
-          plans.push(planInstallWrite(rel, snapshot, content, snapshot ? "обновлён" : "создан"))
-        }
-      } else throw new Error(`unsupported rule adapter: ${spec.kind}`)
-    }
+    for (const adapter of adapters) planFor(adapter, plans)
     applyInstallPlans(root, plans)
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно установить правила: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
   return 0
+}
+
+export function preflightRuleTargets(root) {
+  assertSurfaceMetadata({ hooks: false, rules: true, printed: false })
+  preflightTargets(root, RULE_ADAPTER_SPECS.map((spec) => ruleTarget(spec.id)), "rule")
+}
+
+export function ruleTargetInput(root, spec, body) {
+  const rel = ruleTarget(spec.id)
+  const content = ruleInstallContent(spec, body)
+  const { snapshot, raw } = readInstallText(root, rel)
+  return { rel, content, snapshot, raw }
+}
+
+// Classifies a marker-block rules file; "ours" carries the exact span install wrote.
+export function ruleBlockState(raw, content) {
+  if (raw.includes("\0")) return { kind: "nul" }
+  if (ambiguousMarkers(raw, content.open, content.close)) return { kind: "ambiguous" }
+  if (!raw.includes(content.open)) return { kind: "absent" }
+  const start = raw.indexOf(content.open)
+  const end = raw.indexOf(content.close, start) + content.close.length
+  return raw.slice(start, end) === content.block.trimEnd() ? { kind: "ours", start, end } : { kind: "foreign" }
+}
+
+// Shared rules-surface driver; planFor receives (spec, targetInput, plans) per adapter.
+export function runRuleSurface(root, action, planFor) {
+  const body = generateRulesContent()
+  try {
+    preflightRuleTargets(root)
+  } catch (error) {
+    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
+  const plans = []
+  try {
+    for (const spec of RULE_ADAPTER_SPECS) planFor(spec, ruleTargetInput(root, spec, body), plans)
+    applyInstallPlans(root, plans)
+  } catch (error) {
+    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
+  return 0
+}
+
+export function cmdInstallRules() {
+  const root = process.cwd()
+  return runRuleSurface(root, "установить правила", (spec, { rel, content, snapshot, raw }, plans) => {
+    if (content.shape === "file") {
+      if (snapshot) {
+        const message = raw === null ? "пропущен (не UTF-8)" : raw === content.content ? "уже на месте" : "пропущен (чужой контент)"
+        plans.push({ rel, message })
+      } else plans.push(planInstallWrite(rel, null, content.content, "создан"))
+      return
+    }
+    const copilotBlock = content.block
+    if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
+    else if (raw !== null) {
+      const state = ruleBlockState(raw, content)
+      if (state.kind === "nul") plans.push({ rel, message: "пропущен (NUL)" })
+      else if (state.kind === "ambiguous") plans.push({ rel, message: "пропущен (неоднозначные маркеры)" })
+      else if (state.kind === "foreign") plans.push({ rel, message: "пропущен (чужой контент)" })
+      else if (state.kind === "ours") plans.push({ rel, message: "уже на месте" })
+      else {
+        let end = raw.length
+        while (end > 0 && raw.charCodeAt(end - 1) === 10) end--
+        const next = raw + "\n".repeat(Math.max(0, 2 - (raw.length - end))) + copilotBlock
+        plans.push(planInstallWrite(rel, snapshot, next, "обновлён"))
+      }
+    } else {
+      plans.push(planInstallWrite(rel, snapshot, copilotBlock, "создан"))
+    }
+  })
 }

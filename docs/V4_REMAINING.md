@@ -221,6 +221,9 @@ filesystem changes or path replacement can change what is checked. Treat it as
 an advisory mechanism, not an authorization or security boundary. Config and
 filesystem compatibility remain limited; Linux process tests cover both
 Node-produced and native-produced receipts and deliberate refusal cases.
+A signed v2 protocol (`--verify --attest`, Node-only) is specified and tested
+in `docs/RECEIPT_TRUST.md`; it still requires external key custody and a
+policy owner before it can be treated as trusted evidence.
 
 Node receipt checks use bounded reads of at most 1 MiB, require strict UTF-8
 JSON and well-formed Unicode strings (including strings in overwritten duplicate

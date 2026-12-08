@@ -1,4 +1,5 @@
 //! Read-only validation of the Node v1 receipt. Its digest is not a signature.
+//! The signed v2 trusted-receipt protocol is Node-only for now (docs/RECEIPT_TRUST.md).
 use crate::{baseline_edit::safe_root, config::Config, normalize, relative, Options};
 use serde_json::{Map, Value};
 use slop_core::{cmp_js_strings, sha256, Finding, Severity};

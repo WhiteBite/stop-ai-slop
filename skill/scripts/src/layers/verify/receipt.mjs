@@ -133,7 +133,7 @@ export function resolveReceiptPath(root, customPath = null) {
 const PENDING_RECEIPT = '{"version":0,"status":"verification in progress or interrupted"}\n'
 
 // Static link checks are not race-free; verification commands have the user's permissions.
-function checkReceiptWriteTarget(path) {
+export function checkReceiptWriteTarget(path) {
   try {
     const info = lstatSync(path)
     if (!info.isFile() || info.nlink !== 1) throw new Error(`receipt target must be a regular single-link file: ${path}`)
@@ -142,7 +142,7 @@ function checkReceiptWriteTarget(path) {
   }
 }
 
-function writeReceipt(path, text) {
+export function writeReceipt(path, text) {
   checkReceiptWriteTarget(path)
   const flags = constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
   const fd = openSync(path, flags, 0o600)
@@ -178,13 +178,7 @@ export async function runVerifyCommand(cmd, root, opts = {}) {
   const exitCode = res.exitCode
   const combined = `${res.stdout ?? ""}\n${res.stderr ?? ""}`.trim()
   const tailLines = combined.split("\n").slice(-10).map((l) => sanitizeQuotedSnippet(l, 120)).filter(Boolean)
-  const checkPending = () => {
-    if (!lstatSync(dirname(defaultPath)).isDirectory()) throw new Error(".stop-ai-slop must remain a real directory")
-    for (const path of paths) {
-      checkReceiptWriteTarget(path)
-      if (!readReceiptBytes(path).equals(Buffer.from(PENDING_RECEIPT))) throw new Error(`pending receipt changed during verification: ${path}`)
-    }
-  }
+  const checkPending = () => checkPendingReceipts(dirname(defaultPath), paths, PENDING_RECEIPT)
   checkPending()
   const { treeHash, fileCount } = hashWorkspaceTree(root, excludePaths)
   checkPending()
@@ -205,7 +199,16 @@ export async function runVerifyCommand(cmd, root, opts = {}) {
 
 const MAX_RECEIPT_BYTES = 1024 * 1024
 
-function readReceiptBytes(path) {
+export function checkPendingReceipts(dir, paths, pendingText, phase = "verification") {
+  if (!lstatSync(dir).isDirectory()) throw new Error(".stop-ai-slop must remain a real directory")
+  const expected = Buffer.from(pendingText)
+  for (const path of paths) {
+    checkReceiptWriteTarget(path)
+    if (!readReceiptBytes(path).equals(expected)) throw new Error(`pending receipt changed during ${phase}: ${path}`)
+  }
+}
+
+export function readReceiptBytes(path) {
   const before = lstatSync(path, { bigint: true })
   if (!before.isFile() || before.size > BigInt(MAX_RECEIPT_BYTES)) throw new Error("receipt must be a regular file no larger than 1 MiB")
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
