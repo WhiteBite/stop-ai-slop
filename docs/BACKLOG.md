@@ -1210,9 +1210,9 @@
   config, hook coverage, CDP, другие OS и доверенный CI остаются открытыми.
 - [ ] **NATIVE-02: fix/config/hook coverage.** Расширять ограниченные native
   `--fix`, YAML/config и payload dialects с безопасными тестами и Node fallback.
-- [ ] **NATIVE-03: Deep Type Graph и AST-клоны.** Сначала отдельная спецификация,
-  измеримые acceptance cases и зависимости; затем реализация или осознанный
-  отказ. Сейчас межфайловый анализ типов не реализован.
+- [ ] **NATIVE-03: Deep Type Graph и AST-клоны.** Спецификация написана:
+  `docs/NATIVE_03_SPEC.md` (phase 1 = TS/JS, syntactic types only, бюджеты
+  2 s / 512 MiB, acceptance cases). Открыто решение accept/reject и реализация.
 - [x] **UI-01a: проверка CDP ответов Node.** Ошибка навигации, exception,
   отсутствующая/некорректная выборка, отказ соединения и лимиты возвращают ошибку;
   размеры сообщений и выборки ограничены, socket закрывается. Покрыто mock CDP,
