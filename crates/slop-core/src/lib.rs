@@ -26,6 +26,7 @@ pub use crate::rules::RULES;
 pub enum Severity {
     Error,
     Warning,
+    Advisory,
 }
 
 impl Severity {
@@ -33,6 +34,7 @@ impl Severity {
         match self {
             Severity::Error => "error",
             Severity::Warning => "warning",
+            Severity::Advisory => "advisory",
         }
     }
 
@@ -40,6 +42,7 @@ impl Severity {
         match self {
             Severity::Error => "ERROR",
             Severity::Warning => "WARNING",
+            Severity::Advisory => "ADVISORY",
         }
     }
 }

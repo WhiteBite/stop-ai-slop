@@ -23,7 +23,7 @@ function generate() {
   for (const rule of RULES) {
     out.push("    RuleMeta {")
     out.push(`        id: ${rustString(rule.id)},`)
-    out.push(`        severity: Severity::${rule.severity === "error" ? "Error" : "Warning"},`)
+    out.push(`        severity: Severity::${rule.severity === "error" ? "Error" : rule.severity === "warning" ? "Warning" : "Advisory"},`)
     out.push(`        message: ${rustString(rule.message)},`)
     out.push(`        message_en: ${rustString(rule.en.message)},`)
     out.push(`        why_en: ${rustString(rule.en.why)},`)

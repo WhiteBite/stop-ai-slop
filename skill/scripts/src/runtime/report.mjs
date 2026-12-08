@@ -77,6 +77,9 @@ export function toolVersion() {
   }
 }
 
+// RDJSON severity vocabulary has no advisory tier; review notes map to INFO.
+const rdjsonSeverity = (sev) => (sev === "error" ? "ERROR" : sev === "warning" ? "WARNING" : "INFO")
+
 export function toRdjson(findings) {
   const sorted = sortedFindings(findings)
   const out = {
@@ -86,19 +89,28 @@ export function toRdjson(findings) {
       location: { path: f.rel, range: { start: { line: f.lineNo } } },
       code: { value: f.rule },
       ruleId: f.rule,
-      severity: f.severity === "error" ? "ERROR" : "WARNING",
+      severity: rdjsonSeverity(f.severity),
     })),
   }
-  if (sorted.length > 0) out.severity = sorted.some((f) => f.severity === "error") ? "ERROR" : "WARNING"
+  if (sorted.length > 0) {
+    out.severity = sorted.some((f) => f.severity === "error")
+      ? "ERROR"
+      : sorted.some((f) => f.severity === "warning")
+        ? "WARNING"
+        : "INFO"
+  }
   return JSON.stringify(out)
 }
+
+// SARIF result levels are error/warning/note; advisory maps to note.
+const sarifLevel = (sev) => (sev === "advisory" ? "note" : sev)
 
 export function toSarif(findings) {
   const sorted = sortedFindings(findings)
   const driverRules = RULES.map((r) => ({
     id: r.id,
     shortDescription: { text: r.message },
-    defaultConfiguration: { level: r.severity },
+    defaultConfiguration: { level: sarifLevel(r.severity) },
   }))
   const indexById = new Map(driverRules.map((r, i) => [r.id, i]))
   for (const f of sorted) {
@@ -108,7 +120,7 @@ export function toSarif(findings) {
     driverRules.push({
       id: f.rule,
       shortDescription: { text: hr ? hr.message : f.rule },
-      defaultConfiguration: { level: hr ? hr.severity : f.severity },
+      defaultConfiguration: { level: sarifLevel(hr ? hr.severity : f.severity) },
     })
   }
   return JSON.stringify(
@@ -131,7 +143,7 @@ export function toSarif(findings) {
             const res = {
               ruleId: f.rule,
               ruleIndex: indexById.get(f.rule),
-              level: f.severity,
+              level: sarifLevel(f.severity),
               message: { text: withReason(ruleMessageRaw(f.rule), f) },
               partialFingerprints: { "stop-ai-slop/v2": resultFingerprint(f) },
               locations: [
@@ -169,26 +181,30 @@ export function toAgentFormat(findings, opts = {}) {
   const terse = opts.terse === true
   const en = currentLang() === "en"
   const ordered = [...findings].sort((a, b) => {
-    const sa = a.severity === "error" ? 0 : 1
-    const sb = b.severity === "error" ? 0 : 1
+    const rank = (f) => (f.severity === "error" ? 0 : f.severity === "warning" ? 1 : 2)
+    const sa = rank(a)
+    const sb = rank(b)
     if (sa !== sb) return sa - sb
     if (a.rel !== b.rel) return a.rel < b.rel ? -1 : 1
     if (a.lineNo !== b.lineNo) return a.lineNo - b.lineNo
     return a.rule < b.rule ? -1 : a.rule > b.rule ? 1 : 0
   })
   const errors = ordered.filter((f) => f.severity === "error").length
-  const warnings = ordered.length - errors
-  const failed = strict ? ordered.length > 0 : errors > 0
+  const warnings = ordered.filter((f) => f.severity === "warning").length
+  const advisories = ordered.length - errors - warnings
+  const failed = strict ? ordered.some((f) => f.severity !== "advisory") : errors > 0
   if (ordered.length === 0) {
     return terse ? "PASS 0" : "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
   }
   const status = failed ? "FAIL" : "WARN"
   if (terse) {
     const shown = ordered.slice(0, maxItems)
-    const lines = [`${status} ${errors}E ${warnings}W`]
+    const counts = [`${errors}E`, `${warnings}W`]
+    if (advisories > 0) counts.push(`${advisories}A`)
+    const lines = [`${status} ${counts.join(" ")}`]
     for (let i = 0; i < shown.length; i++) {
       const f = shown[i]
-      const tag = f.severity === "error" ? "E" : "W"
+      const tag = f.severity === "error" ? "E" : f.severity === "warning" ? "W" : "A"
       const reason = f.reason ? ` | ${sanitizeQuotedSnippet(f.reason, 60)}` : ""
       const fix = sanitizeQuotedSnippet(f.fixHint ?? ruleField(f.rule, "instead"), 70)
       lines.push(`${i + 1}. ${tag} [${f.rule}] ${f.rel}:${f.lineNo}${reason}${fix ? ` -> ${fix}` : ""}`)
@@ -197,11 +213,12 @@ export function toAgentFormat(findings, opts = {}) {
     if (hidden > 0) lines.push(`+${hidden} more`)
     return lines.join("\n")
   }
-  const out = [`STOP-AI-SLOP HARNESS [${status}] — ${errors} error(s), ${warnings} warning(s)`]
+  const counts = `${errors} error(s), ${warnings} warning(s)${advisories > 0 ? `, ${advisories} advisory` : ""}`
+  const out = [`STOP-AI-SLOP HARNESS [${status}] — ${counts}`]
   const shown = ordered.slice(0, maxItems)
   for (let i = 0; i < shown.length; i++) {
     const f = shown[i]
-    const sev = f.severity === "error" ? "ERROR" : "WARN"
+    const sev = f.severity === "error" ? "ERROR" : f.severity === "warning" ? "WARN" : "ADVISORY"
     const why = ruleField(f.rule, "why")
     const fix = f.fixHint ?? ruleField(f.rule, "instead")
     const hr = findHarnessRule(f.rule)
@@ -243,7 +260,8 @@ export function findingsToText(findings, strict = false, color = supportsColor()
   const paint = createPaint(color)
   const lines = []
   for (const f of sortedFindings(findings)) {
-    const sevTag = f.severity === "error" ? paint.red(`[${f.severity}]`) : paint.yellow(`[${f.severity}]`)
+    const sevTag =
+      f.severity === "error" ? paint.red(`[${f.severity}]`) : f.severity === "warning" ? paint.yellow(`[${f.severity}]`) : paint.dim(`[${f.severity}]`)
     const loc = paint.bold(`${f.rel}:${f.lineNo}`)
     lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withReason(ruleField(f.rule, "message"), f)}`)
     lines.push(paint.dim(`  instead: ${f.fixHint ?? ruleField(f.rule, "instead")}`))
@@ -251,7 +269,7 @@ export function findingsToText(findings, strict = false, color = supportsColor()
   }
   const errors = findings.filter((f) => f.severity === "error").length
   if (findings.length === 0) lines.push(paint.green(T("clean")))
-  else if (strict && errors === 0) lines.push(paint.yellow(T("findingsStrict", findings.length)))
+  else if (strict && errors === 0 && findings.some((f) => f.severity === "warning")) lines.push(paint.yellow(T("findingsStrict", findings.length)))
   else lines.push(errors > 0 ? paint.red(T("findingsCount", findings.length, errors)) : paint.yellow(T("findingsCount", findings.length, errors)))
   return lines.join("\n")
 }
@@ -263,7 +281,7 @@ export function escapeAnnotationMessage(msg) {
 export function annotationsToText(findings) {
   const lines = []
   for (const f of sortedFindings(findings)) {
-    const level = f.severity === "error" ? "error" : "warning"
+    const level = f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "notice"
     lines.push(`::${level} file=${f.rel},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withReason(ruleField(f.rule, "message"), f)}`)}`)
   }
   return lines.join("\n")
@@ -286,8 +304,11 @@ export function printFindings(findings, format = "text", strict = false, annotat
   console.log(findingsToText(findings, strict))
 }
 
+// Advisory findings are review notes: they never fail the gate, not even under --strict.
 export function failsGate(findings, strict) {
-  return strict ? findings.length > 0 : findings.some((f) => f.severity === "error")
+  return strict
+    ? findings.some((f) => f.severity === "error" || f.severity === "warning")
+    : findings.some((f) => f.severity === "error")
 }
 
 export function resolveRuleId(ruleId) {

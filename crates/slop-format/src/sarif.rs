@@ -1,4 +1,4 @@
-use crate::{json::quote, message_json, raw_message, rule, sorted};
+use crate::{json::quote, message_json, raw_message, rule, sarif_level, sorted};
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;
 
@@ -49,7 +49,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
     let mut entries = Vec::new();
     for r in RULES {
         indices.insert(r.id.to_owned(), entries.len());
-        entries.push(rule_entry(r.id, r.message, r.severity.as_str()));
+        entries.push(rule_entry(r.id, r.message, sarif_level(r.severity.as_str())));
     }
     for f in &sorted {
         if !indices.contains_key(&f.rule) {
@@ -58,7 +58,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
             entries.push(rule_entry(
                 &f.rule,
                 r.map_or(&f.rule, |r| r.ru.message),
-                r.map_or(f.severity.as_str(), |r| r.severity),
+                sarif_level(r.map_or(f.severity.as_str(), |r| r.severity)),
             ));
         }
     }
@@ -80,7 +80,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
         };
         results.push(format!(
             "{{\"ruleId\":{},\"ruleIndex\":{},\"level\":{},\"message\":{{\"text\":{}}},\"partialFingerprints\":{{\"stop-ai-slop/v2\":{}}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1{end}}}}}}}]{related}}}",
-            quote(&f.rule), indices[&f.rule], quote(f.severity.as_str()), message_json(f, raw_message(&f.rule)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
+            quote(&f.rule), indices[&f.rule], quote(sarif_level(f.severity.as_str())), message_json(f, raw_message(&f.rule)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
         ));
     }
     format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rules\":[{}]}}}},\"results\":[{}]}}]}}", quote(env!("CARGO_PKG_VERSION")), entries.join(","), results.join(","))

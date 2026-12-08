@@ -186,11 +186,32 @@ fn sorted(findings: &[Finding]) -> Vec<&Finding> {
     out
 }
 
+// Advisory findings are review notes: they never fail the gate, not even under --strict.
 pub fn fails_gate(findings: &[Finding], strict: bool) -> bool {
     if strict {
-        !findings.is_empty()
+        findings
+            .iter()
+            .any(|f| f.severity == Severity::Error || f.severity == Severity::Warning)
     } else {
         findings.iter().any(|f| f.severity == Severity::Error)
+    }
+}
+
+// RDJSON severity vocabulary has no advisory tier; review notes map to INFO.
+fn rdjson_level(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Error => "ERROR",
+        Severity::Warning => "WARNING",
+        Severity::Advisory => "INFO",
+    }
+}
+
+// SARIF result levels are error/warning/note; advisory maps to note.
+pub(crate) fn sarif_level(severity: &str) -> &str {
+    if severity == "advisory" {
+        "note"
+    } else {
+        severity
     }
 }
 
@@ -199,20 +220,26 @@ pub fn to_rdjson(findings: &[Finding]) -> String {
     let sorted = sorted(findings);
     let diagnostics = sorted.iter().map(|f| format!(
         "{{\"message\":{},\"location\":{{\"path\":{},\"range\":{{\"start\":{{\"line\":{}}}}}}},\"code\":{{\"value\":{}}},\"ruleId\":{},\"severity\":{}}}",
-        message_json(f, raw_message(&f.rule)), json::quote(&f.rel), f.line_no, json::quote(&f.rule), json::quote(&f.rule), json::quote(f.severity.as_upper())
+        message_json(f, raw_message(&f.rule)), json::quote(&f.rel), f.line_no, json::quote(&f.rule), json::quote(&f.rule), json::quote(rdjson_level(f.severity))
     )).collect::<Vec<_>>().join(",");
     let severity = if sorted.is_empty() {
         String::new()
     } else if sorted.iter().any(|f| f.severity == Severity::Error) {
         ",\"severity\":\"ERROR\"".to_owned()
-    } else {
+    } else if sorted.iter().any(|f| f.severity == Severity::Warning) {
         ",\"severity\":\"WARNING\"".to_owned()
+    } else {
+        ",\"severity\":\"INFO\"".to_owned()
     };
     format!("{{\"source\":{{\"name\":\"stop-ai-slop\",\"url\":\"https://github.com/WhiteBite/stop-ai-slop\"}},\"diagnostics\":[{diagnostics}]{severity}}}")
 }
 
 fn agent_order(a: &&Finding, b: &&Finding) -> Ordering {
-    let rank = |f: &Finding| if f.severity == Severity::Error { 0 } else { 1 };
+    let rank = |f: &Finding| match f.severity {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Advisory => 2,
+    };
     rank(a)
         .cmp(&rank(b))
         .then_with(|| cmp_js_strings(&a.rel, &b.rel))
@@ -253,18 +280,33 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
         .iter()
         .filter(|f| f.severity == Severity::Error)
         .count();
-    let warnings = ordered.len() - errors;
-    let status = if errors > 0 || opts.strict {
-        "FAIL"
+    let warnings = ordered
+        .iter()
+        .filter(|f| f.severity == Severity::Warning)
+        .count();
+    let advisories = ordered.len() - errors - warnings;
+    let failed = if opts.strict {
+        ordered.iter().any(|f| f.severity != Severity::Advisory)
     } else {
-        "WARN"
+        errors > 0
     };
+    let status = if failed { "FAIL" } else { "WARN" };
     let mut out = if opts.terse {
-        vec![format!("{status} {errors}E {warnings}W")]
+        let mut counts = format!("{status} {errors}E {warnings}W");
+        if advisories > 0 {
+            counts.push_str(&format!(" {advisories}A"));
+        }
+        vec![counts]
     } else {
-        vec![format!(
-            "STOP-AI-SLOP HARNESS [{status}] — {errors} error(s), {warnings} warning(s)"
-        )]
+        let counts = format!(
+            "{errors} error(s), {warnings} warning(s){}",
+            if advisories > 0 {
+                format!(", {advisories} advisory")
+            } else {
+                String::new()
+            }
+        );
+        vec![format!("STOP-AI-SLOP HARNESS [{status}] — {counts}")]
     };
     for (i, f) in ordered.iter().take(opts.max_items).enumerate() {
         let meta = fields(&f.rule, opts.language);
@@ -273,10 +315,10 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             .as_deref()
             .unwrap_or_else(|| meta.map_or("", |m| m.instead));
         if opts.terse {
-            let tag = if f.severity == Severity::Error {
-                "E"
-            } else {
-                "W"
+            let tag = match f.severity {
+                Severity::Error => "E",
+                Severity::Warning => "W",
+                Severity::Advisory => "A",
             };
             let reason = f
                 .reason
@@ -298,10 +340,10 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             ));
             continue;
         }
-        let tag = if f.severity == Severity::Error {
-            "ERROR"
-        } else {
-            "WARN"
+        let tag = match f.severity {
+            Severity::Error => "ERROR",
+            Severity::Warning => "WARN",
+            Severity::Advisory => "ADVISORY",
         };
         out.push(String::new());
         out.push(format!(
@@ -383,7 +425,10 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
         .filter(|f| f.severity == Severity::Error)
         .count();
     let n = findings.len();
-    lines.push(match (lang, n, strict && errors == 0) {
+    let has_warnings = findings
+        .iter()
+        .any(|f| f.severity == Severity::Warning);
+    lines.push(match (lang, n, strict && errors == 0 && has_warnings) {
         (Language::En, 0, _) => "slop-gate: clean".to_owned(),
         (Language::Ru, 0, _) => "slop-gate: чисто".to_owned(),
         (Language::En, _, true) => {
