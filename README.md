@@ -574,6 +574,28 @@ node skill/scripts/scan.mjs --audit 50     # last 50
 
 The plugin is loaded by the OpenCode process at session start: after editing `plugin/comment-gate.ts`, restart OpenCode, otherwise the old version runs (the audit log shows this immediately by the absence of new entries).
 
+## Threat model and honest limits
+
+stop-ai-slop is a deterministic tripwire, not an AI-detector. It runs before — not instead of — semantic review.
+
+**What we catch deterministically** (zero false-negative classes within their definition, no scoring threshold): multi-line narrative comments, `was/now` changelog markers, step-numbered filler, banner dividers, `TODO` without a ticket, restating-the-code comments, rotting `file:line` pointers, invisible zero-width/BiDi characters; plus the v3 harness layers — reward-hacking shapes (`integrity/*`), unresolved/hallucinated imports (`drift/*`), import cycles (`arch/*`), copy-paste blocks (`clones`). If the pattern is in the `RULES` table and it lands in an added line, the gate fires. Every time.
+
+**What we structurally cannot catch:**
+
+- **Statistical AI voice.** Rhythm, burstiness, perplexity — the Pangram/GPTZero territory. Rule-based detection has no access to these signals; `--rhythm` covers only coarse prose rhythm heuristics, not authorship attribution.
+- **Humanized slop.** Text paraphrased through Undetectable, QuillBot or a second LLM pass evades marker dictionaries by construction — the markers are gone, the slop remains. A rule table cannot outrun a paraphraser.
+- **Semantic intent.** Whether a comment is *true*, whether the code does what it claims, whether a TODO is a lie — this is CodeRabbit/cubic/gptlint territory and requires an LLM. We are the layer that runs in 50 ms with no API key before that layer runs.
+- **Behavioral security.** Runtime agent misbehavior, sandbox escape, exfiltration — NeMo/Golem territory, a different product category entirely.
+- **Hallucinated APIs beyond imports.** `drift/*` catches unresolved imports; a hallucinated but locally resolvable call chain is invisible to us.
+
+**Why deterministic beats probabilistic for hard gates.** Statistical AI-text detectors report 1.4–9.4% false-positive rates. At 1.4% FPR, a hard gate blocks roughly one innocent commit in seventy — unacceptable for a tool that *blocks*. A deterministic rule either matches or does not: a false positive is a rule bug you can read, fix and regression-pin, not a probability you must tolerate. Probabilistic scores are fine as advisory signals; they cannot hold a gate.
+
+**Known evasion and the audit trail.** Suppression directives (`stop-ai-slop-ignore-*`) are the legitimate escape hatch — and a deliberate evasion vector. Mitigations: `vend/self-suppression` flags directives that arrive in the same diff as the code they suppress, `--report-unused-ignores` surfaces stale ones, directives are honored only in real comment segments (string literals do not suppress), and the write-time gate keeps an append-only audit log (`--audit`) of every blocked and unevaluated write. Deterministic evasion leaves deterministic evidence.
+
+**Complement, not competitor.** The right pipeline: stop-ai-slop at write time and in pre-commit/CI (deterministic, free, offline, zero FP budget) → LLM semantic review on the PR (CodeRabbit, cubic, gptlint — judgment, costs money, probabilistic) → human review. Each layer covers what the previous one structurally cannot.
+
+**Evidence.** `--bench` pins false positives on 8 pre-2025 human-written repositories (express, flask, gin, tokio, rack, redis, PowerShell, vue); `--detbench` pins recall on 181 entries of real agent slop mined from the write-time gate's own audit log. Both regression corpora are committed and CI-checked — the limits above are measured, not asserted. See also [docs/COMPETITIVE.md](docs/COMPETITIVE.md) for hands-on comparisons with aislop, FixMySlop, sloplint and ui-craft.
+
 ## Limitations and safety bounds
 
 Node `--input`, `--layers` and Stop transcript files use bounded 4 MiB UTF-8 snapshots. Trend history uses bounded optimistic writes; these are not race-free and may change file metadata. Selected Git, doctor and deslop child processes have deadlines, not sandbox or process-tree guarantees.
