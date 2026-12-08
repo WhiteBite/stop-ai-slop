@@ -139,6 +139,11 @@ function shellPathIsSafe(path) {
 
 function appendHookGroups(existing, template, rootScoped) {
   const merged = { ...existing }
+  if (!rootScoped) {
+    for (const [key, value] of Object.entries(template)) {
+      if (key !== "hooks" && !(key in merged)) merged[key] = value
+    }
+  }
   const current = rootScoped ? existing : existing.hooks ?? {}
   const incoming = rootScoped ? template : template.hooks
   if (!current || typeof current !== "object" || Array.isArray(current)) throw new Error("hook event map is not an object")
@@ -289,8 +294,21 @@ export function cmdInstallHooks(epistemic = false) {
       if (parsed.error) { plans.push({ rel, message: hookConfigSkipMessage(parsed.error) }); return }
       existing = parsed.doc
     }
-    if (existing !== null && collectCommands(existing, { shape }).some(isRecognized)) {
-      plans.push({ rel, message: "пропущен (неподтверждённое владение хуком; требуется ручная проверка)" }); return
+    if (existing !== null && kind === "versioned-flat" && existing.version !== undefined && existing.version !== hooksOf(adapter.id).envelope?.version) {
+      plans.push({ rel, message: "неподдерживаемая версия конфига, пропущен" }); return
+    }
+    if (existing !== null) {
+      const found = collectCommands(existing, { shape })
+      if (found.some(isRecognized)) {
+        const missing = adapter.modes.filter((mode) => !found.some((cmd) => agentHookPath(cmd, [mode]) !== null))
+        plans.push({
+          rel,
+          message: missing.length === 0
+            ? "пропущен (неподтверждённое владение хуком; требуется ручная проверка)"
+            : `пропущен (наш хук уже есть); отсутствуют режимы ${missing.join(", ")} — обновите файл вручную`,
+        })
+        return
+      }
     }
     let merged
     try { merged = appendHookGroups(existing ?? {}, template, kind === "root-merge") } catch {
@@ -306,11 +324,16 @@ export function cmdInstallHooks(epistemic = false) {
       if (adapter.kind === "versioned-exact") {
         action[hooksOf(adapter.id).entryFields.timeoutUnit] = 30
         events[event.name] = [action]
+      } else if (adapter.kind === "versioned-flat") {
+        // Cursor flat entries take `timeout` in seconds; registry timeoutUnit pins the unit.
+        events[event.name] = [{ ...action, timeout: 30, ...(event.matcher ? { matcher } : {}) }]
       } else {
         events[event.name] = [{ ...(event.matcher ? { matcher } : {}), hooks: [action] }]
       }
     }
-    if (adapter.kind === "versioned-exact") {
+    if (adapter.kind === "versioned-flat") {
+      mergeHook(adapter, { ...hooksOf(adapter.id).envelope, hooks: events }, plans)
+    } else if (adapter.kind === "versioned-exact") {
       const data = JSON.stringify({ ...(hooksOf(adapter.id).envelope ?? {}), hooks: events }, null, 2) + "\n"
       const { snapshot, raw } = readInstallText(root, rel)
       if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
@@ -332,6 +355,7 @@ export function cmdInstallHooks(epistemic = false) {
   return 0
 }
 
+// Rules-doc policy wording; messages.mjs gatePolicy and skill/SKILL.md carry paraphrased copies — keep in sync.
 export function generateRulesContent() {
   const lines = [
     "# stop-ai-slop — политика комментариев",

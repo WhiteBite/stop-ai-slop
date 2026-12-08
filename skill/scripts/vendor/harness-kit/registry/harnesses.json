@@ -159,7 +159,7 @@
         "shape": "versioned-flat",
         "envelope": { "version": 1 },
         "events": ["beforeShellExecution", "afterShellExecution", "preToolUse", "postToolUse", "postToolUseFailure"],
-        "entryFields": { "type": null, "timeoutUnit": "seconds" },
+        "entryFields": { "type": "command", "timeoutUnit": "seconds" },
         "pluginRootVar": "${CURSOR_PLUGIN_ROOT}"
       },
       "rules": [{ "path": ".cursor/rules/{id}.mdc", "format": "mdc", "frontmatter": ["description", "globs", "alwaysApply"] }],
@@ -175,7 +175,7 @@
         "source": "remote-devbox-mcp/home/rdm/prompt.py",
         "note": "no type field; env syntax is `${env:VAR}`; verify in Cursor MCP panel"
       },
-      "notes": "Entries are flat {command, timeout} - no type field, unlike the Claude dialect."
+      "notes": "Entries are flat {command, matcher, timeout, type} - no nested hooks groups, unlike the Claude dialect; type defaults to command when omitted."
     },
     "windsurf": {
       "name": "Windsurf",

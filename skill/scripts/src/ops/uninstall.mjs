@@ -218,6 +218,7 @@ const HOOK_OWN_KEYS = {
   "nested-merge": new Set(["hooks"]),
   "root-merge": new Set(),
   "versioned-exact": new Set(["version", "hooks"]),
+  "versioned-flat": new Set(["version", "hooks"]),
 }
 
 // A file is deletable only when every remaining top-level key is one we wrote and carries no foreign content.

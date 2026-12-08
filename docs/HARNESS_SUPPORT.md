@@ -16,6 +16,19 @@ Rules and npm/pre-commit installation check targets for static symlinks and non-
 
 A POSIX-only experimental native pre-tool launcher can be explicitly installed for Codex, Devin and Copilot, and for the optional Claude prompt and stop guards; see `docs/V4_REMAINING.md` for setup, Node fallback and limitations. The default remains Node. The launcher always needs Node for bounded supervision. Doctor checks that the launcher, supervisor and Node scanner exist; when configured, it also reports whether the binary is executable in the doctor process environment. It does not execute the binary or verify protocol, trust, or a real harness.
 
+## Recognized `--pre-tool` payload dialects
+
+Gate payloads are classified by `tool_name` spelling first, then by `tool_input` shape; the Rust port (`crates/slop-hook`) mirrors the same contract and `tests/hook-payload/dialects.mjs` pins every row. Verdicts: `write`/`edit`/`multiedit` diff the added lines against the target file, `apply_patch` parses V4A `*** Begin Patch` text, anything else exits 0.
+
+| `tool_name` (case-insensitive) | `tool_input` shape | Verdict |
+| --- | --- | --- |
+| `write_file` (alias of `write`) | `file_path`\|`filePath` + `content` string | `write` |
+| `replace` (alias of `edit`) | path + (`old_string`\|`oldString`\|`old_str`) and (`new_string`\|`newString`\|`new_str`) | `edit` |
+| `edit`, `write`, `multiedit` | canonical names pass through; `multiedit` also accepts `edits[]` of {`old_string`\|`oldString`, `new_string`\|`newString`} (no `*_str` inside entries) | same name |
+| `apply_patch` | name alone selects the patch path; text comes from the first string among `command`, `input`, `patch`, `text` containing `*** Begin Patch` | `apply_patch` |
+| any other name | same field-shape inference as above, in order: content → old+new strings → `edits[]` → patch marker | inferred |
+| read-only names matching `read|view|grep|search|glob|list|ls|bash|shell|exec|run|fetch|web|think|todo|plan` | skipped before shape inference, even with a mutating payload | exit 0 |
+
 | Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |
 | --- | --- | --- | --- | --- |
 | claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional Stop/UserPromptSubmit hooks via `--install-hooks --epistemic` |
@@ -23,7 +36,7 @@ A POSIX-only experimental native pre-tool launcher can be explicitly installed f
 | opencode | OpenCode | stable | skills, plugin, mcp | Separate write-time plugin; setup is manual |
 | gemini | Gemini CLI | stable | hooks, mcp | Hook snippet printed by `--install-hooks`; manual configuration |
 | qwen | Qwen Code | experimental | hooks | Hook snippet printed by `--install-hooks`; manual configuration |
-| cursor | Cursor | stable | hooks, rules, mcp | Project rules via `--install-rules` |
+| cursor | Cursor | stable | hooks, rules, mcp | Project hook and rules via `--install-hooks` / `--install-rules` |
 | windsurf | Windsurf | stable | rules, mcp | Project rules via `--install-rules` |
 | aider | Aider | stable | rules | Project rules via `--install-rules`; invoke Aider with `--read CONVENTIONS.md` |
 | cline | Cline | stable | rules, plugin, mcp | Project rules via `--install-rules` |

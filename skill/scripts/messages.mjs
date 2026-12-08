@@ -68,6 +68,7 @@ export const MESSAGES = {
     doctorDeslopOk: "deslop-please: найден в PATH (доступен для --arch --arch-engine=auto)",
     doctorDeslopNone: "deslop-please: не установлен (опционально; --arch работает встроенным движком)",
     mcpUnknownTool: (name) => `неизвестный инструмент ${name}`,
+    // Compact policy variant; ops/install.mjs and skill/SKILL.md carry paraphrased copies — keep in sync.
     gatePolicy:
       "комментарий — максимум одна строка и только неочевидное внешнее ограничение/инвариант/воркэраунд; пересказ диффа (было/стало/почему тест существует) живёт в коммите и имени теста. Сожми до одной строки WHY: инвариант оставь, историю прежнего поведения удали, контрактную документацию оформи doc-блоком (JSDoc/docstring/`///`). Не обходи гейт косметическим перефразированием, отключением тестов (.skip/#[ignore]), пустыми catch или правкой конфига линтера; при противоречии — остановись и спроси пользователя.",
   },
@@ -138,6 +139,7 @@ export const MESSAGES = {
     doctorDeslopOk: "deslop-please: found on PATH (available for --arch --arch-engine=auto)",
     doctorDeslopNone: "deslop-please: not installed (optional; --arch uses built-in engine)",
     mcpUnknownTool: (name) => `unknown tool ${name}`,
+    // EN twin of the ru gatePolicy; sync with ops/install.mjs generateRulesContent and skill/SKILL.md.
     gatePolicy:
       "a comment is at most one line and only a non-obvious external constraint/invariant/workaround; the retelling of the diff (was/became, why the test exists) lives in the commit and the test name. Compress to one line of WHY: keep the invariant, delete the history of the previous behavior, put contract documentation in a doc-block (JSDoc/docstring/`///`). Do not bypass the gate via cosmetic rewrites, skipped tests (.skip/#[ignore]), empty catch blocks, or weakening linter config; if blocked, pause and ask the user.",
   },

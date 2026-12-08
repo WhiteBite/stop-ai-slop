@@ -29,6 +29,29 @@ try {
     assert.equal(out.status, 0, out.stderr); assert.match(out.stdout, /пропущен/)
     assert.equal(readFileSync(target, "utf8"), before, `case ${index} modified an unowned hook`)
   }
+  // Freeze warning: a recognized hook missing modes the current version writes must be called out.
+  const freezeRoot = join(parent, "freeze")
+  const freezeFile = join(freezeRoot, ".claude", "settings.json")
+  mkdirSync(dirname(freezeFile), { recursive: true })
+  const freezeDoc = { hooks: { Stop: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--stop-check") }] }] } }
+  const freezeBefore = JSON.stringify(freezeDoc, null, 4) + "\n"
+  writeFileSync(freezeFile, freezeBefore)
+  const freezeOut = run(freezeRoot)
+  assert.equal(freezeOut.status, 0, freezeOut.stderr)
+  assert.match(freezeOut.stdout, /\.claude\/settings\.json — пропущен.*--prompt-guard/s, freezeOut.stdout)
+  assert.equal(readFileSync(freezeFile, "utf8"), freezeBefore, "freeze warning modified the file")
+  const completeRoot = join(parent, "complete")
+  const completeFile = join(completeRoot, ".claude", "settings.json")
+  mkdirSync(dirname(completeFile), { recursive: true })
+  const completeDoc = { hooks: {
+    Stop: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--stop-check") }] }],
+    UserPromptSubmit: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--prompt-guard") }] }],
+  } }
+  writeFileSync(completeFile, JSON.stringify(completeDoc, null, 4) + "\n")
+  const completeOut = run(completeRoot)
+  assert.equal(completeOut.status, 0, completeOut.stderr)
+  assert.match(completeOut.stdout, /\.claude\/settings\.json — пропущен \(неподтверждённое владение/, completeOut.stdout)
+  assert.doesNotMatch(completeOut.stdout, /отсутствуют режимы/, completeOut.stdout)
   const root = join(parent, "append"), file = join(root, ".codex/hooks.json")
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify({ hooks: { PreToolUse: [group("foreign")], Other: [] }, preserve: true }))

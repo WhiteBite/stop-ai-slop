@@ -50,11 +50,13 @@ try {
         const config = JSON.parse(readFileSync(join(project, path), "utf8"))
         const events = adapter.kind === "root-merge" ? config : config.hooks
         assert.deepEqual(Object.keys(events), adapter.events.map((event) => event.name), adapter.id)
+        if (adapter.kind === "versioned-flat") assert.equal(config.version, 1, `${adapter.id}: envelope version`)
         for (const event of adapter.events) {
           const group = events[event.name][0]
-          const action = adapter.kind === "versioned-exact" ? group : group.hooks[0]
+          const action = adapter.kind === "versioned-exact" || adapter.kind === "versioned-flat" ? group : group.hooks[0]
           assert.equal(action.type, "command"); assert.ok(action.command.endsWith(` ${event.mode}`), `${adapter.id}: ${event.name}`)
           assert.equal(Object.hasOwn(group, "matcher"), event.matcher === true, `${adapter.id}: matcher`)
+          if (adapter.kind === "versioned-flat") assert.equal(action.timeout, 30, `${adapter.id}: flat timeout`)
         }
       }
     }

@@ -5,6 +5,7 @@ const hookAdapters = [
   { id: "codex", optional: false, kind: "nested-merge", shape: "nested-hooks", write: "merge", events: [{ name: "PreToolUse", mode: "--pre-tool", matcher: true, registryEvent: true }] },
   { id: "devin", optional: false, kind: "root-merge", shape: "root-events", write: "merge", events: [{ name: "PreToolUse", mode: "--pre-tool", registryEvent: true }] },
   { id: "copilot", optional: false, kind: "versioned-exact", shape: "versioned-typed", write: "overwrite", events: [{ name: "preToolUse", mode: "--pre-tool", registryEvent: true }] },
+  { id: "cursor", optional: false, kind: "versioned-flat", shape: "versioned-flat", write: "merge", events: [{ name: "preToolUse", mode: "--pre-tool", matcher: true, registryEvent: true }] },
   { id: "claude", optional: true, kind: "nested-merge", shape: "nested-hooks", write: "merge", events: [{ name: "Stop", mode: "--stop-check", registryEvent: false }, { name: "UserPromptSubmit", mode: "--prompt-guard", registryEvent: false }] },
 ]
 export const AGENT_HOOK_ADAPTERS = Object.freeze(hookAdapters.map((entry) => Object.freeze({ ...entry, events: Object.freeze(entry.events.map(Object.freeze)), modes: Object.freeze(entry.events.map((event) => event.mode)) })))
@@ -48,7 +49,7 @@ export function validateHarnessSurfaces(registry, { hooks = true, rules = true, 
   const errors = []
   const harnesses = registry?.harnesses ?? {}
   for (const adapter of hooks ? AGENT_HOOK_ADAPTERS : []) {
-    if (!["nested-merge", "root-merge", "versioned-exact"].includes(adapter.kind) || adapter.events.length === 0 || adapter.events.some((event) => !["--pre-tool", "--stop-check", "--prompt-guard"].includes(event.mode)) || new Set(adapter.events.map((event) => event.name)).size !== adapter.events.length) {
+    if (!["nested-merge", "root-merge", "versioned-exact", "versioned-flat"].includes(adapter.kind) || adapter.events.length === 0 || adapter.events.some((event) => !["--pre-tool", "--stop-check", "--prompt-guard"].includes(event.mode)) || new Set(adapter.events.map((event) => event.name)).size !== adapter.events.length) {
       errors.push(`${adapter.id}: invalid adapter declaration`); continue
     }
     const hooks = harnesses[adapter.id]?.hooks
@@ -59,6 +60,7 @@ export function validateHarnessSurfaces(registry, { hooks = true, rules = true, 
       if (event.registryEvent && (!Array.isArray(hooks.events) || !hooks.events.includes(event.name))) errors.push(`${adapter.id}: missing event ${event.name}`)
     }
     if (adapter.kind === "versioned-exact" && (hooks.envelope?.version !== 1 || hooks.entryFields.timeoutUnit !== "timeoutSec")) errors.push(`${adapter.id}: incompatible envelope or timeout field`)
+    if (adapter.kind === "versioned-flat" && (hooks.envelope?.version !== 1 || hooks.entryFields.timeoutUnit !== "seconds")) errors.push(`${adapter.id}: incompatible envelope or timeout field`)
   }
   for (const spec of rules ? RULE_ADAPTER_SPECS : []) {
     const rule = harnesses[spec.id]?.rules?.[0]

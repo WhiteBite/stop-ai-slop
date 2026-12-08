@@ -25,6 +25,8 @@ const cases = [
   ["hook shape", "--install-hooks", (r) => { r.harnesses.codex.hooks.shape = "root-events" }, /codex/],
   ["hook event", "--install-hooks", (r) => { r.harnesses.devin.hooks.events = ["PostToolUse"] }, /devin/],
   ["copilot timeout", "--install-hooks", (r) => { r.harnesses.copilot.hooks.entryFields.timeoutUnit = "timeoutMs" }, /copilot/],
+  ["cursor envelope", "--install-hooks", (r) => { r.harnesses.cursor.hooks.envelope.version = 2 }, /cursor/],
+  ["cursor timeout unit", "--install-hooks", (r) => { r.harnesses.cursor.hooks.entryFields.timeoutUnit = "timeoutSec" }, /cursor/],
   ["printed hook event", "--install-hooks", (r) => { r.harnesses.gemini.hooks.events = [] }, /gemini/],
   ["printed unknown path placeholder", "--install-hooks", (r) => { r.harnesses.gemini.hooks.config.project = ".gemini/{unknown}.json" }, /no value/],
   ["unsafe hook path", "--install-hooks", (r) => { r.harnesses.codex.hooks.config.project = "../outside.json" }, /codex/],

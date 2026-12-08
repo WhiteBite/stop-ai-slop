@@ -5,7 +5,7 @@
   "schemaVersion": 1,
   "tag": "v2.0.0",
   "files": {
-    "registry/harnesses.json": "1045d576192a2e6bdfaa32f994844e58b66bad0bd442c4fa9b10f2548ee65509",
+    "registry/harnesses.json": "c4b00931d814fa3610fc72b5940762112b2a08c3f5104a034eddedc5451376a2",
     "registry/harnesses.schema.json": "0ed73b1b977e4bd18ee77b274199333eb03aa9ee1ae63dc2b66426c5191f5507"
   }
 }
