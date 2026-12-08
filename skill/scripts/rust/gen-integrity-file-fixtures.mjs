@@ -20,6 +20,9 @@ const texts = [
   'it("works", () => {})', 'it("works", () => { expect(1).toBe(1) })', 'test("y", function() {})',
   "def test_x(): pass", "def test_y(): ...", "def helper(): pass", "def stub(): ...",
   "@overload", "def typed(x: int) -> int: ...",
+  "await sleep(100)", "await new Promise(r => setTimeout(r, 50))", "time.sleep(1)", "await asyncio.sleep(1)",
+  "expect(result)", "await expect(p).resolves", "expect(x).toBeDefined()", "const s = \"expect(foo)\"",
+  "expect(x).toMatchSnapshot()", "it.only.each([1])(\"y\", () => {})", "const t = fit(\"z\", () => {})",
 ]
 const cases = INTEGRITY_FILE_CASES.map(({ file, lines }) => [file, lines])
 for (const path of paths) for (const text of texts) {

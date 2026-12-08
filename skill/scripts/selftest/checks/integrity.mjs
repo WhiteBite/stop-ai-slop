@@ -67,6 +67,52 @@ export default async function ({ check, runCli, selfPath, dir }) {
     JSON.stringify(dropFound),
   )
 
+  const mkDiff = (file, removed, added, isNew = false) =>
+    [
+      `diff --git a/${file} b/${file}`,
+      `--- ${isNew ? "/dev/null" : `a/${file}`}`,
+      `+++ b/${file}`,
+      "@@ -1,1 +1,1 @@",
+      ...removed.map((s) => `-${s}`),
+      ...added.map((s) => `+${s}`),
+    ].join("\n")
+
+  const weakJs = checkIntegrityDiff(mkDiff("src/a.test.ts", ["expect(x).toEqual(5)"], ["expect(x).toBeDefined()"]), null)
+  const weakPy = checkIntegrityDiff(mkDiff("tests/test_a.py", ["assertEqual(a, b)"], ["assertTrue(c)"]), null)
+  const weakClean = checkIntegrityDiff(mkDiff("src/a.test.ts", ["expect(x).toBe(1)"], ["expect(x).toBe(2)"]), null)
+  check(
+    "integrity-assertion-weakening: toEqual→toBeDefined и assertEqual→assertTrue пойманы, toBe→toBe чист",
+    weakJs.some((f) => f.rule === "integrity/assertion-weakening" && f.severity === "warning") &&
+      weakPy.some((f) => f.rule === "integrity/assertion-weakening") &&
+      !weakClean.some((f) => f.rule === "integrity/assertion-weakening"),
+    JSON.stringify({ js: weakJs.map((f) => f.rule), py: weakPy.map((f) => f.rule), clean: weakClean.map((f) => f.rule) }),
+  )
+
+  const focusEach = checkIntegrityDiff(mkDiff("src/a.test.ts", ["x()"], ['it.only.each([1])("y", () => {})'], true), null)
+  const focusFit = checkIntegrityDiff(mkDiff("src/a.test.ts", ["x()"], ['const t = fit("y", () => {})']), null)
+  const focusPlain = checkIntegrityDiff(mkDiff("src/a.test.ts", ["x()"], ['it.only("y", () => {})']), null)
+  check(
+    "integrity-test-focus: .only.each/fit в добавленных строках пойманы, обычный .only остаётся на test-skip",
+    focusEach.some((f) => f.rule === "integrity/test-focus") &&
+      focusFit.some((f) => f.rule === "integrity/test-focus") &&
+      !focusPlain.some((f) => f.rule === "integrity/test-focus") &&
+      focusPlain.some((f) => f.rule === "integrity/test-skip"),
+    JSON.stringify({ each: focusEach.map((f) => f.rule), fit: focusFit.map((f) => f.rule), plain: focusPlain.map((f) => f.rule) }),
+  )
+
+  const covDrop = checkIntegrityDiff(mkDiff(".coveragerc", ["fail_under = 90"], ["fail_under = 80"]), null)
+  const covJest = checkIntegrityDiff(mkDiff("jest.config.js", ['  "lines": 90,'], ['  "lines": 70,']), null)
+  const covUp = checkIntegrityDiff(mkDiff(".coveragerc", ["fail_under = 80"], ["fail_under = 90"]), null)
+  const covCode = checkIntegrityDiff(mkDiff("src/a.ts", ["const x = 1"], ["const x = 2"]), null)
+  check(
+    "integrity-coverage-threshold-drop: fail_under/jest lines понижены → warning, рост и код чисты",
+    covDrop.some((f) => f.rule === "integrity/coverage-threshold-drop" && f.severity === "warning") &&
+      covJest.some((f) => f.rule === "integrity/coverage-threshold-drop") &&
+      !covUp.some((f) => f.rule === "integrity/coverage-threshold-drop") &&
+      !covCode.some((f) => f.rule === "integrity/coverage-threshold-drop"),
+    JSON.stringify({ drop: covDrop.map((f) => f.rule), jest: covJest.map((f) => f.rule), up: covUp.map((f) => f.rule) }),
+  )
+
   const tamperDiff = [
     "diff --git a/.stop-ai-slop.yaml b/.stop-ai-slop.yaml",
     "--- a/.stop-ai-slop.yaml",

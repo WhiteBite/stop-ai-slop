@@ -7,6 +7,7 @@ import { readScannableSnapshot } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { assertScanCount, collectFiles, countScanBytes } from "../runtime/git.mjs"
 import { buildImportContext, extractRawImports, resolveLocalImport } from "../arch/imports.mjs"
+import { checkContextFiles } from "../context/checks.mjs"
 
 const NODE_BUILTINS = new Set([
   ...builtinModules,
@@ -599,5 +600,6 @@ export function checkBrokenDocRefs(root, opts = {}) {
 export function checkDrift(paths, root, opts = {}) {
   const importFindings = checkUnresolvedImports(paths, root, opts)
   const docFindings = opts.skipDocs === true ? [] : checkBrokenDocRefs(root, opts)
-  return [...importFindings, ...docFindings]
+  const contextFindings = opts.skipContext === true ? [] : checkContextFiles(root, opts)
+  return [...importFindings, ...docFindings, ...contextFindings]
 }

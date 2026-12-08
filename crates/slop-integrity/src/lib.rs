@@ -6,6 +6,8 @@ mod file_patterns;
 mod patterns;
 pub mod reward;
 mod reward_patterns;
+pub mod trust;
+mod trust_patterns;
 pub mod type_discipline;
 mod type_patterns;
 

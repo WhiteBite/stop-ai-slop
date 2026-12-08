@@ -397,11 +397,11 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
     const toolsList = mcpById.get(2)?.result?.tools
     const toolNames = new Set((toolsList ?? []).map((t) => t.name))
     check(
-      "mcp-tools-list: ровно 4 инструмента с inputSchema.type object",
+      "mcp-tools-list: ровно 5 инструментов с inputSchema.type object",
       Array.isArray(toolsList) &&
-        toolsList.length === 4 &&
-        toolNames.size === 4 &&
-        ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"].every((n) => toolNames.has(n)) &&
+        toolsList.length === 5 &&
+        toolNames.size === 5 &&
+        ["slop_scan", "slop_explain", "slop_baseline", "slop_harness", "slop_mcp_lint"].every((n) => toolNames.has(n)) &&
         toolsList.every((t) => t.inputSchema?.type === "object"),
       String(JSON.stringify(mcpById.get(2))).slice(0, 300),
     )

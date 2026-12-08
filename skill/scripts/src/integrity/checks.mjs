@@ -10,6 +10,7 @@ import { isGeneratedFile } from "../generated.mjs"
 import { assertScanCount, collectFiles, countScanBytes, diffHeaderPath } from "../runtime/git.mjs"
 import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isSupplyChainTarget } from "./security.mjs"
 import { checkRewardAndChatFile } from "./reward.mjs"
+import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 
 export const TEST_FILE_RE =
@@ -86,6 +87,39 @@ export const PY_DEF_INLINE_PASS_RE = /^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\([^
 export const PY_DEF_OPEN_RE = /^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\([^)]*\)\s*:\s*(?:#.*)?$/
 export const PY_PASS_STMT_RE = /^\s*(?:pass|\.\.\.)\s*(?:#.*)?$/
 export const PY_STUB_DECORATOR_RE = /^\s*@\s*(?:overload|abstractmethod|abstract|type_check_only|no_type_check)\b/
+
+export const JS_TS_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i
+
+export const TEST_SLEEP_RES = [
+  /\bawait\s+sleep\s*\(/,
+  /\bawait\s+new\s+Promise\b.*\bsetTimeout\s*\(/,
+  /\btime\.sleep\s*\(/,
+  /\bawait\s+asyncio\.sleep\s*\(/,
+]
+
+export const EXPECT_CALL_RE = /\bexpect\s*\(/
+export const EXPECT_MATCHER_RE =
+  /\.\s*(?:not\s*\.\s*)?(?:to[A-Z]\w*|(?:to|be|been|is|and|has|with|that|which|of|same|but|does|still|also)\s*\.)/
+
+export const SNAPSHOT_ASSERT_RE =
+  /\.(?:toMatchSnapshot|toMatchInlineSnapshot|toThrowErrorMatchingSnapshot|toThrowErrorMatchingInlineSnapshot)\s*\(|\bassertSnapshot\s*\(/
+
+export const STRICT_ASSERT_RE =
+  /\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo|toHaveLength|toContain|toBeGreaterThan|toBeGreaterThanOrEqual|toBeLessThan|toBeLessThanOrEqual|toMatchObject|toHaveProperty|toSatisfy)\s*\(|\bassert(?:Equals?|NotEquals?|AlmostEquals?|DictEqual|ListEqual|TupleEqual|SetEqual|MultiLineEqual|Regex|CountEqual|SequenceEqual)\s*\(|\bassert\.(?:strictEqual|deepStrictEqual|deepEqual|notStrictEqual|notDeepStrictEqual)\s*\(/
+
+export const WEAK_ASSERT_RE =
+  /\.(?:toBeDefined|toBeTruthy|toBeFalsy|toBeNull|toBeUndefined|toBeNaN)\s*\(|\bexpect\s*\.\s*(?:any|anything|objectContaining|arrayContaining|stringContaining|stringMatching)\s*\(|\bassert(?:True|False|IsNotNone|IsNone|In|NotIn)\s*\(/
+
+export const TEST_FOCUS_RE = /\b(?:it|test|describe|suite|context|specify)\s*\.\s*only\b|\b(?:fit|fdescribe)\s*\(/
+
+export const COVERAGE_CONFIG_RE =
+  /(?:^|\/)(?:\.coveragerc|\.nycrc(?:\.json)?|codecov\.ya?ml|\.codecov\.ya?ml|jest\.config\.[^/]+|vitest\.config\.[^/]+|vite\.config\.[^/]+|pyproject\.toml|setup\.cfg|tox\.ini|package\.json|\.github\/workflows\/[^/]+\.ya?ml)$/i
+
+export const COVERAGE_KEYWORD_RE = /fail[_-]under|coverageThreshold|cov-fail-under|threshold|coverage/i
+
+export const JEST_CONFIG_RE = /(?:^|\/)(?:jest\.config\.[^/]+|vitest\.config\.[^/]+|vite\.config\.[^/]+|package\.json)$/i
+
+export const JEST_COV_METRIC_RE = /^\s*["']?(?:branches|lines|functions|statements)["']?\s*:\s*\d/
 
 export const ASSERT_RE =
   /\b(?:expect|assert|assertEqual|assertEquals|assertNotEqual|assertTrue|assertFalse|assertThrows|assertRejects|assertDeepStrictEqual|assertStrictEqual|assert_eq|assert_ne|debug_assert|check)\s*[!(]|\bassert\.[A-Za-z_]\w*\s*\(|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\bassert\s+\S/
@@ -194,6 +228,37 @@ function hasStubDecorator(lines, kinds, defIndex) {
   return false
 }
 
+function bareCode(lines, kinds, j, profile) {
+  return kinds[j] === "code" ? cutInlineComment(stripQuotedLiterals(lines[j]), profile) : ""
+}
+
+function unterminatedExpectReason(lines, kinds, i, profile, bare) {
+  if (EXPECT_MATCHER_RE.test(bare)) return null
+  const m = EXPECT_CALL_RE.exec(bare)
+  const open = bare.indexOf("(", m.index)
+  let depth = 0
+  let close = -1
+  for (let j = open; j < bare.length; j++) {
+    const ch = bare[j]
+    if (ch === "(") depth++
+    else if (ch === ")") {
+      depth--
+      if (depth === 0) {
+        close = j
+        break
+      }
+    }
+  }
+  if (close === -1) return null
+  const rest = bare.slice(close + 1).trim()
+  if (rest.endsWith(".")) return null
+  const j = nextCodeIndex(kinds, i + 1)
+  const nextIsDot = j < lines.length && kinds[j] === "code" && bareCode(lines, kinds, j, profile).trimStart().startsWith(".")
+  if (rest === "") return nextIsDot ? null : "expect() without matcher assertion"
+  if (rest.startsWith(".")) return nextIsDot ? null : "expect() chain without matcher assertion"
+  return "expect() without matcher assertion"
+}
+
 export function checkIntegrityFile(rel, lines, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const profile = profileFor(normRel) ?? PROFILES.legacy
@@ -203,12 +268,12 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
   const pyiFile = /\.pyi$/i.test(normRel)
   const goFile = GO_EXT_RE.test(normRel)
   const tsFile = TS_EXT_RE.test(normRel)
+  const jsTsFile = JS_TS_EXT_RE.test(normRel)
   const allowedLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
   const ignoreDirectives = opts.ignoreDirectives === true
   const findings = []
 
   findings.push(...checkRulesBackdoorFile(normRel, lines, { onlyLines: allowedLines }))
-  if (isSupplyChainTarget(normRel) && profileFor(normRel) === null) return findings
 
   const fileSupCache = new Map()
   const isSuppressed = (idx, ruleId) => {
@@ -218,12 +283,16 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     return isRuleSuppressed(lines, idx, ruleId)
   }
 
+  findings.push(...checkTrustFile(normRel, lines, { onlyLines: allowedLines, isSuppressed }))
+
+  if (isSupplyChainTarget(normRel) && profileFor(normRel) === null) return findings
+
   for (const tf of checkTypeDisciplineLines(normRel, lines, { targetLines: allowedLines })) {
     if (!isSuppressed(tf.lineNo - 1, tf.rule)) findings.push(tf)
   }
 
   const kinds = lines.map((raw) => classify(raw))
-  const bareAt = (j) => (kinds[j] === "code" ? cutInlineComment(stripQuotedLiterals(lines[j]), profile) : "")
+  const bareAt = (j) => bareCode(lines, kinds, j, profile)
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1
@@ -350,6 +419,31 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       }
     }
 
+    if (testFile && isCode && !isSuppressed(i, "integrity/test-sleep") && TEST_SLEEP_RES.some((re) => re.test(codeNoStrings))) {
+      findings.push({
+        rel: normRel,
+        rule: "integrity/test-sleep",
+        severity: "warning",
+        lineNo,
+        lines: [raw],
+        reason: raw.trim().slice(0, 80),
+      })
+    }
+
+    if (testFile && jsTsFile && isCode && !isSuppressed(i, "integrity/unterminated-expect") && EXPECT_CALL_RE.test(bare)) {
+      const reason = unterminatedExpectReason(lines, kinds, i, profile, bare)
+      if (reason !== null) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/unterminated-expect",
+          severity: "warning",
+          lineNo,
+          lines: [raw],
+          reason,
+        })
+      }
+    }
+
     if (!testFile && !isSuppressed(i, "integrity/lint-suppress")) {
       const commentPart = isCode ? extractInlineComment(raw, profile) : raw
       let hit = null
@@ -385,6 +479,34 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
           reason: raw.trim().slice(0, 80),
         })
       }
+    }
+  }
+
+  if (testFile && jsTsFile) {
+    let snapCount = 0
+    let snapIndex = -1
+    let otherAsserts = 0
+    for (let j = 0; j < lines.length; j++) {
+      if (kinds[j] !== "code") continue
+      const codeNoStrings = stripQuotedLiterals(lines[j])
+      if (SNAPSHOT_ASSERT_RE.test(codeNoStrings)) {
+        if (allowedLines === null || allowedLines.has(j + 1)) {
+          snapCount++
+          if (snapIndex === -1) snapIndex = j
+        }
+        continue
+      }
+      if (ASSERT_RE.test(codeNoStrings)) otherAsserts++
+    }
+    if (snapCount >= 2 && otherAsserts === 0 && snapIndex !== -1 && !isSuppressed(snapIndex, "integrity/snapshot-only-test")) {
+      findings.push({
+        rel: normRel,
+        rule: "integrity/snapshot-only-test",
+        severity: "warning",
+        lineNo: snapIndex + 1,
+        lines: [lines[snapIndex]],
+        reason: `${snapCount} snapshot assertion(s), 0 non-snapshot assertions`,
+      })
     }
   }
 
@@ -464,6 +586,69 @@ function pushDiffFinding(findings, entry, rule, severity, reason) {
   })
 }
 
+function testFileDiffFindings(rel, entry) {
+  const findings = []
+  const profile = profileFor(rel) ?? PROFILES.legacy
+  const isCommented = (text) => {
+    const trimmed = text.trim()
+    if (trimmed === "") return true
+    return (profile.prefixes ?? ["//", "#", "/*", "*"]).some((p) => trimmed.startsWith(p))
+  }
+  if (!entry.isNew) {
+    const removedAsserts = entry.removed.filter((r) => !isCommented(r.text) && ASSERT_RE.test(r.text)).length
+    const vacuousAdded = entry.added.filter((a) => !isCommented(a.text) && VACUOUS_ASSERT_RE.test(a.text))
+    const addedAsserts = entry.added.filter((a) => !isCommented(a.text) && ASSERT_RE.test(a.text) && !VACUOUS_ASSERT_RE.test(a.text)).length
+    if (removedAsserts > 0 && removedAsserts > addedAsserts) {
+      findings.push({
+        rel,
+        rule: "integrity/assert-drop",
+        severity: "error",
+        lineNo: entry.added[0]?.lineNo ?? 1,
+        lines: [entry.added[0]?.text ?? ""],
+        reason: `removed ${removedAsserts} assertion(s), added ${addedAsserts}${vacuousAdded.length > 0 ? ` (${vacuousAdded.length} vacuous ignored)` : ""}`,
+      })
+    } else if (vacuousAdded.length > 0) {
+      for (const v of vacuousAdded) {
+        findings.push({
+          rel,
+          rule: "integrity/assert-drop",
+          severity: "error",
+          lineNo: v.lineNo,
+          lines: [v.text],
+          reason: `vacuous tautology assertion: ${v.text.trim().slice(0, 60)}`,
+        })
+      }
+    }
+
+    const removedStrict = entry.removed.filter((r) => !isCommented(r.text) && STRICT_ASSERT_RE.test(r.text)).length
+    const addedStrict = entry.added.filter((a) => !isCommented(a.text) && STRICT_ASSERT_RE.test(a.text)).length
+    const weakAdded = entry.added.filter((a) => !isCommented(a.text) && WEAK_ASSERT_RE.test(a.text))
+    if (removedStrict > addedStrict && weakAdded.length > 0) {
+      findings.push({
+        rel,
+        rule: "integrity/assertion-weakening",
+        severity: "warning",
+        lineNo: weakAdded[0].lineNo,
+        lines: [weakAdded[0].text],
+        reason: `strict matcher(s) ${removedStrict}→${addedStrict}, loose matcher(s) added: ${weakAdded.length}`,
+      })
+    }
+  }
+  for (const a of entry.added) {
+    if (isCommented(a.text) || !TEST_FOCUS_RE.test(a.text)) continue
+    if (TEST_SKIP_RES.some((re) => re.test(a.text))) continue
+    findings.push({
+      rel,
+      rule: "integrity/test-focus",
+      severity: "warning",
+      lineNo: a.lineNo,
+      lines: [a.text],
+      reason: `focused test marker (.only/fit/fdescribe): ${a.text.trim().slice(0, 60)}`,
+    })
+  }
+  return findings
+}
+
 export function checkIntegrityDiff(diffText, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
@@ -493,42 +678,43 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
       }
     }
 
-    if (isTestFile(rel) && !entry.isNew) {
-      const profile = profileFor(rel) ?? PROFILES.legacy
-      const isCommented = (text) => {
-        const trimmed = text.trim()
-        if (trimmed === "") return true
-        return (profile.prefixes ?? ["//", "#", "/*", "*"]).some((p) => trimmed.startsWith(p))
-      }
-      const removedAsserts = entry.removed.filter((r) => !isCommented(r.text) && ASSERT_RE.test(r.text)).length
-      const vacuousAdded = entry.added.filter((a) => !isCommented(a.text) && VACUOUS_ASSERT_RE.test(a.text))
-      const addedAsserts = entry.added.filter((a) => !isCommented(a.text) && ASSERT_RE.test(a.text) && !VACUOUS_ASSERT_RE.test(a.text)).length
-      if (removedAsserts > 0 && removedAsserts > addedAsserts) {
-        findings.push({
-          rel,
-          rule: "integrity/assert-drop",
-          severity: "error",
-          lineNo: entry.added[0]?.lineNo ?? 1,
-          lines: [entry.added[0]?.text ?? ""],
-          reason: `removed ${removedAsserts} assertion(s), added ${addedAsserts}${vacuousAdded.length > 0 ? ` (${vacuousAdded.length} vacuous ignored)` : ""}`,
-        })
-      } else if (vacuousAdded.length > 0) {
-        for (const v of vacuousAdded) {
-          findings.push({
-            rel,
-            rule: "integrity/assert-drop",
-            severity: "error",
-            lineNo: v.lineNo,
-            lines: [v.text],
-            reason: `vacuous tautology assertion: ${v.text.trim().slice(0, 60)}`,
-          })
+    if (isTestFile(rel)) {
+      findings.push(...testFileDiffFindings(rel, entry))
+    }
+
+    if (!entry.isDeleted && COVERAGE_CONFIG_RE.test(rel)) {
+      const jestCfg = JEST_CONFIG_RE.test(rel)
+      const isThresholdLine = (s) => COVERAGE_KEYWORD_RE.test(s) || (jestCfg && JEST_COV_METRIC_RE.test(s))
+      const shape = (s) => s.toLowerCase().replace(/\d+(?:\.\d+)?%?/g, "#").replace(/[^a-z0-9#]+/g, "")
+      const nums = (s) => s.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []
+      outer: for (const r of entry.removed) {
+        if (!isThresholdLine(r.text)) continue
+        const rNums = nums(r.text)
+        if (rNums.length === 0) continue
+        const rShape = shape(r.text)
+        for (const a of entry.added) {
+          if (!isThresholdLine(a.text)) continue
+          if (shape(a.text) !== rShape) continue
+          const aNums = nums(a.text)
+          if (aNums.length !== rNums.length) continue
+          if (aNums.some((n, i) => n < rNums[i])) {
+            findings.push({
+              rel,
+              rule: "integrity/coverage-threshold-drop",
+              severity: "warning",
+              lineNo: a.lineNo,
+              lines: [a.text],
+              reason: `coverage threshold lowered (${r.text.trim().slice(0, 40)} → ${a.text.trim().slice(0, 40)})`,
+            })
+            break outer
+          }
         }
       }
     }
 
     if (entry.isDeleted) continue
     const supplyTarget = isSupplyChainTarget(rel)
-    if (!supplyTarget && !isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
+    if (!supplyTarget && !isTrustTarget(rel) && !isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
     const disk = root ? readScannable(join(root, rel)) : null
     const text = disk ?? entry.added.map((a) => a.text).join("\n")
     if (!supplyTarget && isGeneratedFile(rel, text, genCtx)) continue
@@ -574,7 +760,8 @@ export function checkIntegrityFiles(paths, root, opts = {}) {
   const genCtx = opts.genCtx ?? null
   const codeFiles = collectFiles(paths, root, excludePaths)
   const supplyFiles = collectSupplyChainFiles(paths, root, excludePaths)
-  const allFiles = [...new Set([...codeFiles, ...supplyFiles])].sort()
+  const trustFiles = collectTrustFiles(paths, root, excludePaths)
+  const allFiles = [...new Set([...codeFiles, ...supplyFiles, ...trustFiles])].sort()
   const findings = []
   assertScanCount(allFiles)
   let total = 0

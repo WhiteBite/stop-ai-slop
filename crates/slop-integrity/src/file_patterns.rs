@@ -53,3 +53,27 @@ pub const PY_DEF_OPEN_RE: (&str, &str) = ("^\\s*(?:async\\s+)?def\\s+[A-Za-z_]\\
 pub const PY_PASS_STMT_RE: (&str, &str) = ("^\\s*(?:pass|\\.\\.\\.)\\s*(?:#.*)?$", "");
 #[rustfmt::skip]
 pub const PY_STUB_DECORATOR_RE: (&str, &str) = ("^\\s*@\\s*(?:overload|abstractmethod|abstract|type_check_only|no_type_check)\\b", "");
+#[rustfmt::skip]
+pub const JS_TS_EXT_RE: (&str, &str) = ("\\.(?:[cm]?[jt]sx?)$", "i");
+#[rustfmt::skip]
+pub const TEST_SLEEP_RES: &[(&str, &str)] = &[("\\bawait\\s+sleep\\s*\\(", ""), ("\\bawait\\s+new\\s+Promise\\b.*\\bsetTimeout\\s*\\(", ""), ("\\btime\\.sleep\\s*\\(", ""), ("\\bawait\\s+asyncio\\.sleep\\s*\\(", "")];
+#[rustfmt::skip]
+pub const EXPECT_CALL_RE: (&str, &str) = ("\\bexpect\\s*\\(", "");
+#[rustfmt::skip]
+pub const EXPECT_MATCHER_RE: (&str, &str) = ("\\.\\s*(?:not\\s*\\.\\s*)?(?:to[A-Z]\\w*|(?:to|be|been|is|and|has|with|that|which|of|same|but|does|still|also)\\s*\\.)", "");
+#[rustfmt::skip]
+pub const SNAPSHOT_ASSERT_RE: (&str, &str) = ("\\.(?:toMatchSnapshot|toMatchInlineSnapshot|toThrowErrorMatchingSnapshot|toThrowErrorMatchingInlineSnapshot)\\s*\\(|\\bassertSnapshot\\s*\\(", "");
+#[rustfmt::skip]
+pub const STRICT_ASSERT_RE: (&str, &str) = ("\\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo|toHaveLength|toContain|toBeGreaterThan|toBeGreaterThanOrEqual|toBeLessThan|toBeLessThanOrEqual|toMatchObject|toHaveProperty|toSatisfy)\\s*\\(|\\bassert(?:Equals?|NotEquals?|AlmostEquals?|DictEqual|ListEqual|TupleEqual|SetEqual|MultiLineEqual|Regex|CountEqual|SequenceEqual)\\s*\\(|\\bassert\\.(?:strictEqual|deepStrictEqual|deepEqual|notStrictEqual|notDeepStrictEqual)\\s*\\(", "");
+#[rustfmt::skip]
+pub const WEAK_ASSERT_RE: (&str, &str) = ("\\.(?:toBeDefined|toBeTruthy|toBeFalsy|toBeNull|toBeUndefined|toBeNaN)\\s*\\(|\\bexpect\\s*\\.\\s*(?:any|anything|objectContaining|arrayContaining|stringContaining|stringMatching)\\s*\\(|\\bassert(?:True|False|IsNotNone|IsNone|In|NotIn)\\s*\\(", "");
+#[rustfmt::skip]
+pub const TEST_FOCUS_RE: (&str, &str) = ("\\b(?:it|test|describe|suite|context|specify)\\s*\\.\\s*only\\b|\\b(?:fit|fdescribe)\\s*\\(", "");
+#[rustfmt::skip]
+pub const COVERAGE_CONFIG_RE: (&str, &str) = ("(?:^|\\/)(?:\\.coveragerc|\\.nycrc(?:\\.json)?|codecov\\.ya?ml|\\.codecov\\.ya?ml|jest\\.config\\.[^/]+|vitest\\.config\\.[^/]+|vite\\.config\\.[^/]+|pyproject\\.toml|setup\\.cfg|tox\\.ini|package\\.json|\\.github\\/workflows\\/[^/]+\\.ya?ml)$", "i");
+#[rustfmt::skip]
+pub const COVERAGE_KEYWORD_RE: (&str, &str) = ("fail[_-]under|coverageThreshold|cov-fail-under|threshold|coverage", "i");
+#[rustfmt::skip]
+pub const JEST_CONFIG_RE: (&str, &str) = ("(?:^|\\/)(?:jest\\.config\\.[^/]+|vitest\\.config\\.[^/]+|vite\\.config\\.[^/]+|package\\.json)$", "i");
+#[rustfmt::skip]
+pub const JEST_COV_METRIC_RE: (&str, &str) = ("^\\s*[\"']?(?:branches|lines|functions|statements)[\"']?\\s*:\\s*\\d", "");

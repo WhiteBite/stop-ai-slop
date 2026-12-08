@@ -167,6 +167,8 @@ export function cmdDrift(paths, opts = {}) {
       genCtx: ctx.genCtx,
       changedFiles: ctx.diffInfo.changedFiles,
       knownFlags: opts.knownFlags,
+      contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
+      contextTokenError: ctx.config?.contextTokenError ?? undefined,
     })
     return finishHarness(findings, ctx.config, opts)
   } catch (error) {
@@ -208,7 +210,12 @@ export function cmdTrend(paths, opts = {}) {
         genCtx: ctx.genCtx,
         minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
       })
-      const drift = checkDrift(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx })
+      const drift = checkDrift(paths, ctx.root, {
+        excludePaths: ctx.excludePaths,
+        genCtx: ctx.genCtx,
+        contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
+        contextTokenError: ctx.config?.contextTokenError ?? undefined,
+      })
       appendTrendEntry(
         ctx.root,
         {
@@ -544,6 +551,8 @@ export function cmdHarness(paths, opts = {}) {
         genCtx: ctx.genCtx,
         changedFiles: ctx.diffInfo.changedFiles,
         knownFlags: opts.knownFlags,
+        contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
+        contextTokenError: ctx.config?.contextTokenError ?? undefined,
       }),
     )
     findings.push(

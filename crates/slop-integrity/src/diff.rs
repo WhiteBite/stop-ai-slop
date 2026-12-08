@@ -29,6 +29,73 @@ pattern!(baseline, BASELINE_FILE_RE);
 pattern!(guardrail, GUARDRAIL_LINE_RE);
 pattern!(assertion, ASSERT_RE);
 pattern!(vacuous, VACUOUS_ASSERT_RE);
+pattern!(strict_assert, STRICT_ASSERT_RE);
+pattern!(weak_assert, WEAK_ASSERT_RE);
+pattern!(test_focus, TEST_FOCUS_RE);
+pattern!(coverage_config, COVERAGE_CONFIG_RE);
+pattern!(coverage_keyword, COVERAGE_KEYWORD_RE);
+pattern!(jest_config, JEST_CONFIG_RE);
+pattern!(jest_metric, JEST_COV_METRIC_RE);
+
+macro_rules! patterns {
+    ($name:ident, $data:ident) => {
+        fn $name() -> &'static [Regex] {
+            static RES: OnceLock<Vec<Regex>> = OnceLock::new();
+            RES.get_or_init(|| {
+                patterns::$data
+                    .iter()
+                    .map(|(pattern, flags)| {
+                        Regex::with_flags(pattern, *flags).expect("invalid generated regex")
+                    })
+                    .collect()
+            })
+        }
+    };
+}
+patterns!(test_skip_res, TEST_SKIP_RES);
+
+macro_rules! local_pattern {
+    ($name:ident, $source:literal) => {
+        fn $name() -> &'static Regex {
+            static RE: OnceLock<Regex> = OnceLock::new();
+            RE.get_or_init(|| Regex::new($source).expect("invalid local regex"))
+        }
+    };
+}
+local_pattern!(cov_num, r"\d+(?:\.\d+)?");
+
+fn coverage_numbers(text: &str) -> Vec<f64> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    cov_num()
+        .find_from_ucs2(&units, 0)
+        .map(|m| {
+            String::from_utf16_lossy(&units[m.start()..m.end()])
+                .parse::<f64>()
+                .unwrap_or(0.0)
+        })
+        .collect()
+}
+
+fn coverage_shape(text: &str) -> String {
+    let lower = text.to_lowercase();
+    let units: Vec<u16> = lower.encode_utf16().collect();
+    let mut out: Vec<u16> = Vec::new();
+    let mut last = 0;
+    for m in cov_num().find_from_ucs2(&units, 0) {
+        out.extend_from_slice(&units[last..m.start()]);
+        out.push(b'#' as u16);
+        last = m.end();
+    }
+    out.extend_from_slice(&units[last..]);
+    String::from_utf16_lossy(&out)
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '#')
+        .collect()
+}
+
+fn take_units(s: &str, n: usize) -> String {
+    String::from_utf16_lossy(&trim(s).encode_utf16().take(n).collect::<Vec<_>>())
+}
 
 #[derive(Default, Debug)]
 struct Entry {
@@ -233,12 +300,115 @@ pub fn check_integrity_diff(
                     );
                 }
             }
+            let removed_strict = entry
+                .removed
+                .iter()
+                .filter(|s| !commented(s) && regex_match(strict_assert(), s))
+                .count();
+            let added_strict = entry
+                .added
+                .iter()
+                .filter(|(_, s)| !commented(s) && regex_match(strict_assert(), s))
+                .count();
+            let weak: Vec<_> = entry
+                .added
+                .iter()
+                .filter(|(_, s)| !commented(s) && regex_match(weak_assert(), s))
+                .collect();
+            if removed_strict > added_strict && !weak.is_empty() {
+                let (line, text) = weak[0];
+                findings.push(
+                    Finding::new(
+                        rel,
+                        "integrity/assertion-weakening",
+                        Severity::Warning,
+                        *line,
+                        vec![text.clone()],
+                    )
+                    .with_reason(format!(
+                        "strict matcher(s) {removed_strict}→{added_strict}, loose matcher(s) added: {}",
+                        weak.len()
+                    )),
+                );
+            }
+        }
+        if is_test_file(rel) {
+            let profile = profile_for(rel).unwrap_or_else(|| by_name("legacy").unwrap());
+            let commented = |s: &str| {
+                let t = trim(s);
+                t.is_empty() || profile.prefixes.iter().any(|p| t.starts_with(p))
+            };
+            for (line, text) in &entry.added {
+                if commented(text) || !regex_match(test_focus(), text) {
+                    continue;
+                }
+                if test_skip_res().iter().any(|re| regex_match(re, text)) {
+                    continue;
+                }
+                let snippet = take_units(text, 60);
+                findings.push(
+                    Finding::new(
+                        rel,
+                        "integrity/test-focus",
+                        Severity::Warning,
+                        *line,
+                        vec![text.clone()],
+                    )
+                    .with_reason(format!(
+                        "focused test marker (.only/fit/fdescribe): {snippet}"
+                    )),
+                );
+            }
+        }
+        if !entry.is_deleted && regex_match(coverage_config(), rel) {
+            let jest_cfg = regex_match(jest_config(), rel);
+            let is_threshold = |s: &str| {
+                regex_match(coverage_keyword(), s)
+                    || (jest_cfg && regex_match(jest_metric(), s))
+            };
+            'outer: for r in &entry.removed {
+                if !is_threshold(r) {
+                    continue;
+                }
+                let r_nums = coverage_numbers(r);
+                if r_nums.is_empty() {
+                    continue;
+                }
+                let r_shape = coverage_shape(r);
+                for (line, a) in &entry.added {
+                    if !is_threshold(a) || coverage_shape(a) != r_shape {
+                        continue;
+                    }
+                    let a_nums = coverage_numbers(a);
+                    if a_nums.len() != r_nums.len() {
+                        continue;
+                    }
+                    if a_nums.iter().zip(r_nums.iter()).any(|(x, y)| x < y) {
+                        findings.push(
+                            Finding::new(
+                                rel,
+                                "integrity/coverage-threshold-drop",
+                                Severity::Warning,
+                                *line,
+                                vec![a.clone()],
+                            )
+                            .with_reason(format!(
+                                "coverage threshold lowered ({} → {})",
+                                take_units(r, 40),
+                                take_units(a, 40)
+                            )),
+                        );
+                        break 'outer;
+                    }
+                }
+            }
         }
         if entry.is_deleted {
             continue;
         }
         let supply = is_supply_chain_target(rel);
-        if !supply && !is_code_path(rel, true) {
+        let trust = crate::trust::is_trust_target(rel);
+        if !supply && !trust && !is_code_path(rel, true) {
             continue;
         }
         let disk = root.and_then(|root| read_scannable(&root.join(rel)).ok().flatten());

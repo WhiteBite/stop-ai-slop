@@ -23,6 +23,8 @@ export const CONFIG_KEYS = [
   "uiAllowTokens",
   "proseProtectTerms",
   "proseRhythm",
+  "contextTokenWarn",
+  "contextTokenError",
 ]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -223,7 +225,7 @@ function consumeOverrideSectionLine(config, raw, t, st, path, i) {
 
 function applyScalarConfigKey(config, key, value, path, i) {
   const lineNo = i + 1
-  if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines") {
+  if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines" || key === "contextTokenWarn" || key === "contextTokenError") {
     const n = Number(value)
     if (!Number.isInteger(n) || n <= 0) {
       throw new Error(`slop-gate: ${path}:${lineNo}: ${key} должен быть положительным целым`)
@@ -282,6 +284,8 @@ export function parseConfigText(text, path) {
     uiAllowTokens: [],
     proseProtectTerms: [],
     proseRhythm: false,
+    contextTokenWarn: null,
+    contextTokenError: null,
   }
   const st = { section: null, entry: null, entryIndent: 0, sub: null, layerEntry: null, layerIndent: 0, layerSub: null }
   const lines = (text.startsWith("\ufeff") ? text.slice(1) : text).split(/\r?\n/)

@@ -57,6 +57,49 @@ export default async function ({ check }) {
     JSON.stringify({ inline: rules(ppInline), open: rules(ppOpen), real: rules(ppReal), overload: rules(ppOverload), pyi: rules(ppPyi), testFile: rules(ppTestFile) }),
   )
 
+  const slJs = checkIntegrityFile("foo.test.ts", ['it("w", async () => {', "  await sleep(100)", "  expect(1).toBe(1)", "})"])
+  const slPromise = checkIntegrityFile("foo.test.ts", ['it("w", async () => {', "  await new Promise(r => setTimeout(r, 50))", "})"])
+  const slPy = checkIntegrityFile("tests/test_a.py", ["import time", "def test_x():", "    time.sleep(0.1)", "    assert True"])
+  const slProd = checkIntegrityFile("src/a.ts", ["export async function wait() {", "  await sleep(100)", "}"])
+  const slStr = checkIntegrityFile("foo.test.ts", ['it("w", () => {', '  const s = "await sleep(1)"', "  expect(1).toBe(1)", "})"])
+  check(
+    "integrity-test-sleep: await sleep/setTimeout-промис/time.sleep в тестах пойманы, прод и строка чисты",
+    slJs.some((f) => f.rule === "integrity/test-sleep") &&
+      slPromise.some((f) => f.rule === "integrity/test-sleep") &&
+      slPy.some((f) => f.rule === "integrity/test-sleep") &&
+      !slProd.some((f) => f.rule === "integrity/test-sleep") &&
+      !slStr.some((f) => f.rule === "integrity/test-sleep"),
+    JSON.stringify({ js: rules(slJs), promise: rules(slPromise), py: rules(slPy), prod: rules(slProd), str: rules(slStr) }),
+  )
+
+  const ueBare = checkIntegrityFile("foo.test.ts", ['it("x", () => {', "  expect(result)", "})"])
+  const ueResolves = checkIntegrityFile("foo.test.ts", ['it("x", async () => {', "  await expect(p).resolves", "})"])
+  const ueOk = checkIntegrityFile("foo.test.ts", ['it("x", () => {', "  expect(result)", "    .toBe(1)", "})"])
+  const ueMulti = checkIntegrityFile("foo.test.ts", ['it("x", () => {', "  expect(", "    result", "  ).toBe(1)", "})"])
+  const uePy = checkIntegrityFile("tests/test_a.py", ["def test_x():", "    expect(result)"])
+  check(
+    "integrity-unterminated-expect: голый expect и .resolves без матчера пойманы, цепочка и multiline чисты",
+    ueBare.some((f) => f.rule === "integrity/unterminated-expect") &&
+      ueResolves.some((f) => f.rule === "integrity/unterminated-expect") &&
+      !ueOk.some((f) => f.rule === "integrity/unterminated-expect") &&
+      !ueMulti.some((f) => f.rule === "integrity/unterminated-expect") &&
+      !uePy.some((f) => f.rule === "integrity/unterminated-expect"),
+    JSON.stringify({ bare: rules(ueBare), resolves: rules(ueResolves), ok: rules(ueOk), multi: rules(ueMulti), py: rules(uePy) }),
+  )
+
+  const soOnly = checkIntegrityFile("foo.test.ts", ['it("a", () => {', "  expect(x).toMatchSnapshot()", "  expect(y).toMatchInlineSnapshot(`z`)", "})"])
+  const soMixed = checkIntegrityFile("foo.test.ts", ['it("a", () => {', "  expect(x).toMatchSnapshot()", "  expect(y).toMatchInlineSnapshot(`z`)", "  expect(v).toBe(1)", "})"])
+  const soSingle = checkIntegrityFile("foo.test.ts", ['it("a", () => {', "  expect(x).toMatchSnapshot()", "  expect(v).toBe(1)", "})"])
+  const soProd = checkIntegrityFile("src/a.ts", ["export const s = 1"])
+  check(
+    "integrity-snapshot-only-test: файл только из снапшотов пойман, смешанные и не-тестовые чисты",
+    soOnly.some((f) => f.rule === "integrity/snapshot-only-test") &&
+      !soMixed.some((f) => f.rule === "integrity/snapshot-only-test") &&
+      !soSingle.some((f) => f.rule === "integrity/snapshot-only-test") &&
+      !soProd.some((f) => f.rule === "integrity/snapshot-only-test"),
+    JSON.stringify({ only: rules(soOnly), mixed: rules(soMixed), single: rules(soSingle), prod: rules(soProd) }),
+  )
+
   const ecJsComment = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "  // TODO: handle", "}"])
   const ecPyComment = checkIntegrityFile("src/a.py", ["try:", "    x()", "except Exception:", "    # why", "    pass"])
   const ecGoComment = checkIntegrityFile("src/a.go", ["if err != nil {", "  // TODO", "}"])

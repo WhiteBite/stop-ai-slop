@@ -4,6 +4,8 @@ import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { collectMatchingFiles, toRel } from "../../runtime/paths.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
+import { isAllowedLine, parseAllowTokens } from "../shared/allow.mjs"
+import { createMarkdownBodyState, markdownBodyStep } from "../shared/markdown-body.mjs"
 
 export const PROSE_EXT_RE = /\.(?:md|mdx|txt|rst)$/i
 export const CHANGELOG_FILE_RE = /(?:^|\/)(?:changelog|history|releases)(?:\.[a-z]+)?\.md$/i
@@ -52,25 +54,6 @@ function maskProseLine(line, protectTerms = []) {
     out = out.split(term).join(" ")
   }
   return out
-}
-
-function parseAllow(line) {
-  const m = ALLOW_PROSE_RE.exec(line ?? "")
-  if (m === null) return null
-  const body = (m[1] ?? m[2] ?? "").trim()
-  if (body === "") return new Set(["*"])
-  return new Set(body.split(/[\s,]+/).filter(Boolean))
-}
-
-function isAllowedLine(lines, idx, ruleId, fileAllows) {
-  if (fileAllows.has("*") || fileAllows.has(ruleId)) return true
-  const cur = parseAllow(lines[idx])
-  if (cur !== null && (cur.has("*") || cur.has(ruleId))) return true
-  if (idx > 0) {
-    const prev = parseAllow(lines[idx - 1])
-    if (prev !== null && (prev.has("*") || prev.has(ruleId))) return true
-  }
-  return false
 }
 
 function computeRhythmFindings(rel, proseLines) {
@@ -136,19 +119,17 @@ export function checkProseText(rel, text, opts = {}) {
   const fileAllows = new Set()
   for (let i = 0; i < Math.min(lines.length, 10); i++) {
     if (/stop-ai-slop-ignore-file/i.test(lines[i] ?? "")) {
-      const toks = parseAllow(lines[i])
+      const toks = parseAllowTokens(lines[i], ALLOW_PROSE_RE)
       if (toks) for (const t of toks) fileAllows.add(t)
     }
   }
 
   const push = (rule, lineIdx, reason) => {
-    if (isAllowedLine(lines, lineIdx, rule, fileAllows)) return
+    if (isAllowedLine(lines, lineIdx, rule, fileAllows, ALLOW_PROSE_RE)) return
     findings.push({ rel: normRel, rule, severity: "warning", lineNo: lineIdx + 1, lines: [lines[lineIdx] ?? ""], reason })
   }
 
-  let inFence = false
-  let fenceChar = ""
-  let inFrontmatter = lines[0]?.trim() === "---"
+  const bodyState = createMarkdownBodyState(lines)
   const proseBodyLines = []
   let boldRun = []
 
@@ -166,23 +147,9 @@ export function checkProseText(rel, text, opts = {}) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
     const trimmed = raw.trim()
-    if (inFrontmatter) {
-      if (i > 0 && trimmed === "---") inFrontmatter = false
-      continue
-    }
-    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed)
-    if (fenceMatch !== null) {
-      flushBoldRun()
-      if (!inFence) {
-        inFence = true
-        fenceChar = fenceMatch[1][0]
-      } else if (fenceMatch[1][0] === fenceChar) {
-        inFence = false
-        fenceChar = ""
-      }
-      continue
-    }
-    if (inFence) continue
+    const bodyStep = markdownBodyStep(bodyState, i, trimmed)
+    if (bodyStep === "fence") flushBoldRun()
+    if (bodyStep !== "body") continue
 
     const masked = maskProseLine(raw, protectTerms)
     if (!trimmed.startsWith("#") && !trimmed.startsWith("|")) {

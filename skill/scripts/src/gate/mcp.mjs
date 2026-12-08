@@ -1,7 +1,7 @@
 import { once } from "node:events"
 import { decodeInput, MAX_INPUT_BYTES } from "./input.mjs"
 import { parseUnambiguousJson } from "./json.mjs"
-import { statSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { gitToplevel, collectFiles, scanFiles } from "../runtime/git.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
@@ -13,6 +13,7 @@ import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
 import { T } from "../runtime/i18n.mjs"
+import { lintMcpTools } from "./mcp-lint.mjs"
 
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
 
@@ -49,6 +50,22 @@ export const MCP_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "slop_mcp_lint",
+    description: "Линт определений MCP-инструментов (tools/list JSON): длинные/маркетинговые description, restated-name, скрытые символы, смешанные стили имён, параметры без description, oversized definitions",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tools: { type: "array", description: "Массив определений инструментов (значение tools из tools/list)" },
+        path: { type: "string", description: "JSON-файл с tools/list-ответом, {tools:[...]} или массивом определений" },
+        json: { type: "string", description: "Inline JSON: tools/list-ответ или массив определений" },
+        format: { type: "string", enum: ["agent", "text", "json"], description: "Формат вывода (по умолчанию agent)" },
+        maxBytes: { type: "number", description: "Порог mcp/oversized-definition в байтах (по умолчанию 8192)" },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
 ]
 export function mcpToolResult(text, isError = false, protocolVersion) {
   return {
@@ -56,6 +73,26 @@ export function mcpToolResult(text, isError = false, protocolVersion) {
     content: [{ type: "text", text }],
     ...(isError ? { isError: true } : {}),
   }
+}
+function extractMcpTools(value, depth = 0) {
+  if (Array.isArray(value)) return value
+  if (value === null || typeof value !== "object") return null
+  if (Array.isArray(value.tools)) return value.tools
+  const result = value.result
+  if (result !== null && typeof result === "object" && !Array.isArray(result)) {
+    if (Array.isArray(result.tools)) return result.tools
+    if (depth === 0 && Array.isArray(result.content)) {
+      const text = result.content.find((item) => item !== null && typeof item === "object" && item.type === "text")?.text
+      if (typeof text === "string") {
+        try {
+          return extractMcpTools(parseUnambiguousJson(text), depth + 1)
+        } catch {
+          return null
+        }
+      }
+    }
+  }
+  return null
 }
 // root must come from the scanned path, not cwd: the MCP host cwd is often another repo
 function scanPathRoot(args, protocolVersion) {
@@ -87,6 +124,26 @@ export function mcpCallTool(name, args, protocolVersion) {
     if (args?.format !== undefined && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
       return mcpToolResult("unsupported format", true, protocolVersion)
     }
+  }
+  if (name === "slop_mcp_lint") {
+    if (args?.format !== undefined && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
+      return mcpToolResult("unsupported format", true, protocolVersion)
+    }
+    if (args?.maxBytes !== undefined && (typeof args.maxBytes !== "number" || !Number.isFinite(args.maxBytes) || args.maxBytes < 1)) {
+      return mcpToolResult("maxBytes must be a positive number", true, protocolVersion)
+    }
+    if (args?.tools !== undefined && !Array.isArray(args.tools)) {
+      return mcpToolResult("tools must be an array", true, protocolVersion)
+    }
+    if (args?.path !== undefined && typeof args.path !== "string") {
+      return mcpToolResult("path must be a string", true, protocolVersion)
+    }
+    if (args?.json !== undefined && typeof args.json !== "string") {
+      return mcpToolResult("json must be a string", true, protocolVersion)
+    }
+    const sources = ["tools", "path", "json"].filter((key) => args?.[key] !== undefined)
+    if (sources.length === 0) return mcpToolResult("provide tools, path, or json", true, protocolVersion)
+    if (sources.length > 1) return mcpToolResult("tools, path and json are mutually exclusive", true, protocolVersion)
   }
   if (name === "slop_scan") {
     const { abs, root, error } = scanPathRoot(args, protocolVersion)
@@ -145,6 +202,36 @@ export function mcpCallTool(name, args, protocolVersion) {
     if (layer === "all" || layer === "clones") findings.push(...checkClones([abs], root, opts))
     const configured = applyRuleConfig(findings, config)
     const text = format === "json" ? toRdjson(configured) : format === "text" ? findingsToText(configured, false, false) : toAgentFormat(configured)
+    return mcpToolResult(text, false, protocolVersion)
+  }
+  if (name === "slop_mcp_lint") {
+    let tools = args.tools
+    if (tools === undefined) {
+      let text = args.json
+      if (text === undefined) {
+        const abs = resolve(args.path)
+        const entry = statSync(abs, { throwIfNoEntry: false })
+        if (entry === undefined) return mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion)
+        if (!entry.isFile()) return mcpToolResult("path is not a file", true, protocolVersion)
+        if (entry.size > MAX_INPUT_BYTES) return mcpToolResult("tools/list JSON exceeds 4 MiB", true, protocolVersion)
+        try {
+          text = readFileSync(abs, "utf8")
+        } catch (error) {
+          return mcpToolResult(`read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)
+        }
+      }
+      let parsed
+      try {
+        parsed = parseUnambiguousJson(text)
+      } catch {
+        return mcpToolResult("invalid JSON", true, protocolVersion)
+      }
+      tools = extractMcpTools(parsed)
+      if (tools === null) return mcpToolResult("no tools array found in input", true, protocolVersion)
+    }
+    const findings = lintMcpTools(tools, { maxBytes: args.maxBytes })
+    const format = typeof args.format === "string" ? args.format : "agent"
+    const text = format === "json" ? toRdjson(findings) : format === "text" ? findingsToText(findings, false, false) : toAgentFormat(findings)
     return mcpToolResult(text, false, protocolVersion)
   }
   return mcpToolResult(T("mcpUnknownTool", name), true, protocolVersion)

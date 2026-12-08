@@ -71,6 +71,12 @@ pattern!(py_def_inline_pass, PY_DEF_INLINE_PASS_RE);
 pattern!(py_def_open, PY_DEF_OPEN_RE);
 pattern!(py_pass_stmt, PY_PASS_STMT_RE);
 pattern!(py_stub_decorator, PY_STUB_DECORATOR_RE);
+pattern!(js_ts_ext, JS_TS_EXT_RE);
+patterns!(test_sleep, TEST_SLEEP_RES);
+pattern!(expect_call, EXPECT_CALL_RE);
+pattern!(expect_matcher, EXPECT_MATCHER_RE);
+pattern!(snapshot_assert, SNAPSHOT_ASSERT_RE);
+pattern!(assert_stmt, ASSERT_RE);
 local_pattern!(
     py_except_pass,
     r"^\s*except\b[^:]*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$"
@@ -84,6 +90,78 @@ local_pattern!(catch_open, r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*$");
 local_pattern!(catch_close, r"^\s*\}\s*(?:finally\b.*)?$");
 local_pattern!(as_any, r"\bas\s+any\b");
 local_pattern!(throw_or_panic, r"\b(?:throw|panic)\b");
+
+fn find_expect_open(s: &str) -> Option<usize> {
+    for (idx, _) in s.match_indices("expect") {
+        let before_ok = idx == 0
+            || !s[..idx]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !before_ok {
+            continue;
+        }
+        let tail = &s[idx + "expect".len()..];
+        let trimmed = tail.trim_start_matches(js_whitespace);
+        if trimmed.starts_with('(') {
+            return Some(s.len() - trimmed.len());
+        }
+    }
+    None
+}
+
+fn unterminated_expect_reason(
+    lines: &[&str],
+    kinds: &[LineKind],
+    index: usize,
+    profile: &Profile,
+    bare: &str,
+) -> Option<&'static str> {
+    if regex_match(expect_matcher(), bare) {
+        return None;
+    }
+    let open = find_expect_open(bare)?;
+    let bytes = bare.as_bytes();
+    let mut depth = 0i32;
+    let mut close = None;
+    for (j, &b) in bytes.iter().enumerate().skip(open) {
+        if b == b'(' {
+            depth += 1;
+        } else if b == b')' {
+            depth -= 1;
+            if depth == 0 {
+                close = Some(j);
+                break;
+            }
+        }
+    }
+    let close = close?;
+    let rest = bare[close + 1..].trim_matches(js_whitespace);
+    if rest.ends_with('.') {
+        return None;
+    }
+    let j = next_code_index(kinds, index + 1);
+    let next_is_dot = j < lines.len()
+        && kinds[j] == LineKind::Code
+        && bare_line(lines, kinds, j, profile)
+            .trim_start_matches(js_whitespace)
+            .starts_with('.');
+    if rest.is_empty() {
+        return if next_is_dot {
+            None
+        } else {
+            Some("expect() without matcher assertion")
+        };
+    }
+    if rest.starts_with('.') {
+        return if next_is_dot {
+            None
+        } else {
+            Some("expect() chain without matcher assertion")
+        };
+    }
+    Some("expect() without matcher assertion")
+}
 
 fn trim(s: &str) -> &str {
     s.trim_matches(js_whitespace)
@@ -322,12 +400,19 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
     let pyi = rel.len() >= 4 && rel[rel.len() - 4..].eq_ignore_ascii_case(".pyi");
     let go = regex_match(go_ext(), &rel);
     let typescript = regex_match(ts_ext(), &rel);
+    let js_ts = regex_match(js_ts_ext(), &rel);
     let mut findings = check_rules_backdoor(&rel, lines, options.only_lines);
+    let suppressed =
+        |i: usize, rule: &str| !options.ignore_directives && is_suppressed(lines, i, rule);
+    findings.extend(crate::trust::check_trust_file(
+        &rel,
+        lines,
+        options.only_lines,
+        &suppressed,
+    ));
     if is_supply_chain_target(&rel) && profile_for(&rel).is_none() {
         return findings;
     }
-    let suppressed =
-        |i: usize, rule: &str| !options.ignore_directives && is_suppressed(lines, i, rule);
     for finding in check_type_discipline(&rel, lines, options.only_lines) {
         if !suppressed(finding.line_no - 1, &finding.rule) {
             findings.push(finding);
@@ -405,6 +490,23 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
                 add("integrity/py-pass-body", Severity::Warning, snippet(raw));
             }
         }
+        if is_test && code_line && any(test_sleep(), &code) {
+            add("integrity/test-sleep", Severity::Warning, snippet(raw));
+        }
+        if is_test
+            && js_ts
+            && code_line
+            && !suppressed(i, "integrity/unterminated-expect")
+            && regex_match(expect_call(), bare)
+        {
+            if let Some(reason) = unterminated_expect_reason(lines, &kinds, i, profile, bare) {
+                add(
+                    "integrity/unterminated-expect",
+                    Severity::Warning,
+                    reason.to_owned(),
+                );
+            }
+        }
         if !is_test {
             let comment = if code_line {
                 inline_comment(raw, profile)
@@ -428,6 +530,50 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
                     || (regex_match(throw_or_panic(), &code) && any(stub_throw(), raw)))
             {
                 add("integrity/stub-todo", Severity::Error, snippet(raw));
+            }
+        }
+    }
+    if is_test && js_ts {
+        let mut snap = 0usize;
+        let mut snap_idx = None;
+        let mut other = 0usize;
+        for (i, raw) in lines.iter().enumerate() {
+            if kinds[i] != LineKind::Code {
+                continue;
+            }
+            let code = strip_quoted_literals(raw);
+            if regex_match(snapshot_assert(), &code) {
+                if options
+                    .only_lines
+                    .map_or(true, |set| set.contains(&(i + 1)))
+                {
+                    snap += 1;
+                    if snap_idx.is_none() {
+                        snap_idx = Some(i);
+                    }
+                }
+                continue;
+            }
+            if regex_match(assert_stmt(), &code) {
+                other += 1;
+            }
+        }
+        if snap >= 2 && other == 0 {
+            if let Some(i) = snap_idx {
+                if !suppressed(i, "integrity/snapshot-only-test") {
+                    findings.push(
+                        Finding::new(
+                            &rel,
+                            "integrity/snapshot-only-test",
+                            Severity::Warning,
+                            i + 1,
+                            vec![lines[i].to_owned()],
+                        )
+                        .with_reason(format!(
+                            "{snap} snapshot assertion(s), 0 non-snapshot assertions"
+                        )),
+                    );
+                }
             }
         }
     }
