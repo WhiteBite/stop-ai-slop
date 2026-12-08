@@ -12,8 +12,14 @@ out of band. It binds a specific command, its observed exit status, a
 workspace snapshot digest, a consumer-issued single-use challenge, a policy
 id/version, validity window and verifier identity. Verification is offline:
 `--check-receipt --trusted-keyring <file> --challenge-store <dir>` re-checks
-the signature, key validity/revocation, policy, command, expiry, snapshot and
-challenge consumption, and fails closed on any mismatch. The native
+the signature, key validity/revocation, verifier binding, policy, command,
+expiry, snapshot and challenge consumption, and fails closed on any mismatch.
+Verifier binding is enforced two ways: `envelope.keyId` must equal
+`statement.verifier.keyId`, and the keyring entry's `verifierId` must equal
+`statement.verifier.id` — in a multi-verifier keyring a holder of any one
+non-revoked key cannot forge a receipt claiming another verifier's identity.
+Consumers can additionally pin the expected identity with
+`--expect-verifier <id>` and `--expect-key-id <id>`. The native
 (`crates/slop-cli`) receipt path remains v1-only; there is no Rust parity for
 the v2 protocol yet.
 
@@ -55,9 +61,10 @@ the v2 protocol yet.
   --challenge-store <dir>`): each challenge is a random 32-byte nonce with an
   expiry record; consumption is an atomic `O_EXCL` claim file, so concurrent
   verifiers cannot spend one challenge twice and a crash leaves the claim in
-  place (fail closed). `--check-receipt` consumes the challenge only after
-  signature, key, policy, command, time and snapshot checks have passed;
-  without `--challenge-store` verification fails.
+  place (fail closed). `--check-receipt` consumes the challenge only when
+  every other check (signature, key, verifier binding, policy, command, time
+  and snapshot) has passed, so a receipt that fails any check cannot burn a
+  valid challenge; without `--challenge-store` verification fails.
 
 ## What is and is not proven
 
@@ -92,7 +99,9 @@ tests only.
 ## Acceptance coverage
 
 `tests/receipt/trusted.mjs` covers: valid round-trip, forged/modified
-statements and signatures, unknown/revoked/not-yet-valid/expired keys,
+statements and signatures, verifier-binding attacks (a key attesting under
+another verifier's id, `envelope.keyId` vs `statement.verifier.keyId`
+mismatch, keyring `verifierId` mismatch), unknown/revoked/not-yet-valid/expired keys,
 policy/command/verifier/exit-code/challenge expectation mismatches, replay
 (single and concurrent consumption), expired and unknown challenges,
 snapshot mutation (added, deleted, modified files), nonzero exit recording,

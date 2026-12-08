@@ -227,6 +227,34 @@ try {
   const ring3 = loadTrustedKeyring(writeTempJson(rotated))
   assert.equal(verifyTrustedReceipt({ envelope: oldRes.envelope, keyring: ring3, root: ws, challengeStoreDir: store }).ok, false, "revoked key must fail even with valid signature")
 
+  const multiRing = loadTrustedKeyring(writeTempJson(keyringJson({
+    [pair.keyId]: keyringEntry({ verifierId: "verifier-1", publicKey: pair.publicKey }),
+    [otherPair.keyId]: keyringEntry({ verifierId: "verifier-2", publicKey: otherPair.publicKey }),
+  })))
+  const crossVerifier = await attestCommand({ cmd: goodCmd, root: ws, signer: oldSigner, challenge: issueChallenge(store).challenge, policy, verifierId: "verifier-1" })
+  const crossVerify = verifyTrustedReceipt({ envelope: crossVerifier.envelope, keyring: multiRing, root: ws, challengeStoreDir: store })
+  assert.equal(crossVerify.ok, false, "verifier-2 key must not attest as verifier-1")
+  assert.ok(crossVerify.failures.some((f) => /verifierId does not match/.test(f)), JSON.stringify(crossVerify.failures))
+
+  const claimedKeyId = "ed25519-claimedbinding1"
+  const claimedSigner = { alg: "Ed25519", keyId: claimedKeyId, sign: signer.sign }
+  const claimedRes = await attestCommand({ cmd: goodCmd, root: ws, signer: claimedSigner, challenge: issueChallenge(store).challenge, policy, verifierId: "verifier-1" })
+  const claimedRing = loadTrustedKeyring(writeTempJson(keyringJson({
+    [claimedKeyId]: keyringEntry({ verifierId: "verifier-1", publicKey: pair.publicKey }),
+    [pair.keyId]: keyringEntry({ verifierId: "verifier-1", publicKey: pair.publicKey }),
+  })))
+  const swappedKey = verifyTrustedReceipt({ envelope: { ...claimedRes.envelope, keyId: pair.keyId }, keyring: claimedRing, root: ws, challengeStoreDir: store })
+  assert.equal(swappedKey.ok, false, "envelope.keyId must equal statement.verifier.keyId")
+  assert.ok(swappedKey.failures.some((f) => /keyId does not match/.test(f)), JSON.stringify(swappedKey.failures))
+  const wrongVerifierRing = loadTrustedKeyring(writeTempJson(keyringJson({
+    [claimedKeyId]: keyringEntry({ verifierId: "verifier-9", publicKey: pair.publicKey }),
+  })))
+  const wrongVerifier = verifyTrustedReceipt({ envelope: claimedRes.envelope, keyring: wrongVerifierRing, root: ws, challengeStoreDir: store })
+  assert.equal(wrongVerifier.ok, false, "keyring verifierId must equal statement.verifier.id")
+  assert.ok(wrongVerifier.failures.some((f) => /verifierId does not match/.test(f)), JSON.stringify(wrongVerifier.failures))
+  const claimedOk = verifyTrustedReceipt({ envelope: claimedRes.envelope, keyring: claimedRing, root: ws, challengeStoreDir: store })
+  assert.equal(claimedOk.ok, true, `correct binding still verifies: ${JSON.stringify(claimedOk.failures)}`)
+
   const expiredChallenge = issueChallenge(store, { ttlMs: 1000 })
   await new Promise((r) => setTimeout(r, 1100))
   const chRes = await attest({ challenge: expiredChallenge.challenge })
@@ -260,9 +288,13 @@ try {
   const issue = spawnSync(process.execPath, [cli, "--issue-challenge", "--challenge-store", join(dir, "cli-store")], { cwd: cliRepo, encoding: "utf8", timeout: 30000 })
   assert.equal(issue.status, 0, issue.stderr)
   const cliChallenge = JSON.parse(issue.stdout).challenge
+  const cliKeyId = Object.keys(JSON.parse(readFileSync(join(cliRepo, "keys", "keyring.json"), "utf8")).keys)[0]
   const cliAttest = spawnSync(process.execPath, [cli, "--verify", "--attest", "--cmd", `"${process.execPath}" -e "process.exit(0)"`, "--challenge", cliChallenge, "--attest-key", "keys/ci.key.json", "--attest-verifier", "ci", "--attest-policy", "rel@1"], { cwd: cliRepo, encoding: "utf8", timeout: 60000 })
   assert.equal(cliAttest.status, 0, cliAttest.stderr)
-  const cliCheck = spawnSync(process.execPath, [cli, "--check-receipt", "--trusted-keyring", "keys/keyring.json", "--challenge-store", join(dir, "cli-store"), "--expect-policy", "rel@1"], { cwd: cliRepo, encoding: "utf8", timeout: 30000 })
+  const cliWrongVerifier = spawnSync(process.execPath, [cli, "--check-receipt", "--trusted-keyring", "keys/keyring.json", "--challenge-store", join(dir, "cli-store"), "--expect-verifier", "mallory"], { cwd: cliRepo, encoding: "utf8", timeout: 30000 })
+  assert.equal(cliWrongVerifier.status, 1, "wrong --expect-verifier must fail the gate")
+  assert.match(cliWrongVerifier.stdout, /verifierId mismatch|verifier\.id mismatch/)
+  const cliCheck = spawnSync(process.execPath, [cli, "--check-receipt", "--trusted-keyring", "keys/keyring.json", "--challenge-store", join(dir, "cli-store"), "--expect-policy", "rel@1", "--expect-verifier", "ci", "--expect-key-id", cliKeyId], { cwd: cliRepo, encoding: "utf8", timeout: 30000 })
   assert.equal(cliCheck.status, 0, cliCheck.stdout + cliCheck.stderr)
   const cliReplay = spawnSync(process.execPath, [cli, "--check-receipt", "--trusted-keyring", "keys/keyring.json", "--challenge-store", join(dir, "cli-store")], { cwd: cliRepo, encoding: "utf8", timeout: 30000 })
   assert.equal(cliReplay.status, 1, "replayed challenge must fail the gate")

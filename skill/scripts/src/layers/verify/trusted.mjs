@@ -450,6 +450,9 @@ export function verifyTrustedReceipt(opts = {}) {
   if (entry === undefined) return { ok: false, failures: [`signing key ${sanitizeQuotedSnippet(envelope.keyId, 60)} is not in the trusted keyring`] }
   failures.push(...keyWindowFailures(entry, now))
   if (entry.revoked !== false || entry.alg !== "Ed25519" || !validPublicJwk(entry.publicKey)) failures.push("trusted keyring entry is invalid")
+  // The signing key must be the one the statement claims, and the keyring must bind it to the claimed verifier.
+  if (envelope.keyId !== statement.verifier.keyId) failures.push("envelope keyId does not match statement.verifier.keyId")
+  if (entry.verifierId !== statement.verifier.id) failures.push("trusted keyring verifierId does not match statement.verifier.id")
   let signatureValid = false
   try {
     const keyObject = createPublicKey({ key: entry.publicKey, format: "jwk" })
@@ -457,7 +460,7 @@ export function verifyTrustedReceipt(opts = {}) {
   } catch {
     signatureValid = false
   }
-  if (!signatureValid) return { ok: false, failures: ["Ed25519 signature verification failed"], statement }
+  if (!signatureValid) return { ok: false, failures: [...failures, "Ed25519 signature verification failed"], statement }
   const issued = Date.parse(statement.issuedAt)
   const expires = Date.parse(statement.expiresAt)
   if (issued > now + CLOCK_SKEW_MS) failures.push("statement issuedAt is in the future")
@@ -477,14 +480,17 @@ export function verifyTrustedReceipt(opts = {}) {
   } else {
     failures.push("no workspace root supplied; snapshot cannot be re-verified")
   }
-  if (typeof challengeStoreDir === "string" && challengeStoreDir !== "") {
-    try {
-      consumeChallenge(challengeStoreDir, statement.challenge, { now, digest: createHash("sha256").update(canonicalJson(statement)).digest("hex") })
-    } catch (error) {
-      failures.push(`challenge rejected: ${error.message}`)
+  // The challenge is spent only when every other check passed, so a failing receipt cannot burn a valid challenge.
+  if (failures.length === 0) {
+    if (typeof challengeStoreDir === "string" && challengeStoreDir !== "") {
+      try {
+        consumeChallenge(challengeStoreDir, statement.challenge, { now, digest: createHash("sha256").update(canonicalJson(statement)).digest("hex") })
+      } catch (error) {
+        failures.push(`challenge rejected: ${error.message}`)
+      }
+    } else {
+      failures.push("no challenge store supplied; single-use replay protection cannot be enforced")
     }
-  } else {
-    failures.push("no challenge store supplied; single-use replay protection cannot be enforced")
   }
   return { ok: failures.length === 0, failures, statement }
 }

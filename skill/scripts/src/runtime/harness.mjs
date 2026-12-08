@@ -239,6 +239,7 @@ export function cmdUnusedIgnores(paths, opts = {}) {
       excludePaths: ctx.excludePaths,
       genCtx: ctx.genCtx,
       commentOptions: configOptions(ctx.config),
+      forbiddenCapabilities: ctx.config?.archForbiddenCapabilities ?? [],
     })
     return finishHarness(findings, ctx.config, opts)
   } catch (error) {
@@ -393,6 +394,8 @@ export function cmdCheckReceipt(opts = {}) {
           policyId: expectedPolicy?.id,
           policyVersion: expectedPolicy?.version,
           challenge: opts.expectChallenge ?? undefined,
+          verifierId: opts.expectVerifier ?? undefined,
+          keyId: opts.expectKeyId ?? undefined,
           excludePaths: ctx.excludePaths,
         },
       })

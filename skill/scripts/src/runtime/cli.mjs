@@ -79,6 +79,8 @@ const VALUE_FLAGS = new Set([
   "--expect-cmd",
   "--expect-policy",
   "--expect-challenge",
+  "--expect-verifier",
+  "--expect-key-id",
   "--key-out",
   "--keyring-out",
 ])
@@ -317,6 +319,8 @@ export const KNOWN_FLAGS = new Set([
   "--expect-cmd",
   "--expect-policy",
   "--expect-challenge",
+  "--expect-verifier",
+  "--expect-key-id",
   "--issue-challenge",
   "--dev-keygen",
   "--key-out",
@@ -436,6 +440,8 @@ const HARNESS_FLAG_SPECS = [
   { flag: "--expect-cmd", key: "expectCmd", fallback: null, msg: () => "slop-gate: --expect-cmd требует ожидаемую команду" },
   { flag: "--expect-policy", key: "expectPolicy", fallback: null, msg: () => "slop-gate: --expect-policy требует <id>@<version>" },
   { flag: "--expect-challenge", key: "expectChallenge", fallback: null, msg: () => "slop-gate: --expect-challenge требует 64-hex nonce" },
+  { flag: "--expect-verifier", key: "expectVerifier", fallback: null, msg: () => "slop-gate: --expect-verifier требует id верификатора" },
+  { flag: "--expect-key-id", key: "expectKeyId", fallback: null, msg: () => "slop-gate: --expect-key-id требует id ключа" },
   { flag: "--key-out", key: "keyOut", fallback: null, msg: () => "slop-gate: --key-out требует путь к файлу ключа" },
   { flag: "--keyring-out", key: "keyringOut", fallback: null, msg: () => "slop-gate: --keyring-out требует путь к файлу keyring" },
 ]
@@ -708,7 +714,7 @@ export function main(argv) {
     console.error("slop-gate: --attest-verifier requires --verify or --dev-keygen")
     return 2
   }
-  const trustedFlags = ["--trusted-keyring", "--expect-cmd", "--expect-policy", "--expect-challenge"]
+  const trustedFlags = ["--trusted-keyring", "--expect-cmd", "--expect-policy", "--expect-challenge", "--expect-verifier", "--expect-key-id"]
   if (!argv.includes("--check-receipt") && trustedFlags.some((flag) => argv.includes(flag))) {
     console.error("slop-gate: trusted receipt flags require --check-receipt")
     return 2
