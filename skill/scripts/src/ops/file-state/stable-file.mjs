@@ -53,8 +53,7 @@ export function assertSnapshot(path, original, label) {
 }
 
 // Optimistic checks are not a filesystem transaction; parent and rename races remain.
-export function writeStableFile(path, original, text, label, mode) {
-  const bytes = Buffer.from(text, "utf8")
+export function writeStableFileBytes(path, original, bytes, label, mode) {
   if (bytes.length > MAX_INSTALL_BYTES) throw new Error(`updated ${label} exceeds 4 MiB`)
   if (original && (original.info.mode & 0o222n) === 0n) throw new Error(`${label} is read-only`)
   assertNoSymlinkComponents(path)
@@ -80,4 +79,8 @@ export function writeStableFile(path, original, text, label, mode) {
   } finally {
     try { if (fd !== null) closeSync(fd) } finally { if (created) rmSync(temp, { force: true }) }
   }
+}
+
+export function writeStableFile(path, original, text, label, mode) {
+  return writeStableFileBytes(path, original, Buffer.from(text, "utf8"), label, mode)
 }

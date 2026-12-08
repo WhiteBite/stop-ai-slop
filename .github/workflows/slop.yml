@@ -56,6 +56,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/symlinks.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/rules-security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/package-stability.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/install-rollback.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/precommit-stability.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/hook-stability.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/rules-stability.mjs

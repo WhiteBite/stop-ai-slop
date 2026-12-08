@@ -1,8 +1,8 @@
-import { mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
-import { MAX_INSTALL_BYTES, readOptionalStableFile, writeStableFile } from "./stable-file.mjs"
+import { MAX_INSTALL_BYTES, readOptionalStableFile, readStableFile, writeStableFile, writeStableFileBytes } from "./stable-file.mjs"
 
 export function readInstallText(root, rel) {
   const snapshot = readOptionalStableFile(join(root, rel), rel)
@@ -18,14 +18,42 @@ export function planInstallWrite(rel, snapshot, text, message) {
   return { rel, snapshot, text, mode, message }
 }
 
+function restorePlan(root, plan) {
+  const file = join(root, plan.rel)
+  const written = Buffer.from(plan.text, "utf8")
+  if (plan.snapshot === null) {
+    if (!existsSync(file)) return true
+    const current = readStableFile(file, plan.rel)
+    if (!current.bytes.equals(written)) return false
+    rmSync(file)
+    return true
+  }
+  const current = readStableFile(file, plan.rel)
+  if (!current.bytes.equals(written)) return false
+  writeStableFileBytes(file, current, plan.snapshot.bytes, plan.rel, Number(plan.snapshot.info.mode & 0o7777n))
+  return true
+}
+
+// Rollback is best-effort: files changed by others after our write are left alone.
 export function applyInstallPlans(root, plans) {
-  for (const plan of plans) {
-    if (plan.text !== undefined) {
-      const file = join(root, plan.rel)
-      assertNoSymlinkComponents(file)
-      mkdirSync(dirname(file), { recursive: true })
-      writeStableFile(file, plan.snapshot, plan.text, plan.rel, plan.mode)
+  const applied = []
+  try {
+    for (const plan of plans) {
+      if (plan.text !== undefined) {
+        const file = join(root, plan.rel)
+        assertNoSymlinkComponents(file)
+        mkdirSync(dirname(file), { recursive: true })
+        writeStableFile(file, plan.snapshot, plan.text, plan.rel, plan.mode)
+        applied.push(plan)
+      }
+      console.log(`slop-gate: ${plan.rel} — ${plan.message}`)
     }
-    console.log(`slop-gate: ${plan.rel} — ${plan.message}`)
+  } catch (error) {
+    const unrestored = []
+    for (const plan of applied.reverse()) {
+      try { if (!restorePlan(root, plan)) unrestored.push(plan.rel) } catch { unrestored.push(plan.rel) }
+    }
+    const detail = unrestored.length ? `; rollback incomplete, left as installed: ${unrestored.join(", ")}` : "; rolled back"
+    throw new Error(`${error instanceof Error ? error.message : String(error)}${detail}`)
   }
 }
