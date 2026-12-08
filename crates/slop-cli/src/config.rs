@@ -168,6 +168,8 @@ impl Config {
 
     pub(crate) fn parse(root: &Path, text: &str) -> Result<Self, String> {
         let path = root.join(".stop-ai-slop.yaml");
+        // Node parseConfigText strips a leading BOM before splitting lines.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut config = Self::default();
         let mut section = "";
         let mut entry_indent = 0;

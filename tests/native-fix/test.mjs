@@ -19,10 +19,10 @@ try {
   const b = "const x = 1\r\n// one sentence\r\n// next sentence\r\nconst y = 2\r\n"
   writeFileSync(file("a.ts"), a); writeFileSync(file("b.ts"), b)
   const preview = run(["--fix", "--dry-run"])
-  assert.equal(preview.status, 0, preview.stderr); assert.match(preview.stdout, /a.ts: remove lines 2,3/)
+  assert.equal(preview.status, 0, preview.stderr); assert.match(preview.stdout, /a\.ts: remove lines 2,3/)
   assert.equal(readFileSync(file("a.ts"), "utf8"), a); assert.equal(readFileSync(file("b.ts"), "utf8"), b)
   const fixed = run(["--fix"])
-  assert.equal(fixed.status, 0, fixed.stderr); assert.match(fixed.stdout, /removed 4 comment line/)
+  assert.equal(fixed.status, 0, fixed.stderr); assert.match(fixed.stdout, /applied 4 change\(s\) in 2 file\(s\)/)
   assert.equal(readFileSync(file("a.ts"), "utf8"), "const x = 1\nconst y = 2\n")
   assert.equal(readFileSync(file("b.ts"), "utf8"), "const x = 1\r\nconst y = 2\r\n")
   assert.equal(run(["--fix"]).status, 0)
@@ -36,9 +36,20 @@ try {
   rmSync(file("gen.ts"))
   const inline = "const old = 1 // was x, now y\n"
   writeFileSync(file("inline.ts"), inline)
-  const untouched = run(["--fix"])
-  assert.equal(untouched.status, 1); assert.match(untouched.stdout, /changelog-marker/); assert.equal(readFileSync(file("inline.ts"), "utf8"), inline)
+  const repaired = run(["--fix"])
+  assert.equal(repaired.status, 0, repaired.stderr)
+  assert.equal(readFileSync(file("inline.ts"), "utf8"), "const old = 1\n")
   rmSync(file("inline.ts"))
+  const steps = "const a = 1\n// step 1: do the thing\n// step 2: do another\nconst b = 2\n"
+  writeFileSync(file("steps.ts"), steps)
+  assert.equal(run(["--fix"]).status, 0)
+  assert.equal(readFileSync(file("steps.ts"), "utf8"), "const a = 1\nconst b = 2\n")
+  rmSync(file("steps.ts"))
+  const invisible = "const r = 1\u200b + 2\n"
+  writeFileSync(file("zw.ts"), invisible)
+  assert.equal(run(["--fix"]).status, 0)
+  assert.equal(readFileSync(file("zw.ts"), "utf8"), "const r = 1 + 2\n")
+  rmSync(file("zw.ts"))
   const suppressed = "const x = 1\n// stop-ai-slop-ignore-next-line\n// alpha beta\n// gamma delta\n"
   writeFileSync(file("suppressed.ts"), suppressed)
   run(["--fix"]); assert.match(readFileSync(file("suppressed.ts"), "utf8"), /stop-ai-slop-ignore-next-line/)

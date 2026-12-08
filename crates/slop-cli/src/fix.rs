@@ -3,16 +3,17 @@ use crate::{
     baseline_edit::safe_root, collect_with_policy, config::Config, relative, safe_write, Options,
 };
 use slop_core::{
-    baseline::{js_whitespace, Baseline},
+    baseline::{js_trim, js_whitespace, Baseline},
     diskio::is_scannable,
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
     marker_scan::{detect_selected, MarkerOptions},
-    profiles::{profile_for, Profile},
+    profiles::{inline_marker_at, is_comment_line, profile_for, Profile},
+    unicode::strip_bad_invisibles,
     Finding,
 };
 use slop_format::{fails_gate, findings_to_text};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Component, Path, PathBuf},
 };
@@ -22,7 +23,14 @@ struct Plan {
     rel: String,
     original: safe_write::Snapshot,
     replacement: Vec<u8>,
-    lines: Vec<usize>,
+    ops: usize,
+    removed: BTreeSet<usize>,
+    replaced: BTreeMap<usize, String>,
+}
+
+struct FixPlan {
+    removed: BTreeSet<usize>,
+    replaced: BTreeMap<usize, String>,
 }
 
 pub(crate) fn no_symlinks(root: &Path, path: &Path) -> Result<(), String> {
@@ -43,16 +51,357 @@ pub(crate) fn no_symlinks(root: &Path, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn safe_comment(line: &str, profile: &Profile, index: usize) -> bool {
-    let trimmed = line.trim_start_matches(js_whitespace);
-    if index == 0 && trimmed.starts_with("#!") {
-        return false;
+fn word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+fn directive_hit(line: &str, next_only: bool) -> bool {
+    const NEEDLE: &str = "stop-ai-slop-ignore-";
+    let mut offset = 0;
+    while let Some(found) = line[offset..].find(NEEDLE) {
+        let pos = offset + found + NEEDLE.len();
+        let rest = &line[pos..];
+        for kind in ["next-line", "line", "file"] {
+            if next_only && kind != "next-line" {
+                continue;
+            }
+            if let Some(after) = rest.strip_prefix(kind) {
+                if after.chars().next().is_none_or(|c| !word_char(c)) {
+                    return true;
+                }
+            }
+        }
+        offset = pos;
     }
-    !line.contains("stop-ai-slop-ignore-")
-        && profile
-            .prefixes
-            .iter()
-            .any(|p| ["//", "#", "--", ";", "%", "!"].contains(p) && trimmed.starts_with(p))
+    false
+}
+
+fn suppress_any(line: &str) -> bool {
+    directive_hit(line, false)
+}
+
+fn suppress_next(line: &str) -> bool {
+    directive_hit(line, true)
+}
+
+fn block_opener(text: &str) -> bool {
+    [
+        "/*", "<!--", "<#", "(*", "###", "{{!-", "{{/*", "--[[", "{-", "#[", "=#",
+    ]
+    .iter()
+    .any(|open| text.starts_with(open))
+}
+
+fn ws_len(text: &str) -> usize {
+    text.chars()
+        .take_while(|c| js_whitespace(*c))
+        .map(char::len_utf8)
+        .sum()
+}
+
+/// Byte length of `word` when `text` opens with it under JS `/i` folding.
+fn word_prefix_len(text: &str, word: &str) -> Option<usize> {
+    let mut len = 0;
+    let mut chars = text.chars();
+    for expected in word.chars() {
+        let actual = chars.next()?;
+        if actual.to_lowercase().to_string() != expected.to_lowercase().to_string() {
+            return None;
+        }
+        len += actual.len_utf8();
+    }
+    Some(len)
+}
+
+const STEP_SEPARATORS: &[char] = &[':', '.', '、', ')', '\u{2013}', '\u{2014}', '-'];
+
+/// Byte length of the Node STEP_PREFIX_FIX match, if the text opens with one.
+fn step_prefix_len(text: &str) -> Option<usize> {
+    fn tail(text: &str) -> usize {
+        let first = ws_len(text);
+        let rest = &text[first..];
+        let sep = rest
+            .chars()
+            .next()
+            .filter(|c| STEP_SEPARATORS.contains(c))
+            .map_or(0, char::len_utf8);
+        first + sep + ws_len(&rest[sep..])
+    }
+    for word in ["step", "шаг", "schritt", "étape", "paso"] {
+        let Some(word_len) = word_prefix_len(text, word) else {
+            continue;
+        };
+        let after_word = &text[word_len..];
+        let spaces = ws_len(after_word);
+        if spaces == 0 {
+            continue;
+        }
+        let digits_text = &after_word[spaces..];
+        let digits = digits_text.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 {
+            continue;
+        }
+        return Some(word_len + spaces + digits + tail(&digits_text[digits..]));
+    }
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    if digits > 0 && text.as_bytes().get(digits) == Some(&b'.') {
+        return Some(digits + 1 + tail(&text[digits + 1..]));
+    }
+    None
+}
+
+fn byte_run(bytes: &[u8], byte: u8) -> usize {
+    bytes.iter().take_while(|c| **c == byte).count()
+}
+
+/// Byte length of the Node COMMENT_LEAD_FIX marker plus surrounding whitespace.
+fn comment_lead_len(raw: &str) -> Option<usize> {
+    let first = ws_len(raw);
+    let body = &raw[first..];
+    let b = body.as_bytes();
+    let marker = if byte_run(b, b'/') >= 2 {
+        byte_run(b, b'/')
+    } else if byte_run(b, b'#') >= 1 {
+        byte_run(b, b'#')
+    } else if byte_run(b, b'-') >= 2 {
+        byte_run(b, b'-')
+    } else if byte_run(b, b';') >= 1 {
+        byte_run(b, b';')
+    } else if byte_run(b, b'%') >= 1 {
+        byte_run(b, b'%')
+    } else if byte_run(b, b':') >= 2 {
+        byte_run(b, b':')
+    } else if byte_run(b, b'.') >= 2 {
+        byte_run(b, b'.')
+    } else if b.first() == Some(&b'!') {
+        1
+    } else if b.starts_with(b"(*") {
+        1 + byte_run(&b[1..], b'*')
+    } else if b.starts_with(b"<!-") && byte_run(&b[3..], b'-') >= 1 {
+        3 + byte_run(&b[3..], b'-')
+    } else if b.starts_with(b"{{!") {
+        if b.get(3) == Some(&b'-') {
+            if b.get(4) == Some(&b'-') {
+                5
+            } else {
+                4
+            }
+        } else {
+            3
+        }
+    } else {
+        return None;
+    };
+    Some(first + marker + ws_len(&body[marker..]))
+}
+
+/// Byte length of the Node stripCommentMarker prefix alternative plus one space.
+fn strip_marker_len(text: &str) -> Option<usize> {
+    let b = text.as_bytes();
+    let marker = if byte_run(b, b'/') >= 2 {
+        byte_run(b, b'/')
+    } else if b.starts_with(b"/*") {
+        1 + byte_run(&b[1..], b'*')
+    } else if byte_run(b, b'*') >= 1 {
+        byte_run(b, b'*')
+    } else if byte_run(b, b'#') >= 1 {
+        byte_run(b, b'#')
+    } else if byte_run(b, b'-') >= 2 {
+        byte_run(b, b'-')
+    } else if byte_run(b, b';') >= 1 {
+        byte_run(b, b';')
+    } else if byte_run(b, b'%') >= 1 {
+        byte_run(b, b'%')
+    } else if byte_run(b, b'!') >= 1 {
+        byte_run(b, b'!')
+    } else if b.starts_with(b"(*") {
+        1 + byte_run(&b[1..], b'*')
+    } else if b.starts_with(b"<!") && byte_run(&b[2..], b'-') >= 2 {
+        2 + byte_run(&b[2..], b'-')
+    } else if byte_run(b, b':') >= 2 {
+        byte_run(b, b':')
+    } else if byte_run(b, b'.') >= 2 {
+        byte_run(b, b'.')
+    } else if b.first() == Some(&b'\'') {
+        byte_run(b, b'\'')
+    } else if b.first() == Some(&b'"') {
+        byte_run(b, b'"')
+    } else if b.starts_with(b"{{!") {
+        if b.get(3) == Some(&b'-') {
+            if b.get(4) == Some(&b'-') {
+                5
+            } else {
+                4
+            }
+        } else {
+            3
+        }
+    } else if b.starts_with(b"{{/*") {
+        3 + byte_run(&b[3..], b'*')
+    } else {
+        return None;
+    };
+    let mut total = marker;
+    if let Some(c) = text[marker..].chars().next() {
+        if js_whitespace(c) {
+            total += c.len_utf8();
+        }
+    }
+    Some(total)
+}
+
+/// Node `stripCommentMarker`: drops the comment opener, a trailing `*/` and triple-quote wrappers.
+fn strip_comment_marker(line: &str) -> String {
+    let mut text = js_trim(line);
+    if let Some(len) = strip_marker_len(text) {
+        text = &text[len..];
+    }
+    let text = text.strip_suffix("*/").unwrap_or(text);
+    let mut out = text.to_owned();
+    let prefixed = out.len() >= 4
+        && matches!(out.as_bytes()[0], b'r' | b'b' | b'f')
+        && (out[1..].starts_with("\"\"\"") || out[1..].starts_with("'''"));
+    if prefixed {
+        out = out[4..].to_owned();
+    } else if out.starts_with("\"\"\"") || out.starts_with("'''") {
+        out = out[3..].to_owned();
+    }
+    if out.ends_with("\"\"\"") || out.ends_with("'''") {
+        out.truncate(out.len() - 3);
+    }
+    out
+}
+
+/// Node `planFixes`: maps detector findings to line removals and rewrites.
+fn plan_fixes(lines: &[String], profile: &Profile, findings: &[Finding]) -> FixPlan {
+    let mut plan = FixPlan {
+        removed: BTreeSet::new(),
+        replaced: BTreeMap::new(),
+    };
+    for finding in findings {
+        let line_no = finding.line_no.max(1);
+        let raw = lines.get(line_no - 1).map(String::as_str).unwrap_or("");
+        if suppress_any(raw) {
+            continue;
+        }
+        match finding.rule.as_str() {
+            "multi-line-comment" | "vend/file-summary-header" => {
+                for k in 0..finding.lines.len() {
+                    let ln = line_no + k;
+                    let target = lines.get(ln - 1).map(String::as_str).unwrap_or("");
+                    if !suppress_any(target) {
+                        plan.removed.insert(ln);
+                    }
+                }
+            }
+            "changelog-marker"
+            | "vend/section-divider"
+            | "vend/cross-file-ref"
+            | "vend/obvious-comment" => {
+                if block_opener(js_trim(raw)) {
+                    continue;
+                }
+                if is_comment_line(raw, profile) {
+                    plan.removed.insert(line_no);
+                } else if let Some(marker) = inline_marker_at(raw, profile) {
+                    plan.replaced.insert(
+                        line_no,
+                        raw[..marker.byte_offset]
+                            .trim_end_matches(js_whitespace)
+                            .to_owned(),
+                    );
+                } else {
+                    plan.removed.insert(line_no);
+                }
+            }
+            "vend/step-numbered" => {
+                if is_comment_line(raw, profile) {
+                    let stripped = strip_comment_marker(raw);
+                    if let Some(len) = step_prefix_len(&stripped) {
+                        let rest = js_trim(&stripped[len..]);
+                        if rest.is_empty() {
+                            plan.removed.insert(line_no);
+                        } else if let Some(lead) = comment_lead_len(raw) {
+                            plan.replaced
+                                .insert(line_no, format!("{}{rest}", &raw[..lead]));
+                        }
+                    }
+                } else if let Some(inline) = inline_marker_at(raw, profile) {
+                    let trimmed_comment = js_trim(&raw[inline.byte_offset..]);
+                    let stripped = strip_comment_marker(trimmed_comment);
+                    if let Some(len) = step_prefix_len(&stripped) {
+                        let rest = js_trim(&stripped[len..]);
+                        let lead = raw[..inline.byte_offset].trim_end_matches(js_whitespace);
+                        if rest.is_empty() {
+                            plan.replaced.insert(line_no, lead.to_owned());
+                        } else {
+                            let marker = match trimmed_comment.find(stripped.as_str()) {
+                                Some(index) => trimmed_comment[..index]
+                                    .trim_end_matches(js_whitespace)
+                                    .to_owned(),
+                                None => {
+                                    let mut head = trimmed_comment.to_owned();
+                                    if let Some(c) = head.chars().next_back() {
+                                        head.truncate(head.len() - c.len_utf8());
+                                    }
+                                    head.trim_end_matches(js_whitespace).to_owned()
+                                }
+                            };
+                            plan.replaced
+                                .insert(line_no, format!("{lead} {marker} {rest}"));
+                        }
+                    }
+                }
+            }
+            "vend/zero-width-chars" | "vend/bidi-controls" => {
+                let comment_start = if is_comment_line(raw, profile) {
+                    Some(0)
+                } else {
+                    Some(
+                        inline_marker_at(raw, profile)
+                            .map(|marker| marker.utf16_offset)
+                            .unwrap_or_else(|| raw.encode_utf16().count()),
+                    )
+                };
+                let cleaned = strip_bad_invisibles(raw, line_no - 1, comment_start);
+                if cleaned != raw {
+                    plan.replaced.insert(line_no, cleaned);
+                }
+            }
+            _ => {}
+        }
+    }
+    // a next-line directive whose target is being deleted would dangle
+    let keys: Vec<usize> = plan.removed.iter().copied().collect();
+    for k in keys {
+        if k >= 2
+            && !plan.removed.contains(&(k - 1))
+            && suppress_next(lines.get(k - 2).map(String::as_str).unwrap_or(""))
+        {
+            plan.removed.insert(k - 1);
+        }
+    }
+    plan
+}
+
+fn apply_plan(lines: &[String], plan: &FixPlan) -> Vec<String> {
+    lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, line)| {
+            let line_no = i + 1;
+            if plan.removed.contains(&line_no) {
+                None
+            } else {
+                Some(
+                    plan.replaced
+                        .get(&line_no)
+                        .cloned()
+                        .unwrap_or_else(|| line.clone()),
+                )
+            }
+        })
+        .collect()
 }
 
 fn detect(
@@ -120,65 +469,72 @@ fn execute(options: &Options) -> Result<u8, String> {
         {
             return Err(format!("{rel}: mixed or unsupported line endings"));
         }
-        let lines: Vec<_> = normalized.split('\n').collect();
+        let lines: Vec<String> = normalized.split('\n').map(str::to_owned).collect();
         let profile = profile_for(&rel).ok_or("unsupported file profile")?;
         let findings = detect(&rel, text, profile, &config, &generated)?;
-        let mut removed = BTreeSet::new();
-        for finding in &findings {
-            if !["multi-line-comment", "vend/file-summary-header"].contains(&finding.rule.as_str())
-            {
-                continue;
-            }
-            let start = finding.line_no.saturating_sub(1);
-            let end = start.saturating_add(finding.lines.len());
-            if start >= end
-                || end > lines.len()
-                || start > 0 && lines[start - 1].contains("stop-ai-slop-ignore-next-line")
-                || !(start..end).all(|i| safe_comment(lines[i], profile, i))
-            {
-                continue;
-            }
-            removed.extend(start..end);
-        }
-        if removed.is_empty() {
+        let plan = plan_fixes(&lines, profile, &findings);
+        let ops = plan.removed.len()
+            + plan
+                .replaced
+                .iter()
+                .filter(|entry| {
+                    let (line_no, value) = *entry;
+                    lines.get(*line_no - 1).is_none_or(|line| line != value)
+                })
+                .count();
+        if ops == 0 {
             remaining.extend(findings);
             continue;
         }
         if !options.dry_run && original.permissions.readonly() {
             return Err(format!("{rel}: target is read-only"));
         }
-        let new_text = lines
-            .iter()
-            .enumerate()
-            .filter_map(|(i, line)| (!removed.contains(&i)).then_some(*line))
-            .collect::<Vec<_>>()
-            .join(eol);
+        let new_lines = apply_plan(&lines, &plan);
+        let new_text = new_lines.join(eol);
+        if new_text.len() > 4 * 1024 * 1024 {
+            return Err(format!("{rel}: updated file exceeds 4 MiB"));
+        }
         remaining.extend(detect(&rel, &new_text, profile, &config, &generated)?);
         plans.push(Plan {
             path,
             rel,
             original,
             replacement: new_text.into_bytes(),
-            lines: removed.into_iter().map(|i| i + 1).collect(),
+            ops,
+            removed: plan.removed,
+            replaced: plan.replaced,
         });
     }
     let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
     let remaining = baseline.mask(remaining);
-    let changes: usize = plans.iter().map(|plan| plan.lines.len()).sum();
+    let changes: usize = plans.iter().map(|plan| plan.ops).sum();
     if options.dry_run {
         for plan in &plans {
-            println!(
-                "{}: remove lines {}",
-                plan.rel,
-                plan.lines
-                    .iter()
-                    .map(usize::to_string)
-                    .collect::<Vec<_>>()
-                    .join(",")
-            );
+            let mut parts = Vec::new();
+            if !plan.removed.is_empty() {
+                parts.push(format!(
+                    "remove lines {}",
+                    plan.removed
+                        .iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ));
+            }
+            if !plan.replaced.is_empty() {
+                parts.push(format!(
+                    "rewrite lines {}",
+                    plan.replaced
+                        .keys()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ));
+            }
+            println!("{}: {}", plan.rel, parts.join("; "));
         }
         println!(
-            "slop-gate: dry run: {changes} line(s) in {} file(s); {} finding(s) remain",
+            "slop-gate: dry run: {changes} change(s) in {} file(s); {} finding(s) remain",
             plans.len(),
             remaining.len()
         );
@@ -193,7 +549,7 @@ fn execute(options: &Options) -> Result<u8, String> {
         "{}",
         findings_to_text(&remaining, options.strict, options.language)
     );
-    println!("slop-gate: removed {changes} comment line(s) in {count} file(s)");
+    println!("slop-gate: applied {changes} change(s) in {count} file(s)");
     Ok(u8::from(fails_gate(&remaining, options.strict)))
 }
 

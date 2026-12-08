@@ -84,6 +84,8 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
         return None;
     }
     let text = String::from_utf8(input.bytes).ok()?;
+    // Node strips a leading BOM before parsing the hook config subset.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let mut section = "";
     let mut sub = "";
     for raw in text.split('\n') {
@@ -171,7 +173,7 @@ pub(crate) fn hook_config(root: &Path) -> Option<crate::config::Config> {
             }
         }
     }
-    crate::config::Config::parse(root, &text).ok()
+    crate::config::Config::parse(root, text).ok()
 }
 
 // Validate nested metadata before changing hook state; unsafe inputs delegate to Node.
