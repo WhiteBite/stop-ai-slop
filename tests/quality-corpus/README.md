@@ -10,6 +10,8 @@ node tests/quality-corpus/mine.mjs          # optional: rebuild mined.json from 
 node tests/quality-corpus/extract-real.mjs  # mined.json -> real-positives/real-negatives.json
 node tests/quality-corpus/build-corpus.mjs  # merge fragments + synthetic.mjs -> corpus.json
 node tests/quality-corpus/score.mjs         # report metrics
+node tests/quality-corpus/build-corpus.mjs --check  # corpus.json in sync with sources
+node tests/quality-corpus/score.mjs --check       # gate: see thresholds below
 ```
 
 `corpus.json` is committed; the `real-*.json` fragments and `synthetic.mjs`
@@ -52,6 +54,17 @@ a Kotlin regex) — suspected false positives kept as probes.
 Provenance mix: 31 git, 16 audit, 119 synthetic.
 Overall: TP=86 FN=0 FP=6 TN=74 — precision 93.5%, recall 100%, FPR 7.5%.
 Per-rule and per-split tables: `node tests/quality-corpus/score.mjs`.
+
+## CI gate
+
+`score.mjs --check` exits nonzero when the totals regress past pinned
+thresholds: **FN must stay 0** (any missed positive fails — recall is pinned
+at 100%) and **FP must stay ≤ 8** (baseline is 6; headroom of 2 absorbs
+label-borderline churn without hiding a real FP regression — FPR ≤ 10% on the
+80 clean entries). Both `--check` modes run in `.github/workflows/slop.yml`;
+`build-corpus.mjs --check` additionally fails when `corpus.json` drifts from
+its sources. Raising a threshold requires editing `MAX_FN`/`MAX_FP` in
+`score.mjs` and updating the baseline numbers above in the same commit.
 
 ## Methodology limits
 

@@ -7,6 +7,16 @@ import { detectCommentSlop } from "../../skill/scripts/src/detect.mjs"
 import { profileFor } from "../../skill/scripts/src/profiles.mjs"
 import { RULE_BY_ID } from "../../skill/scripts/src/rules.mjs"
 
+// Gate thresholds pinned to the 2026-11 baseline (FN=0, FP=6); rationale in README.md.
+const MAX_FN = 0
+const MAX_FP = 8
+const args = process.argv.slice(2)
+if (args.some((a) => a !== "--check")) {
+  console.error("usage: node tests/quality-corpus/score.mjs [--check]")
+  process.exit(2)
+}
+const CHECK = args.includes("--check")
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 const corpus = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
 
@@ -97,6 +107,18 @@ for (const d of disagreements) {
   if (d.otherFindings?.length) console.log(`   other rules fired: ${d.otherFindings.join(", ")}`)
 }
 console.log(`\n${disagreements.length} disagreements`)
+
+if (CHECK) {
+  const failures = []
+  if (totals.fn > MAX_FN) failures.push(`FN=${totals.fn} exceeds pinned maximum ${MAX_FN}`)
+  if (totals.fp > MAX_FP) failures.push(`FP=${totals.fp} exceeds pinned maximum ${MAX_FP}`)
+  if (failures.length > 0) {
+    console.error(`quality corpus gate FAILED: ${failures.join("; ")}`)
+    process.exitCode = 1
+  } else {
+    console.log(`quality corpus gate: passed (FN=${totals.fn}<=${MAX_FN}, FP=${totals.fp}<=${MAX_FP})`)
+  }
+}
 
 console.log(`
 == methodology ==
