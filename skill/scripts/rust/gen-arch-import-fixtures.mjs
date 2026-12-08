@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { extractRawImports } from "../src/arch/imports.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-arch-imports.json", import.meta.url))
 const snippets = [
   'import foo from "./foo"', 'import { foo, bar as baz, type Bee } from "./module"',
@@ -27,8 +27,4 @@ for (const rel of paths) for (const snippet of snippets) for (const prefix of ["
   cases.push({ rel, text, expected: extractRawImports(rel, text) })
 }
 const content = JSON.stringify(cases) + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-arch-import-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-arch-import-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-arch-import-fixtures: in sync")
-} else { console.error("usage: gen-arch-import-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-arch-import-fixtures", target, content })

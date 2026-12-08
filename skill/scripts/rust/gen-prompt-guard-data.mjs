@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { CONFIRMATION_TRAP_RE, PROMPT_GUARD_CONTEXT } from "../src/layers/epistemic/checks.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = new URL("../../../crates/slop-cli/src/prompt_guard_data.rs", import.meta.url)
 const content = [
@@ -10,8 +10,4 @@ const content = [
   `pub const CONTEXT: &str = ${JSON.stringify(PROMPT_GUARD_CONTEXT)};`,
   "",
 ].join("\n")
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("prompt guard data: wrote") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("prompt guard data: out of sync"); process.exitCode = 1 }
-  else console.log("prompt guard data: in sync")
-} else { console.error("usage: gen-prompt-guard-data.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-prompt-guard-data", target, content, wrote: "prompt guard data: wrote", inSync: "prompt guard data: in sync", outOfSync: "prompt guard data: out of sync" })

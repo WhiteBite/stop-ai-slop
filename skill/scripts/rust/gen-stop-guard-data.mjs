@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { COMPLETION_CLAIM_RE, SHELL_TAMPER_PATTERNS, SYCOPHANCY_RE } from "../src/layers/epistemic/checks.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target = new URL("../../../crates/slop-cli/src/stop_guard_data.rs", import.meta.url)
 const pattern = (re) => `(${JSON.stringify(re.source)}, ${JSON.stringify(re.flags)})`
 const content = [
@@ -14,8 +14,4 @@ const content = [
   ...SHELL_TAMPER_PATTERNS.map(({ tag, re }) => `    (${JSON.stringify(tag)}, ${JSON.stringify(re.source)}, ${JSON.stringify(re.flags)}),`),
   "];", "",
 ].join("\n")
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("stop guard data: wrote") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("stop guard data: out of sync"); process.exitCode = 1 }
-  else console.log("stop guard data: in sync")
-} else { console.error("usage: gen-stop-guard-data.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-stop-guard-data", target, content, wrote: "stop guard data: wrote", inSync: "stop guard data: in sync", outOfSync: "stop guard data: out of sync" })

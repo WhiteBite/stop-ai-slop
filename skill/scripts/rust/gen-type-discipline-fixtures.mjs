@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { checkTypeDisciplineLines } from "../src/integrity/type-discipline.mjs"
 import { fingerprint } from "../src/baseline.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-type-discipline.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -31,8 +31,4 @@ for (const [path, lines] of cases) for (const target of [null, new Set([1]), new
   rows.push([hex(path), hex(lines.join("\n")), target === null ? "-" : [...target].join(","), result].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-type-discipline-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-type-discipline-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-type-discipline-fixtures: in sync")
-} else { console.error("usage: gen-type-discipline-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-type-discipline-fixtures", target, content })

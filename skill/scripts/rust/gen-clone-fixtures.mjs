@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { computeCloneMetrics } from "../src/clone/checks.mjs"
 import { WORKSPACE_CASES } from "../gen-oracle.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-clones.json", import.meta.url))
 const base = [
@@ -56,8 +57,4 @@ for (const c of fixtures) for (const changed of [null, ["src/a.ts"], ["src/b.ts"
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }
 const content = JSON.stringify(cases, null, 2) + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-clone-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-clone-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-clone-fixtures: in sync")
-} else { console.error("usage: gen-clone-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-clone-fixtures", target, content })

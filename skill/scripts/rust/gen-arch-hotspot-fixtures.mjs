@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import {readFileSync,writeFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
 import {checkHotspotRot,measureNestingDepth} from "../src/arch/advanced.mjs"
 import {countSloc} from "../src/arch/checks.mjs"
 import {profileFor} from "../src/profiles.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target=fileURLToPath(new URL("../../../tests/oracle/v2-arch-hotspot.json",import.meta.url))
 const records=[
   {rel:"src/deep.ts",text:'export function f() {\n if (x) {\n  for (x of y) {\n   while (x) {\n    if (y) {\n     if (z) { doIt() }\n    }\n   }\n  }\n }\n}\n'},
@@ -23,6 +23,4 @@ for(const density of [null,0,0.05,1.25,2.55,12.25,99.95,100,1.005,7.35,50.45,33.
  }
 }
 const content=JSON.stringify(cases)+"\n"
-if(process.argv[2]==="--write"){writeFileSync(target,content);console.log("gen-arch-hotspot-fixtures: wrote fixtures")}
-else if(process.argv[2]==="--check"){if(readFileSync(target,"utf8")!==content){console.error("gen-arch-hotspot-fixtures: out of sync");process.exitCode=1}else console.log("gen-arch-hotspot-fixtures: in sync")}
-else {console.error("usage: gen-arch-hotspot-fixtures.mjs --write | --check");process.exitCode=2}
+runGenerator({ name: "gen-arch-hotspot-fixtures", target, content })

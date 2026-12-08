@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { checkUiFile } from "../src/layers/ui/checks.mjs"
 import { fingerprint } from "../src/baseline.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-ui-file.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -43,8 +43,4 @@ for (const path of paths) for (const text of samples) for (let project = 0; proj
   rows.push([hex(path), hex(text), project, result].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-ui-file-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-ui-file-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-ui-file-fixtures: in sync")
-} else { console.error("usage: gen-ui-file-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-ui-file-fixtures", target, content })

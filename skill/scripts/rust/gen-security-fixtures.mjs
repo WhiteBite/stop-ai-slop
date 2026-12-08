@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { detectCommentSlop } from "../src/detect.mjs"
 import { profileFor } from "../src/profiles.mjs"
 import { SECURITY_RULES } from "../src/rules.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-security-scan.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -34,8 +34,4 @@ function generate() {
   return rows.join("\n") + "\n"
 }
 const content = generate()
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-security-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-security-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-security-fixtures: in sync")
-} else { console.error("usage: gen-security-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-security-fixtures", target, content })

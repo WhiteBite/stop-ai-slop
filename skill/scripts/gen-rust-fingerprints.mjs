@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { runGenerator } from "./lib/run-generator.mjs"
 import { COMMENT_CASES } from "./gen-oracle.mjs"
 import { detectCommentSlop, isGeneratedFile, profileFor } from "./scan.mjs"
 import { SECURITY_RULES } from "./src/rules.mjs"
@@ -23,15 +24,4 @@ for (const sample of COMMENT_CASES) {
   for (const f of findings) rows.push([sample.name, f.rule, fingerprint(f), f.lines.map(hex).join(",")].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") {
-  writeFileSync(target, content)
-  console.log("gen-rust-fingerprints: wrote fixtures")
-} else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) {
-    console.error("gen-rust-fingerprints: out of sync; run node skill/scripts/gen-rust-fingerprints.mjs --write")
-    process.exitCode = 1
-  } else console.log("gen-rust-fingerprints: in sync")
-} else {
-  console.error("usage: gen-rust-fingerprints.mjs --write | --check")
-  process.exitCode = 2
-}
+runGenerator({ name: "gen-rust-fingerprints", target, content, outOfSync: "gen-rust-fingerprints: out of sync; run node skill/scripts/gen-rust-fingerprints.mjs --write" })

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { decodeText } from "../src/runtime/diskio.mjs"
 import { multisetDiffLines } from "../src/detect.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-io.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex")
@@ -24,8 +24,4 @@ function generate() {
   return rows.join("\n") + "\n"
 }
 const content = generate()
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-io-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-io-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-io-fixtures: in sync")
-} else { console.error("usage: gen-io-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-io-fixtures", target, content })

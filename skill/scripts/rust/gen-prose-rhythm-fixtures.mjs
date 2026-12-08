@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { deflateRawSync } from "node:zlib"
 import { checkProseText } from "../src/layers/prose/checks.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-prose-rhythm.json", import.meta.url))
 const sentence = "Amber birds cross calm water before morning light."
@@ -67,6 +67,4 @@ for (const c of cases) {
   c.expected = checkProseText(c.rel, c.text, { rhythm: c.rhythm, protectTerms: c.protectTerms ?? [] })
 }
 const content = JSON.stringify({ cases }) + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-prose-rhythm-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") { if (readFileSync(target, "utf8") !== content) { console.error("gen-prose-rhythm-fixtures: out of sync"); process.exitCode = 1 } else console.log("gen-prose-rhythm-fixtures: in sync") }
-else { console.error("usage: gen-prose-rhythm-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-prose-rhythm-fixtures", target, content })

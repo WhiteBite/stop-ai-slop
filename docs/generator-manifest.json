@@ -37,6 +37,7 @@
     {
       "script": "skill/scripts/gen-harness-support.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/ops/harness-surfaces.mjs",
         "skill/scripts/vendor/harness-kit/registry/harnesses.json",
         "skill/scripts/vendor/harness-kit/src/index.mjs"
@@ -88,6 +89,7 @@
       "script": "skill/scripts/gen-rust-fingerprints.mjs",
       "directInputs": [
         "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/scan.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/rules.mjs",
@@ -100,6 +102,7 @@
     {
       "script": "skill/scripts/gen-rust-rules.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/rules.mjs"
       ],
       "outputs": [
@@ -120,6 +123,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-analysis-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/checks.mjs"
       ],
       "outputs": [
@@ -129,6 +133,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-capability-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/advanced.mjs"
       ],
       "outputs": [
@@ -138,6 +143,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-context-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/imports.mjs"
       ],
       "outputs": [
@@ -147,6 +153,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-graph-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/graph.mjs"
       ],
       "outputs": [
@@ -156,6 +163,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-hotspot-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/advanced.mjs",
         "skill/scripts/src/arch/checks.mjs",
         "skill/scripts/src/profiles.mjs"
@@ -167,6 +175,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-import-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/imports.mjs"
       ],
       "outputs": [
@@ -176,6 +185,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-resolve-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/imports.mjs"
       ],
       "outputs": [
@@ -185,6 +195,7 @@
     {
       "script": "skill/scripts/rust/gen-arch-structure-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/arch/checks.mjs",
         "skill/scripts/src/profiles.mjs"
       ],
@@ -195,6 +206,7 @@
     {
       "script": "skill/scripts/rust/gen-clone-data.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/clone/checks.mjs"
       ],
       "outputs": [
@@ -205,6 +217,7 @@
       "script": "skill/scripts/rust/gen-clone-fixtures.mjs",
       "directInputs": [
         "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/clone/checks.mjs"
       ],
       "outputs": [
@@ -214,6 +227,7 @@
     {
       "script": "skill/scripts/rust/gen-comment-regex.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/markers.mjs"
       ],
       "outputs": [
@@ -223,6 +237,7 @@
     {
       "script": "skill/scripts/rust/gen-cross-reference-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/markers.mjs"
       ],
       "outputs": [
@@ -232,6 +247,7 @@
     {
       "script": "skill/scripts/rust/gen-drift-doc-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/drift/checks.mjs"
       ],
       "outputs": [
@@ -241,6 +257,7 @@
     {
       "script": "skill/scripts/rust/gen-drift-flags.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/runtime/cli.mjs"
       ],
       "outputs": [
@@ -250,6 +267,7 @@
     {
       "script": "skill/scripts/rust/gen-drift-import-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/drift/checks.mjs",
         "skill/scripts/src/runtime/git.mjs"
       ],
@@ -260,6 +278,7 @@
     {
       "script": "skill/scripts/rust/gen-drift-manifest-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/drift/checks.mjs"
       ],
       "outputs": [
@@ -269,6 +288,7 @@
     {
       "script": "skill/scripts/rust/gen-drift-nearest-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/drift/checks.mjs"
       ],
       "outputs": [
@@ -278,6 +298,7 @@
     {
       "script": "skill/scripts/rust/gen-explain-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/rules.mjs",
         "skill/scripts/src/runtime/harness-rules.mjs",
         "skill/scripts/src/runtime/i18n.mjs",
@@ -290,6 +311,7 @@
     {
       "script": "skill/scripts/rust/gen-format-catalog.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/rules.mjs",
         "skill/scripts/src/runtime/harness-rules.mjs",
         "skill/scripts/src/runtime/i18n.mjs",
@@ -302,6 +324,7 @@
     {
       "script": "skill/scripts/rust/gen-format-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/runtime/i18n.mjs",
         "skill/scripts/src/runtime/report.mjs"
       ],
@@ -312,6 +335,7 @@
     {
       "script": "skill/scripts/rust/gen-format-rules.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/messages.mjs",
         "skill/scripts/src/rules.mjs",
         "skill/scripts/src/runtime/harness-rules.mjs"
@@ -323,6 +347,7 @@
     {
       "script": "skill/scripts/rust/gen-generated-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/generated.mjs"
       ],
       "outputs": [
@@ -367,6 +392,7 @@
       "script": "skill/scripts/rust/gen-integrity-diff-fixtures.mjs",
       "directInputs": [
         "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/integrity/checks.mjs"
       ],
@@ -378,6 +404,7 @@
       "script": "skill/scripts/rust/gen-integrity-file-fixtures.mjs",
       "directInputs": [
         "skill/scripts/gen-oracle.mjs",
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/integrity/checks.mjs"
       ],
@@ -388,6 +415,7 @@
     {
       "script": "skill/scripts/rust/gen-integrity-file-patterns.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/integrity/checks.mjs"
       ],
       "outputs": [
@@ -397,6 +425,7 @@
     {
       "script": "skill/scripts/rust/gen-integrity-reward-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/integrity/checks.mjs",
         "skill/scripts/src/integrity/reward.mjs",
@@ -410,6 +439,7 @@
     {
       "script": "skill/scripts/rust/gen-integrity-reward-patterns.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/integrity/reward.mjs"
       ],
       "outputs": [
@@ -419,6 +449,7 @@
     {
       "script": "skill/scripts/rust/gen-integrity-security-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/integrity/security.mjs"
       ],
@@ -429,6 +460,7 @@
     {
       "script": "skill/scripts/rust/gen-integrity-security-patterns.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/integrity/security.mjs"
       ],
       "outputs": [
@@ -438,6 +470,7 @@
     {
       "script": "skill/scripts/rust/gen-io-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/detect.mjs",
         "skill/scripts/src/runtime/diskio.mjs"
       ],
@@ -461,6 +494,7 @@
     {
       "script": "skill/scripts/rust/gen-mcp-protocol-data.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/gate/mcp.mjs"
       ],
       "outputs": [
@@ -470,6 +504,7 @@
     {
       "script": "skill/scripts/rust/gen-mutation-data.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/verify/mutate.mjs"
       ],
       "outputs": [
@@ -490,6 +525,7 @@
     {
       "script": "skill/scripts/rust/gen-prompt-guard-data.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/epistemic/checks.mjs"
       ],
       "outputs": [
@@ -499,6 +535,7 @@
     {
       "script": "skill/scripts/rust/gen-prose-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/layers/prose/checks.mjs"
       ],
@@ -509,6 +546,7 @@
     {
       "script": "skill/scripts/rust/gen-prose-patterns.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/prose/checks.mjs"
       ],
       "outputs": [
@@ -518,6 +556,7 @@
     {
       "script": "skill/scripts/rust/gen-prose-rhythm-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/prose/checks.mjs"
       ],
       "outputs": [
@@ -527,6 +566,7 @@
     {
       "script": "skill/scripts/rust/gen-security-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/detect.mjs",
         "skill/scripts/src/profiles.mjs",
         "skill/scripts/src/rules.mjs"
@@ -538,7 +578,8 @@
     {
       "script": "skill/scripts/rust/gen-skill-version.mjs",
       "directInputs": [
-        "package.json"
+        "package.json",
+        "skill/scripts/lib/run-generator.mjs"
       ],
       "outputs": [
         "skill/version.json"
@@ -547,6 +588,7 @@
     {
       "script": "skill/scripts/rust/gen-stop-guard-data.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/epistemic/checks.mjs"
       ],
       "outputs": [
@@ -556,6 +598,7 @@
     {
       "script": "skill/scripts/rust/gen-suppression-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/detect.mjs",
         "skill/scripts/src/profiles.mjs",
         "skill/scripts/src/runtime/classify.mjs"
@@ -567,6 +610,7 @@
     {
       "script": "skill/scripts/rust/gen-type-discipline-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/integrity/type-discipline.mjs"
       ],
@@ -577,6 +621,7 @@
     {
       "script": "skill/scripts/rust/gen-type-discipline-patterns.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/integrity/type-discipline.mjs"
       ],
       "outputs": [
@@ -586,6 +631,7 @@
     {
       "script": "skill/scripts/rust/gen-ui-color-data.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/ui/wcag.mjs"
       ],
       "outputs": [
@@ -595,6 +641,7 @@
     {
       "script": "skill/scripts/rust/gen-ui-color-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/ui/wcag.mjs"
       ],
       "outputs": [
@@ -604,6 +651,7 @@
     {
       "script": "skill/scripts/rust/gen-ui-file-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
         "skill/scripts/src/layers/ui/checks.mjs"
       ],
@@ -614,6 +662,7 @@
     {
       "script": "skill/scripts/rust/gen-ui-patterns.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/ui/checks.mjs",
         "skill/scripts/src/layers/ui/snapshot.mjs",
         "skill/scripts/src/layers/ui/tokens.mjs"
@@ -625,6 +674,7 @@
     {
       "script": "skill/scripts/rust/gen-unicode-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/markers.mjs"
       ],
       "outputs": [
@@ -634,6 +684,7 @@
     {
       "script": "skill/scripts/rust/gen-why-fixtures.mjs",
       "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/markers.mjs"
       ],
       "outputs": [

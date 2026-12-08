@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { resolveLocalImport } from "../src/arch/imports.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-arch-resolve.json", import.meta.url))
 const files = ["src/a.ts", "src/a.tsx", "src/b/index.ts", "src/b/index.js", "src/js.mts", "src/c.cts", "src/sub/item.tsx", "src/lib.py", "src/pkg/__init__.py", "pkg/local.py", "pkg/inner/main.py", "pkg/inner/child.rs", "src/lib.rs", "src/foo.rs", "src/foo/mod.rs", "src/foo/bar.rs", "src/foo/baz/mod.rs", "go/main.go", "go/a_test.go", "go/a.go", "go/b.go", "root.go", "external.ts", "../outside.ts"]
 const entries = [
@@ -15,8 +15,4 @@ const specs = [".", "..", "./a", "./a.js", "./b", "../a", "../outside", "../../o
 const cases = []
 for (const from of paths) for (const spec of specs) for (const lang of ["js", "py", "go", "rs", "unknown"]) cases.push({ from, spec, lang, expected: resolveLocalImport(from, lang, spec, ctx) })
 const content = JSON.stringify({ files, entries, cases }) + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-arch-resolve-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-arch-resolve-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-arch-resolve-fixtures: in sync")
-} else { console.error("usage: gen-arch-resolve-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-arch-resolve-fixtures", target, content })

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { loadRegistry } from "./vendor/harness-kit/src/index.mjs"
+import { runGenerator } from "./lib/run-generator.mjs"
 import { ADAPTER_DESCRIPTIONS, AGENT_HOOK_ADAPTERS, PRINTED_HOOK_ADAPTERS, RULE_ADAPTERS, validateHarnessSurfaces } from "./src/ops/harness-surfaces.mjs"
 
 const target = fileURLToPath(new URL("../../docs/HARNESS_SUPPORT.md", import.meta.url))
@@ -39,6 +39,4 @@ const content = [
   "| Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |", "| --- | --- | --- | --- | --- |", ...rows, "",
   "`--doctor` checks scanner (and experimental launcher, when configured) path existence in existing Codex, Devin, Copilot and optional Claude hook configs. It reads these hook configs, pre-commit and package.json with a 4 MiB limit and best-effort descriptor/path checks, rejects symlinks, hardlinks and non-regular files, and reports invalid UTF-8 or ambiguous JSON/markers. Doctor config and baseline files use the same 4 MiB snapshot limit. OpenCode plugin inspection scans both `plugin/` and `plugins/` under `~/.config/opencode`, reading at most 5000 directory entries, 256 regular .ts/.js files and 32 MiB total (4 MiB per file) per directory; symlink or non-regular .ts/.js entries seen during enumeration are skipped. Errors and limit violations are reported. These checks are not race-free and do not bound external processes or other modes. A successful path check does not verify event registration, command execution, payload compatibility, MCP or skills. Its native-binary check is informational and does not verify protocol, trust or the harness process environment. Missing optional surfaces are informational.", "",
 ].join("\n")
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-harness-support: wrote inventory") }
-else if (process.argv[2] === "--check") { if (readFileSync(target, "utf8") !== content) { console.error("gen-harness-support: inventory out of sync"); process.exitCode = 1 } else console.log("gen-harness-support: in sync") }
-else { console.error("usage: gen-harness-support.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-harness-support", target, content, wrote: "gen-harness-support: wrote inventory", outOfSync: "gen-harness-support: inventory out of sync" })

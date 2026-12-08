@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {fileURLToPath} from "node:url"
 import {barePackageName,collectDeclaredJsPackages,loadPythonDeps,loadCargoDeps,loadGoRequires,matchesTsAlias} from "../src/drift/checks.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target=fileURLToPath(new URL("../../../tests/oracle/v2-drift-manifests.json",import.meta.url))
 const root=mkdtempSync(join(tmpdir(),"slop-drift-manifests-"))
 const python=[
@@ -36,7 +37,5 @@ try {
   const bare=specs.map(spec=>({spec,expected:barePackageName(spec)}))
   const alias=aliasSpecs.map(spec=>({spec,expected:matchesTsAlias(spec,{entries:aliases})}))
   const content=JSON.stringify({py,rs,go:goCases,js,bare,aliases,alias})+"\n"
-  if(process.argv[2]==="--write"){writeFileSync(target,content);console.log("gen-drift-manifest-fixtures: wrote fixtures")}
-  else if(process.argv[2]==="--check"){if(readFileSync(target,"utf8")!==content){console.error("gen-drift-manifest-fixtures: out of sync");process.exitCode=1}else console.log("gen-drift-manifest-fixtures: in sync")}
-  else {console.error("usage: gen-drift-manifest-fixtures.mjs --write | --check");process.exitCode=2}
+  runGenerator({ name: "gen-drift-manifest-fixtures", target, content })
 } finally {rmSync(root,{recursive:true,force:true})}

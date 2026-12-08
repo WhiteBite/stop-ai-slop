@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { buildImportContext, detectBarrelTarget, loadGoModule, loadTsConfigPaths } from "../src/arch/imports.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-arch-context.json", import.meta.url))
 const root = mkdtempSync(join(tmpdir(), "slop-arch-context-"))
 const tsTexts = [
@@ -35,9 +36,5 @@ try {
   const barrels = []
   for (const rel of ["src/index.ts", "src/index.js", ".ts", "src/a.py"]) for (const text of barrelTexts) barrels.push({ rel, text, expected: detectBarrelTarget(rel, text, ctx) })
   const content = JSON.stringify({ tsCases, goCases, files, barrels }) + "\n"
-  if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-arch-context-fixtures: wrote fixtures") }
-  else if (process.argv[2] === "--check") {
-    if (readFileSync(target, "utf8") !== content) { console.error("gen-arch-context-fixtures: out of sync"); process.exitCode = 1 }
-    else console.log("gen-arch-context-fixtures: in sync")
-  } else { console.error("usage: gen-arch-context-fixtures.mjs --write | --check"); process.exitCode = 2 }
+  runGenerator({ name: "gen-arch-context-fixtures", target, content })
 } finally { rmSync(root, { recursive: true, force: true }) }

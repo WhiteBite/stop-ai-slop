@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { checkIntegrityFile } from "../src/integrity/checks.mjs"
 import { INTEGRITY_FILE_CASES } from "../gen-oracle.mjs"
 import { fingerprint } from "../src/baseline.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-integrity-file.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -37,8 +37,4 @@ for (const [file, lines] of cases) for (const targetLines of [null, new Set([1])
   rows.push([hex(file), hex(lines.join("\n")), targetLines === null ? "-" : [...targetLines].join(","), Number(ignoreDirectives), result].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-integrity-file-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-integrity-file-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-integrity-file-fixtures: in sync")
-} else { console.error("usage: gen-integrity-file-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-integrity-file-fixtures", target, content })

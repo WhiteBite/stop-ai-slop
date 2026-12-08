@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { RULES } from "../src/rules.mjs"
 import { MESSAGES } from "../messages.mjs"
 import { HARNESS_RULES, HARNESS_RULE_EN } from "../src/runtime/harness-rules.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../crates/slop-format/src/metadata.rs", import.meta.url))
 function rustString(value) {
@@ -42,8 +42,4 @@ function generate() {
   return out.concat("").join("\n")
 }
 const content = generate()
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-format-rules: wrote metadata") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-format-rules: out of sync"); process.exitCode = 1 }
-  else console.log("gen-format-rules: in sync")
-} else { console.error("usage: gen-format-rules.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-format-rules", target, content, wrote: "gen-format-rules: wrote metadata" })

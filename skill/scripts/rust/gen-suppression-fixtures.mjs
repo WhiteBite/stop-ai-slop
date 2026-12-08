@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { collectSuppressions } from "../src/detect.mjs"
 import { makeClassify, profileFor } from "../src/profiles.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-suppression.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -41,8 +41,4 @@ function generate() {
   return rows.join("\n") + "\n"
 }
 const content = generate()
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-suppression-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-suppression-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-suppression-fixtures: in sync")
-} else { console.error("usage: gen-suppression-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-suppression-fixtures", target, content })

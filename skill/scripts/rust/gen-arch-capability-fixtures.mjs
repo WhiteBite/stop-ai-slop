@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import {readFileSync,writeFileSync} from "node:fs"
+import { readFileSync } from "node:fs"
 import {fileURLToPath} from "node:url"
 import {checkForbiddenCapabilities} from "../src/arch/advanced.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target=fileURLToPath(new URL("../../../tests/oracle/v2-arch-capability.json",import.meta.url))
 const lines=[
   'const env = process.env.SECRET', 'const x = Deno.env.get("X")', 'import { readFileSync } from "node:fs"',
@@ -19,6 +20,4 @@ specs.push({name:"changed",rules:[{name:"all",match:"src/**",forbid:["fetch","sq
 specs.push({name:"no-rules",rules:[]})
 const cases=specs.map(s=>({...s,records,expected:checkForbiddenCapabilities(records,s.rules,s.changed?new Set(s.changed):null)}))
 const content=JSON.stringify(cases)+"\n"
-if(process.argv[2]==="--write"){writeFileSync(target,content);console.log("gen-arch-capability-fixtures: wrote fixtures")}
-else if(process.argv[2]==="--check"){if(readFileSync(target,"utf8")!==content){console.error("gen-arch-capability-fixtures: out of sync");process.exitCode=1}else console.log("gen-arch-capability-fixtures: in sync")}
-else {console.error("usage: gen-arch-capability-fixtures.mjs --write | --check");process.exitCode=2}
+runGenerator({ name: "gen-arch-capability-fixtures", target, content })

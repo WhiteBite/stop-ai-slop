@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { checkRewardAndChatFile } from "../src/integrity/reward.mjs"
 import { isTestFile } from "../src/integrity/checks.mjs"
 import { makeLineClassifier } from "../src/runtime/classify.mjs"
 import { profileFor, PROFILES } from "../src/profiles.mjs"
 import { fingerprint } from "../src/baseline.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-integrity-reward.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -57,8 +57,4 @@ for (const [file, lines] of cases) for (const target of [null, new Set([1]), new
   rows.push([hex(file), hex(lines.join("\n")), target === null ? "-" : [...target].join(","), suppressed, Number(testFile), result].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-integrity-reward-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-integrity-reward-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-integrity-reward-fixtures: in sync")
-} else { console.error("usage: gen-integrity-reward-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-integrity-reward-fixtures", target, content })

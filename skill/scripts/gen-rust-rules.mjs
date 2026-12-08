@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { runGenerator } from "./lib/run-generator.mjs"
 import { RULES } from "./src/rules.mjs"
 
 const target = fileURLToPath(new URL("../../crates/slop-core/src/rules.rs", import.meta.url))
@@ -34,15 +34,4 @@ function generate() {
 }
 
 const content = generate()
-if (process.argv[2] === "--write") {
-  writeFileSync(target, content)
-  console.log("gen-rust-rules: wrote rules")
-} else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) {
-    console.error("gen-rust-rules: out of sync; run node skill/scripts/gen-rust-rules.mjs --write")
-    process.exitCode = 1
-  } else console.log("gen-rust-rules: in sync")
-} else {
-  console.error("usage: gen-rust-rules.mjs --write | --check")
-  process.exitCode = 2
-}
+runGenerator({ name: "gen-rust-rules", target, content, wrote: "gen-rust-rules: wrote rules", outOfSync: "gen-rust-rules: out of sync; run node skill/scripts/gen-rust-rules.mjs --write" })

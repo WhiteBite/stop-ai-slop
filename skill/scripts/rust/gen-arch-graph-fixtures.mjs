@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { coversCycleKey, cycleKey, findSccs, shortestCycle } from "../src/arch/graph.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-arch-graph.json", import.meta.url))
 const cases = []
 const nodes = ["a.ts", "b.ts", "c.ts"]
@@ -28,8 +28,4 @@ for (const c of cases) {
   c.expected = { components, cycles: components.map((scc) => shortestCycle(scc, info)), keys: components.map(cycleKey), covers: components.map((scc) => coversCycleKey(c.nodes, scc)) }
 }
 const content = JSON.stringify(cases) + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-arch-graph-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-arch-graph-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-arch-graph-fixtures: in sync")
-} else { console.error("usage: gen-arch-graph-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-arch-graph-fixtures", target, content })

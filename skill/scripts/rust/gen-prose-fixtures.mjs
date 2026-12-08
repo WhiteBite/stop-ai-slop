@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { checkProseText } from "../src/layers/prose/checks.mjs"
 import { fingerprint } from "../src/baseline.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-prose.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -44,8 +44,4 @@ for (const path of paths) for (const text of samples) for (const mode of [0, 1, 
   rows.push([hex(path), hex(text), Number(options.prBody), Number(options.commitMsg), hex(protect), result].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-prose-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-prose-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-prose-fixtures: in sync")
-} else { console.error("usage: gen-prose-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-prose-fixtures", target, content })

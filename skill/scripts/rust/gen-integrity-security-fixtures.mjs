@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { checkRulesBackdoorFile, isInstructionFile, isAgentConfigFile, isSupplyChainTarget } from "../src/integrity/security.mjs"
 import { fingerprint } from "../src/baseline.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-integrity-security.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -44,8 +44,4 @@ for (const [path, lines] of cases) for (const allowed of [null, new Set([1]), ne
   rows.push([hex(path), hex(lines.join("\n")), allowed === null ? "-" : [...allowed].join(","), Number(isInstructionFile(path)), Number(isAgentConfigFile(path)), Number(isSupplyChainTarget(path)), result].join("\t"))
 }
 const content = rows.join("\n") + "\n"
-if (process.argv[2] === "--write") { writeFileSync(target, content); console.log("gen-integrity-security-fixtures: wrote fixtures") }
-else if (process.argv[2] === "--check") {
-  if (readFileSync(target, "utf8") !== content) { console.error("gen-integrity-security-fixtures: out of sync"); process.exitCode = 1 }
-  else console.log("gen-integrity-security-fixtures: in sync")
-} else { console.error("usage: gen-integrity-security-fixtures.mjs --write | --check"); process.exitCode = 2 }
+runGenerator({ name: "gen-integrity-security-fixtures", target, content })

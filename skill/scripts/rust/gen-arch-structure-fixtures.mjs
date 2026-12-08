@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkArch, countSloc } from "../src/arch/checks.mjs"
 import { profileFor, PROFILES } from "../src/profiles.mjs"
+import { runGenerator } from "../lib/run-generator.mjs"
 const target=fileURLToPath(new URL("../../../tests/oracle/v2-arch-structure.json",import.meta.url))
 const files={
   "src/a.ts":"// comment\nconst a = 1\n/* block\nblock */\nconst b = 2\n\n",
@@ -36,7 +37,5 @@ try {
     return {...spec,files:selected,sloc,expected}
   })
   const content=JSON.stringify(cases)+"\n"
-  if(process.argv[2]==="--write"){writeFileSync(target,content);console.log("gen-arch-structure-fixtures: wrote fixtures")}
-  else if(process.argv[2]==="--check"){if(readFileSync(target,"utf8")!==content){console.error("gen-arch-structure-fixtures: out of sync");process.exitCode=1}else console.log("gen-arch-structure-fixtures: in sync")}
-  else {console.error("usage: gen-arch-structure-fixtures.mjs --write | --check");process.exitCode=2}
+  runGenerator({ name: "gen-arch-structure-fixtures", target, content })
 } finally {rmSync(root,{recursive:true,force:true})}
