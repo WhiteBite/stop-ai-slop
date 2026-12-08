@@ -16,15 +16,33 @@ export function loadBaseline(root) {
 }
 
 export function parseBaselineText(text) {
-  const baseline = { legacy: new Set(), fp: new Set() }
+  const baseline = { legacy: new Set(), fp: new Set(), fpRel: new Map() }
+  let pendingKey = null
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim()
-    if (t === "" || t.startsWith("#")) continue
-    if (t.startsWith("fp:")) {
-      baseline.fp.add(t.slice(3))
+    if (t === "" || t.startsWith("#")) {
+      pendingKey = null
       continue
     }
-    if (/^.+:\d+$/.test(t)) baseline.legacy.add(t)
+    if (t.startsWith("fp:")) {
+      const fp = t.slice(3)
+      baseline.fp.add(fp)
+      // renderBaselineFile emits each rel:line key on the line before its fp:
+      if (pendingKey !== null) {
+        const rel = pendingKey.slice(0, pendingKey.lastIndexOf(":"))
+        const rels = baseline.fpRel.get(fp)
+        if (rels === undefined) baseline.fpRel.set(fp, new Set([rel]))
+        else rels.add(rel)
+      }
+      pendingKey = null
+      continue
+    }
+    if (/^.+:\d+$/.test(t)) {
+      baseline.legacy.add(t)
+      pendingKey = t
+    } else {
+      pendingKey = null
+    }
   }
   return baseline
 }
@@ -45,12 +63,14 @@ export function isBaselined(baseline, f) {
   return baseline.legacy.has(baselineKey(f))
 }
 
-export function maskBaselined(baseline, findings) {
+export function maskBaselined(baseline, findings, fileScope = false) {
   if (baseline.fp.size === 0) return findings.filter((f) => !isBaselined(baseline, f))
   const pool = new Map()
   for (const p of baseline.fp) pool.set(p, (pool.get(p) ?? 0) + 1)
   return findings.filter((f) => {
     const p = fingerprint(f)
+    // Single-file scans (post-tool hook) must not spend fingerprints owned by other files
+    if (fileScope && !(baseline.fpRel?.get(p)?.has(f.rel) ?? false)) return true
     const left = pool.get(p) ?? 0
     if (left === 0) return true
     pool.set(p, left - 1)

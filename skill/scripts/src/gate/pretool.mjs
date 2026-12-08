@@ -50,7 +50,7 @@ export async function cmdStdinPath(fixSuggestions = false) {
     process.stderr.write(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}\n`)
     return 2
   }
-  const fresh = maskBaselined(baseline, findings)
+  const fresh = maskBaselined(baseline, findings, true)
   if (fixSuggestions) printFixSuggestions(root, fresh, "text")
   if (failsGate(fresh, false)) {
     // Claude Code delivers hook stderr to the model only on exit 2

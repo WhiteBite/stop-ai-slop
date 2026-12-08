@@ -84,6 +84,28 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
     } finally {
       rmSync(fpPruneDir, { recursive: true, force: true })
     }
+    const fpScopeDir = mkdtempSync(join(tmpdir(), "slop-gate-fp-scope-"))
+    try {
+      writeFileSync(join(fpScopeDir, "a.ts"), narrative + "\nconst x = 1\n")
+      runCli(["--baseline-write"], fpScopeDir)
+      writeFileSync(join(fpScopeDir, "b.ts"), narrative + "\nconst x = 1\n")
+      const stdinRun = (file) => {
+        try {
+          execFileSync(process.execPath, [selfPath, "--stdin-path"], {
+            cwd: fpScopeDir,
+            input: JSON.stringify({ tool_input: { file_path: join(fpScopeDir, file) } }),
+            stdio: "pipe",
+          })
+          return 0
+        } catch (error) {
+          return error.status ?? 1
+        }
+      }
+      check("fp-scope: --stdin-path маскирует baselined-находку в своём файле [exit 0]", stdinRun("a.ts") === 0)
+      check("fp-scope: --stdin-path флагает baselined-текст, перенесённый в чужой файл [exit 2]", stdinRun("b.ts") === 2)
+    } finally {
+      rmSync(fpScopeDir, { recursive: true, force: true })
+    }
     mkdirSync(join(dir, "adir.ts"))
     let refused = false
     try { addedFromToolArgs("write", { filePath: join(dir, "adir.ts"), content: narrative + "\nconst x = 1\n" }) } catch { refused = true }
