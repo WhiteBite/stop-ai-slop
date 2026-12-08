@@ -98,7 +98,7 @@ try {
     if (mode === "link") assert.equal(existsSync(target), false)
     else if (mode === "symlink" || mode === "open-symlink") assert.ok(lstatSync(target).isSymbolicLink())
     else if (mode === "fifo" || mode === "open-fifo") assert.ok(lstatSync(target).isFIFO())
-    else if (mode === "later" || mode === "later-create") assert.ok(JSON.parse(readFileSync(target, "utf8")).hooks, "earlier hook remains installed")
+    else if (mode === "later" || mode === "later-create") assert.equal(existsSync(target), false, "created hook config rolled back")
     else assert.equal(readFileSync(target, "utf8"), mode === "appears" ? '{"team":"concurrent"}' : mode === "change" ? '{"team":"user edit"}' : original, mode)
     assert.equal(readFileSync(other, "utf8"), ["later", "later-create"].includes(mode) ? '{"team":"later edit"}' : original)
     assert.equal(existsSync(join(root, paths[2])), false); assert.equal(existsSync(join(root, paths[3])), false)

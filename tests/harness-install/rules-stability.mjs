@@ -113,8 +113,8 @@ try {
     else if (mode === "appears") assert.equal(readFileSync(target, "utf8"), "concurrent creation\n")
     else if (!existing) assert.equal(existsSync(target), false)
     else assert.equal(readFileSync(target, "utf8"), mode === "change" ? "concurrent user edit\n" : original)
-    const shouldBePartial = rel === paths[5] && !mode.startsWith("open-")
-    for (const earlier of paths.slice(0, 5)) if (earlier !== rel) assert.equal(existsSync(join(root, earlier)), shouldBePartial, `${index}: ${earlier}`)
+    // applyInstallPlans rolls back applied writes, so earlier created targets must be absent after any failure.
+    for (const earlier of paths.slice(0, 5)) if (earlier !== rel) assert.equal(existsSync(join(root, earlier)), false, `${index}: ${earlier}`)
     const temps = readdirSync(dirname(target)).filter((name) => name.startsWith(`.${basename(target)}.`) && name.endsWith(".tmp"))
     if (mode === "collision") { assert.equal(temps.length, 1); assert.equal(readFileSync(join(dirname(target), temps[0]), "utf8"), "foreign temp") }
     else assert.equal(temps.length, 0, `${index}: temp remains`)
