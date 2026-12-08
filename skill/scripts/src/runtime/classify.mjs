@@ -1,36 +1,13 @@
-import { isCommentLine } from "../profiles.mjs"
+import { makeClassify } from "../profiles.mjs"
 
+// string-kind view of the canonical classifier; "literal" marks YAML block-scalar content
 export function makeLineClassifier(profile) {
-  let blockClose = null
-  let docClose = null
+  const classify = makeClassify(profile)
   return (raw) => {
-    const trimmed = raw.trim()
-    if (docClose !== null) {
-      if (docClose === "" || trimmed.includes(docClose)) docClose = null
-      return "doc"
-    }
-    if (blockClose !== null) {
-      if (trimmed.includes(blockClose)) blockClose = null
-      return "comment"
-    }
-    if (trimmed === "") return "blank"
-    for (const d of profile.doc ?? []) {
-      if (d.openRe.test(trimmed)) {
-        if (d.close !== "") {
-          const after = trimmed.slice(trimmed.match(d.openRe)[0].length)
-          if (!after.includes(d.close)) docClose = d.close
-        }
-        return "doc"
-      }
-    }
-    for (const [open, close] of profile.blocks ?? []) {
-      if (trimmed.startsWith(open)) {
-        const after = trimmed.slice(open.length)
-        if (!after.includes(close)) blockClose = close
-        return "comment"
-      }
-    }
-    if (isCommentLine(trimmed, profile)) return "comment"
-    return "code"
+    const cls = classify(raw)
+    if (cls.literal === true) return "literal"
+    if (cls.doc) return "doc"
+    if (cls.comment) return "comment"
+    return raw.trim() === "" ? "blank" : "code"
   }
 }

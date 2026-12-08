@@ -2,6 +2,7 @@
 
 use crate::baseline::{js_trim, js_whitespace};
 use crate::profile_data::{CLI_SKIPPED, EXTENSIONS, FILENAMES, PROFILES, SKIPPED};
+use crate::slop_classify::SlopClassifier;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocKind {
@@ -111,39 +112,15 @@ pub fn doc_open(line: &str, kind: DocKind) -> Option<(usize, &'static str)> {
 
 /// Includes block and docstring continuation lines, matching Node's `commentLines`.
 pub fn comment_lines<'a>(lines: &[&'a str], profile: &Profile) -> Vec<&'a str> {
-    let mut out = Vec::new();
-    let mut close: Option<&str> = None;
-    for &line in lines {
-        let t = js_trim(line);
-        if let Some(end) = close {
-            out.push(line);
-            if t.contains(end) {
-                close = None;
-            }
-            continue;
-        }
-        if let Some((open, end)) = profile
-            .blocks
-            .iter()
-            .find(|(open, end)| t.starts_with(open) && !t[open.len()..].contains(end))
-        {
-            let _ = open;
-            out.push(line);
-            close = Some(end);
-            continue;
-        }
-        if let Some((length, end)) = profile.docs.iter().find_map(|&kind| doc_open(t, kind)) {
-            out.push(line);
-            if !t[length..].contains(end) {
-                close = Some(end);
-            }
-            continue;
-        }
-        if is_comment_line(line, profile) {
-            out.push(line);
-        }
-    }
-    out
+    let mut classifier = SlopClassifier::new(profile);
+    lines
+        .iter()
+        .copied()
+        .filter(|line| {
+            let class = classifier.classify(line);
+            class.comment || class.doc
+        })
+        .collect()
 }
 
 #[derive(Debug, PartialEq, Eq)]

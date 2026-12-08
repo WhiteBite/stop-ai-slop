@@ -41,11 +41,12 @@ fn suppression_semantics_match_node() {
         let profile = profile_for(&path).unwrap();
         let lines: Vec<_> = text.split('\n').collect();
         let mut classifier = LineClassifier::new(profile);
-        let classes: Vec<_> = lines
+        let kinds: Vec<_> = lines.iter().map(|line| classifier.classify(line)).collect();
+        let classes: Vec<_> = kinds
             .iter()
-            .map(|line| LineClass {
-                doc: classifier.classify(line) == LineKind::Doc,
-                literal: false,
+            .map(|&kind| LineClass {
+                doc: kind == LineKind::Doc,
+                literal: kind == LineKind::Literal,
             })
             .collect();
         let s = collect_suppressions(&lines, &classes, profile, f[2] == "1");

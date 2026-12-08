@@ -56,7 +56,7 @@ function cases() {
     const marker = inlineMarkerAt(line, profile)
     rows.push(["inline", hex(name), hex(line), marker === null ? "-" : `${marker.idx}:${hex(marker.marker)}`].join("\t"))
   }
-  const groups = ["/* start\nblank body\nend */\ncode", '"""doc\nbody\n"""\nx', "<#\ninside\n#>\nx", "<!--\ninside\n-->\ncode", "/// doc\n/// more\ncode", "// hi\ncode\n# comment", "### open\ninside\n###\ncode"]
+  const groups = ["/* start\nblank body\nend */\ncode", '"""doc\nbody\n"""\nx', "<#\ninside\n#>\nx", "<!--\ninside\n-->\ncode", "/// doc\n/// more\ncode", "// hi\ncode\n# comment", "### open\ninside\n###\ncode", "key: |\n  body line\n  # not a comment\nout: 1"]
   for (const [name, profile] of Object.entries(PROFILES)) for (const group of groups) rows.push(["lines", hex(name), hex(group), (hex(commentLines(group.split("\n"), profile).join("\n")) || "-")].join("\t"))
   for (const [name, profile] of Object.entries(PROFILES)) for (const group of groups) {
     const classify = makeLineClassifier(profile)

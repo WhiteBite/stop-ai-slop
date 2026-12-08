@@ -2,8 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { collectSuppressions } from "../src/detect.mjs"
-import { profileFor } from "../src/profiles.mjs"
-import { makeLineClassifier } from "../src/runtime/classify.mjs"
+import { makeClassify, profileFor } from "../src/profiles.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-suppression.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
@@ -29,10 +28,12 @@ function generate() {
     ["a.ts", "// prose stop-ai-slop-ignore-next-line\n// stop-ai-slop-ignore-next-line\n// x"],
     ["a.ts", "// stop-ai-slop-ignore-line, vend/step-numbered\n// x"],
     ["a.ts", "// stop-ai-slop-ignore-file_foo\n// stop-ai-slop-ignore-line vend/generic-todo\ncode"],
+    ["a.yaml", "key: |\n  stop-ai-slop-ignore-file\nout: 1"],
+    ["a.yaml", "# stop-ai-slop-ignore-next-line vend/generic-todo\nkey: value # todo: fix"],
   ]
   for (const [path, text] of examples) for (const diff of [false, true]) {
-    const lines = text.split("\n"), profile = profileFor(path), classifier = makeLineClassifier(profile)
-    const classes = lines.map((line) => ({ doc: classifier(line) === "doc" }))
+    const lines = text.split("\n"), profile = profileFor(path), classifier = makeClassify(profile)
+    const classes = lines.map((line) => classifier(line))
     const result = collectSuppressions(lines, classes, profile, diff)
     const per = [...result.perLine].sort(([a], [b]) => a - b).map(([n, s]) => `${n}:${list(s)}`).join(";") || "-"
     rows.push([hex(path), hex(text), Number(diff), Number(result.fileAll), list(result.fileScoped), per, result.selfSuppress.join(",") || "-"].join("\t"))

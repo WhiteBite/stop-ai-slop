@@ -16,7 +16,7 @@ function extractDirectives(lines, profile) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
     const kind = classify(raw)
-    if (kind === "doc") continue
+    if (kind === "doc" || kind === "literal") continue
     let body = null
     if (isCommentLine(raw, profile)) body = stripCommentMarker(raw.trim())
     else {

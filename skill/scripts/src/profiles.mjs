@@ -159,33 +159,57 @@ export function isCommentLine(line, profile = PROFILES.legacy) {
   return profile.regexPrefixes.some((re) => re.test(t))
 }
 
+const YAML_LITERAL_KEY = /^( *)(?!#)(?:- )?.*?:\s*[|>][+-]?\d*\s*(?:#.*)?$/
+const YAML_LITERAL_SEQ = /^( *)-\s*[|>][+-]?\d*\s*(?:#.*)?$/
+
+// canonical stateful line classifier: docstrings, block comments and YAML block scalars
+export function makeClassify(profile = PROFILES.legacy) {
+  let blockClose = null
+  let docClose = null
+  let literalIndent = null
+  return (line) => {
+    const t = line.trim()
+    if (profile.blockScalars === true) {
+      if (literalIndent !== null) {
+        if (t === "") return { comment: false, doc: false, literal: true }
+        if (line.length - line.trimStart().length > literalIndent) return { comment: false, doc: false, literal: true }
+        literalIndent = null
+      }
+      const key = YAML_LITERAL_KEY.exec(line) ?? YAML_LITERAL_SEQ.exec(line)
+      if (key !== null) literalIndent = key[1].length
+    }
+    if (docClose !== null) {
+      if (t.includes(docClose)) docClose = null
+      return { comment: false, doc: true }
+    }
+    if (blockClose !== null) {
+      if (t.includes(blockClose)) blockClose = null
+      return { comment: true, doc: false }
+    }
+    for (const d of profile.doc) {
+      const m = t.match(d.openRe)
+      if (m !== null) {
+        if (!t.slice(m[0].length).includes(d.close)) docClose = d.close
+        return { comment: false, doc: true }
+      }
+    }
+    for (const [open, close] of profile.blocks) {
+      if (t.startsWith(open) && !t.slice(open.length).includes(close)) {
+        blockClose = close
+        return { comment: true, doc: false }
+      }
+    }
+    return { comment: isCommentLine(line, profile), doc: false }
+  }
+}
+
 // block middles carry no marker (`<#` in ps1, bare lines in /* */), so per-line filtering alone would drop them
 export function commentLines(lines, profile = PROFILES.legacy) {
-  const out = []
-  let close = null
-  for (const line of lines) {
-    const t = line.trim()
-    if (close !== null) {
-      out.push(line)
-      if (t.includes(close)) close = null
-      continue
-    }
-    const opened = profile.blocks.find(([open, end]) => t.startsWith(open) && !t.slice(open.length).includes(end))
-    if (opened !== undefined) {
-      out.push(line)
-      close = opened[1]
-      continue
-    }
-    const doc = profile.doc.find((d) => d.openRe.test(t))
-    if (doc !== undefined) {
-      out.push(line)
-      const m = doc.openRe.exec(t)
-      if (!t.slice(m[0].length).includes(doc.close)) close = doc.close
-      continue
-    }
-    if (isCommentLine(line, profile)) out.push(line)
-  }
-  return out
+  const classify = makeClassify(profile)
+  return lines.filter((line) => {
+    const cls = classify(line)
+    return cls.comment || cls.doc
+  })
 }
 
 export function stripCommentMarker(line) {

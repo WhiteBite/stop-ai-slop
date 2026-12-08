@@ -39,6 +39,7 @@ import {
   inlineComment,
   inlineMarkerAt,
   isCommentLine,
+  makeClassify,
   profileFor,
   stripCommentMarker,
 } from "./profiles.mjs"
@@ -46,8 +47,6 @@ import {
 // hand-written files carry a few terse comments; generated ones narrate every few lines
 const OBVIOUS_DENSITY = 0.02
 const AI_VOCAB_MIN = 3
-const YAML_LITERAL_KEY = /^( *)(?!#)(?:- )?.*?:\s*[|>][+-]?\d*\s*(?:#.*)?$/
-const YAML_LITERAL_SEQ = /^( *)-\s*[|>][+-]?\d*\s*(?:#.*)?$/
 const QUOTED_COMMENT_SPAN = /"[^"\n]*"|(?<![A-Za-z0-9])'[^'\n]*'(?![A-Za-z0-9])/g
 const blankQuotedSpans = (raw) => raw.replace(QUOTED_COMMENT_SPAN, '""')
 const isUserScriptRun = (runLines) =>
@@ -59,45 +58,6 @@ export function finding(id, lineNo, lines, reason) {
   const v = { rule: id, lineNo, lines, severity: RULE_BY_ID.get(id).severity }
   if (reason !== undefined) v.reason = reason
   return v
-}
-const makeClassify = (profile) => {
-  let blockClose = null
-  let docClose = null
-  let literalIndent = null
-  return (line) => {
-    const t = line.trim()
-    if (profile.blockScalars === true) {
-      if (literalIndent !== null) {
-        if (t === "") return { comment: false, doc: false, literal: true }
-        if (line.length - line.trimStart().length > literalIndent) return { comment: false, doc: false, literal: true }
-        literalIndent = null
-      }
-      const key = YAML_LITERAL_KEY.exec(line) ?? YAML_LITERAL_SEQ.exec(line)
-      if (key !== null) literalIndent = key[1].length
-    }
-    if (docClose !== null) {
-      if (t.includes(docClose)) docClose = null
-      return { comment: false, doc: true }
-    }
-    if (blockClose !== null) {
-      if (t.includes(blockClose)) blockClose = null
-      return { comment: true, doc: false }
-    }
-    for (const d of profile.doc) {
-      const m = t.match(d.openRe)
-      if (m !== null) {
-        if (!t.slice(m[0].length).includes(d.close)) docClose = d.close
-        return { comment: false, doc: true }
-      }
-    }
-    for (const [open, close] of profile.blocks) {
-      if (t.startsWith(open) && !t.slice(open.length).includes(close)) {
-        blockClose = close
-        return { comment: true, doc: false }
-      }
-    }
-    return { comment: isCommentLine(line, profile), doc: false }
-  }
 }
 // honored only as the first token after a real comment marker; docstring/block-scalar are not comments
 const directiveOf = (line, profile, cls) => {
@@ -128,14 +88,15 @@ export function fileSuppressions(lines, profile = PROFILES.legacy) {
   const clss = lines.map((l) => classify(l ?? ""))
   return collectSuppressions(lines, clss, profile, false)
 }
-export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diffMode = false) {
+export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diffMode = false, directives = null) {
+  const dirs = directives ?? lines.map((l, i) => directiveOf(l ?? "", profile, clss[i]))
   const perLine = new Map()
   let fileAll = false
   let fileScoped = null
   const selfSuppress = []
   for (let i = 0; i < lines.length; i++) {
-    const d = directiveOf(lines[i] ?? "", profile, clss[i])
-    if (d === null) continue
+    const d = dirs[i]
+    if (d === null || d === undefined) continue
     const ids = rulesOfTail(d.tail)
     if (diffMode && (ids === null || ids.size === 0)) {
       selfSuppress.push(i + 1)
@@ -157,7 +118,8 @@ export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMod
   const lines = rawLines.map((l) => l.replace(STRIP_INVISIBLE, ""))
   const classify = makeClassify(profile)
   const clss = lines.map((l) => classify(l))
-  const suppress = collectSuppressions(lines, clss, profile, diffMode)
+  const directives = lines.map((l, i) => directiveOf(l, profile, clss[i]))
+  const suppress = collectSuppressions(lines, clss, profile, diffMode, directives)
   const violations = []
   const obvious = []
   let codeLines = 0
@@ -244,7 +206,7 @@ export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMod
   let headerEnd = 0
   while (headerEnd < lines.length) {
     const line = lines[headerEnd] ?? ""
-    if (!clss[headerEnd].comment || directiveOf(line, profile, clss[headerEnd]) !== null || (headerEnd === 0 && line.startsWith("#!"))) break
+    if (!clss[headerEnd].comment || directives[headerEnd] !== null || (headerEnd === 0 && line.startsWith("#!"))) break
     headerEnd++
   }
   const headerSlice = lines.slice(0, headerEnd)
@@ -275,7 +237,7 @@ export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMod
     }
     if (cls.literal === true) continue
     if (userScriptLines.has(i)) continue
-    if (directiveOf(line, profile, cls) !== null) continue
+    if (directives[i] !== null) continue
     if (cls.comment || cls.doc) {
       const weak = testLine(line, i, cls.doc)
       if (!cls.doc) aiVocabHit(line, i)
