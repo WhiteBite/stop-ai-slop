@@ -8,6 +8,21 @@
 
 ## Волны
 
+- **Волна 115 — закрытие отложенного аудита:** scan-core — все 4
+  пайплайна (scanFiles/scanFilesCached/diff/pre-tool config) на общих
+  scanFileText/scanProfile/generatedVisible/scanRel; rel-ключи
+  унифицированы на toRelPhysical (Windows 8.3/symlink фикс);
+  selftest/checks/scan-core.mjs. MCP — 92-кейсовый parity-корпус
+  Node↔Rust (tests/mcp/parity), найдены и пофикшены расхождения текстов
+  ошибок и baseline I/O. Config — Rust warn-and-ignore на unknown
+  ключи (Node parity), known-unsupported по-прежнему fail-closed.
+  Rust — stdin-path baseline file-scope (SEC-F5 parity), safe-write:
+  entropy temp names, Windows metadata+bytes compare, portable open
+  fallback, receipt dedup. Hooks — Cursor versioned-flat адаптер,
+  PAYLOAD_DIALECTS таблица + pinning-тест, предупреждение при
+  устаревших режимах в чужом hooks.json. Классификаторы комментариев
+  уже унифицированы в волне 114.
+
 - **Волна 114 — аудит-девять-зон и закрытие находок:** полный архитектурный
   аудит 8 зон (engine, ops, rust, tests, security, docs, CI, distribution).
   Security: привязка личности верификатора к ключу в trusted receipt +
