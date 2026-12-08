@@ -32,7 +32,6 @@ pattern!(shell, DANGEROUS_SHELL_RE);
 pattern!(auto_approve, AUTO_APPROVE_RE);
 pattern!(base_url, BASE_URL_RE);
 pattern!(allowed_url, ALLOWED_API_HOST_RE);
-pattern!(suppress, EXPLICIT_SUPPRESS_RE);
 
 fn regex_match(re: &Regex, text: &str) -> bool {
     let units: Vec<_> = text.encode_utf16().collect();
@@ -91,31 +90,6 @@ fn js_whitespace(c: char) -> bool {
         '\u{3000}' | '\u{feff}')
 }
 
-fn explicit_suppression(lines: &[&str], index: usize) -> bool {
-    fn matches_rule(text: &str) -> bool {
-        captures(suppress(), text).is_some_and(|c| {
-            c[0].split(|ch: char| js_whitespace(ch) || ch == ',')
-                .any(|rule| rule == "integrity/rules-backdoor")
-        })
-    }
-    if matches_rule(lines[index]) {
-        return true;
-    }
-    if index > 0
-        && lines[index - 1]
-            .to_ascii_lowercase()
-            .contains("stop-ai-slop-ignore-next-line")
-        && matches_rule(lines[index - 1])
-    {
-        return true;
-    }
-    lines.iter().take(25).any(|line| {
-        line.to_ascii_lowercase()
-            .contains("stop-ai-slop-ignore-file")
-            && matches_rule(line)
-    })
-}
-
 fn add(
     findings: &mut Vec<Finding>,
     rel: &str,
@@ -124,9 +98,8 @@ fn add(
     reason: String,
     allowed: Option<&HashSet<usize>>,
 ) {
-    if allowed.is_some_and(|allowed| !allowed.contains(&(index + 1)))
-        || explicit_suppression(lines, index)
-    {
+    // directives inside the scanned file are data, not policy: they never suppress rules-backdoor
+    if allowed.is_some_and(|allowed| !allowed.contains(&(index + 1))) {
         return;
     }
     findings.push(

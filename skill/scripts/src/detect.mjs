@@ -1,4 +1,4 @@
-import { RULE_BY_ID } from "./rules.mjs"
+import { RULE_BY_ID, UNSUPPRESSIBLE_RULES } from "./rules.mjs"
 import {
   AI_PLAN_ACK,
   AI_PLAN_REFERENCE,
@@ -123,6 +123,11 @@ export function fileSuppressIds(lines, profile = PROFILES.legacy) {
   }
   return scoped
 }
+export function fileSuppressions(lines, profile = PROFILES.legacy) {
+  const classify = makeClassify(profile)
+  const clss = lines.map((l) => classify(l ?? ""))
+  return collectSuppressions(lines, clss, profile, false)
+}
 export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diffMode = false) {
   const perLine = new Map()
   let fileAll = false
@@ -165,15 +170,16 @@ export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMod
     }
   }
   const push = (v) => {
-    if (suppress.fileAll) return
-    if (fileSuppress !== null && fileSuppress.has(v.rule)) return
-    if (suppress.fileScoped !== null && suppress.fileScoped.has(v.rule)) return
-    const s = suppress.perLine.get(v.lineNo)
-    if (s === null || (s !== undefined && s.has(v.rule))) return
+    if (!UNSUPPRESSIBLE_RULES.has(v.rule)) {
+      if (suppress.fileAll) return
+      if (fileSuppress !== null && fileSuppress.has(v.rule)) return
+      if (suppress.fileScoped !== null && suppress.fileScoped.has(v.rule)) return
+      const s = suppress.perLine.get(v.lineNo)
+      if (s === null || (s !== undefined && s.has(v.rule))) return
+    }
     violations.push(v)
   }
   for (const ln of suppress.selfSuppress) violations.push(finding("vend/self-suppression", ln, [lines[ln - 1] ?? ""]))
-  if (suppress.fileAll) return violations
   const proseCjk = PROSE_PROFILES.has(profile)
   const testLine = (raw, i, doc) => {
     const t = raw.trim()

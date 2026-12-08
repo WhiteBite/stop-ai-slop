@@ -1,6 +1,7 @@
 //! Security-only detector; this is not a full comment scanner.
 
 use crate::{
+    is_never_suppressible,
     profiles::{inline_marker_at, Profile},
     slop_classify::SlopClassifier,
     suppression::{collect_suppressions, LineClass},
@@ -44,10 +45,11 @@ pub fn detect_security(
     let mut findings = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
         let mut push = |rule, severity| {
-            if !suppression.suppresses(rule, i + 1)
-                && !options
-                    .file_suppressed
-                    .is_some_and(|ids| ids.contains(rule))
+            if is_never_suppressible(rule)
+                || (!suppression.suppresses(rule, i + 1)
+                    && !options
+                        .file_suppressed
+                        .is_some_and(|ids| ids.contains(rule)))
             {
                 findings.push(Finding::new(
                     rel,

@@ -29,17 +29,19 @@ internal object SlopDetector {
         val cls = classifyLines(stripped)
         val headComments = collectHeadComments(root, src, n)
         val suppress = collectSuppressions(stripped, cls)
-        if (suppress.fileAll) return emptyList()
         val hits = ArrayList<SlopHit>()
         val obviousIdx = ArrayList<Int>()
         var codeLines = 0
 
         fun push(rule: String, i: Int, markerIdx: Int = -1) {
             val lineNo = i + 1
-            if (suppress.fileScoped?.contains(rule) == true) return
-            if (suppress.perLine.containsKey(lineNo)) {
-                val ids = suppress.perLine[lineNo]
-                if (ids == null || ids.contains(rule)) return
+            if (rule !in SlopMarkers.UNSUPPRESSIBLE_RULES) {
+                if (suppress.fileAll) return
+                if (suppress.fileScoped?.contains(rule) == true) return
+                if (suppress.perLine.containsKey(lineNo)) {
+                    val ids = suppress.perLine[lineNo]
+                    if (ids == null || ids.contains(rule)) return
+                }
             }
             val element: PsiElement
             val offset: Int

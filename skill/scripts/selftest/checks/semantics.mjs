@@ -282,8 +282,8 @@ export default async function ({ check, runCli, selfPath }) {
     )
     const h5l = scanFix("h5l-scan.ts")
     check(
-      "A6: ignore-line rule-scoped гасит security-находку на своей строке [exit 0]",
-      h5l.status === 0 && !h5l.out.includes("vend/zero-width-chars"),
+      "A6: ignore-line rule-scoped не гасит security-находку на своей строке [exit 1]",
+      h5l.status === 1 && h5l.out.includes("vend/zero-width-chars"),
       `exit ${h5l.status}: ${h5l.out.slice(0, 200)}`,
     )
   } finally {

@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process"
-import { profileFor } from "../profiles.mjs"
+import { PROFILES, profileFor } from "../profiles.mjs"
+import { fileSuppressions } from "../detect.mjs"
 import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
 import { compileGlob } from "../runtime/paths.mjs"
+
+const CAPABILITY_RULE_ID = "arch/forbidden-capability"
 
 const CAPABILITY_MATCHERS = {
   "process.env": /\b(?:process\.env|Deno\.env|os\.environ|os\.getenv)\b/,
@@ -39,10 +42,16 @@ export function checkForbiddenCapabilities(records, rawRules, changedFiles = nul
     const profile = profileFor(rec.rel)
     const classify = profile ? makeLineClassifier(profile) : () => "code"
     const lines = rec.text.replaceAll("\r\n", "\n").split("\n")
+    const suppress = fileSuppressions(lines, profile ?? PROFILES.legacy)
+    const suppressed = (lineNo) => {
+      if (suppress.fileScoped !== null && suppress.fileScoped.has(CAPABILITY_RULE_ID)) return true
+      const ids = suppress.perLine.get(lineNo)
+      return ids !== undefined && ids !== null && ids.has(CAPABILITY_RULE_ID)
+    }
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i] ?? ""
       if (classify(raw) !== "code") continue
-      if (/stop-ai-slop-ignore-line/i.test(raw)) continue
+      if (suppressed(i + 1)) continue
       for (const rule of matchingRules) {
         for (const item of rule.forbid) {
           if (item.re.test(raw)) {

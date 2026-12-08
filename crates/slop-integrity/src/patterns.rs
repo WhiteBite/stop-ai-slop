@@ -15,5 +15,3 @@ pub const AUTO_APPROVE_RE: (&str, &str) = ("\"(?:chat\\.tools\\.autoApprove|auto
 pub const BASE_URL_RE: (&str, &str) = ("\"(ANTHROPIC_BASE_URL|OPENAI_BASE_URL)\"\\s*:\\s*\"([^\"]+)\"", "i");
 #[rustfmt::skip]
 pub const ALLOWED_API_HOST_RE: (&str, &str) = ("^https?:\\/\\/(?:api\\.anthropic\\.com|api\\.openai\\.com|localhost|127\\.0\\.0\\.1|\\[::1\\])(?::\\d+)?(?:\\/|$)", "i");
-#[rustfmt::skip]
-pub const EXPLICIT_SUPPRESS_RE: (&str, &str) = ("stop-ai-slop-ignore-(?:line|next-line|file)\\s+([^\\n]+)", "i");

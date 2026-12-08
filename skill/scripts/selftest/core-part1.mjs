@@ -544,8 +544,8 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
     check("zwj-ok: эмодзи-ZWJ последовательность не флагается", byRel("zwj-ok.ts").length === 0, byRel("zwj-ok.ts"))
     check("bidi: BiDi-контрол в строке → vend/bidi-controls [error]", byRel("bidi.ts").some((f) => f.rule === "vend/bidi-controls" && f.severity === "error"), byRel("bidi.ts"))
     check("bidi-escape: escape-форма → vend/bidi-controls [error]", byRel("bidi-escape.ts").some((f) => f.rule === "vend/bidi-controls"), byRel("bidi-escape.ts"))
-    check("supp-uni: ignore-next-line гасит vend/zero-width-chars", byRel("supp-uni.ts").length === 0, byRel("supp-uni.ts"))
-    check("supp-uni-file: ignore-file гасит vend/bidi-controls", byRel("supp-uni-file.ts").length === 0, byRel("supp-uni-file.ts"))
+    check("supp-uni: ignore-next-line не гасит vend/zero-width-chars", byRel("supp-uni.ts").some((f) => f.rule === "vend/zero-width-chars"), byRel("supp-uni.ts"))
+    check("supp-uni-file: ignore-file не гасит vend/bidi-controls", byRel("supp-uni-file.ts").some((f) => f.rule === "vend/bidi-controls"), byRel("supp-uni-file.ts"))
     check("zwsp: zero-width флагается и в старом фикстуре", byRel("zwsp.ts").some((f) => f.rule === "vend/zero-width-chars"), byRel("zwsp.ts"))
     check(
       "doc-md: markdown внутри JSDoc не флагается",

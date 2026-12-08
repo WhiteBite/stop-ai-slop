@@ -52,7 +52,7 @@ fn security_findings_match_node() {
 }
 
 #[test]
-fn file_scoped_suppression_and_generated_security_are_independent() {
+fn file_scoped_suppression_cannot_silence_never_suppressible_rules() {
     use std::collections::HashSet;
     let line = format!(
         "x{}{}",
@@ -69,6 +69,7 @@ fn file_scoped_suppression_and_generated_security_are_independent() {
             file_suppressed: Some(&ids),
         },
     );
-    assert_eq!(actual.len(), 1);
-    assert_eq!(actual[0].rule, "vend/bidi-controls");
+    assert_eq!(actual.len(), 2);
+    assert!(actual.iter().any(|f| f.rule == "vend/zero-width-chars"));
+    assert!(actual.iter().any(|f| f.rule == "vend/bidi-controls"));
 }

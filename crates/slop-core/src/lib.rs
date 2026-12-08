@@ -120,6 +120,11 @@ pub fn is_security_rule(id: &str) -> bool {
     )
 }
 
+/// Trojan Source vectors: suppression directives never silence these rules.
+pub fn is_never_suppressible(id: &str) -> bool {
+    matches!(id, "vend/zero-width-chars" | "vend/bidi-controls")
+}
+
 pub fn cmp_js_strings(a: &str, b: &str) -> std::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }

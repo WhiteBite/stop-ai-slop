@@ -4,10 +4,14 @@ use regress::Regex;
 use slop_core::{
     baseline::js_trim,
     classify::{LineClassifier, LineKind},
-    profiles::profile_for,
+    profiles::{by_name, profile_for},
+    slop_classify::SlopClassifier,
+    suppression::{collect_suppressions, LineClass},
     Finding, Severity,
 };
 use std::collections::HashSet;
+
+const CAPABILITY_RULE_ID: &str = "arch/forbidden-capability";
 
 #[derive(Debug, Clone)]
 pub struct CapabilityRule {
@@ -71,17 +75,39 @@ pub fn check_forbidden_capabilities(
         }
         let mut classifier = profile_for(rec.rel).map(LineClassifier::new);
         let text = rec.text.replace("\r\n", "\n");
-        for (i, raw) in text.split('\n').enumerate() {
+        let lines: Vec<&str> = text.split('\n').collect();
+        let directive_profile =
+            profile_for(rec.rel).unwrap_or_else(|| by_name("legacy").expect("legacy profile"));
+        let mut slop_classifier = SlopClassifier::new(directive_profile);
+        let supp_classes: Vec<LineClass> = lines
+            .iter()
+            .map(|line| {
+                let c = slop_classifier.classify(line);
+                LineClass {
+                    doc: c.doc,
+                    literal: c.literal,
+                }
+            })
+            .collect();
+        let suppression = collect_suppressions(&lines, &supp_classes, directive_profile, false);
+        let suppressed = |line_no: usize| {
+            suppression
+                .file_scoped
+                .as_ref()
+                .is_some_and(|ids| ids.contains(CAPABILITY_RULE_ID))
+                || suppression.per_line.get(&line_no).is_some_and(|ids| {
+                    ids.as_ref()
+                        .is_some_and(|set| set.contains(CAPABILITY_RULE_ID))
+                })
+        };
+        for (i, raw) in lines.iter().enumerate() {
             if classifier
                 .as_mut()
                 .is_some_and(|c| c.classify(raw) != LineKind::Code)
             {
                 continue;
             }
-            if raw
-                .to_ascii_lowercase()
-                .contains("stop-ai-slop-ignore-line")
-            {
+            if suppressed(i + 1) {
                 continue;
             }
             for rule in &matching {

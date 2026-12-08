@@ -1,5 +1,5 @@
 
-import { RULE_BY_ID } from "./rules.mjs"
+import { DIRECTIVE_ONLY_RULE_IDS, RULE_BY_ID } from "./rules.mjs"
 
 // changelog pair semantics: lone weak marker is prose, signal is 2+ weak per comment run or one strong marker
 export const CHANGELOG_STRONG =
@@ -135,7 +135,7 @@ export const directiveHead = (text) => {
 // null = list-less tail (suppress-all on target); empty Set = tokens present but none valid (inert)
 export const rulesOfTail = (tail) => {
   const tokens = tail.split("--")[0].trim().split(/\s+/).filter((w) => w !== "")
-  return tokens.length === 0 ? null : new Set(tokens.filter((w) => RULE_BY_ID.has(w)))
+  return tokens.length === 0 ? null : new Set(tokens.filter((w) => RULE_BY_ID.has(w) || DIRECTIVE_ONLY_RULE_IDS.has(w)))
 }
 export const LICENSE_HEAD = /^(?:\/\/+|\/\*+|\*+|\(\*+|<!--+|#+|;+|--+)\s*(?:copyright|licensed?|SPDX|all rights reserved|permission is hereby granted|public domain|MIT License)/i
 export const GO_DECL_NAME = /^\s*(?:func\s+(?:\([^)]*\)\s*)?|type\s+|const\s+|var\s+)(\w+)/

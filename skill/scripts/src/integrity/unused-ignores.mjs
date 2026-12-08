@@ -1,8 +1,10 @@
 import { toRel } from "../runtime/paths.mjs"
+import { UNSUPPRESSIBLE_RULES } from "../rules.mjs"
 import { PROFILES, inlineMarkerAt, isCommentLine, profileFor, stripCommentMarker } from "../profiles.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
 import { directiveHead, rulesOfTail } from "../markers.mjs"
 import { detectCommentSlop } from "../detect.mjs"
+import { checkForbiddenCapabilities } from "../arch/advanced.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { collectFiles } from "../runtime/git.mjs"
@@ -50,11 +52,12 @@ export function checkUnusedIgnoresFile(rel, lines, opts = {}) {
   const neutralized = neutralizeDirectiveLines(lines, directives, profile)
   const commentFindings = detectCommentSlop(neutralized, profile, false, null, opts.commentOptions ?? null)
   const integrityFindings = checkIntegrityFile(normRel, neutralized, { ignoreDirectives: true })
-  const allFindings = [...commentFindings, ...integrityFindings]
+  const allFindings = [...commentFindings, ...integrityFindings, ...(opts.extraFindings ?? [])]
 
   const findings = []
   for (const d of directives) {
     const matchesTarget = (f) => {
+      if (UNSUPPRESSIBLE_RULES.has(f.rule)) return false
       if (d.ids !== null && !d.ids.has(f.rule)) return false
       if (d.kind === "file") return true
       if (d.kind === "line") return f.lineNo === d.lineNo
@@ -79,6 +82,7 @@ export function checkUnusedIgnoresFile(rel, lines, opts = {}) {
 export function checkUnusedIgnores(paths, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
+  const capRules = Array.isArray(opts.forbiddenCapabilities) ? opts.forbiddenCapabilities : []
   const files = collectFiles(paths, root, excludePaths)
   const findings = []
   for (const file of files) {
@@ -87,7 +91,9 @@ export function checkUnusedIgnores(paths, root, opts = {}) {
     const rel = toRel(root, file)
     if (isGeneratedFile(rel, text, genCtx)) continue
     const lines = text.replaceAll("\r\n", "\n").split("\n")
-    findings.push(...checkUnusedIgnoresFile(rel, lines, opts))
+    const extraFindings =
+      capRules.length === 0 ? [] : checkForbiddenCapabilities([{ rel, text }], capRules, null)
+    findings.push(...checkUnusedIgnoresFile(rel, lines, { ...opts, extraFindings }))
   }
   return findings
 }

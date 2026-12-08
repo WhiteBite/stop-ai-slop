@@ -311,6 +311,10 @@ export const RULES = [
 export const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]))
 export const RULE_TEXT_EN = Object.fromEntries(RULES.map((r) => [r.id, r.en]))
 export const SECURITY_RULES = new Set(["vend/zero-width-chars", "vend/bidi-controls", "vend/cjk-noise"])
+// Trojan Source vectors: a suppression directive can never silence these, in any mode
+export const UNSUPPRESSIBLE_RULES = new Set(["vend/zero-width-chars", "vend/bidi-controls"])
+// valid directive ids emitted outside detectCommentSlop; RULE_BY_ID stays comment-rules only
+export const DIRECTIVE_ONLY_RULE_IDS = new Set(["arch/forbidden-capability"])
 export const FIXABLE_RULES = new Set([
   "multi-line-comment",
   "changelog-marker",

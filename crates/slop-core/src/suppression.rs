@@ -40,7 +40,8 @@ enum Kind {
     File,
 }
 
-pub(crate) fn strip_marker(line: &str) -> &str {
+/// Shared port of Node `stripCommentMarker`: opener, trailing `*/`/`-->`/`--}}` and triple-quote wrappers.
+pub fn strip_marker(line: &str) -> &str {
     let mut body = js_trim(line);
     let prefix = if body.starts_with("//") {
         body.chars().take_while(|c| *c == '/').count()
@@ -74,9 +75,9 @@ pub(crate) fn strip_marker(line: &str) -> &str {
     if body.chars().next().is_some_and(js_whitespace) {
         body = &body[body.chars().next().unwrap().len_utf8()..];
     }
-    let trimmed_end = body.trim_end_matches(js_whitespace);
     for suffix in ["*/", "-->", "--}}"] {
-        if let Some(rest) = trimmed_end.strip_suffix(suffix) {
+        let trimmed = body.trim_end_matches(js_whitespace);
+        if let Some(rest) = trimmed.strip_suffix(suffix) {
             body = rest;
         }
     }
@@ -145,7 +146,7 @@ fn ids(tail: &str) -> Option<HashSet<String>> {
         Some(
             tokens
                 .into_iter()
-                .filter(|s| find_core_rule(s).is_some())
+                .filter(|s| find_core_rule(s).is_some() || *s == "arch/forbidden-capability")
                 .map(str::to_owned)
                 .collect(),
         )

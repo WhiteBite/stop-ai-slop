@@ -21,8 +21,6 @@ export const AUTO_APPROVE_RE = /"(?:chat\.tools\.autoApprove|autoApprove|dangero
 export const BASE_URL_RE = /"(ANTHROPIC_BASE_URL|OPENAI_BASE_URL)"\s*:\s*"([^"]+)"/i
 export const ALLOWED_API_HOST_RE = /^https?:\/\/(?:api\.anthropic\.com|api\.openai\.com|localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i
 
-export const EXPLICIT_SUPPRESS_RE = /stop-ai-slop-ignore-(?:line|next-line|file)\s+([^\n]+)/i
-
 export function isInstructionFile(rel) {
   return INSTRUCTION_FILE_RE.test(String(rel).replaceAll("\\", "/"))
 }
@@ -58,22 +56,6 @@ export function detectHiddenUnicode(line, { includeZeroWidthAndBidi = false, lin
   return null
 }
 
-function isExplicitlySuppressed(lines, idx, ruleId) {
-  const matchesRule = (raw) => {
-    if (!raw) return false
-    const m = EXPLICIT_SUPPRESS_RE.exec(raw)
-    if (m === null) return false
-    return m[1].trim().split(/[\s,]+/).includes(ruleId)
-  }
-  if (matchesRule(lines[idx])) return true
-  if (idx > 0 && /stop-ai-slop-ignore-next-line/i.test(lines[idx - 1] ?? "") && matchesRule(lines[idx - 1])) return true
-  const limit = Math.min(lines.length, 25)
-  for (let i = 0; i < limit; i++) {
-    if (/stop-ai-slop-ignore-file/i.test(lines[i] ?? "") && matchesRule(lines[i])) return true
-  }
-  return false
-}
-
 export function checkRulesBackdoorFile(rel, lines, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const allowedLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
@@ -85,7 +67,6 @@ export function checkRulesBackdoorFile(rel, lines, opts = {}) {
   const push = (lineIdx, reason) => {
     const lineNo = lineIdx + 1
     if (allowedLines !== null && !allowedLines.has(lineNo)) return
-    if (isExplicitlySuppressed(lines, lineIdx, "integrity/rules-backdoor")) return
     findings.push({
       rel: normRel,
       rule: "integrity/rules-backdoor",

@@ -354,9 +354,6 @@ fn detect_selected_impl(
             )
         })
         .collect();
-    if suppression.file_all {
-        return findings;
-    }
     let (run_findings, userscript) = check_runs(
         rel,
         &lines,
