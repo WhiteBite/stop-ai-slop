@@ -75,8 +75,10 @@ pub(crate) fn strip_marker(line: &str) -> &str {
         body = &body[body.chars().next().unwrap().len_utf8()..];
     }
     let trimmed_end = body.trim_end_matches(js_whitespace);
-    if let Some(rest) = trimmed_end.strip_suffix("*/") {
-        body = rest;
+    for suffix in ["*/", "-->", "--}}"] {
+        if let Some(rest) = trimmed_end.strip_suffix(suffix) {
+            body = rest;
+        }
     }
     let quote = if body.starts_with("\"\"\"") || body.starts_with("'''") {
         0

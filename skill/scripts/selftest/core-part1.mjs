@@ -35,6 +35,7 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
     writeFileSync(join(dir, "md-list.ts"), "// - item one\nconst x = 1\n")
     writeFileSync(join(dir, "step-bare.ts"), "// 3. normalize the payload\nconst x = 1\n")
     writeFileSync(join(dir, "div-bare.ts"), "/*\n ----------\n */\nconst x = 1\n")
+    writeFileSync(join(dir, "div-html.html"), "<!-- ---------- -->\n<div></div>\n")
     writeFileSync(join(dir, "plan-ref.ts"), "// per the spec the timeout is 30 seconds\nconst x = 1\n")
     writeFileSync(join(dir, "plan-ack.ts"), "// as instructed the timeout is 30 seconds\nconst x = 1\n")
     writeFileSync(join(dir, "opener.ts"), "// This function normalizes the payload\nconst x = 1\n")
@@ -263,6 +264,11 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
     check("jsx-legit: однострочный JSX-комментарий проходит", byRel("jsx-legit.tsx").length === 0, byRel("jsx-legit.tsx"))
     check("long: long-comment [error]", byRel("long.ts").some((f) => f.rule === "long-comment"), byRel("long.ts"))
     check("div: vend/section-divider [warning]", byRel("div.ts").some((f) => f.rule === "vend/section-divider"), byRel("div.ts"))
+    check(
+      "div-html: vend/section-divider в markup-комментарии [warning]",
+      byRel("div-html.html").some((f) => f.rule === "vend/section-divider"),
+      byRel("div-html.html"),
+    )
     check("md: vend/markdown-in-comment [warning]", byRel("md.ts").some((f) => f.rule === "vend/markdown-in-comment"), byRel("md.ts"))
     check(
       "md-table: строка таблицы → vend/markdown-in-comment [warning]",

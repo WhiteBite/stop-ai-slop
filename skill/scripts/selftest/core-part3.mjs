@@ -168,6 +168,7 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
       { rel: "step.ts", rule: "vend/step-numbered", reason: "step-word", exit: 0 },
       { rel: "step-bare.ts", rule: "vend/step-numbered", reason: "bare-number", exit: 0 },
       { rel: "div.ts", rule: "vend/section-divider", reason: "comment-marked", exit: 0 },
+      { rel: "div-html.html", rule: "vend/section-divider", reason: "comment-marked", exit: 0 },
       { rel: "div-bare.ts", rule: "vend/section-divider", reason: "bare-line", exit: 1 },
       { rel: "md.ts", rule: "vend/markdown-in-comment", reason: "bold", exit: 0 },
       { rel: "md-list.ts", rule: "vend/markdown-in-comment", reason: "list", exit: 0 },

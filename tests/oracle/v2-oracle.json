@@ -143,6 +143,27 @@
       ]
     },
     {
+      "name": "l1-section-divider-markup",
+      "file": "a.html",
+      "lines": [
+        "<!-- ============================ -->",
+        "<div></div>"
+      ],
+      "expected": [
+        {
+          "rel": "a.html",
+          "line": 1,
+          "rule": "vend/section-divider",
+          "severity": "warning",
+          "fp": "47ad28892e800a98"
+        }
+      ],
+      "fixedLines": [
+        "<!-- ============================ -->",
+        "<div></div>"
+      ]
+    },
+    {
       "name": "l1-todo-untracked",
       "file": "a.ts",
       "lines": [

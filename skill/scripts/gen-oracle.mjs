@@ -30,6 +30,7 @@ export const COMMENT_CASES = [
   { name: "l1-jsdoc-exempt", file: "a.ts", lines: ["/**", " * Computes retry delay.", " * @param n attempt", " */", "export const delay = (n: number) => n * 100"] },
   { name: "l1-step-numbered", file: "a.ts", lines: ["// Step 1: parse payload", "export const p = 1"] },
   { name: "l1-section-divider", file: "a.ts", lines: ["// ============================", "export const p = 1"] },
+  { name: "l1-section-divider-markup", file: "a.html", lines: ["<!-- ============================ -->", "<div></div>"] },
   { name: "l1-todo-untracked", file: "a.ts", lines: ["// TODO: refactor this later", "export const p = 1"] },
   { name: "l1-todo-tracked-clean", file: "a.ts", lines: ["// TODO(#42): drop legacy parser after v3", "export const p = 1"] },
   { name: "l1-bidi-security", file: "a.ts", lines: [`const role = "user${String.fromCharCode(0x202e)}admin"`] },
