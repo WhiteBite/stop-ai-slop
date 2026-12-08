@@ -20,7 +20,13 @@ fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
         _ => return Err("path must be a string".into()),
     };
     let abs = normalize(&env::current_dir().map_err(|e| e.to_string())?.join(path));
-    let meta = fs::metadata(&abs).map_err(|e| format!("{}: {e}", abs.display()))?;
+    let meta = match fs::metadata(&abs) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Err(format!("path does not exist: {}", abs.display()));
+        }
+        Err(error) => return Err(format!("{}: {error}", abs.display())),
+    };
     let start = if meta.is_file() {
         abs.parent().ok_or("file has no parent")?
     } else if meta.is_dir() {
@@ -56,7 +62,16 @@ fn scanned(args: Option<&Value>, harness: bool, lang: Language) -> Result<String
     options.paths = vec![path];
     options.language = lang;
     if !harness {
-        let findings = scan_in(&root, &options)?.ok_or("scan unavailable")?;
+        let findings = match scan_in(&root, &options) {
+            Ok(findings) => findings.ok_or("scan unavailable")?,
+            Err(error) => {
+                // Node prefixes only config-load failures; scan_in loads the config itself.
+                if let Err(config_error) = Config::load(&root) {
+                    return Err(format!("ошибка конфига: {config_error}"));
+                }
+                return Err(error);
+            }
+        };
         return Ok(findings_to_text(&findings, false, lang));
     }
     let layer = match args.and_then(|v| v.get("layer")) {
@@ -75,7 +90,7 @@ fn scanned(args: Option<&Value>, harness: bool, lang: Language) -> Result<String
     if !["agent", "text", "json"].contains(&format) {
         return Err(format!("unsupported format: {format}"));
     }
-    let config = Config::load(&root)?;
+    let config = Config::load(&root).map_err(|e| format!("ошибка конфига: {e}"))?;
     let findings =
         harness::scan(&root, &options, &config, layer, false)?.ok_or("harness unavailable")?;
     Ok(match format {
@@ -102,14 +117,17 @@ fn call_tool(
         .ok_or("tool name must be a string")?;
     mcp_tool::validate_args(name, args).map_err(str::to_owned)?;
     match name {
-        "slop_explain" | "slop_baseline" => mcp_tool::evaluate(
+        "slop_explain" | "slop_baseline" => mcp_tool::evaluate_server(
             &json!({"name":name,"arguments":args.unwrap_or(&json!({})),"protocolVersion":protocol}),
             lang,
         )
-        .ok_or_else(|| "unsupported tool arguments or baseline I/O".into()),
+        .ok_or_else(|| "unsupported tool arguments".into()),
         "slop_scan" | "slop_harness" => scanned(args, name == "slop_harness", lang)
             .map(|text| Protocol::tool_result(&text, false, protocol)),
-        _ => Err(format!("unknown tool: {name}")),
+        _ => Err(match lang {
+            Language::Ru => format!("неизвестный инструмент {name}"),
+            Language::En => format!("unknown tool {name}"),
+        }),
     }
 }
 

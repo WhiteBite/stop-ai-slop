@@ -82,7 +82,13 @@ try {
   for (const [name, args] of [["slop_harness", { path: plain, layer: "bogus" }], ["slop_harness", { path: plain, format: "bogus" }], ["slop_scan", { path: 5 }], ["slop_scan", { path: join(dir, "absent") }], ["slop_explain", { ruleId: {} }], ["bad_tool", {}]]) {
     assert.equal((await call(name, args)).isError, true, name)
   }
-  writeFileSync(join(plain, ".stop-ai-slop.yaml"), "unknownOption: true\n")
+  // Unknown top-level keys warn and are ignored (Node parity); known rule ids still fail.
+  writeFileSync(join(plain, ".stop-ai-slop.yaml"), "unknownOption: true\n  nested: ignored\n")
+  const tolerant = await call("slop_scan", { path: plain })
+  assert.notEqual(tolerant.isError, true)
+  assert.match(text(tolerant), /multi-line-comment/)
+  assert.match(stderr, /unknown config key "unknownOption"/)
+  writeFileSync(join(plain, ".stop-ai-slop.yaml"), "multi-line-comment: off\n")
   assert.equal((await call("slop_scan", { path: plain })).isError, true)
   assert.equal((await call("slop_harness", { path: plain })).isError, true)
   rmSync(join(plain, ".stop-ai-slop.yaml"))
@@ -107,7 +113,8 @@ try {
   await write('{"jsonrpc":"2.0","id":999,"method":"ping"}')
   child.stdin.end()
   assert.equal((await receive()).id, 999)
-  const [code] = await once(child, "exit"); assert.equal(code, 0, stderr); assert.equal(stderr, "")
+  const [code] = await once(child, "exit"); assert.equal(code, 0, stderr)
+  assert.ok(stderr.split("\n").every((line) => line === "" || line.includes("unknown config key")), stderr)
   const slow = spawn(native, ["--mcp"], { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] })
   const slowExit = once(slow, "exit")
   slow.stdout.pause()

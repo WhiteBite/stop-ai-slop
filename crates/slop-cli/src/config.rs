@@ -1,4 +1,4 @@
-//! Supported native scan configuration. Unported sections fail closed.
+//! Supported native scan configuration; unported sections fail closed, unknown keys warn and are ignored.
 
 use slop_arch::{advanced::CapabilityRule, analysis::Layer};
 use slop_core::{
@@ -315,6 +315,8 @@ impl Config {
         let mut layer_indent = 0;
         let mut layer_sub = "";
         let mut layer_entry = false;
+        let mut ignore_block = false;
+        let mut warned_keys = std::collections::HashSet::new();
         for (index, raw) in text.split('\n').enumerate() {
             let line = js_trim(raw);
             if line.is_empty() || line.starts_with('#') {
@@ -514,6 +516,9 @@ impl Config {
                 continue;
             }
             if raw.starts_with(js_whitespace) {
+                if ignore_block {
+                    continue;
+                }
                 return Err(err("unsupported configuration structure; use the Node CLI"));
             }
             let Some((key, value)) = raw.split_once(':') else {
@@ -523,6 +528,7 @@ impl Config {
             let key = key.trim();
             let value = unquote(value);
             section = "";
+            ignore_block = false;
             match key {
                 "maxCommentLength" => {
                     config.max_length = Some(
@@ -624,9 +630,20 @@ impl Config {
                     sub = "";
                 }
                 _ => {
-                    return Err(err(&format!(
-                        "unsupported native config key {key}; use the Node CLI"
-                    )))
+                    // Node rejects a core rule id at top level; it is a mistake, not a new key.
+                    if find_core_rule(key).is_some() {
+                        return Err(err(&format!(
+                            "\"{key}\" — id правила; override severity пишется внутри секции rules: с отступом в два пробела"
+                        )));
+                    }
+                    ignore_block = true;
+                    if warned_keys.insert(key.to_owned()) {
+                        eprintln!(
+                            "slop-gate: warning: {}:{}: ignoring unknown config key \"{key}\"",
+                            path.display(),
+                            index + 1
+                        );
+                    }
                 }
             }
         }
@@ -722,5 +739,28 @@ mod tests {
             );
         }
         assert!(assert_safe_regex_source("(unclosed").is_err());
+    }
+
+    #[test]
+    fn unknown_top_level_keys_warn_and_ignore() {
+        // Node parity: forward-compatible keys must not break the native scan.
+        let text =
+            "unknownOption: true\nfutureSection:\n  nested: value\n- stray\nmaxCommentLength: 5\n";
+        let config = Config::parse(Path::new("/"), text).unwrap();
+        assert_eq!(config.max_length, Some(5));
+        let typo = "maxCommentLengt: 5\ncloneMinLines: 6\n";
+        let config = Config::parse(Path::new("/"), typo).unwrap();
+        assert_eq!(config.max_length, None);
+        assert_eq!(config.clone_min_lines, Some(6));
+    }
+
+    #[test]
+    fn rule_id_at_top_level_still_fails() {
+        for key in ["multi-line-comment", "vend/ticket-ref"] {
+            let text = format!("{key}: off\n");
+            assert!(Config::parse(Path::new("/"), &text).is_err(), "{key}");
+        }
+        // Harness rule ids are not core rules; Node ignores them at top level too.
+        Config::parse(Path::new("/"), "integrity/empty-catch: off\n").unwrap();
     }
 }

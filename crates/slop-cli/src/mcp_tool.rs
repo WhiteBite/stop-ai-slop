@@ -12,40 +12,43 @@ use std::{
 #[cfg(not(any(unix, windows)))]
 use std::fs;
 
-fn baseline() -> Option<String> {
-    let cwd = env::current_dir().ok()?;
-    let root = match crate::git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536).ok()? {
+fn baseline_result() -> Result<String, String> {
+    let cwd = env::current_dir().map_err(|e| e.to_string())?;
+    let root = match crate::git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536)
+        .map_err(|e| e.to_string())?
+    {
         Some(output) if output.success => {
-            let path = std::str::from_utf8(&output.stdout).ok()?;
+            let path =
+                std::str::from_utf8(&output.stdout).map_err(|_| "non-UTF-8 git root".to_owned())?;
             let root = PathBuf::from(js_trim(path));
             if !root.is_absolute() {
-                return None;
+                return Err("git returned a non-absolute root".into());
             }
             root
         }
         Some(_) => cwd,
-        None => return None,
+        None => return Err("git unavailable".into()),
     };
     let path = root.join("stop-ai-slop.baseline.txt");
     #[cfg(any(unix, windows))]
-    let bytes = match slop_core::stable_file::read_optional(&path).ok()? {
+    let bytes = match slop_core::stable_file::read_optional(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?
+    {
         Some(snapshot) => snapshot.bytes,
-        None => return Some("baseline пуст".into()),
+        None => return Ok("baseline пуст".into()),
     };
     #[cfg(not(any(unix, windows)))]
-    let bytes = match fs::read(path) {
+    let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Some("baseline пуст".into())
-        }
-        Err(_) => return None,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok("baseline пуст".into()),
+        Err(error) => return Err(format!("{}: {error}", path.display())),
     };
     if bytes.contains(&0) {
-        return None;
+        return Err("baseline contains NUL".into());
     }
-    let text = std::str::from_utf8(&bytes).ok()?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| "baseline is not UTF-8".to_owned())?;
     let entries = entries_in_node_order(text);
-    Some(if entries.is_empty() {
+    Ok(if entries.is_empty() {
         "baseline пуст".into()
     } else {
         entries.join("\n")
@@ -103,6 +106,15 @@ pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'st
 }
 
 pub(crate) fn evaluate(request: &Value, lang: Language) -> Option<Value> {
+    evaluate_mode(request, lang, false)
+}
+
+// The stdio server reports baseline I/O failures; the one-shot evaluator returns None for Node fallback.
+pub(crate) fn evaluate_server(request: &Value, lang: Language) -> Option<Value> {
+    evaluate_mode(request, lang, true)
+}
+
+fn evaluate_mode(request: &Value, lang: Language, server: bool) -> Option<Value> {
     let obj = request.as_object()?;
     let protocol = obj.get("protocolVersion").and_then(Value::as_str);
     let name = obj.get("name")?.as_str()?;
@@ -129,7 +141,19 @@ pub(crate) fn evaluate(request: &Value, lang: Language) -> Option<Value> {
                 None => ("правило не найдено".into(), true),
             }
         }
-        "slop_baseline" => (baseline()?, false),
+        "slop_baseline" => match baseline_result() {
+            Ok(text) => (text, false),
+            Err(error) => {
+                if !server {
+                    return None;
+                }
+                return Some(Protocol::tool_result(
+                    &format!("baseline read failed: {error}"),
+                    true,
+                    protocol,
+                ));
+            }
+        },
         _ => return None,
     };
     Some(Protocol::tool_result(&text, error, protocol))
