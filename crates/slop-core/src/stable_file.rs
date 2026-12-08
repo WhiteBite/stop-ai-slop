@@ -102,15 +102,21 @@ fn same(_a: &Metadata, _b: &Metadata) -> bool {
     false
 }
 
-#[cfg(all(
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn open_read(path: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
     OpenOptions::new()
         .read(true)
         .custom_flags(0o400000 | 0o4000)
+        .open(path)
+}
+// arm64 keeps the legacy O_NOFOLLOW bit instead of the asm-generic one.
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+fn open_read(path: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(0x8000 | 0o4000)
         .open(path)
 }
 #[cfg(target_os = "macos")]
@@ -122,10 +128,8 @@ fn open_read(path: &Path) -> std::io::Result<File> {
         .open(path)
 }
 #[cfg(not(any(
-    all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    ),
+    all(target_os = "linux", target_arch = "x86_64"),
+    all(target_os = "linux", target_arch = "aarch64"),
     target_os = "macos",
     windows
 )))]
