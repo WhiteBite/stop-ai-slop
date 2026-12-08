@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { posix, resolve } from "node:path"
-import { isExcludedPath, toRel } from "../runtime/paths.mjs"
+import { compileGlob, isExcludedPath, toRel } from "../runtime/paths.mjs"
 import { PROFILES, profileFor } from "../profiles.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
@@ -9,7 +9,7 @@ import { collectFiles, GIT_OPTIONS, isProcessLimitError } from "../runtime/git.m
 import { createPaint, drawBar, drawCircle } from "../runtime/picture.mjs"
 import { coversCycleKey, findSccs, shortestCycle } from "./graph.mjs"
 import { buildImportContext, detectBarrelTarget, extractRawImports, resolveLocalImport } from "./imports.mjs"
-import { checkForbiddenCapabilities, checkHotspotRot, globToRe } from "./advanced.mjs"
+import { checkForbiddenCapabilities, checkHotspotRot } from "./advanced.mjs"
 
 export const DEFAULT_MAX_FILE_SLOC = 1000
 export const DEFAULT_MAX_DIR_ENTRIES = 15
@@ -36,7 +36,7 @@ function normalizeLayers(rawLayers) {
     .filter((l) => l && typeof l.name === "string" && (typeof l.match === "string" || Array.isArray(l.match)))
     .map((l) => ({
       name: l.name,
-      res: (Array.isArray(l.match) ? l.match : [l.match]).map(globToRe),
+      res: (Array.isArray(l.match) ? l.match : [l.match]).map(compileGlob),
       allow: new Set(Array.isArray(l.allow) ? l.allow : []),
     }))
 }

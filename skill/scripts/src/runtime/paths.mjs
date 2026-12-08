@@ -81,3 +81,50 @@ export function collectMatchingFiles(paths, root, predicate, excludePaths = [], 
   }
   return [...walkMatchingFiles(dirs, root, predicate, excludePaths, skippedSegments, out)].sort()
 }
+
+const MAX_GLOB_PATTERN = 4096
+const LIT = 0, STAR = 1, GLOB = 2, ANY1 = 3
+
+// NFA simulation keeps matching linear in pattern×text; regex `.*` repetition backtracks exponentially.
+function matchGlobTokens(tokens, text) {
+  const n = text.length
+  let reach = new Uint8Array(n + 1)
+  reach[0] = 1
+  for (const [kind, ch] of tokens) {
+    const next = new Uint8Array(n + 1)
+    if (kind === LIT) {
+      for (let p = 0; p < n; p++) if (reach[p] === 1 && text[p] === ch) next[p + 1] = 1
+    } else if (kind === ANY1) {
+      for (let p = 0; p < n; p++) if (reach[p] === 1 && text[p] !== "/") next[p + 1] = 1
+    } else {
+      const any = kind === GLOB
+      let open = false
+      for (let p = 0; p <= n; p++) {
+        if (reach[p] === 1) open = true
+        if (open) next[p] = 1
+        if (p < n && (any || text[p] !== "/")) continue
+        open = false
+      }
+    }
+    reach = next
+  }
+  return reach[n] === 1
+}
+
+// `*` stays inside a path segment, `**` crosses separators; both may match empty.
+export function compileGlob(pattern, { questionMark = true, backslashIsSlash = true } = {}) {
+  if (typeof pattern !== "string" || pattern.length === 0 || pattern.length > MAX_GLOB_PATTERN) {
+    throw new Error("glob pattern must be a nonempty string of at most 4096 characters")
+  }
+  const tokens = []
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]
+    if (c === "*") {
+      if (pattern[i + 1] === "*") { tokens.push([GLOB]); i++ }
+      else tokens.push([STAR])
+    } else if (c === "?" && questionMark) tokens.push([ANY1])
+    else if (c === "\\" && backslashIsSlash) tokens.push([LIT, "/"])
+    else tokens.push([LIT, c])
+  }
+  return { test(text) { return matchGlobTokens(tokens, String(text)) } }
+}

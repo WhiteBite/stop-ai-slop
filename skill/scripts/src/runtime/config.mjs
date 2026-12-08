@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 import { readOptionalUtf8File } from "../ops/file-state/text-snapshot.mjs"
+import { compileGlob } from "./paths.mjs"
 
 export const CONFIG_KEYS = [
   "maxCommentLength",
@@ -25,16 +26,81 @@ export const CONFIG_KEYS = [
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
 
+const MAX_REGEX_SOURCE = 512
+// ticketPattern comes from a scanned repo's config; nested quantifiers and stacked wildcards backtrack exponentially.
+export function assertSafeRegexSource(source, name = "pattern") {
+  if (typeof source !== "string" || source.length === 0 || source.length > MAX_REGEX_SOURCE) {
+    throw new Error(`${name} must be a nonempty string of at most ${MAX_REGEX_SOURCE} characters`)
+  }
+  const stack = []
+  let dotWild = 0
+  const n = source.length
+  for (let i = 0; i < n; i++) {
+    const c = source[i]
+    if (c === "\\") { i++; continue }
+    if (c === "[") {
+      i++
+      if (source[i] === "^") i++
+      if (source[i] === "]") i++
+      while (i < n && source[i] !== "]") { if (source[i] === "\\") i++; i++ }
+      continue
+    }
+    if (c === "(") {
+      stack.push({ quant: false, alt: false })
+      i++
+      if (source[i] === "?") {
+        i++
+        if (source[i] === "<") {
+          i++
+          if (source[i] !== "=" && source[i] !== "!") {
+            while (i < n && source[i] !== ">") i++
+          }
+        }
+      }
+      continue
+    }
+    if (c === ")") {
+      const frame = stack.pop()
+      if (frame === undefined) throw new Error(`${name}: unbalanced parentheses`)
+      const next = source[i + 1]
+      if ((next === "*" || next === "+" || next === "{") && (frame.quant || frame.alt)) {
+        throw new Error(`${name}: repeated group with inner quantifier or alternation can backtrack exponentially`)
+      }
+      if (frame.quant || frame.alt) {
+        const parent = stack[stack.length - 1]
+        if (parent !== undefined) parent.quant = true
+      }
+      continue
+    }
+    if (stack.length > 0) {
+      if (c === "|") stack[stack.length - 1].alt = true
+      else if (c === "*" || c === "+" || c === "?" || c === "{") stack[stack.length - 1].quant = true
+    }
+    if (c === "." && (source[i + 1] === "*" || source[i + 1] === "+" || (source[i + 1] === "{" && /\{\d+,\}/.test(source.slice(i + 1, i + 12))))) dotWild++
+  }
+  if (stack.length !== 0) throw new Error(`${name}: unbalanced parentheses`)
+  if (dotWild > 1) throw new Error(`${name}: more than one unbounded wildcard can backtrack exponentially`)
+}
+
+const GLOB_CACHE_MAX = 1024
+const globCache = new Map()
+function cachedGlob(pattern) {
+  let compiled = globCache.get(pattern)
+  if (compiled === undefined) {
+    // pathMatches treats `?` and `\` as literals, unlike arch layer globs.
+    compiled = compileGlob(pattern, { questionMark: false, backslashIsSlash: false })
+    if (globCache.size >= GLOB_CACHE_MAX) globCache.delete(globCache.keys().next().value)
+    globCache.set(pattern, compiled)
+  }
+  return compiled
+}
+
 export function pathMatches(rel, pattern) {
   if (typeof rel !== "string" || rel === "" || pattern === "") return false
   const p = normalizePattern(pattern)
   const r = normalizePattern(rel)
   if (!p.includes("*")) return r === p || r.startsWith(p + "/")
-  const body = p
-    .split(/(\*\*)/)
-    .map((seg) => (seg === "**" ? ".*" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, "[^/]*")))
-    .join("")
-  return new RegExp("^" + body + "$").test(r)
+  return cachedGlob(p).test(r)
 }
 
 export function loadConfig(root) {
@@ -223,9 +289,10 @@ export function parseConfigText(text, path) {
         throw new Error(`slop-gate: ${path}:${i + 1}: ticketPattern должен быть непустым регулярным выражением`)
       }
       try {
+        assertSafeRegexSource(value, "ticketPattern")
         config.ticketPattern = new RegExp(value).source
       } catch (error) {
-        throw new Error(`slop-gate: ${path}:${i + 1}: ticketPattern не компилируется как RegExp: ${String(error.message ?? error)}`)
+        throw new Error(`slop-gate: ${path}:${i + 1}: ticketPattern небезопасен или не компилируется как RegExp: ${String(error.message ?? error)}`)
       }
       section = null
     } else if (key === "archMaxFileLines") {

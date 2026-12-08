@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { profileFor } from "../profiles.mjs"
 import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
+import { compileGlob } from "../runtime/paths.mjs"
 
 const CAPABILITY_MATCHERS = {
   "process.env": /\b(?:process\.env|Deno\.env|os\.environ|os\.getenv)\b/,
@@ -10,17 +11,6 @@ const CAPABILITY_MATCHERS = {
   sql: /(?:["'](?:pg|mysql2?|sqlite3|better-sqlite3|@prisma\/client|drizzle-orm|psycopg2?|sqlalchemy)["']|\b(?:SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b)/i,
   child_process: /(?:["'](?:node:)?child_process["']|\b(?:execSync|spawnSync|execFileSync|subprocess\.(?:run|Popen|call))\s*\()/,
   eval: /(?:\beval\s*\(|\bnew\s+Function\s*\()/,
-}
-
-export function globToRe(glob) {
-  const escaped = String(glob)
-    .replaceAll("\\", "/")
-    .replace(/[.+^${}()|[\]]/g, "\\$&")
-    .replace(/\*\*/g, "\u0000")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\?/g, "[^/]")
-    .replace(/\u0000/g, ".*")
-  return new RegExp(`^${escaped}$`)
 }
 
 function matcherForCapability(cap) {
@@ -36,7 +26,7 @@ export function checkForbiddenCapabilities(records, rawRules, changedFiles = nul
     .filter((r) => r && (typeof r.match === "string" || Array.isArray(r.match)) && Array.isArray(r.forbid) && r.forbid.length > 0)
     .map((r) => ({
       name: r.name ?? (Array.isArray(r.match) ? r.match[0] : r.match),
-      res: (Array.isArray(r.match) ? r.match : [r.match]).map(globToRe),
+      res: (Array.isArray(r.match) ? r.match : [r.match]).map(compileGlob),
       forbid: r.forbid.map((cap) => ({ cap: String(cap), re: matcherForCapability(cap) })),
     }))
   if (rules.length === 0) return []
