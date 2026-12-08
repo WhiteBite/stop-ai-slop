@@ -36,6 +36,26 @@ pattern!(extension, UI_EXT_RE);
 pattern!(allow, ALLOW_DIRECTIVE_RE);
 pattern!(override_re, REFLEX_OVERRIDE_RE);
 pattern!(placeholder, PLACEHOLDER_RE);
+pattern!(placeholder_name, PLACEHOLDER_NAME_RE);
+pattern!(todo_word, TODO_WORD_RE);
+pattern!(todo_line_comment, TODO_LINE_COMMENT_RE);
+pattern!(todo_text, TODO_TEXT_RE);
+pattern!(line_todo, LINE_TODO_RE);
+pattern!(html_doc, HTML_DOC_RE);
+pattern!(meta_tag, META_TAG_RE);
+pattern!(meta_name_attr, META_NAME_ATTR_RE);
+pattern!(meta_content_attr, META_CONTENT_ATTR_RE);
+pattern!(vp_user_scalable, VP_USER_SCALABLE_RE);
+pattern!(vp_max_scale, VP_MAX_SCALE_RE);
+pattern!(dead_link, DEAD_LINK_RE);
+pattern!(href_value, HREF_VALUE_RE);
+pattern!(input_tag, INPUT_TAG_RE);
+pattern!(input_placeholder, INPUT_PLACEHOLDER_RE);
+pattern!(input_name, INPUT_NAME_RE);
+pattern!(input_id, INPUT_ID_RE);
+pattern!(input_type_hidden, INPUT_TYPE_HIDDEN_RE);
+pattern!(label_tag, LABEL_TAG_RE);
+pattern!(label_for, LABEL_FOR_RE);
 pattern!(motion_all, MOTION_ALL_RE);
 pattern!(motion_layout, MOTION_LAYOUT_RE);
 pattern!(gradient, GRADIENT_TEXT_RE);
@@ -91,6 +111,8 @@ local!(
 );
 local!(prop_bool_type, r"(\w+)\??\s*:\s*boolean\b");
 local!(at_container, r"^@(?:media|supports|layer|container)\b", "i");
+local!(label_open, r"<label", "i");
+local!(label_close, r"</label", "i");
 local!(color_key, r"(?:color|text|fg|bg|surface|accent|brand)", "i");
 local!(radius_key, r"radius", "i");
 
@@ -166,6 +188,16 @@ fn is_allowed(lines: &[&str], index: usize, rule: &str, file: &HashSet<String>) 
         && allowed_tokens(lines[index - 1]).is_some_and(|s| has(&s))
 }
 
+/// A discovered design token with provenance (DESIGN.md, DTCG JSON, Tailwind, CSS var).
+#[derive(Clone, Debug)]
+pub struct DesignToken {
+    pub value: String,
+    pub r#type: Option<String>,
+    pub group: Option<String>,
+    pub source: String,
+    pub kind: &'static str,
+}
+
 /// Ordered variables retain the project hint order used by the Node scanner.
 #[derive(Default)]
 pub struct ProjectContext {
@@ -173,6 +205,7 @@ pub struct ProjectContext {
     pub allow_tokens: HashSet<String>,
     pub sources: Vec<String>,
     pub design_md: Option<String>,
+    pub tokens: Vec<(String, DesignToken)>,
 }
 fn fix_hint(rule: &str, project: Option<&ProjectContext>) -> Option<String> {
     let project = project?;
@@ -366,6 +399,56 @@ impl Scanner<'_> {
     }
 }
 
+/// Blanks `<!-- -->`, `/* */` and `{/* */}` comment spans so visible-text checks skip them.
+fn blank_markup_comments(lines: &[&str]) -> Vec<String> {
+    let mut out = vec![String::new(); lines.len()];
+    let mut close_tok: Option<&str> = None;
+    for (i, raw) in lines.iter().enumerate() {
+        let raw = *raw;
+        let (mut res, mut pos) = (String::new(), 0usize);
+        loop {
+            if let Some(tok) = close_tok {
+                match raw[pos..].find(tok) {
+                    None => break,
+                    Some(end) => {
+                        res.push_str(&" ".repeat(end + tok.len()));
+                        pos += end + tok.len();
+                        close_tok = None;
+                    }
+                }
+                continue;
+            }
+            let c1 = raw[pos..].find("<!--");
+            let c2 = raw[pos..].find("/*");
+            let open = match (c1, c2) {
+                (None, None) => {
+                    res.push_str(&raw[pos..]);
+                    break;
+                }
+                (Some(a), None) | (None, Some(a)) => a,
+                (Some(a), Some(b)) => a.min(b),
+            };
+            let is_html = c1 == Some(open);
+            let (opener_len, tok) = if is_html { (4usize, "-->") } else { (2usize, "*/") };
+            res.push_str(&raw[pos..pos + open]);
+            res.push_str(&" ".repeat(opener_len));
+            pos += open + opener_len;
+            match raw[pos..].find(tok) {
+                None => {
+                    close_tok = Some(tok);
+                    break;
+                }
+                Some(end) => {
+                    res.push_str(&" ".repeat(end + tok.len()));
+                    pos += end + tok.len();
+                }
+            }
+        }
+        out[i] = res;
+    }
+    out
+}
+
 pub fn is_ui_file(rel: &str) -> bool {
     test(extension(), &rel.replace('\\', "/"))
 }
@@ -477,7 +560,123 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 );
             }
         }
+        if let Some(doc) = first(html_doc(), text) {
+            let mut viewport_seen = false;
+            for hit in all(meta_tag(), text) {
+                let Some(nm) = first(meta_name_attr(), &hit.whole) else {
+                    continue;
+                };
+                if js_trim(nm.groups[0].as_deref().unwrap_or("")).to_lowercase() != "viewport" {
+                    continue;
+                }
+                viewport_seen = true;
+                let content = first(meta_content_attr(), &hit.whole)
+                    .and_then(|c| {
+                        c.groups
+                            .iter()
+                            .flatten()
+                            .next()
+                            .map(|g| g.clone())
+                    })
+                    .unwrap_or_default();
+                let idx = line_at(text, hit.offset);
+                if test(vp_user_scalable(), &content) {
+                    scan.push(
+                        "ui/viewport-meta",
+                        Severity::Error,
+                        idx,
+                        "viewport meta disables pinch zoom (user-scalable=no)".into(),
+                        None,
+                    );
+                } else if let Some(ms) = first(vp_max_scale(), &content) {
+                    let value = ms.groups[0].as_deref().unwrap_or("");
+                    if value.parse::<f64>().is_ok_and(|v| v <= 1.0) {
+                        scan.push(
+                            "ui/viewport-meta",
+                            Severity::Error,
+                            idx,
+                            format!("viewport meta caps zoom at maximum-scale={value}"),
+                            None,
+                        );
+                    }
+                }
+            }
+            if !viewport_seen {
+                scan.push(
+                    "ui/viewport-meta",
+                    Severity::Error,
+                    line_at(text, doc.offset),
+                    "full HTML document missing <meta name=\"viewport\">".into(),
+                    None,
+                );
+            }
+        }
+        for hit in all(dead_link(), text) {
+            let href = first(href_value(), &hit.whole)
+                .and_then(|h| h.groups[0].clone())
+                .unwrap_or_default();
+            let href_units: Vec<u16> = js_trim(&href).encode_utf16().take(60).collect();
+            let href = String::from_utf16_lossy(&href_units);
+            scan.push(
+                "ui/dead-link",
+                Severity::Warning,
+                line_at(text, hit.offset),
+                format!("dead link href=\"{href}\""),
+                None,
+            );
+        }
+        let label_fors: HashSet<String> = all(label_tag(), text)
+            .iter()
+            .filter_map(|lm| first(label_for(), &lm.whole))
+            .flat_map(|fm| fm.groups.into_iter().flatten())
+            .collect();
+        let label_opens: Vec<usize> = all(label_open(), text)
+            .into_iter()
+            .map(|h| h.offset)
+            .collect();
+        let label_closes: Vec<usize> = all(label_close(), text)
+            .into_iter()
+            .map(|h| h.offset)
+            .collect();
+        let last_before = |v: &[usize], off: usize| -> i64 {
+            v.partition_point(|o| *o < off) as i64 - 1
+        };
+        for hit in all(input_tag(), text) {
+            let tag = &hit.whole;
+            if !test(input_placeholder(), tag)
+                || test(input_type_hidden(), tag)
+                || test(input_name(), tag)
+            {
+                continue;
+            }
+            let input_id = first(input_id(), tag).and_then(|h| {
+                h.groups
+                    .into_iter()
+                    .flatten()
+                    .next()
+            });
+            if let Some(id) = input_id {
+                if label_fors.contains(&id) {
+                    continue;
+                }
+            }
+            if last_before(&label_opens, hit.offset) > last_before(&label_closes, hit.offset) {
+                continue;
+            }
+            scan.push(
+                "ui/placeholder-as-label",
+                Severity::Error,
+                line_at(text, hit.offset),
+                "<input> relies on placeholder as its only label".into(),
+                None,
+            );
+        }
     }
+    let visible_lines: Vec<String> = if markup {
+        blank_markup_comments(&lines)
+    } else {
+        Vec::new()
+    };
     let mut fake = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
         if test(placeholder(), raw) {
@@ -589,6 +788,41 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             }
             if test(fake_stat(), raw) {
                 fake.push(i);
+            }
+            let vraw = visible_lines.get(i).map(String::as_str).unwrap_or("");
+            if test(todo_word(), vraw) {
+                let text_todo = first(todo_text(), vraw).is_some_and(|tm| {
+                    let prefix_units: Vec<u16> = match first(todo_word(), &tm.whole) {
+                        Some(tw) => tm
+                            .whole
+                            .encode_utf16()
+                            .take(tw.offset)
+                            .collect(),
+                        None => Vec::new(),
+                    };
+                    !test(todo_line_comment(), &String::from_utf16_lossy(&prefix_units))
+                });
+                if text_todo || test(line_todo(), vraw) {
+                    scan.push(
+                        "ui/placeholder-asset",
+                        Severity::Warning,
+                        i,
+                        "visible TODO/FIXME left in rendered text".into(),
+                        None,
+                    );
+                }
+            }
+            if let Some(nm) = first(placeholder_name(), vraw) {
+                let prefix_units: Vec<u16> = vraw.encode_utf16().take(nm.offset).collect();
+                if !test(todo_line_comment(), &String::from_utf16_lossy(&prefix_units)) {
+                    scan.push(
+                        "ui/placeholder-asset",
+                        Severity::Warning,
+                        i,
+                        "placeholder persona name (John/Jane Doe)".into(),
+                        None,
+                    );
+                }
             }
         }
     }

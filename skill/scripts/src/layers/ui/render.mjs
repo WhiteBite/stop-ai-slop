@@ -65,6 +65,41 @@ export function evaluateRenderAudit(url, snapshots) {
         })
       }
     }
+    for (const m of snap.brokenMedia ?? []) {
+      findings.push({
+        rel: url,
+        rule: "ui/broken-media",
+        severity: "error",
+        lineNo: 1,
+        lines: [m.tag ?? "media"],
+        reason: `rendered ${m.tag ?? "media"} failed to load${m.src ? ` (${String(m.src).slice(0, 80)})` : ""} at ${vp}`,
+      })
+    }
+    for (const el of snap.iconOnly ?? []) {
+      findings.push({
+        rel: url,
+        rule: "ui/icon-only-no-name",
+        severity: "error",
+        lineNo: 1,
+        lines: [el.selector ?? el.tag ?? "control"],
+        reason: `icon-only ${el.tag ?? "control"} has no accessible name at ${vp}`,
+      })
+    }
+    const levels = Array.isArray(snap.headingLevels) ? snap.headingLevels : []
+    let skips = 0
+    for (let k = 1; k < levels.length && skips < 5; k++) {
+      if (levels[k] > levels[k - 1] + 1) {
+        skips++
+        findings.push({
+          rel: url,
+          rule: "ui/heading-order",
+          severity: "warning",
+          lineNo: 1,
+          lines: [`h${levels[k - 1]} -> h${levels[k]}`],
+          reason: `heading level skip h${levels[k - 1]} -> h${levels[k]} at ${vp}`,
+        })
+      }
+    }
   }
   return findings
 }
@@ -115,11 +150,16 @@ function validateSnapshot(value, width) {
   const selector = (v) => v === undefined || (typeof v === "string" && v.length <= 256)
   if (!object(value) || !metric(value.innerWidth) || value.innerWidth === 0 || !metric(value.scrollWidth) ||
       !Array.isArray(value.headings) || value.headings.length > 20 || !Array.isArray(value.smallTargets) || value.smallTargets.length > 50 ||
-      !Array.isArray(value.contrastSamples) || value.contrastSamples.length > 50) throw new Error("invalid CDP snapshot")
+      !Array.isArray(value.contrastSamples) || value.contrastSamples.length > 50 ||
+      !Array.isArray(value.brokenMedia) || value.brokenMedia.length > 50 || !Array.isArray(value.iconOnly) || value.iconOnly.length > 50 ||
+      !Array.isArray(value.headingLevels) || value.headingLevels.length > 50) throw new Error("invalid CDP snapshot")
   if (!value.headings.every((h) => object(h) && typeof h.text === "string" && h.text.length <= 2048 && metric(h.lineCount) && metric(h.lastLineWords)) ||
       !value.smallTargets.every((t) => object(t) && typeof t.tag === "string" && t.tag.length <= 100 && selector(t.selector) && metric(t.width) && metric(t.height)) ||
-      !value.contrastSamples.every((c) => object(c) && typeof c.color === "string" && c.color.length <= 256 && typeof c.backgroundColor === "string" && c.backgroundColor.length <= 256 && selector(c.selector) && metric(c.fontSize) && metric(c.fontWeight))) throw new Error("invalid CDP snapshot entries")
-  return { width, height: 900, innerWidth: value.innerWidth, scrollWidth: value.scrollWidth, headings: value.headings, smallTargets: value.smallTargets, contrastSamples: value.contrastSamples }
+      !value.contrastSamples.every((c) => object(c) && typeof c.color === "string" && c.color.length <= 256 && typeof c.backgroundColor === "string" && c.backgroundColor.length <= 256 && selector(c.selector) && metric(c.fontSize) && metric(c.fontWeight)) ||
+      !value.brokenMedia.every((m) => object(m) && typeof m.tag === "string" && m.tag.length <= 20 && (m.src === undefined || (typeof m.src === "string" && m.src.length <= 256))) ||
+      !value.iconOnly.every((e) => object(e) && typeof e.tag === "string" && e.tag.length <= 100 && selector(e.selector)) ||
+      !value.headingLevels.every((l) => Number.isInteger(l) && l >= 1 && l <= 6)) throw new Error("invalid CDP snapshot entries")
+  return { width, height: 900, innerWidth: value.innerWidth, scrollWidth: value.scrollWidth, headings: value.headings, smallTargets: value.smallTargets, contrastSamples: value.contrastSamples, brokenMedia: value.brokenMedia, iconOnly: value.iconOnly, headingLevels: value.headingLevels }
 }
 
 export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cdpUrl = null, widths = [375, 1280], timeoutMs = 15000 } = {}) {
@@ -240,7 +280,35 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
         const r = el.getBoundingClientRect();
         return { tag: el.tagName.toLowerCase(), width: r.width, height: r.height };
       }).filter((x) => x.width > 0 && x.height > 0 && (x.width < 44 || x.height < 44));
-      return { innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, headings, smallTargets, contrastSamples };
+      const brokenMedia = [];
+      for (const el of Array.prototype.slice.call(document.querySelectorAll("img,video,audio"), 0, 50)) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === "hidden" || cs.display === "none") continue;
+        if (el.getAttribute("aria-hidden") === "true" || el.getAttribute("role") === "presentation") continue;
+        if (el.tagName === "IMG") {
+          const src = el.currentSrc || el.getAttribute("src") || "";
+          if (!el.complete || el.naturalWidth !== 0 || !src || src.startsWith("data:")) continue;
+          brokenMedia.push({ tag: "img", src: src.slice(0, 256) });
+        } else if (el.error) {
+          brokenMedia.push({ tag: el.tagName.toLowerCase() });
+        }
+      }
+      const iconOnly = [];
+      for (const el of Array.prototype.slice.call(document.querySelectorAll("button,a[href],[role=button]"), 0, 50)) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility !== "visible" || cs.display === "none" || el.getAttribute("aria-hidden") === "true") continue;
+        if ((el.innerText || "").trim()) continue;
+        if (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.getAttribute("title")) continue;
+        if (el.querySelector("img[alt]:not([alt='']),svg[aria-label],svg title")) continue;
+        const cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\\s+/)[0] : "";
+        iconOnly.push({ tag: el.tagName.toLowerCase(), selector: ((el.id ? "#" + el.id : "") + cls || el.tagName.toLowerCase()).slice(0, 256) });
+      }
+      const headingLevels = Array.prototype.slice.call(document.querySelectorAll("h1,h2,h3,h4,h5,h6"), 0, 50).map((el) => Number(el.tagName.charAt(1)));
+      return { innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, headings, smallTargets, contrastSamples, brokenMedia, iconOnly, headingLevels };
     })()`
 
     const snapshots = []

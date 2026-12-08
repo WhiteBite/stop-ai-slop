@@ -10,7 +10,27 @@ export const UI_EXT_RE = /\.(?:html|htm|css|scss|jsx|tsx|vue|svelte|astro|svg)$/
 export const ALLOW_DIRECTIVE_RE = /(?:data-slop-allow=["']([^"']+)["']|--slop-allow\s*:\s*([^;}\n]+)|slop-allow\s*:\s*([^*\n]+)|stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?)/i
 export const REFLEX_OVERRIDE_RE = /reflex-override\s*:\s*([a-z0-9_/,-]+(?:\s*,\s*[a-z0-9_/,-]+)*)\s+(?:—|--|-|:)\s*(\S.+?)(?:\*\/|$)/i
 
-export const PLACEHOLDER_RE = /\blorem\s+ipsum\b|picsum\.photos|pravatar\.cc|via\.placeholder\.com|placehold\.co\b|<img\b[^>]*\bsrc\s*=\s*["']\s*["']/i
+export const PLACEHOLDER_RE = /\blorem\s+ipsum\b|picsum\.photos|pravatar\.cc|via\.placeholder|placehold\.co\b|placehold\.it\b|\bdummyimage\b|<img\b[^>]*\bsrc\s*=\s*["']\s*["']/i
+export const PLACEHOLDER_NAME_RE = /\b(?:John|Jane)\s+Doe\b/i
+export const TODO_WORD_RE = /\b(?:TODO|FIXME)\b/
+export const TODO_LINE_COMMENT_RE = /\/\//
+export const TODO_TEXT_RE = />[^<>\n]*\b(?:TODO|FIXME)\b[^<>\n]*</
+export const LINE_TODO_RE = /^\s*(?:TODO|FIXME)\b/
+export const HTML_DOC_RE = /<html\b/i
+export const META_TAG_RE = /<meta\b[^>]*>/gi
+export const META_NAME_ATTR_RE = /(?:^|\s)name\s*=\s*["']?([A-Za-z-]+)["']?/i
+export const META_CONTENT_ATTR_RE = /(?:^|\s)content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
+export const VP_USER_SCALABLE_RE = /(?:^|[;,])\s*user-scalable\s*=\s*no\b/i
+export const VP_MAX_SCALE_RE = /(?:^|[;,])\s*maximum-scale\s*=\s*([0-9]+(?:\.[0-9]+)?)/i
+export const DEAD_LINK_RE = /<(?:a|button|area)\b[^>]*\bhref\s*=\s*\{?["'](?:\s*|#|javascript\s*:\s*void\s*\(\s*0*\s*\)\s*)["']\}?/gi
+export const HREF_VALUE_RE = /\bhref\s*=\s*\{?["']([\s\S]*?)["']\}?/i
+export const INPUT_TAG_RE = /<input\b[^>]*>/gi
+export const INPUT_PLACEHOLDER_RE = /(?:^|\s)placeholder\s*=/i
+export const INPUT_NAME_RE = /(?:^|\s)(?:aria-label|aria-labelledby|title)\s*=/i
+export const INPUT_ID_RE = /(?:^|\s)id\s*=\s*(?:["']([^"']+)["']|\{\s*["']([^"']+)["']\s*\})/i
+export const INPUT_TYPE_HIDDEN_RE = /(?:^|\s)type\s*=\s*["']hidden["']/i
+export const LABEL_TAG_RE = /<label\b[^>]*>/gi
+export const LABEL_FOR_RE = /\b(?:for|htmlFor)\s*=\s*(?:["']([^"']+)["']|\{\s*["']([^"']+)["']\s*\})/i
 export const MOTION_ALL_RE = /\b(?:transition(?:-property)?|will-change)\s*:\s*all\b/i
 export const MOTION_LAYOUT_RE = /\btransition(?:-property)?\s*:[^;}\n]*\b(?:width|height|top|left|right|bottom|margin|padding)\b/i
 
@@ -170,6 +190,51 @@ function checkContrastBlock(props, lineNo, cssVars, push, projectCtx) {
   }
 }
 
+function blankMarkupComments(lines) {
+  const out = new Array(lines.length).fill("")
+  let closeTok = null
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i] ?? ""
+    let res = ""
+    let pos = 0
+    for (;;) {
+      if (closeTok !== null) {
+        const end = raw.indexOf(closeTok, pos)
+        if (end === -1) {
+          pos = raw.length
+          break
+        }
+        res += " ".repeat(end + closeTok.length - pos)
+        pos = end + closeTok.length
+        closeTok = null
+        continue
+      }
+      const c1 = raw.indexOf("<!--", pos)
+      const c2 = raw.indexOf("/*", pos)
+      const open = c1 === -1 ? c2 : c2 === -1 ? c1 : Math.min(c1, c2)
+      if (open === -1) {
+        res += raw.slice(pos)
+        break
+      }
+      const isHtml = c1 !== -1 && c1 === open
+      const openerLen = isHtml ? 4 : 2
+      res += raw.slice(pos, open) + " ".repeat(openerLen)
+      pos = open + openerLen
+      const tok = isHtml ? "-->" : "*/"
+      const end = raw.indexOf(tok, pos)
+      if (end === -1) {
+        closeTok = tok
+        pos = raw.length
+        break
+      }
+      res += " ".repeat(end + tok.length - pos)
+      pos = end + tok.length
+    }
+    out[i] = res
+  }
+  return out
+}
+
 export function checkUiFile(rel, text, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const lines = text.replaceAll("\r\n", "\n").split("\n")
@@ -226,6 +291,7 @@ export function checkUiFile(rel, text, opts = {}) {
 
   let fakeStatHits = 0
   let firstFakeStatLine = -1
+  const visibleLines = isMarkupLike ? blankMarkupComments(lines) : lines
 
   if (isMarkupLike) {
     for (const m of text.matchAll(/<img\b([^>]*)>/gi)) {
@@ -234,6 +300,57 @@ export function checkUiFile(rel, text, opts = {}) {
         const idx = text.slice(0, m.index).split("\n").length - 1
         push("ui/a11y-basics", "error", idx, "<img> missing alt attribute")
       }
+    }
+
+    const htmlDoc = HTML_DOC_RE.exec(text)
+    if (htmlDoc !== null) {
+      let viewportSeen = false
+      for (const m of text.matchAll(META_TAG_RE)) {
+        const nm = META_NAME_ATTR_RE.exec(m[0])
+        if (nm === null || nm[1].toLowerCase() !== "viewport") continue
+        viewportSeen = true
+        const cm = META_CONTENT_ATTR_RE.exec(m[0])
+        const content = cm === null ? "" : (cm[1] ?? cm[2] ?? cm[3] ?? "")
+        const idx = text.slice(0, m.index).split("\n").length - 1
+        if (VP_USER_SCALABLE_RE.test(content)) {
+          push("ui/viewport-meta", "error", idx, "viewport meta disables pinch zoom (user-scalable=no)")
+        } else {
+          const ms = VP_MAX_SCALE_RE.exec(content)
+          if (ms !== null && Number(ms[1]) <= 1) {
+            push("ui/viewport-meta", "error", idx, `viewport meta caps zoom at maximum-scale=${ms[1]}`)
+          }
+        }
+      }
+      if (!viewportSeen) {
+        const idx = text.slice(0, htmlDoc.index).split("\n").length - 1
+        push("ui/viewport-meta", "error", idx, 'full HTML document missing <meta name="viewport">')
+      }
+    }
+
+    for (const m of text.matchAll(DEAD_LINK_RE)) {
+      const hm = HREF_VALUE_RE.exec(m[0])
+      const idx = text.slice(0, m.index).split("\n").length - 1
+      push("ui/dead-link", "warning", idx, `dead link href="${(hm?.[1] ?? "").trim().slice(0, 60)}"`)
+    }
+
+    const labelFor = new Set()
+    for (const lm of text.matchAll(LABEL_TAG_RE)) {
+      const fm = LABEL_FOR_RE.exec(lm[0])
+      if (fm !== null) {
+        const v = fm[1] ?? fm[2]
+        if (v !== undefined) labelFor.add(v)
+      }
+    }
+    for (const m of text.matchAll(INPUT_TAG_RE)) {
+      const tag = m[0]
+      if (!INPUT_PLACEHOLDER_RE.test(tag) || INPUT_TYPE_HIDDEN_RE.test(tag) || INPUT_NAME_RE.test(tag)) continue
+      const idm = INPUT_ID_RE.exec(tag)
+      const inputId = idm === null ? null : (idm[1] ?? idm[2])
+      if (inputId !== null && labelFor.has(inputId)) continue
+      const before = text.slice(0, m.index).toLowerCase()
+      if (before.lastIndexOf("<label") > before.lastIndexOf("</label")) continue
+      const idx = text.slice(0, m.index).split("\n").length - 1
+      push("ui/placeholder-as-label", "error", idx, "<input> relies on placeholder as its only label")
     }
   }
 
@@ -305,6 +422,19 @@ export function checkUiFile(rel, text, opts = {}) {
       if (COPY_FAKE_STAT_RE.test(raw)) {
         fakeStatHits++
         if (firstFakeStatLine === -1) firstFakeStatLine = i
+      }
+      const vraw = visibleLines[i] ?? ""
+      if (TODO_WORD_RE.test(vraw)) {
+        const tm = TODO_TEXT_RE.exec(vraw)
+        const lineTodo = LINE_TODO_RE.test(vraw)
+        const textTodo = tm !== null && !TODO_LINE_COMMENT_RE.test(tm[0].slice(0, tm[0].search(TODO_WORD_RE)))
+        if (textTodo || lineTodo) {
+          push("ui/placeholder-asset", "warning", i, "visible TODO/FIXME left in rendered text")
+        }
+      }
+      const nm = PLACEHOLDER_NAME_RE.exec(vraw)
+      if (nm !== null && !TODO_LINE_COMMENT_RE.test(vraw.slice(0, nm.index))) {
+        push("ui/placeholder-asset", "warning", i, "placeholder persona name (John/Jane Doe)")
       }
     }
   }

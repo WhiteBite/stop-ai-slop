@@ -6,7 +6,47 @@ pub const ALLOW_DIRECTIVE_RE: (&str, &str) = ("(?:data-slop-allow=[\"']([^\"']+)
 #[rustfmt::skip]
 pub const REFLEX_OVERRIDE_RE: (&str, &str) = ("reflex-override\\s*:\\s*([a-z0-9_/,-]+(?:\\s*,\\s*[a-z0-9_/,-]+)*)\\s+(?:—|--|-|:)\\s*(\\S.+?)(?:\\*\\/|$)", "i");
 #[rustfmt::skip]
-pub const PLACEHOLDER_RE: (&str, &str) = ("\\blorem\\s+ipsum\\b|picsum\\.photos|pravatar\\.cc|via\\.placeholder\\.com|placehold\\.co\\b|<img\\b[^>]*\\bsrc\\s*=\\s*[\"']\\s*[\"']", "i");
+pub const PLACEHOLDER_RE: (&str, &str) = ("\\blorem\\s+ipsum\\b|picsum\\.photos|pravatar\\.cc|via\\.placeholder|placehold\\.co\\b|placehold\\.it\\b|\\bdummyimage\\b|<img\\b[^>]*\\bsrc\\s*=\\s*[\"']\\s*[\"']", "i");
+#[rustfmt::skip]
+pub const PLACEHOLDER_NAME_RE: (&str, &str) = ("\\b(?:John|Jane)\\s+Doe\\b", "i");
+#[rustfmt::skip]
+pub const TODO_WORD_RE: (&str, &str) = ("\\b(?:TODO|FIXME)\\b", "");
+#[rustfmt::skip]
+pub const TODO_LINE_COMMENT_RE: (&str, &str) = ("\\/\\/", "");
+#[rustfmt::skip]
+pub const TODO_TEXT_RE: (&str, &str) = (">[^<>\\n]*\\b(?:TODO|FIXME)\\b[^<>\\n]*<", "");
+#[rustfmt::skip]
+pub const LINE_TODO_RE: (&str, &str) = ("^\\s*(?:TODO|FIXME)\\b", "");
+#[rustfmt::skip]
+pub const HTML_DOC_RE: (&str, &str) = ("<html\\b", "i");
+#[rustfmt::skip]
+pub const META_TAG_RE: (&str, &str) = ("<meta\\b[^>]*>", "gi");
+#[rustfmt::skip]
+pub const META_NAME_ATTR_RE: (&str, &str) = ("(?:^|\\s)name\\s*=\\s*[\"']?([A-Za-z-]+)[\"']?", "i");
+#[rustfmt::skip]
+pub const META_CONTENT_ATTR_RE: (&str, &str) = ("(?:^|\\s)content\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i");
+#[rustfmt::skip]
+pub const VP_USER_SCALABLE_RE: (&str, &str) = ("(?:^|[;,])\\s*user-scalable\\s*=\\s*no\\b", "i");
+#[rustfmt::skip]
+pub const VP_MAX_SCALE_RE: (&str, &str) = ("(?:^|[;,])\\s*maximum-scale\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)", "i");
+#[rustfmt::skip]
+pub const DEAD_LINK_RE: (&str, &str) = ("<(?:a|button|area)\\b[^>]*\\bhref\\s*=\\s*\\{?[\"'](?:\\s*|#|javascript\\s*:\\s*void\\s*\\(\\s*0*\\s*\\)\\s*)[\"']\\}?", "gi");
+#[rustfmt::skip]
+pub const HREF_VALUE_RE: (&str, &str) = ("\\bhref\\s*=\\s*\\{?[\"']([\\s\\S]*?)[\"']\\}?", "i");
+#[rustfmt::skip]
+pub const INPUT_TAG_RE: (&str, &str) = ("<input\\b[^>]*>", "gi");
+#[rustfmt::skip]
+pub const INPUT_PLACEHOLDER_RE: (&str, &str) = ("(?:^|\\s)placeholder\\s*=", "i");
+#[rustfmt::skip]
+pub const INPUT_NAME_RE: (&str, &str) = ("(?:^|\\s)(?:aria-label|aria-labelledby|title)\\s*=", "i");
+#[rustfmt::skip]
+pub const INPUT_ID_RE: (&str, &str) = ("(?:^|\\s)id\\s*=\\s*(?:[\"']([^\"']+)[\"']|\\{\\s*[\"']([^\"']+)[\"']\\s*\\})", "i");
+#[rustfmt::skip]
+pub const INPUT_TYPE_HIDDEN_RE: (&str, &str) = ("(?:^|\\s)type\\s*=\\s*[\"']hidden[\"']", "i");
+#[rustfmt::skip]
+pub const LABEL_TAG_RE: (&str, &str) = ("<label\\b[^>]*>", "gi");
+#[rustfmt::skip]
+pub const LABEL_FOR_RE: (&str, &str) = ("\\b(?:for|htmlFor)\\s*=\\s*(?:[\"']([^\"']+)[\"']|\\{\\s*[\"']([^\"']+)[\"']\\s*\\})", "i");
 #[rustfmt::skip]
 pub const MOTION_ALL_RE: (&str, &str) = ("\\b(?:transition(?:-property)?|will-change)\\s*:\\s*all\\b", "i");
 #[rustfmt::skip]
@@ -49,3 +89,7 @@ pub const HANDLER_RE: (&str, &str) = ("\\b(onClick|onSubmit|onChange|@click|@sub
 pub const HEADING_RE: (&str, &str) = ("<h([1-3])\\b[^>]*>([^<]{2,120})<\\/h\\1>", "gi");
 #[rustfmt::skip]
 pub const BUTTON_RE: (&str, &str) = ("<button\\b[^>]*>([^<]{1,80})<\\/button>", "gi");
+pub const NAMED_COLORS: &[&str] = &["aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred", "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "transparent", "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow", "yellowgreen", "currentcolor"];
+pub const WAIVER_TOKENS: &[&str] = &["purple", "indigo", "violet", "gradient-text", "dark-glow", "bounce"];
+pub const TAILWIND_SECTIONS: &[&str] = &["colors", "fontSize", "fontFamily", "fontWeight", "lineHeight", "letterSpacing", "spacing", "borderRadius", "maxWidth", "minWidth", "height", "width", "zIndex", "opacity", "boxShadow", "dropShadow", "transitionDuration", "transitionTimingFunction"];
+pub const TAILWIND_SECTION_TYPES: &[(&str, &str)] = &[("colors", "color"), ("fontSize", "fontSize"), ("fontFamily", "fontFamily"), ("fontWeight", "fontWeight"), ("lineHeight", "lineHeight"), ("letterSpacing", "letterSpacing"), ("spacing", "dimension"), ("borderRadius", "dimension"), ("maxWidth", "dimension"), ("minWidth", "dimension"), ("height", "dimension"), ("width", "dimension"), ("zIndex", "number"), ("opacity", "number"), ("boxShadow", "shadow"), ("dropShadow", "shadow"), ("transitionDuration", "duration"), ("transitionTimingFunction", "easing")];

@@ -8,12 +8,12 @@ const parent = mkdtempSync(join(tmpdir(), "slop-ui-security-")), cli = resolve("
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null" }
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[key]
 function run(root, ...args) { const r = spawnSync(process.execPath, [cli, "--ui", ...args, "page.html"], { cwd:root, env, encoding:"utf8", timeout:15000 }); assert.equal(r.error, undefined, r.error?.message); return r }
-function root(name) { const p=join(parent,name); mkdirSync(p); writeFileSync(join(p,"page.html"), '<html lang="en"><a href="/a">a</a></html>'); return p }
+function root(name) { const p=join(parent,name); mkdirSync(p); writeFileSync(join(p,"page.html"), '<html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><a href="/a">a</a></html>'); return p }
 try {
   const normal = root("normal"), target = join(normal,"snap.json")
   assert.equal(run(normal,"--before","snap.json").status,0)
   assert.equal(run(normal,"--kept","snap.json").status,0)
-  writeFileSync(join(normal,"page.html"),'<html lang="en"><a href="/b">b</a></html>')
+  writeFileSync(join(normal,"page.html"),'<html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><a href="/b">b</a></html>')
   const changed = run(normal,"--kept","snap.json"); assert.equal(changed.status,1); assert.match(changed.stdout,/ui\/wiring-lost/)
   assert.equal(run(normal,"--before","snap.json").status,0)
   for (const [index,bad] of ['{}','{"version":1,"files":{"x":{"rel":"x","links":[4],"fields":[],"headings":[],"buttons":[],"handlers":{}}}}','{"version":1,"version":1,"files":{}}', '{"version":1,"files":null}', '{bad'].entries()) {

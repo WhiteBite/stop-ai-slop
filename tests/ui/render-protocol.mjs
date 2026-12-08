@@ -8,7 +8,7 @@ import { runCdpRenderAudit } from "../../skill/scripts/src/layers/ui/render.mjs"
 
 const originalWs = globalThis.WebSocket, originalFetch = globalThis.fetch
 let mode = "ok", closed = 0, calls = []
-const sample = { innerWidth: 375, scrollWidth: 410, headings: [], smallTargets: [{ tag: "button", width: 20, height: 20 }], contrastSamples: [] }
+const sample = { innerWidth: 375, scrollWidth: 410, headings: [], smallTargets: [{ tag: "button", width: 20, height: 20 }], contrastSamples: [], brokenMedia: [{ tag: "img", src: "https://x.test/a.png" }], iconOnly: [{ tag: "button", selector: "button.icon" }], headingLevels: [1, 3] }
 class MockSocket {
   constructor() { this.listeners = new Map(); queueMicrotask(() => this.emit(mode === "connect-close" ? "close" : "open", {})) }
   addEventListener(type, fn) { if (!this.listeners.has(type)) this.listeners.set(type, []); this.listeners.get(type).push(fn) }
@@ -35,7 +35,7 @@ class MockSocket {
 try {
   globalThis.WebSocket = MockSocket
   const run = () => runCdpRenderAudit("https://example.invalid/", { cdpUrl: "ws://example.invalid/debug", widths: [375], timeoutMs: 50 })
-  const findings = await run(); assert.ok(findings.some((f) => f.rule === "ui/render-craft")); assert.ok(findings.some((f) => f.rule === "ui/a11y-basics")); assert.equal(closed, 1)
+  const findings = await run(); assert.ok(findings.some((f) => f.rule === "ui/render-craft")); assert.ok(findings.some((f) => f.rule === "ui/a11y-basics")); assert.ok(findings.some((f) => f.rule === "ui/broken-media")); assert.ok(findings.some((f) => f.rule === "ui/icon-only-no-name")); assert.ok(findings.some((f) => f.rule === "ui/heading-order")); assert.equal(closed, 1)
   for (const item of ["navigation", "load-timeout", "wrong-frame", "wrong-loader", "exception", "missing", "invalid", "invalid-selector", "closed", "connect-close", "oversized", "malformed", "send", "timeout"]) {
     mode = item; const before = closed
     await assert.rejects(run, /CDP|snapshot/); assert.equal(closed, before + 1, `${item}: socket must close`)

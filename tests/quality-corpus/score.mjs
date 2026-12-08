@@ -6,6 +6,10 @@ import { dirname, join } from "node:path"
 import { detectCommentSlop } from "../../skill/scripts/src/detect.mjs"
 import { profileFor } from "../../skill/scripts/src/profiles.mjs"
 import { RULE_BY_ID } from "../../skill/scripts/src/rules.mjs"
+import { checkUiFile, isUiFile } from "../../skill/scripts/src/layers/ui/checks.mjs"
+import { UI_RULES } from "../../skill/scripts/src/layers/ui/rules.mjs"
+
+const UI_RULE_IDS = new Set(UI_RULES.map((r) => r.id))
 
 // Gate thresholds pinned to the 2026-11 baseline (FN=0, FP=6); rationale in README.md.
 const MAX_FN = 0
@@ -34,16 +38,23 @@ const bump = (map, key, sub, field) => {
 }
 
 for (const en of corpus) {
-  const profile = profileFor(en.file)
-  if (profile === null) {
+  const isUi = UI_RULE_IDS.has(en.rule)
+  const profile = isUi ? null : profileFor(en.file)
+  if (!isUi && profile === null) {
     disagreements.push({ id: en.id, problem: `no profile for ${en.file}` })
     continue
   }
-  if (!RULE_BY_ID.has(en.rule)) {
+  if (!isUi && !RULE_BY_ID.has(en.rule)) {
     disagreements.push({ id: en.id, problem: `unknown rule ${en.rule}` })
     continue
   }
-  const hits = detectCommentSlop(en.lines, profile, en.diff === true, null, en.options ?? null)
+  if (isUi && !isUiFile(en.file)) {
+    disagreements.push({ id: en.id, problem: `ui rule ${en.rule} on non-ui file ${en.file}` })
+    continue
+  }
+  const hits = isUi
+    ? checkUiFile(en.file, en.lines.join("\n"), {})
+    : detectCommentSlop(en.lines, profile, en.diff === true, null, en.options ?? null)
   const fired = hits.some((h) => h.rule === en.rule)
   const field = en.label === "slop" ? (fired ? "tp" : "fn") : fired ? "fp" : "tn"
   if (!stats.has(en.rule)) stats.set(en.rule, blank())

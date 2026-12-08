@@ -7408,5 +7408,264 @@
   "provenance": "synthetic",
   "note": "\\u200f escape text inside a comment is not checked",
   "split": "train"
+ },
+ {
+  "id": "syn-ui-vp-missing",
+  "file": "page.html",
+  "rule": "ui/viewport-meta",
+  "label": "slop",
+  "lines": [
+   "<!doctype html>",
+   "<html lang=\"en\"><head><title>t</title></head><body><p>hi</p></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-vp-zoom-off",
+  "file": "page.html",
+  "rule": "ui/viewport-meta",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, user-scalable=no\"></head><body>x</body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-vp-maxscale",
+  "file": "page.html",
+  "rule": "ui/viewport-meta",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, maximum-scale=1.0\"></head><body>x</body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-vp-ok",
+  "file": "page.html",
+  "rule": "ui/viewport-meta",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=5\"></head><body>x</body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-vp-fragment",
+  "file": "card.html",
+  "rule": "ui/viewport-meta",
+  "label": "clean",
+  "lines": [
+   "<div class=\"card\"><h2>Title</h2><p>fragment without an html tag</p></div>"
+  ],
+  "provenance": "synthetic",
+  "note": "fragments/components are not full documents",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-dead-hash",
+  "file": "nav.html",
+  "rule": "ui/dead-link",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><a href=\"#\">Learn more</a></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-dead-js",
+  "file": "nav.html",
+  "rule": "ui/dead-link",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><a href=\"javascript:void(0)\">Click</a></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-dead-empty",
+  "file": "nav.html",
+  "rule": "ui/dead-link",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><a href=\"\">Empty</a></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-dead-ok",
+  "file": "nav.html",
+  "rule": "ui/dead-link",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><body><a href=\"/pricing\">Pricing</a><a href=\"#section\">Jump</a><a href=\"https://x.dev/a\">Ext</a></body></html>"
+  ],
+  "provenance": "synthetic",
+  "note": "real paths and in-page anchors are fine",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ph-dummyimage",
+  "file": "gallery.html",
+  "rule": "ui/placeholder-asset",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><img src=\"https://dummyimage.com/300x200\" alt=\"x\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ph-placeholdit",
+  "file": "gallery.html",
+  "rule": "ui/placeholder-asset",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><img src=\"https://placehold.it/200x100\" alt=\"x\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ph-name",
+  "file": "team.html",
+  "rule": "ui/placeholder-asset",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><p>John Doe</p></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ph-todo",
+  "file": "page.html",
+  "rule": "ui/placeholder-asset",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><p>TODO: wire the hero copy</p></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-ph-neg-name",
+  "file": "team.html",
+  "rule": "ui/placeholder-asset",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><body><p>John Doerflinger</p><p>Jane Smith</p></body></html>"
+  ],
+  "provenance": "synthetic",
+  "note": "only exact John/Jane Doe persona names fire",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-ph-neg-todo-comment",
+  "file": "page.html",
+  "rule": "ui/placeholder-asset",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><body><!-- TODO: hidden --><p>ok</p></body></html>"
+  ],
+  "provenance": "synthetic",
+  "note": "TODO inside an HTML comment is not rendered",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-label-bare",
+  "file": "form.html",
+  "rule": "ui/placeholder-as-label",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><input type=\"text\" placeholder=\"Email\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-label-no-match",
+  "file": "form.html",
+  "rule": "ui/placeholder-as-label",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><label for=\"other\">Other</label><input id=\"email\" placeholder=\"Email\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "note": "a label for a different id does not name this input",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-label-ok-for",
+  "file": "form.html",
+  "rule": "ui/placeholder-as-label",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><body><label for=\"email\">Email</label><input id=\"email\" type=\"email\" placeholder=\"you@x.com\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-label-ok-aria",
+  "file": "form.html",
+  "rule": "ui/placeholder-as-label",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><body><input placeholder=\"Search\" aria-label=\"Search\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-label-ok-wrap",
+  "file": "form.html",
+  "rule": "ui/placeholder-as-label",
+  "label": "clean",
+  "lines": [
+   "<html lang=\"en\"><body><label>Name <input placeholder=\"Full name\"></label></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-a11y-img-alt",
+  "file": "page.html",
+  "rule": "ui/a11y-basics",
+  "label": "slop",
+  "lines": [
+   "<html lang=\"en\"><body><img src=\"/a.png\"></body></html>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-motion-all",
+  "file": "app.css",
+  "rule": "ui/motion-perf",
+  "label": "slop",
+  "lines": [
+   ".card { transition: all 200ms ease; }"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-motion-ok",
+  "file": "app.css",
+  "rule": "ui/motion-perf",
+  "label": "clean",
+  "lines": [
+   ".card { transition: transform 150ms ease, opacity 150ms ease; }"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
  }
 ]

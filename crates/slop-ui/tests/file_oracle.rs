@@ -30,12 +30,14 @@ fn ui_file_matches_node() {
         allow_tokens: HashSet::new(),
         sources: vec!["tokens.css".into()],
         design_md: None,
+        tokens: vec![],
     };
     let design = ProjectContext {
         css_vars: vec![],
         allow_tokens: HashSet::from(["purple".into(), "gradient-text".into()]),
         sources: vec!["DESIGN.md".into()],
         design_md: Some("DESIGN.md".into()),
+        tokens: vec![],
     };
     let mut count = 0;
     for row in include_str!("../../../tests/oracle/v2-ui-file.tsv")

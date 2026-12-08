@@ -630,4 +630,76 @@ export const SYNTHETIC = [
     '# הימנעות מסדר ויזואלי מטעה via \\u200f marks',
     "x = 1",
   ], { note: "\\u200f escape text inside a comment is not checked" }),
+
+  // ui/* craft floor (static source rules via checkUiFile)
+  e("syn-ui-vp-missing", "page.html", "ui/viewport-meta", "slop", [
+    "<!doctype html>",
+    '<html lang="en"><head><title>t</title></head><body><p>hi</p></body></html>',
+  ]),
+  e("syn-ui-vp-zoom-off", "page.html", "ui/viewport-meta", "slop", [
+    '<html lang="en"><head><meta name="viewport" content="width=device-width, user-scalable=no"></head><body>x</body></html>',
+  ]),
+  e("syn-ui-vp-maxscale", "page.html", "ui/viewport-meta", "slop", [
+    '<html lang="en"><head><meta name="viewport" content="width=device-width, maximum-scale=1.0"></head><body>x</body></html>',
+  ]),
+  e("syn-ui-vp-ok", "page.html", "ui/viewport-meta", "clean", [
+    '<html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5"></head><body>x</body></html>',
+  ]),
+  e("syn-ui-vp-fragment", "card.html", "ui/viewport-meta", "clean", [
+    '<div class="card"><h2>Title</h2><p>fragment without an html tag</p></div>',
+  ], { note: "fragments/components are not full documents" }),
+  e("syn-ui-dead-hash", "nav.html", "ui/dead-link", "slop", [
+    '<html lang="en"><body><a href="#">Learn more</a></body></html>',
+  ]),
+  e("syn-ui-dead-js", "nav.html", "ui/dead-link", "slop", [
+    '<html lang="en"><body><a href="javascript:void(0)">Click</a></body></html>',
+  ]),
+  e("syn-ui-dead-empty", "nav.html", "ui/dead-link", "slop", [
+    '<html lang="en"><body><a href="">Empty</a></body></html>',
+  ]),
+  e("syn-ui-dead-ok", "nav.html", "ui/dead-link", "clean", [
+    '<html lang="en"><body><a href="/pricing">Pricing</a><a href="#section">Jump</a><a href="https://x.dev/a">Ext</a></body></html>',
+  ], { note: "real paths and in-page anchors are fine" }),
+  e("syn-ui-ph-dummyimage", "gallery.html", "ui/placeholder-asset", "slop", [
+    '<html lang="en"><body><img src="https://dummyimage.com/300x200" alt="x"></body></html>',
+  ]),
+  e("syn-ui-ph-placeholdit", "gallery.html", "ui/placeholder-asset", "slop", [
+    '<html lang="en"><body><img src="https://placehold.it/200x100" alt="x"></body></html>',
+  ]),
+  e("syn-ui-ph-name", "team.html", "ui/placeholder-asset", "slop", [
+    '<html lang="en"><body><p>John Doe</p></body></html>',
+  ]),
+  e("syn-ui-ph-todo", "page.html", "ui/placeholder-asset", "slop", [
+    '<html lang="en"><body><p>TODO: wire the hero copy</p></body></html>',
+  ]),
+  e("syn-ui-ph-neg-name", "team.html", "ui/placeholder-asset", "clean", [
+    '<html lang="en"><body><p>John Doerflinger</p><p>Jane Smith</p></body></html>',
+  ], { note: "only exact John/Jane Doe persona names fire" }),
+  e("syn-ui-ph-neg-todo-comment", "page.html", "ui/placeholder-asset", "clean", [
+    "<html lang=\"en\"><body><!-- TODO: hidden --><p>ok</p></body></html>",
+  ], { note: "TODO inside an HTML comment is not rendered" }),
+  e("syn-ui-label-bare", "form.html", "ui/placeholder-as-label", "slop", [
+    '<html lang="en"><body><input type="text" placeholder="Email"></body></html>',
+  ]),
+  e("syn-ui-label-no-match", "form.html", "ui/placeholder-as-label", "slop", [
+    '<html lang="en"><body><label for="other">Other</label><input id="email" placeholder="Email"></body></html>',
+  ], { note: "a label for a different id does not name this input" }),
+  e("syn-ui-label-ok-for", "form.html", "ui/placeholder-as-label", "clean", [
+    '<html lang="en"><body><label for="email">Email</label><input id="email" type="email" placeholder="you@x.com"></body></html>',
+  ]),
+  e("syn-ui-label-ok-aria", "form.html", "ui/placeholder-as-label", "clean", [
+    '<html lang="en"><body><input placeholder="Search" aria-label="Search"></body></html>',
+  ]),
+  e("syn-ui-label-ok-wrap", "form.html", "ui/placeholder-as-label", "clean", [
+    '<html lang="en"><body><label>Name <input placeholder="Full name"></label></body></html>',
+  ]),
+  e("syn-ui-a11y-img-alt", "page.html", "ui/a11y-basics", "slop", [
+    '<html lang="en"><body><img src="/a.png"></body></html>',
+  ]),
+  e("syn-ui-motion-all", "app.css", "ui/motion-perf", "slop", [
+    ".card { transition: all 200ms ease; }",
+  ]),
+  e("syn-ui-motion-ok", "app.css", "ui/motion-perf", "clean", [
+    ".card { transition: transform 150ms ease, opacity 150ms ease; }",
+  ]),
 ]

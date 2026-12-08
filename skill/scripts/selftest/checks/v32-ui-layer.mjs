@@ -116,7 +116,7 @@ export default function run(ctx) {
 
   const dir = mkdtempSync(join(tmpdir(), "slop-v32-ui-"))
   try {
-    writeFileSync(join(dir, "DESIGN.md"), "# Brand\nPrimary brand palette uses purple accents.\n")
+    writeFileSync(join(dir, "DESIGN.md"), "# Brand\n## Palette\n| token | value |\n| accent | purple |\n")
     writeFileSync(join(dir, "tokens.css"), ":root { --brand-ink: #111111; --brand-surface: #ffffff; }\n")
     const ctxDesign = loadProjectDesignContext(dir)
     check("ui tokens discovers DESIGN.md and CSS vars", ctxDesign.designMd === "DESIGN.md" && ctxDesign.cssVars.has("--brand-ink"))
@@ -173,10 +173,14 @@ export default function run(ctx) {
         headings: [{ text: "Build faster shipping tools today", lineCount: 2, lastLineWords: 1 }],
         smallTargets: [{ tag: "button", width: 28, height: 28 }],
         contrastSamples: [{ selector: "p.muted", color: "rgb(150, 150, 150)", backgroundColor: "rgb(255, 255, 255)", fontSize: 14, fontWeight: 400 }],
+        brokenMedia: [{ tag: "img", src: "https://x.test/a.png" }],
+        iconOnly: [{ tag: "button", selector: "button.icon" }],
+        headingLevels: [1, 3],
       },
     ])
     check("ui/render-craft catches horizontal overflow + Gate F26 widow", renderFindings.filter((f) => f.rule === "ui/render-craft").length === 2)
     check("ui render audit catches small target and computed contrast", renderFindings.some((f) => f.rule === "ui/a11y-basics") && renderFindings.some((f) => f.rule === "ui/wcag-contrast"))
+    check("ui/broken-media, icon-only-no-name, heading-order fire on probe data", renderFindings.some((f) => f.rule === "ui/broken-media" && f.severity === "error") && renderFindings.some((f) => f.rule === "ui/icon-only-no-name" && f.severity === "error") && renderFindings.some((f) => f.rule === "ui/heading-order" && f.severity === "warning"))
 
     let schemeRejected = false
     try {
@@ -185,7 +189,29 @@ export default function run(ctx) {
       schemeRejected = true
     }
     check("ui render rejects non-http(s) URL", schemeRejected)
-    check("ui rules table has 9 rules across floor/reflex/finish", UI_RULES.length === 9)
+
+    // Craft-floor expansion: viewport, dead links, placeholder labels/assets
+    const craftPos = [
+      "<!doctype html>\n<html lang=\"en\"><head><title>t</title></head><body><p>hi</p></body></html>",
+      '<html lang="en"><head><meta name="viewport" content="width=device-width, user-scalable=no"></head><body>x</body></html>',
+      '<html lang="en"><head><meta name="viewport" content="width=device-width, maximum-scale=1"></head><body>x</body></html>',
+      '<html lang="en"><body><a href="#">x</a><a href="javascript:void(0)">y</a></body></html>',
+      '<html lang="en"><body><input type="text" placeholder="Email"></body></html>',
+      '<html lang="en"><body><p>John Doe</p><p>TODO: wire copy</p><img src="https://dummyimage.com/1"></body></html>',
+    ]
+    check("ui/viewport-meta fires on missing viewport and zoom suppression", craftPos.slice(0, 3).every((t) => checkUiFile("p.html", t).some((f) => f.rule === "ui/viewport-meta" && f.severity === "error")))
+    check("ui/dead-link warns on # and javascript:void(0)", craftPos[3] && checkUiFile("p.html", craftPos[3]).filter((f) => f.rule === "ui/dead-link" && f.severity === "warning").length === 2)
+    check("ui/placeholder-as-label errors on bare placeholder input", checkUiFile("p.html", craftPos[4]).some((f) => f.rule === "ui/placeholder-as-label" && f.severity === "error"))
+    check("ui/placeholder-asset warns on Doe/TODO and errors on dummyimage", (() => { const h = checkUiFile("p.html", craftPos[5]); return h.filter((f) => f.rule === "ui/placeholder-asset" && f.severity === "warning").length === 2 && h.some((f) => f.rule === "ui/placeholder-asset" && f.severity === "error") })())
+
+    const craftNeg = [
+      '<html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><a href="/pricing">ok</a><a href="#sec">s</a></body></html>',
+      '<html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><label for="e">Email</label><input id="e" placeholder="you@x.com"><input placeholder="q" aria-label="Search"><label>N <input placeholder="n"></label></body></html>',
+      '<div class="card"><p>fragment: no viewport needed</p></div>',
+      '<html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><!-- TODO: hidden --><p>John Doerflinger</p><p>Jane Smith</p></body></html>',
+    ]
+    check("ui craft-floor negatives stay silent", craftNeg.every((t) => !checkUiFile("n.html", t).some((f) => ["ui/viewport-meta", "ui/dead-link", "ui/placeholder-as-label"].includes(f.rule) || (f.rule === "ui/placeholder-asset" && f.severity === "warning"))))
+    check("ui rules table has 15 rules across floor/reflex/finish", UI_RULES.length === 15)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
