@@ -31,8 +31,9 @@ nested and untracked discovery, ignored files, unsafe names, symlinks, missing,
 commented and incorrect-mode steps. This remains a convention check, not a YAML
 interpreter: scripts with other names or extensions and ignored files are not
 discovered; it does not prove a job is reachable, enabled or executed, or verify
-all input/output mapping or semantic quality. Draft PR #11 has executed CI, but
-`slop` run 47590561829 failed before completing all generator steps.
+all input/output mapping or semantic quality. The arena branch was merged into
+`main` (history rewritten to drop agent trailers) and `slop` runs on `main` are
+green, including the literal generator `--check` steps.
 
 `node tests/reference-links/generator-manifest.mjs` checks manifest coverage,
 existing safe paths, unique output ownership, ordinary static relative imports
@@ -76,7 +77,11 @@ the llms patch, not all other `rdk fix` patch groups, semantic
 accuracy of README claims, tool provenance, or the external `rdk-audit.yml`
 action. Cargo's `crates/slop-prose/build.rs` builds vendored C files into
 ephemeral Cargo build outputs, not committed fixtures. Neither is covered by
-the conventional generator behavior test.
+the conventional generator behavior test. Other non-`gen-*` writers exist but
+are outside the committed-output contract: `skill/scripts/rust/package-native.mjs`
+emits release artifact manifests into the package output directory and
+`skill/scripts/rust/bench-native.mjs` writes only into a temporary benchmark
+workspace; neither is a `--check` generator and neither output is committed.
 
 In the wave 99 local sweep, the generated native drift flags and two Node-derived
 oracle fixtures were stale. They were regenerated; the Rust directory-pattern
