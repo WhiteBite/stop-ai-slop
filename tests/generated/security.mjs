@@ -5,7 +5,7 @@ import { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, sym
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { evaluateEdit } from "../../skill/scripts/src/gate/gate.mjs"
-import { loadGitattributesGenerated, gitattrGlobRe } from "../../skill/scripts/src/generated.mjs"
+import { loadGitattributesGenerated, gitattrGlobMatch } from "../../skill/scripts/src/generated.mjs"
 
 const parent = mkdtempSync(join(tmpdir(), "slop-generated-sec-")), cli = resolve("skill/scripts/scan.mjs"), modulePath = resolve("skill/scripts/src/generated.mjs")
 const name = ".gitattributes", source = "const x = 1\n// alpha beta\n// gamma delta\nconst y = 2\n", baseline = "# baseline\nold.ts:2\n"
@@ -57,11 +57,27 @@ try {
   writeFileSync(config, "*.js linguist-generated\n")
   assert.equal(evaluateEdit("write", args, { root: valid, disableBreaker: true }).blocked, true)
   writeFileSync(config, Buffer.from([0xff])); assert.throws(() => evaluateEdit("write", args, { root: valid, disableBreaker: true }), /UTF-8/)
-  for (const pattern of ["*.js", "foo/**/x?.ts", "/root/*.ts", "abc/", "a**b", "foo?.ts", "**.ts", "a.b"]) {
-    writeFileSync(config, `${pattern} linguist-generated\n`)
-    const match = loadGitattributesGenerated(valid), regex = gitattrGlobRe(pattern)
-    for (const rel of ["x.js", "dir/x.js", "abc/thing", "foo/x1.ts", "foo/bar/x2.ts", "root/a.ts", "dir/root/a.ts", "a/b", "a\nb", "foo1.ts", "a.b", "x.ts"]) assert.equal(match(rel), regex.test(rel), `${pattern} ${rel}`)
-  }
+  const globCases = [
+    ["*.ts", "x.ts", true], ["*.ts", "dir/x.ts", true], ["*.ts", "dir/x.ts.bak", false],
+    ["/root/*.ts", "root/a.ts", true], ["/root/*.ts", "dir/root/a.ts", false],
+    ["b.ts", "a/b.ts", true], ["b.ts", "ab.ts", false],
+    ["src/**", "src/", true], ["src/**", "src/a/b.ts", true], ["src/**", "srcx/a.ts", false], ["src/**", "src", false],
+    ["src/**/a?.rs", "src/deep/ab.rs", true], ["src/**/a?.rs", "src/a1.rs", false],
+    ["**/a", "a/b/a", true], ["**/a", "x/a", true], ["**/a", "a", false],
+    ["a*b?c", "abbbc", true], ["a*b?c", "a/xb?c", false],
+    ["a*b", "a/xb", false], ["a**b", "a/x/yb", true], ["a**b", "ab", true],
+    ["[abc].ts", "[abc].ts", true], ["[abc].ts", "a.ts", false],
+    ["a.b+*.ts", "a.b+file.ts", true], ["a.b+*.ts", "aXbYfile.ts", false],
+    ["foo?.ts", "foo1.ts", true], ["foo?.ts", "foo/.ts", false], ["?", "/", false],
+    ["gen/", "gen/", true], ["gen/", "gen/x", false],
+    ["**", "a/b", true], ["**", "a\nb", false], ["**", "a\rb", false], ["**", "a\u2028b", false],
+    ["a?b", "a\nb", true], ["a*b", "a\nb", true],
+    ["😀?.ts", "😀x.ts", true], ["😀?.ts", "😀.ts", false],
+    ["", "", true], ["", "gen/", true], ["", "gen/x", false], ["", "a/b", false],
+    ["***", "a/b/c", true], ["a***b", "a/x/yb", true],
+    ["x**", "x/y/z", true], ["**a", "x/y/a", true],
+  ]
+  for (const [pattern, path, expected] of globCases) assert.equal(gitattrGlobMatch(pattern, path), expected, `${pattern} ${JSON.stringify(path)}`)
   writeFileSync(config, "x".repeat(513) + " linguist-generated\n"); assert.throws(() => loadGitattributesGenerated(valid), /limits/)
   writeFileSync(config, "*.js linguist-generated\n".repeat(1025)); assert.throws(() => loadGitattributesGenerated(valid), /limits/)
   const kinds = ["invalid", "nul", "large", "directory", ...(process.platform === "win32" ? [] : ["fifo", "symlink", "hardlink"])]

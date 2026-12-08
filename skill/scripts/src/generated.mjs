@@ -19,23 +19,35 @@ export function isGeneratedFile(relPath, text, extra) {
   if (GEN_HEADER_STRICT.test(head)) return true
   return GEN_HEADER_LAX.every((re) => re.test(head))
 }
-export const GLOB_SPECIAL = /[.+^${}()|[\]\\]/g
-
-export function gitattrGlobRe(pattern) {
-  const p = pattern.replace(/^\//, "")
-  const anchored = p.includes("/")
-  let body = ""
+function gitattrGlobTokens(p) {
+  const tokens = []
   for (let i = 0; i < p.length; i++) {
-    const c = p[i]
-    if (c === "*") {
-      if (p[i + 1] === "*") {
-        body += ".*"
-        i++
-      } else body += "[^/]*"
-    } else if (c === "?") body += "[^/]"
-    else body += c.replace(GLOB_SPECIAL, "\\$&")
+    if (p[i] === "*" && p[i + 1] === "*") { tokens.push("**"); i++ }
+    else tokens.push(p[i])
   }
-  return anchored ? new RegExp("^" + body + "$") : new RegExp("(?:^|/)" + body + "$")
+  return tokens
+}
+
+// `*`/`?` stay in a segment, `**` crosses `/` except line terminators; slash-less patterns match at any boundary.
+function gitattrGlobMatchTokens(p, tokens, rel) {
+  let previous = new Uint8Array(rel.length + 1)
+  previous[0] = 1
+  if (!p.includes("/")) for (let i = 0; i < rel.length; i++) if (rel[i] === "/") previous[i + 1] = 1
+  for (const token of tokens) {
+    const next = new Uint8Array(rel.length + 1)
+    if (token === "*" || token === "**") next[0] = previous[0]
+    for (let i = 1; i <= rel.length; i++) {
+      if (token === "*" || token === "**") next[i] = previous[i] || (next[i - 1] && (token === "**" ? !/[\n\r\u2028\u2029]/.test(rel[i - 1]) : rel[i - 1] !== "/")) ? 1 : 0
+      else if (previous[i - 1] && (token === "?" ? rel[i - 1] !== "/" : token === rel[i - 1])) next[i] = 1
+    }
+    previous = next
+  }
+  return previous[rel.length] === 1
+}
+
+export function gitattrGlobMatch(pattern, rel) {
+  const p = pattern.replace(/^\//, "")
+  return gitattrGlobMatchTokens(p, gitattrGlobTokens(p), rel)
 }
 export function loadGitattributesGenerated(root) {
   const path = join(root, ".gitattributes")
@@ -61,26 +73,10 @@ export function loadGitattributesGenerated(root) {
     let budget = 4 * 1024 * 1024, generated = false
     for (const { pattern, generated: value } of res) {
       const p = pattern.replace(/^\//, "")
-      const tokens = []
-      for (let i = 0; i < p.length; i++) {
-        if (p[i] === "*" && p[i + 1] === "*") { tokens.push("**"); i++ }
-        else tokens.push(p[i])
-      }
+      const tokens = gitattrGlobTokens(p)
       budget -= (tokens.length + 1) * (rel.length + 1)
       if (budget < 0) throw new Error(".gitattributes pattern matching exceeds work limit")
-      let previous = new Uint8Array(rel.length + 1)
-      previous[0] = 1
-      if (!p.includes("/")) for (let i = 0; i < rel.length; i++) if (rel[i] === "/") previous[i + 1] = 1
-      for (const token of tokens) {
-        const next = new Uint8Array(rel.length + 1)
-        if (token === "*" || token === "**") next[0] = previous[0]
-        for (let i = 1; i <= rel.length; i++) {
-          if (token === "*" || token === "**") next[i] = previous[i] || (next[i - 1] && (token === "**" ? !/[\n\r\u2028\u2029]/.test(rel[i - 1]) : rel[i - 1] !== "/")) ? 1 : 0
-          else if (previous[i - 1] && (token === "?" ? rel[i - 1] !== "/" : token === rel[i - 1])) next[i] = 1
-        }
-        previous = next
-      }
-      if (previous[rel.length]) generated = value
+      if (gitattrGlobMatchTokens(p, tokens, rel)) generated = value
     }
     if (!generated) return false
     const parts = rel.split("/")
