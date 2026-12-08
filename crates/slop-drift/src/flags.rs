@@ -83,6 +83,8 @@ pub const KNOWN_FLAGS: &[&str] = &[
     "--expect-cmd",
     "--expect-policy",
     "--expect-challenge",
+    "--expect-verifier",
+    "--expect-key-id",
     "--issue-challenge",
     "--dev-keygen",
     "--key-out",
