@@ -16,7 +16,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Assert tag matches package.json version
+        run: |
+          local_version="$(node -p "require('./package.json').version")"
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "$tag_version" != "$local_version" ]; then
+            echo "ref $GITHUB_REF_NAME does not match package.json version $local_version" >&2
+            exit 1
+          fi
+      - name: Version surfaces self-test
+        run: node skill/scripts/scan.mjs --self-test
   npm:
+    needs: verify
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
@@ -81,7 +100,10 @@ jobs:
           else
             gh release create "$TAG" --title "$TAG" --notes-file notes.md
           fi
+  # GitHub Packages has no OIDC provenance for GITHUB_TOKEN publishes, so the mirror skips --provenance.
   github-packages:
+    needs: npm
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

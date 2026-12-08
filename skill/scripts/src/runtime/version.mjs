@@ -118,10 +118,33 @@ function revSurface(root, version, relPath) {
   return { name, relPath, expected, actual, ok: actual === expected }
 }
 
+function cargoSurface(root, version) {
+  const name = "version-sync-cargo: Cargo.toml [workspace.package] version == package.json"
+  const relPath = "Cargo.toml"
+  const raw = readText(root, relPath)
+  if (raw === null) return { name, relPath, expected: version, actual: "missing", ok: false }
+  const section = /\[workspace\.package\]([\s\S]*?)(?=\n\[|$)/.exec(raw)
+  const m = section !== null ? /version\s*=\s*"([^"]+)"/.exec(section[1]) : null
+  const actual = m !== null ? m[1] : "no workspace version"
+  return { name, relPath, expected: version, actual, ok: actual === version }
+}
+
+function formulaSurface(root, version) {
+  const name = "version-sync-formula: Formula/stop-ai-slop.rb url version == package.json"
+  const relPath = "Formula/stop-ai-slop.rb"
+  const raw = readText(root, relPath)
+  if (raw === null) return { name, relPath, expected: version, actual: "missing", ok: false }
+  const m = /stop-ai-slop-(\d+\.\d+\.\d+)\.tgz/.exec(raw)
+  const actual = m !== null ? m[1] : "no tarball version"
+  return { name, relPath, expected: version, actual, ok: actual === version }
+}
+
 export function versionSurfaces(root = ROOT) {
   const version = packageVersion(root)
   return [
     pluginSurface(root, version),
+    cargoSurface(root, version),
+    formulaSurface(root, version),
     schemaSurface(root, version),
     changelogSurface(root, version),
     citationSurface(root, version),
