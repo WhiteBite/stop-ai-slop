@@ -1,34 +1,24 @@
 //! Same-directory replacement with static link checks and an optimistic content check.
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 use std::fs;
 use std::path::Path;
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 use std::{fs::OpenOptions, io::Write};
 
 pub(crate) struct Snapshot {
     pub bytes: Vec<u8>,
     pub(crate) permissions: std::fs::Permissions,
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     inner: slop_core::stable_file::Snapshot,
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     Ok(
         slop_core::stable_file::read_optional(path)?.map(|inner| Snapshot {
             bytes: inner.bytes.clone(),
             permissions: inner.permissions(),
             inner,
-        }),
-    )
-}
-
-#[cfg(windows)]
-pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
-    Ok(
-        slop_core::stable_file::read_optional(path)?.map(|inner| Snapshot {
-            bytes: inner.bytes.clone(),
-            permissions: inner.permissions(),
         }),
     )
 }
@@ -49,12 +39,12 @@ pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     }))
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) fn replace(path: &Path, bytes: &[u8], previous: Option<Snapshot>) -> Result<(), String> {
     slop_core::stable_file::replace(path, previous.map(|s| s.inner), bytes)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn replace(path: &Path, bytes: &[u8], previous: Option<Snapshot>) -> Result<(), String> {
     if previous
         .as_ref()
@@ -66,9 +56,9 @@ pub(crate) fn replace(path: &Path, bytes: &[u8], previous: Option<Snapshot>) -> 
     let temp = (0..128)
         .find_map(|index| {
             let tmp = parent.join(format!(
-                ".stop-ai-slop-write.{}.{}",
+                ".stop-ai-slop-write.{}.{}.{index}",
                 std::process::id(),
-                index
+                slop_core::stable_file::temp_random_hex()
             ));
             match OpenOptions::new().write(true).create_new(true).open(&tmp) {
                 Ok(file) => Some(Ok((tmp, file))),

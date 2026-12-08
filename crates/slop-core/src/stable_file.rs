@@ -1,4 +1,7 @@
 //! Optimistic bounded file snapshots and same-directory publication; not a transaction.
+#[cfg(unix)]
+use std::io::Write;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::{
     fs::{self, Metadata},
     path::{Component, Path, PathBuf},
@@ -8,18 +11,34 @@ use std::{
     fs::{File, OpenOptions},
     io::Read,
 };
-#[cfg(unix)]
+#[cfg(windows)]
 use std::{
+    fs::{File, OpenOptions},
     io::Write,
-    sync::atomic::{AtomicU64, Ordering},
 };
 
 #[cfg(windows)]
 mod windows;
 
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
-#[cfg(unix)]
 static NEXT: AtomicU64 = AtomicU64::new(0);
+
+/// Best-effort unpredictable temp suffix from std-only entropy (per-process RandomState keys, pid, counter, time); not cryptographic.
+pub fn temp_random_hex() -> String {
+    use std::{
+        collections::hash_map::RandomState,
+        hash::{BuildHasher, Hasher},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u64(u64::from(std::process::id()));
+    hasher.write_u64(NEXT.fetch_add(1, Ordering::Relaxed));
+    if let Ok(elapsed) = SystemTime::now().duration_since(UNIX_EPOCH) {
+        hasher.write_u128(elapsed.as_nanos());
+    }
+    let seed = hasher.finish();
+    crate::sha256::hex(&crate::sha256::digest(&seed.to_le_bytes())[..12])
+}
 
 pub struct Snapshot {
     pub bytes: Vec<u8>,
@@ -102,6 +121,16 @@ fn same(_a: &Metadata, _b: &Metadata) -> bool {
     false
 }
 
+// Stable MetadataExt fields only; volume/file-index accessors are still unstable.
+#[cfg(windows)]
+fn same(a: &Metadata, b: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    a.file_attributes() == b.file_attributes()
+        && a.creation_time() == b.creation_time()
+        && a.last_write_time() == b.last_write_time()
+        && a.file_size() == b.file_size()
+}
+
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn open_read(path: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
@@ -127,12 +156,19 @@ fn open_read(path: &Path) -> std::io::Result<File> {
         .custom_flags(0x100 | 0x4)
         .open(path)
 }
-#[cfg(not(any(
-    all(target_os = "linux", target_arch = "x86_64"),
-    all(target_os = "linux", target_arch = "aarch64"),
-    target_os = "macos",
-    windows
-)))]
+// O_NOFOLLOW has no portable value on other unixes; the lstat checks in read_portable still reject links.
+#[cfg(all(
+    unix,
+    not(any(
+        all(target_os = "linux", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "aarch64"),
+        target_os = "macos"
+    ))
+))]
+fn open_read(path: &Path) -> std::io::Result<File> {
+    OpenOptions::new().read(true).open(path)
+}
+#[cfg(not(any(unix, windows)))]
 fn open_read(_path: &Path) -> std::io::Result<File> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
@@ -199,7 +235,7 @@ fn read_portable(path: &Path, limit: u64, single_link: bool) -> Result<Option<Sn
     Ok(Some(Snapshot { bytes, meta: after }))
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn check_staged(temp: &Path, file: &File, bytes: &[u8]) -> Result<(), String> {
     let staged = read_optional(temp)?.ok_or("temporary file disappeared")?;
     let descriptor = file.metadata().map_err(|e| e.to_string())?;
@@ -233,9 +269,9 @@ pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<
             .to_string_lossy();
         for _ in 0..128 {
             let temp = parent.join(format!(
-                ".{basename}.{}.{}.tmp",
+                ".{basename}.stop-ai-slop.{}.{}.tmp",
                 std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
+                temp_random_hex()
             ));
             let mut file = match OpenOptions::new()
                 .write(true)
@@ -288,7 +324,87 @@ pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<
         }
         Err("no temporary name available".into())
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        if original
+            .as_ref()
+            .is_some_and(|s| s.meta.permissions().readonly())
+        {
+            return Err("file is read-only".into());
+        }
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        check_components(parent)?;
+        let basename = path
+            .file_name()
+            .ok_or("file has no name")?
+            .to_string_lossy();
+        for _ in 0..128 {
+            let temp = parent.join(format!(
+                ".{basename}.stop-ai-slop.{}.{}.tmp",
+                std::process::id(),
+                temp_random_hex()
+            ));
+            let mut file = match OpenOptions::new().write(true).create_new(true).open(&temp) {
+                Ok(file) => file,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.to_string()),
+            };
+            let result = (|| -> Result<(), String> {
+                file.write_all(bytes).map_err(|e| e.to_string())?;
+                if let Some(old) = &original {
+                    file.set_permissions(old.meta.permissions())
+                        .map_err(|e| e.to_string())?;
+                }
+                file.sync_all().map_err(|e| e.to_string())?;
+                let current = read_optional(path)?;
+                check_staged(&temp, &file, bytes)?;
+                match (&original, &current) {
+                    (None, None) => {
+                        check_components(parent)?;
+                        fs::hard_link(&temp, path).map_err(|e| e.to_string())?;
+                    }
+                    (Some(old), Some(now))
+                        if same(&old.meta, &now.meta) && old.bytes == now.bytes =>
+                    {
+                        check_components(path)?;
+                        fs::rename(&temp, path).map_err(|e| e.to_string())?;
+                    }
+                    _ => return Err("file changed before replacement".into()),
+                }
+                Ok(())
+            })();
+            // The still-open handle is the reference; path metadata alone cannot prove file identity on Windows.
+            let staged = file.metadata().map_err(|e| e.to_string()).and_then(|held| {
+                match fs::symlink_metadata(&temp) {
+                    Ok(now) => {
+                        if same(&held, &now) {
+                            Ok(())
+                        } else {
+                            Err("temporary file changed".into())
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                    Err(e) => Err(e.to_string()),
+                }
+            });
+            drop(file);
+            match staged {
+                Ok(()) => {
+                    if fs::symlink_metadata(&temp).is_ok() {
+                        fs::remove_file(&temp).map_err(|e| e.to_string())?;
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+            return result;
+        }
+        Err("no temporary name available".into())
+    }
+    // Remaining targets have no safe same-directory publication; callers surface the error.
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (path, original, bytes);
         Err("unsupported safe write".into())
@@ -414,6 +530,31 @@ mod windows_tests {
         assert!(require_existing_path(&link).is_err());
         assert!(read_optional(&link.join("missing")).is_err());
         fs::remove_dir(&link).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn optimistic_replace_round_trip() {
+        let dir = std::env::temp_dir().join(format!(
+            "slop-windows-replace-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("state");
+        assert!(read_optional(&path).unwrap().is_none());
+        super::replace(&path, None, b"initial").unwrap();
+        let original = read_optional(&path).unwrap().unwrap();
+        super::replace(&path, Some(original), b"updated").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"updated");
+        let stale = read_optional(&path).unwrap().unwrap();
+        fs::write(&path, b"concurrent").unwrap();
+        assert!(super::replace(&path, Some(stale), b"unsafe").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"concurrent");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         fs::remove_dir_all(dir).unwrap();
     }
 }

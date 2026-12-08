@@ -5,6 +5,7 @@ import { closeSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSyn
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { CLI_SKIPPED_SEGMENTS } from "../../skill/scripts/src/profiles.mjs"
 import { computeReceiptDigest, hashWorkspaceTree } from "../../skill/scripts/src/layers/verify/receipt.mjs"
 
 const parent = mkdtempSync(join(tmpdir(), "slop-native-limits-"))
@@ -25,6 +26,17 @@ function record(root, excludePaths = []) {
 }
 const check = (root) => run(cli, root, "--check-receipt")
 const nodeCheck = (root) => run(process.execPath, root, nodeCli, "--check-receipt")
+// The native receipt walk must skip exactly the Node RECEIPT_SKIP_DIRS segments.
+const receiptSrc = readFileSync(fileURLToPath(new URL("../../skill/scripts/src/layers/verify/receipt.mjs", import.meta.url)), "utf8")
+const skipDecl = receiptSrc.match(/const RECEIPT_SKIP_DIRS = new Set\(\[\.\.\.CLI_SKIPPED_SEGMENTS,([^\]]*)\]\)/)
+assert.ok(skipDecl, "RECEIPT_SKIP_DIRS declaration not found")
+const nodeSkip = new Set(CLI_SKIPPED_SEGMENTS)
+for (const m of skipDecl[1].matchAll(/"([^"]+)"/g)) nodeSkip.add(m[1])
+const rustSrc = readFileSync(fileURLToPath(new URL("../../crates/slop-cli/src/receipt.rs", import.meta.url)), "utf8")
+const rustSkipDecl = rustSrc.match(/const SKIP: &\[&str\] = &\[([^\]]*)\]/)
+assert.ok(rustSkipDecl, "native SKIP table not found")
+const rustSkip = new Set([...rustSkipDecl[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]))
+assert.deepEqual([...rustSkip].sort(), [...nodeSkip].sort())
 try {
   const depthRoot = join(parent, "depth"); mkdirSync(depthRoot)
   let last = depthRoot

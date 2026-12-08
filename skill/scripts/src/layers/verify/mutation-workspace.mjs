@@ -83,7 +83,7 @@ function copyTree(source, destination) {
 }
 
 function pidAlive(pid) {
-  try { process.kill(pid, 0); return true } catch (error) { return error.code === "EPERM" }
+  try { process.kill(pid, 0); return true } catch (error) { return error?.code !== "ESRCH" }
 }
 
 // Only a dead owner pid proves an orphan; live pids and unreadable entries keep their directories.

@@ -9,7 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 use std::io::Read;
 
 const SKIP: &[&str] = &[
@@ -107,6 +107,7 @@ pub(crate) fn tree(root: &Path, config: &Config) -> Result<(String, usize), Stri
 }
 
 // Best-effort detection of path replacement and changes during a read; not a snapshot lock.
+// detbench still uses this on non-Unix targets; the receipt walk itself uses stable_file there.
 #[cfg(any(test, not(unix)))]
 pub(crate) fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     if !a.is_file() || !b.is_file() || a.len() != b.len() || a.modified().ok() != b.modified().ok()
@@ -144,7 +145,7 @@ fn read_stable_bounded(
             "{rel}: changed type or exceeds {limit_label}; native receipt check refused"
         ));
     }
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     {
         let snapshot = slop_core::stable_file::read_shared_with_limit(path, limit)
             .map_err(|e| format!("{rel}: {e}"))?
@@ -154,7 +155,7 @@ fn read_stable_bounded(
         }
         Ok(snapshot.bytes)
     }
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     {
         let file = fs::File::open(path).map_err(|e| format!("{rel}: {e}"))?;
         let opened = file.metadata().map_err(|e| format!("{rel}: {e}"))?;

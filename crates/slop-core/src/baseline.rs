@@ -1,6 +1,6 @@
 //! Baseline v2 fingerprints and masking, shared with the Node engine.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 #[cfg(not(any(unix, windows)))]
 use std::fs;
 use std::io;
@@ -67,16 +67,50 @@ pub fn entries_in_node_order(text: &str) -> Vec<String> {
 pub struct Baseline {
     pub legacy: HashSet<String>,
     pub fingerprints: HashSet<String>,
+    /// rel paths paired with each fingerprint by the preceding `rel:line` key, as in Node's fpRel.
+    pub fp_rel: HashMap<String, HashSet<String>>,
+}
+
+// Mirrors Node's /^.+:\d+$/ on an already-split line: `.` excludes the JS line terminators.
+fn is_legacy_key(line: &str) -> bool {
+    let Some((path, number)) = line.rsplit_once(':') else {
+        return false;
+    };
+    !path.is_empty()
+        && !path.contains(['\r', '\n', '\u{2028}', '\u{2029}'])
+        && !number.is_empty()
+        && number.bytes().all(|b| b.is_ascii_digit())
 }
 
 impl Baseline {
+    /// Same pairing pass as Node's parseBaselineText: an `fp:` line adopts the rel of the key line before it.
     pub fn parse(text: &str) -> Self {
         let mut result = Self::default();
-        for entry in entries_in_node_order(text) {
-            if let Some(fp) = entry.strip_prefix("fp:") {
+        let mut pending_key: Option<&str> = None;
+        for raw in text.split('\n') {
+            let line = js_trim(raw);
+            if line.is_empty() || line.starts_with('#') {
+                pending_key = None;
+                continue;
+            }
+            if let Some(fp) = line.strip_prefix("fp:") {
                 result.fingerprints.insert(fp.to_owned());
+                if let Some(key) = pending_key.take() {
+                    if let Some((rel, _)) = key.rsplit_once(':') {
+                        result
+                            .fp_rel
+                            .entry(fp.to_owned())
+                            .or_default()
+                            .insert(rel.to_owned());
+                    }
+                }
+                continue;
+            }
+            if is_legacy_key(line) {
+                result.legacy.insert(line.to_owned());
+                pending_key = Some(line);
             } else {
-                result.legacy.insert(entry);
+                pending_key = None;
             }
         }
         result
@@ -113,13 +147,33 @@ impl Baseline {
 
     /// Each fingerprint suppresses at most one finding, in input order.
     pub fn mask(&self, findings: Vec<Finding>) -> Vec<Finding> {
+        self.mask_impl(findings, false)
+    }
+
+    /// Single-file scans (post-write hook) must not spend fingerprints owned by other files.
+    pub fn mask_file_scoped(&self, findings: Vec<Finding>) -> Vec<Finding> {
+        self.mask_impl(findings, true)
+    }
+
+    fn mask_impl(&self, findings: Vec<Finding>, file_scope: bool) -> Vec<Finding> {
         if self.fingerprints.is_empty() {
             return findings.into_iter().filter(|f| !self.contains(f)).collect();
         }
         let mut remaining = self.fingerprints.clone();
         findings
             .into_iter()
-            .filter(|f| !remaining.remove(&fingerprint(f)))
+            .filter(|f| {
+                let fp = fingerprint(f);
+                if file_scope
+                    && !self
+                        .fp_rel
+                        .get(&fp)
+                        .is_some_and(|rels| rels.contains(f.rel.as_str()))
+                {
+                    return true;
+                }
+                !remaining.remove(&fp)
+            })
             .collect()
     }
 
@@ -192,6 +246,40 @@ mod tests {
         ));
         assert!(current.contains(&a));
         assert_eq!(current.mask(vec![a, b.clone()]), vec![b]);
+    }
+
+    #[test]
+    fn file_scoped_mask_does_not_spend_foreign_fingerprints() {
+        let foreign = finding("b.ts", 5, "// was x, now y");
+        let owned = finding("a.ts", 2, "// was x, now y");
+        let fp = fingerprint(&owned);
+        let baseline = Baseline::parse(&format!("a.ts:2\nfp:{fp}\n"));
+        assert_eq!(
+            baseline.mask(vec![foreign.clone(), owned.clone()]),
+            vec![owned.clone()]
+        );
+        assert_eq!(
+            baseline.mask_file_scoped(vec![foreign.clone(), owned.clone()]),
+            vec![foreign.clone()]
+        );
+        assert_eq!(
+            baseline.mask_file_scoped(vec![owned, foreign.clone()]),
+            vec![foreign.clone()]
+        );
+        // An fp: line without a preceding key owns no rel, so scoped masking keeps everything.
+        let unpaired = Baseline::parse(&format!("fp:{fp}\n"));
+        assert!(unpaired.fp_rel.is_empty());
+        assert_eq!(
+            unpaired.mask_file_scoped(vec![foreign.clone()]),
+            vec![foreign.clone()]
+        );
+        // Blank or comment lines break the key->fp pairing, as in Node.
+        let broken = Baseline::parse(&format!("a.ts:2\n# note\nfp:{fp}\n"));
+        assert!(broken.fp_rel.is_empty());
+        assert_eq!(
+            broken.mask_file_scoped(vec![foreign.clone()]),
+            vec![foreign]
+        );
     }
 
     #[test]

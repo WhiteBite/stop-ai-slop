@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("../..", import.meta.url)), native = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
 const scanner = join(root, "skill/scripts/scan.mjs"), dir = mkdtempSync(join(tmpdir(), "slop-stdin-path-"))
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en" }
-function run(cmd, args, input) {
-  const out = spawnSync(cmd, args, { cwd: dir, input, env, encoding: "utf8", timeout: 15000 })
+function run(cmd, args, input, cwd = dir) {
+  const out = spawnSync(cmd, args, { cwd, input, env, encoding: "utf8", timeout: 15000 })
   assert.equal(out.error, undefined, out.error?.message); assert.equal(out.signal, null)
   return { status: out.status, stdout: out.stdout, stderr: out.stderr }
 }
@@ -24,6 +24,21 @@ try {
   const malformed = run(native, ["--stdin-path"], "{oops"); assert.equal(malformed.status, 2); assert.match(malformed.stderr, /invalid hook payload/)
   const directory = run(native, ["--stdin-path"], JSON.stringify({ tool_input: { file_path: "dir.ts" } })); assert.equal(directory.status, 2)
   const combined = run(native, ["--stdin-path", "--harness"], inputs[0]); assert.equal(combined.status, 2)
+  // SEC-F5: a fingerprint baselined under one rel must not mask the same text in another file.
+  const scoped = mkdtempSync(join(tmpdir(), "slop-stdin-scope-"))
+  try {
+    const body = "const x = 1\n// alpha beta\n// gamma delta\nconst y = 2\n"
+    writeFileSync(join(scoped, "a.ts"), body)
+    const write = run(process.execPath, [scanner, "--baseline-write"], "", scoped)
+    assert.equal(write.status, 0, write.stderr)
+    writeFileSync(join(scoped, "b.ts"), body)
+    const payload = (name) => JSON.stringify({ tool_input: { file_path: name } })
+    for (const name of ["a.ts", "b.ts"]) {
+      assert.deepEqual(run(native, ["--stdin-path"], payload(name), scoped), run(process.execPath, [scanner, "--stdin-path"], payload(name), scoped), name)
+    }
+    assert.equal(run(native, ["--stdin-path"], payload("b.ts"), scoped).status, 2)
+    assert.equal(run(native, ["--stdin-path"], payload("a.ts"), scoped).status, 0)
+  } finally { rmSync(scoped, { recursive: true, force: true }) }
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "rules:\n  multi-line-comment: off\n")
   assert.deepEqual(run(native, ["--stdin-path"], inputs[0]), run(process.execPath, [scanner, "--stdin-path"], inputs[0]))
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "unsupportedOption: true\n")

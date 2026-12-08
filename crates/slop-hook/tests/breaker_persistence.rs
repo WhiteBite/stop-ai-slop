@@ -120,7 +120,7 @@ fn persisted_transitions_match_node() {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 #[test]
 fn unsupported_persistence_does_not_write() {
     let dir = TempDir::new();

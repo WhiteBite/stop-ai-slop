@@ -41,6 +41,7 @@ fn execute(lang: Language) -> Result<u8, String> {
     slop_core::stable_file::require_existing_path(&abs)?;
     let root = root_dir().map_err(|e| e.to_string())?;
     let mut options = default_options();
+    options.baseline_file_scope = true;
     options.paths = vec![abs.to_str().ok_or("non-UTF-8 path")?.into()];
     let findings = scan_in(&root, &options)?.ok_or("scan unavailable")?;
     let result = findings_to_text(&findings, false, lang);

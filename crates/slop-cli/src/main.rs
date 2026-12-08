@@ -82,6 +82,7 @@ struct Options {
     mutation_timeout_ms: Option<u64>,
     mutation_scope: Option<MutationScope>,
     mode: ScanMode,
+    baseline_file_scope: bool,
 }
 
 enum MutationScope {
@@ -167,6 +168,7 @@ fn default_options() -> Options {
         mutation_timeout_ms: None,
         mutation_scope: None,
         mode: ScanMode::Files,
+        baseline_file_scope: false,
     }
 }
 
@@ -887,7 +889,11 @@ fn scan_l1(
     }
     let findings = scan_l1_unmasked(&root, options, config)?;
     let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
-    Ok(Some(baseline.mask(findings)))
+    if options.baseline_file_scope {
+        Ok(Some(baseline.mask_file_scoped(findings)))
+    } else {
+        Ok(Some(baseline.mask(findings)))
+    }
 }
 
 fn scan_l1_unmasked(
