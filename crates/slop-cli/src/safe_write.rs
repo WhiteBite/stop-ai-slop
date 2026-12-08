@@ -23,7 +23,17 @@ pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     )
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
+    Ok(
+        slop_core::stable_file::read_optional(path)?.map(|inner| Snapshot {
+            bytes: inner.bytes.clone(),
+            permissions: inner.permissions(),
+        }),
+    )
+}
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -32,13 +42,6 @@ pub(crate) fn snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     };
     if meta.file_type().is_symlink() || !meta.is_file() {
         return Err("target must be a regular file, not a symlink".into());
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if meta.nlink() != 1 {
-            return Err("target with multiple hard links is unsupported".into());
-        }
     }
     Ok(Some(Snapshot {
         bytes: fs::read(path).map_err(|e| e.to_string())?,
