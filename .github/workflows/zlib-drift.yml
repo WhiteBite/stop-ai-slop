@@ -1,0 +1,19 @@
+name: zlib-drift
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node skill/scripts/ci-annotate.mjs node skill/scripts/rust/check-node-zlib-drift.mjs

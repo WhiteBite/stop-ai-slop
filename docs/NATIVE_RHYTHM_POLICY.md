@@ -19,8 +19,11 @@ claim about untested versions, architectures or inputs.
   security audit.
 - Repeat that review for every feature-enabled release and whenever an upstream
   advisory, Node support-matrix change, compiler/platform change or vendored
-  update can affect this code. The repository has no automated advisory monitor;
-  maintainers must arrange monitoring rather than assume CI provides it.
+  update can affect this code. `zlib-drift.yml` runs
+  `skill/scripts/rust/check-node-zlib-drift.mjs` weekly: it hashes the vendored
+  files against the newest release in the pinned major line and fails on drift.
+  This detects upstream changes, not vulnerabilities; advisory review stays a
+  maintainer duty and CI does not replace it.
 - An affected published artifact must be withdrawn or replaced under the
   project's release process. Turning the feature off in a later build does not
   repair binaries already distributed. Do not advertise feature-enabled
