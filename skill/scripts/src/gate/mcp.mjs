@@ -57,6 +57,15 @@ export function mcpToolResult(text, isError = false, protocolVersion) {
     ...(isError ? { isError: true } : {}),
   }
 }
+// root must come from the scanned path, not cwd: the MCP host cwd is often another repo
+function scanPathRoot(args, protocolVersion) {
+  const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
+  const abs = resolve(path)
+  const entry = statSync(abs, { throwIfNoEntry: false })
+  if (entry === undefined) return { error: mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion) }
+  if (!entry.isFile() && !entry.isDirectory()) return { error: mcpToolResult("path is not a file or directory", true, protocolVersion) }
+  return { abs, root: gitToplevel(entry.isFile() ? dirname(abs) : abs) }
+}
 export function mcpCallTool(name, args, protocolVersion) {
   if (args !== undefined && (args === null || typeof args !== "object" || Array.isArray(args))) {
     return mcpToolResult("tool arguments must be an object", true, protocolVersion)
@@ -80,13 +89,8 @@ export function mcpCallTool(name, args, protocolVersion) {
     }
   }
   if (name === "slop_scan") {
-    const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
-    const abs = resolve(path)
-    const entry = statSync(abs, { throwIfNoEntry: false })
-    if (entry === undefined) return mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion)
-    if (!entry.isFile() && !entry.isDirectory()) return mcpToolResult("path is not a file or directory", true, protocolVersion)
-    // root must come from the scanned path, not cwd: the MCP host cwd is often another repo
-    const root = gitToplevel(entry.isFile() ? dirname(abs) : abs)
+    const { abs, root, error } = scanPathRoot(args, protocolVersion)
+    if (error) return error
     let config
     try {
       config = loadConfig(root)
@@ -114,14 +118,10 @@ export function mcpCallTool(name, args, protocolVersion) {
     return mcpToolResult(entries.length === 0 ? "baseline пуст" : entries.join("\n"), false, protocolVersion)
   }
   if (name === "slop_harness") {
-    const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
     const layer = typeof args?.layer === "string" ? args.layer : "all"
     const format = typeof args?.format === "string" ? args.format : "agent"
-    const abs = resolve(path)
-    const entry = statSync(abs, { throwIfNoEntry: false })
-    if (entry === undefined) return mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion)
-    if (!entry.isFile() && !entry.isDirectory()) return mcpToolResult("path is not a file or directory", true, protocolVersion)
-    const root = gitToplevel(entry.isFile() ? dirname(abs) : abs)
+    const { abs, root, error } = scanPathRoot(args, protocolVersion)
+    if (error) return error
     let config
     try {
       config = loadConfig(root)
