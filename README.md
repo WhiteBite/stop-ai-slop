@@ -58,7 +58,7 @@ One scanner (`skill/scripts/scan.mjs`, the `RULES` table) is exposed through ele
 | OpenCode write-time plugin | rejects `write`/`edit`/`multiedit` at the moment of the write; shape-gates unknown tool names with write-shaped payloads | manual: a one-line stub file (below) |
 | Claude Code plugin | skill + PreToolUse hook (blocks `Write`/`Edit`) + PostToolUse hook (delivers findings for the written file back to the model via stderr, exit 2) | automatic: `/plugin marketplace add` + `/plugin install` |
 | Agent skill (`skill/SKILL.md`) | teaches the policy and the commands to any agent | automatic with the Claude Code plugin; a manual junction/symlink for OpenCode |
-| MCP server (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` for any MCP client | manual: one config entry per client |
+| MCP server (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` / `slop_mcp_lint` for any MCP client | manual: one config entry per client |
 | GitHub Action / GitLab CI template | blocks PR/MR pipelines on the diff | manual: a workflow / CI snippet |
 | VS Code task / IDEA File Watcher | on-demand or on-save scan inside the IDE | manual: a snippet / template import |
 | `--install-hooks` | writes agent hook configs (`.codex/hooks.json`, `.github/hooks/stop-ai-slop.json`, `.devin/hooks.v1.json`) + prints settings snippets for Gemini CLI / Qwen Code; shape-gates UNKNOWN tool names | manual: `npx stop-ai-slop --install-hooks` |
@@ -270,7 +270,7 @@ npx stop-ai-slop --mcp
 
 The server supports protocols `2024-11-05`, `2025-11-25` and `2026-07-28` — the version is negotiated on `initialize`. JSON-RPC batch requests (an array in) are answered with an array of responses. stdout carries only protocol messages; logs go to stderr. `slop_scan` resolves `.stop-ai-slop.yaml` and the baseline from the git root of the scanned path, not from the server's cwd.
 
-Four tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — runs v3 `integrity`/`arch`/`drift`/`clones`/`all` layers in `agent` format by default):
+Five tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — runs v3 `integrity`/`arch`/`drift`/`clones`/`all` layers in `agent` format by default — and `slop_mcp_lint` — deterministic lint of MCP tool definitions):
 
 | Tool | Arguments | Description |
 | --- | --- | --- |
@@ -278,6 +278,7 @@ Four tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — run
 | `slop_explain` | `{ ruleId: string }` | Returns a rule's rationale (Why / Instead of / Write / Ignore it when) |
 | `slop_baseline` | `{}` | Prints the baseline entries (`relpath:line` and `fp:<hash>` lines) |
 | `slop_harness` | `{ path?: string, layer?: "all"\|"integrity"\|"arch"\|"drift"\|"clones", format?: "agent"\|"text"\|"json" }` | Runs the v3 verification layers on a path; `format` defaults to `agent` |
+| `slop_mcp_lint` | `{ tools?: array, path?: string, json?: string, format?: "agent"\|"text"\|"json", maxBytes?: number }` | Lints MCP tool definitions (a `tools/list` payload): verbose/marketing descriptions, restated names, missing use-when triggers, hidden Unicode, inconsistent/confusable names, undocumented parameters, oversized definitions (`mcp/*` rules) |
 
 Client setup:
 

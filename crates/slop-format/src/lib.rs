@@ -61,6 +61,8 @@ pub fn explain_rule(id: &str, lang: Language) -> Option<String> {
             "prose/",
             "verify/",
             "epistemic/",
+            "context/",
+            "mcp/",
         ]
         .iter()
         .find_map(|prefix| rule(&format!("{prefix}{id}")))

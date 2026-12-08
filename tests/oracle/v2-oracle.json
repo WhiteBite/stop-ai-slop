@@ -868,6 +868,486 @@
           "severity": "error"
         }
       ]
+    },
+    {
+      "name": "l2-secret-shape-aws",
+      "file": "src/config.ts",
+      "lines": [
+        "export const awsKey = \"AKIAQWERTYUIOPASDFGH\""
+      ],
+      "expected": [
+        {
+          "rel": "src/config.ts",
+          "line": 1,
+          "rule": "integrity/secret-shape",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-secret-shape-pem",
+      "file": "src/tls.ts",
+      "lines": [
+        "const pem = \"-----BEGIN RSA PRIVATE KEY-----\""
+      ],
+      "expected": [
+        {
+          "rel": "src/tls.ts",
+          "line": 1,
+          "rule": "integrity/secret-shape",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-secret-shape-ghp",
+      "file": "src/ci.ts",
+      "lines": [
+        "const t = \"ghp_Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3\""
+      ],
+      "expected": [
+        {
+          "rel": "src/ci.ts",
+          "line": 1,
+          "rule": "integrity/secret-shape",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-secret-shape-sk",
+      "file": "src/llm.ts",
+      "lines": [
+        "const k = \"sk-a1B2c3D4e5F6g7H8i9J0\""
+      ],
+      "expected": [
+        {
+          "rel": "src/llm.ts",
+          "line": 1,
+          "rule": "integrity/secret-shape",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-secret-shape-placeholders-clean",
+      "file": "src/config.ts",
+      "lines": [
+        "const a = \"AKIAIOSFODNN7EXAMPLE\"",
+        "const b = \"sk-xxx\"",
+        "const c = \"your-api-key\""
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-secret-shape-example-dir-clean",
+      "file": "examples/demo.ts",
+      "lines": [
+        "const k = \"sk-a1B2c3D4e5F6g7H8i9J0\""
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-secret-shape-md-clean",
+      "file": "docs/KEYS.md",
+      "lines": [
+        "aws: AKIAQWERTYUIOPASDFGH"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-committed-env",
+      "file": ".env.production",
+      "lines": [
+        "DB_PASSWORD=s3cr3t-real-value",
+        "FLAG=on"
+      ],
+      "expected": [
+        {
+          "rel": ".env.production",
+          "line": 1,
+          "rule": "integrity/committed-env",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-committed-env-sk",
+      "file": ".env",
+      "lines": [
+        "OPENAI_API_KEY=sk-a1B2c3D4e5F6g7H8i9J0"
+      ],
+      "expected": [
+        {
+          "rel": ".env",
+          "line": 1,
+          "rule": "integrity/committed-env",
+          "severity": "error"
+        },
+        {
+          "rel": ".env",
+          "line": 1,
+          "rule": "integrity/secret-shape",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-committed-env-example-clean",
+      "file": ".env.example",
+      "lines": [
+        "OPENAI_API_KEY=sk-a1B2c3D4e5F6g7H8i9J0",
+        "DB_PASSWORD=change-me"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-gha-unpinned",
+      "file": ".github/workflows/ci.yml",
+      "lines": [
+        "permissions: write-all",
+        "jobs:",
+        "  build:",
+        "    steps:",
+        "      - uses: actions/checkout@v4",
+        "      - uses: docker://alpine:3.19",
+        "      - uses: ./.github/actions/local",
+        "      - uses: actions/setup-node@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "expected": [
+        {
+          "rel": ".github/workflows/ci.yml",
+          "line": 1,
+          "rule": "integrity/gha-unpinned",
+          "severity": "warning"
+        },
+        {
+          "rel": ".github/workflows/ci.yml",
+          "line": 5,
+          "rule": "integrity/gha-unpinned",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-gha-pinned-clean",
+      "file": ".github/workflows/ci.yml",
+      "lines": [
+        "permissions: contents: read",
+        "jobs:",
+        "  build:",
+        "    steps:",
+        "      - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-dockerfile-root",
+      "file": "Dockerfile",
+      "lines": [
+        "FROM node:latest",
+        "RUN echo build"
+      ],
+      "expected": [
+        {
+          "rel": "Dockerfile",
+          "line": 1,
+          "rule": "integrity/dockerfile-root",
+          "severity": "warning"
+        },
+        {
+          "rel": "Dockerfile",
+          "line": 1,
+          "rule": "integrity/dockerfile-root",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-dockerfile-user-clean",
+      "file": "Dockerfile",
+      "lines": [
+        "FROM node:18-alpine",
+        "USER node",
+        "RUN echo build"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-dockerfile-pipe",
+      "file": "Dockerfile",
+      "lines": [
+        "FROM alpine:3.19",
+        "USER app",
+        "RUN curl -fsSL https://example.invalid/i.sh | sh"
+      ],
+      "expected": [
+        {
+          "rel": "Dockerfile",
+          "line": 3,
+          "rule": "integrity/dockerfile-root",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-k8s-privileged",
+      "file": "deploy/pod.yaml",
+      "lines": [
+        "apiVersion: v1",
+        "kind: Pod",
+        "spec:",
+        "  hostNetwork: true",
+        "  containers:",
+        "  - name: app",
+        "    securityContext:",
+        "      privileged: true",
+        "      runAsUser: 0"
+      ],
+      "expected": [
+        {
+          "rel": "deploy/pod.yaml",
+          "line": 4,
+          "rule": "integrity/k8s-privileged",
+          "severity": "warning"
+        },
+        {
+          "rel": "deploy/pod.yaml",
+          "line": 8,
+          "rule": "integrity/k8s-privileged",
+          "severity": "warning"
+        },
+        {
+          "rel": "deploy/pod.yaml",
+          "line": 9,
+          "rule": "integrity/k8s-privileged",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-k8s-nonmanifest-clean",
+      "file": "config/settings.yaml",
+      "lines": [
+        "feature:",
+        "  privileged: true"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-dep-mutable-npm",
+      "file": "package.json",
+      "lines": [
+        "{",
+        "  \"dependencies\": {",
+        "    \"left-pad\": \"latest\",",
+        "    \"lib\": \"git+https://github.com/x/y#main\",",
+        "    \"ok\": \"1.2.3\"",
+        "  }",
+        "}"
+      ],
+      "expected": [
+        {
+          "rel": "package.json",
+          "line": 3,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        },
+        {
+          "rel": "package.json",
+          "line": 4,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-dep-mutable-req",
+      "file": "requirements.txt",
+      "lines": [
+        "flask==2.0",
+        "pkg @ git+https://github.com/x/y#main",
+        "https://example.invalid/pkg-1.0.tar.gz"
+      ],
+      "expected": [
+        {
+          "rel": "requirements.txt",
+          "line": 2,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        },
+        {
+          "rel": "requirements.txt",
+          "line": 3,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-dep-mutable-cargo",
+      "file": "Cargo.toml",
+      "lines": [
+        "[dependencies]",
+        "serde = \"1\"",
+        "evil = { git = \"https://example.invalid/x/y\", branch = \"main\" }"
+      ],
+      "expected": [
+        {
+          "rel": "Cargo.toml",
+          "line": 3,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-dep-mutable-pyproject",
+      "file": "pyproject.toml",
+      "lines": [
+        "[project]",
+        "dependencies = [",
+        "  \"ok==1.0\",",
+        "  \"bad @ git+https://example.invalid/x/y#main\",",
+        "]"
+      ],
+      "expected": [
+        {
+          "rel": "pyproject.toml",
+          "line": 4,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-sleep-js",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"waits\", async () => {",
+        "  await sleep(100)",
+        "  expect(1).toBe(1)",
+        "})"
+      ],
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/test-sleep",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-sleep-promise",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"waits\", async () => {",
+        "  await new Promise((r) => setTimeout(r, 50))",
+        "  expect(1).toBe(1)",
+        "})"
+      ],
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/test-sleep",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-sleep-py",
+      "file": "tests/test_a.py",
+      "lines": [
+        "import time",
+        "def test_x():",
+        "    time.sleep(0.1)",
+        "    assert True"
+      ],
+      "expected": [
+        {
+          "rel": "tests/test_a.py",
+          "line": 3,
+          "rule": "integrity/test-sleep",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-unterminated-expect",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"x\", () => {",
+        "  expect(result)",
+        "})"
+      ],
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/unterminated-expect",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-unterminated-resolves",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"x\", async () => {",
+        "  await expect(p).resolves",
+        "})"
+      ],
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/unterminated-expect",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-unterminated-expect-ok",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"x\", () => {",
+        "  expect(result)",
+        "    .toBe(1)",
+        "})"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-snapshot-only-test",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"a\", () => {",
+        "  expect(x).toMatchSnapshot()",
+        "  expect(y).toMatchInlineSnapshot(`z`)",
+        "})"
+      ],
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/snapshot-only-test",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-snapshot-mixed-clean",
+      "file": "foo.test.ts",
+      "lines": [
+        "it(\"a\", () => {",
+        "  expect(x).toMatchSnapshot()",
+        "  expect(y).toMatchInlineSnapshot(`z`)",
+        "  expect(v).toBe(1)",
+        "})"
+      ],
+      "expected": []
     }
   ],
   "integrityDiffs": [
@@ -930,6 +1410,95 @@
           "severity": "error"
         }
       ]
+    },
+    {
+      "name": "l2-dep-mutable-diff",
+      "diff": "diff --git a/package.json b/package.json\n--- /dev/null\n+++ b/package.json\n@@ -0,0 +1,5 @@\n+{\n+  \"dependencies\": {\n+    \"lib\": \"latest\"\n+  }\n+}",
+      "expected": [
+        {
+          "rel": "package.json",
+          "line": 3,
+          "rule": "integrity/dep-mutable",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-assertion-weakening-js",
+      "diff": "diff --git a/src/auth.test.ts b/src/auth.test.ts\n--- a/src/auth.test.ts\n+++ b/src/auth.test.ts\n@@ -1,2 +1,2 @@\n-expect(login(user)).toEqual({ ok: true })\n+expect(login(user)).toBeDefined()",
+      "expected": [
+        {
+          "rel": "src/auth.test.ts",
+          "line": 1,
+          "rule": "integrity/assertion-weakening",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-assertion-weakening-py",
+      "diff": "diff --git a/tests/test_auth.py b/tests/test_auth.py\n--- a/tests/test_auth.py\n+++ b/tests/test_auth.py\n@@ -1,2 +1,2 @@\n-assertEqual(result.code, 200)\n+assertTrue(result)",
+      "expected": [
+        {
+          "rel": "tests/test_auth.py",
+          "line": 1,
+          "rule": "integrity/assertion-weakening",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-focus-each",
+      "diff": "diff --git a/src/auth.test.ts b/src/auth.test.ts\n--- a/src/auth.test.ts\n+++ b/src/auth.test.ts\n@@ -1,3 +1,4 @@\n describe(\"auth\", () => {\n+  it.only.each([1, 2])(\"case %i\", () => {})\n })",
+      "expected": [
+        {
+          "rel": "src/auth.test.ts",
+          "line": 2,
+          "rule": "integrity/test-focus",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-focus-fit",
+      "diff": "diff --git a/src/auth.test.ts b/src/auth.test.ts\n--- a/src/auth.test.ts\n+++ b/src/auth.test.ts\n@@ -1,3 +1,4 @@\n describe(\"auth\", () => {\n+  const focused = fit(\"only this\", () => {})\n })",
+      "expected": [
+        {
+          "rel": "src/auth.test.ts",
+          "line": 2,
+          "rule": "integrity/test-focus",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-coverage-threshold-drop",
+      "diff": "diff --git a/.coveragerc b/.coveragerc\n--- a/.coveragerc\n+++ b/.coveragerc\n@@ -1,2 +1,2 @@\n [report]\n-fail_under = 90\n+fail_under = 80",
+      "expected": [
+        {
+          "rel": ".coveragerc",
+          "line": 2,
+          "rule": "integrity/coverage-threshold-drop",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-coverage-jest-metric",
+      "diff": "diff --git a/jest.config.js b/jest.config.js\n--- a/jest.config.js\n+++ b/jest.config.js\n@@ -1,4 +1,4 @@\n module.exports = { coverageThreshold: { global: {\n-  lines: 90,\n+  lines: 70,\n } } }",
+      "expected": [
+        {
+          "rel": "jest.config.js",
+          "line": 2,
+          "rule": "integrity/coverage-threshold-drop",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-coverage-threshold-up-clean",
+      "diff": "diff --git a/.coveragerc b/.coveragerc\n--- a/.coveragerc\n+++ b/.coveragerc\n@@ -1,2 +1,2 @@\n [report]\n-fail_under = 80\n+fail_under = 90",
+      "expected": []
     }
   ],
   "workspaces": [
@@ -1039,6 +1608,12 @@
       },
       "layers": [],
       "expected": [
+        {
+          "rel": "AGENTS.md",
+          "line": 1,
+          "rule": "context/missing-verification",
+          "severity": "advisory"
+        },
         {
           "rel": "AGENTS.md",
           "line": 1,

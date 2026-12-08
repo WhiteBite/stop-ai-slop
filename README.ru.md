@@ -56,7 +56,7 @@ brew install WhiteBite/stop-ai-slop/stop-ai-slop
 | Write-time плагин OpenCode | отклоняет `write`/`edit`/`multiedit` в момент записи; незнакомые имена инструментов с write-формой payload гейтится по форме | вручную: файл-стаб из одной строки (ниже) |
 | Плагин Claude Code | скилл + PreToolUse-хук (блокирует `Write`/`Edit`) + PostToolUse-хук (при срабатывании гейта печатает находки в stderr и выходит с кодом 2 — модель получает их обратно) | автоматически: `/plugin marketplace add` + `/plugin install` |
 | Agent skill (`skill/SKILL.md`) | даёт политику и команды любому агенту | автоматически с плагином Claude Code; вручную junction/симлинк для OpenCode |
-| MCP-сервер (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` для любого MCP-клиента | вручную: одна запись в конфиге клиента |
+| MCP-сервер (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` / `slop_mcp_lint` для любого MCP-клиента | вручную: одна запись в конфиге клиента |
 | GitHub Action / GitLab CI-шаблон | блокирует PR/MR-пайплайны на диффе | вручную: сниппет воркфлоу/CI |
 | VS Code task / IDEA File Watcher | скан по требованию или при сохранении в IDE | вручную: сниппет/импорт шаблона |
 | `--install-hooks` | пишет конфиги хуков агентов (`.codex/hooks.json`, `.github/hooks/stop-ai-slop.json`, `.devin/hooks.v1.json`) + печатает сниппеты настроек для Gemini CLI / Qwen Code; shape-gating для неизвестных имён инструментов | вручную: `npx stop-ai-slop --install-hooks` |
@@ -249,7 +249,7 @@ npx stop-ai-slop --mcp
 
 Сервер поддерживает протоколы `2024-11-05`, `2025-11-25`, `2026-07-28` — версия согласуется на `initialize`. Пакетные JSON-RPC-запросы (массив на входе) получают ответ массивом. stdout несёт только сообщения протокола, логи пишутся в stderr. `slop_scan` резолвит `.stop-ai-slop.yaml` и baseline из git-корня сканируемого пути, а не из cwd сервера.
 
-Четыре инструмента (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — запуск v3-слоёв `integrity`/`arch`/`drift`/`clones`/`all` в формате `agent` по умолчанию):
+Пять инструментов (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — запуск v3-слоёв `integrity`/`arch`/`drift`/`clones`/`all` в формате `agent` по умолчанию — и `slop_mcp_lint` — детерминированный линт определений MCP-инструментов):
 
 | Инструмент | Аргументы | Описание |
 | --- | --- | --- |
@@ -257,6 +257,7 @@ npx stop-ai-slop --mcp
 | `slop_explain` | `{ ruleId: string }` | Возвращает обоснование правила (Why / Instead of / Write / Ignore it when) |
 | `slop_baseline` | `{}` | Выводит записи baseline (`relpath:line` и `fp:<hash>`) |
 | `slop_harness` | `{ path?: string, layer?: "all"\|"integrity"\|"arch"\|"drift"\|"clones", format?: "agent"\|"text"\|"json" }` | Запускает v3-слои верификации на пути; `format` по умолчанию `agent` |
+| `slop_mcp_lint` | `{ tools?: array, path?: string, json?: string, format?: "agent"\|"text"\|"json", maxBytes?: number }` | Линтит определения MCP-инструментов (payload `tools/list`): verbose/маркетинговые description, restated-имена, отсутствие use-when-триггеров, скрытый Unicode, несогласованные/confusable-имена, параметры без description, oversized-определения (правила `mcp/*`) |
 
 Настройка клиента:
 

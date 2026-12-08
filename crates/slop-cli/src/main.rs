@@ -9,6 +9,7 @@ mod git_attribute_preflight;
 mod git_diff_input;
 mod git_process;
 mod harness;
+mod mcp_lint;
 mod mcp_server;
 mod mcp_tool;
 mod mutation;
@@ -996,6 +997,36 @@ fn collect_supply(
     Ok(())
 }
 
+fn collect_trust(
+    root: &Path,
+    path: &Path,
+    config: &config::Config,
+    out: &mut BTreeSet<PathBuf>,
+) -> io::Result<()> {
+    let rel = relative(root, path);
+    if config.excluded(&rel) {
+        return Ok(());
+    }
+    if path.is_dir() {
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            let child_rel = relative(root, &entry.path());
+            if entry.file_type()?.is_dir() {
+                if is_code_path(&format!("{child_rel}/placeholder.ts"), true) {
+                    collect_trust(root, &entry.path(), config, out)?;
+                }
+            } else if slop_integrity::trust::is_trust_target(&child_rel)
+                && !config.excluded(&child_rel)
+            {
+                out.insert(entry.path());
+            }
+        }
+    } else if slop_integrity::trust::is_trust_target(&rel) {
+        out.insert(path.to_path_buf());
+    }
+    Ok(())
+}
+
 fn integrity_scan(
     root: &Path,
     options: &Options,
@@ -1027,6 +1058,8 @@ fn integrity_scan(
     let mut files: BTreeSet<_> = collect(root, &options.paths)?.into_iter().collect();
     for path in &options.paths {
         collect_supply(root, &normalize(&root.join(path)), config, &mut files)
+            .map_err(|e| e.to_string())?;
+        collect_trust(root, &normalize(&root.join(path)), config, &mut files)
             .map_err(|e| e.to_string())?;
     }
     let mut files: Vec<_> = files.into_iter().collect();
@@ -1145,6 +1178,18 @@ fn drift_scan(
         root,
         changed.as_ref(),
         Some(&flags),
+    )?);
+    findings.extend(slop_drift::context::check_context_files(
+        root,
+        changed.as_ref(),
+        &generated,
+        &|rel| config.excluded(rel),
+        config
+            .context_token_warn
+            .unwrap_or(slop_drift::context::CONTEXT_TOKEN_WARN_DEFAULT),
+        config
+            .context_token_error
+            .unwrap_or(slop_drift::context::CONTEXT_TOKEN_ERROR_DEFAULT),
     )?);
     Ok(Some(config.apply(findings)))
 }

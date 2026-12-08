@@ -32,6 +32,8 @@ pub struct Config {
     pub ui_allow_tokens: Vec<String>,
     pub prose_protect_terms: Vec<String>,
     pub prose_rhythm: bool,
+    pub context_token_warn: Option<usize>,
+    pub context_token_error: Option<usize>,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
     harness_rules: HashMap<String, Option<Severity>>,
@@ -554,6 +556,18 @@ impl Config {
                     section = key;
                     layer_entry = false;
                     layer_sub = "";
+                }
+                "contextTokenWarn" | "contextTokenError" => {
+                    let n = value
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| *n > 0)
+                        .ok_or_else(|| err(&format!("{key} must be a positive integer")))?;
+                    if key == "contextTokenWarn" {
+                        config.context_token_warn = Some(n);
+                    } else {
+                        config.context_token_error = Some(n);
+                    }
                 }
                 "archMaxFileLines" | "archMaxDirEntries" | "archMaxFunctionLines" => {
                     let n = value
