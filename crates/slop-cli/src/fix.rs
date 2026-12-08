@@ -8,10 +8,11 @@ use slop_core::{
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
     marker_scan::{detect_selected, MarkerOptions},
     profiles::{inline_marker_at, is_comment_line, profile_for, Profile},
+    suppression::strip_marker,
     unicode::strip_bad_invisibles,
     Finding,
 };
-use slop_format::{fails_gate, findings_to_text};
+use slop_format::{fails_gate, findings_to_text, Language};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -20,12 +21,9 @@ use std::{
 
 struct Plan {
     path: PathBuf,
-    rel: String,
     original: safe_write::Snapshot,
     replacement: Vec<u8>,
     ops: usize,
-    removed: BTreeSet<usize>,
-    replaced: BTreeMap<usize, String>,
 }
 
 struct FixPlan {
@@ -195,81 +193,9 @@ fn comment_lead_len(raw: &str) -> Option<usize> {
     Some(first + marker + ws_len(&body[marker..]))
 }
 
-/// Byte length of the Node stripCommentMarker prefix alternative plus one space.
-fn strip_marker_len(text: &str) -> Option<usize> {
-    let b = text.as_bytes();
-    let marker = if byte_run(b, b'/') >= 2 {
-        byte_run(b, b'/')
-    } else if b.starts_with(b"/*") {
-        1 + byte_run(&b[1..], b'*')
-    } else if byte_run(b, b'*') >= 1 {
-        byte_run(b, b'*')
-    } else if byte_run(b, b'#') >= 1 {
-        byte_run(b, b'#')
-    } else if byte_run(b, b'-') >= 2 {
-        byte_run(b, b'-')
-    } else if byte_run(b, b';') >= 1 {
-        byte_run(b, b';')
-    } else if byte_run(b, b'%') >= 1 {
-        byte_run(b, b'%')
-    } else if byte_run(b, b'!') >= 1 {
-        byte_run(b, b'!')
-    } else if b.starts_with(b"(*") {
-        1 + byte_run(&b[1..], b'*')
-    } else if b.starts_with(b"<!") && byte_run(&b[2..], b'-') >= 2 {
-        2 + byte_run(&b[2..], b'-')
-    } else if byte_run(b, b':') >= 2 {
-        byte_run(b, b':')
-    } else if byte_run(b, b'.') >= 2 {
-        byte_run(b, b'.')
-    } else if b.first() == Some(&b'\'') {
-        byte_run(b, b'\'')
-    } else if b.first() == Some(&b'"') {
-        byte_run(b, b'"')
-    } else if b.starts_with(b"{{!") {
-        if b.get(3) == Some(&b'-') {
-            if b.get(4) == Some(&b'-') {
-                5
-            } else {
-                4
-            }
-        } else {
-            3
-        }
-    } else if b.starts_with(b"{{/*") {
-        3 + byte_run(&b[3..], b'*')
-    } else {
-        return None;
-    };
-    let mut total = marker;
-    if let Some(c) = text[marker..].chars().next() {
-        if js_whitespace(c) {
-            total += c.len_utf8();
-        }
-    }
-    Some(total)
-}
-
-/// Node `stripCommentMarker`: drops the comment opener, a trailing `*/` and triple-quote wrappers.
-fn strip_comment_marker(line: &str) -> String {
-    let mut text = js_trim(line);
-    if let Some(len) = strip_marker_len(text) {
-        text = &text[len..];
-    }
-    let text = text.strip_suffix("*/").unwrap_or(text);
-    let mut out = text.to_owned();
-    let prefixed = out.len() >= 4
-        && matches!(out.as_bytes()[0], b'r' | b'b' | b'f')
-        && (out[1..].starts_with("\"\"\"") || out[1..].starts_with("'''"));
-    if prefixed {
-        out = out[4..].to_owned();
-    } else if out.starts_with("\"\"\"") || out.starts_with("'''") {
-        out = out[3..].to_owned();
-    }
-    if out.ends_with("\"\"\"") || out.ends_with("'''") {
-        out.truncate(out.len() - 3);
-    }
-    out
+/// Node `stripCommentMarker` via the shared slop-core implementation.
+fn strip_comment_marker(line: &str) -> &str {
+    strip_marker(line)
 }
 
 /// Node `planFixes`: maps detector findings to line removals and rewrites.
@@ -317,7 +243,7 @@ fn plan_fixes(lines: &[String], profile: &Profile, findings: &[Finding]) -> FixP
             "vend/step-numbered" => {
                 if is_comment_line(raw, profile) {
                     let stripped = strip_comment_marker(raw);
-                    if let Some(len) = step_prefix_len(&stripped) {
+                    if let Some(len) = step_prefix_len(stripped) {
                         let rest = js_trim(&stripped[len..]);
                         if rest.is_empty() {
                             plan.removed.insert(line_no);
@@ -329,13 +255,13 @@ fn plan_fixes(lines: &[String], profile: &Profile, findings: &[Finding]) -> FixP
                 } else if let Some(inline) = inline_marker_at(raw, profile) {
                     let trimmed_comment = js_trim(&raw[inline.byte_offset..]);
                     let stripped = strip_comment_marker(trimmed_comment);
-                    if let Some(len) = step_prefix_len(&stripped) {
+                    if let Some(len) = step_prefix_len(stripped) {
                         let rest = js_trim(&stripped[len..]);
                         let lead = raw[..inline.byte_offset].trim_end_matches(js_whitespace);
                         if rest.is_empty() {
                             plan.replaced.insert(line_no, lead.to_owned());
                         } else {
-                            let marker = match trimmed_comment.find(stripped.as_str()) {
+                            let marker = match trimmed_comment.find(stripped) {
                                 Some(index) => trimmed_comment[..index]
                                     .trim_end_matches(js_whitespace)
                                     .to_owned(),
@@ -404,6 +330,93 @@ fn apply_plan(lines: &[String], plan: &FixPlan) -> Vec<String> {
         .collect()
 }
 
+const FIX_DIFF_CONTEXT: usize = 2;
+
+/// Node `renderFixDiff`: unified-diff preview with two lines of context.
+fn render_fix_diff(rel: &str, lines: &[String], plan: &FixPlan) -> String {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Kind {
+        Keep,
+        Del,
+        Rep,
+    }
+    let mut kinds = Vec::with_capacity(lines.len());
+    for (i, line) in lines.iter().enumerate() {
+        let line_no = i + 1;
+        if plan.removed.contains(&line_no) {
+            kinds.push(Kind::Del);
+        } else if plan.replaced.get(&line_no).is_some_and(|new| new != line) {
+            kinds.push(Kind::Rep);
+        } else {
+            kinds.push(Kind::Keep);
+        }
+    }
+    let changed: Vec<usize> = kinds
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| **kind != Kind::Keep)
+        .map(|(i, _)| i)
+        .collect();
+    if changed.is_empty() {
+        return String::new();
+    }
+    let mut groups: Vec<(usize, usize)> = Vec::new();
+    let (mut first, mut prev) = (changed[0], changed[0]);
+    for &c in &changed[1..] {
+        if c - prev <= FIX_DIFF_CONTEXT * 2 + 1 {
+            prev = c;
+        } else {
+            groups.push((first, prev));
+            first = c;
+            prev = c;
+        }
+    }
+    groups.push((first, prev));
+    let mut out = vec![format!("--- a/{rel}"), format!("+++ b/{rel}")];
+    for (first, last) in groups {
+        let start = first.saturating_sub(FIX_DIFF_CONTEXT);
+        let end = (last + FIX_DIFF_CONTEXT).min(lines.len() - 1);
+        let mut old_count = 0usize;
+        let mut new_count = 0usize;
+        let mut body = Vec::new();
+        for i in start..=end {
+            let line = &lines[i];
+            match kinds[i] {
+                Kind::Keep => {
+                    body.push(format!(" {line}"));
+                    old_count += 1;
+                    new_count += 1;
+                }
+                Kind::Del => {
+                    body.push(format!("-{line}"));
+                    old_count += 1;
+                }
+                Kind::Rep => {
+                    body.push(format!("-{line}"));
+                    body.push(format!("+{}", plan.replaced[&(i + 1)]));
+                    old_count += 1;
+                    new_count += 1;
+                }
+            }
+        }
+        let mut new_start = 1usize;
+        for kind in &kinds[..start] {
+            if *kind != Kind::Del {
+                new_start += 1;
+            }
+        }
+        out.push(format!(
+            "@@ -{},{} +{},{} @@",
+            start + 1,
+            old_count,
+            new_start,
+            new_count
+        ));
+        out.extend(body);
+    }
+    out.join("\n")
+}
+
 fn detect(
     rel: &str,
     text: &str,
@@ -442,6 +455,7 @@ fn execute(options: &Options) -> Result<u8, String> {
         ..Default::default()
     };
     let mut plans = Vec::new();
+    let mut previews = Vec::new();
     let mut remaining = Vec::new();
     let mut total_bytes = 0usize;
     for path in files {
@@ -495,51 +509,37 @@ fn execute(options: &Options) -> Result<u8, String> {
             return Err(format!("{rel}: updated file exceeds 4 MiB"));
         }
         remaining.extend(detect(&rel, &new_text, profile, &config, &generated)?);
+        if options.dry_run {
+            previews.push(render_fix_diff(&rel, &lines, &plan));
+        }
         plans.push(Plan {
             path,
-            rel,
             original,
             replacement: new_text.into_bytes(),
             ops,
-            removed: plan.removed,
-            replaced: plan.replaced,
         });
+    }
+    let changes: usize = plans.iter().map(|plan| plan.ops).sum();
+    if options.dry_run {
+        // Node reports remaining findings unmasked: the baseline is only read on apply.
+        for preview in &previews {
+            println!("{preview}");
+        }
+        let manual = remaining.len();
+        match options.language {
+            Language::En => println!(
+                "slop-gate: --fix dry-run: planned {changes} fix(es) in {} file(s); not auto-fixable: {manual}",
+                plans.len()
+            ),
+            Language::Ru => println!(
+                "slop-gate: --fix dry-run: запланировано {changes} правок в {} файлах; не чинится автоматически: {manual}",
+                plans.len()
+            ),
+        }
+        return Ok(0);
     }
     let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
     let remaining = baseline.mask(remaining);
-    let changes: usize = plans.iter().map(|plan| plan.ops).sum();
-    if options.dry_run {
-        for plan in &plans {
-            let mut parts = Vec::new();
-            if !plan.removed.is_empty() {
-                parts.push(format!(
-                    "remove lines {}",
-                    plan.removed
-                        .iter()
-                        .map(usize::to_string)
-                        .collect::<Vec<_>>()
-                        .join(",")
-                ));
-            }
-            if !plan.replaced.is_empty() {
-                parts.push(format!(
-                    "rewrite lines {}",
-                    plan.replaced
-                        .keys()
-                        .map(usize::to_string)
-                        .collect::<Vec<_>>()
-                        .join(",")
-                ));
-            }
-            println!("{}: {}", plan.rel, parts.join("; "));
-        }
-        println!(
-            "slop-gate: dry run: {changes} change(s) in {} file(s); {} finding(s) remain",
-            plans.len(),
-            remaining.len()
-        );
-        return Ok(0);
-    }
     let count = plans.len();
     for plan in plans {
         no_symlinks(&root, &plan.path)?;
@@ -549,7 +549,14 @@ fn execute(options: &Options) -> Result<u8, String> {
         "{}",
         findings_to_text(&remaining, options.strict, options.language)
     );
-    println!("slop-gate: applied {changes} change(s) in {count} file(s)");
+    match options.language {
+        Language::En => {
+            println!("slop-gate: --fix applied: {changes} fix(es) in {count} file(s)")
+        }
+        Language::Ru => {
+            println!("slop-gate: --fix применён: {changes} правок в {count} файлах")
+        }
+    }
     Ok(u8::from(fails_gate(&remaining, options.strict)))
 }
 

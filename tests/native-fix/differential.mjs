@@ -1,5 +1,5 @@
-// stop-ai-slop-ignore-file vend/bidi-controls -- fixtures intentionally embed bidi codepoints
 #!/usr/bin/env node
+// stop-ai-slop-ignore-file vend/bidi-controls -- fixtures intentionally embed bidi codepoints
 // Differential check: Node and native --fix must produce identical trees and exit codes.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
@@ -33,6 +33,8 @@ const CASES = {
   "bom.ts": "\uFEFFconst x = 1\n// alpha beta\n// gamma delta\n",
   "noeol.ts": "// only comment one\n// only comment two",
   "html.html": "<!-- alpha beta\n gamma delta -->\ntext\n",
+  "steps.html": "<p>intro</p>\n<!-- step 1: first task -->\n<!-- step 2: -->\n<p>outro</p>\n",
+  "steps.hbs": "<div>{{name}}</div>\n{{! step 1: render the name }}\n{{!-- step 2: emit footer --}}\n<!-- step 3: plain note -->\n",
   "sh.sh": "# comment one\n# comment two\nkey: value\n",
   "generated.ts": "// @generated\n// alpha beta\n// gamma delta\nconst g = 1\n",
   "step-empty.ts": "const z = 3 // step 9:\n",
@@ -77,9 +79,10 @@ try {
     const node = run(process.execPath, [scanner, ...args, "."], nodeDir)
     const rust = run(native, [...args, "."], rustDir)
     assert.equal(rust.status, node.status, `${args.join(" ")}: exit ${rust.status} vs ${node.status}\nnode stderr: ${node.stderr}\nrust stderr: ${rust.stderr}`)
+    assert.equal(rust.stdout, node.stdout, `${args.join(" ")}: stdout differs\n--- node ---\n${node.stdout}\n--- rust ---\n${rust.stdout}`)
     assert.deepEqual(snapshot(rustDir), snapshot(nodeDir), `${args.join(" ")}: file trees differ`)
   }
-  console.log(`native fix differential: ${Object.keys(CASES).length} cases, apply and dry-run identical`)
+  console.log(`native fix differential: ${Object.keys(CASES).length} cases, stdout, exit codes and file trees identical`)
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

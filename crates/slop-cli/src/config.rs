@@ -98,6 +98,144 @@ fn severity(id: &str, value: &str, harness: bool) -> Result<Option<Severity>, St
     }
 }
 
+const MAX_REGEX_SOURCE_UNITS: usize = 512;
+
+// UTF-16 code units for the ASCII metacharacters scanned by the Node guard.
+const U_BS: u16 = b'\\' as u16;
+const U_LB: u16 = b'[' as u16;
+const U_RB: u16 = b']' as u16;
+const U_CARET: u16 = b'^' as u16;
+const U_LP: u16 = b'(' as u16;
+const U_RP: u16 = b')' as u16;
+const U_QUESTION: u16 = b'?' as u16;
+const U_LT: u16 = b'<' as u16;
+const U_EQ: u16 = b'=' as u16;
+const U_BANG: u16 = b'!' as u16;
+const U_GT: u16 = b'>' as u16;
+const U_STAR: u16 = b'*' as u16;
+const U_PLUS: u16 = b'+' as u16;
+const U_LBRACE: u16 = b'{' as u16;
+const U_PIPE: u16 = b'|' as u16;
+const U_DOT: u16 = b'.' as u16;
+const U_COMMA: u16 = b',' as u16;
+const U_RBRACE: u16 = b'}' as u16;
+
+/// `/\{\d+,\}/` over a UTF-16 window, matching the Node guard's slice test.
+fn has_unbounded_brace(units: &[u16]) -> bool {
+    for (j, &unit) in units.iter().enumerate() {
+        if unit != U_LBRACE {
+            continue;
+        }
+        let mut k = j + 1;
+        while k < units.len() && (b'0' as u16..=b'9' as u16).contains(&units[k]) {
+            k += 1;
+        }
+        if k > j + 1 && units.get(k) == Some(&U_COMMA) && units.get(k + 1) == Some(&U_RBRACE) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Port of Node `assertSafeRegexSource`: ticketPattern is repo-controlled, so
+/// nested quantifiers and stacked wildcards are rejected before compilation.
+fn assert_safe_regex_source(source: &str) -> Result<(), String> {
+    let units: Vec<u16> = source.encode_utf16().collect();
+    let n = units.len();
+    if n == 0 || n > MAX_REGEX_SOURCE_UNITS {
+        return Err(format!(
+            "ticketPattern must be a nonempty string of at most {MAX_REGEX_SOURCE_UNITS} characters"
+        ));
+    }
+    let get = |i: usize| units.get(i).copied();
+    let mut stack: Vec<(bool, bool)> = Vec::new();
+    let mut dot_wild = 0usize;
+    let mut i = 0usize;
+    while i < n {
+        let c = units[i];
+        if c == U_BS {
+            i += 2;
+            continue;
+        }
+        if c == U_LB {
+            i += 1;
+            if get(i) == Some(U_CARET) {
+                i += 1;
+            }
+            if get(i) == Some(U_RB) {
+                i += 1;
+            }
+            while i < n && units[i] != U_RB {
+                if units[i] == U_BS {
+                    i += 1;
+                }
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        if c == U_LP {
+            stack.push((false, false));
+            i += 1;
+            if get(i) == Some(U_QUESTION) {
+                i += 1;
+                if get(i) == Some(U_LT) {
+                    i += 1;
+                    if !matches!(get(i), Some(U_EQ) | Some(U_BANG)) {
+                        while i < n && units[i] != U_GT {
+                            i += 1;
+                        }
+                    }
+                }
+            }
+            i += 1;
+            continue;
+        }
+        if c == U_RP {
+            let Some((quant, alt)) = stack.pop() else {
+                return Err("ticketPattern: unbalanced parentheses".into());
+            };
+            if matches!(get(i + 1), Some(U_STAR) | Some(U_PLUS) | Some(U_LBRACE)) && (quant || alt)
+            {
+                return Err("ticketPattern: repeated group with inner quantifier or alternation can backtrack exponentially".into());
+            }
+            if quant || alt {
+                if let Some(parent) = stack.last_mut() {
+                    parent.0 = true;
+                }
+            }
+            i += 1;
+            continue;
+        }
+        if let Some(top) = stack.last_mut() {
+            if c == U_PIPE {
+                top.1 = true;
+            } else if matches!(c, U_STAR | U_PLUS | U_QUESTION | U_LBRACE) {
+                top.0 = true;
+            }
+        }
+        if c == U_DOT {
+            let next = get(i + 1);
+            if next == Some(U_STAR)
+                || next == Some(U_PLUS)
+                || (next == Some(U_LBRACE) && has_unbounded_brace(&units[(i + 1)..(i + 12).min(n)]))
+            {
+                dot_wild += 1;
+            }
+        }
+        i += 1;
+    }
+    if !stack.is_empty() {
+        return Err("ticketPattern: unbalanced parentheses".into());
+    }
+    if dot_wild > 1 {
+        return Err(
+            "ticketPattern: more than one unbounded wildcard can backtrack exponentially".into(),
+        );
+    }
+    Ok(())
+}
+
 fn path_matches(rel: &str, pattern: &str) -> bool {
     let rel = normalized(rel);
     let pattern = normalized(pattern);
@@ -441,6 +579,8 @@ impl Config {
                     if value.is_empty() {
                         return Err(err("ticketPattern must not be empty"));
                     }
+                    assert_safe_regex_source(value)
+                        .map_err(|e| err(&format!("invalid ticketPattern: {e}")))?;
                     config.ticket_pattern = Some(
                         regress::Regex::new(value)
                             .map_err(|e| err(&format!("invalid ticketPattern: {e}")))?,
@@ -531,5 +671,56 @@ impl Config {
                 }
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Mirrors the ticketPattern corpus in tests/config/patterns.mjs.
+    #[test]
+    fn ticket_pattern_guard_accepts_benign() {
+        for pattern in [
+            "\\bKRY-\\d+\\b",
+            "ABC-[0-9]+",
+            "(?:ABC)-[0-9]+",
+            "[A-Z]+-[0-9]+",
+            "a.*b",
+            "x(y|z)?w",
+        ] {
+            assert_safe_regex_source(pattern).unwrap_or_else(|e| panic!("{pattern}: {e}"));
+            let text = format!("ticketPattern: '{pattern}'\nrules:\n  vend/ticket-ref: error\n");
+            Config::parse(Path::new("/"), &text).unwrap_or_else(|e| panic!("{pattern}: {e}"));
+        }
+    }
+
+    #[test]
+    fn ticket_pattern_guard_rejects_catastrophic() {
+        let mut bad: Vec<String> = [
+            "(a+)+$",
+            "(a|a)*",
+            "(a|aa)+b",
+            ".*.*x",
+            ".*a.*b.*c",
+            "(\\d+)*x",
+            "(a(b*)c)*",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        bad.push("y".repeat(513));
+        for pattern in &bad {
+            assert!(
+                assert_safe_regex_source(pattern).is_err(),
+                "accepted {pattern:?}"
+            );
+            let text = format!("ticketPattern: '{pattern}'\nrules:\n  vend/ticket-ref: error\n");
+            assert!(
+                Config::parse(Path::new("/"), &text).is_err(),
+                "config accepted {pattern:?}"
+            );
+        }
+        assert!(assert_safe_regex_source("(unclosed").is_err());
     }
 }
