@@ -1,16 +1,16 @@
 import { existsSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { TextDecoder } from "node:util"
 import { AGENT_HOOK_ADAPTERS } from "./harness-surfaces.mjs"
 import {
   PRECOMMIT_CLOSE,
   PRECOMMIT_OPEN,
   agentHookPath,
+  ambiguousMarkers,
   hookConfigSkipMessage,
   hookTargetInput,
   hooksDirFor,
   parseHookConfigDoc,
-  parseInstallerJson,
+  parsePackageJsonDoc,
   precommitBlockFor,
   ruleBlockState,
   runHookPlans,
@@ -20,9 +20,8 @@ import {
 } from "./install.mjs"
 import { planInstallDelete, planInstallWrite } from "./file-state/install-files.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
-import { readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile } from "./file-state/stable-file.mjs"
-
-const utf8 = (bytes) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
+import { decodeUtf8Strict } from "./file-state/text-snapshot.mjs"
+import { modeOf, readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile } from "./file-state/stable-file.mjs"
 
 const NPM_SCRIPT_RE = /^node\s+"([^"\r\n]+)"\s+(--staged(?:\s+--strict)?|scan)\s*$/
 
@@ -32,19 +31,6 @@ function isOurNpmScript(value) {
   if (!match) return false
   const path = match[1].replaceAll("\\", "/")
   return path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)
-}
-
-function readInstallerJson(raw) {
-  const noBom = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
-  if (noBom.trim() === "") return {}
-  try {
-    return parseInstallerJson(noBom)
-  } catch (error) {
-    if (error instanceof SyntaxError) console.error("slop-gate: package.json is not valid JSON; file left untouched")
-    else if (error.message === "duplicate JSON key") console.error("slop-gate: package.json contains duplicate keys; file left untouched")
-    else console.error(`slop-gate: package.json has invalid or unsupported JSON; file left untouched (${error.message})`)
-    return null
-  }
 }
 
 function uninstallPrecommit(path) {
@@ -58,7 +44,7 @@ function uninstallPrecommit(path) {
     return 0
   }
   let text
-  try { text = utf8(snapshot.bytes) } catch {
+  try { text = decodeUtf8Strict(snapshot.bytes) } catch {
     console.error("slop-gate: pre-commit is not valid UTF-8; file left untouched")
     return 2
   }
@@ -66,11 +52,8 @@ function uninstallPrecommit(path) {
     console.error("slop-gate: pre-commit contains NUL; file left untouched")
     return 2
   }
-  const lines = text.split(/\r?\n/)
-  const openings = lines.filter((line) => line.includes(PRECOMMIT_OPEN))
-  const closings = lines.filter((line) => line.includes(PRECOMMIT_CLOSE))
-  const hasMarkers = openings.length > 0 || closings.length > 0
-  if (hasMarkers && (openings.length !== 1 || closings.length !== 1 || openings[0] !== PRECOMMIT_OPEN || closings[0] !== PRECOMMIT_CLOSE || lines.indexOf(PRECOMMIT_OPEN) >= lines.indexOf(PRECOMMIT_CLOSE))) {
+  const hasMarkers = text.includes(PRECOMMIT_OPEN) || text.includes(PRECOMMIT_CLOSE)
+  if (ambiguousMarkers(text, PRECOMMIT_OPEN, PRECOMMIT_CLOSE)) {
     console.error("slop-gate: pre-commit содержит неоднозначные маркеры stop-ai-slop; файл сохранён, проверьте вручную")
     return 2
   }
@@ -101,7 +84,7 @@ function uninstallPrecommit(path) {
       rmSync(path)
       console.log("slop-gate: pre-commit hook удалён (содержал только блок stop-ai-slop)")
     } else {
-      writeStableFile(path, snapshot, next, "pre-commit", Number(snapshot.info.mode & 0o7777n))
+      writeStableFile(path, snapshot, next, "pre-commit", modeOf(snapshot))
       console.log("slop-gate: pre-commit hook — блок stop-ai-slop удалён")
     }
   } catch (error) {
@@ -129,12 +112,13 @@ export function cmdUninstall() {
       console.error(`slop-gate: не удалось прочитать package.json: ${error.message}`)
       return 2
     }
-    try { raw = utf8(snapshot.bytes) } catch {
+    try { raw = decodeUtf8Strict(snapshot.bytes) } catch {
       console.error("slop-gate: package.json is not valid UTF-8; file left untouched")
       return 2
     }
-    const pkg = readInstallerJson(raw)
-    if (pkg === null) return 2
+    const parsed = parsePackageJsonDoc(raw, pkgPath)
+    if (parsed === null) return 2
+    const pkg = parsed.value
     if (typeof pkg !== "object" || pkg === null || Array.isArray(pkg)) {
       console.error("slop-gate: package.json is not a JSON object; file left untouched")
       return 2

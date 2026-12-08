@@ -1,20 +1,28 @@
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
-import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
-import { MAX_INSTALL_BYTES, assertSnapshot, readOptionalStableFile, writeStableFile } from "./stable-file.mjs"
+import { MAX_INSTALL_BYTES, assertSnapshot, modeOf, readOptionalStableFile, writeStableFile } from "./stable-file.mjs"
+import { decodeUtf8Strict } from "./text-snapshot.mjs"
+
+export function ambiguousMarkers(text, open, close) {
+  const lines = text.split(/\r?\n/)
+  const openings = lines.filter((line) => line.includes(open))
+  const closings = lines.filter((line) => line.includes(close))
+  if (openings.length === 0 && closings.length === 0) return false
+  if (openings.length !== 1 || closings.length !== 1) return true
+  if (openings[0] !== open || closings[0] !== close) return true
+  return lines.indexOf(open) >= lines.indexOf(close)
+}
 
 export function preparePrecommit(path, block, alternatives, open, close) {
   const snapshot = readOptionalStableFile(path, "pre-commit")
   let text = null
   if (snapshot) {
-    try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } catch { throw new Error("pre-commit is not valid UTF-8") }
+    try { text = decodeUtf8Strict(snapshot.bytes) } catch { throw new Error("pre-commit is not valid UTF-8") }
     if (text.includes("\0")) throw new Error("pre-commit contains NUL")
   }
-  const lines = text?.split(/\r?\n/) ?? []
-  const openings = lines.filter((line) => line.includes(open)), closings = lines.filter((line) => line.includes(close))
-  const hasMarkers = openings.length || closings.length
-  if (hasMarkers && (openings.length !== 1 || closings.length !== 1 || openings[0] !== open || closings[0] !== close || lines.indexOf(open) >= lines.indexOf(close))) throw new Error("pre-commit contains ambiguous stop-ai-slop markers; review it manually")
+  const hasMarkers = text !== null && (text.includes(open) || text.includes(close))
+  if (hasMarkers && ambiguousMarkers(text, open, close)) throw new Error("pre-commit contains ambiguous stop-ai-slop markers; review it manually")
   let next, action
   if (text === null) { next = `#!/bin/sh\n${block}`; action = "created" }
   else if (hasMarkers) {
@@ -25,8 +33,8 @@ export function preparePrecommit(path, block, alternatives, open, close) {
     action = "replaced"
   } else { next = text.replace(/\n?$/, "\n") + block; action = "appended" }
   if (Buffer.byteLength(next, "utf8") > MAX_INSTALL_BYTES) throw new Error("updated pre-commit exceeds 4 MiB")
-  const mode = snapshot ? Number(snapshot.info.mode & 0o7777n) | 0o100 : (0o600 & ~process.umask()) | 0o100
-  const unchanged = snapshot && text === next && (process.platform === "win32" || Number(snapshot.info.mode & 0o7777n) === mode)
+  const mode = snapshot ? modeOf(snapshot) | 0o100 : (0o600 & ~process.umask()) | 0o100
+  const unchanged = snapshot && text === next && (process.platform === "win32" || modeOf(snapshot) === mode)
   if (!unchanged && snapshot && (snapshot.info.mode & 0o222n) === 0n) throw new Error("pre-commit is read-only")
   return { snapshot, next, mode, action: unchanged ? "unchanged" : action }
 }

@@ -2,15 +2,15 @@ import { execFileSync } from "node:child_process"
 import { existsSync, lstatSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
-import { TextDecoder } from "node:util"
 import { T } from "../runtime/i18n.mjs"
 import { GIT_OPTIONS } from "../runtime/git.mjs"
 import { parseUnambiguousJson } from "../gate/json.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, PRINTED_HOOK_SPECS, RULE_ADAPTER_SPECS, validateHarnessSurfaces } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
-import { preparePrecommit, installPrecommit } from "./file-state/precommit-file.mjs"
+import { ambiguousMarkers, preparePrecommit, installPrecommit } from "./file-state/precommit-file.mjs"
 import { applyInstallPlans, planInstallWrite, readInstallText } from "./file-state/install-files.mjs"
+import { decodeUtf8Strict } from "./file-state/text-snapshot.mjs"
 import { sweepStaleTemps } from "./file-state/stable-file.mjs"
 import {
   collectCommands,
@@ -52,6 +52,20 @@ export function parseInstallerJson(text) {
     if (item !== null && typeof item === "object") for (const child of Object.values(item)) pending.push(child)
   }
   return value
+}
+
+// Reports parse failures itself; returns { value } or null. Callers still validate the object shape.
+export function parsePackageJsonDoc(raw, path) {
+  const noBom = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
+  if (noBom.trim() === "") return { value: {} }
+  try {
+    return { value: parseInstallerJson(noBom) }
+  } catch (error) {
+    if (error instanceof SyntaxError) console.error(T("pkgNotJson", path))
+    else if (error.message === "duplicate JSON key") console.error(T("pkgDuplicateKeys", path))
+    else console.error(T("pkgUnsupportedJson", path, error.message))
+    return null
+  }
 }
 
 export function agentHookSurfaces() {
@@ -100,15 +114,7 @@ export function preflightTargets(root, targets, label) {
   }
 }
 
-export function ambiguousMarkers(text, open, close) {
-  const lines = text.split(/\r?\n/)
-  const openings = lines.filter((line) => line.includes(open))
-  const closings = lines.filter((line) => line.includes(close))
-  if (openings.length === 0 && closings.length === 0) return false
-  if (openings.length !== 1 || closings.length !== 1) return true
-  if (openings[0] !== open || closings[0] !== close) return true
-  return lines.indexOf(open) >= lines.indexOf(close)
-}
+export { ambiguousMarkers }
 
 export const PRECOMMIT_OPEN = `# >>> ${SLOP_GATE_ID} >>>`
 export const PRECOMMIT_CLOSE = `# <<< ${SLOP_GATE_ID} <<<`
@@ -157,7 +163,7 @@ export function hooksDirFor(root) {
     }
   }
   const result = resolveHooksDir(root, { exec })
-  if (failed) throw new Error(`git hooks path lookup failed: ${failed.message}`)
+  if (failed) throw failed
   return result
 }
 
@@ -170,7 +176,11 @@ export function cmdInstall(strict = false) {
   const CLOSE = PRECOMMIT_CLOSE
   const block = precommitBlockFor(strict)
   const pkgPath = join(root, "package.json")
-  const hooksDir = hooksDirFor(root)
+  let hooksDir = null
+  try { hooksDir = hooksDirFor(root) } catch (error) {
+    console.error(`slop-gate: git hooks path lookup failed: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   sweepStaleTemps(root)
   if (hooksDir !== null) sweepStaleTemps(hooksDir)
   if (!shellPathIsSafe(abs)) {
@@ -197,25 +207,14 @@ export function cmdInstall(strict = false) {
       console.error(`slop-gate: не удалось прочитать package.json: ${error.message}`)
       return 2
     }
-    try { raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } catch { raw = null }
+    try { raw = decodeUtf8Strict(snapshot.bytes) } catch { raw = null }
     if (raw === null) {
       console.error("slop-gate: package.json is not valid UTF-8; file left untouched")
       return 2
     }
-    const noBom = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
-    let pkg
-    if (noBom.trim() === "") {
-      pkg = {}
-    } else {
-      try {
-        pkg = parseInstallerJson(noBom)
-      } catch (error) {
-        if (error instanceof SyntaxError) console.error(T("pkgNotJson", pkgPath))
-        else if (error.message === "duplicate JSON key") console.error("slop-gate: package.json contains duplicate keys; file left untouched")
-        else console.error(`slop-gate: package.json has invalid or unsupported JSON; file left untouched (${error.message})`)
-        return 2
-      }
-    }
+    const parsed = parsePackageJsonDoc(raw, pkgPath)
+    if (parsed === null) return 2
+    const pkg = parsed.value
     if (typeof pkg !== "object" || pkg === null || Array.isArray(pkg)) {
       console.error(T("pkgNotJson", pkgPath))
       return 2

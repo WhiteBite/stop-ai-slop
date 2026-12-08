@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -53,6 +53,14 @@ try {
     assert.throws(() => applyInstallPlans(root, [planInstallDelete("victim.txt", snapshot, snapshot.bytes, "delete"), failing]), /rolled back/)
     assert.equal(readFileSync(join(root, "victim.txt"), "utf8"), "original\n", "deleted file not restored on rollback")
     assert.equal(existsSync(join(root, "oversize.txt")), false)
+  }
+  {
+    const root = makeRoot(); roots.push(root)
+    mkdirSync(join(root, "sub"))
+    const dead = spawnSync(process.execPath, ["-e", ""], { encoding: "utf8" })
+    const stale = put(join(root, "sub"), tempName("skip.txt", dead.pid))
+    applyInstallPlans(root, [{ rel: "sub/skip.txt", message: "skipped (foreign content)" }])
+    assert.equal(existsSync(stale), false, "stale temp not swept for a skipped plan's directory")
   }
   {
     const root = makeRoot(); roots.push(root)

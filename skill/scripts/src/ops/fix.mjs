@@ -6,7 +6,7 @@ import { genContext, isGeneratedFile } from "../generated.mjs"
 import { BLOCK_OPENER, COMMENT_LEAD_FIX, STEP_PREFIX_FIX, SUPPRESS_ANY, SUPPRESS_NEXT, stripBadInvisibles } from "../markers.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
 import { MAX_FIX_FILES, countFixBytes, readFixInput, validateFixPaths } from "./file-state/fix-input.mjs"
-import { MAX_INSTALL_BYTES, writeStableFile } from "./file-state/stable-file.mjs"
+import { MAX_INSTALL_BYTES, modeOf, writeStableFile } from "./file-state/stable-file.mjs"
 import { readBaselineForWrite } from "./file-state/baseline-storage.mjs"
 import { collectFiles, gitToplevel } from "../runtime/git.mjs"
 import { maskBaselined } from "../baseline.mjs"
@@ -201,7 +201,7 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
     return 2
   }
   for (const { file, rel, snapshot, updated } of writes) {
-    try { writeStableFile(file, snapshot, updated, rel, Number(snapshot.info.mode & 0o7777n)) } catch (error) {
+    try { writeStableFile(file, snapshot, updated, rel, modeOf(snapshot)) } catch (error) {
       console.error(`slop-gate: fix write failed for ${rel}: ${error instanceof Error ? error.message : String(error)}`)
       return 2
     }

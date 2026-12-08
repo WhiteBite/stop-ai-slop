@@ -1,12 +1,13 @@
 import { lstatSync, opendirSync } from "node:fs"
 import { join } from "node:path"
-import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../vendor/harness-kit/src/atomic.mjs"
 import { readOptionalStableFile } from "./file-state/stable-file.mjs"
+import { decodeUtf8Strict } from "./file-state/text-snapshot.mjs"
 
 const MAX_ENTRIES = 5000
 const MAX_FILES = 256
 const MAX_BYTES = 32 * 1024 * 1024
+const PLUGIN_FILE_RE = /\.(?:ts|js)$/
 
 export function findDoctorPlugin(directory) {
   assertNoSymlinkComponents(directory)
@@ -23,16 +24,16 @@ export function findDoctorPlugin(directory) {
       const entry = dir.readSync()
       if (entry === null) break
       if (++entries > MAX_ENTRIES) throw new Error("plugin directory exceeds 5000 entries")
-      if (!entry.isFile() || !entry.name.endsWith(".ts")) continue
-      if (++files > MAX_FILES) throw new Error("plugin directory exceeds 256 TypeScript files")
+      if (!entry.isFile() || !PLUGIN_FILE_RE.test(entry.name)) continue
+      if (++files > MAX_FILES) throw new Error("plugin directory exceeds 256 script files")
       const snapshot = readOptionalStableFile(join(directory, entry.name), "plugin")
       if (snapshot === null) continue
       total += snapshot.bytes.length
       if (total > MAX_BYTES) throw new Error("plugin files exceed 32 MiB total")
       let text
-      try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) }
+      try { text = decodeUtf8Strict(snapshot.bytes) }
       catch { throw new Error("plugin is not valid UTF-8") }
-      if (text.includes("comment-gate.ts")) return entry.name
+      if (text.includes("comment-gate.ts") || text.includes("comment-gate.js")) return entry.name
     }
     return null
   } finally { dir.closeSync() }

@@ -23,7 +23,7 @@ const negative = [
 for (const text of positive) { JSON.parse(text); assert.throws(() => parseInstallerJson(text), /duplicate JSON key/, text) }
 for (const text of negative) { JSON.parse(text); assert.deepEqual(parseInstallerJson(text), JSON.parse(text), text) }
 function run(dir, args) {
-  const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: "utf8", timeout: 30000 })
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, env: { ...process.env, STOP_AI_SLOP_LANG: "en" }, encoding: "utf8", timeout: 30000 })
   assert.equal(result.error, undefined, result.error?.message)
   return result
 }

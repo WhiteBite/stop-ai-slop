@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path"
-import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
 import { readStableFile } from "./stable-file.mjs"
+import { decodeUtf8Strict } from "./text-snapshot.mjs"
 
 export const MAX_FIX_FILES = 10000
 export const MAX_FIX_BYTES = 256 * 1024 * 1024
@@ -23,7 +23,7 @@ export function validateFixPaths(root, paths) {
 export function readFixInput(file, label) {
   const snapshot = readStableFile(file, label)
   let text
-  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) }
+  try { text = decodeUtf8Strict(snapshot.bytes) }
   catch { throw new Error(`${label}: fixing non-UTF-8 files is unsupported`) }
   if (text.includes("\0")) throw new Error(`${label}: fixing binary files is unsupported`)
   const normalized = text.replaceAll("\r\n", "\n")

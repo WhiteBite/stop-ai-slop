@@ -12,6 +12,10 @@ const TEMP_TAG = "stop-ai-slop"
 const STALE_TEMP_RE = /^\..*\.stop-ai-slop\.\d+\.[0-9a-f]{24}\.tmp$/
 export const STALE_TEMP_MS = 5 * 60 * 1000
 
+export function modeOf(snapshot) {
+  return Number(snapshot.info.mode & 0o7777n)
+}
+
 function pidAlive(pid) {
   try { process.kill(pid, 0); return true } catch (error) { return error?.code !== "ESRCH" }
 }

@@ -151,14 +151,21 @@ export function cmdDoctor() {
     bad(T("doctorBaselineBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
-  const pluginsDir = join(homedir(), ".config", "opencode", "plugins")
-  try {
-    const stub = findDoctorPlugin(pluginsDir)
-    if (stub !== null) info(T("doctorPluginFound", sanitizeQuotedSnippet(stub, 200)))
-    else if (existsSync(pluginsDir)) info(T("doctorPluginNone"))
-  } catch (error) {
-    bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+  const opencodeDir = join(homedir(), ".config", "opencode")
+  let stub = null
+  let pluginDirSeen = false
+  for (const name of ["plugins", "plugin"]) {
+    const dir = join(opencodeDir, name)
+    try {
+      const found = findDoctorPlugin(dir)
+      if (found !== null) { stub = found; break }
+      if (existsSync(dir)) pluginDirSeen = true
+    } catch (error) {
+      bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+    }
   }
+  if (stub !== null) info(T("doctorPluginFound", sanitizeQuotedSnippet(stub, 200)))
+  else if (pluginDirSeen) info(T("doctorPluginNone"))
 
   try {
     if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))

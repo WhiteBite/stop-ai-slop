@@ -38,7 +38,7 @@ try {
   const invalidBytes = Buffer.from([0xff]); put(invalidPluginFile, invalidBytes); bad(invalidPlugin, /OpenCode plugin: cannot safely check.*UTF-8/); assert.deepEqual(readFileSync(invalidPluginFile), invalidBytes)
   const count = project("plugin-count"), dir = join(count.home, ".config/opencode/plugins"); mkdirSync(dir, { recursive: true })
   for (let i = 0; i < 257; i++) writeFileSync(join(dir, `${i}.ts`), "no match")
-  bad(count, /OpenCode plugin: cannot safely check.*256 TypeScript/)
+  bad(count, /OpenCode plugin: cannot safely check.*256 script files/)
   const entries = project("plugin-entries"), entriesDir = join(entries.home, ".config/opencode/plugins"); mkdirSync(entriesDir, { recursive: true })
   for (let i = 0; i < 5001; i++) writeFileSync(join(entriesDir, `${i}.txt`), "")
   bad(entries, /OpenCode plugin: cannot safely check.*5000 entries/)
@@ -80,5 +80,13 @@ try {
     const term = project("plugin-terminal"), termFile = join(term.home, ".config/opencode/plugins/escape\x1b[31m.ts")
     put(termFile, "comment-gate.ts"); const safe = run(term); assert.equal(safe.status, 0); assert.doesNotMatch(safe.stdout, /\x1b/)
   }
+  const jsPlugin = project("plugin-js"), jsFile = join(jsPlugin.home, ".config/opencode/plugins/stub.js")
+  put(jsFile, "export { default } from './comment-gate.js'\n")
+  let jsResult = run(jsPlugin); assert.equal(jsResult.status, 0, jsResult.stdout); assert.match(jsResult.stdout, /OpenCode plugin: stub\.js/)
+  const pluginDir = project("plugin-singular"), singularFile = join(pluginDir.home, ".config/opencode/plugin/comment-gate.ts")
+  put(singularFile, "import './comment-gate.ts'\n")
+  let singularResult = run(pluginDir); assert.equal(singularResult.status, 0, singularResult.stdout); assert.match(singularResult.stdout, /OpenCode plugin: comment-gate\.ts/)
+  const neither = project("plugin-neither")
+  let neitherResult = run(neither); assert.equal(neitherResult.status, 0, neitherResult.stdout); assert.doesNotMatch(neitherResult.stdout, /OpenCode plugin:/)
   console.log("doctor: bounded config, baseline and plugin enumeration passed")
 } finally { rmSync(parent, { recursive: true, force: true }) }

@@ -101,5 +101,20 @@ try {
     assert.equal(r.status, 0, `uninstall-rules foreign: ${r.stderr}`)
     assert.equal(readFileSync(join(dir, ".windsurfrules"), "utf8"), "# foreign rules\n", "foreign rules file touched")
   }
+  {
+    const dir = project("badjson")
+    const text = '{ "name": "fixture", oops }\n'
+    const pkg = put(dir, "package.json", text)
+    let r = run(dir, ["--uninstall"])
+    assert.equal(r.status, 2, `uninstall bad json: ${r.stderr}`)
+    assert.match(r.stderr, /not valid JSON/)
+    assert.equal(readFileSync(pkg, "utf8"), text)
+    const dup = '{"name":"a","name":"b"}\n'
+    writeFileSync(pkg, dup)
+    r = run(dir, ["--uninstall"])
+    assert.equal(r.status, 2, `uninstall dup json: ${r.stderr}`)
+    assert.match(r.stderr, /duplicate keys/)
+    assert.equal(readFileSync(pkg, "utf8"), dup)
+  }
   console.log("installer uninstall: own-content removal, foreign preservation and idempotence passed")
 } finally { for (const dir of roots) rmSync(dir, { recursive: true, force: true }) }

@@ -1,26 +1,26 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { TextDecoder } from "node:util"
 import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
-import { MAX_INSTALL_BYTES, readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile, writeStableFileBytes } from "./stable-file.mjs"
+import { MAX_INSTALL_BYTES, modeOf, readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile, writeStableFileBytes } from "./stable-file.mjs"
+import { decodeUtf8Strict } from "./text-snapshot.mjs"
 
 export function readInstallText(root, rel) {
   const snapshot = readOptionalStableFile(join(root, rel), rel)
   if (snapshot === null) return { snapshot: null, raw: null }
-  try { return { snapshot, raw: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(snapshot.bytes) } }
+  try { return { snapshot, raw: decodeUtf8Strict(snapshot.bytes) } }
   catch { return { snapshot, raw: null } }
 }
 
 export function planInstallWrite(rel, snapshot, text, message) {
   if (Buffer.byteLength(text, "utf8") > MAX_INSTALL_BYTES) throw new Error(`updated ${rel} exceeds 4 MiB`)
   if (snapshot && (snapshot.info.mode & 0o222n) === 0n) throw new Error(`${rel} is read-only`)
-  const mode = snapshot ? Number(snapshot.info.mode & 0o7777n) : 0o666 & ~process.umask()
+  const mode = snapshot ? modeOf(snapshot) : 0o666 & ~process.umask()
   return { rel, snapshot, text, mode, message }
 }
 
 // expect pins the bytes the delete decision was made on; a file changed since then is kept, not removed.
 export function planInstallDelete(rel, snapshot, expect, message) {
-  return { rel, action: "delete", snapshot, expect, mode: Number(snapshot.info.mode & 0o7777n), message }
+  return { rel, action: "delete", snapshot, expect, mode: modeOf(snapshot), message }
 }
 
 function restorePlan(root, plan) {
@@ -35,7 +35,7 @@ function restorePlan(root, plan) {
   }
   const current = readStableFile(file, plan.rel)
   if (!current.bytes.equals(written)) return false
-  writeStableFileBytes(file, current, plan.snapshot.bytes, plan.rel, Number(plan.snapshot.info.mode & 0o7777n))
+  writeStableFileBytes(file, current, plan.snapshot.bytes, plan.rel, modeOf(plan.snapshot))
   return true
 }
 
