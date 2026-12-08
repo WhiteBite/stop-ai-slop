@@ -8,6 +8,12 @@ import { runCorePart2 } from "./selftest/core-part2.mjs"
 import { runCorePart3 } from "./selftest/core-part3.mjs"
 
 export async function cmdSelfTest() {
+  const selfPath = resolve(dirname(fileURLToPath(import.meta.url)), "scan.mjs")
+  const selfRoot = resolve(dirname(selfPath), "../..")
+  if (!existsSync(join(selfRoot, "tests"))) {
+    console.error("slop-gate: --self-test requires the source checkout; tests/ fixtures are not included in the npm package")
+    return 2
+  }
   const dir = mkdtempSync(join(tmpdir(), "slop-gate-"))
   let failures = 0
   let skips = 0
@@ -25,8 +31,6 @@ export async function cmdSelfTest() {
     if (!ok) failures++
   }
   const skip = (name, reason) => check(name, true, `skip: ${reason}`)
-  const selfPath = resolve(dirname(fileURLToPath(import.meta.url)), "scan.mjs")
-  const selfRoot = resolve(dirname(selfPath), "../..")
   const runCli = (args, cwd, env) => {
     const mergedEnv = { ...(env ?? process.env) }
     if (mergedEnv.STOP_AI_SLOP_LANG === undefined) mergedEnv.STOP_AI_SLOP_LANG = "ru"
