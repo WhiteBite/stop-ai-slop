@@ -1,3 +1,8 @@
+---
+name: stop-ai-slop-design-brief
+description: Product/design brief separation and the three-tier --ui gate workflow (snapshot, floor/reflex/wiring checks, CDP render audit).
+---
+
 # Companion Skill: Product & Design Brief Separation
 
 Use this module before creating or redesigning user-facing screens to prevent generic AI templates and lost wiring.

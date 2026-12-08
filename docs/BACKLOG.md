@@ -8,6 +8,21 @@
 
 ## Волны
 
+- **Волна 114 — аудит-девять-зон и закрытие находок:** полный архитектурный
+  аудит 8 зон (engine, ops, rust, tests, security, docs, CI, distribution).
+  Security: привязка личности верификатора к ключу в trusted receipt +
+  флаги --expect-verifier/--expect-key-id; закрыты suppression-обходы
+  (arch substring-bypass, unsuppressible zero-width/bidi, rules-backdoor
+  self-suppression) в JS/Rust/Kotlin; baseline fp scoped per-file в
+  stdin-path. Rust: порт assert_safe_regex_source (ReDoS parity),
+  strip_comment_marker унифицирован, dry-run stdout parity (19 кейсов).
+  Ops: cmdInstall crash без git, дедуп file-state примитивов, doctor
+  plugin/.js. Generated: единый gitattr glob-матчер для prod/тестов/
+  фикстур. CI: quality-corpus стал реальным гейтом (score --check,
+  build-corpus --check), check-test-ci.mjs инвентарь тестов, permissions/
+  timeouts, native security на win/mac. Остаток: унификация
+  классификаторов, scan-core, MCP parity, publish verify, docs-волна.
+
 - **Волна 113 — закрытие backlog-волн subagent-разработкой:** SEC-01 —
   v2 trusted-receipt протокол (Ed25519, canonical JSON, keyring
   rotation/revocation, O_EXCL challenge store, CLI --attest*/--dev-keygen,

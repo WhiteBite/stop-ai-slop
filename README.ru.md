@@ -56,7 +56,7 @@ brew install WhiteBite/stop-ai-slop/stop-ai-slop
 | Write-time плагин OpenCode | отклоняет `write`/`edit`/`multiedit` в момент записи; незнакомые имена инструментов с write-формой payload гейтится по форме | вручную: файл-стаб из одной строки (ниже) |
 | Плагин Claude Code | скилл + PreToolUse-хук (блокирует `Write`/`Edit`) + PostToolUse-хук (при срабатывании гейта печатает находки в stderr и выходит с кодом 2 — модель получает их обратно) | автоматически: `/plugin marketplace add` + `/plugin install` |
 | Agent skill (`skill/SKILL.md`) | даёт политику и команды любому агенту | автоматически с плагином Claude Code; вручную junction/симлинк для OpenCode |
-| MCP-сервер (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` для любого MCP-клиента | вручную: одна запись в конфиге клиента |
+| MCP-сервер (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` для любого MCP-клиента | вручную: одна запись в конфиге клиента |
 | GitHub Action / GitLab CI-шаблон | блокирует PR/MR-пайплайны на диффе | вручную: сниппет воркфлоу/CI |
 | VS Code task / IDEA File Watcher | скан по требованию или при сохранении в IDE | вручную: сниппет/импорт шаблона |
 | `--install-hooks` | пишет конфиги хуков агентов (`.codex/hooks.json`, `.github/hooks/stop-ai-slop.json`, `.devin/hooks.v1.json`) + печатает сниппеты настроек для Gemini CLI / Qwen Code; shape-gating для неизвестных имён инструментов | вручную: `npx stop-ai-slop --install-hooks` |
@@ -105,12 +105,14 @@ node skill/scripts/scan.mjs --strict          # warning тоже блокиру�
 node skill/scripts/scan.mjs --install         # npm scripts + pre-commit hook в текущем репо
 node skill/scripts/scan.mjs --install --strict  # то же самое, но hook запускает --strict
 node skill/scripts/scan.mjs --install-hooks     # написать конфиги хуков агентов (Codex CLI, VS Code Copilot local hooks, Devin CLI) + напечатать сниппеты настроек для Gemini CLI / Qwen Code
-node skill/scripts/scan.mjs --install-rules     # сгенерировать файлы инструкций агентов из таблицы RULES (.cursor/rules/.windsurfrules/CONVENTIONS.md/.clinerules/.devin/rules/, отмеченный блок в .github/copilot-instructions.md)
+node skill/scripts/scan.mjs --install-rules     # сгенерировать файлы инструкций агентов из таблицы RULES (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, отмеченный блок в .github/copilot-instructions.md)
 node skill/scripts/scan.mjs --baseline-write    # записать текущие находки в baseline
 node skill/scripts/scan.mjs --baseline-prune    # удалить из baseline записи без живых находок
 node skill/scripts/scan.mjs --doctor            # диагностика окружения: node, git, путь сканера в pre-commit hook, конфиг, baseline
 node skill/scripts/scan.mjs --help              # справка по всем флагам
 ```
+
+После `npm i -D stop-ai-slop` каждая команда `node skill/scripts/scan.mjs …` выше доступна и как `npx stop-ai-slop …`.
 
 Директивы подавления: `// stop-ai-slop-ignore-next-line [rule-id]` (следующая строка), `// stop-ai-slop-ignore-line [rule-id]` (текущая строка), `// stop-ai-slop-ignore-file` (весь файл); после `--` — причина. Директивы чтятся только в реальных сегментах комментария — тот же текст внутри строкового литерала ничего не подавляет.
 
@@ -139,7 +141,7 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
 
 ## Agent-First Harness (v3-слои)
 
-Помимо slop-комментариев, v3 добавляет четыре детерминированных слоя верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`, план v3.1→v4.0 в `docs/ROADMAP.md`):
+Помимо slop-комментариев, v3 добавляет детерминированные слои верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`, план v3.1→v4.0 в `docs/ROADMAP.md`):
 
 ```
 npx stop-ai-slop --integrity --staged        # анти-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
@@ -151,6 +153,18 @@ npx stop-ai-slop scan . --cache              # кэш только в памят
 ```
 
 В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
+
+### Справка по harness-флагам
+
+Сниппет выше показывает частые точки входа; полная поверхность шире. Сгруппировано по слоям — `npx stop-ai-slop --help` печатает каждый флаг с правилами аргументов, а глубокая семантика — в `docs/V3_SPEC.md`, `docs/RECEIPT_TRUST.md`, `docs/HARNESS_SUPPORT.md` и `docs/NATIVE_PACKAGING.md`.
+
+- **Верификация и квитанции** — `--verify --cmd "<команда>"` запускает команду и пишет квитанцию (`--receipt <путь>`, `--verify-timeout-ms`, `--max-age`); `--check-receipt` перепроверяет дрейф; `--attest` с `--attest-key`/`--attest-key-id`/`--attest-verifier`/`--attest-policy` подписывает квитанцию v2 (Ed25519); `--issue-challenge`, `--challenge`, `--challenge-ttl-ms`, `--challenge-store`, `--trusted-keyring` и флаги `--expect-*` (`--expect-cmd`, `--expect-policy`, `--expect-challenge`, `--expect-verifier`, `--expect-key-id`) привязывают личность верификатора — модель доверия в `docs/RECEIPT_TRUST.md`; `--dev-keygen` (`--key-out`, `--keyring-out`) выпускает dev-ключ.
+- **Мутации и diff-тесты** — `--mutate --test-cmd "<cmd>"` мутационно тестирует правку в отдельных копиях (`--max-mutants`, `--mutation-timeout-ms`); `--diff-test --old <file.mjs#fn> --new <file.mjs#fn> --cases <json>` проверяет эквивалентность чистых функций.
+- **UI-слой** — `--ui` с локами снапшотов `--before`/`--kept`, `--render <url>` и `--cdp <ws-url>` для проверок отрендеренной страницы.
+- **Слой прозы** — `--prose` (diff-якорная проза EN+RU), `--rhythm`, `--pr-body`, `--commit-msg`.
+- **Stop/prompt-хуки** — `--stop-check`, `--prompt-guard` (опциональные хуки Claude, подключаются `--install-hooks --epistemic`).
+- **Метрики** — `--trend [--record] [--trend-file <jsonl>]` локальная история по коммитам, `--arch --hotspots`, `--clones --near-clones`.
+- **Гигиена и прочее** — `--report-unused-ignores` (протухшие директивы подавления), `--uninstall` / `--uninstall-hooks` / `--uninstall-rules`, `--terse`, `--doctor`, `--policy`, `--fix-suggestions`, `--annotations`, `--arch-engine`, `--layers`, `--clone-min-lines`, `--max-file-lines`, `--max-dir-entries`, `--no-receipt-required`.
 
 ## Язык вывода
 
@@ -242,6 +256,7 @@ npx stop-ai-slop --mcp
 | `slop_scan` | `{ path?: string }` | Полное сканирование директории или файла; возвращает текстовые находки |
 | `slop_explain` | `{ ruleId: string }` | Возвращает обоснование правила (Why / Instead of / Write / Ignore it when) |
 | `slop_baseline` | `{}` | Выводит записи baseline (`relpath:line` и `fp:<hash>`) |
+| `slop_harness` | `{ path?: string, layer?: "all"\|"integrity"\|"arch"\|"drift"\|"clones", format?: "agent"\|"text"\|"json" }` | Запускает v3-слои верификации на пути; `format` по умолчанию `agent` |
 
 Настройка клиента:
 
@@ -343,12 +358,13 @@ fix-suggestions: [{"file":"src/a.ts","line":3,"rule":"changelog-marker","kind":"
 | Агент | Интеграция |
 | --- | --- |
 | Claude Code | PreToolUse exit 2 (см. «Блокировка до записи») |
-| Codex CLI | `.codex/hooks.json` (matcher `write_file|replace|apply_patch`) |
+| Codex CLI | `.codex/hooks.json` (matcher `Write\|Edit\|MultiEdit\|write_file\|replace\|apply_patch`) |
 | VS Code Copilot | Local hooks (Preview), `.github/hooks/stop-ai-slop.json` |
 | Devin CLI | `.devin/hooks.v1.json` (также автоматически читает `.claude/` хуки) |
 | Gemini CLI / Qwen Code | Печатные сниппеты настроек (`.gemini/settings.json` / `.qwen/settings.json`) |
 | OpenCode | Write-time плагин (см. «Точки приложения») |
-| Cursor / Windsurf / Cline / Roo / Aider / Goose / OpenHands / Codex / Copilot | AGENTS.md или их файлы правил → `--install-rules` + наш скилл совместимый с AGENTS.md покрывает их |
+| Cursor / Windsurf / Aider / Cline / Devin / Copilot | скилл, совместимый с AGENTS.md + `--install-rules` пишет их файлы правил из RULES |
+| Roo / Goose / OpenHands | отдельного адаптера нет — скилл, совместимый с AGENTS.md, по-прежнему работает там, где агент читает `AGENTS.md`/`SKILL.md` |
 | MCP-клиенты (Cursor, Zed, JetBrains AI, Cody, …) | Существующий `--mcp` |
 
 ## IDE и CI
@@ -431,6 +447,19 @@ on: pull_request:
 
 Action сам подтягивает базовый реф, поэтому стандартного shallow checkout достаточно; `strict: "true"` включает режим warnings-as-errors; `format: "json"` или `format: "sarif"` переключает вывод action на машиночитаемый формат (см. «Форматы вывода»). Action падает с явной ошибкой, когда базовый реф не резолвится (push-событие без входa base), вместо скана пустого диффа — используйте `pull_request` или передавайте base явно. Вход `annotations` (по умолчанию `"true"`) добавляет `--annotations` к скану в text-формате: каждая находка дополнительно печатается workflow-командой GitHub Actions (`::error file=<rel>,line=<n>::…` / `::warning …`) и подсвечивается прямо в диффе PR; при `format: "json"` или `"sarif"` флаг ничего не меняет.
 
+## Установка agent-скилла
+
+Установите bundled-скилл командой `npx skills add WhiteBite/stop-ai-slop`. Скилл
+включает zero-dependency Node-сканер; standalone-скилл несёт собственные метаданные
+версии, поэтому `--version` и SARIF остаются точными при копировании вне этого
+репозитория. Используйте release-ref, если нужна зафиксированная установка.
+
+Каталог скилла также поставляет опциональные companion-модули в `skill/companions/`
+(`thinking-epistemic`, `design-brief`, `elephant-goldfish-review`,
+`anti-rationalization-cleanup`) — подключаемые по требованию дополнения для
+эпистемической дисциплины, UI-брифов, дизайн-ревью и разбора рационализаций;
+это внутренние модули скилла, а не отдельные установки.
+
 ## Релизы в npm
 
 Бутстрап, один раз: первая публикация нового пакета требует интерактивное подтверждение — `npm publish` в терминале: npm либо запросит OTP (если 2FA включена), либо предложит browser-approve («Authenticate your account at …»), которого достаточно без OTP и без 2FA; третий путь — granular-токен с bypass-2FA в `~/.npmrc`. Сразу после неё: npmjs.com → Settings пакета → Trusted publishing → добавить `WhiteBite/stop-ai-slop` и workflow `publish.yml`; если эта форма потребует включить 2FA — это единственное место, где она обязательна для полностью автоматических тегов.
@@ -478,7 +507,7 @@ repos:
 /plugin install stop-ai-slop
 ```
 
-Плагин несёт скилл и PostToolUse-хук (`Write|Edit` → `scan.mjs --stdin-path`), который сканирует только что записанный файл и при срабатывании гейта печатает находки в stderr с выходом под кодом 2 — Claude Code передаёт их модели. Для Codex CLI запустите `npx stop-ai-slop --install-hooks`, чтобы записать `.codex/hooks.json` (см. «Хук-интеграции с агентами»), вместо ручного копирования хука Claude. У Cursor пока нет публичной поверхности write-time хуков — используйте `npx stop-ai-slop --install-rules`, чтобы добавить политику в `.cursor/rules/`.
+Плагин несёт скилл и PostToolUse-хук (`Write|Edit` → `scan.mjs --stdin-path`), который сканирует только что записанный файл и при срабатывании гейта печатает находки в stderr с выходом под кодом 2 — Claude Code передаёт их модели. Для Codex CLI запустите `npx stop-ai-slop --install-hooks`, чтобы записать `.codex/hooks.json` (см. «Хук-интеграции с агентами»), вместо ручного копирования хука Claude. У Cursor есть поверхность write-time-хуков (`.cursor/hooks.json` с `preToolUse` — vendored-реестр harness-kit помечает её stable), но у `--install-hooks` пока нет адаптера для Cursor; используйте `npx stop-ai-slop --install-rules`, чтобы добавить политику в `.cursor/rules/`.
 
 ## IntelliJ IDEA
 
@@ -507,6 +536,20 @@ node skill/scripts/scan.mjs --audit 50     # последние 50
 `node skill/scripts/scan.mjs --doctor` проверяет окружение одним проходом — версию node, git в PATH, pre-commit hook и зашитый в него путь сканера (кейс переноса сканера выше), npm scripts, валидность `.stop-ai-slop.yaml`, baseline и стаб плагина OpenCode — и выходит с 1, называя сломанное; строки с `!` информационные и никогда не роняют гейт.
 
 Плагин загружается процессом OpenCode на старте сессии: после правок `plugin/comment-gate.ts` перезапустите OpenCode, иначе работает старая версия (аудит-лог это сразу покажет отсутствием новых записей).
+
+## Ограничения
+
+Входы `--input`, `--layers` и Stop-транскрипты читаются как ограниченные UTF-8-снапшоты до 4 МиБ; история `--trend` использует ограниченные оптимистичные записи — это не race-free и может менять метаданные файлов. Выбранные Git-, doctor- и deslop-процессы имеют дедлайны, но не sandbox и не гарантии на дерево процессов.
+
+JSON хуков отклоняет битые пейлоады, дублирующиеся ключи и невалидный Unicode; MCP ограничивает NDJSON-сообщения 4 МиБ, батчи — 4096 сообщениями и 32 вызовами инструментов, ответы — 8 МиБ. Это границы ввода/вывода, а не sandbox.
+
+Выбор файлов для source/UI/prose ограничивает fallback-обход (100 000 записей, глубина 64) и выбранные файлы (10 000); листинг Git ограничен 32 МиБ и 100 000 UTF-8-путями. Выборка — не атомарный снапшот ФС.
+
+Чтение исходников — оптимистичные снапшоты до 4 МиБ на файл; полный скан и MCP-скан дополнительно ограничивают входы 10 000 файлами и 256 МиБ. Симлинки, хардлинки, спецфайлы и изменившиеся снапшоты отклоняются; бинарные NUL-входы пропускаются. Проверки не race-free.
+
+`--cache` — ограниченный кэш только в памяти процесса, ключ по текущему содержимому и политике; постоянных кэш-файлов нет, повторный запуск CLI ускорения не даёт. Переменные `STOP_AI_SLOP_CACHE` и `STOP_AI_SLOP_CACHE_PATH` больше не настраивают сканирование.
+
+Конфиг читается как ограниченный UTF-8-снапшот до 4 МиБ; симлинки, хардлинки, спецфайлы и NUL отклоняются, ошибки чтения fail-closed. Парсер — подмножество YAML, а не строгий YAML-валидатор.
 
 ## Языковые профили
 
@@ -672,8 +715,8 @@ SaaS-ревью-боты: [CodeRabbit](https://coderabbit.ai) имеет име�
 
 ### Где stop-ai-slop хуже
 
-- **Только комментарии.** Кодовый слоп — проглоченные исключения, `as any`, мёртвый код, галлюцинированные импорты, reward-hacked-тесты — вне охвата: его закрывают aislop (50+ правил, 10 таргетов), dmmulroy/anti-slop, AI-SLOP-Detector, grain и dotnet-slopwatch.
-- **Не сканирует прозу.** Сообщения коммитов, описания PR и доки — территория ai-slop-linter (его правило commitlint и commit-msg-хук гейтят их в момент коммита).
+- **Комментарии — ядро; общий кодовый слоп покрыт лишь частично.** v3-слои добавляют детерминированные проверки — `integrity/*` ловит формы reward-hacking (пропущенные тесты, пустые catch, подавленные линты, stub-TODO, удалённые assert'ы, tamper harness'а), `drift/*` — галлюцинированные импорты, `arch/*` — циклы, `clones` — копипасту, — но широкий кодовый слоп (проглоченные исключения, `as any`, мёртвый код) остаётся у aislop (50+ правил, 10 таргетов), dmmulroy/anti-slop, AI-SLOP-Detector, grain и dotnet-slopwatch.
+- **Проза сканируется только EN+RU и по требованию.** `--prose` / `--pr-body` / `--commit-msg` линтят доки и текст PR/коммитов на AI-риторику и ритм, но более широкое пространство прозы остаётся за ai-slop-linter (21 маркер, любой язык, его commit-msg-хук гейтит в момент коммита).
 - **Построчное извлечение, не грамматики.** windbag читает комментарии через настоящие грамматики: `#` внутри кавычного YAML-скаляра остаётся данными, `.sql` парсится как Jinja-шаблоны (dbt/SQLMesh), fenced-блоки в Markdown пропускаются. Наш inline-детектор отслеживает template literals с `${}`-интерполяцией в JS/TS-профилях, но остаётся построчным: строка, начинающаяся внутри незакрытого многострочного template literal, не отслеживается без состояния файла — задокументированное ограничение.
 - **Длина комментария — абсолютный лимит.** Наш `long-comment` — 120 символов; VERBOSE_COMMENT у windbag меряет комментарий относительно кода под ним. (После сравнения 2026-09-29 мы переняли два правила windbag как `vend/cross-file-ref` и `vend/obvious-comment`; правило относительной длины остаётся их козырем.)
 - **Нет семантического матчинга.** gptlint (LLM) и almcc/slop-linter (модель Jev) оценивают смысл и ловят перефразированный слоп; наши маркеры — словари на RU+EN+DE+FR+ES, фразовых словарей ZH/JA нет.
@@ -688,7 +731,7 @@ SaaS-ревью-боты: [CodeRabbit](https://coderabbit.ai) имеет име�
 - правила невидимых символов с учётом escape-форм: zero-width и BiDi-контролы, CJK, приклеенный к латинице в коде, — сигнал отравленного codegen;
 - fingerprint- baseline (id правила + текст комментария), переживающий сдвиги строк и всё равно флагающий заново вставленный легаси-слоп.
 
-stop-ai-slop сознательно уже: только политика комментариев. Проглоченные исключения, `as any`, мёртвый код — территория aislop, dmmulroy/anti-slop, grain и dotnet-slopwatch; EN-проза и сообщения коммитов — ai-slop-linter. Мы дополняем их ровно там, куда они не достают: в момент правки в OpenCode и в русских changelog-маркерах.
+stop-ai-slop сознательно уже в ядре: политика комментариев плюс детерминированные v3-слои верификации. Широкий кодовый слоп — проглоченные исключения, `as any`, мёртвый код — остаётся у aislop, dmmulroy/anti-slop, grain и dotnet-slopwatch; проза на многих языках — ai-slop-linter. Мы дополняем их ровно там, куда они не достают: в момент правки в OpenCode, в русских changelog-маркерах и в офлайн-квитанциях верификации без зависимостей.
 
 ## Лицензия
 

@@ -1,3 +1,8 @@
+---
+name: stop-ai-slop-elephant-goldfish-review
+description: Fresh-context 'Goldfish' review protocol, Grill-Me questions and compressed handoff for long or multi-file agent sessions.
+---
+
 # Companion Skill: Elephant-Goldfish Fresh-Context Review & Grill-Me
 
 Use this module when a change spans multiple files, introduces non-trivial invariants, or follows a long session vulnerable to context rot.

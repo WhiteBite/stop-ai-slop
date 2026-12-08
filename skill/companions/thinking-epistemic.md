@@ -1,3 +1,8 @@
+---
+name: stop-ai-slop-thinking-epistemic
+description: Epistemic discipline for agents: verdict-first answers, calibrated confidence, receipt-backed claims via --verify, falsification chain of thought.
+---
+
 # Companion Skill: Epistemic Discipline & Structured Thinking
 
 Use this module for architecture decisions, debugging root causes, and answering leading technical questions.

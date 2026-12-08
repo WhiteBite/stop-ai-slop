@@ -1,3 +1,8 @@
+---
+name: stop-ai-slop-anti-rationalization
+description: Anti-rationalization table and safe-cleanup discipline for technical-debt work, refactors and failing quality gates under the stop-ai-slop policy.
+---
+
 # Companion Skill: Anti-Rationalization & Safe Cleanup
 
 Use this module when cleaning technical debt, refactoring legacy code, or resolving failing quality gates.

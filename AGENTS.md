@@ -24,7 +24,7 @@ One-line comments only. A comment must state a non-obvious external constraint, 
 
 ### Single source of truth
 
-All detection rules are defined in one place: `const RULES` in `skill/scripts/scan.mjs`. Everything else (OpenCode plugin, pre-commit hook, Claude Code hooks, GitHub Action, GitLab CI template, MCP server) only consumes this table. To add or change a rule, edit that table and update the sabotage fixture in `--self-test` fixtures.
+All detection rules are defined in one place: `const RULES` in `skill/scripts/src/rules.mjs` (re-exported by the `skill/scripts/scan.mjs` facade). Everything else (OpenCode plugin, pre-commit hook, Claude Code hooks, GitHub Action, GitLab CI template, MCP server) only consumes this table. To add or change a rule, edit that table and update the sabotage fixture in `--self-test` fixtures.
 
 ## Commit messages
 
@@ -32,7 +32,7 @@ Imperative mood, one-line subject <= 100 characters. Body only when the subject 
 
 ## Adding a language profile
 
-New language = one row in the profile table inside `skill/scripts/scan.mjs`. That is all.
+New language = one row in the profile table (`EXT_PROFILE`/`FILENAME_PROFILE`) inside `skill/scripts/src/profiles.mjs`. That is all.
 
 ## Suppression directives
 
