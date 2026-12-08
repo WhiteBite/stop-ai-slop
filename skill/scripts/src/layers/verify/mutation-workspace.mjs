@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, opendirSync, realpathSync, rmSync, chmodSync, writeFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, opendirSync, readdirSync, readFileSync, realpathSync, rmSync, chmodSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { TextDecoder } from "node:util"
@@ -82,13 +82,38 @@ function copyTree(source, destination) {
   walk(source, destination, 0)
 }
 
+function pidAlive(pid) {
+  try { process.kill(pid, 0); return true } catch (error) { return error.code === "EPERM" }
+}
+
+// Only a dead owner pid proves an orphan; live pids and unreadable entries keep their directories.
+function sweepOrphanedWorkspaces(parent) {
+  let entries
+  try { entries = readdirSync(parent, { withFileTypes: true }) } catch { return }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith("slop-mutation-")) continue
+    const dir = join(parent, entry.name)
+    let pid
+    try {
+      const ownerPath = join(dir, "owner")
+      const ownerInfo = lstatSync(ownerPath)
+      if (!ownerInfo.isFile() || ownerInfo.size > 64) continue
+      pid = Number(readFileSync(ownerPath, "utf8").trim())
+    } catch { continue }
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pidAlive(pid)) continue
+    try { rmSync(dir, { recursive: true, force: true }) } catch {}
+  }
+}
+
 export function createMutationWorkspace(root) {
   const canonicalRoot = realpathSync(root)
   const tempParent = realpathSync(tmpdir())
   const rel = relative(canonicalRoot, tempParent)
   if (rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))) throw new Error("mutation temporary directory must be outside workspace")
+  sweepOrphanedWorkspaces(tempParent)
   const dir = mkdtempSync(join(tempParent, "slop-mutation-"))
   try {
+    writeFileSync(join(dir, "owner"), `${process.pid}\n`, { flag: "wx", mode: 0o600 })
     const seed = join(dir, "seed")
     copyTree(root, seed)
     return {
@@ -99,10 +124,11 @@ export function createMutationWorkspace(root) {
         return target
       },
       remove(path) { rmSync(path, { recursive: true, force: true }) },
-      dispose() { rmSync(dir, { recursive: true, force: true }) },
+      // dispose must not mask the run result; leftovers are reclaimed by the dead-owner sweep.
+      dispose() { try { rmSync(dir, { recursive: true, force: true }) } catch {} },
     }
   } catch (error) {
-    rmSync(dir, { recursive: true, force: true })
+    try { rmSync(dir, { recursive: true, force: true }) } catch {}
     throw error
   }
 }

@@ -297,11 +297,60 @@ mod workspace {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
+    fn pid_alive(pid: i32) -> bool {
+        unsafe extern "C" {
+            fn kill(pid: i32, sig: i32) -> i32;
+        }
+        // SAFETY: signal 0 checks existence without delivering a signal.
+        if unsafe { kill(pid, 0) } == 0 {
+            return true;
+        }
+        // ESRCH is the only proof the owner is gone; EPERM and other errors keep the directory.
+        std::io::Error::last_os_error().raw_os_error() != Some(3)
+    }
+    // Only a dead owner pid proves an orphan; live pids and unreadable entries keep their directories.
+    fn sweep_orphans(parent: &Path) {
+        let Ok(entries) = fs::read_dir(parent) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if !name.starts_with("slop-mutation-") {
+                continue;
+            }
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if !meta.is_dir() || meta.file_type().is_symlink() {
+                continue;
+            }
+            let owner_path = path.join("owner");
+            let Ok(owner_meta) = fs::symlink_metadata(&owner_path) else {
+                continue;
+            };
+            if !owner_meta.is_file() || owner_meta.len() > 64 {
+                continue;
+            }
+            let Ok(owner) = fs::read_to_string(&owner_path) else {
+                continue;
+            };
+            let Ok(pid) = owner.trim().parse::<i32>() else {
+                continue;
+            };
+            if pid <= 0 || pid_alive(pid) {
+                continue;
+            }
+            let _ = fs::remove_dir_all(&path);
+        }
+    }
     fn make_temp(root: &Path) -> Result<Temp, String> {
         let parent = fs::canonicalize(env::temp_dir()).map_err(|e| e.to_string())?;
         if parent.starts_with(root) {
             return Err("temporary directory must be outside workspace".into());
         }
+        sweep_orphans(&parent);
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|e| e.to_string())?
@@ -312,7 +361,12 @@ mod workspace {
                 std::process::id()
             ));
             match fs::DirBuilder::new().mode(0o700).create(&path) {
-                Ok(()) => return Ok(Temp(path)),
+                Ok(()) => {
+                    let temp = Temp(path);
+                    fs::write(temp.0.join("owner"), std::process::id().to_string())
+                        .map_err(|e| e.to_string())?;
+                    return Ok(temp);
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
                 Err(e) => return Err(e.to_string()),
             }
