@@ -8,6 +8,25 @@
 
 ## Волны
 
+- **Волна 113 — закрытие backlog-волн subagent-разработкой:** SEC-01 —
+  v2 trusted-receipt протокол (Ed25519, canonical JSON, keyring
+  rotation/revocation, O_EXCL challenge store, CLI --attest*/--dev-keygen,
+  Node-only; docs/RECEIPT_TRUST.md, tests/receipt/trusted.mjs). SEC-02 —
+  ownership-aware --uninstall (только свой контент, чужое сохраняется) +
+  sweepStaleTemps после прерванной установки (tests/harness-install/
+  {uninstall,temp-recovery}.mjs, docs/HARNESS_SUPPORT.md). SEC-03 —
+  ReDoS-фикс: враждебный .stop-ai-slop.yaml мог вешать сканер;
+  assertSafeRegexSource + линейный NFA glob-matcher (330 parity-кейсов,
+  tests/config/patterns.mjs). NATIVE-02 — полный порт --fix в Rust
+  (9 правил, byte-identical на 17 differential-кейсах, wired в CI;
+  BOM/CRLF паритет config/pre_tool). QUAL-02 — orphan-sweep
+  mutation-workspace (owner-файл pid 0600, dead-pid-only; Node+Rust,
+  tests/mutation/orphans.mjs). QUAL-01 — tests/quality-corpus: 166
+  размеченных записей, train/holdout, P=93.5% R=100% FPR=7.5% на Node;
+  найден и исправлен FN section-divider в <!-- -->. Остаток —
+  production key custody (SEC-01), INT-01/MCP-01 клиенты, REL-02
+  платформы, PERF-01 холодные машины.
+
 - **Волна 112 — частичный rollback installer:** SEC-02s — при сбое между
   записями applyInstallPlans восстанавливает уже опубликованные файлы:
   изменённые возвращаются к исходным байтам и режиму, созданные удаляются;

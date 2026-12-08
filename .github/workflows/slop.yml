@@ -200,6 +200,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-fix/differential.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-write/security.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-detbench/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/native.mjs target/release/stop-ai-slop
@@ -367,6 +368,7 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-fix/differential.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-detbench/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/detection-quality/fullscan.mjs "$bin"
