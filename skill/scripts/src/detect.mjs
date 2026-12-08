@@ -111,7 +111,7 @@ export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diff
   }
   return { fileAll, fileScoped, perLine, selfSuppress }
 }
-export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMode = false, fileSuppress = null, options = null) {
+const scanContext = (addedLines, profile, diffMode, fileSuppress, options) => {
   const maxCommentLength = options?.maxLength ?? MAX_COMMENT_LENGTH
   const ticketRe = typeof options?.ticketPattern === "string" && options.ticketPattern !== "" ? new RegExp(options.ticketPattern) : null
   const rawLines = addedLines.map((l) => l ?? "")
@@ -120,18 +120,26 @@ export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMod
   const clss = lines.map((l) => classify(l))
   const directives = lines.map((l, i) => directiveOf(l, profile, clss[i]))
   const suppress = collectSuppressions(lines, clss, profile, diffMode, directives)
-  const violations = []
-  const obvious = []
-  let codeLines = 0
-  const aiVocab = new Set()
-  let aiVocabLine = -1
-  const aiVocabHit = (text, i) => {
-    for (const m of text.matchAll(AI_VOCAB_TOKENS)) {
-      if (aiVocabLine === -1) aiVocabLine = i + 1
-      aiVocab.add(m[0].toLowerCase())
-    }
+  const ctx = {
+    profile,
+    diffMode,
+    fileSuppress,
+    maxCommentLength,
+    ticketRe,
+    rawLines,
+    lines,
+    clss,
+    directives,
+    suppress,
+    proseCjk: PROSE_PROFILES.has(profile),
+    violations: [],
+    obvious: [],
+    codeLines: 0,
+    aiVocab: new Set(),
+    aiVocabLine: -1,
+    userScriptLines: null,
   }
-  const push = (v) => {
+  ctx.push = (v) => {
     if (!UNSUPPRESSIBLE_RULES.has(v.rule)) {
       if (suppress.fileAll) return
       if (fileSuppress !== null && fileSuppress.has(v.rule)) return
@@ -139,141 +147,166 @@ export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMod
       const s = suppress.perLine.get(v.lineNo)
       if (s === null || (s !== undefined && s.has(v.rule))) return
     }
-    violations.push(v)
+    ctx.violations.push(v)
   }
-  for (const ln of suppress.selfSuppress) violations.push(finding("vend/self-suppression", ln, [lines[ln - 1] ?? ""]))
-  const proseCjk = PROSE_PROFILES.has(profile)
-  const testLine = (raw, i, doc) => {
-    const t = raw.trim()
-    const unquoted = blankQuotedSpans(raw)
-    if (CHANGELOG_STRONG.test(unquoted)) push(finding("changelog-marker", i + 1, [raw], "strong-marker"))
-    const stripped = stripCommentMarker(t)
-    if (!doc && raw.length > maxCommentLength && !LONG_LINK.test(raw) && !WHY_MARKERS.test(stripped)) {
-      push(finding("long-comment", i + 1, [raw]))
-    }
-    if (!doc && STEP_NUMBERED.test(stripped)) {
-      push(finding("vend/step-numbered", i + 1, [raw], STEP_WORD.test(stripped) ? "step-word" : "bare-number"))
-    }
-    const divider = dividerReason(t)
-    if (divider !== null) push(finding("vend/section-divider", i + 1, [raw], divider))
-    if (!doc && (MARKDOWN_BOLD.test(stripped) || MARKDOWN_LIST.test(stripped) || MARKDOWN_TABLE.test(stripped))) {
-      push(finding("vend/markdown-in-comment", i + 1, [raw], MARKDOWN_BOLD.test(stripped) ? "bold" : MARKDOWN_LIST.test(stripped) ? "list" : "table"))
-    }
-    if (THIS_OPENER.test(stripped)) push(finding("vend/this-function-opener", i + 1, [raw]))
-    const planReference = AI_PLAN_REFERENCE.test(stripped)
-    if ((planReference || AI_PLAN_ACK.test(stripped)) && !(TODO_WORD.test(stripped) && (TICKET_REF.test(t) || ISSUE_LINK.test(t)))) {
-      push(finding("vend/ai-plan-narration", i + 1, [raw], planReference ? "plan-reference" : "instruction-ack"))
-    }
-    if (TODO_WORD.test(stripped) && !TICKET_REF.test(t) && !ISSUE_LINK.test(t)) push(finding("vend/generic-todo", i + 1, [raw]))
-    if (ticketRe !== null && !doc && ticketRe.test(stripped) && !TODO_WORD.test(stripped) && !ISSUE_LINK.test(t) && !ADVISORY_REF.test(t)) {
-      push(finding("vend/ticket-ref", i + 1, [raw]))
-    }
-    if (!doc && isCrossFileRef(stripped)) push(finding("vend/cross-file-ref", i + 1, [raw]))
-    if (!doc && isResearchCitation(stripped)) push(finding("vend/research-citation", i + 1, [raw]))
-    return weakMarkerHits(unquoted)
+  return ctx
+}
+const hitAiVocab = (ctx, text, i) => {
+  for (const m of text.matchAll(AI_VOCAB_TOKENS)) {
+    if (ctx.aiVocabLine === -1) ctx.aiVocabLine = i + 1
+    ctx.aiVocab.add(m[0].toLowerCase())
   }
-  const goDocRun = (runLines, nextLine) => {
-    if (profile.goDoc !== true) return false
-    const m = GO_DECL_NAME.exec(nextLine ?? "")
-    if (m === null) return false
-    if (!runLines.every((l) => l.trim().startsWith("//"))) return false
-    return (stripCommentMarker(runLines[0].trim()).split(/\s+/)[0] ?? "") === m[1]
+}
+const testCommentLine = (ctx, raw, i, doc) => {
+  const t = raw.trim()
+  const unquoted = blankQuotedSpans(raw)
+  if (CHANGELOG_STRONG.test(unquoted)) ctx.push(finding("changelog-marker", i + 1, [raw], "strong-marker"))
+  const stripped = stripCommentMarker(t)
+  if (!doc && raw.length > ctx.maxCommentLength && !LONG_LINK.test(raw) && !WHY_MARKERS.test(stripped)) {
+    ctx.push(finding("long-comment", i + 1, [raw]))
   }
-  let runStart = -1
+  if (!doc && STEP_NUMBERED.test(stripped)) {
+    ctx.push(finding("vend/step-numbered", i + 1, [raw], STEP_WORD.test(stripped) ? "step-word" : "bare-number"))
+  }
+  const divider = dividerReason(t)
+  if (divider !== null) ctx.push(finding("vend/section-divider", i + 1, [raw], divider))
+  if (!doc && (MARKDOWN_BOLD.test(stripped) || MARKDOWN_LIST.test(stripped) || MARKDOWN_TABLE.test(stripped))) {
+    ctx.push(finding("vend/markdown-in-comment", i + 1, [raw], MARKDOWN_BOLD.test(stripped) ? "bold" : MARKDOWN_LIST.test(stripped) ? "list" : "table"))
+  }
+  if (THIS_OPENER.test(stripped)) ctx.push(finding("vend/this-function-opener", i + 1, [raw]))
+  const planReference = AI_PLAN_REFERENCE.test(stripped)
+  if ((planReference || AI_PLAN_ACK.test(stripped)) && !(TODO_WORD.test(stripped) && (TICKET_REF.test(t) || ISSUE_LINK.test(t)))) {
+    ctx.push(finding("vend/ai-plan-narration", i + 1, [raw], planReference ? "plan-reference" : "instruction-ack"))
+  }
+  if (TODO_WORD.test(stripped) && !TICKET_REF.test(t) && !ISSUE_LINK.test(t)) ctx.push(finding("vend/generic-todo", i + 1, [raw]))
+  if (ctx.ticketRe !== null && !doc && ctx.ticketRe.test(stripped) && !TODO_WORD.test(stripped) && !ISSUE_LINK.test(t) && !ADVISORY_REF.test(t)) {
+    ctx.push(finding("vend/ticket-ref", i + 1, [raw]))
+  }
+  if (!doc && isCrossFileRef(stripped)) ctx.push(finding("vend/cross-file-ref", i + 1, [raw]))
+  if (!doc && isResearchCitation(stripped)) ctx.push(finding("vend/research-citation", i + 1, [raw]))
+  return weakMarkerHits(unquoted)
+}
+const goDocRun = (profile, runLines, nextLine) => {
+  if (profile.goDoc !== true) return false
+  const m = GO_DECL_NAME.exec(nextLine ?? "")
+  if (m === null) return false
+  if (!runLines.every((l) => l.trim().startsWith("//"))) return false
+  return (stripCommentMarker(runLines[0].trim()).split(/\s+/)[0] ?? "") === m[1]
+}
+const wrappedWhyRun = (runLines, maxCommentLength) => {
+  if (runLines.length !== 2) return false
+  const text = runLines.map((l) => stripCommentMarker(l.trim())).join(" ")
+  return text.length <= maxCommentLength * 2 && WHY_MARKERS.test(text)
+}
+const blockContinuationRun = (runLines) => runLines.every((l) => l.trim().startsWith("*"))
+const detectCommentRuns = (ctx) => {
   const userScriptLines = new Set()
-  const wrappedWhy = (runLines) => {
-    if (runLines.length !== 2) return false
-    const text = runLines.map((l) => stripCommentMarker(l.trim())).join(" ")
-    return text.length <= maxCommentLength * 2 && WHY_MARKERS.test(text)
-  }
-  const blockContinuationRun = (runLines) => runLines.every((l) => l.trim().startsWith("*"))
-  for (let i = 0; i <= lines.length; i++) {
-    const cls = i < lines.length ? clss[i] : null
-    const inRun = cls !== null && cls.comment && !(i === 0 && (lines[0] ?? "").startsWith("#!"))
+  let runStart = -1
+  for (let i = 0; i <= ctx.lines.length; i++) {
+    const cls = i < ctx.lines.length ? ctx.clss[i] : null
+    const inRun = cls !== null && cls.comment && !(i === 0 && (ctx.lines[0] ?? "").startsWith("#!"))
     if (inRun && runStart === -1) runStart = i
     if (!inRun && runStart !== -1) {
-      const runLines = lines.slice(runStart, i)
+      const runLines = ctx.lines.slice(runStart, i)
       const isUserScript = isUserScriptRun(runLines)
       if (isUserScript) {
         for (let k = runStart; k < i; k++) userScriptLines.add(k)
       }
-      if (i - runStart >= 2 && profile.noMultiLine !== true && !isLicenseRun(runLines) && !isUserScript && !goDocRun(runLines, lines[i]) && !wrappedWhy(runLines) && !blockContinuationRun(runLines)) {
-        push(finding("multi-line-comment", runStart + 1, runLines))
+      if (i - runStart >= 2 && ctx.profile.noMultiLine !== true && !isLicenseRun(runLines) && !isUserScript && !goDocRun(ctx.profile, runLines, ctx.lines[i]) && !wrappedWhyRun(runLines, ctx.maxCommentLength) && !blockContinuationRun(runLines)) {
+        ctx.push(finding("multi-line-comment", runStart + 1, runLines))
       }
       runStart = -1
     }
   }
+  return userScriptLines
+}
+const detectSummaryHeader = (ctx) => {
   let headerEnd = 0
-  while (headerEnd < lines.length) {
-    const line = lines[headerEnd] ?? ""
-    if (!clss[headerEnd].comment || directives[headerEnd] !== null || (headerEnd === 0 && line.startsWith("#!"))) break
+  while (headerEnd < ctx.lines.length) {
+    const line = ctx.lines[headerEnd] ?? ""
+    if (!ctx.clss[headerEnd].comment || ctx.directives[headerEnd] !== null || (headerEnd === 0 && line.startsWith("#!"))) break
     headerEnd++
   }
-  const headerSlice = lines.slice(0, headerEnd)
-  if (!diffMode && headerEnd >= 2 && profile.noSummaryHeader !== true && !isLicenseRun(headerSlice) && !isUserScriptRun(headerSlice) && !goDocRun(headerSlice, lines[headerEnd])) {
-    push(finding("vend/file-summary-header", 1, headerSlice))
+  const headerSlice = ctx.lines.slice(0, headerEnd)
+  if (!ctx.diffMode && headerEnd >= 2 && ctx.profile.noSummaryHeader !== true && !isLicenseRun(headerSlice) && !isUserScriptRun(headerSlice) && !goDocRun(ctx.profile, headerSlice, ctx.lines[headerEnd])) {
+    ctx.push(finding("vend/file-summary-header", 1, headerSlice))
   }
+}
+const checkObviousComment = (ctx, i, line) => {
+  let j = i + 1
+  while (j < ctx.lines.length && (ctx.lines[j] ?? "").trim() === "") j++
+  const prevCls = i > 0 ? ctx.clss[i - 1] : null
+  const nextCls = j < ctx.lines.length ? ctx.clss[j] : null
+  if (
+    nextCls !== null &&
+    !nextCls.comment &&
+    !nextCls.doc &&
+    nextCls.literal !== true &&
+    (prevCls === null || (!prevCls.comment && !prevCls.doc)) &&
+    isObviousComment(stripCommentMarker(line.trim()), ctx.lines[j] ?? "")
+  ) {
+    ctx.obvious.push(finding("vend/obvious-comment", i + 1, [line]))
+  }
+}
+const scanLines = (ctx) => {
   let weakRun = 0
   let weakRunLine = -1
   const flushWeakRun = () => {
-    if (weakRun >= 2) push(finding("changelog-marker", weakRunLine, [lines[weakRunLine - 1] ?? ""], "weak-marker-pair"))
+    if (weakRun >= 2) ctx.push(finding("changelog-marker", weakRunLine, [ctx.lines[weakRunLine - 1] ?? ""], "weak-marker-pair"))
     weakRun = 0
     weakRunLine = -1
   }
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    const cls = clss[i]
-    const rawLine = rawLines[i] ?? ""
-    if (!cls.comment && !cls.doc && line.trim() !== "") codeLines++
+  for (let i = 0; i < ctx.lines.length; i++) {
+    const line = ctx.lines[i] ?? ""
+    const cls = ctx.clss[i]
+    const rawLine = ctx.rawLines[i] ?? ""
+    if (!cls.comment && !cls.doc && line.trim() !== "") ctx.codeLines++
     if (rawLine !== "") {
-      if (zeroWidthHit(rawLine, diffMode ? -1 : i)) push(finding("vend/zero-width-chars", i + 1, [rawLine]))
-      if (BIDI.test(rawLine)) push(finding("vend/bidi-controls", i + 1, [rawLine]))
-      if (!cls.comment && !cls.doc && cls.literal !== true && !proseCjk) {
-        const m = inlineMarkerAt(rawLine, profile)
+      if (zeroWidthHit(rawLine, ctx.diffMode ? -1 : i)) ctx.push(finding("vend/zero-width-chars", i + 1, [rawLine]))
+      if (BIDI.test(rawLine)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
+      if (!cls.comment && !cls.doc && cls.literal !== true && !ctx.proseCjk) {
+        const m = inlineMarkerAt(rawLine, ctx.profile)
         const codePart = m === null ? rawLine : rawLine.slice(0, m.idx)
-        if (BIDI_MARK.test(codePart)) push(finding("vend/bidi-controls", i + 1, [rawLine]))
-        if (CJK_ADJACENT.test(codePart)) push(finding("vend/cjk-noise", i + 1, [rawLine]))
+        if (BIDI_MARK.test(codePart)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
+        if (CJK_ADJACENT.test(codePart)) ctx.push(finding("vend/cjk-noise", i + 1, [rawLine]))
       }
     }
     if (cls.literal === true) continue
-    if (userScriptLines.has(i)) continue
-    if (directives[i] !== null) continue
+    if (ctx.userScriptLines.has(i)) continue
+    if (ctx.directives[i] !== null) continue
     if (cls.comment || cls.doc) {
-      const weak = testLine(line, i, cls.doc)
-      if (!cls.doc) aiVocabHit(line, i)
+      const weak = testCommentLine(ctx, line, i, cls.doc)
+      if (!cls.doc) hitAiVocab(ctx, line, i)
       if (weak > 0) {
         weakRun += weak
         if (weakRunLine === -1) weakRunLine = i + 1
       }
-      if (cls.comment && !cls.doc && !proseCjk && !TODO_WORD.test(stripCommentMarker(line.trim()))) {
-        let j = i + 1
-        while (j < lines.length && (lines[j] ?? "").trim() === "") j++
-        const prevCls = i > 0 ? clss[i - 1] : null
-        const nextCls = j < lines.length ? clss[j] : null
-        if (
-          nextCls !== null &&
-          !nextCls.comment &&
-          !nextCls.doc &&
-          nextCls.literal !== true &&
-          (prevCls === null || (!prevCls.comment && !prevCls.doc)) &&
-          isObviousComment(stripCommentMarker(line.trim()), lines[j] ?? "")
-        ) {
-          obvious.push(finding("vend/obvious-comment", i + 1, [line]))
-        }
+      if (cls.comment && !cls.doc && !ctx.proseCjk && !TODO_WORD.test(stripCommentMarker(line.trim()))) {
+        checkObviousComment(ctx, i, line)
       }
     } else {
       flushWeakRun()
-      const inline = inlineComment(line, profile)
-      if (inline !== null && testLine(inline, i, false) >= 2) push(finding("changelog-marker", i + 1, [inline], "inline-weak-marker-pair"))
-      if (inline !== null) aiVocabHit(inline, i)
+      const inline = inlineComment(line, ctx.profile)
+      if (inline !== null && testCommentLine(ctx, inline, i, false) >= 2) ctx.push(finding("changelog-marker", i + 1, [inline], "inline-weak-marker-pair"))
+      if (inline !== null) hitAiVocab(ctx, inline, i)
     }
   }
   flushWeakRun()
-  if (obvious.length > 0 && codeLines > 0 && obvious.length / codeLines >= OBVIOUS_DENSITY) {
-    for (const v of obvious) push(v)
+}
+const emitDensityFindings = (ctx) => {
+  if (ctx.obvious.length > 0 && ctx.codeLines > 0 && ctx.obvious.length / ctx.codeLines >= OBVIOUS_DENSITY) {
+    for (const v of ctx.obvious) ctx.push(v)
   }
-  if (aiVocab.size >= AI_VOCAB_MIN) push(finding("vend/ai-vocab-density", aiVocabLine, [lines[aiVocabLine - 1] ?? ""]))
-  return violations
+  if (ctx.aiVocab.size >= AI_VOCAB_MIN) ctx.push(finding("vend/ai-vocab-density", ctx.aiVocabLine, [ctx.lines[ctx.aiVocabLine - 1] ?? ""]))
+}
+export function detectCommentSlop(addedLines, profile = PROFILES.legacy, diffMode = false, fileSuppress = null, options = null) {
+  const ctx = scanContext(addedLines, profile, diffMode, fileSuppress, options)
+  for (const ln of ctx.suppress.selfSuppress) ctx.violations.push(finding("vend/self-suppression", ln, [ctx.lines[ln - 1] ?? ""]))
+  ctx.userScriptLines = detectCommentRuns(ctx)
+  detectSummaryHeader(ctx)
+  scanLines(ctx)
+  emitDensityFindings(ctx)
+  return ctx.violations
 }
 export function multisetDiffLines(oldText, newText) {
   const remaining = new Map()
