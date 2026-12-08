@@ -29,7 +29,7 @@ try {
       assert.equal(client.getServerVersion().name, "stop-ai-slop")
       assert.ok(client.getServerCapabilities().tools)
       const { tools } = await client.listTools(undefined, { timeout: 10000 })
-      assert.deepEqual(tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"])
+      assert.deepEqual(tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness", "slop_mcp_lint"])
       const [explain, baseline, scan, harness, missing] = await Promise.all([
         client.callTool({ name: "slop_explain", arguments: { ruleId: "multi-line-comment" } }),
         client.callTool({ name: "slop_baseline", arguments: {} }),

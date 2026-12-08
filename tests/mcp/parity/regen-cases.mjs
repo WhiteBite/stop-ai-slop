@@ -65,6 +65,9 @@ add("tools/call missing name", req(44, "tools/call", { arguments: {} }))
 add("tools/call empty name", req(45, "tools/call", { name: "" }))
 add("tools/call null params", req(46, "tools/call", null))
 add("tools/call array params", req(47, "tools/call", []))
+add("mcp lint inline tools", call(48, "slop_mcp_lint", { tools: [{ name: "get_user", description: "Get user", inputSchema: { type: "object", properties: { id: { type: "string" } } } }] }), { tool: true })
+add("mcp lint bad tools arg", call(49, "slop_mcp_lint", { tools: {} }), { tool: true })
+add("mcp lint no source", call(50, "slop_mcp_lint", {}), { tool: true })
 
 // --- batches ---
 add("batch ping notification unknown", [req(50, "ping"), note("notifications/cancelled"), req(51, "bogus")])

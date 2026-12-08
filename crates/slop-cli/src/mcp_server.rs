@@ -124,6 +124,10 @@ fn call_tool(
         .ok_or_else(|| "unsupported tool arguments".into()),
         "slop_scan" | "slop_harness" => scanned(args, name == "slop_harness", lang)
             .map(|text| Protocol::tool_result(&text, false, protocol)),
+        "slop_mcp_lint" => Ok(match crate::mcp_lint::call(args, lang) {
+            Ok(text) => Protocol::tool_result(&text, false, protocol),
+            Err(message) => Protocol::tool_result(&message, true, protocol),
+        }),
         _ => Err(match lang {
             Language::Ru => format!("неизвестный инструмент {name}"),
             Language::En => format!("unknown tool {name}"),

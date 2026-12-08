@@ -66,6 +66,7 @@ pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'st
         "slop_explain" => Some(&["ruleId"]),
         "slop_baseline" => Some(&[]),
         "slop_harness" => Some(&["path", "layer", "format"]),
+        "slop_mcp_lint" => Some(&["tools", "path", "json", "format", "maxBytes"]),
         _ => None,
     };
     if let (Some(obj), Some(allowed)) = (obj, allowed) {
@@ -100,6 +101,39 @@ pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'st
                 .is_none_or(|s| !["agent", "text", "json"].contains(&s))
         }) {
             return Err("unsupported format");
+        }
+    }
+    if name == "slop_mcp_lint" {
+        if get("format").is_some_and(|value| {
+            value
+                .as_str()
+                .is_none_or(|s| !["agent", "text", "json"].contains(&s))
+        }) {
+            return Err("unsupported format");
+        }
+        if get("maxBytes")
+            .is_some_and(|value| value.as_f64().is_none_or(|n| !n.is_finite() || n < 1.0))
+        {
+            return Err("maxBytes must be a positive number");
+        }
+        if get("tools").is_some_and(|value| !value.is_array()) {
+            return Err("tools must be an array");
+        }
+        if get("path").is_some_and(|value| !value.is_string()) {
+            return Err("path must be a string");
+        }
+        if get("json").is_some_and(|value| !value.is_string()) {
+            return Err("json must be a string");
+        }
+        let sources = ["tools", "path", "json"]
+            .iter()
+            .filter(|key| get(key).is_some())
+            .count();
+        if sources == 0 {
+            return Err("provide tools, path, or json");
+        }
+        if sources > 1 {
+            return Err("tools, path and json are mutually exclusive");
         }
     }
     Ok(())
@@ -153,6 +187,10 @@ fn evaluate_mode(request: &Value, lang: Language, server: bool) -> Option<Value>
                     protocol,
                 ));
             }
+        },
+        "slop_mcp_lint" => match crate::mcp_lint::call(obj.get("arguments"), lang) {
+            Ok(text) => (text, false),
+            Err(message) => (message, true),
         },
         _ => return None,
     };

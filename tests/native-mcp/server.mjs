@@ -54,7 +54,7 @@ try {
   assert.equal((await request("tools/list", {})).error.code, -32002)
   await write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n")
   const list = await request("tools/list", {})
-  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"])
+  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness", "slop_mcp_lint"])
   const explain = await call("slop_explain", { ruleId: "multi-line-comment" })
   assert.match(text(explain), /multi-line-comment \[error\]/); assert.equal(explain.resultType, undefined)
   assert.equal((await call("slop_explain", { ruleId: "missing" })).isError, true)
@@ -136,5 +136,5 @@ try {
   assert.equal(text(repoBaseline.stdout.trim().split("\n").map(JSON.parse)[1].result), "root.ts:1\nfp:abc")
   const noNode = spawnSync(native, ["--mcp"], { cwd: plain, env: { ...env, PATH: join(dir, "no-executables") }, input: initSession + JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan" } }) + "\n", encoding: "utf8" })
   assert.equal(noNode.status, 0, noNode.stderr); assert.equal(noNode.stdout.trim().split("\n").map(JSON.parse)[1].result.isError, true)
-  console.log(`native MCP server: four tools, ${assertions} interactive checks, batches, isolation, oversized input, slow-pipe and large output passed`)
+  console.log(`native MCP server: five tools, ${assertions} interactive checks, batches, isolation, oversized input, slow-pipe and large output passed`)
 } finally { child.kill(); rmSync(dir, { recursive: true, force: true }) }
