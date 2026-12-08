@@ -7,7 +7,7 @@ import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-integrity-file.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
-const paths = ["src/a.ts", "src/a.py", "tests/test_a.py", "foo.test.ts", "src/a.go", "src/a.rs", "README.md", "AGENTS.md", ".claude/settings.json"]
+const paths = ["src/a.ts", "src/a.py", "tests/test_a.py", "foo.test.ts", "src/a.go", "src/a.rs", "src/a.pyi", "README.md", "AGENTS.md", ".claude/settings.json"]
 const texts = [
   "it.skip('test', () => {})", "#[ignore]", "@pytest.mark.skip", "t.Skip()", "expect.assertions(0)",
   "try { x() } catch (e) {}", "fetch().catch(() => {})", "except Exception: pass", "if err != nil {}",
@@ -16,6 +16,10 @@ const texts = [
   "// ... rest of implementation unchanged", "```ts", 'const x = "YOUR_API_KEY"', "process.env.VITEST",
   "globalThis.expect = mock", "process.exit(0)", 'const x = "as unknown as X"', "const x = y as unknown as T",
   "// stop-ai-slop-ignore-line integrity/lint-suppress", "normal code",
+  "debugger;", "const s = 'debugger;' // in string", "breakpoint()", "import pdb", "pdb.set_trace()",
+  'it("works", () => {})', 'it("works", () => { expect(1).toBe(1) })', 'test("y", function() {})',
+  "def test_x(): pass", "def test_y(): ...", "def helper(): pass", "def stub(): ...",
+  "@overload", "def typed(x: int) -> int: ...",
 ]
 const cases = INTEGRITY_FILE_CASES.map(({ file, lines }) => [file, lines])
 for (const path of paths) for (const text of texts) {
@@ -25,6 +29,15 @@ for (const path of paths) for (const text of texts) {
 }
 cases.push(
   ["src/a.py", ["try:", "    x()", "except Exception:", "    pass", "x = 3"]],
+  ["src/a.py", ["try:", "    x()", "except Exception:", "    # why", "    pass", "x = 3"]],
+  ["src/a.py", ["def f():", "    pass"]],
+  ["src/a.py", ["def g():", "    ..."]],
+  ["src/a.py", ["@overload", "def f(x: int) -> int:", "    ..."]],
+  ["src/a.pyi", ["def f() -> int:", "    ..."]],
+  ["tests/test_b.py", ["def test_x():", "    pass"]],
+  ["foo.test.ts", ["it(\"x\", () => {", "  // pending", "})"]],
+  ["src/a.ts", ["try { x() } catch (e) {", "  // TODO later", "}"]],
+  ["src/a.go", ["if err != nil {", "  // TODO", "}"]],
   ["src/a.go", ["if err != nil {", "}"]],
   ["src/a.ts", ["try { x() } catch (e) {", "} finally { x() }"]],
   ["foo.test.ts", ["jest.mock('a')", "jest.mock('b')", "jest.mock('c')", "expect(mock).toHaveBeenCalled()"]],

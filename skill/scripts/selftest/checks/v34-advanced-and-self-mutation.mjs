@@ -183,7 +183,7 @@ export default function run(ctx) {
       writeFileSync(join(silenceDir, "src", "calc.ts"), "// IEEE-754 rounding guard keeps currency cents exact\nexport function toCents(amount: number): number {\n  return Math.round(amount * 100)\n}\n")
       writeFileSync(join(silenceDir, "src", "worker.py"), "def clamp(value: int, low: int, high: int) -> int:\n    return max(low, min(high, value))\n")
       writeFileSync(join(silenceDir, "src", "card.css"), ":root { --ink: #111111; --bg: #ffffff; }\n.card { color: var(--ink); background-color: var(--bg); transition: opacity 150ms ease; }\nbutton { width: 48px; height: 48px; }\nbutton:focus-visible { outline: 2px solid #111111; }\n")
-      writeFileSync(join(silenceDir, "src", "page.html"), '<html lang="en"><body><h1>Invoices</h1><img src="/logo.png" alt="Company logo"><a href="/billing">Billing</a></body></html>\n')
+      writeFileSync(join(silenceDir, "src", "page.html"), '<html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><h1>Invoices</h1><img src="/logo.png" alt="Company logo"><a href="/billing">Billing</a></body></html>\n')
       writeFileSync(join(silenceDir, "docs", "ARCHITECTURE.md"), "# Architecture\n\n`src/calc.ts#toCents` converts decimal currency amounts into integer cents.\nSee [Architecture](#architecture) and run `npm run test`.\n")
 
       const sComments = detectCommentSlop(

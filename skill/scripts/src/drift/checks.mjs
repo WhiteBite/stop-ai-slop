@@ -201,6 +201,140 @@ export function loadGoRequires(root) {
   return { hasManifest: true, requires }
 }
 
+function pushUnresolved(findings, r, imp, spec, reason, fixHint, lines = [spec]) {
+  findings.push({
+    rel: r.rel,
+    rule: "drift/unresolved-import",
+    severity: "error",
+    lineNo: imp.lineNo,
+    lines,
+    reason,
+    fixHint,
+  })
+}
+
+function checkJsImport(findings, r, imp, spec, env) {
+  const { root, ctx, getDeclaredJs } = env
+  if (VIRTUAL_PREFIXES.some((p) => spec.startsWith(p))) return
+  if (spec.startsWith("#")) return
+
+  if (spec.startsWith("./") || spec.startsWith("../") || spec === "." || spec === "..") {
+    const cleanSpec = spec.split("?")[0].split("#")[0]
+    const resolved = resolveLocalImport(r.rel, "js", cleanSpec, ctx)
+    if (resolved !== null) return
+    const absDirect = resolve(root, dirname(r.rel), cleanSpec)
+    if (existsSync(absDirect)) return
+    const ext = extname(cleanSpec).toLowerCase()
+    if (ASSET_EXTS.has(ext) && existsSync(absDirect)) return
+    pushUnresolved(
+      findings, r, imp, spec,
+      `relative import "${spec}" does not resolve to an existing file`,
+      `fix the import path "${spec}" to point to a real file in ${posix.dirname(r.rel)}`,
+    )
+    return
+  }
+
+  if (matchesTsAlias(spec, ctx.tsPaths)) {
+    const resolved = resolveLocalImport(r.rel, "js", spec, ctx)
+    if (resolved === null) {
+      pushUnresolved(
+        findings, r, imp, spec,
+        `tsconfig path alias "${spec}" does not resolve to an existing file`,
+        `verify "${spec}" against tsconfig.json paths and existing files`,
+      )
+    }
+    return
+  }
+
+  if (NODE_BUILTINS.has(spec)) return
+  const pkgName = barePackageName(spec)
+  if (NODE_BUILTINS.has(pkgName)) return
+
+  const pkgInfo = getDeclaredJs(r.rel)
+  if (!pkgInfo.hasPkg) return
+  if (pkgInfo.names.has(pkgName)) return
+  const inNodeModules = pkgInfo.pkgs.some((p) => existsSync(join(p.dir, "node_modules", pkgName)))
+  if (inNodeModules) return
+  pushUnresolved(
+    findings, r, imp, spec,
+    `package "${pkgName}" is not declared in package.json`,
+    `replace "${pkgName}" with an installed dependency or ask the user before adding it to package.json`,
+  )
+}
+
+function checkPyImport(findings, r, imp, spec, env) {
+  const { root, ctx, pyManifest } = env
+  if (spec.startsWith(".")) {
+    if (resolveLocalImport(r.rel, "py", spec, ctx) === null) {
+      pushUnresolved(
+        findings, r, imp, spec,
+        `relative Python import "${spec}" does not resolve`,
+        `fix relative import "${spec}" to match an existing module`,
+      )
+    }
+    return
+  }
+  const top = spec.split(".")[0]
+  if (PY_STDLIB.has(top)) return
+  if (resolveLocalImport(r.rel, "py", spec, ctx) !== null) return
+  if (resolveLocalImport(r.rel, "py", top, ctx) !== null) return
+  if (existsSync(join(root, top)) || existsSync(join(root, "src", top))) return
+  if (pyManifest.hasManifest && !pyManifest.deps.has(top.toLowerCase())) {
+    pushUnresolved(
+      findings, r, imp, spec,
+      `Python package "${top}" is not in stdlib, local modules, or pyproject.toml/requirements.txt`,
+      `verify "${top}" is installed or ask the user before adding a new dependency`,
+    )
+  }
+}
+
+function checkRsImport(findings, r, imp, spec, env) {
+  const { root, ctx, cargoCache } = env
+  const dir = posix.dirname(r.rel)
+  if (!cargoCache.has(dir)) cargoCache.set(dir, nearestCargoDeps(root, r.rel))
+  const cargoManifest = cargoCache.get(dir)
+  if (spec.startsWith("mod::") && resolveLocalImport(r.rel, "rs", spec, ctx) === null) {
+    pushUnresolved(
+      findings, r, imp, spec,
+      `Rust module "${spec.slice(5)}" has no matching .rs or mod.rs file`,
+      `create or fix the module path for \`mod ${spec.slice(5)};\``,
+    )
+  } else if (spec.startsWith("ext::") && cargoManifest.hasManifest) {
+    const crateName = spec.slice(5)
+    if (!RUST_STD_CRATES.has(crateName) && !cargoManifest.crates.has(crateName)) {
+      pushUnresolved(
+        findings, r, imp, crateName,
+        `Rust crate "${crateName}" is not declared in Cargo.toml`,
+        `replace "${crateName}" with a declared crate or ask the user before adding it to Cargo.toml`,
+        [crateName],
+      )
+    }
+  }
+}
+
+function checkGoImport(findings, r, imp, spec, env) {
+  const { root, ctx, goManifest } = env
+  if (ctx.goModule && (spec === ctx.goModule || spec.startsWith(ctx.goModule + "/"))) {
+    const sub = spec === ctx.goModule ? "." : spec.slice(ctx.goModule.length + 1)
+    if (sub !== "." && !existsSync(join(root, sub))) {
+      pushUnresolved(
+        findings, r, imp, spec,
+        `Go intra-module package "${spec}" directory does not exist`,
+        `fix the Go import path "${spec}"`,
+      )
+    }
+  } else if (goManifest.hasManifest && spec.split("/")[0].includes(".")) {
+    const declared = goManifest.requires.some((req) => spec === req || spec.startsWith(req + "/"))
+    if (!declared) {
+      pushUnresolved(
+        findings, r, imp, spec,
+        `Go module "${spec}" is not listed in go.mod require`,
+        `use a module from go.mod or ask the user before adding "${spec}"`,
+      )
+    }
+  }
+}
+
 export function checkUnresolvedImports(paths, root, opts) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
@@ -237,6 +371,7 @@ export function checkUnresolvedImports(paths, root, opts) {
     return pkgCache.get(dir)
   }
 
+  const env = { root, ctx, getDeclaredJs, pyManifest, cargoCache, goManifest }
   for (const r of records) {
     if (changedFiles !== null && !changedFiles.has(r.rel)) continue
     const { lang, imports } = extractRawImports(r.rel, r.text)
@@ -245,153 +380,10 @@ export function checkUnresolvedImports(paths, root, opts) {
     for (const imp of imports) {
       const spec = imp.spec.trim()
       if (spec === "") continue
-
-      if (lang === "js") {
-        if (VIRTUAL_PREFIXES.some((p) => spec.startsWith(p))) continue
-        if (spec.startsWith("#")) continue
-
-        if (spec.startsWith("./") || spec.startsWith("../") || spec === "." || spec === "..") {
-          const cleanSpec = spec.split("?")[0].split("#")[0]
-          const resolved = resolveLocalImport(r.rel, "js", cleanSpec, ctx)
-          if (resolved !== null) continue
-          const absDirect = resolve(root, dirname(r.rel), cleanSpec)
-          if (existsSync(absDirect)) continue
-          const ext = extname(cleanSpec).toLowerCase()
-          if (ASSET_EXTS.has(ext) && existsSync(absDirect)) continue
-          findings.push({
-            rel: r.rel,
-            rule: "drift/unresolved-import",
-            severity: "error",
-            lineNo: imp.lineNo,
-            lines: [spec],
-            reason: `relative import "${spec}" does not resolve to an existing file`,
-            fixHint: `fix the import path "${spec}" to point to a real file in ${posix.dirname(r.rel)}`,
-          })
-          continue
-        }
-
-        if (matchesTsAlias(spec, ctx.tsPaths)) {
-          const resolved = resolveLocalImport(r.rel, "js", spec, ctx)
-          if (resolved === null) {
-            findings.push({
-              rel: r.rel,
-              rule: "drift/unresolved-import",
-              severity: "error",
-              lineNo: imp.lineNo,
-              lines: [spec],
-              reason: `tsconfig path alias "${spec}" does not resolve to an existing file`,
-              fixHint: `verify "${spec}" against tsconfig.json paths and existing files`,
-            })
-          }
-          continue
-        }
-
-        if (NODE_BUILTINS.has(spec)) continue
-        const pkgName = barePackageName(spec)
-        if (NODE_BUILTINS.has(pkgName)) continue
-
-        const pkgInfo = getDeclaredJs(r.rel)
-        if (!pkgInfo.hasPkg) continue
-        if (pkgInfo.names.has(pkgName)) continue
-        const inNodeModules = pkgInfo.pkgs.some((p) => existsSync(join(p.dir, "node_modules", pkgName)))
-        if (inNodeModules) continue
-        findings.push({
-          rel: r.rel,
-          rule: "drift/unresolved-import",
-          severity: "error",
-          lineNo: imp.lineNo,
-          lines: [spec],
-          reason: `package "${pkgName}" is not declared in package.json`,
-          fixHint: `replace "${pkgName}" with an installed dependency or ask the user before adding it to package.json`,
-        })
-      } else if (lang === "py") {
-        if (spec.startsWith(".")) {
-          if (resolveLocalImport(r.rel, "py", spec, ctx) === null) {
-            findings.push({
-              rel: r.rel,
-              rule: "drift/unresolved-import",
-              severity: "error",
-              lineNo: imp.lineNo,
-              lines: [spec],
-              reason: `relative Python import "${spec}" does not resolve`,
-              fixHint: `fix relative import "${spec}" to match an existing module`,
-            })
-          }
-          continue
-        }
-        const top = spec.split(".")[0]
-        if (PY_STDLIB.has(top)) continue
-        if (resolveLocalImport(r.rel, "py", spec, ctx) !== null) continue
-        if (resolveLocalImport(r.rel, "py", top, ctx) !== null) continue
-        if (existsSync(join(root, top)) || existsSync(join(root, "src", top))) continue
-        if (pyManifest.hasManifest && !pyManifest.deps.has(top.toLowerCase())) {
-          findings.push({
-            rel: r.rel,
-            rule: "drift/unresolved-import",
-            severity: "error",
-            lineNo: imp.lineNo,
-            lines: [spec],
-            reason: `Python package "${top}" is not in stdlib, local modules, or pyproject.toml/requirements.txt`,
-            fixHint: `verify "${top}" is installed or ask the user before adding a new dependency`,
-          })
-        }
-      } else if (lang === "rs") {
-        const dir = posix.dirname(r.rel)
-        if (!cargoCache.has(dir)) cargoCache.set(dir, nearestCargoDeps(root, r.rel))
-        const cargoManifest = cargoCache.get(dir)
-        if (spec.startsWith("mod::") && resolveLocalImport(r.rel, "rs", spec, ctx) === null) {
-          findings.push({
-            rel: r.rel,
-            rule: "drift/unresolved-import",
-            severity: "error",
-            lineNo: imp.lineNo,
-            lines: [spec],
-            reason: `Rust module "${spec.slice(5)}" has no matching .rs or mod.rs file`,
-            fixHint: `create or fix the module path for \`mod ${spec.slice(5)};\``,
-          })
-        } else if (spec.startsWith("ext::") && cargoManifest.hasManifest) {
-          const crateName = spec.slice(5)
-          if (!RUST_STD_CRATES.has(crateName) && !cargoManifest.crates.has(crateName)) {
-            findings.push({
-              rel: r.rel,
-              rule: "drift/unresolved-import",
-              severity: "error",
-              lineNo: imp.lineNo,
-              lines: [crateName],
-              reason: `Rust crate "${crateName}" is not declared in Cargo.toml`,
-              fixHint: `replace "${crateName}" with a declared crate or ask the user before adding it to Cargo.toml`,
-            })
-          }
-        }
-      } else if (lang === "go") {
-        if (ctx.goModule && (spec === ctx.goModule || spec.startsWith(ctx.goModule + "/"))) {
-          const sub = spec === ctx.goModule ? "." : spec.slice(ctx.goModule.length + 1)
-          if (sub !== "." && !existsSync(join(root, sub))) {
-            findings.push({
-              rel: r.rel,
-              rule: "drift/unresolved-import",
-              severity: "error",
-              lineNo: imp.lineNo,
-              lines: [spec],
-              reason: `Go intra-module package "${spec}" directory does not exist`,
-              fixHint: `fix the Go import path "${spec}"`,
-            })
-          }
-        } else if (goManifest.hasManifest && spec.split("/")[0].includes(".")) {
-          const declared = goManifest.requires.some((req) => spec === req || spec.startsWith(req + "/"))
-          if (!declared) {
-            findings.push({
-              rel: r.rel,
-              rule: "drift/unresolved-import",
-              severity: "error",
-              lineNo: imp.lineNo,
-              lines: [spec],
-              reason: `Go module "${spec}" is not listed in go.mod require`,
-              fixHint: `use a module from go.mod or ask the user before adding "${spec}"`,
-            })
-          }
-        }
-      }
+      if (lang === "js") checkJsImport(findings, r, imp, spec, env)
+      else if (lang === "py") checkPyImport(findings, r, imp, spec, env)
+      else if (lang === "rs") checkRsImport(findings, r, imp, spec, env)
+      else if (lang === "go") checkGoImport(findings, r, imp, spec, env)
     }
   }
 

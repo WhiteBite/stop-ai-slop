@@ -58,6 +58,7 @@ struct Options {
     arch_engine_native: bool,
     max_file_lines: Option<usize>,
     max_dir_entries: Option<usize>,
+    max_function_lines: Option<usize>,
     layers: Option<String>,
     prose: bool,
     rhythm: bool,
@@ -144,6 +145,7 @@ fn default_options() -> Options {
         arch_engine_native: false,
         max_file_lines: None,
         max_dir_entries: None,
+        max_function_lines: None,
         layers: None,
         prose: false,
         rhythm: false,
@@ -373,7 +375,7 @@ fn parse_options() -> Result<Options, String> {
             "--layers" => {
                 options.layers = Some(args.next().ok_or("--layers requires JSON or a file")?)
             }
-            "--max-file-lines" | "--max-dir-entries" => {
+            "--max-file-lines" | "--max-dir-entries" | "--max-function-lines" => {
                 let n = args
                     .next()
                     .ok_or_else(|| format!("{arg} requires an integer"))?
@@ -383,8 +385,10 @@ fn parse_options() -> Result<Options, String> {
                     .ok_or_else(|| format!("{arg} must be a positive integer"))?;
                 if arg == "--max-file-lines" {
                     options.max_file_lines = Some(n)
-                } else {
+                } else if arg == "--max-dir-entries" {
                     options.max_dir_entries = Some(n)
+                } else {
+                    options.max_function_lines = Some(n)
                 }
             }
             "--prose" => options.prose = true,
@@ -623,6 +627,7 @@ fn parse_options() -> Result<Options, String> {
     if !(options.arch || options.harness)
         && (options.max_file_lines.is_some()
             || options.max_dir_entries.is_some()
+            || options.max_function_lines.is_some()
             || options.layers.is_some()
             || options.hotspots
             || options.arch_engine_native)
@@ -1261,6 +1266,10 @@ fn arch_scan(
             .max_dir_entries
             .or(config.arch_max_dir_entries)
             .unwrap_or(15),
+        max_function_lines: options
+            .max_function_lines
+            .or(config.arch_max_function_lines)
+            .unwrap_or(150),
         scope_prefixes: &scopes,
         changed_files: changed.as_ref(),
     };

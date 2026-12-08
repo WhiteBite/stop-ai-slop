@@ -21,6 +21,7 @@ pub struct Config {
     pub max_length: Option<usize>,
     pub arch_max_file_lines: Option<usize>,
     pub arch_max_dir_entries: Option<usize>,
+    pub arch_max_function_lines: Option<usize>,
     pub arch_allow_cycles: Vec<Vec<String>>,
     pub arch_layers: Vec<Layer>,
     pub arch_forbidden_capabilities: Vec<CapabilityRule>,
@@ -94,6 +95,7 @@ fn severity(id: &str, value: &str, harness: bool) -> Result<Option<Severity>, St
         "off" => Ok(None),
         "warning" => Ok(Some(Severity::Warning)),
         "error" => Ok(Some(Severity::Error)),
+        "advisory" => Ok(Some(Severity::Advisory)),
         _ => Err("invalid rule severity".into()),
     }
 }
@@ -553,7 +555,7 @@ impl Config {
                     layer_entry = false;
                     layer_sub = "";
                 }
-                "archMaxFileLines" | "archMaxDirEntries" => {
+                "archMaxFileLines" | "archMaxDirEntries" | "archMaxFunctionLines" => {
                     let n = value
                         .parse::<usize>()
                         .ok()
@@ -561,8 +563,10 @@ impl Config {
                         .ok_or_else(|| err("architecture limit must be a positive integer"))?;
                     if key == "archMaxFileLines" {
                         config.arch_max_file_lines = Some(n)
-                    } else {
+                    } else if key == "archMaxDirEntries" {
                         config.arch_max_dir_entries = Some(n)
+                    } else {
+                        config.arch_max_function_lines = Some(n)
                     }
                 }
                 "cloneMinLines" => {

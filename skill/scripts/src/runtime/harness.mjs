@@ -10,7 +10,7 @@ import { failsGate, printFindings } from "./report.mjs"
 import { supportsColor } from "./picture.mjs"
 import { checkIntegrityDiff, checkIntegrityFiles, parseDiffChanges } from "../integrity/checks.mjs"
 import { checkUnusedIgnores } from "../integrity/unused-ignores.mjs"
-import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, isDeslopPleaseAvailable, runDeslopPleaseBridge } from "../arch/checks.mjs"
+import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_FUNCTION_SLOC, isDeslopPleaseAvailable, runDeslopPleaseBridge } from "../arch/checks.mjs"
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, computeCloneMetrics, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
 import { appendTrendEntry, formatTrendHistory, readTrendHistory, resolveTrendPath } from "../ops/trend.mjs"
@@ -100,6 +100,7 @@ function archOptions(ctx, opts) {
     genCtx: ctx.genCtx,
     maxFileLines: opts.maxFileLines ?? ctx.config?.archMaxFileLines ?? DEFAULT_MAX_FILE_SLOC,
     maxDirEntries: opts.maxDirEntries ?? ctx.config?.archMaxDirEntries ?? DEFAULT_MAX_DIR_ENTRIES,
+    maxFunctionLines: opts.maxFunctionLines ?? ctx.config?.archMaxFunctionLines ?? DEFAULT_MAX_FUNCTION_SLOC,
     allowCycles: ctx.config?.archAllowCycles ?? [],
     changedFiles: ctx.diffInfo.changedFiles,
     layers: ctx.layers,

@@ -82,7 +82,7 @@ brew install WhiteBite/stop-ai-slop/stop-ai-slop
 
 Политика: комментарий — максимум одна строка и только неочевидное внешнее ограничение, инвариант или воркэраунд. Пересказ диффа живёт в сообщении коммита, why теста — в имени теста. Таблица правил и детектор живут в `skill/scripts/scan.mjs` (const `RULES`) — править правила надо там, всё остальное только применяет их.
 
-Error-правила блокируют (exit 1, write-time gate бросает ошибку). Warning — учитель: выводится, не блокирует.
+Error-правила блокируют (exit 1, write-time gate бросает ошибку). Warning — учитель: выводится, не блокирует (кроме `--strict`). Advisory — третий уровень для заметок на ревью: выводится, но никогда не валит гейт, даже под `--strict`; сегодня до него можно добраться только remap'ом severity в конфиге (ни одно правило не поставляется как advisory).
 
 ## Точки приложения
 
@@ -152,7 +152,7 @@ npx stop-ai-slop --harness --format agent    # все слои вместе в �
 npx stop-ai-slop scan . --cache              # кэш только в памяти процесса, без ускорения между запусками
 ```
 
-В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
+В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archMaxFunctionLines`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
 
 ### Справка по harness-флагам
 
@@ -207,7 +207,7 @@ node skill/scripts/scan.mjs --fix             # записать правки, �
 | `excludePaths` | список относительных путей-префиксов: путь исключается, если равен записи или начинается с `entry/`; работает в полном скане и в diff-режимах |
 | `generatedPaths` | список относительных путей-префиксов, считаемых сгенерированными (та же префиксная семантика, что у `excludePaths`); см. [Сгенерированный код](#сгенерированный-код) |
 | `scanGenerated` | `true` отключает эксемпт сгенерированных файлов — они линтуются как обычные |
-| `rules` | override severity по id правила: `error`, `warning` или `off` (правило отключено) |
+| `rules` | override severity по id правила: `error`, `warning`, `advisory` (репортится, никогда не блокирует) или `off` (правило отключено) |
 | `overrides` | пер-path переопределения severity, запись `{paths: [шаблоны], rules: {rule-id: severity}}`; шаблон без `*` — префикс пути (семантика `excludePaths`), `*` матчит любые символы кроме `/`, `**` — включая `/`; для матчащего файла побеждает последняя матчащая запись, оверрайд бьёт глобальную секцию `rules` |
 | `ticketPattern` | regex-источник, включающий `vend/ticket-ref` (например `'\bKRY-\d+\b'`); без ключа правило неактивно — флагается тикет-ссылка в комментарии без TODO, а TODO-строки, ссылки на трекер и CVE-/GHSA- advisory не флагаются |
 
@@ -227,7 +227,7 @@ overrides:
       multi-line-comment: warning
 ```
 
-Remap severity применяется после детекции и до фильтрации baseline и подсчёта exit-кода; пер-path `overrides` применяются поверх глобальной секции `rules` — для матчащего файла побеждает последняя матчащая запись, `off` снимает находку. Baseline матчится по `rel:line` независимо от severity, поэтому смена severity в конфиге не воскрешает и не маскирует baselined-находки.
+Remap severity применяется после детекции и до фильтрации baseline и подсчёта exit-кода; пер-path `overrides` применяются поверх глобальной секции `rules` — для матчащего файла побеждает последняя матчащая запись, `off` снимает находку. Baseline матчится по `rel:line` независимо от severity, поэтому смена severity в конфиге не воскрешает и не маскирует baselined-находки. Находка `advisory` выводится во всех форматах, но никогда не влияет на exit code — в SARIF это `note`, в RDJSON `INFO`, в GitHub-аннотациях `notice`.
 
 ### Schema JSON конфигурации
 

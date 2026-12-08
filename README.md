@@ -84,7 +84,7 @@ One scanner (`skill/scripts/scan.mjs`, the `RULES` table) is exposed through ele
 
 Policy: a comment is at most one line and only states a non-obvious external constraint, an invariant, or a workaround. The retelling of a diff belongs in the commit message; the "why" of a test belongs in the test name. The rule table and the detector live in `skill/scripts/scan.mjs` (the `RULES` const) — change rules there; everything else only applies them.
 
-Error rules block (exit 1; the write-time gate throws). Warning rules teach: they are printed but do not block (unless `--strict`).
+Error rules block (exit 1; the write-time gate throws). Warning rules teach: they are printed but do not block (unless `--strict`). Advisory is a third tier for review notes: reported but never fails the gate — not even under `--strict` — reachable today only via a config severity remap (no rule ships as advisory).
 
 ## Enforcement points
 
@@ -154,7 +154,7 @@ npx stop-ai-slop --harness --format agent    # all layers together in one agent-
 npx stop-ai-slop scan . --cache              # process-local scan memoization (no reuse across CLI invocations)
 ```
 
-In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker appends `LOOP DETECTED` after 3 consecutive blocks on the same `(file, rules)` (disable with `STOP_AI_SLOP_NO_BREAKER=1`); set `STOP_AI_SLOP_INTEGRITY=1` to also block `integrity/*` errors at write time. All v3 settings are configurable in `.stop-ai-slop.yaml` via `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archAllowCycles` (monotone cycle allowlist), `archLayers`, and `cloneMinLines`.
+In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker appends `LOOP DETECTED` after 3 consecutive blocks on the same `(file, rules)` (disable with `STOP_AI_SLOP_NO_BREAKER=1`); set `STOP_AI_SLOP_INTEGRITY=1` to also block `integrity/*` errors at write time. All v3 settings are configurable in `.stop-ai-slop.yaml` via `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archMaxFunctionLines`, `archAllowCycles` (monotone cycle allowlist), `archLayers`, and `cloneMinLines`.
 
 ### Harness flags reference
 
@@ -228,7 +228,7 @@ An optional `.stop-ai-slop.yaml` in the repository root (same place as the basel
 | `excludePaths` | list of relative path prefixes: a path is excluded if it equals an entry or starts with `entry/`; works in the full scan and in diff modes |
 | `generatedPaths` | list of relative path prefixes treated as generated (same prefix semantics as `excludePaths`); see [Generated code](#generated-code) |
 | `scanGenerated` | `true` disables the generated-file exemption — generated code is linted like any other file |
-| `rules` | severity override per rule id: `error`, `warning` or `off` (rule disabled) |
+| `rules` | severity override per rule id: `error`, `warning`, `advisory` (reported, never blocks) or `off` (rule disabled) |
 | `overrides` | list of per-path severity overrides, each `{paths: [patterns], rules: {rule-id: severity}}`; a pattern without `*` is a path prefix (same semantics as `excludePaths`), `*` matches any characters except `/`, `**` matches any characters including `/`; for a matching file the last matching entry wins, and an override beats the global `rules` remap |
 | `ticketPattern` | regex source enabling `vend/ticket-ref` (e.g. `'\bKRY-\d+\b'`); without the key the rule is inert — a bare ticket reference in a comment is flagged, while TODO lines, tracker links and CVE-/GHSA- advisories are exempt |
 
@@ -248,7 +248,7 @@ overrides:
       multi-line-comment: warning
 ```
 
-Severity remap is applied after detection and before baseline filtering and exit-code computation; per-path `overrides` are applied on top of the global `rules` remap — for a matching file the last matching entry wins, and `off` removes the finding. The baseline matches on the finding fingerprint (rule id + trimmed text; on `rel:line` for old v1 baselines) regardless of severity, so changing a severity in the config neither resurrects nor masks baselined findings.
+Severity remap is applied after detection and before baseline filtering and exit-code computation; per-path `overrides` are applied on top of the global `rules` remap — for a matching file the last matching entry wins, and `off` removes the finding. The baseline matches on the finding fingerprint (rule id + trimmed text; on `rel:line` for old v1 baselines) regardless of severity, so changing a severity in the config neither resurrects nor masks baselined findings. An `advisory` finding is reported in every output format but never affects the exit code — SARIF maps it to `note`, RDJSON to `INFO`, GitHub annotations to `notice`.
 
 ### Config JSON Schema
 

@@ -71,7 +71,7 @@ fn safe_rule_entry(value: &str) -> bool {
         && id
             .bytes()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"-_/".contains(&c))
-        && ["off", "warning", "error"].contains(&severity)
+        && ["off", "warning", "error", "advisory"].contains(&severity)
 }
 
 // Restrict the native parser to an audited subset; delegate other config to Node.

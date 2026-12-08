@@ -34,6 +34,10 @@ fn structure_matches_node() {
         let opts = StructureOptions {
             max_file_lines: case["maxFileLines"].as_u64().unwrap() as usize,
             max_dir_entries: case["maxDirEntries"].as_u64().unwrap() as usize,
+            max_function_lines: case
+                .get("maxFunctionLines")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(150) as usize,
             scope_prefixes: &scope,
             changed_files: changed.as_ref(),
         };

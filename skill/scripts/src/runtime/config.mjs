@@ -14,6 +14,7 @@ export const CONFIG_KEYS = [
   "ticketPattern",
   "archMaxFileLines",
   "archMaxDirEntries",
+  "archMaxFunctionLines",
   "archAllowCycles",
   "archLayers",
   "archForbiddenCapabilities",
@@ -109,6 +110,157 @@ export function loadConfig(root) {
   return input === null ? null : parseConfigText(input.text, path)
 }
 
+function unquoteConfigValue(v) {
+  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
+  return v
+}
+
+function parseInlineConfigList(v) {
+  const trimmed = v.trim()
+  if (trimmed === "" || trimmed === "[]") return []
+  const body = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed
+  return body
+    .split(",")
+    .map((s) => unquoteConfigValue(s.trim()))
+    .filter((s) => s !== "")
+}
+
+const CONFIG_SEVERITIES = new Set(["off", "warning", "error", "advisory"])
+
+function assertConfigSeverity(value, path, lineNo) {
+  if (!CONFIG_SEVERITIES.has(value)) {
+    throw new Error(`slop-gate: ${path}:${lineNo}: недопустимое severity "${value}" (ожидается off, warning, error или advisory)`)
+  }
+}
+
+function consumeArchSectionLine(config, section, raw, t, st, path, i) {
+  const isCap = section === "archForbiddenCapabilities"
+  const listKey = isCap ? "forbid" : "allow"
+  const indent = raw.length - raw.trimStart().length
+  let body = t
+  if (body.startsWith("-")) {
+    if (st.layerEntry === null || indent <= st.layerIndent) {
+      st.layerEntry = isCap ? { name: "", match: [], forbid: [] } : { name: "", match: [], allow: [] }
+      st.layerIndent = indent
+      st.layerSub = null
+      config[section].push(st.layerEntry)
+      body = body.slice(1).trim()
+    } else {
+      const item = unquoteConfigValue(body.slice(1).trim())
+      if (item !== "" && (st.layerSub === "match" || st.layerSub === listKey)) st.layerEntry[st.layerSub].push(item)
+      return
+    }
+  }
+  if (st.layerEntry !== null && (body !== t || indent > st.layerIndent)) {
+    const m = /^([^:]+):\s*(.*)$/.exec(body)
+    if (m !== null) {
+      const key = m[1].trim()
+      const value = unquoteConfigValue(m[2].trim())
+      if (key === "name") {
+        st.layerEntry.name = value
+        st.layerSub = null
+      } else if (key === "match" || key === listKey) {
+        st.layerSub = key
+        if (value !== "") st.layerEntry[key].push(...parseInlineConfigList(m[2]))
+      }
+    }
+  }
+}
+
+function consumeRuleSeverityLine(config, section, t, path, i) {
+  const m = /^([^:]+):\s*(.*)$/.exec(t)
+  if (m === null) return
+  const id = m[1].trim()
+  const sev = unquoteConfigValue(m[2].trim())
+  assertConfigSeverity(sev, path, i + 1)
+  const isHarness = section === "harnessRules"
+  const known = isHarness ? HARNESS_RULE_MAP.has(id) : RULE_BY_ID.has(id)
+  if (!known) {
+    const kind = isHarness ? "harness-правило" : "правило"
+    throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное ${kind} "${id}"`)
+  }
+  ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
+}
+
+function consumeOverrideSectionLine(config, raw, t, st, path, i) {
+  const indent = raw.length - raw.trimStart().length
+  let body = t
+  if (body.startsWith("-")) {
+    if (st.entry === null || indent <= st.entryIndent) {
+      st.entry = { paths: [], rules: new Map() }
+      st.entryIndent = indent
+      st.sub = null
+      config.overrides.push(st.entry)
+      body = body.slice(1).trim()
+    } else {
+      if (st.sub === "paths") {
+        const item = unquoteConfigValue(body.slice(1).trim())
+        if (item !== "") st.entry.paths.push(normalizePattern(item))
+      }
+      return
+    }
+  }
+  if (st.entry !== null && (body !== t || indent > st.entryIndent)) {
+    const m = /^([^:]+):\s*(.*)$/.exec(body)
+    if (m !== null) {
+      const key = m[1].trim()
+      const value = unquoteConfigValue(m[2].trim())
+      if (key === "paths") {
+        st.sub = "paths"
+        if (value !== "") st.entry.paths.push(normalizePattern(value))
+      } else if (key === "rules") {
+        st.sub = "rules"
+      } else {
+        assertConfigSeverity(value, path, i + 1)
+        if (!RULE_BY_ID.has(key)) {
+          throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное правило "${key}"`)
+        }
+        st.entry.rules.set(key, value)
+      }
+    }
+  }
+}
+
+function applyScalarConfigKey(config, key, value, path, i) {
+  const lineNo = i + 1
+  if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines") {
+    const n = Number(value)
+    if (!Number.isInteger(n) || n <= 0) {
+      throw new Error(`slop-gate: ${path}:${lineNo}: ${key} должен быть положительным целым`)
+    }
+    config[key] = n
+    return true
+  }
+  if (key === "cloneMinLines") {
+    const n = Number(value)
+    if (!Number.isInteger(n) || n < 4) {
+      throw new Error(`slop-gate: ${path}:${lineNo}: cloneMinLines должен быть целым >= 4`)
+    }
+    config.cloneMinLines = n
+    return true
+  }
+  if (key === "scanGenerated" || key === "proseRhythm") {
+    if (value !== "true" && value !== "false") {
+      throw new Error(`slop-gate: ${path}:${lineNo}: ${key} должен быть true или false`)
+    }
+    config[key] = value === "true"
+    return true
+  }
+  if (key === "ticketPattern") {
+    if (value === "") {
+      throw new Error(`slop-gate: ${path}:${lineNo}: ticketPattern должен быть непустым регулярным выражением`)
+    }
+    try {
+      assertSafeRegexSource(value, "ticketPattern")
+      config.ticketPattern = new RegExp(value).source
+    } catch (error) {
+      throw new Error(`slop-gate: ${path}:${lineNo}: ticketPattern небезопасен или не компилируется как RegExp: ${String(error.message ?? error)}`)
+    }
+    return true
+  }
+  return false
+}
+
 export function parseConfigText(text, path) {
   if (text.includes("\0")) throw new Error(`${path}: config contains NUL`)
   const config = {
@@ -121,6 +273,7 @@ export function parseConfigText(text, path) {
     ticketPattern: null,
     archMaxFileLines: null,
     archMaxDirEntries: null,
+    archMaxFunctionLines: null,
     archAllowCycles: [],
     archLayers: [],
     archForbiddenCapabilities: [],
@@ -130,223 +283,75 @@ export function parseConfigText(text, path) {
     proseProtectTerms: [],
     proseRhythm: false,
   }
-  const unquote = (v) => {
-    if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
-    return v
-  }
-  const parseInlineList = (v) => {
-    const trimmed = v.trim()
-    if (trimmed === "" || trimmed === "[]") return []
-    const body = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed
-    return body
-      .split(",")
-      .map((s) => unquote(s.trim()))
-      .filter((s) => s !== "")
-  }
-  let section = null
-  let entry = null
-  let entryIndent = 0
-  let sub = null
-  let layerEntry = null
-  let layerIndent = 0
-  let layerSub = null
+  const st = { section: null, entry: null, entryIndent: 0, sub: null, layerEntry: null, layerIndent: 0, layerSub: null }
   const lines = (text.startsWith("\ufeff") ? text.slice(1) : text).split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     const t = raw.trim()
     if (t === "" || t.startsWith("#")) continue
+    const section = st.section
     if ((section === "excludePaths" || section === "generatedPaths") && t.startsWith("-")) {
-      const item = unquote(t.slice(1).trim())
+      const item = unquoteConfigValue(t.slice(1).trim())
       if (item !== "") config[section].push(normalizePattern(item))
       continue
     }
     if ((section === "archAllowCycles" || section === "uiAllowTokens" || section === "proseProtectTerms") && t.startsWith("-")) {
-      const item = unquote(t.slice(1).trim())
+      const item = unquoteConfigValue(t.slice(1).trim())
       if (item !== "") config[section].push(item)
       continue
     }
     if ((section === "archLayers" || section === "archForbiddenCapabilities") && (t.startsWith("-") || /^\s/.test(raw))) {
-      const isCap = section === "archForbiddenCapabilities"
-      const listKey = isCap ? "forbid" : "allow"
-      const indent = raw.length - raw.trimStart().length
-      let body = t
-      if (body.startsWith("-")) {
-        if (layerEntry === null || indent <= layerIndent) {
-          layerEntry = isCap ? { name: "", match: [], forbid: [] } : { name: "", match: [], allow: [] }
-          layerIndent = indent
-          layerSub = null
-          config[section].push(layerEntry)
-          body = body.slice(1).trim()
-        } else {
-          const item = unquote(body.slice(1).trim())
-          if (item !== "" && (layerSub === "match" || layerSub === listKey)) layerEntry[layerSub].push(item)
-          continue
-        }
-      }
-      if (layerEntry !== null && (body !== t || indent > layerIndent)) {
-        const m = /^([^:]+):\s*(.*)$/.exec(body)
-        if (m !== null) {
-          const key = m[1].trim()
-          const value = unquote(m[2].trim())
-          if (key === "name") {
-            layerEntry.name = value
-            layerSub = null
-          } else if (key === "match" || key === listKey) {
-            layerSub = key
-            if (value !== "") layerEntry[key].push(...parseInlineList(m[2]))
-          }
-        }
-      }
+      consumeArchSectionLine(config, section, raw, t, st, path, i)
       continue
     }
     if ((section === "rules" || section === "harnessRules") && /^\s/.test(raw)) {
-      const m = /^([^:]+):\s*(.*)$/.exec(t)
-      if (m !== null) {
-        const id = m[1].trim()
-        const sev = unquote(m[2].trim())
-        if (sev !== "off" && sev !== "warning" && sev !== "error") {
-          throw new Error(`slop-gate: ${path}:${i + 1}: недопустимое severity "${sev}" (ожидается off, warning или error)`)
-        }
-        const isHarness = section === "harnessRules"
-        const known = isHarness ? HARNESS_RULE_MAP.has(id) : RULE_BY_ID.has(id)
-        if (!known) {
-          const kind = isHarness ? "harness-правило" : "правило"
-          throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное ${kind} "${id}"`)
-        }
-        ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
-      }
+      consumeRuleSeverityLine(config, section, t, path, i)
       continue
     }
     if (section === "overrides" && (t.startsWith("-") || /^\s/.test(raw))) {
-      const indent = raw.length - raw.trimStart().length
-      let body = t
-      if (body.startsWith("-")) {
-        if (entry === null || indent <= entryIndent) {
-          entry = { paths: [], rules: new Map() }
-          entryIndent = indent
-          sub = null
-          config.overrides.push(entry)
-          body = body.slice(1).trim()
-        } else {
-          if (sub === "paths") {
-            const item = unquote(body.slice(1).trim())
-            if (item !== "") entry.paths.push(normalizePattern(item))
-          }
-          continue
-        }
-      }
-      if (entry !== null && (body !== t || indent > entryIndent)) {
-        const m = /^([^:]+):\s*(.*)$/.exec(body)
-        if (m !== null) {
-          const key = m[1].trim()
-          const value = unquote(m[2].trim())
-          if (key === "paths") {
-            sub = "paths"
-            if (value !== "") entry.paths.push(normalizePattern(value))
-          } else if (key === "rules") {
-            sub = "rules"
-          } else {
-            if (value !== "off" && value !== "warning" && value !== "error") {
-              throw new Error(`slop-gate: ${path}:${i + 1}: недопустимое severity "${value}" (ожидается off, warning или error)`)
-            }
-            if (!RULE_BY_ID.has(key)) {
-              throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное правило "${key}"`)
-            }
-            entry.rules.set(key, value)
-          }
-        }
-      }
+      consumeOverrideSectionLine(config, raw, t, st, path, i)
       continue
     }
     const top = /^(\S[^:]*):\s*(.*)$/.exec(raw)
     if (top === null) {
-      section = null
+      st.section = null
       continue
     }
     const key = top[1].trim()
-    const value = unquote(top[2].trim())
-    if (key === "maxCommentLength") {
-      const n = Number(value)
-      if (!Number.isInteger(n) || n <= 0) {
-        throw new Error(`slop-gate: ${path}:${i + 1}: maxCommentLength должен быть положительным целым`)
-      }
-      config.maxCommentLength = n
-      section = null
+    const value = unquoteConfigValue(top[2].trim())
+    if (applyScalarConfigKey(config, key, value, path, i)) {
+      st.section = null
     } else if (key === "excludePaths") {
-      section = "excludePaths"
+      st.section = "excludePaths"
       if (value !== "") config.excludePaths.push(normalizePattern(value))
     } else if (key === "generatedPaths") {
-      section = "generatedPaths"
+      st.section = "generatedPaths"
       if (value !== "") config.generatedPaths.push(normalizePattern(value))
-    } else if (key === "scanGenerated") {
-      if (value !== "true" && value !== "false") {
-        throw new Error(`slop-gate: ${path}:${i + 1}: scanGenerated должен быть true или false`)
-      }
-      config.scanGenerated = value === "true"
-      section = null
-    } else if (key === "ticketPattern") {
-      if (value === "") {
-        throw new Error(`slop-gate: ${path}:${i + 1}: ticketPattern должен быть непустым регулярным выражением`)
-      }
-      try {
-        assertSafeRegexSource(value, "ticketPattern")
-        config.ticketPattern = new RegExp(value).source
-      } catch (error) {
-        throw new Error(`slop-gate: ${path}:${i + 1}: ticketPattern небезопасен или не компилируется как RegExp: ${String(error.message ?? error)}`)
-      }
-      section = null
-    } else if (key === "archMaxFileLines") {
-      const n = Number(value)
-      if (!Number.isInteger(n) || n <= 0) {
-        throw new Error(`slop-gate: ${path}:${i + 1}: archMaxFileLines должен быть положительным целым`)
-      }
-      config.archMaxFileLines = n
-      section = null
-    } else if (key === "archMaxDirEntries") {
-      const n = Number(value)
-      if (!Number.isInteger(n) || n <= 0) {
-        throw new Error(`slop-gate: ${path}:${i + 1}: archMaxDirEntries должен быть положительным целым`)
-      }
-      config.archMaxDirEntries = n
-      section = null
-    } else if (key === "cloneMinLines") {
-      const n = Number(value)
-      if (!Number.isInteger(n) || n < 4) {
-        throw new Error(`slop-gate: ${path}:${i + 1}: cloneMinLines должен быть целым >= 4`)
-      }
-      config.cloneMinLines = n
-      section = null
     } else if (key === "archAllowCycles") {
-      section = "archAllowCycles"
+      st.section = "archAllowCycles"
       if (value !== "") config.archAllowCycles.push(value)
     } else if (key === "uiAllowTokens") {
-      section = "uiAllowTokens"
+      st.section = "uiAllowTokens"
       if (value !== "") config.uiAllowTokens.push(value)
     } else if (key === "proseProtectTerms") {
-      section = "proseProtectTerms"
+      st.section = "proseProtectTerms"
       if (value !== "") config.proseProtectTerms.push(value)
-    } else if (key === "proseRhythm") {
-      if (value !== "true" && value !== "false") {
-        throw new Error(`slop-gate: ${path}:${i + 1}: proseRhythm должен быть true или false`)
-      }
-      config.proseRhythm = value === "true"
-      section = null
     } else if (key === "archLayers" || key === "archForbiddenCapabilities") {
-      section = key
-      layerEntry = null
-      layerSub = null
+      st.section = key
+      st.layerEntry = null
+      st.layerSub = null
     } else if (key === "harnessRules") {
-      section = "harnessRules"
+      st.section = "harnessRules"
     } else if (key === "rules") {
-      section = "rules"
+      st.section = "rules"
     } else if (key === "overrides") {
-      section = "overrides"
-      entry = null
-      sub = null
+      st.section = "overrides"
+      st.entry = null
+      st.sub = null
     } else if (RULE_BY_ID.has(key)) {
       throw new Error(`slop-gate: ${path}:${i + 1}: "${key}" — id правила; override severity пишется внутри секции rules: с отступом в два пробела`)
     } else {
-      section = null
+      st.section = null
     }
   }
   return config

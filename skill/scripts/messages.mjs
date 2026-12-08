@@ -204,7 +204,7 @@ export const HELP_RU = [
   "  --self-test         саботаж-тест детектора",
   "",
   "Флаги: --strict (warning тоже блокируют), --annotations (::error/::warning workflow-команды GitHub Actions в text-выводе), --format <text|json|sarif|agent> (формат вывода), --lang <ru|en> (язык сообщений), --version/-V, --help/-h",
-  "       --max-file-lines <N>, --max-dir-entries <N>, --layers <json|file>, --arch-engine <native|auto|deslop-please>, --clone-min-lines <N>",
+  "       --max-file-lines <N>, --max-dir-entries <N>, --max-function-lines <N>, --layers <json|file>, --arch-engine <native|auto|deslop-please>, --clone-min-lines <N>",
   "       --fix-suggestions  после обычного вывода режимов scan/--staged/--diff/--stdin-path печатает строку fix-suggestions: <JSON-массив правок, которые применил бы --fix>; при --format json/sarif строка уходит в stderr",
   "Коды выхода: 0 — чисто; 1 — гейт сработал; 2 — ошибка использования или git",
 ]
@@ -268,7 +268,7 @@ export const HELP_EN = [
   "  --self-test         detector sabotage test",
   "",
   "Flags: --strict (warnings also block), --annotations (::error/::warning GitHub Actions workflow commands in text output), --format <text|json|sarif|agent> (output format), --lang <ru|en> (message language), --version/-V, --help/-h",
-  "       --max-file-lines <N>, --max-dir-entries <N>, --layers <json|file>, --arch-engine <native|auto|deslop-please>, --clone-min-lines <N>",
+  "       --max-file-lines <N>, --max-dir-entries <N>, --max-function-lines <N>, --layers <json|file>, --arch-engine <native|auto|deslop-please>, --clone-min-lines <N>",
   "       --fix-suggestions  after the normal output of scan/--staged/--diff/--stdin-path, print one fix-suggestions: <JSON array of the edits --fix would apply> line; with --format json/sarif the line goes to stderr",
   "Exit codes: 0 — clean; 1 — gate fired; 2 — usage or git error",
 ]

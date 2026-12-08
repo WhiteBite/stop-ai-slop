@@ -1,0 +1,122 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { checkIntegrityFile } from "../../src/integrity/checks.mjs"
+import { checkArch, findLongFunctions } from "../../src/arch/checks.mjs"
+import { PROFILES, profileFor } from "../../src/profiles.mjs"
+
+const rules = (f) => f.map((x) => x.rule)
+
+export default async function ({ check }) {
+  const dbgJs = checkIntegrityFile("src/a.ts", ["export function run() {", "  debugger;", "}"])
+  const dbgPy = checkIntegrityFile("src/a.py", ["import pdb", "def run():", "    pdb.set_trace()"])
+  const dbgBp = checkIntegrityFile("src/a.py", ["def run():", "    breakpoint()"])
+  const dbgTest = checkIntegrityFile("foo.test.ts", ["it(\"x\", () => { debugger; })"])
+  const dbgClean = checkIntegrityFile("src/a.ts", ["const s = \"debugger;\"", "// debugger; in comment"])
+  check(
+    "integrity-debug-residue: debugger/breakpoint/pdb.set_trace/import pdb пойманы везде, строка и комментарий чисты",
+    dbgJs.some((f) => f.rule === "integrity/debug-residue") &&
+      dbgPy.filter((f) => f.rule === "integrity/debug-residue").length === 2 &&
+      dbgBp.some((f) => f.rule === "integrity/debug-residue") &&
+      dbgTest.some((f) => f.rule === "integrity/debug-residue") &&
+      !dbgClean.some((f) => f.rule === "integrity/debug-residue"),
+    JSON.stringify({ js: rules(dbgJs), py: rules(dbgPy), bp: rules(dbgBp), test: rules(dbgTest), clean: rules(dbgClean) }),
+  )
+
+  const etJsInline = checkIntegrityFile("foo.test.ts", ['it("works", () => {})'])
+  const etJsOpen = checkIntegrityFile("foo.test.ts", ['it("works", () => {', "  // pending", "})"])
+  const etJsReal = checkIntegrityFile("foo.test.ts", ['it("works", () => {', "  expect(1).toBe(1)", "})"])
+  const etPy = checkIntegrityFile("tests/test_x.py", ["def test_x():", "    pass"])
+  const etPyDots = checkIntegrityFile("tests/test_x.py", ["def test_y():", "    ..."])
+  const etNonTest = checkIntegrityFile("src/a.ts", ['it("works", () => {})'])
+  check(
+    "integrity-empty-test: пустые it/def test пойманы, реальные и не-тестовые файлы чисты",
+    etJsInline.some((f) => f.rule === "integrity/empty-test") &&
+      etJsOpen.some((f) => f.rule === "integrity/empty-test") &&
+      !etJsReal.some((f) => f.rule === "integrity/empty-test") &&
+      etPy.some((f) => f.rule === "integrity/empty-test") &&
+      etPyDots.some((f) => f.rule === "integrity/empty-test") &&
+      !etNonTest.some((f) => f.rule === "integrity/empty-test"),
+    JSON.stringify({ inline: rules(etJsInline), open: rules(etJsOpen), real: rules(etJsReal), py: rules(etPy), dots: rules(etPyDots), nonTest: rules(etNonTest) }),
+  )
+
+  const ppInline = checkIntegrityFile("src/a.py", ["def helper(): pass"])
+  const ppOpen = checkIntegrityFile("src/a.py", ["def stub():", "    ..."])
+  const ppReal = checkIntegrityFile("src/a.py", ["def work():", "    return 1"])
+  const ppOverload = checkIntegrityFile("src/a.py", ["@overload", "def f(x: int) -> int:", "    ..."])
+  const ppPyi = checkIntegrityFile("src/a.pyi", ["def f() -> int:", "    ..."])
+  const ppTestFile = checkIntegrityFile("tests/test_a.py", ["def helper():", "    pass"])
+  check(
+    "integrity-py-pass-body: def с pass/... пойман, overload/.pyi/реализация/тест-файл чисты",
+    ppInline.some((f) => f.rule === "integrity/py-pass-body") &&
+      ppOpen.some((f) => f.rule === "integrity/py-pass-body") &&
+      !ppReal.some((f) => f.rule === "integrity/py-pass-body") &&
+      !ppOverload.some((f) => f.rule === "integrity/py-pass-body") &&
+      !ppPyi.some((f) => f.rule === "integrity/py-pass-body") &&
+      !ppTestFile.some((f) => f.rule === "integrity/py-pass-body"),
+    JSON.stringify({ inline: rules(ppInline), open: rules(ppOpen), real: rules(ppReal), overload: rules(ppOverload), pyi: rules(ppPyi), testFile: rules(ppTestFile) }),
+  )
+
+  const ecJsComment = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "  // TODO: handle", "}"])
+  const ecPyComment = checkIntegrityFile("src/a.py", ["try:", "    x()", "except Exception:", "    # why", "    pass"])
+  const ecGoComment = checkIntegrityFile("src/a.go", ["if err != nil {", "  // TODO", "}"])
+  const ecHandled = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "  log(e)", "}"])
+  check(
+    "integrity-empty-catch: comment-only тела catch/except/if err пойманы, обработанный чист",
+    ecJsComment.some((f) => f.rule === "integrity/empty-catch") &&
+      ecPyComment.some((f) => f.rule === "integrity/empty-catch") &&
+      ecGoComment.some((f) => f.rule === "integrity/empty-catch") &&
+      !ecHandled.some((f) => f.rule === "integrity/empty-catch"),
+    JSON.stringify({ js: rules(ecJsComment), py: rules(ecPyComment), go: rules(ecGoComment), handled: rules(ecHandled) }),
+  )
+
+  const jsLong = "export function f() {\n" + Array.from({ length: 20 }, (_, k) => `  const x${k} = ${k}`).join("\n") + "\n  return x0\n}\n"
+  const jsShort = "export function f() {\n  return 1\n}\n"
+  const pyLong = "def f():\n" + Array.from({ length: 20 }, (_, k) => `    x${k} = ${k}`).join("\n") + "\n    return x0\n"
+  const goLong = "func F() int {\n" + Array.from({ length: 20 }, (_, k) => `\tx${k} := ${k}`).join("\n") + "\n\treturn x0\n}\n"
+  const rsLong = "fn f() -> i32 {\n" + Array.from({ length: 20 }, (_, k) => `    let x${k} = ${k};`).join("\n") + "\n    x0\n}\n"
+  const shText = "f() {\n" + Array.from({ length: 30 }, (_, k) => `  echo ${k}`).join("\n") + "\n}\n"
+  const ifLine = "export function g() {\n  if (true) {\n" + Array.from({ length: 20 }, (_, k) => `    const y${k} = ${k}`).join("\n") + "\n    return y0\n  }\n  return 0\n}\n"
+  check(
+    "arch-long-function: js/py/go/rust длинные функции пойманы, короткая и shell чисты",
+    findLongFunctions(jsLong, profileFor("a.ts"), 10).length === 1 &&
+      findLongFunctions(jsShort, profileFor("a.ts"), 10).length === 0 &&
+      findLongFunctions(pyLong, PROFILES.py, 10).length === 1 &&
+      findLongFunctions(goLong, profileFor("a.go"), 10).length === 1 &&
+      findLongFunctions(rsLong, profileFor("a.rs"), 10).length === 1 &&
+      findLongFunctions(shText, profileFor("a.sh") ?? PROFILES.legacy, 10).length === 0 &&
+      findLongFunctions(ifLine, profileFor("a.ts"), 10).every((h) => h.lineNo === 1),
+    JSON.stringify({
+      js: findLongFunctions(jsLong, profileFor("a.ts"), 10),
+      py: findLongFunctions(pyLong, PROFILES.py, 10),
+      go: findLongFunctions(goLong, profileFor("a.go"), 10),
+      rs: findLongFunctions(rsLong, profileFor("a.rs"), 10),
+      ifLine: findLongFunctions(ifLine, profileFor("a.ts"), 10),
+    }),
+  )
+
+  const tplText =
+    "export function wrap() {\n  const t = `a {\nb }\n`\n  return t\n}\nexport function tail() {\n" +
+    Array.from({ length: 20 }, (_, k) => `  const x${k} = ${k}`).join("\n") +
+    "\n  return x0\n}\n"
+  const tplHits = findLongFunctions(tplText, profileFor("a.ts"), 10)
+  check(
+    "arch-long-function-template: скобки внутри multiline template literal не ломают подсчёт функции",
+    tplHits.length === 1 && tplHits[0].lineNo === 7,
+    JSON.stringify(tplHits),
+  )
+
+  const dir = mkdtempSync(join(tmpdir(), "slop-lf-"))
+  try {
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "big.ts"), jsLong)
+    const findings = checkArch(["."], dir, { maxFunctionLines: 10 })
+    check(
+      "arch-long-function-checkarch: checkArch выдаёт arch/long-function с lineNo и reason",
+      findings.some((f) => f.rule === "arch/long-function" && f.rel === "src/big.ts" && f.lineNo === 1 && /SLOC function/.test(f.reason ?? "")),
+      JSON.stringify(findings.filter((f) => f.rule === "arch/long-function")),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}

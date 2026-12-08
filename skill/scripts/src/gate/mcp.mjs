@@ -9,7 +9,7 @@ import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "../runtime/report.mjs"
 import { genContext } from "../generated.mjs"
 import { checkIntegrityFiles } from "../integrity/checks.mjs"
-import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC } from "../arch/checks.mjs"
+import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_FUNCTION_SLOC } from "../arch/checks.mjs"
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
 import { T } from "../runtime/i18n.mjs"
@@ -133,6 +133,7 @@ export function mcpCallTool(name, args, protocolVersion) {
       genCtx: genContext(root, config),
       maxFileLines: config?.archMaxFileLines ?? DEFAULT_MAX_FILE_SLOC,
       maxDirEntries: config?.archMaxDirEntries ?? DEFAULT_MAX_DIR_ENTRIES,
+      maxFunctionLines: config?.archMaxFunctionLines ?? DEFAULT_MAX_FUNCTION_SLOC,
       allowCycles: config?.archAllowCycles ?? [],
       layers: config?.archLayers ?? [],
       minLines: config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,

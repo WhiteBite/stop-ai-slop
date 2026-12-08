@@ -31,3 +31,25 @@ pub const TS_EXT_RE: (&str, &str) = ("\\.(?:ts|tsx|mts|cts)$", "i");
 pub const PY_EXT_RE: (&str, &str) = ("\\.pyi?$", "i");
 #[rustfmt::skip]
 pub const GO_EXT_RE: (&str, &str) = ("\\.go$", "i");
+#[rustfmt::skip]
+pub const DEBUG_RESIDUE_RE: (&str, &str) = ("\\bdebugger\\s*(?:;|$)", "");
+#[rustfmt::skip]
+pub const PY_DEBUG_RESIDUE_RES: &[(&str, &str)] = &[("\\bbreakpoint\\s*\\(\\s*\\)", ""), ("\\b(?:pdb|ipdb)\\s*\\.\\s*set_trace\\s*\\(", ""), ("^\\s*import\\s+(?:pdb|ipdb)\\b", ""), ("^\\s*from\\s+(?:pdb|ipdb)\\s+import\\b", "")];
+#[rustfmt::skip]
+pub const EMPTY_TEST_INLINE_RES: &[(&str, &str)] = &[("\\b(?:it|test|specify)\\s*\\(.*=>\\s*\\{\\s*\\}\\s*\\)\\s*\\)?\\s*;?\\s*$", ""), ("\\b(?:it|test|specify)\\s*\\(.*function\\s*(?:[A-Za-z_$][\\w$]*)?\\s*\\([^)]*\\)\\s*\\{\\s*\\}\\s*\\)\\s*\\)?\\s*;?\\s*$", "")];
+#[rustfmt::skip]
+pub const EMPTY_TEST_OPEN_RES: &[(&str, &str)] = &[("\\b(?:it|test|specify)\\s*\\(.*=>\\s*\\{\\s*$", ""), ("\\b(?:it|test|specify)\\s*\\(.*function\\s*(?:[A-Za-z_$][\\w$]*)?\\s*\\([^)]*\\)\\s*\\{\\s*$", "")];
+#[rustfmt::skip]
+pub const EMPTY_TEST_CLOSE_RE: (&str, &str) = ("^\\s*\\}\\s*\\)\\s*;?\\s*$", "");
+#[rustfmt::skip]
+pub const PY_TEST_DEF_INLINE_RE: (&str, &str) = ("^\\s*(?:async\\s+)?def\\s+test\\w*\\s*\\([^)]*\\)\\s*:\\s*(?:pass|\\.\\.\\.)\\s*(?:#.*)?$", "");
+#[rustfmt::skip]
+pub const PY_TEST_DEF_OPEN_RE: (&str, &str) = ("^\\s*(?:async\\s+)?def\\s+test\\w*\\s*\\([^)]*\\)\\s*:\\s*(?:#.*)?$", "");
+#[rustfmt::skip]
+pub const PY_DEF_INLINE_PASS_RE: (&str, &str) = ("^\\s*(?:async\\s+)?def\\s+[A-Za-z_]\\w*\\s*\\([^)]*\\)\\s*:\\s*(?:pass|\\.\\.\\.)\\s*(?:#.*)?$", "");
+#[rustfmt::skip]
+pub const PY_DEF_OPEN_RE: (&str, &str) = ("^\\s*(?:async\\s+)?def\\s+[A-Za-z_]\\w*\\s*\\([^)]*\\)\\s*:\\s*(?:#.*)?$", "");
+#[rustfmt::skip]
+pub const PY_PASS_STMT_RE: (&str, &str) = ("^\\s*(?:pass|\\.\\.\\.)\\s*(?:#.*)?$", "");
+#[rustfmt::skip]
+pub const PY_STUB_DECORATOR_RE: (&str, &str) = ("^\\s*@\\s*(?:overload|abstractmethod|abstract|type_check_only|no_type_check)\\b", "");

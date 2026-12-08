@@ -2,8 +2,8 @@ import { isHarnessConfig, isBaselineFile } from "./file-policy.mjs"
 export { HARNESS_CONFIG_RE, BASELINE_FILE_RE, isHarnessConfig, isBaselineFile } from "./file-policy.mjs"
 import { join } from "node:path"
 import { isExcludedPath, toRel } from "../runtime/paths.mjs"
-import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, profileFor } from "../profiles.mjs"
-import { makeLineClassifier } from "../runtime/classify.mjs"
+import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, inlineMarkerAt, profileFor } from "../profiles.mjs"
+import { cutInlineComment, makeLineClassifier, stripQuotedLiterals } from "../runtime/classify.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable, readScannableSnapshot } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
@@ -59,6 +59,34 @@ export const STUB_THROW_RES = [
   /\bpanic\s*\(\s*"[^"]*(?:not\s+implemented|todo|unimplemented)[^"]*"\s*\)/i,
 ]
 
+export const DEBUG_RESIDUE_RE = /\bdebugger\s*(?:;|$)/
+
+export const PY_DEBUG_RESIDUE_RES = [
+  /\bbreakpoint\s*\(\s*\)/,
+  /\b(?:pdb|ipdb)\s*\.\s*set_trace\s*\(/,
+  /^\s*import\s+(?:pdb|ipdb)\b/,
+  /^\s*from\s+(?:pdb|ipdb)\s+import\b/,
+]
+
+export const EMPTY_TEST_INLINE_RES = [
+  /\b(?:it|test|specify)\s*\(.*=>\s*\{\s*\}\s*\)\s*\)?\s*;?\s*$/,
+  /\b(?:it|test|specify)\s*\(.*function\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)\s*\{\s*\}\s*\)\s*\)?\s*;?\s*$/,
+]
+
+export const EMPTY_TEST_OPEN_RES = [
+  /\b(?:it|test|specify)\s*\(.*=>\s*\{\s*$/,
+  /\b(?:it|test|specify)\s*\(.*function\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)\s*\{\s*$/,
+]
+
+export const EMPTY_TEST_CLOSE_RE = /^\s*\}\s*\)\s*;?\s*$/
+
+export const PY_TEST_DEF_INLINE_RE = /^\s*(?:async\s+)?def\s+test\w*\s*\([^)]*\)\s*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$/
+export const PY_TEST_DEF_OPEN_RE = /^\s*(?:async\s+)?def\s+test\w*\s*\([^)]*\)\s*:\s*(?:#.*)?$/
+export const PY_DEF_INLINE_PASS_RE = /^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\([^)]*\)\s*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$/
+export const PY_DEF_OPEN_RE = /^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\([^)]*\)\s*:\s*(?:#.*)?$/
+export const PY_PASS_STMT_RE = /^\s*(?:pass|\.\.\.)\s*(?:#.*)?$/
+export const PY_STUB_DECORATOR_RE = /^\s*@\s*(?:overload|abstractmethod|abstract|type_check_only|no_type_check)\b/
+
 export const ASSERT_RE =
   /\b(?:expect|assert|assertEqual|assertEquals|assertNotEqual|assertTrue|assertFalse|assertThrows|assertRejects|assertDeepStrictEqual|assertStrictEqual|assert_eq|assert_ne|debug_assert|check)\s*[!(]|\bassert\.[A-Za-z_]\w*\s*\(|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\bassert\s+\S/
 
@@ -104,33 +132,6 @@ function hasFileSuppress(lines, ruleId) {
   return false
 }
 
-function stripQuotedLiterals(line) {
-  let out = ""
-  let quote = null
-  let esc = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (quote !== null) {
-      if (esc) {
-        esc = false
-      } else if (ch === "\\") {
-        esc = true
-      } else if (ch === quote) {
-        quote = null
-        out += " "
-      }
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch
-      out += " "
-    } else {
-      out += ch
-    }
-  }
-  return out
-}
-
 function extractInlineComment(line, profile) {
   if (!profile) return ""
   let quote = null
@@ -156,12 +157,50 @@ function extractInlineComment(line, profile) {
   return ""
 }
 
+function liveCode(raw, profile) {
+  const m = inlineMarkerAt(raw, profile)
+  return m === null ? raw : raw.slice(0, m.idx)
+}
+
+const SKIP_KINDS = new Set(["blank", "comment", "doc"])
+
+function nextCodeIndex(kinds, from) {
+  let j = from
+  while (j < kinds.length && SKIP_KINDS.has(kinds[j])) j++
+  return j
+}
+
+function bodyOnlyPass(lines, kinds, defIndex) {
+  const defIndent = (lines[defIndex].match(/^\s*/) ?? [""])[0].length
+  let saw = false
+  for (let j = defIndex + 1; j < lines.length; j++) {
+    const kind = kinds[j]
+    if (kind === "blank" || kind === "comment" || kind === "doc") continue
+    const ind = (lines[j].match(/^\s*/) ?? [""])[0].length
+    if (ind <= defIndent) break
+    saw = true
+    if (!PY_PASS_STMT_RE.test(lines[j])) return false
+  }
+  return saw
+}
+
+function hasStubDecorator(lines, kinds, defIndex) {
+  for (let j = defIndex - 1; j >= 0; j--) {
+    const kind = kinds[j]
+    if (kind === "blank" || kind === "comment") continue
+    if (kind !== "code" || !lines[j].trimStart().startsWith("@")) return false
+    if (PY_STUB_DECORATOR_RE.test(lines[j])) return true
+  }
+  return false
+}
+
 export function checkIntegrityFile(rel, lines, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const profile = profileFor(normRel) ?? PROFILES.legacy
   const classify = makeLineClassifier(profile)
   const testFile = isTestFile(normRel)
   const pyFile = PY_EXT_RE.test(normRel)
+  const pyiFile = /\.pyi$/i.test(normRel)
   const goFile = GO_EXT_RE.test(normRel)
   const tsFile = TS_EXT_RE.test(normRel)
   const allowedLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
@@ -184,6 +223,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
   }
 
   const kinds = lines.map((raw) => classify(raw))
+  const bareAt = (j) => (kinds[j] === "code" ? cutInlineComment(stripQuotedLiterals(lines[j]), profile) : "")
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1
@@ -192,6 +232,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     const kind = kinds[i]
     const isCode = kind === "code"
     const codeNoStrings = isCode ? stripQuotedLiterals(raw) : ""
+    const bare = isCode ? cutInlineComment(codeNoStrings, profile) : ""
 
     if (testFile && isCode && !isSuppressed(i, "integrity/test-skip")) {
       if (TEST_SKIP_RES.some((re) => re.test(codeNoStrings))) {
@@ -213,14 +254,12 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
           emptyCatchReason = raw.trim()
         } else if (/^\s*except\b[^:]*:\s*(?:#.*)?$/.test(raw)) {
           const exceptIndent = raw.match(/^\s*/)[0].length
-          let j = i + 1
-          while (j < lines.length && lines[j].trim() === "") j++
-          if (j < lines.length) {
+          const j = nextCodeIndex(kinds, i + 1)
+          if (j < lines.length && kinds[j] === "code") {
             const nextRaw = lines[j]
             const nextIndent = nextRaw.match(/^\s*/)[0].length
             if (nextIndent > exceptIndent && /^\s*(?:pass|\.\.\.)\s*(?:#.*)?$/.test(nextRaw)) {
-              let k = j + 1
-              while (k < lines.length && lines[k].trim() === "") k++
+              const k = nextCodeIndex(kinds, j + 1)
               const nextStmtIndent = k < lines.length ? lines[k].match(/^\s*/)[0].length : 0
               if (k >= lines.length || nextStmtIndent <= exceptIndent) emptyCatchReason = "except: pass"
             }
@@ -230,19 +269,17 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         if (/\bif\s+err\s*!=\s*nil\s*\{\s*\}/.test(codeNoStrings)) {
           emptyCatchReason = "if err != nil {}"
         } else if (/\bif\s+err\s*!=\s*nil\s*\{\s*$/.test(codeNoStrings)) {
-          let j = i + 1
-          while (j < lines.length && lines[j].trim() === "") j++
-          if (j < lines.length && /^\s*\}\s*$/.test(lines[j])) emptyCatchReason = "empty if err != nil block"
+          const j = nextCodeIndex(kinds, i + 1)
+          if (j < lines.length && kinds[j] === "code" && /^\s*\}\s*$/.test(bareAt(j))) emptyCatchReason = "empty if err != nil block"
         }
       } else {
         if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(codeNoStrings)) {
           emptyCatchReason = "catch {}"
         } else if (PROMISE_EMPTY_CATCH_RE.test(codeNoStrings)) {
           emptyCatchReason = ".catch(() => {})"
-        } else if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/.test(codeNoStrings)) {
-          let j = i + 1
-          while (j < lines.length && lines[j].trim() === "") j++
-          if (j < lines.length && /^\s*\}\s*(?:finally\b.*)?$/.test(lines[j])) emptyCatchReason = "empty catch block"
+        } else if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/.test(bare)) {
+          const j = nextCodeIndex(kinds, i + 1)
+          if (j < lines.length && kinds[j] === "code" && /^\s*\}\s*(?:finally\b.*)?$/.test(bareAt(j))) emptyCatchReason = "empty catch block"
         }
       }
       if (emptyCatchReason !== null) {
@@ -253,6 +290,62 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
           lineNo,
           lines: [raw],
           reason: emptyCatchReason,
+        })
+      }
+    }
+
+    if (
+      isCode &&
+      !PROSE_PROFILES.has(profile) &&
+      !isSuppressed(i, "integrity/debug-residue") &&
+      (DEBUG_RESIDUE_RE.test(bare) || (pyFile && PY_DEBUG_RESIDUE_RES.some((re) => re.test(bare))))
+    ) {
+      findings.push({
+        rel: normRel,
+        rule: "integrity/debug-residue",
+        severity: "error",
+        lineNo,
+        lines: [raw],
+        reason: raw.trim().slice(0, 80),
+      })
+    }
+
+    if (testFile && isCode && !PROSE_PROFILES.has(profile) && !isSuppressed(i, "integrity/empty-test")) {
+      const live = liveCode(raw, profile)
+      const empty = pyFile
+        ? PY_TEST_DEF_INLINE_RE.test(live) ||
+          (PY_TEST_DEF_OPEN_RE.test(live) && bodyOnlyPass(lines, kinds, i))
+        : EMPTY_TEST_INLINE_RES.some((re) => re.test(live)) ||
+          (EMPTY_TEST_OPEN_RES.some((re) => re.test(live)) &&
+            (() => {
+              const j = nextCodeIndex(kinds, i + 1)
+              return j < lines.length && kinds[j] === "code" && EMPTY_TEST_CLOSE_RE.test(bareAt(j))
+            })())
+      if (empty) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/empty-test",
+          severity: "warning",
+          lineNo,
+          lines: [raw],
+          reason: raw.trim().slice(0, 80),
+        })
+      }
+    }
+
+    if (pyFile && !testFile && !pyiFile && isCode && !isSuppressed(i, "integrity/py-pass-body")) {
+      const live = liveCode(raw, profile)
+      const stub =
+        PY_DEF_INLINE_PASS_RE.test(live) ||
+        (PY_DEF_OPEN_RE.test(live) && bodyOnlyPass(lines, kinds, i) && !hasStubDecorator(lines, kinds, i))
+      if (stub) {
+        findings.push({
+          rel: normRel,
+          rule: "integrity/py-pass-body",
+          severity: "warning",
+          lineNo,
+          lines: [raw],
+          reason: raw.trim().slice(0, 80),
         })
       }
     }

@@ -9,7 +9,7 @@ use crate::{
 use regress::Regex;
 use slop_core::{
     classify::{LineClassifier, LineKind},
-    profiles::{by_name, profile_for, Profile},
+    profiles::{by_name, inline_marker_at, profile_for, Profile},
     Finding, Severity,
 };
 use std::{collections::HashSet, sync::OnceLock};
@@ -60,12 +60,22 @@ macro_rules! local_pattern {
         }
     };
 }
+pattern!(debug_residue, DEBUG_RESIDUE_RE);
+patterns!(py_debug_residue, PY_DEBUG_RESIDUE_RES);
+patterns!(empty_test_inline, EMPTY_TEST_INLINE_RES);
+patterns!(empty_test_open, EMPTY_TEST_OPEN_RES);
+pattern!(empty_test_close, EMPTY_TEST_CLOSE_RE);
+pattern!(py_test_def_inline, PY_TEST_DEF_INLINE_RE);
+pattern!(py_test_def_open, PY_TEST_DEF_OPEN_RE);
+pattern!(py_def_inline_pass, PY_DEF_INLINE_PASS_RE);
+pattern!(py_def_open, PY_DEF_OPEN_RE);
+pattern!(py_pass_stmt, PY_PASS_STMT_RE);
+pattern!(py_stub_decorator, PY_STUB_DECORATOR_RE);
 local_pattern!(
     py_except_pass,
     r"^\s*except\b[^:]*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$"
 );
 local_pattern!(py_except, r"^\s*except\b[^:]*:\s*(?:#.*)?$");
-local_pattern!(py_pass, r"^\s*(?:pass|\.\.\.)\s*(?:#.*)?$");
 local_pattern!(go_empty, r"\bif\s+err\s*!=\s*nil\s*\{\s*\}");
 local_pattern!(go_open, r"\bif\s+err\s*!=\s*nil\s*\{\s*$");
 local_pattern!(go_close, r"^\s*\}\s*$");
@@ -87,11 +97,95 @@ fn indent(s: &str) -> usize {
         .map(char::len_utf16)
         .sum()
 }
-fn next_line(lines: &[&str], from: usize) -> Option<usize> {
-    (from..lines.len()).find(|&i| !trim(lines[i]).is_empty())
-}
 fn any(re: &[Regex], text: &str) -> bool {
     re.iter().any(|re| regex_match(re, text))
+}
+
+fn cut_inline_comment<'a>(code: &'a str, profile: &Profile) -> &'a str {
+    let mut cut = code.len();
+    if profile.prefixes.contains(&"/*") {
+        if let Some(i) = code.find("/*") {
+            cut = i;
+        }
+    }
+    for marker in ["//", "#", "--"] {
+        if !profile.prefixes.contains(&marker) {
+            continue;
+        }
+        if let Some(i) = code.find(marker) {
+            if i < cut {
+                cut = i;
+            }
+        }
+    }
+    &code[..cut]
+}
+
+fn live_code<'a>(raw: &'a str, profile: &Profile) -> &'a str {
+    match inline_marker_at(raw, profile) {
+        Some(m) => &raw[..m.byte_offset],
+        None => raw,
+    }
+}
+
+fn next_code_index(kinds: &[LineKind], from: usize) -> usize {
+    let mut j = from;
+    while j < kinds.len()
+        && matches!(
+            kinds[j],
+            LineKind::Blank | LineKind::Comment | LineKind::Doc
+        )
+    {
+        j += 1;
+    }
+    j
+}
+
+fn body_only_pass(lines: &[&str], kinds: &[LineKind], def_index: usize) -> bool {
+    let def_indent = indent(lines[def_index]);
+    let mut saw = false;
+    for j in def_index + 1..lines.len() {
+        if matches!(
+            kinds[j],
+            LineKind::Blank | LineKind::Comment | LineKind::Doc
+        ) {
+            continue;
+        }
+        if indent(lines[j]) <= def_indent {
+            break;
+        }
+        saw = true;
+        if !regex_match(py_pass_stmt(), lines[j]) {
+            return false;
+        }
+    }
+    saw
+}
+
+fn has_stub_decorator(lines: &[&str], kinds: &[LineKind], def_index: usize) -> bool {
+    for j in (0..def_index).rev() {
+        match kinds[j] {
+            LineKind::Blank | LineKind::Comment => continue,
+            LineKind::Code => {
+                if !lines[j].trim_start_matches(js_whitespace).starts_with('@') {
+                    return false;
+                }
+                if regex_match(py_stub_decorator(), lines[j]) {
+                    return true;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
+fn bare_line(lines: &[&str], kinds: &[LineKind], j: usize, profile: &Profile) -> String {
+    if kinds[j] != LineKind::Code {
+        return String::new();
+    }
+    let stripped = strip_quoted_literals(lines[j]);
+    cut_inline_comment(&stripped, profile).to_owned()
 }
 
 pub fn is_test_file(rel: &str) -> bool {
@@ -150,41 +244,64 @@ fn inline_comment<'a>(line: &'a str, profile: &Profile) -> &'a str {
     ""
 }
 
-fn empty_catch(lines: &[&str], index: usize, code: &str, python: bool, go: bool) -> Option<String> {
+fn empty_catch(
+    lines: &[&str],
+    kinds: &[LineKind],
+    index: usize,
+    code: &str,
+    profile: &Profile,
+    python: bool,
+    go: bool,
+) -> Option<String> {
     let raw = lines[index];
     if python {
         if regex_match(py_except_pass(), raw) {
             return Some(trim(raw).to_owned());
         }
         if regex_match(py_except(), raw) {
-            let j = next_line(lines, index + 1)?;
-            if indent(lines[j]) > indent(raw)
-                && regex_match(py_pass(), lines[j])
-                && next_line(lines, j + 1).is_none_or(|k| indent(lines[k]) <= indent(raw))
-            {
-                return Some("except: pass".into());
+            let j = next_code_index(kinds, index + 1);
+            if j < lines.len() && kinds[j] == LineKind::Code {
+                let next = lines[j];
+                if indent(next) > indent(raw)
+                    && regex_match(py_pass_stmt(), next)
+                    && {
+                        let k = next_code_index(kinds, j + 1);
+                        k >= lines.len() || indent(lines[k]) <= indent(raw)
+                    }
+                {
+                    return Some("except: pass".into());
+                }
             }
         }
     } else if go {
         if regex_match(go_empty(), code) {
             return Some("if err != nil {}".into());
         }
-        if regex_match(go_open(), code)
-            && next_line(lines, index + 1).is_some_and(|j| regex_match(go_close(), lines[j]))
-        {
-            return Some("empty if err != nil block".into());
+        if regex_match(go_open(), code) {
+            let j = next_code_index(kinds, index + 1);
+            if j < lines.len()
+                && kinds[j] == LineKind::Code
+                && regex_match(go_close(), &bare_line(lines, kinds, j, profile))
+            {
+                return Some("empty if err != nil block".into());
+            }
         }
     } else {
+        let bare = cut_inline_comment(code, profile);
         if regex_match(catch_empty(), code) {
             return Some("catch {}".into());
         }
         if regex_match(promise_catch(), code) {
             return Some(".catch(() => {})".into());
         }
-        if regex_match(catch_open(), code)
-            && next_line(lines, index + 1).is_some_and(|j| regex_match(catch_close(), lines[j]))
-        {
-            return Some("empty catch block".into());
+        if regex_match(catch_open(), bare) {
+            let j = next_code_index(kinds, index + 1);
+            if j < lines.len()
+                && kinds[j] == LineKind::Code
+                && regex_match(catch_close(), &bare_line(lines, kinds, j, profile))
+            {
+                return Some("empty catch block".into());
+            }
         }
     }
     None
@@ -202,6 +319,7 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
     let profile = profile_for(&rel).unwrap_or_else(|| by_name("legacy").expect("legacy profile"));
     let is_test = is_test_file(&rel);
     let python = regex_match(py_ext(), &rel);
+    let pyi = rel.len() >= 4 && rel[rel.len() - 4..].eq_ignore_ascii_case(".pyi");
     let go = regex_match(go_ext(), &rel);
     let typescript = regex_match(ts_ext(), &rel);
     let mut findings = check_rules_backdoor(&rel, lines, options.only_lines);
@@ -230,6 +348,11 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
         } else {
             String::new()
         };
+        let bare = if code_line {
+            cut_inline_comment(&code, profile)
+        } else {
+            ""
+        };
         let mut add = |rule: &str, severity: Severity, reason: String| {
             if !suppressed(i, rule) {
                 findings.push(
@@ -242,8 +365,44 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             add("integrity/test-skip", Severity::Error, snippet(raw));
         }
         if code_line {
-            if let Some(reason) = empty_catch(lines, i, &code, python, go) {
+            if let Some(reason) = empty_catch(lines, &kinds, i, &code, profile, python, go) {
                 add("integrity/empty-catch", Severity::Error, reason);
+            }
+            if !profile.prose
+                && !suppressed(i, "integrity/debug-residue")
+                && (regex_match(debug_residue(), bare)
+                    || (python && any(py_debug_residue(), bare)))
+            {
+                add("integrity/debug-residue", Severity::Error, snippet(raw));
+            }
+        }
+        if is_test && code_line && !profile.prose && !suppressed(i, "integrity/empty-test") {
+            let live = live_code(raw, profile);
+            let empty = if python {
+                regex_match(py_test_def_inline(), live)
+                    || (regex_match(py_test_def_open(), live)
+                        && body_only_pass(lines, &kinds, i))
+            } else {
+                any(empty_test_inline(), live)
+                    || (any(empty_test_open(), live) && {
+                        let j = next_code_index(&kinds, i + 1);
+                        j < lines.len()
+                            && kinds[j] == LineKind::Code
+                            && regex_match(empty_test_close(), &bare_line(lines, &kinds, j, profile))
+                    })
+            };
+            if empty {
+                add("integrity/empty-test", Severity::Warning, snippet(raw));
+            }
+        }
+        if python && !is_test && !pyi && code_line && !suppressed(i, "integrity/py-pass-body") {
+            let live = live_code(raw, profile);
+            let stub = regex_match(py_def_inline_pass(), live)
+                || (regex_match(py_def_open(), live)
+                    && body_only_pass(lines, &kinds, i)
+                    && !has_stub_decorator(lines, &kinds, i));
+            if stub {
+                add("integrity/py-pass-body", Severity::Warning, snippet(raw));
             }
         }
         if !is_test {
