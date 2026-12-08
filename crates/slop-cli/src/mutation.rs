@@ -5,15 +5,16 @@ use crate::{
 };
 use regress::Regex;
 use serde_json::{json, Value};
-use slop_core::{baseline::js_trim, Finding, Severity};
-use slop_format::{
-    fails_gate, findings_to_text, sanitize_snippet, to_agent, to_rdjson, to_sarif, AgentOptions,
-};
-use std::{
-    collections::{HashMap, HashSet},
-    fs,
-    path::{Path, PathBuf},
-};
+use slop_core::baseline::js_trim;
+#[cfg(unix)]
+use slop_core::{Finding, Severity};
+use slop_format::sanitize_snippet;
+#[cfg(unix)]
+use slop_format::{fails_gate, findings_to_text, to_agent, to_rdjson, to_sarif, AgentOptions};
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+#[cfg(unix)]
+use std::{fs, path::PathBuf};
 
 struct Op {
     name: String,
@@ -26,7 +27,9 @@ struct Mutant {
     op: String,
     before: String,
     after: String,
+    #[cfg_attr(not(unix), allow(dead_code))]
     mutated_line: String,
+    #[cfg_attr(not(unix), allow(dead_code))]
     source_hash: String,
 }
 fn operators() -> Result<Vec<Op>, String> {
@@ -249,6 +252,7 @@ fn plan_output(items: &[Mutant], options: &Options) {
         println!("slop-gate: mutation plan: {} candidates", items.len());
     }
 }
+#[cfg(unix)]
 fn findings_output(findings: &[Finding], options: &Options) {
     let out = match options.format.as_str() {
         "json" => to_rdjson(findings),
