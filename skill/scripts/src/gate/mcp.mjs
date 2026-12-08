@@ -83,8 +83,10 @@ export function mcpCallTool(name, args, protocolVersion) {
     const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
     const abs = resolve(path)
     const entry = statSync(abs, { throwIfNoEntry: false })
+    if (entry === undefined) return mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion)
+    if (!entry.isFile() && !entry.isDirectory()) return mcpToolResult("path is not a file or directory", true, protocolVersion)
     // root must come from the scanned path, not cwd: the MCP host cwd is often another repo
-    const root = gitToplevel(entry !== undefined && entry.isFile() ? dirname(abs) : abs)
+    const root = gitToplevel(entry.isFile() ? dirname(abs) : abs)
     let config
     try {
       config = loadConfig(root)
@@ -117,7 +119,9 @@ export function mcpCallTool(name, args, protocolVersion) {
     const format = typeof args?.format === "string" ? args.format : "agent"
     const abs = resolve(path)
     const entry = statSync(abs, { throwIfNoEntry: false })
-    const root = gitToplevel(entry !== undefined && entry.isFile() ? dirname(abs) : abs)
+    if (entry === undefined) return mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion)
+    if (!entry.isFile() && !entry.isDirectory()) return mcpToolResult("path is not a file or directory", true, protocolVersion)
+    const root = gitToplevel(entry.isFile() ? dirname(abs) : abs)
     let config
     try {
       config = loadConfig(root)

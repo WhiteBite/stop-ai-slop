@@ -21,6 +21,8 @@ try {
     { name: "slop_baseline", arguments: "bad" },
     { name: "slop_harness", arguments: { layer: "integrity", format: "text" } },
     { name: "slop_harness", arguments: { layer: null, format: null, path: null } },
+    { name: "slop_scan", arguments: { path: "no-such-dir" } },
+    { name: "slop_harness", arguments: { path: join(dir, "missing") } },
   ]
   const requests = [{ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2026-07-28" } }, { jsonrpc: "2.0", method: "notifications/initialized" }, ...inputs.map((params, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/call", params }))]
   const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null" }
@@ -32,5 +34,11 @@ try {
   for (let i = 1; i <= 9; i++) { assert.equal(responses[i].id, i); assert.equal(responses[i].result.isError, true, JSON.stringify(inputs[i - 1])); assert.equal(responses[i].result.resultType, "complete") }
   assert.equal(responses[10].result.isError, undefined); assert.match(responses[10].result.content[0].text, /integrity\/empty-catch/)
   assert.equal(responses[11].result.isError, true)
+  for (const index of [12, 13]) {
+    assert.equal(responses[index].result.isError, true)
+    const text = responses[index].result.content[0].text
+    assert.match(text, /does not exist/)
+    assert.doesNotMatch(text, /rev-parse|ENOENT|spawnSync/)
+  }
   console.log("MCP tool validation: invalid scopes and formats fail without reporting a clean scan")
 } finally { rmSync(dir, { recursive: true, force: true }) }

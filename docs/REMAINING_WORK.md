@@ -14,10 +14,12 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   1.88 sweep now passes with a third-party npm-distributed toolchain and local
   dependency patches from GitHub version tags, but those sources were not checked
   against the locked crates.io archives; it is not a trusted release build.
-- Draft PR #11 GitHub `slop` run 47614864532 on commit `06bca67` passed all
-  22 jobs, including the Windows/macOS native suites, Linux/Windows Node tests,
-  the co-ship job and the nine compression/rhythm jobs. The co-ship job uses a
-  narrowly pinned PR #11 exception after a regression test exposed a real bug:
+- Arena branch `arena/f99c5b67-stop-ai-slop` was merged into `main` on
+  2026-12-08 (198 commits, history rewritten to drop agent trailers); draft
+  PR #11 was closed and the remote branch deleted. The last confirmed green
+  CI remains GitHub `slop` run 47642389013 on `1a92bf7` — 22/22 jobs before
+  the merge. The co-ship job uses a narrowly pinned PR #11 exception after a
+  regression test exposed a real bug:
   a new duplicate in staged/diff could consume an old baseline fingerprint.
   Node and native now report added-line findings without baseline suppression;
   both passed the regression on Linux, Windows and macOS. The exception does
