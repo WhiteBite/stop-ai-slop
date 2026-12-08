@@ -46,7 +46,12 @@
     "llms-full.txt",
     "AGENTS.md",
     "CITATION.cff",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "!skill/scripts/rust/",
+    "!skill/scripts/lib/",
+    "!skill/scripts/gen-*.mjs",
+    "!skill/scripts/check-*.mjs",
+    "!skill/scripts/ci-annotate.mjs"
   ],
   "engines": {
     "node": ">=18"

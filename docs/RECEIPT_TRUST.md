@@ -66,6 +66,22 @@ the v2 protocol yet.
   and snapshot) has passed, so a receipt that fails any check cannot burn a
   valid challenge; without `--challenge-store` verification fails.
 
+`excludePaths` is signer-chosen: the verifier's `.stop-ai-slop.yaml` decides
+which paths the snapshot walk skips, so a receipt can legitimately attest a
+tree narrower than the consumer's full working copy — files under excluded
+paths are not hashed and later edits there do not invalidate the receipt. The
+statement records the exclusion list verbatim (sorted, unique), and
+`--check-receipt` does not accept a separate `--expect-exclude-paths` flag:
+consumers pin expected coverage through their own `.stop-ai-slop.yaml`
+`excludePaths`, which `cmdCheckReceipt` passes as `expected.excludePaths`.
+Verification recomputes the tree hash under the *statement's* exclusions but
+compares the list against the *consumer's* config, so a receipt signed with a
+different (wider or narrower) exclusion set fails with
+`snapshot.excludePaths mismatch`. A consumer that wants full-tree coverage
+must keep its `excludePaths` empty and treat any non-empty statement list as a
+rejection — the protocol cannot distinguish "legitimately excluded build
+output" from "signer quietly skipped the file that mattered".
+
 ## What is and is not proven
 
 The signature proves that the holder of the verifier private key produced this
