@@ -24,6 +24,11 @@ const server = createServer((request, response) => {
     response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body { background: rgb(255,255,255) } p { opacity: .5; color: #aaa } h1 { font: 16px monospace; width: 170px }</style></head><body><p>translucent text</p><h1>alpha beta <span>gamma</span> delta</h1></body></html>')
     return
   }
+  const wide = /^\/wide(\d+)$/.exec(request.url ?? "")
+  if (wide) {
+    response.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:rgb(255,255,255)}</style></head><body><div style="width:${wide[1]}px;height:5px"></div></body></html>`)
+    return
+  }
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
     body { margin: 0; } button { box-sizing: border-box; width: ${bad ? 20 : 60}px; height: ${bad ? 20 : 60}px; }
     .content { width: ${bad ? 1800 : 100}%; ${bad ? "width:1800px;" : ""} height: 1px; }
@@ -39,15 +44,21 @@ let stderr = ""
 child.stderr.setEncoding("utf8"); child.stderr.on("data", (data) => { stderr += data })
 const exited = once(child, "exit").catch(() => [])
 try {
-  const endpoint = await new Promise((resolve, reject) => {
+  const browserWsUrl = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`browser did not start: ${stderr.slice(-2000)}`)), 15000)
     child.once("error", (error) => { clearTimeout(timer); reject(error) })
     child.once("exit", (code) => { clearTimeout(timer); reject(new Error(`browser exited ${code}: ${stderr.slice(-2000)}`)) })
     child.stderr.on("data", () => {
-      const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)
-      if (m) { clearTimeout(timer); resolve(`http://127.0.0.1:${m[1]}`) }
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(stderr)
+      if (m) { clearTimeout(timer); resolve(m[1]) }
     })
   })
+  const endpoint = `http://${new URL(browserWsUrl).host}`
+  const pageTargets = async () => {
+    const list = await (await fetch(`${endpoint}/json/list`)).json()
+    return list.filter((t) => t.type === "page").length
+  }
+  const targetsBefore = await pageTargets()
   const base = `http://127.0.0.1:${server.address().port}`
   const bad = await runCdpRenderAudit(`${base}/bad`, { cdp: endpoint, widths: [375, 1280] })
   assert.equal(bad.filter((f) => f.rule === "ui/render-craft" && f.reason.includes("overflow")).length, 2)
@@ -75,25 +86,40 @@ try {
   assert.ok(slow.some((f) => f.rule === "ui/render-craft" && f.reason.includes("overflow")), "must wait for slow page load")
   assert.ok(slow.some((f) => f.rule === "ui/a11y-basics"), "must inspect late target")
   await assert.rejects(() => runCdpRenderAudit(`${base}/hang`, { cdp: endpoint, widths: [375], timeoutMs: 500 }), /load timeout/)
-  console.log("real CDP browser: overflow, targets, contrast, widow, slow load and timeout passed")
-} finally {
-  const signalBrowser = (signal) => {
-    if (child.pid === undefined) return
-    try {
-      if (process.platform === "win32") child.kill(signal)
-      else process.kill(-child.pid, signal)
-    } catch (error) { if (error.code !== "ESRCH") throw error }
+  for (const width of [500, 1000]) {
+    const wide = await runCdpRenderAudit(`${base}/wide${width}`, { cdp: endpoint, widths: [375] })
+    assert.ok(wide.some((f) => f.rule === "ui/render-craft" && f.reason.includes("overflow")), `${width}px content at 375 viewport must overflow`)
   }
-  signalBrowser("SIGTERM")
-  let timer
-  await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 3000) })])
-  clearTimeout(timer)
-  // Chrome may leave descendants running after its main process exits.
-  signalBrowser("SIGKILL")
-  if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
-    try {
-      await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("browser did not exit after SIGKILL")), 3000) })])
-    } finally { clearTimeout(timer) }
+  const viaBrowserWs = await runCdpRenderAudit(`${base}/wide500`, { cdpUrl: browserWsUrl, widths: [375] })
+  assert.ok(viaBrowserWs.some((f) => f.rule === "ui/render-craft" && f.reason.includes("overflow")), "browser-level ws endpoint must be accepted")
+  assert.equal(await pageTargets(), targetsBefore, "audit must not accumulate or hijack page targets")
+  console.log("real CDP browser: overflow, targets, contrast, widow, slow load, timeout, endpoint forms and target lifecycle passed")
+} finally {
+  if (process.platform === "win32") {
+    // child.kill signals only the direct child on Windows; taskkill /T removes the renderer tree.
+    if (child.pid !== undefined) {
+      await new Promise((resolve) => {
+        const tk = spawn("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" })
+        tk.once("exit", resolve); tk.once("error", resolve)
+      })
+    }
+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 3000))])
+  } else {
+    const signalBrowser = (signal) => {
+      if (child.pid === undefined) return
+      try { process.kill(-child.pid, signal) } catch (error) { if (error.code !== "ESRCH") throw error }
+    }
+    signalBrowser("SIGTERM")
+    let timer
+    await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 3000) })])
+    clearTimeout(timer)
+    // Chrome may leave descendants running after its main process exits.
+    signalBrowser("SIGKILL")
+    if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
+      try {
+        await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("browser did not exit after SIGKILL")), 3000) })])
+      } finally { clearTimeout(timer) }
+    }
   }
   server.closeAllConnections?.()
   await new Promise((resolve) => server.close(resolve))

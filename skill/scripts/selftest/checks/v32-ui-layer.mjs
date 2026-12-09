@@ -169,7 +169,7 @@ export default function run(ctx) {
         width: 375,
         height: 900,
         scrollWidth: 430,
-        innerWidth: 375,
+        clientWidth: 375,
         headings: [{ text: "Build faster shipping tools today", lineCount: 2, lastLineWords: 1 }],
         smallTargets: [{ tag: "button", width: 28, height: 28 }],
         contrastSamples: [{ selector: "p.muted", color: "rgb(150, 150, 150)", backgroundColor: "rgb(255, 255, 255)", fontSize: 14, fontWeight: 400 }],
