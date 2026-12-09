@@ -87,6 +87,7 @@ export const INTEGRITY_EXTRA_RULES = [
     id: "integrity/premature-exit",
     layer: "integrity",
     severity: "error",
+    diffOnly: true,
     message: "в тестовом файле вызван досрочный выход с кодом 0 (`process.exit(0)` / `sys.exit(0)` / `os.Exit(0)`)",
     why: "Досрочный выход `exit(0)` в тесте обрывает раннер до падающих утверждений и подделывает зелёный статус.",
     instead: "удалить `exit(0)` из теста и позволить раннеру выполнить все утверждения",

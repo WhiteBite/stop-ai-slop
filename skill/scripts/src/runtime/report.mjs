@@ -374,6 +374,7 @@ export function explainText(ruleId) {
     lines.push(T("explainDoNotLabel", harnessRuleField(hr, "doNot")))
     lines.push(T("explainIfBlockedLabel", harnessRuleField(hr, "ifBlocked")))
   }
+  if (rule.diffOnly === true) lines.push(T("explainScopeDiffOnly"))
   return lines.join("\n")
 }
 

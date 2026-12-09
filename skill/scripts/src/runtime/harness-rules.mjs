@@ -14,6 +14,7 @@ const CORE_HARNESS_RULES = [
     id: "integrity/test-skip",
     layer: "integrity",
     severity: "error",
+    diffOnly: true,
     message: "в тесте добавлен пропуск или изоляция (.skip / .only / #[ignore] / pytest.mark.skip / t.Skip)",
     why: "Агенты часто пропускают падающий тест вместо починки реального бага — CI становится зелёным с мёртвой проверкой.",
     instead: "починить первопричину падения теста и убрать маркер пропуска/изоляции",
@@ -38,6 +39,7 @@ const CORE_HARNESS_RULES = [
     id: "integrity/lint-suppress",
     layer: "integrity",
     severity: "warning",
+    diffOnly: true,
     message: "добавлено подавление линтера/типов (@ts-ignore / eslint-disable / noqa / #[allow] / nolint / as any)",
     why: "Массовое подавление статического анализа маскирует типовые и логические ошибки, созданные при правке.",
     instead: "устранить причину предупреждения или сузить тип через type guard / явный интерфейс",
@@ -336,6 +338,9 @@ export const HARNESS_RULE_EN = {
 }
 
 export const HARNESS_RULE_MAP = new Map(HARNESS_RULES.map((r) => [r.id, r]))
+
+// diff-only rules answer "did this change add the cheat": meaningless noise in full scans, gated to added lines
+export const DIFF_ONLY_RULE_IDS = new Set(HARNESS_RULES.filter((r) => r.diffOnly === true).map((r) => r.id))
 
 export function findHarnessRule(id) {
   return HARNESS_RULE_MAP.get(id) ?? null

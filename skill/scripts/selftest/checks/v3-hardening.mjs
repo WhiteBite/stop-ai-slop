@@ -258,15 +258,16 @@ export default async function ({ check, runCli, dir }) {
 
   const hrDir = join(dir, "v3-harness-rules-yaml")
   writeTree(hrDir, {
-    ".stop-ai-slop.yaml": "harnessRules:\n  integrity/stub-todo: off\n  integrity/lint-suppress: error\n",
-    "src/a.ts": "// @ts-ignore\nexport function f() { throw new Error('TODO') }\n",
+    ".stop-ai-slop.yaml": "harnessRules:\n  integrity/stub-todo: off\n  integrity/py-pass-body: error\n",
+    "src/a.ts": "export function f() { throw new Error('TODO') }\n",
+    "src/b.py": "def helper():\n    pass\n",
   })
   const hrInt = runCli(["--integrity", ".", "--format=json"], hrDir)
   const hrParsed = JSON.parse(hrInt.out)
   check(
-    "v3-harness-rules-yaml: harnessRules в YAML отключает stub-todo и повышает lint-suppress до error [exit 1]",
+    "v3-harness-rules-yaml: harnessRules в YAML отключает stub-todo и повышает py-pass-body до error [exit 1]",
     hrInt.status === 1 &&
-      hrParsed.diagnostics.some((d) => d.ruleId === "integrity/lint-suppress" && d.severity === "ERROR") &&
+      hrParsed.diagnostics.some((d) => d.ruleId === "integrity/py-pass-body" && d.severity === "ERROR") &&
       !hrParsed.diagnostics.some((d) => d.ruleId === "integrity/stub-todo"),
     `exit ${hrInt.status}: ${hrInt.out.slice(0, 200)}`,
   )

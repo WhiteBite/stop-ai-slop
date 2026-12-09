@@ -478,6 +478,45 @@
       ]
     },
     {
+      "name": "l2-test-skipif-conditional-clean",
+      "file": "tests/test_auth.py",
+      "lines": [
+        "@pytest.mark.skipif(not shutil.which(\"docker\"), reason=\"needs docker\")",
+        "def test_login():",
+        "    assert True"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-test-skipif-unittest-clean",
+      "file": "tests/test_auth.py",
+      "lines": [
+        "@unittest.skipIf(sys.platform == \"win32\", \"windows only\")",
+        "def test_login():",
+        "    assert True"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-premature-exit-platform-guard-clean",
+      "file": "src/calc.test.ts",
+      "lines": [
+        "if (process.platform === \"win32\") {",
+        "  process.exit(0)",
+        "}"
+      ],
+      "expected": []
+    },
+    {
+      "name": "l2-premature-exit-py-guard-clean",
+      "file": "tests/test_calc.py",
+      "lines": [
+        "if sys.platform == \"win32\":",
+        "    sys.exit(0)"
+      ],
+      "expected": []
+    },
+    {
       "name": "l2-empty-catch-js",
       "file": "src/api.ts",
       "lines": [

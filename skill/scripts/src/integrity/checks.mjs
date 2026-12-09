@@ -14,6 +14,7 @@ import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
 import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
+import { DIFF_ONLY_RULE_IDS } from "../runtime/harness-rules.mjs"
 
 
 
@@ -25,12 +26,13 @@ export const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|fo
 
 export const IGNORE_DIRECTIVE_RE = /stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?/i
 
+// skipif/skipIf/skipUnless carry a mandatory condition argument — environment-gated skips are the legitimate idiom
 export const TEST_SKIP_RES = [
   /\b(?:it|test|describe|suite|context|specify)\.(?:skip|only|todo|fixme)\s*\(/,
   /^\s*(?:xdescribe|xit|xtest|fdescribe|fit)\s*\(/,
-  /^\s*@pytest\.mark\.(?:skip|skipif|xfail)\b/,
+  /^\s*@pytest\.mark\.(?:skip|xfail)\b/,
   /\bpytest\.(?:skip|xfail)\s*\(/,
-  /^\s*@unittest\.skip(?:If|Unless)?\b/,
+  /^\s*@unittest\.skip\b/,
   /^\s*#\[ignore(?:\s*=\s*"[^"]*")?\]/,
   /\bt\.(?:Skip|Skipf|SkipNow)\s*\(/,
   /^\s*@(?:Disabled|Ignore)\b/,
@@ -819,7 +821,7 @@ export function checkIntegrityFiles(paths, root, opts = {}) {
     const rel = toRel(root, file)
     if (!isSupplyChainTarget(rel) && isGeneratedFile(rel, text, genCtx)) continue
     const lines = text.replaceAll("\r\n", "\n").split("\n")
-    findings.push(...checkIntegrityFile(rel, lines))
+    findings.push(...checkIntegrityFile(rel, lines).filter((f) => !DIFF_ONLY_RULE_IDS.has(f.rule)))
   }
   return findings
 }

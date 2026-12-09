@@ -653,8 +653,12 @@ fn parse_options() -> Result<Options, String> {
 }
 
 fn root_dir() -> io::Result<PathBuf> {
-    let cwd = env::current_dir()?;
-    let output = git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536)
+    root_dir_at(&env::current_dir()?)
+}
+
+// Hook hosts do not pin the process cwd; the payload cwd is the session project dir.
+fn root_dir_at(start: &Path) -> io::Result<PathBuf> {
+    let output = git_process::run(&["rev-parse", "--show-toplevel"], start, 65536)
         .map_err(io::Error::other)?;
     match output {
         Some(out) if out.success => {
@@ -665,7 +669,7 @@ fn root_dir() -> io::Result<PathBuf> {
             }
             Ok(path)
         }
-        _ => Ok(cwd),
+        _ => Ok(start.to_path_buf()),
     }
 }
 
@@ -1174,11 +1178,11 @@ fn integrity_scan(
         }
         let text = text.replace("\r\n", "\n");
         let lines: Vec<_> = text.split('\n').collect();
-        findings.extend(slop_integrity::file::check_integrity_file(
-            &rel,
-            &lines,
-            &Default::default(),
-        ));
+        findings.extend(
+            slop_integrity::file::check_integrity_file(&rel, &lines, &Default::default())
+                .into_iter()
+                .filter(|f| !slop_integrity::is_diff_only_rule(&f.rule)),
+        );
     }
     Ok(Some(config.apply(findings)))
 }

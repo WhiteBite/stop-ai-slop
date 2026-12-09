@@ -51,6 +51,14 @@ fn captures(re: &Regex, text: &str) -> Option<Vec<String>> {
     )
 }
 
+// diff-only rules answer "did this change add the cheat": meaningless noise in full scans, gated to added lines
+pub fn is_diff_only_rule(rule: &str) -> bool {
+    matches!(
+        rule,
+        "integrity/test-skip" | "integrity/lint-suppress" | "integrity/premature-exit"
+    )
+}
+
 pub fn is_instruction_file(rel: &str) -> bool {
     regex_match(instruction(), &rel.replace('\\', "/"))
 }

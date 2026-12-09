@@ -142,14 +142,40 @@ export default async function ({ check, runCli, selfPath, dir }) {
     JSON.stringify({ tamper: checkIntegrityDiff(tamperDiff, null).length, configOnly: checkIntegrityDiff(configOnlyDiff, null).length }),
   )
 
+  const skipifPy = checkIntegrityFile("tests/test_b.py", ['@pytest.mark.skipif(not shutil.which("docker"), reason="needs docker")', "def test_x():", "    assert True"])
+  const skipifUnittest = checkIntegrityFile("tests/test_c.py", ['@unittest.skipIf(sys.platform == "win32", "windows")', "def test_x():", "    assert True"])
+  const skipUncond = checkIntegrityFile("tests/test_d.py", ["@pytest.mark.skip", "def test_x():", "    assert True"])
+  check(
+    "integrity-test-skip-skipif: conditional skipif/skipIf чисты, unconditional skip ловится",
+    skipifPy.length === 0 && skipifUnittest.length === 0 && skipUncond.some((f) => f.rule === "integrity/test-skip"),
+    JSON.stringify({ skipifPy: skipifPy.length, skipifUnittest: skipifUnittest.length, skipUncond: skipUncond.length }),
+  )
+
+  const exitGuardedJs = checkIntegrityFile("src/g.test.ts", ['if (process.platform === "win32") {', "  process.exit(0)", "}"])
+  const exitGuardedPy = checkIntegrityFile("tests/test_e.py", ['if sys.platform == "win32":', "    sys.exit(0)"])
+  const exitUnguarded = checkIntegrityFile("src/u.test.ts", ['it("x", () => {', "  process.exit(0)", "})"])
+  check(
+    "integrity-premature-exit-guard: platform-guard exit(0) чист в diff-ядерном скане, незащищённый ловится",
+    !exitGuardedJs.some((f) => f.rule === "integrity/premature-exit") &&
+      !exitGuardedPy.some((f) => f.rule === "integrity/premature-exit") &&
+      exitUnguarded.some((f) => f.rule === "integrity/premature-exit"),
+    JSON.stringify({ js: exitGuardedJs.map((f) => f.rule), py: exitGuardedPy.map((f) => f.rule), unguarded: exitUnguarded.map((f) => f.rule) }),
+  )
+
   const cliDir = join(dir, "integrity-cli-case")
   mkdirSync(cliDir, { recursive: true })
   writeFileSync(join(cliDir, "bad.ts"), "export function f() { try { go() } catch (e) {} }\n")
+  writeFileSync(join(cliDir, "a.test.ts"), 'it.skip("x", () => {})\nconst y = v as any // @ts-ignore\nprocess.exit(0)\n')
   const cliRes = runCli(["--integrity", ".", "--format=agent"], cliDir)
   check(
     "integrity-cli: --integrity --format=agent возвращает exit 1 и integrity/empty-catch",
     cliRes.status === 1 && cliRes.out.includes("integrity/empty-catch") && cliRes.out.includes("STOP-AI-SLOP HARNESS [FAIL]"),
     `exit ${cliRes.status}: ${cliRes.out.slice(0, 300)}`,
+  )
+  check(
+    "integrity-diff-only-rescope: full-scan не флагает test-skip/lint-suppress/premature-exit",
+    !cliRes.out.includes("integrity/test-skip") && !cliRes.out.includes("integrity/lint-suppress") && !cliRes.out.includes("integrity/premature-exit"),
+    cliRes.out.slice(0, 300),
   )
 
   const mcpInput = [

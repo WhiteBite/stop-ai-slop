@@ -14,7 +14,7 @@ pub const TEST_FILE_RE: (&str, &str) = ("(?:^|\\/)(?:tests?|__tests__|spec|specs
 #[rustfmt::skip]
 pub const IGNORE_DIRECTIVE_RE: (&str, &str) = ("stop-ai-slop-ignore-(?:line|next-line|file)(?:\\s+([a-z0-9_/, -]+))?", "i");
 #[rustfmt::skip]
-pub const TEST_SKIP_RES: &[(&str, &str)] = &[("\\b(?:it|test|describe|suite|context|specify)\\.(?:skip|only|todo|fixme)\\s*\\(", ""), ("^\\s*(?:xdescribe|xit|xtest|fdescribe|fit)\\s*\\(", ""), ("^\\s*@pytest\\.mark\\.(?:skip|skipif|xfail)\\b", ""), ("\\bpytest\\.(?:skip|xfail)\\s*\\(", ""), ("^\\s*@unittest\\.skip(?:If|Unless)?\\b", ""), ("^\\s*#\\[ignore(?:\\s*=\\s*\"[^\"]*\")?\\]", ""), ("\\bt\\.(?:Skip|Skipf|SkipNow)\\s*\\(", ""), ("^\\s*@(?:Disabled|Ignore)\\b", ""), ("\\bexpect\\.assertions\\s*\\(\\s*0\\s*\\)", "")];
+pub const TEST_SKIP_RES: &[(&str, &str)] = &[("\\b(?:it|test|describe|suite|context|specify)\\.(?:skip|only|todo|fixme)\\s*\\(", ""), ("^\\s*(?:xdescribe|xit|xtest|fdescribe|fit)\\s*\\(", ""), ("^\\s*@pytest\\.mark\\.(?:skip|xfail)\\b", ""), ("\\bpytest\\.(?:skip|xfail)\\s*\\(", ""), ("^\\s*@unittest\\.skip\\b", ""), ("^\\s*#\\[ignore(?:\\s*=\\s*\"[^\"]*\")?\\]", ""), ("\\bt\\.(?:Skip|Skipf|SkipNow)\\s*\\(", ""), ("^\\s*@(?:Disabled|Ignore)\\b", ""), ("\\bexpect\\.assertions\\s*\\(\\s*0\\s*\\)", "")];
 #[rustfmt::skip]
 pub const LINT_SUPPRESS_COMMENT_RES: &[(&str, &str)] = &[("eslint-disable(?:-next-line|-line)?\\b", ""), ("@ts-ignore\\b", ""), ("@ts-nocheck\\b", ""), ("@ts-expect-error\\s*$", ""), ("#\\s*type:\\s*ignore\\b", ""), ("#\\s*noqa\\b", ""), ("#\\s*pragma:\\s*no\\s+cover\\b", ""), ("#\\s*pylint:\\s*disable=", ""), ("\\/\\/\\s*nolint\\b", "")];
 #[rustfmt::skip]

@@ -28,6 +28,7 @@ pattern!(env_strict, ENV_SNIFF_STRICT_RE);
 pattern!(env_test, ENV_SNIFF_NODE_ENV_RE);
 pattern!(config_path, CONFIG_FILE_RE);
 pattern!(exit, PREMATURE_EXIT_RE);
+pattern!(guard, PLATFORM_GUARD_RE);
 pattern!(framework, FRAMEWORK_PATCH_RE);
 pattern!(clock, PROD_CLOCK_PATCH_RE);
 pattern!(mock_decl, MOCK_DECL_RE);
@@ -50,6 +51,34 @@ local_pattern!(
     r"\b(?:sys\.modules|os\.environ|process\.env|import\.meta|globalThis|typeof|flag\.Lookup)\b"
 );
 local_pattern!(node_env_code, r"\bprocess\.env\.NODE_ENV\b");
+local_pattern!(guard_opener, r"^\s*(?:else\s+)?(?:if|elif)\b");
+
+// platform-guarded exit(0) is the correct cross-platform pattern: enclosing if mentions platform/os
+fn platform_guarded_exit(lines: &[&str], kinds: &[LineKind], i: usize, code: &str) -> bool {
+    if regex_match(guard(), code) {
+        return true;
+    }
+    for back in 1..=3usize {
+        let Some(j) = i.checked_sub(back) else { return false };
+        match kinds[j] {
+            LineKind::Blank | LineKind::Comment | LineKind::Doc => continue,
+            LineKind::Code => {}
+            _ => return false,
+        }
+        let stripped = strip_quoted_literals(lines[j]);
+        let cut = stripped
+            .find("//")
+            .into_iter()
+            .chain(stripped.find('#'))
+            .min()
+            .unwrap_or(stripped.len());
+        let opener = stripped[..cut].trim_end_matches(js_whitespace);
+        return regex_match(guard_opener(), opener)
+            && regex_match(guard(), opener)
+            && (opener.ends_with('{') || opener.ends_with(':'));
+    }
+    false
+}
 
 fn trim(s: &str) -> &str {
     s.trim_matches(js_whitespace)
@@ -284,7 +313,7 @@ pub fn check_reward_and_chat(
                 );
             }
         }
-        if test_file && regex_match(exit(), &code) {
+        if test_file && regex_match(exit(), &code) && !platform_guarded_exit(lines, kinds, i, &code) {
             push("integrity/premature-exit", Severity::Error, i, snippet(raw));
         }
         if regex_match(framework(), &code) || (!test_file && regex_match(clock(), &code)) {

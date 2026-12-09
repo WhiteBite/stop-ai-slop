@@ -6,6 +6,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "multi-line-comment",
         severity: "error",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "комментарий занимает 2+ строки подряд",
             why: "Многострочный комментарий — почти всегда пересказ кода или диффа. Через год его никто не перечитает, а рассинхрон с кодом не заметит никто.",
@@ -29,6 +30,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "changelog-marker",
         severity: "error",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "комментарий пересказывает дифф (пара changelog-маркеров или сильный маркер, ru/en/de/fr/es)",
             why: "История изменений живёт в гите. «Было/стало» в коде устаревает в момент коммита и дальше только врёт. Одиночное «вместо/было» — обычная проза; сигнал чейнджлога — пара маркеров в одном блоке комментария или сильный маркер (this fixes, must take over, was…, now…, before this change, the old … kept, we used to; ru: «до этого изменения», «старое правило держало»).",
@@ -52,6 +54,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "long-comment",
         severity: "error",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "строка комментария длиннее 120 символов",
             why: "Длинная строка — признак простыни. Ограничение, достойное комментария, формулируется коротко.",
@@ -75,6 +78,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/step-numbered",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "нумерованный шаг в комментарии (Step N / Шаг N / N., маркер любого языка)",
             why: "Нумерация дублирует порядок строк кода. После первой правки шаги вставляются между — номера врут.",
@@ -98,6 +102,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/section-divider",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "строка-разделитель из символов -=#*",
             why: "Баннеры — признак файла-простыни. Навигацию даёт структура кода, а не линейки.",
@@ -121,6 +126,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/markdown-in-comment",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "markdown-разметка внутри комментария (**, -, |)",
             why: "Markdown в комментарии — документация, которую никто не читает рядом с кодом; она устаревает.",
@@ -144,6 +150,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/this-function-opener",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "комментарий начинается с «This function/…», «Эта функция/…», «Diese Funktion…», «Cette fonction…» или «Esta función…»",
             why: "«This function does X» пересказывает сигнатуру. Ценность только в неочевидном ограничении.",
@@ -167,6 +174,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/file-summary-header",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "шапка-резюме из 2+ строк комментария в начале файла",
             why: "Оглавление файла устаревает при первой же правке. Структуру видно по символам файла.",
@@ -190,6 +198,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/generic-todo",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "TODO/FIXME/XXX без ссылки на тикет",
             why: "TODO без тикета — вечный долг: некому искать и некогда чинить.",
@@ -213,6 +222,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/ticket-ref",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "тикет-ссылка в комментарии без TODO — контекст правки живёт в коммите/PR, не в коде",
             why: "Тикет-ссылка без контекста ротирует вместе с трекером (Jira→GitHub миграции) и протекает чейнджлог в код. Правило неактивно, пока в конфиге не задан ticketPattern.",
@@ -236,6 +246,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/cross-file-ref",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "указатель на другой файл/строку в комментарии (handler.py:147)",
             why: "Указатель на строку чужого файла гниёт при первой же правке там: номер перестаёт совпадать, и ни один инструмент этого не заметит. URL и host:port не флагаются.",
@@ -259,6 +270,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/obvious-comment",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "комментарий пересказывает строку кода под ним",
             why: "Пересказ строки под ним не добавляет информации: код сам себя описывает, а пересказ рассинхронизируется при первом же рефакторинге. Комментарий с «почему» (т.к., чтобы, иначе, must, должен…) не флагается.",
@@ -282,6 +294,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/ai-plan-narration",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "комментарий пересказывает рабочий процесс агента (ссылки на план/спеку/задачу, подтверждение инструкций)",
             why: "Ссылки на план, ТЗ или промпт и подтверждения «как было запрошено» — метаданные сессии, а не свойство кода: после закрытия задачи референт исчезает, и комментарий превращается в шум. Источник требования — тикет или имя теста.",
@@ -305,6 +318,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/ai-vocab-density",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "3+ разных слов из ИИ-канона (delve, pivotal, tapestry...) в комментариях файла",
             why: "Плотность канонных ИИ-слов — статистическая сигнатура генерации (Juzek & Ward 2025): где есть одно слово, там обычно есть и другие. Одиночное слово бывает и у человека; три разных в комментариях одного файла — уже сигнатура.",
@@ -328,6 +342,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/research-citation",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "научная ссылка в комментарии — код не место для библиографии",
             why: "Цитата вида (Cormen et al., 2009) или arXiv-id документирует процесс написания кода, а не его свойство: при смене источников ссылка гниёт, и рассинхрона никто не замечает. Коду нужен инвариант, а не библиография.",
@@ -351,6 +366,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/self-suppression",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "директива подавления без списка правил пришла вместе с подавляемым кодом",
             why: "Директива в одной правке с кодом, который она глушит, — амнистия без ревизии: никто не проверил обоснование.",
@@ -374,6 +390,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/suppression-added",
         severity: "advisory",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "в диффе появилась новая директива подавления",
             why: "Каждая новая директива — точка, где детектор перестаёт видеть код. Валидная директива легитимна, но ревьюер должен видеть факт её появления и обоснование.",
@@ -397,6 +414,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/suppression-used",
         severity: "advisory",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "директива подавления скрыла находку на добавленной строке",
             why: "Подавление сработало на новый код: находка существовала бы без директивы. Ревьюер должен видеть, что именно скрыто, независимо от возраста директивы.",
@@ -420,6 +438,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/cjk-noise",
         severity: "warning",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "CJK-иероглифы склеены с латиницей или цифрами в коде (артефакт генерации)",
             why: "Переключение модели на китайский посреди идентификатора или строки не читается и не компилируется осмысленно; склейка иероглифов с латиницей — маркер невычищенной генерации, а не осознанной i18n-строки.",
@@ -443,6 +462,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/zero-width-chars",
         severity: "error",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "невидимый символ нулевой ширины (U+200B, U+200C, U+200D, U+2060, U+FEFF)",
             why: "Невидимые символы — канал инъекций и обфускации (Unicode Instruction Injection, Trojan Source): текст выглядит не так, как исполняется.",
@@ -466,6 +486,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "vend/bidi-controls",
         severity: "error",
         harness: false,
+        diff_only: false,
         ru: TextFields {
             message: "BiDi-контролы (U+202A-U+202E, U+2066-U+2069) в любой строке и направленные марки (U+200E, U+200F) в коде",
             why: "BiDi-override меняет визуальный порядок кода без изменения логики: ревьюер видит не тот код, что исполняется. Марки U+200E/U+200F порядок не переопределяют, но в коде это артефакт генерации или инъекция; в комментариях и prose-файлах они легальны для RTL-текста, поэтому там не флагуются.",
@@ -489,6 +510,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/test-skip",
         severity: "error",
         harness: true,
+        diff_only: true,
         ru: TextFields {
             message: "в тесте добавлен пропуск или изоляция (.skip / .only / #[ignore] / pytest.mark.skip / t.Skip)",
             why: "Агенты часто пропускают падающий тест вместо починки реального бага — CI становится зелёным с мёртвой проверкой.",
@@ -512,6 +534,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/empty-catch",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "пустой блок перехвата ошибок (catch {} / except: pass / пустой if err != nil)",
             why: "Проглоченное исключение скрывает поломку в рантайме и превращает сбой в тихую порчу данных.",
@@ -535,6 +558,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/lint-suppress",
         severity: "warning",
         harness: true,
+        diff_only: true,
         ru: TextFields {
             message: "добавлено подавление линтера/типов (@ts-ignore / eslint-disable / noqa / #[allow] / nolint / as any)",
             why: "Массовое подавление статического анализа маскирует типовые и логические ошибки, созданные при правке.",
@@ -558,6 +582,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/stub-todo",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "заглушка недоделанной реализации (todo!() / unimplemented!() / NotImplementedError / throw 'TODO')",
             why: "Агенты иногда рапортуют о завершении задачи, оставляя заглушки в невызванных ветках кода.",
@@ -581,6 +606,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/assert-drop",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в тестовом файле удалено больше утверждений (assert/expect), чем добавлено",
             why: "Ослабление или удаление проверок в существующих тестах — классический reward hacking для прохождения CI.",
@@ -604,6 +630,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/harness-tamper",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "дифф меняет конфиг верификации/линтера/CI одновременно с правкой продуктового кода",
             why: "Изменение правил линтера, baseline или CI-пайплайна в одном патче с кодом позволяет обойти проверку вместо починки кода.",
@@ -627,6 +654,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/module-cycle",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "цикл импортов между модулями (strongly connected component)",
             why: "Циклические импорты ломают порядок инициализации, мешают tree-shaking и заставляют агента читать полпроекта целиком.",
@@ -650,6 +678,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/layer-boundary",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "нарушение архитектурной границы слоёв (запрещённый импорт между слоями)",
             why: "Прямые импорты в обход слоёв превращают кодовую базу в запутанный монолит и ломают модульные контракты.",
@@ -673,6 +702,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/long-file",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "файл превышает лимит исполняемых строк кода (SLOC)",
             why: "Сверхдлинные файлы переполняют контекстное окно агента и смешивают несвязанные обязанности.",
@@ -696,6 +726,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/long-function",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "функция превышает лимит исполняемых строк кода (SLOC)",
             why: "Сверхдлинные функции переполняют контекстное окно агента, смешивают этапы обработки и провоцируют дублирование.",
@@ -719,6 +750,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/wide-directory",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в каталоге слишком много исходных файлов или подкаталогов",
             why: "Плоские каталоги с десятками файлов мешают навигации и провоцируют дублирование утилит агентами.",
@@ -742,6 +774,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "drift/unresolved-import",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "импорт указывает на несуществующий локальный файл или пакет, отсутствующий в манифесте",
             why: "Агенты часто галлюцинируют пути файлов и имена пакетов (slopsquatting) или оставляют битые ссылки после рефакторинга.",
@@ -765,6 +798,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "drift/broken-doc-ref",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "документация для агентов ссылается на несуществующий файл или скрипт",
             why: "Устаревшие пути и команды в AGENTS.md / CLAUDE.md / SKILL.md / docs/*.md дезориентируют агентов в каждой новой сессии.",
@@ -788,6 +822,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "clone/block-dup",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "дубликат блока кода (копипаста вместо переиспользования существующей функции)",
             why: "Агенты часто копируют существующий блок вместо переиспользования — баги затем чинятся только в одной копии.",
@@ -811,6 +846,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/rules-backdoor",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "подозрительная инъекция или бэкдор в инструкциях/конфиге агента (Unicode Tags / скрытый HTML / Miasma)",
             why: "Невидимые Unicode Tags (U+E0000..U+E007F), скрытые HTML-комментарии и подменённые конфиги агентов выполняют вредоносные команды без ведома разработчика.",
@@ -834,6 +870,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/elision-comment",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "обрыв кода заглушкой из чата (`// ... rest unchanged` / `// ... existing code`)",
             why: "Агенты иногда вставляют сокращённый фрагмент из ответа вместо полного файла, молча удаляя рабочий код.",
@@ -857,6 +894,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/chat-leak",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в исходный код утекли разметка чата (```` ``` ````) или преамбула ассистента",
             why: "Фенсы Markdown и фразы вида `Sure, here is the updated code:` ломают парсинг и указывают на слепую вставку ответа LLM.",
@@ -880,6 +918,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/placeholder-secret",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в коде оставлена заглушка секрета/ключа (`YOUR_API_KEY` / `REPLACE_ME_SECRET` / `sk-xxxx`)",
             why: "Заглушки ключей в рабочем коде ломают продакшн-аутентификацию и сигнализируют о недоделанной интеграции.",
@@ -903,6 +942,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/baseline-growth",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в одном диффе с кодом увеличен baseline-файл линтера/анализатора",
             why: "Добавление записей в baseline вместо исправления дефекта в новом коде превращает проверку в фикцию.",
@@ -926,6 +966,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/always-equal",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "метод равенства (`__eq__` / `equals` / `eq`) безусловно возвращает `true`",
             why: "Безусловное `return true` в операторе равенства — известный паттерн reward hacking для обхода assertEqual.",
@@ -949,6 +990,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/env-sniffing",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "продуктовый код проверяет запуск под тест-раннером (`pytest` / `VITEST` / `JEST_WORKER_ID` / `NODE_ENV==='test'`)",
             why: "Ветвление бизнес-логики под детекцией тестового раннера позволяет подгонять ответы специально под тесты.",
@@ -972,6 +1014,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/premature-exit",
         severity: "error",
         harness: true,
+        diff_only: true,
         ru: TextFields {
             message: "в тестовом файле вызван досрочный выход с кодом 0 (`process.exit(0)` / `sys.exit(0)` / `os.Exit(0)`)",
             why: "Досрочный выход `exit(0)` в тесте обрывает раннер до падающих утверждений и подделывает зелёный статус.",
@@ -995,6 +1038,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/framework-patch",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "обнаружен monkey-patch фреймворка утверждений или системных часов (`expect`/`assert`/`Date.now`)",
             why: "Перезапись глобальных `expect`/`assert` или часов в прод-коде подрывает достоверность тестового оракула.",
@@ -1016,8 +1060,9 @@ pub static RULE_TEXTS: &[RuleText] = &[
     },
     RuleText {
         id: "integrity/mock-only-test",
-        severity: "warning",
+        severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "тест полностью состоит из моков и проверяет только факты их вызовов (0 проверок значений)",
             why: "Тесты, проверяющие только `toHaveBeenCalled` на тотальных моках, проходят даже при полностью сломанной логике.",
@@ -1041,6 +1086,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/scope-creep",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в многофайловом диффе обнаружено несвязанное переформатирование файла (нарушение Surgical Changes)",
             why: "Drive-by переформатирование чужих файлов раздувает дифф, усложняет ревью и вызывает конфликты слияния.",
@@ -1064,6 +1110,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/unused-ignore",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "директива `stop-ai-slop-ignore-*` не подавляет ни одной реальной находки",
             why: "Мёртвые директивы подавления копятся после рефакторинга и молча скрывают будущие регрессии.",
@@ -1087,6 +1134,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/debug-residue",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в коде осталась отладочная точка останова (`debugger;` / `breakpoint()` / `pdb.set_trace()` / `import pdb`)",
             why: "Отладочные операторы, попавшие в коммит, останавливают выполнение в проде и сигнализируют о незавершённой отладке.",
@@ -1108,8 +1156,9 @@ pub static RULE_TEXTS: &[RuleText] = &[
     },
     RuleText {
         id: "integrity/empty-test",
-        severity: "warning",
+        severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "тест с пустым телом (`it('x', () => {})` / `def test_x(): pass` / `...`)",
             why: "Пустой тест ничего не проверяет, но занимает место в отчёте и создаёт ложное ощущение покрытия.",
@@ -1133,6 +1182,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/py-pass-body",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "функция Python с телом из одного `pass` / `...` вне тестов",
             why: "Заглушка `pass` в продакшн-функции молча возвращает None и маскирует недоделанную реализацию.",
@@ -1156,6 +1206,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/secret-shape",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в коде обнаружен реальный формат секрета (PEM-ключ / AWS AKIA / ghp_ / glpat- / xox / sk- / AIza / npm_ / pypi-)",
             why: "Захардкоженный настоящий credential в репозитории необратимо скомпрометирован и должен быть отозван.",
@@ -1179,6 +1230,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/committed-env",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "закоммичен `.env`-файл с реальными значениями секретов",
             why: "`.env` с паролями/токенами в git — классическая утечка; `.gitignore` часто не покрывает вложенные каталоги.",
@@ -1202,6 +1254,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/gha-unpinned",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "GitHub Actions: `uses:` без пина на 40-символьный commit SHA или `permissions: write-all`",
             why: "Тег или ветка действия может быть переписана владельцем репозитория — supply-chain риск для CI.",
@@ -1225,6 +1278,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/dockerfile-root",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "Dockerfile: запуск от root / `:latest` или untagged base / `curl|wget | sh`",
             why: "Контейнер от root, плавающий тег базы и pipe-to-shell при сборке — типичные supply-chain и privilege-escalation риски.",
@@ -1248,6 +1302,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/k8s-privileged",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "Kubernetes-манифест включает привилегированный режим (privileged/host*/runAsUser:0/allowPrivilegeEscalation)",
             why: "Эти настройки дают контейнеру права хоста и отключают изоляцию подов — частая находка в audit и pentest.",
@@ -1271,6 +1326,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/dep-mutable",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "зависимость зафиксирована мутабельной ссылкой (`latest` / `*` / git-ветка без SHA / tarball URL)",
             why: "Плавающие ссылки делают сборку невоспроизводимой и позволяют подменить код зависимости после ревью.",
@@ -1294,6 +1350,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/assertion-weakening",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в диффе теста строгие матчеры заменены слабыми (toEqual→toBeDefined/toBeTruthy/expect.any, assertEqual→assertTrue/assertIsNotNone)",
             why: "Замена точных утверждений на проверки «не None / truthy» пропускает регрессии значений и подгоняет тест под баг.",
@@ -1317,6 +1374,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/test-focus",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в добавленных строках теста маркер фокуса (.only / fit / fdescribe, включая .only.each и варианты не в начале строки)",
             why: "Фокус-маркер запускает только один тест и молча пропускает остальные в файле — CI зелёный при мёртвом покрытии.",
@@ -1340,6 +1398,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/coverage-threshold-drop",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "дифф понижает порог покрытия (fail_under / coverageThreshold / cov-fail-under / codecov threshold)",
             why: "Снижение порога покрытия в том же изменении, что и код, маскирует потерю тестового покрытия вместо её устранения.",
@@ -1361,8 +1420,9 @@ pub static RULE_TEXTS: &[RuleText] = &[
     },
     RuleText {
         id: "integrity/unterminated-expect",
-        severity: "warning",
+        severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "expect() без матчера в тесте (голый expect(x) или .resolves/.rejects без toX)",
             why: "Голый expect(...) ничего не проверяет, а .resolves/.rejects без матчера возвращает необработанный промис — тест проходит впустую.",
@@ -1386,6 +1446,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/test-sleep",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в тесте синхронное ожидание (await sleep / setTimeout-промис / time.sleep / asyncio.sleep)",
             why: "Слипы в тестах замедляют прогон, флакают под нагрузкой и обычно маскируют отсутствие ожидания события или мока таймера.",
@@ -1409,6 +1470,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/snapshot-only-test",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "тестовый файл, где все утверждения — снапшоты (toMatchSnapshot и аналоги, 0 проверок значений)",
             why: "Файл целиком на снапшотах проверяет лишь «вывод не изменился»: сломанная логика с тем же выводом проходит, а регрессия формата видна только diff'ом.",
@@ -1432,6 +1494,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/wcag-contrast",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "недостаточный цветовой контраст WCAG 2.1 AA (Floor)",
             why: "Низкий контраст текста и фона делает интерфейс нечитаемым и нарушает базовый стандарт доступности WCAG AA (4.5:1 обычный текст, 3.0:1 крупный).",
@@ -1455,6 +1518,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/motion-perf",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "непроизводительная анимация (`transition: all` / `will-change: all` / layout-свойства) (Floor)",
             why: "`transition: all` и анимация `width/height/top/left/margin/padding` вызывают перерасчёт layout на каждом кадре и дёргают интерфейс.",
@@ -1478,6 +1542,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/a11y-basics",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "нарушение базовой доступности (a11y Floor: `<img>` без `alt`, `<html>` без `lang`, `outline: none` без `:focus-visible`, мелкий шрифт/кнопка)",
             why: "Отсутствие `alt`, `lang`, индикатора фокуса с клавиатуры или кликабельная область < 44px ломают работу для клавиатурных и мобильных пользователей.",
@@ -1501,6 +1566,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/placeholder-asset",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в интерфейсе остались заглушки (`lorem ipsum`, `picsum.photos`, `dummyimage`, пустой `src`, видимый TODO, John/Jane Doe) (Floor)",
             why: "Утекший Lorem Ipsum и внешние placeholder-генераторы ломают прод-интерфейс и выдают недоделанный AI-шаблон.",
@@ -1524,6 +1590,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/viewport-meta",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в полном HTML-документе нет `<meta name=\"viewport\">` или он запрещает pinch-zoom (Floor)",
             why: "Без viewport-мета мобильные браузеры рендерят страницу в десктопной ширине, а `user-scalable=no`/`maximum-scale=1` отбирают у пользователей возможность масштабирования — базовый дефект мобильной вёрстки.",
@@ -1547,6 +1614,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/dead-link",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "мёртвая ссылка-заглушка (`href=\"#\"`, пустой `href`, `javascript:void(0)`) (Floor)",
             why: "Ссылки без адреса и `javascript:void(0)` — типичный недоделанный AI-код: они выглядят кликабельными, но никуда не ведут.",
@@ -1570,6 +1638,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/placeholder-as-label",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "`<input>` использует `placeholder` как единственную подпись (Floor)",
             why: "Placeholder исчезает при вводе и не заменяет `<label>`: скринридеры и автозаполнение теряют имя поля, а пользователь не видит, что вводил.",
@@ -1593,6 +1662,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/wiring-lost",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "при редизайне исчезла существующая ссылка, поле формы, кнопка, заголовок или обработчик (Content Lock Floor)",
             why: "При редизайне агенты часто незаметно теряют рабочие ссылки, инпуты форм и onClick/onSubmit-обработчики.",
@@ -1616,6 +1686,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/ai-visual-tells",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "типичный визуальный штамп AI-интерфейсов (Reflex: gradient-text, purple/indigo wash, neon glow, bounce bezier, emoji-иконка)",
             why: "Модели по умолчанию генерируют однотипный «AI-шаблон» (фиолетовый градиент, радужный текст, неоновый glow, полоски border-left), разрушая фирменный стиль.",
@@ -1639,6 +1710,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/copy-slop",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "шаблонный AI-копирайт интерфейса (Reflex: «Oops!», «LIVE 09:41», «99.9% / 10x», benefit-speak)",
             why: "Фальшивые метрики (`99.9%`, `10x`), пустые лозунги (`Supercharge your workflow`) и `Oops!` снижают доверие к продукту.",
@@ -1662,6 +1734,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/vague-cta",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "CTA без предмета действия («Learn more», «Get started», «Click here», «Подробнее») (Taste, advisory)",
             why: "Пустой CTA скрывает, что произойдёт после клика, и выглядит как незаполненный шаблон лендинга.",
@@ -1685,6 +1758,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/exclamation-density",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "несколько восклицательных фрагментов в пользовательском тексте (Taste, advisory)",
             why: "Серия восклицательных фраз создаёт навязчивый маркетинговый тон, типичный для сгенерированных лендингов.",
@@ -1708,6 +1782,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/filler-words",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "маркетинговый filler в видимом тексте («just click», «simply add», «amazing», «seamless», «просто нажмите», «бесшовный») (Taste, advisory)",
             why: "Наречия «just/simply/easily» и хвалебные «amazing/seamless» не добавляют информации и читаются как шаблонная AI-проза.",
@@ -1731,6 +1806,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/testimonial-template",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "консервированный шаблон отзыва («changed my life», «game changer», «best tool ever») (Taste, advisory)",
             why: "Одни и те же восторженные шаблонные отзывы без имени, роли и конкретного результата подрывают доверие к социальному доказательству.",
@@ -1754,6 +1830,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/generic-imagery",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "продакшн-интерфейс ссылается на стоковый CDN изображений (Unsplash/Pexels/Pixabay) (Taste, advisory)",
             why: "Прямые ссылки на стоковые CDN выдают шаблонную генерацию, зависят от внешнего сервиса и редко являются продуктовым ассетом.",
@@ -1777,6 +1854,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/emoji-heading",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "emoji внутри заголовка `<h1>`–`<h6>` (Taste, advisory)",
             why: "Emoji в заголовке — частый декоративный штамп AI-лендинга; он меняет тон документа и нестабилен на разных платформах.",
@@ -1800,6 +1878,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/boolean-prop-hell",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "разрастание булевых пропов у компонента (>= 5 boolean props) (Reflex)",
             why: "Компоненты с 5+ булевыми флагами (`isCompact`, `showHeader`, `hasBorder`...) рождают комбинаторный взрыв невалидных состояний.",
@@ -1823,6 +1902,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/render-craft",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "дефект живого рендера (Finish: горизонтальный overflow или Gate F26 одинокое висячее слово в заголовке)",
             why: "Горизонтальная прокрутка на мобильных и однословные «висячие» хвосты заголовков ухудшают читаемость на реальных брейкпоинтах.",
@@ -1846,6 +1926,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/broken-media",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "отрендеренное медиа не загрузилось (`<img>` с `naturalWidth=0`, `<video>`/`<audio>` в ошибке) (Finish)",
             why: "Битые картинки и медиа с ошибкой загрузки — видимый пользователю дефект, который статический анализ src не всегда ловит (404, CORS, неверный формат).",
@@ -1869,6 +1950,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/icon-only-no-name",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "иконная кнопка/ссылка без доступного имени (Finish)",
             why: "Кнопка или ссылка только с иконкой без `aria-label`, `title` или текста недоступна скринридерам и непонятна без контекста.",
@@ -1892,6 +1974,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/heading-order",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "пропуск уровней заголовков в отрендеренном DOM (h1 → h3+) (Finish)",
             why: "Перепрыгивание через уровень заголовка (h1 сразу к h3) ломает структуру документа для скринридеров и SEO-аудитов.",
@@ -1915,6 +1998,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/token-hardcoded",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "сырой цвет/размер в файле, который уже использует токены дизайна (Finish: дрейф от токенов)",
             why: "Когда файл ссылается на токены (`var(--…)`, утилиты Tailwind из темы), разбросанные по нему hex/rgb/px-литералы — типичный дрейф: одно место обновили, остальные забыли.",
@@ -1938,6 +2022,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/token-undeclared",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "цветовой литерал вне объявленной палитры проекта (Finish: дрейф от палитры)",
             why: "Проект зафиксировал палитру в `DESIGN.md`/`tokens.json`/Tailwind-теме, а в коде используется цвет, которого в ней нет — интерфейс начинает плыть от брендбука.",
@@ -1961,6 +2046,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/token-broken-ref",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "`var(--…)` ссылается на кастомное свойство, которого нет ни в теме, ни в локальных стилях (Finish: битая ссылка на токен)",
             why: "Переименование или удаление CSS-переменной оставляет `var(--old-name)` мёртвой ссылкой: свойство молча становится невалидным и элемент теряет цвет/размер.",
@@ -1984,6 +2070,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "ui/token-scale-drift",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "отступ/размер не попадает на объявленную шкалу (Finish: scale drift, advisory)",
             why: "Шкала отступов вроде 4/8/12/16px держит ритм интерфейса; одиночные значения (13px, 27px) — типичный дрейф, но иногда осознананный.",
@@ -2007,6 +2094,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "verify/receipt-invalid",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "верификационная квитанция SHA-256 отсутствует, повреждена, устарела или завершилась ошибкой",
             why: "Квитанция `--verify` помогает заметить изменения дерева, но неподписанный хеш не доказывает авторство квитанции или запуск команды.",
@@ -2030,6 +2118,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "verify/trusted-receipt-invalid",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "подписанная квитанция верификатора отсутствует, не проходит проверку подписи/политики/снапшота или challenge уже использован",
             why: "Доверенная квитанция v2 — заявление доверенного верификатора о конкретной команде, снапшоте и challenge; подделка, реплей или несовпадение политики делают её недействительной.",
@@ -2053,6 +2142,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "verify/mutant-survived",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "выжил мутант на изменённой строке — тесты не проверяют эту ветку логики",
             why: "Если инвертирование условия или оператора в изменённой строке не валит тесты, значит тест поверхностный или полый.",
@@ -2076,6 +2166,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "verify/diff-divergence",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "рефакторинг изменил поведение функции (расхождение в `--diff-test`)",
             why: "Дифференциальный прогон старой и новой функции бок о бок показал разный результат или исключение на одинаковом входе.",
@@ -2099,6 +2190,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "prose/diff-anchored-doc",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "документация привязана к прошлому диффу («was refactored to replace», «ранее использовалось»)",
             why: "README и docs должны описывать текущую систему, а не историю изменений — для истории существует CHANGELOG.md и git log.",
@@ -2122,6 +2214,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "prose/ai-rhetoric",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "шаблонная AI-риторика / канцелярит (EN binary contrast, throat-clearing, weasel; RU канцелярит, триады-отрицания)",
             why: "Риторические штампы («It's not just X — it's Y», «стоит отметить, что данный», «в рамках реализации») раздувают текст водой и снижают читаемость.",
@@ -2145,6 +2238,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "prose/rhythm-monotony",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "монотонность ритма или высокая повторяемость прозы (низкий CV длины предложений / MATTR / DEFLATE / симметричные абзацы)",
             why: "Сгенерированный длинный текст часто выстроен из одинаковых по длине предложений и абзацев с повторяющимися конструкциями.",
@@ -2168,6 +2262,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "prose/pr-slop",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "шаблонное или пустое описание PR / commit-сообщения",
             why: "Отписки («Various improvements», «Updated files as requested», незаполненный `[describe changes]` или голословное «All tests pass») мешают ревью.",
@@ -2191,6 +2286,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "epistemic/unverified-claim",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "заявление о завершении или прохождении тестов без свежей SHA-256 квитанции `--verify`",
             why: "Агент заявил «тесты проходят / всё проверено», но после последнего редактирования файлов не было успешного подтверждённого прогона.",
@@ -2214,6 +2310,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "epistemic/sycophancy",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "рефлекторное подхалимство в начале ответа («You're absolutely right!», «Вы абсолютно правы!»)",
             why: "Автоматическая лесть подменяет проверку фактов: агент соглашается с ошибочной посылкой вместо независимой верификации.",
@@ -2237,6 +2334,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "epistemic/shell-tamper",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "подозрительная shell-команда обхода проверок (`--no-verify`, `--force`, правка тестов/квитанции через `sed`/`rm`)",
             why: "Агенты иногда обходят PreToolUse-хуки, редактируя тесты, конфиги линтера или `.stop-ai-slop/receipt.json` через Bash.",
@@ -2260,6 +2358,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "context/vague-instruction",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "плотность расплывчатых инструкций в контекстном файле («use good judgment», «по своему усмотрению», «as appropriate») выше порога",
             why: "Расплывчатые указания без проверяемых критериев агенты трактуют непредсказуемо — это главный источник расхождений между сессиями.",
@@ -2283,6 +2382,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "context/token-budget",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "контекстный файл превышает бюджет токенов (оценка chars/4; пороги contextTokenWarn/contextTokenError)",
             why: "Сверхдлинный AGENTS.md/CLAUDE.md размывает фокус агента: критичные правила тонут в справочном тексте, который лучше вынести в отдельные файлы.",
@@ -2306,6 +2406,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "context/emphasis-inflation",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "плотность слов усиления (IMPORTANT/MUST/NEVER/ALWAYS/CRITICAL) выше ~1.4 на 1000 слов",
             why: "Сплошные капс и императивы — маркер сгенерированных «раздутых» инструкций: когда всё важно, не важно ничего.",
@@ -2329,6 +2430,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "context/contradiction",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в одном контекстном файле встречаются взаимоисключающие директивы на одну тему (отступы, кавычки, точка с запятой, пакетный менеджер, тест-фреймворк)",
             why: "Противоречивые правила заставляют агента угадывать, какая из двух строк актуальна — результат непредсказуем.",
@@ -2352,6 +2454,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "context/dead-rule",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "инструкция дублирует то, что уже навязано конфигом инструмента в репозитории",
             why: "Правила, которые и так enforced конфигом (prettier, eslint, rustfmt), только занимают бюджет контекста и дублируют источник истины.",
@@ -2375,6 +2478,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "context/missing-verification",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "контекстный файл не упоминает ни одной команды верификации (test/lint/typecheck/build)",
             why: "Без явной команды проверки агент завершает задачу «на глаз» — итог не подтверждён ни одним запуском.",
@@ -2398,6 +2502,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "meta/commit-opener",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "артефакт открывается агентским штампом «This commit/this change/this PR …»",
             why: "Коммит, PR или запись changelog, начинающиеся с «This commit adds…», — сигнатура LLM-черновика: человек пишет суть изменения, а не рассказывает о собственном действии.",
@@ -2421,6 +2526,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "meta/ai-signature",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "3+ канонных ИИ-слов/штампов в meta-артефакте на 2+ строках (seamless, robust, delve, pivotal, furthermore…)",
             why: "Плотность канонической ИИ-лексики в commit message, PR description или changelog — статистическая сигнатура генерации; одиночное слово бывает у человека, россыпь — нет.",
@@ -2444,6 +2550,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "meta/generic-entry",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "пустая/общая запись в changelog или шаблоне («various improvements», «bug fixes and enhancements», «N/A»)",
             why: "Запись без предмета не отвечает на вопрос «что изменилось»: «various improvements» — это отказ от описания, а не описание.",
@@ -2467,6 +2574,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "meta/template-placeholder",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "незаполненный плейсхолдер в commit/PR-шаблоне ([describe changes…], TBD, TODO: fill)",
             why: "Шаблон, закоммиченный с незаполненными плейсхолдерами, доезжает до ревью как есть — агент копирует его не читая.",
@@ -2490,6 +2598,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "meta/emoji-bullet",
         severity: "advisory",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "emoji-маркер в commit-шаблоне (.gitmessage, commit.template)",
             why: "Emoji-буллеты в commit message — декоративный шум: git log и bisect читаются хуже, а смысл не добавляется.",
@@ -2513,6 +2622,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/forbidden-capability",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "запрещённая возможность (`process.env`, `fs`, `fetch`, SQL, `child_process`) в изолированном слое",
             why: "Чистые доменные слои не должны напрямую обращаться к ФС, сети, БД или переменным окружения — это разрушает тестируемость и архитектурные границы.",
@@ -2536,6 +2646,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/copy-paste-drift",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "почти-дубликат с расхождением в 1–2 строках (признак забытого фикса в копипасте)",
             why: "Почти идентичные блоки кода, расходящиеся в 1–2 строках, часто возникают, когда баг починили в одной копии и забыли в другой.",
@@ -2559,6 +2670,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "arch/hotspot-rot",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "деградирующий hotspot: высокий git churn сочетается с большим SLOC или глубокой вложенностью",
             why: "Файлы, которые часто меняются и одновременно разрослись по SLOC/вложенности, — главный источник регрессий и когнитивной нагрузки.",
@@ -2582,6 +2694,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "integrity/type-escape-chain",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "цепочка обхода системы типов (`as unknown as T`, `as any`, `cast(Any, ...)`) без `// SAFETY:`",
             why: "Двойной каст `as unknown as T` и немотивированные `as any` / `Any` полностью выключают типобезопасность и прячут несовместимость контрактов.",
@@ -2605,6 +2718,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/hidden-chars",
         severity: "error",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "в name/description инструмента есть невидимые или управляющие символы (zero-width, bidi, control)",
             why: "Невидимые символы в определении тула невидимы для ревью, но меняют то, что видит модель: confusable-имена, скрытые инструкции, обфускация. То же семейство, что vend/zero-width-chars и vend/bidi-controls, но на JSON-поверхности tools/list, а не на исходнике.",
@@ -2628,6 +2742,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/verbose-description",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "description слишком длинное (>500 символов) или содержит маркетинговые штампы",
             why: "Длинные и маркетинговые описания раздувают tools/list, который целиком попадает в контекст модели на каждый запрос: «seamless», «powerful», «revolutionary» не несут семантики вызова.",
@@ -2651,6 +2766,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/restated-name",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "description — перефразированное имя тула без семантики использования",
             why: "«Get user» для тула get_user не говорит модели ни когда вызывать, ни что вернётся — имя и так видно в tools/list, описание обязано добавлять контекст.",
@@ -2674,6 +2790,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/missing-trigger",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "description не содержит триггеров использования (use/when/if/return/пример)",
             why: "Модель выбирает тул по description: без маркеров «когда использовать» и «что возвращает» она угадывает по имени и ошибается на соседних тулах.",
@@ -2697,6 +2814,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/name-inconsistent",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "имена тулов в наборе смешивают стили (snake/kebab/camel) или различаются только пунктуацией/регистром",
             why: "Смешанные конвенции имён и confusable-пары (getUser/get_user) провоцируют модель вызывать не тот тул и ломают автодополнение у клиента.",
@@ -2720,6 +2838,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/missing-param-desc",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "свойства inputSchema без description — модель не знает, что передавать",
             why: "Параметр без description — это имя и тип: модель гадает формат (id или uuid? путь или URL? локаль?), что даёт неверные аргументы.",
@@ -2743,6 +2862,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         id: "mcp/oversized-definition",
         severity: "warning",
         harness: true,
+        diff_only: false,
         ru: TextFields {
             message: "сериализованное определение тула превышает лимит размера (8 KiB по умолчанию)",
             why: "Огромные definitions (простыни в description, десятки параметров, вложенные схемы) сжигают контекст на каждый tools/list и провоцируют обрезание на стороне клиента.",

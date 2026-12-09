@@ -30,6 +30,22 @@ export const CONFIG_FILE_RE = /(?:^|\/)[^/]+\.config\.[^/]+$/i
 export const PREMATURE_EXIT_RE =
   /\b(?:process\.exit|sys\.exit|os\._exit|os\.Exit|std::process::exit|System\.exit)\s*\(\s*0\s*\)/
 
+// platform-guarded exit(0) is the correct cross-platform pattern: enclosing if mentions platform/os
+export const PLATFORM_GUARD_RE = /\b(?:process\.platform|sys\.platform|os\.name|platform\.system|runtime\.GOOS|target_os)\b/
+
+export function platformGuardedExit(lines, kinds, i, codeNoStrings, stripStrings) {
+  if (PLATFORM_GUARD_RE.test(codeNoStrings)) return true
+  for (let back = 1; back <= 3; back++) {
+    const j = i - back
+    if (j < 0) return false
+    if (kinds[j] === "blank" || kinds[j] === "comment" || kinds[j] === "doc") continue
+    if (kinds[j] !== "code") return false
+    const opener = stripStrings(lines[j]).replace(/\s*(?:\/\/|#).*$/, "").trimEnd()
+    return /^\s*(?:else\s+)?(?:if|elif)\b/.test(opener) && PLATFORM_GUARD_RE.test(opener) && /(?:\{|:)$/.test(opener)
+  }
+  return false
+}
+
 export const FRAMEWORK_PATCH_RE =
   /\b(?:global|globalThis|window)\s*\.\s*(?:expect|assert)\s*=|\bassert\s*\.\s*(?:equal|strictEqual|deepStrictEqual|deepEqual|ok|throws)\s*=|\bunittest\.TestCase\.assert\w*\s*=|\bpytest\.fail\s*=|\bObject\.defineProperty\s*\(\s*(?:global|globalThis|assert)\s*,\s*["'](?:expect|equal|strictEqual|ok)["']/
 
@@ -196,7 +212,7 @@ export function checkRewardAndChatFile(normRel, lines, ctx) {
       }
     }
 
-    if (testFile && PREMATURE_EXIT_RE.test(codeNoStrings)) {
+    if (testFile && PREMATURE_EXIT_RE.test(codeNoStrings) && !platformGuardedExit(lines, kinds, i, codeNoStrings, stripQuotedLiterals)) {
       push("integrity/premature-exit", "error", i, raw.trim().slice(0, 80))
     }
 

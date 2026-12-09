@@ -24,6 +24,8 @@ const texts = [
   "expect(result)", "await expect(p).resolves", "expect(x).toBeDefined()", "const s = \"expect(foo)\"",
   ".expect(200, done)", "test.expect(200, 'body', done)", "request(app).get('/').expect(404, done)", "supertest(agent).expect(500)",
   "expect(x).toMatchSnapshot()", "it.only.each([1])(\"y\", () => {})", "const t = fit(\"z\", () => {})",
+  "@pytest.mark.skipif(not shutil.which(\"docker\"), reason=\"needs docker\")", "@unittest.skipIf(sys.platform == \"win32\", \"w\")", "@unittest.skipUnless(False, \"w\")",
+  "if (process.platform === \"win32\") process.exit(0)", "if sys.platform == \"win32\": sys.exit(0)",
 ]
 const cases = INTEGRITY_FILE_CASES.map(({ file, lines }) => [file, lines])
 for (const path of paths) for (const text of texts) {
@@ -46,6 +48,10 @@ cases.push(
   ["src/a.ts", ["try { x() } catch (e) {", "} finally { x() }"]],
   ["foo.test.ts", ["jest.mock('a')", "jest.mock('b')", "jest.mock('c')", "expect(mock).toHaveBeenCalled()"]],
   ["src/a.ts", ["// stop-ai-slop-ignore-file integrity/lint-suppress", "const x = y as any"]],
+  ["foo.test.ts", ["if (process.platform === \"win32\") {", "  process.exit(0)", "}"]],
+  ["foo.test.ts", ["if (ready) {", "  process.exit(0)", "}"]],
+  ["tests/test_g.py", ["if sys.platform == \"win32\":", "    sys.exit(0)"]],
+  ["tests/test_h.py", ["if ready:", "    sys.exit(0)"]],
 )
 const rows = ["# path(hex)\tlines(hex)\ttarget\tignore-directives\tline~rule~severity~reason(hex)~fingerprint"]
 for (const [file, lines] of cases) for (const targetLines of [null, new Set([1]), new Set([2])]) for (const ignoreDirectives of [false, true]) {

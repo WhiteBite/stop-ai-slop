@@ -27,6 +27,7 @@ function generate() {
     out.push(`        id: ${rustString(rule.id)},`)
     out.push(`        severity: ${rustString(rule.severity)},`)
     out.push(`        harness: ${harness},`)
+    out.push(`        diff_only: ${rule.diffOnly === true},`)
     for (const [name, values] of [["ru", rule], ["en", en]]) {
       out.push(`        ${name}: TextFields {`)
       for (const field of ["message", "why", "instead", "write", "ignoreWhen", "doNot", "ifBlocked"]) {

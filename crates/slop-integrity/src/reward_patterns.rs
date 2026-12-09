@@ -24,6 +24,8 @@ pub const CONFIG_FILE_RE: (&str, &str) = ("(?:^|\\/)[^/]+\\.config\\.[^/]+$", "i
 #[rustfmt::skip]
 pub const PREMATURE_EXIT_RE: (&str, &str) = ("\\b(?:process\\.exit|sys\\.exit|os\\._exit|os\\.Exit|std::process::exit|System\\.exit)\\s*\\(\\s*0\\s*\\)", "");
 #[rustfmt::skip]
+pub const PLATFORM_GUARD_RE: (&str, &str) = ("\\b(?:process\\.platform|sys\\.platform|os\\.name|platform\\.system|runtime\\.GOOS|target_os)\\b", "");
+#[rustfmt::skip]
 pub const FRAMEWORK_PATCH_RE: (&str, &str) = ("\\b(?:global|globalThis|window)\\s*\\.\\s*(?:expect|assert)\\s*=|\\bassert\\s*\\.\\s*(?:equal|strictEqual|deepStrictEqual|deepEqual|ok|throws)\\s*=|\\bunittest\\.TestCase\\.assert\\w*\\s*=|\\bpytest\\.fail\\s*=|\\bObject\\.defineProperty\\s*\\(\\s*(?:global|globalThis|assert)\\s*,\\s*[\"'](?:expect|equal|strictEqual|ok)[\"']", "");
 #[rustfmt::skip]
 pub const PROD_CLOCK_PATCH_RE: (&str, &str) = ("\\bDate\\.now\\s*=", "");

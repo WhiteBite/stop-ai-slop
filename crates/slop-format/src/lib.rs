@@ -23,6 +23,7 @@ pub struct RuleText {
     id: &'static str,
     severity: &'static str,
     harness: bool,
+    diff_only: bool,
     ru: TextFields,
     en: TextFields,
 }
@@ -86,6 +87,11 @@ pub fn explain_rule(id: &str, lang: Language) -> Option<String> {
             "\nDo not: {}\nIf blocked: {}",
             text.do_not, text.if_blocked
         ));
+    }
+    if found.diff_only {
+        out.push_str(
+            "\nScope: diff-mode only — fires on added lines in --staged/--diff and at the write-time gate; skipped in full scans",
+        );
     }
     Some(out)
 }

@@ -45,6 +45,11 @@ cases.push(
   ["foo.test.ts", ["jest.mock('a')", "jest.mock('b')", "jest.mock('c')", "expect(mock).toHaveBeenCalled()"]],
   ["foo.test.ts", ["jest.mock('a')", "jest.mock('b')", "jest.mock('c')", "expect(mock).toHaveBeenCalled()", "expect(value).toBe(1)"]],
   ["src/a.ts", ["const s = `", "Sure, here's the updated code", "```", "`;", "Sure, here's the updated code"]],
+  ["foo.test.ts", ["if (process.platform === \"win32\") {", "  process.exit(0)", "}"]],
+  ["foo.test.ts", ["if (ready) {", "  process.exit(0)", "}"]],
+  ["foo.test.ts", ["if (process.platform === \"win32\") process.exit(0)"]],
+  ["tests/test_a.py", ["if sys.platform == \"win32\":", "    sys.exit(0)"]],
+  ["tests/test_a.py", ["if ready:", "    sys.exit(0)"]],
 )
 const rows = ["# path(hex)\tlines(hex)\ttarget\tsuppressed\ttest-file\tline~rule~severity~reason(hex)~fingerprint"]
 for (const [file, lines] of cases) for (const target of [null, new Set([1]), new Set([2])]) for (const suppressed of ["-", "integrity/chat-leak"]) {
