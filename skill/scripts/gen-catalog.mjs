@@ -33,6 +33,14 @@ const EXCLUDED = [
       "diff-mode-only: it needs the added-lines diff (a directive arriving in the same diff as the code it suppresses) and is meaningless in a whole-file PSI rule",
   },
   {
+    id: "vend/suppression-added",
+    reason: "diff-mode-only: fires on directives newly added in a diff and is meaningless in a whole-file PSI rule",
+  },
+  {
+    id: "vend/suppression-used",
+    reason: "diff-mode-only: needs the counterfactual rescan of added lines and is meaningless in a whole-file PSI rule",
+  },
+  {
     id: "vend/ticket-ref",
     reason: "config-gated: requires ticketPattern in .stop-ai-slop.yaml; the detekt port has no per-repo config",
   },
