@@ -1,5 +1,7 @@
 # Reddit posts
 
+> **Stale draft (2026-05): positioning is being finalized per `docs/STRATEGY.md`. Numeric claims below (rule counts, scanner shape, traction) are unverified and predate the stable/experimental split — do not post as-is.**
+
 ## r/programming + r/node (text post)
 
 **Title:** I compared 12 AI-slop linters, then built the one thing none of them had: blocking the write, not the commit

@@ -1,5 +1,7 @@
 # awesome-list PR texts
 
+> **Stale draft (2026-05): positioning is being finalized per `docs/STRATEGY.md`. Numeric claims below (rule counts, scanner shape, traction) are unverified and predate the stable/experimental split — do not post as-is.**
+
 ## awesome-claude-code (hesreallyhim/awesome-claude-code, 54.8k★)
 
 **PR title:** Add stop-ai-slop — comment-slop gate with PreToolUse blocking

@@ -7,9 +7,9 @@
 [![node](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](package.json)
 [![zero-deps](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 
-<p align="center"><img src="./assets/stop-ai-slop-hero.png" width="100%" alt="превью stop-ai-slop: гейт комментариев с 19 правилами и без runtime-зависимостей"></p>
+<p align="center"><img src="./assets/stop-ai-slop-hero.png" width="100%" alt="превью stop-ai-slop: гейт комментариев с 21 правилом и без runtime-зависимостей"></p>
 
-> **stop-ai-slop — линтер и гейт комментариев с нулевыми зависимостями, который блокирует AI-слоп в комментариях до попадания в кодовую базу.** Один сканер (`skill/scripts/scan.mjs`, таблица `RULES`) — единый источник правды для политики «комментарий — одна строка и только why». Гейт применяется в момент записи (плагин OpenCode, PreToolUse-хук Claude Code), на коммите (git hooks, ставятся через `--install`) и в CI (GitHub Action, шаблон GitLab CI), а также работает как MCP-сервер. Node >= 18, нулевые npm-зависимости, лицензия MIT, работает на Windows, Linux и macOS.
+> **stop-ai-slop — детерминированный локальный гейт AI-слопа с нулевыми зависимостями.** Стабильное ядро — линтер комментариев, блокирующий слоп в комментариях до попадания в кодовую базу; экспериментальные слои расширяют тот же стиль гейта на целостность кода, архитектуру, прозу, конфиги и UI (см. [Стабильное vs экспериментальное](#стабильное-vs-экспериментальное)). Один сканер (`skill/scripts/scan.mjs`, таблица `RULES`) — единый источник правды для политики «комментарий — одна строка и только why». Гейт применяется в момент записи (плагин OpenCode, PreToolUse-хук Claude Code), на коммите (git hooks, ставятся через `--install`) и в CI (GitHub Action, шаблон GitLab CI), а также работает как MCP-сервер. Node >= 18, нулевые npm-зависимости, лицензия MIT, работает на Windows, Linux и macOS.
 
 AI-агенты перекомментируют: многострочные нарративы, `// было X, стало Y`, «Step 1 / Step 2», баннеры-разделители, markdown внутри комментариев, `TODO` без тикета, комментарии-пересказы строки под ними, гниющие указатели `file.py:123`, невидимые zero-width и BiDi-символы. stop-ai-slop ловит всё это детерминированно — без LLM, без скоринга, без сети — и блокирует правку или коммит.
 
@@ -156,9 +156,30 @@ stop-ai-slop намеренно не переизобретает сканеры
 
 Импортированные находки получают id правил `ext/<tool>/<original-id>` (например `ext/gitleaks/aws-access-token`), проходят все форматы вывода (`--format text|json|sarif|agent`, `--annotations`) и учитываются в гейте — находка gitleaks валит прогон так же, как `error` детектора. Они не попадают в `--baseline-write`, не ремапятся через `rules:`/`overrides:` (внешние id не конфигурируются) и ограничены лимитами ingest 8 МиБ / 10 000 находок на прогон. Только Node CLI: экспериментальный Rust-бинарь отклоняет `--import` с «use the Node CLI».
 
-## Agent-First Harness (v3-слои)
+## Стабильное vs экспериментальное
 
-Помимо slop-комментариев, v3 добавляет детерминированные слои верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`, план v3.1→v4.0 в `docs/ROADMAP.md`):
+Репозиторий содержит больше, чем поставляемый продукт. Разделение по `docs/STRATEGY.md`:
+
+| Поверхность | Статус |
+| --- | --- |
+| Сканер комментариев: `scan`, `--staged`, `--diff`, baseline v2, `--fix` | стабильно |
+| L1-правила комментариев/безопасности (таблица `RULES`) | стабильно |
+| Write-time гейт: плагин OpenCode, хуки Claude Code, git hooks через `--install` | стабильно |
+| MCP `slop_scan` / `slop_explain` | стабильно |
+| Слои `--integrity` / `--arch` / `--drift` / `--clones`, `--harness`, MCP `slop_harness` | экспериментально |
+| Квитанции `--verify` / `--check-receipt`, receipt-aware `--stop-check` | экспериментально |
+| Мутационное тестирование `--mutate` | экспериментально |
+| UI-слой (`--ui`, `--render`), слой прозы (`--prose`, `--rhythm`, `--pr-body`) | экспериментально |
+| Эпистемические stop/prompt-хуки (`--install-hooks --epistemic`) | экспериментально |
+| Широкая матрица адаптеров агентских harness'ов (поверхности `--install-hooks` за пределами проверенных) | экспериментально |
+| Нативная реализация на Rust (`crates/`) | экспериментально сегодня, но это целевой рантайм — Node становится legacy-реализацией, см. `docs/STRATEGY.md` |
+| Kotlin/detekt-порт (`detekt-rules/`) | только поддержка |
+
+«Стабильно» означает проверенное и покрытое обещаниями совместимости из этого документа. «Экспериментально» — поверхность работает и тестируется в репозитории, но не является продуктовым обязательством: точность ещё измеряется, семантика может меняться без мажорной версии, и ничто из экспериментального набора не блокирует релиз. Новые правила, слои и адаптеры не добавляются — действует заморозка расширения; работа идёт над валидацией существующего.
+
+## Agent-First Harness (v3-слои, экспериментально)
+
+Помимо slop-комментариев, v3 добавляет детерминированные слои верификации под автономных AI-агентов (спецификация в `docs/V3_SPEC.md`, миграция на Rust в `docs/RUST_MIGRATION.md`, план v3.1→v4.0 в `docs/ROADMAP.md`). Всё в этом разделе и в справке по флагам ниже — экспериментальная lab-поверхность по определению из [Стабильное vs экспериментальное](#стабильное-vs-экспериментальное): работает сегодня, но ещё не является проверенным продуктовым обязательством:
 
 ```
 npx stop-ai-slop --integrity --staged        # анти-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
@@ -738,7 +759,7 @@ cd playground && npm install && npm run build
 
 | Инструмент | Что сканирует | Языки / естественные языки | Блокирует в момент правки | Модель гейта | Свои правила | Рантайм | Трекшн |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **stop-ai-slop** | комментарии и безопасность (19 правил) + v3 agent harness (13 правил: анти-reward-hacking `integrity/*`, Tarjan-SCC `arch/*`, галлюцинации/доки `drift/*`, дубликаты `clone/block-dup`) | 160 расширений, 26 имён, 35 профилей / RU, EN, DE, FR, ES; сообщения RU или EN (`--lang`); `--format agent` | да — плагин OpenCode, хуки Claude Code, Codex, Gemini, Qwen, Devin + circuit breaker от зацикливания | политика: правило → exit 1; error/warning; SARIF 2.1.0; MCP (`slop_harness`) | таблицы RULES + HARNESS_RULES; remap severity; `--explain` | Node >= 18, ноль зависимостей (спека Rust-ядра в `docs/V3_SPEC.md`) | 449 загр/мес |
+| **stop-ai-slop** | стабильно: комментарии и безопасность (21 правило); экспериментально: слои agent harness (анти-reward-hacking `integrity/*`, Tarjan-SCC `arch/*`, галлюцинации/доки `drift/*`, дубликаты `clone/block-dup`) — lab-поверхность, валидация продолжается | 160 расширений, 26 имён, 35 профилей / RU, EN, DE, FR, ES; сообщения RU или EN (`--lang`); `--format agent` | да — плагин OpenCode, хуки Claude Code, Codex, Gemini, Qwen, Devin + circuit breaker от зацикливания | политика: правило → exit 1; error/warning; SARIF 2.1.0; MCP (`slop_harness`) | таблицы RULES + HARNESS_RULES; remap severity; `--explain` | Node >= 18, ноль зависимостей (Rust — целевой рантайм, миграция в процессе — `docs/STRATEGY.md`) | 449 загр/мес |
 | [deslop-please](https://github.com/deterministic-machines/deslop-please) | архитектурный слоп: 6 линтов (циклы импортов, type tangles, утечки полей, тонкие модули, длинные файлы, широкие каталоги) | Rust, TS/JS, Go, Python / EN | нет (CLI + CI + SARIF 2.1.0 + box-drawing диаграммы) | правило → error/warn + монотонный allowlist | пороги и allowlist на линт | Rust-бинарь (`tree-sitter` + `oxc_resolver` + `rayon`) | 1.4k★ |
 | [windbag](https://github.com/scale-venture-partners/windbag) | комментарии-пересказы изменений, 6 правил (HISTORY_NARRATION, HEDGE_LANGUAGE, TICKET_ID, CROSS_FILE_REF, VERBOSE_COMMENT, OBVIOUS_COMMENT) | Python, JS/TS, Terraform, Rust, Go, Java, SQL (dbt/SQLMesh), YAML/HTML/MD / EN | PostToolUse-хук Claude Code; pre-commit; OpenCode нет | error-правила валят чек, warn — отчёт | не документированы | Rust-бинарь в виде PyPI wheel | 25★ |
 | [aislop](https://github.com/scanaislop/aislop) | код-слоп: 50+ правил — нарративные комментарии, проглоченные исключения, `as any`, мёртвый код, галлюцинированные импорты | 10 таргетов (TS, JS, Expo/RN, Python, Go, Rust, Ruby, PHP, C#, C/C++) / EN | хуки для 10 агентов (Claude, Cursor, Gemini, Pi, Codex, Windsurf, Cline, Kilocode, Antigravity, Copilot); OpenCode нет | скор 0–100, failBelow; CI-режим; SARIF; MCP-сервер | severity на правило; новые правила — только в их репо | npm + опциональные движки (biome, ruff, oxlint); PyPI; Homebrew | 655★, 47k загр/мес |
@@ -762,7 +783,7 @@ SaaS-ревью-боты: [CodeRabbit](https://coderabbit.ai) имеет име�
 
 ### Где stop-ai-slop хуже
 
-- **Комментарии — ядро; общий кодовый слоп покрыт лишь частично.** v3-слои добавляют детерминированные проверки — `integrity/*` ловит формы reward-hacking (пропущенные тесты, пустые catch, подавленные линты, stub-TODO, удалённые assert'ы, tamper harness'а), `drift/*` — галлюцинированные импорты, `arch/*` — циклы, `clones` — копипасту, — но широкий кодовый слоп (проглоченные исключения, `as any`, мёртвый код) остаётся у aislop (50+ правил, 10 таргетов), dmmulroy/anti-slop, AI-SLOP-Detector, grain и dotnet-slopwatch.
+- **Комментарии — ядро; общий кодовый слоп покрыт лишь частично.** Экспериментальные v3-слои добавляют детерминированные проверки — `integrity/*` ловит формы reward-hacking (пропущенные тесты, пустые catch, подавленные линты, stub-TODO, удалённые assert'ы, tamper harness'а), `drift/*` — галлюцинированные импорты, `arch/*` — циклы, `clones` — копипасту, — но широкий кодовый слоп (проглоченные исключения, `as any`, мёртвый код) остаётся у aislop (50+ правил, 10 таргетов), dmmulroy/anti-slop, AI-SLOP-Detector, grain и dotnet-slopwatch.
 - **Проза покрыта уже, чем у специализированных инструментов.** `--prose` / `--pr-body` / `--commit-msg` линтят доки и текст PR/коммитов на EN+RU AI-риторику и ритм, а установленный commit-msg hook работает advisory-first; более широкое пространство прозы остаётся за ai-slop-linter (21 маркер, любой язык, blocking-правила commit-msg).
 - **Построчное извлечение, не грамматики.** windbag читает комментарии через настоящие грамматики: `#` внутри кавычного YAML-скаляра остаётся данными, `.sql` парсится как Jinja-шаблоны (dbt/SQLMesh), fenced-блоки в Markdown пропускаются. Наш inline-детектор отслеживает template literals с `${}`-интерполяцией в JS/TS-профилях, но остаётся построчным: строка, начинающаяся внутри незакрытого многострочного template literal, не отслеживается без состояния файла — задокументированное ограничение.
 - **Длина комментария — абсолютный лимит.** Наш `long-comment` — 120 символов; VERBOSE_COMMENT у windbag меряет комментарий относительно кода под ним. (После сравнения 2026-09-29 мы переняли два правила windbag как `vend/cross-file-ref` и `vend/obvious-comment`; правило относительной длины остаётся их козырем.)
@@ -778,7 +799,7 @@ SaaS-ревью-боты: [CodeRabbit](https://coderabbit.ai) имеет име�
 - правила невидимых символов с учётом escape-форм: zero-width и BiDi-контролы, CJK, приклеенный к латинице в коде, — сигнал отравленного codegen;
 - fingerprint- baseline (id правила + текст комментария), переживающий сдвиги строк и всё равно флагающий заново вставленный легаси-слоп.
 
-stop-ai-slop сознательно уже в ядре: политика комментариев плюс детерминированные v3-слои верификации. Широкий кодовый слоп — проглоченные исключения, `as any`, мёртвый код — остаётся у aislop, dmmulroy/anti-slop, grain и dotnet-slopwatch; проза на многих языках — ai-slop-linter. Мы дополняем их ровно там, куда они не достают: в момент правки в OpenCode, в русских changelog-маркерах и в офлайн-квитанциях верификации без зависимостей.
+stop-ai-slop сознательно уже в ядре: политика комментариев плюс экспериментальные детерминированные слои верификации. Широкий кодовый слоп — проглоченные исключения, `as any`, мёртвый код — остаётся у aislop, dmmulroy/anti-slop, grain и dotnet-slopwatch; проза на многих языках — ai-slop-linter. Мы дополняем их ровно там, куда они не достают: в момент правки в OpenCode, в русских changelog-маркерах и в офлайн-квитанциях верификации без зависимостей.
 
 ## Лицензия
 

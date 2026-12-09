@@ -1,5 +1,11 @@
 # Remaining work: current open backlog
 
+> **Strategy supersession (2026-05):** `docs/STRATEGY.md` is binding where this
+> index conflicts with it. Rust is the target runtime and Node the legacy
+> implementation; an expansion freeze is in effect — validation and migration
+> completion, not new surfaces. Experimental/lab items listed here are not
+> release blockers or product commitments.
+
 This is an index of every unchecked top-level item in `docs/BACKLOG.md`, not a
 claim that every undiscovered defect is known. The backlog remains the source
 of truth; `node tests/reference-links/backlog-inventory.mjs` checks that its

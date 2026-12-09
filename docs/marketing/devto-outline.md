@@ -1,5 +1,7 @@
 # dev.to article outline
 
+> **Stale draft (2026-05): positioning is being finalized per `docs/STRATEGY.md`. Numeric claims below (rule counts, scanner shape, traction) are unverified and predate the stable/experimental split — do not post as-is.**
+
 **Working title:** "We compared 12 AI-slop linters — then built the missing one"
 
 **Angle:** data-first postmortem, not a product announcement. The comparison table IS the hook.

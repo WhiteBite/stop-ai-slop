@@ -1,9 +1,25 @@
 name: detekt
 
+# Maintenance-only canary: runs when detector semantics or the Kotlin port itself change.
 on:
   push:
     branches: [main]
+    paths:
+      - skill/scripts/src/markers.mjs
+      - skill/scripts/src/detect.mjs
+      - skill/scripts/src/rules.mjs
+      - skill/scripts/src/profiles.mjs
+      - skill/scripts/src/generated.mjs
+      - detekt-rules/**
   pull_request:
+    paths:
+      - skill/scripts/src/markers.mjs
+      - skill/scripts/src/detect.mjs
+      - skill/scripts/src/rules.mjs
+      - skill/scripts/src/profiles.mjs
+      - skill/scripts/src/generated.mjs
+      - detekt-rules/**
+  workflow_dispatch:
 
 permissions:
   contents: read

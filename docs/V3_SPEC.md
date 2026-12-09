@@ -1,5 +1,7 @@
 # `stop-ai-slop` v3 — Agent-First Deterministic Verification Harness
 
+> **Strategy supersession (2026-05):** `docs/STRATEGY.md` is binding where this spec conflicts with it. Two corrections apply throughout: Rust is the target runtime and Node the legacy implementation (not an optional side experiment), and an expansion freeze is in effect — layers described here as "planned" are frozen aspirations, not commitments. The harness layers in this spec are experimental lab surface, not shipped-product claims.
+
 > **Core thesis:** AI coding agents — not humans — are the primary users of `stop-ai-slop`. Agents lose context across turns, hallucinate imports and paths, spin in no-progress edit loops, and reward-hack tests or linters when blocked. Prompts alone do not reliably prevent this; deterministic gates with token-budgeted, machine-actionable remediation messages do.
 
 ## 1. Design Principles
@@ -21,11 +23,11 @@
 
 ## 2. Five-Layer Rule Architecture
 
-The canonical 19 comment & security rules (`RULES` in `src/rules.mjs`) remain untouched for v2 parity (`detekt-rules`, `playground`, JSON Schema, `llms.txt`). New v3 harness layers live in dedicated rule namespaces (`HARNESS_RULES` in `src/harness-rules.mjs`) and are invocable independently or together via `--harness`.
+The canonical 21 comment & security rules (`RULES` in `src/rules.mjs`) remain untouched for v2 parity (`detekt-rules`, `playground`, JSON Schema, `llms.txt`). New v3 harness layers live in dedicated rule namespaces (`HARNESS_RULES` in `src/harness-rules.mjs`) and are invocable independently or together via `--harness`.
 
 | Layer | CLI Flag | Rule Namespace | Purpose | Default Scope |
 |---|---|---|---|---|
-| **L1. Comment & Security** | `scan` / `--staged` / `--diff` / `--pre-tool` | `multi-line-comment`, `changelog-marker`, `vend/*` (19 rules) | Stop AI narration comments, stale changelogs, bidi/ZW/homoglyph Trojans | Diff or full repo |
+| **L1. Comment & Security** | `scan` / `--staged` / `--diff` / `--pre-tool` | `multi-line-comment`, `changelog-marker`, `vend/*` (21 rules) | Stop AI narration comments, stale changelogs, bidi/ZW/homoglyph Trojans | Diff or full repo |
 | **L2. Anti-Reward-Hacking** | `--integrity` (or `STOP_AI_SLOP_INTEGRITY=1` in `--pre-tool`) | `integrity/test-skip`, `integrity/empty-catch`, `integrity/lint-suppress`, `integrity/stub-todo`, `integrity/assert-drop`, `integrity/harness-tamper`, `integrity/debug-residue`, `integrity/empty-test`, `integrity/py-pass-body`, `integrity/assertion-weakening`, `integrity/test-focus`, `integrity/coverage-threshold-drop`, `integrity/unterminated-expect`, `integrity/test-sleep`, `integrity/snapshot-only-test` | Catch agents cheating tests, swallowing errors, disabling linters, leaving fake-done stubs, or weakening harness config | Staged/ref diff or full scan |
 | **L3. Structural Architecture** | `--arch` | `arch/module-cycle`, `arch/layer-boundary`, `arch/long-file`, `arch/long-function`, `arch/wide-directory` | Tarjan SCC cycles with cheapest cut + box-drawing diagram, layer boundaries, SLOC file/function limits (blank-line gaming immune), directory fan-out | Full repo or diff-scoped (`--diff` / `--staged`) |
 | **L4. Hallucination & Doc Drift** | `--drift` | `drift/unresolved-import`, `drift/broken-doc-ref` | Catch nonexistent relative imports, unlisted/hallucinated packages (`package.json`/`Cargo.toml`/`pyproject.toml`/`go.mod`), and stale paths / `npm run` scripts / missing symbols (`file#symbol`, bare `name()` beside one source path) in `AGENTS.md`/`CLAUDE.md`/`SKILL.md`/`docs/*.md` | Full repo or diff-scoped |
@@ -90,12 +92,12 @@ Budget guarantees:
 
 ## 6. Rust Native Core & Differential Migration Plan
 
-Node remains the zero-install, zero-compile portable runtime (`>= 18`), while the Rust binary (`stop-ai-slop-rs`) becomes the sub-10ms native engine for heavy repos and tree-sitter-backed Layer 5 checks.
+Per `docs/STRATEGY.md`, Rust is the target runtime and Node the legacy implementation: the Rust binary (`stop-ai-slop-rs`) is being brought to full CLI/mode parity to become the primary shipped artifact, while the zero-install Node runtime (`>= 18`) remains the reference implementation and fallback until parity is complete, then freezes.
 
 ### Workspace Layout (Rust Milestone)
 ```text
 crates/
-  slop-core/       # 19 L1 rules, profiles, invisible-char scanner, baseline v2, config YAML
+  slop-core/       # 21 L1 rules, profiles, invisible-char scanner, baseline v2, config YAML
   slop-integrity/  # L2 anti-reward-hacking diff & file rules
   slop-arch/       # L3+L5 Tarjan SCC, tree-sitter (TS/JS/Py/Go/Rs/Kt), oxc_resolver, layer boundaries
   slop-drift/      # L4 manifest/import resolver + markdown doc-ref verifier
@@ -105,7 +107,7 @@ crates/
 
 ### Parity Gate (`rust-anything` Differential Oracle)
 The Rust port is accepted **only** when `node skill/scripts/gen-oracle.mjs --diff-bin ./target/release/stop-ai-slop` passes **100%** against `tests/oracle/v2-oracle.json` across:
-- All 19 comment & security rules (positive, negative, multilingual, directives, generated files)
+- All 21 comment & security rules (positive, negative, multilingual, directives, generated files)
 - Baseline v2 fingerprints, autofix diffs, pre-tool shape-gating, and SARIF/agent output contracts
 - Integrity, Arch, and Drift test vectors
 

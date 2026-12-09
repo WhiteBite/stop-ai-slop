@@ -1,5 +1,7 @@
 # Show HN: Show HN: Stop-ai-slop – zero-dependency linter that blocks AI comment slop at write time
 
+> **Stale draft (2026-05): positioning is being finalized per `docs/STRATEGY.md`. Numeric claims below (rule counts, scanner shape, traction) are unverified and predate the stable/experimental split — do not post as-is.**
+
 ## Post body
 
 Show HN: stop-ai-slop — a zero-dependency linter and gate that blocks AI-generated comment slop *before it lands*.

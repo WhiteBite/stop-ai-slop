@@ -1,8 +1,16 @@
 # v4.0: remaining work
 
-Status of the working branch, not a release declaration. The supported npm/skill
-entrypoint is still Node (`skill/scripts/scan.mjs`); the Rust executable is an
-experimental candidate. The native differential oracle passed all 55 cases.
+> **Strategy supersession (2026-05):** `docs/STRATEGY.md` is binding where this
+> document conflicts with it. Rust is the target runtime and Node the legacy
+> implementation — the migration items below are the mainline direction, not an
+> optional experiment. Expansion freeze: no new rules, layers, adapters or
+> harnesses beyond what is already in-tree.
+
+Status of the working branch, not a release declaration. Today the supported npm/skill
+entrypoint is still Node (`skill/scripts/scan.mjs`) and the Rust executable has not
+reached parity; per `docs/STRATEGY.md` that relationship is a migration in progress —
+Rust is the target runtime and Node freezes once parity is complete.
+The native differential oracle passed all 55 cases.
 This is not a completion percentage or proof of full parity.
 
 ## harness-kit integration

@@ -7,11 +7,11 @@
 [![node](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](package.json)
 [![zero-deps](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 
-<p align="center"><img src="./assets/stop-ai-slop-hero.png" width="100%" alt="stop-ai-slop preview: a comment gate with 19 rules and zero runtime dependencies"></p>
+<p align="center"><img src="./assets/stop-ai-slop-hero.png" width="100%" alt="stop-ai-slop preview: a comment gate with 21 rules and zero runtime dependencies"></p>
 
 ![stop-ai-slop demo: 12 slop comment lines reduced to 1](assets/stop-ai-slop.png)
 
-> **stop-ai-slop is a zero-dependency comment linter and gate that blocks AI-generated comment slop before it lands in your codebase.** One scanner (`skill/scripts/scan.mjs`, the `RULES` table) is the single source of truth for a one-line, why-only comment policy. It is enforced at write-time (OpenCode plugin, Claude Code PreToolUse hook), at commit-time (git hooks installed with `--install`), and in CI (GitHub Action, GitLab CI template) — and it also runs as an MCP server. Node >= 18, zero npm dependencies, MIT licensed, works on Windows, Linux and macOS.
+> **stop-ai-slop is a deterministic, local, zero-dependency gate for AI-generated slop.** Its stable core is a comment linter that blocks comment slop before it lands in your codebase; experimental layers extend the same gate style into code integrity, architecture, prose, config and UI (see [Stable vs experimental](#stable-vs-experimental)). One scanner (`skill/scripts/scan.mjs`, the `RULES` table) is the single source of truth for a one-line, why-only comment policy. It is enforced at write-time (OpenCode plugin, Claude Code PreToolUse hook), at commit-time (git hooks installed with `--install`), and in CI (GitHub Action, GitLab CI template) — and it also runs as an MCP server. Node >= 18, zero npm dependencies, MIT licensed, works on Windows, Linux and macOS.
 
 AI coding agents over-comment: multi-line narrative blocks, `// was X, now Y` changelog notes, `Step 1 / Step 2` filler, banner dividers, markdown inside comments, `TODO` without a ticket, comments that restate the code line beneath them, rotting `file.py:123` pointers, even invisible zero-width and BiDi characters. stop-ai-slop catches all of it deterministically — no LLM, no scoring threshold, no network — and blocks the offending edit or commit.
 
@@ -162,9 +162,30 @@ Supported inputs:
 
 Imported findings get rule ids `ext/<tool>/<original-id>` (e.g. `ext/gitleaks/aws-access-token`), flow through every output format (`--format text|json|sarif|agent`, `--annotations`) and count toward the gate — a gitleaks hit fails the run like a detector `error`. They are excluded from `--baseline-write`, cannot be remapped via `rules:`/`overrides:` (external ids are not configurable), and respect the 8 MiB / 10 000-findings per-run ingest limits. Node CLI only: the experimental Rust binary rejects `--import` with "use the Node CLI".
 
-## Agent-First Harness (v3 layers)
+## Stable vs experimental
 
-Beyond comment slop, v3 adds deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md`, `docs/RUST_MIGRATION.md`, and `docs/ROADMAP.md`):
+The repository contains more than the shipped product. The split, per `docs/STRATEGY.md`:
+
+| Surface | Status |
+| --- | --- |
+| Comment scanner: `scan`, `--staged`, `--diff`, baseline v2, `--fix` | stable |
+| L1 comment/security rules (the `RULES` table) | stable |
+| Write-time gate: OpenCode plugin, Claude Code hooks, git hooks via `--install` | stable |
+| MCP `slop_scan` / `slop_explain` | stable |
+| `--integrity` / `--arch` / `--drift` / `--clones` layers, `--harness`, MCP `slop_harness` | experimental |
+| `--verify` / `--check-receipt` receipts, receipt-aware `--stop-check` | experimental |
+| `--mutate` mutation testing | experimental |
+| UI layer (`--ui`, `--render`), prose layer (`--prose`, `--rhythm`, `--pr-body`) | experimental |
+| Epistemic stop/prompt hooks (`--install-hooks --epistemic`) | experimental |
+| Broad agent-harness adapter matrix (`--install-hooks` surfaces beyond the validated ones) | experimental |
+| Rust native implementation (`crates/`) | experimental today, but the target runtime — Node is the legacy implementation, see `docs/STRATEGY.md` |
+| Kotlin/detekt port (`detekt-rules/`) | maintenance-only |
+
+Stable means validated and covered by the compatibility promises in this document. Experimental means the surface runs and is tested in-tree, but it is not a product commitment: precision is still being measured, semantics may change without a major version, and nothing in the experimental set is a release blocker. No new rules, layers or adapters are being added — an expansion freeze is in effect; the work is validation of what exists.
+
+## Agent-First Harness (v3 layers, experimental)
+
+Beyond comment slop, v3 adds deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md`, `docs/RUST_MIGRATION.md`, and `docs/ROADMAP.md`). Everything in this section and the flag reference below it is experimental lab surface as defined in [Stable vs experimental](#stable-vs-experimental) — usable today, not yet a validated product commitment:
 
 ```
 npx stop-ai-slop --integrity --staged        # anti-reward-hacking (test-skip, empty-catch, lint-suppress, stub-todo, assert-drop, harness-tamper)
@@ -781,7 +802,7 @@ Facts from the competitors' READMEs, GitHub metadata and npm download counts, ch
 
 | Tool | What it scans | Languages / natural languages | Blocks at write | Gate model | Custom rules | Runtime | Traction |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **stop-ai-slop** | comments & security (19 rules) + v3 agent harness (13 rules: anti-reward-hacking `integrity/*`, Tarjan-SCC `arch/*`, hallucination/doc `drift/*`, copy-paste `clone/block-dup`) | 160 extensions, 26 file names, 35 profiles / RU, EN, DE, FR, ES; messages RU or EN (`--lang`); `--format agent` | yes — OpenCode plugin, Claude Code, Codex, Gemini, Qwen, Devin hooks + spinning circuit breaker | policy: rule → exit 1; errors vs warnings; SARIF 2.1.0; MCP (`slop_harness`) | RULES + HARNESS_RULES tables; severity remap; `--explain` | Node >= 18, zero deps (Rust native core spec in `docs/V3_SPEC.md`) | 449 dl/mo |
+| **stop-ai-slop** | stable: comments & security (21 rules); experimental: agent-harness layers (anti-reward-hacking `integrity/*`, Tarjan-SCC `arch/*`, hallucination/doc `drift/*`, copy-paste `clone/block-dup`) — lab surface, still being validated | 160 extensions, 26 file names, 35 profiles / RU, EN, DE, FR, ES; messages RU or EN (`--lang`); `--format agent` | yes — OpenCode plugin, Claude Code, Codex, Gemini, Qwen, Devin hooks + spinning circuit breaker | policy: rule → exit 1; errors vs warnings; SARIF 2.1.0; MCP (`slop_harness`) | RULES + HARNESS_RULES tables; severity remap; `--explain` | Node >= 18, zero deps (Rust is the target runtime, migration in progress — `docs/STRATEGY.md`) | 449 dl/mo |
 | [deslop-please](https://github.com/deterministic-machines/deslop-please) | architectural slop: 6 lints (import cycles, type tangles, field leaks, shallow modules, long files, wide directories) | Rust, TS/JS, Go, Python / EN | no (CLI + CI + SARIF 2.1.0 + box-drawing diagrams) | rule → error/warn + monotone allowlist | per-lint thresholds & allowlist | Rust binary (`tree-sitter` + `oxc_resolver` + `rayon`) | 1.4k★ |
 | [windbag](https://github.com/scale-venture-partners/windbag) | change-narration comments, 6 rules (HISTORY_NARRATION, HEDGE_LANGUAGE, TICKET_ID, CROSS_FILE_REF, VERBOSE_COMMENT, OBVIOUS_COMMENT) | Python, JS/TS, Terraform, Rust, Go, Java, SQL (dbt/SQLMesh), YAML/HTML/MD / EN | Claude Code PostToolUse hook; pre-commit; no OpenCode | error rules fail the check, warn rules report | none documented | Rust binary shipped as a PyPI wheel | 25★ |
 | [aislop](https://github.com/scanaislop/aislop) | code slop: 50+ rules — narrative comments, swallowed exceptions, `as any`, dead code, hallucinated imports | 10 targets (TS, JS, Expo/RN, Python, Go, Rust, Ruby, PHP, C#, C/C++) / EN | hooks for 10 agents (Claude, Cursor, Gemini, Pi, Codex, Windsurf, Cline, Kilocode, Antigravity, Copilot); no OpenCode | score 0–100, failBelow; CI mode; SARIF; MCP server | per-rule severity; new rules only in their repo | npm + optional engines (biome, ruff, oxlint); PyPI; Homebrew | 655★, 47k dl/mo |
@@ -805,7 +826,7 @@ SaaS review bots: [CodeRabbit](https://coderabbit.ai) ships a named "Slop Detect
 
 ### Where stop-ai-slop is worse
 
-- **Comments are the core; general code-level slop is only partly covered.** The v3 layers add deterministic checks — `integrity/*` catches reward-hacking shapes (skipped tests, empty catches, suppressed lints, stub TODOs, dropped asserts, harness tampering), `drift/*` catches hallucinated/unresolved imports, `arch/*` cycles and `clones` copy-paste — but broad code-quality slop (swallowed exceptions, `as any`, dead code) remains with aislop (50+ rules, 10 language targets), dmmulroy/anti-slop, AI-SLOP-Detector, grain and dotnet-slopwatch.
+- **Comments are the core; general code-level slop is only partly covered.** The experimental v3 layers add deterministic checks — `integrity/*` catches reward-hacking shapes (skipped tests, empty catches, suppressed lints, stub TODOs, dropped asserts, harness tampering), `drift/*` catches hallucinated/unresolved imports, `arch/*` cycles and `clones` copy-paste — but broad code-quality slop (swallowed exceptions, `as any`, dead code) remains with aislop (50+ rules, 10 language targets), dmmulroy/anti-slop, AI-SLOP-Detector, grain and dotnet-slopwatch.
 - **Prose scanning is narrower than dedicated tools.** `--prose` / `--pr-body` / `--commit-msg` lint docs and PR/commit text for EN+RU AI rhetoric and rhythm, and the installed commit-msg hook is advisory-first; ai-slop-linter still owns the wider prose space (21 tells, any language, blocking commit-msg rules).
 - **Line-based extraction, not grammars.** windbag reads comments through real grammars: a `#` inside a quoted YAML scalar stays data, `.sql` is parsed as Jinja templates (dbt/SQLMesh), fenced Markdown blocks are skipped. Our inline detection tracks template literals with `${}` interpolation in the JS/TS family profiles, but stays line-local: a line that starts inside an open multi-line template literal cannot be tracked without file state — a documented limitation.
 - **Comment length is an absolute limit.** Our `long-comment` is 120 characters; windbag's VERBOSE_COMMENT measures the comment against the code it documents. (After the 2026-09-29 comparison we adopted two of windbag's rules as `vend/cross-file-ref` and `vend/obvious-comment`; the relative-length rule remains theirs.)
@@ -821,7 +842,7 @@ SaaS review bots: [CodeRabbit](https://coderabbit.ai) ships a named "Slop Detect
 - invisible-character rules with escape-form awareness: zero-width and BiDi controls, CJK glued to Latin in code — a poisoned-codegen supply-chain signal;
 - a fingerprinted baseline (rule id + comment text) that survives line shifts and still flags re-pasted legacy slop.
 
-stop-ai-slop is deliberately narrower at the core: comment policy plus deterministic v3 verification layers. Broad code-quality slop — swallowed exceptions, `as any`, dead code — stays with aislop, dmmulroy/anti-slop, grain and dotnet-slopwatch; wide-language prose linting — ai-slop-linter. It complements them exactly where they do not reach: the moment of the edit in OpenCode, the Russian changelog markers, and offline zero-dependency verification receipts.
+stop-ai-slop is deliberately narrower at the core: comment policy plus experimental deterministic verification layers. Broad code-quality slop — swallowed exceptions, `as any`, dead code — stays with aislop, dmmulroy/anti-slop, grain and dotnet-slopwatch; wide-language prose linting — ai-slop-linter. It complements them exactly where they do not reach: the moment of the edit in OpenCode, the Russian changelog markers, and offline zero-dependency verification receipts.
 
 ## License
 
