@@ -43,7 +43,7 @@ try {
   for (const [index, rel] of [".codex/hooks.json", ".devin/hooks.v1.json", ".claude/settings.json"].entries()) {
     const dir = join(temp, `hook-${index}`), text = '{"hooks":{"PreToolUse":[],"\\u0050reToolUse":[{"command":"foreign"}]}}\n'
     const file = put(dir, rel, text)
-    const out = run(dir, ["--install-hooks", "--epistemic"])
+    const out = run(dir, ["--install-hooks", "--epistemic", "--allow-local-paths"])
     assert.equal(out.status, 0, out.stderr)
     assert.equal(readFileSync(file, "utf8"), text)
     assert.ok(out.stdout.split("\n").some((line) => line.includes(rel) && line.includes("пропущен")))
@@ -52,7 +52,7 @@ try {
   const scanner = cli.replaceAll("\\", "/")
   const text = `{"version":1,"hooks":{"preToolUse":[{"type":"command","command":"other","command":${JSON.stringify(`node "${scanner}" --pre-tool`)},"timeoutSec":30}]}}\n`
   JSON.parse(text)
-  const file = put(dir, path, text), out = run(dir, ["--install-hooks"])
+  const file = put(dir, path, text), out = run(dir, ["--install-hooks", "--allow-local-paths"])
   assert.equal(out.status, 0, out.stderr); assert.equal(readFileSync(file, "utf8"), text)
   assert.ok(out.stdout.includes("чужой или изменённый"))
   const invalidUtf8 = Buffer.concat([Buffer.from('{"name":"'), Buffer.from([0xff]), Buffer.from('"}\n')])
@@ -64,7 +64,7 @@ try {
   assert.equal(existsSync(join(badPackageDir, ".git/hooks/pre-commit")), false)
   for (const [index, rel] of [".codex/hooks.json", ".devin/hooks.v1.json", ".claude/settings.json", ".github/hooks/stop-ai-slop.json"].entries()) {
     const badDir = join(temp, `bad-hook-utf8-${index}`), badFile = put(badDir, rel, invalidUtf8)
-    const badResult = run(badDir, ["--install-hooks", "--epistemic"])
+    const badResult = run(badDir, ["--install-hooks", "--epistemic", "--allow-local-paths"])
     assert.equal(badResult.status, 0, badResult.stderr); assert.deepEqual(readFileSync(badFile), invalidUtf8)
     assert.ok(badResult.stdout.split("\n").some((line) => line.includes(rel) && line.includes("UTF-8")))
   }

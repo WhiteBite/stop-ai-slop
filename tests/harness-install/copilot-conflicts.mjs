@@ -9,7 +9,7 @@ const legacy = 'node "/old/stop-ai-slop/skill/scripts/scan.mjs" --pre-tool'
 const own = { type: "command", command: legacy, timeoutSec: 30 }
 const template = (entry) => ({ version: 1, hooks: { PreToolUse: [entry] } })
 function run() {
-  const r = spawnSync(process.execPath, [cli, "--install-hooks"], { cwd: dir, encoding: "utf8" })
+  const r = spawnSync(process.execPath, [cli, "--install-hooks", "--allow-local-paths"], { cwd: dir, encoding: "utf8" })
   if (r.error || r.status !== 0) throw new Error(`install failed: ${r.stderr || r.stdout || r.error}`)
   return r.stdout
 }

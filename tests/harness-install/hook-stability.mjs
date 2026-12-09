@@ -11,7 +11,7 @@ const paths = [".codex/hooks.json", ".devin/hooks.v1.json", ".github/hooks/stop-
 const original = '{"team":"preserve"}\n'
 function project(name) { const root = join(parent, name); mkdirSync(root); return root }
 function put(root, rel, contents) { const path = join(root, rel); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, contents); return path }
-function run(root) { return spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic"], { cwd: root, encoding: "utf8", timeout: 30000 }) }
+function run(root) { return spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic", "--allow-local-paths"], { cwd: root, encoding: "utf8", timeout: 30000 }) }
 function missingOthers(root, rel) { for (const other of paths) if (other !== rel) assert.equal(existsSync(join(root, other)), false, `${rel}: ${other} written`) }
 try {
   for (const [index, rel] of paths.entries()) {
@@ -83,7 +83,7 @@ try {
     };
     syncBuiltinESMExports();
     import(require('node:url').pathToFileURL(modulePath).href).then(({cmdInstallHooks}) => {
-      const code = cmdInstallHooks(true);
+      const code = cmdInstallHooks(true, { allowLocalPaths: true });
       if (code !== 2 || !triggered) { console.error('expected failure', code, triggered); process.exit(1); }
     });`
   const modes = ["open", "collision", "write", "sync", "rename", "change", "replace", "appears", "link", "later", "later-create"]

@@ -29,7 +29,7 @@ try {
     mkdirSync(dirname(file), { recursive: true })
     const before = JSON.stringify(test.data, null, 2) + "\n"
     writeFileSync(file, before)
-    const out = spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic"], { cwd: dir, encoding: "utf8", timeout: 30000 })
+    const out = spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic", "--allow-local-paths"], { cwd: dir, encoding: "utf8", timeout: 30000 })
     assert.equal(out.error, undefined, out.error?.message)
     assert.equal(out.status, 0, out.stderr)
     assert.equal(readFileSync(file, "utf8"), before, `${test.path}: case ${index} changed`)

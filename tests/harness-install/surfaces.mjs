@@ -42,7 +42,7 @@ try {
   for (const epistemic of [false, true]) {
     const project = join(temp, epistemic ? "epistemic" : "default")
     const { mkdirSync } = await import("node:fs"); mkdirSync(project)
-    const install = run(project, epistemic ? ["--install-hooks", "--epistemic"] : ["--install-hooks"])
+    const install = run(project, epistemic ? ["--install-hooks", "--epistemic", "--allow-local-paths"] : ["--install-hooks", "--allow-local-paths"])
     for (const adapter of AGENT_HOOK_ADAPTERS) {
       const path = doctor.find((item) => item.id === adapter.id).path
       assert.equal(existsSync(join(project, path)), !adapter.optional || epistemic, `${adapter.id}: installed surface mismatch`)

@@ -18,7 +18,7 @@ const cases = [
   [".devin/hooks.v1.json", { PreToolUse: [{ hooks: [{ type: "command", command: stale }] }] }],
   [".claude/settings.json", { hooks: { Stop: [{ hooks: [{ type: "command", command: stale.replace("--pre-tool", "--stop-check") }] }] } }],
 ]
-const run = (root, env = {}) => spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic"], { cwd: root, env: { ...process.env, ...env }, encoding: "utf8", timeout: 30000 })
+const run = (root, env = {}) => spawnSync(process.execPath, [cli, "--install-hooks", "--epistemic", "--allow-local-paths"], { cwd: root, env: { ...process.env, ...env }, encoding: "utf8", timeout: 30000 })
 try {
   for (const [index, [path, value]] of cases.entries()) {
     const root = join(parent, String(index)), target = join(root, path)
@@ -44,6 +44,7 @@ try {
   const completeFile = join(completeRoot, ".claude", "settings.json")
   mkdirSync(dirname(completeFile), { recursive: true })
   const completeDoc = { hooks: {
+    PreToolUse: [{ matcher: "Write|Edit|MultiEdit|write_file|replace|apply_patch", hooks: [{ type: "command", command: current }] }],
     Stop: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--stop-check") }] }],
     UserPromptSubmit: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--prompt-guard") }] }],
   } }

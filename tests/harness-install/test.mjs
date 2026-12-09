@@ -24,7 +24,7 @@ try {
   put(".codex/hooks.json", { hooks: { PreToolUse: [...foreign.map(group), group("shared-tool --pre-tool")] }, other: { keep: true } })
   put(".devin/hooks.v1.json", { PreToolUse: [group(foreign[0])] })
   put(".claude/settings.json", { hooks: { Stop: [group(foreign[3])] } })
-  const first = run(["--install-hooks", "--epistemic"])
+  const first = run(["--install-hooks", "--epistemic", "--allow-local-paths"])
   assert(first.status === 0, `install failed: ${first.stderr}`)
   const codex = get(".codex/hooks.json")
   const commands = codex.hooks.PreToolUse.flatMap((e) => e.hooks.map((h) => h.command))
@@ -37,7 +37,7 @@ try {
   assert(claudeCommands.includes(foreign[3]) && claudeCommands.length === 2, `foreign Claude hook lost: ${JSON.stringify(claudeCommands)}`)
   const files = [".codex/hooks.json", ".devin/hooks.v1.json", ".claude/settings.json", ".github/hooks/stop-ai-slop.json"]
   const snapshot = files.map((p) => readFileSync(join(dir, p), "utf8"))
-  const second = run(["--install-hooks", "--epistemic"])
+  const second = run(["--install-hooks", "--epistemic", "--allow-local-paths"])
   assert(second.status === 0 && files.every((p, i) => readFileSync(join(dir, p), "utf8") === snapshot[i]), "repeat install is not idempotent")
   const healthy = run(["--doctor"])
   assert(healthy.status === 0 && ["codex", "devin", "copilot", "claude"].every((id) => healthy.stdout.includes(`✓ ${id}:`)), `doctor failed: ${healthy.stdout} ${healthy.stderr}`)

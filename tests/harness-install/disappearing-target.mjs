@@ -37,7 +37,7 @@ const code = `
   };
   syncBuiltinESMExports();
   import(require('node:url').pathToFileURL(modulePath).href).then((m) => {
-    const result = kind === 'install' ? m.cmdInstall(false) : kind === 'hooks' ? m.cmdInstallHooks(true) : m.cmdInstallRules();
+    const result = kind === 'install' ? m.cmdInstall(false) : kind === 'hooks' ? m.cmdInstallHooks(true, { allowLocalPaths: true }) : m.cmdInstallRules();
     if (result !== 2 || !triggered) { console.error('expected refusal:', result, triggered); process.exit(1); }
   });`
 function put(path, content) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content) }

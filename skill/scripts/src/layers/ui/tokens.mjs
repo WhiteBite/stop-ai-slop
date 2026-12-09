@@ -494,12 +494,8 @@ export function loadProjectDesignContext(root, uiAllowTokens = []) {
   if (root) {
     for (const rel of THEME_CANDIDATES) {
       const abs = join(root, rel)
-      let input = null
-      try {
-        input = readAuxText(abs, `design token ${rel}`)
-      } catch {
-        continue
-      }
+      // integrity failures (oversize, bad UTF-8, links) fail closed like other aux inputs; only absent files skip
+      const input = readAuxText(abs, `design token ${rel}`)
       if (input === null) continue
       const raw = input.text
       sources.push(rel)
