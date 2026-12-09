@@ -77,7 +77,7 @@ See `docs/HARNESS_SUPPORT.md`.
 
 The intended boundary keeps the JS harness-kit for installation and diagnostics;
 an experimental POSIX launcher can use a user-supplied native binary for its
-supported pre-tool, prompt-guard and stop-guard subsets, replaying unsupported input to Node. This is opt-in;
+supported pre-tool and stop-guard subsets, replaying unsupported input to Node. The prompt-guard subset was cut in 56d7e8c. This is opt-in;
 normal installations still use Node and there are no distributed binaries yet.
 
 A registry entry is not the same as a tested end-to-end integration. Currently
@@ -107,7 +107,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Native `--harness`, POSIX `--verify` and isolated-workspace `--mutate` are experimental; native receipt checks exist; Node-only modes are listed in `docs/NATIVE_MODE_MATRIX.md` | Validate platform and client behavior, extend mutation scope and implement missing ports only if chosen |
-| Fix and write-time hooks | Native `--fix` now implements all 9 FIXABLE_RULES with byte-identical output vs Node on 19 differential cases including stdout (`tests/native-fix/differential.mjs` in CI); native pre-tool, prompt/stop guards and read-only stdin-path cover limited subsets | Cross-platform differential CI, payload dialects and circuit-breaker parity; safe encoding, exit semantics and security parity |
+| Fix and write-time hooks | Native `--fix` now implements all 9 FIXABLE_RULES with byte-identical output vs Node on 19 differential cases including stdout (`tests/native-fix/differential.mjs` in CI); native pre-tool, stop guard and read-only stdin-path cover limited subsets | Cross-platform differential CI, payload dialects and circuit-breaker parity; safe encoding, exit semantics and security parity |
 | MCP | Experimental native stdio server exposes all four tools; Node remains the default and its feature/config parity and real-client integration remain unverified | Native protocol/tool compatibility across supported versions and harness clients; lifecycle and error tests |
 | Config and install behavior | Native handles a subset; known keys fail closed, unknown top-level keys warn on stderr and are ignored like Node, a core rule id at top level still fails | Complete configuration and installation/doctor parity or document and test deliberate differences |
 | Golden oracle | 55/55 against the actual Rust executable | Keep CI green and broaden differential matrices beyond the oracle |
@@ -589,7 +589,7 @@ parity are not implemented. Process tests compare captured snapshots and four
 output formats against Node on Linux; cross-platform CI is configured but not
 verified.
 
-### Native prompt guard
+### Native prompt guard (cut in 56d7e8c — historical record)
 
 The opt-in launcher invokes a framed prompt-guard protocol in one native
 process; unsupported JSON can delegate to Node, while incompatible older
@@ -822,7 +822,7 @@ hook scripts are not sandboxed. Tests do not establish transactional rollback,
 resistance to concurrent changes, live agent integration, Windows hook execution
 or macOS behavior. Linux Node 18/20/22 tested; external CI remains unconfirmed.
 
-### Node diff-test semantics (NATIVE-01a)
+### Node diff-test semantics (NATIVE-01a) (cut in 56d7e8c — historical record)
 
 Each synchronous function now receives separately cloned case arguments; a
 mutation detectable after return or a thenable result fails with exit 2 rather

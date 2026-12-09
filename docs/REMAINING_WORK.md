@@ -82,8 +82,9 @@ open IDs are represented here. Detailed limitations and prior evidence are in
   registry consistency checks do not verify real client behavior, ownership or
   transactional installation. Claude optional events remain explicit overrides.
 - Native CLI triage is recorded in `docs/NATIVE_MODE_MATRIX.md`; direct native
-  rejects 27 Node-only flags, it does not automatically delegate. This closes
-  the inventory decision, not the missing ports or semantic/platform parity.
+  rejects 30 Node-only and validation-only flags, it does not automatically
+  delegate. This closes the inventory decision, not the missing ports or
+  semantic/platform parity.
 - Native staged preflight compares bounded worktree snapshots to Git index
   blobs and rejects unmerged or non-regular entries, but is not atomic; it can
   reject clean-filter/partial staging and unsupported platforms. Native diff

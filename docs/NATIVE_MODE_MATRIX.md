@@ -1,42 +1,207 @@
-# Native CLI mode triage
+# Native CLI mode matrix
 
 This is a dispatch and exclusion inventory for the **experimental direct native
 executable**, not a parity or release claim. Node (`node skill/scripts/scan.mjs`)
 remains the default CLI. A user invoking the native binary directly gets no
 automatic Node fallback. The table describes current decisions, not future ports.
 
-| Surface | Direct native disposition | Node alternative / evidence |
+Sources of truth: the Node lexer (`skill/scripts/src/gate/cli-spec.mjs:155-238`,
+78 flags in `KNOWN_FLAGS` at `skill/scripts/src/runtime/cli.mjs:175`) and the
+native parser/dispatch (`crates/slop-cli/src/main.rs:237-431` parser,
+`1839-1922` early dispatch and mode dispatch).
+
+Status legend:
+
+- **implemented** — parsed and semantically wired in native
+- **partial** — implemented with restrictions stated in the evidence column
+- **conditional** — implemented only in specific builds/platforms
+- **refused** — active Node flag the native binary rejects with exit 2 and
+  `unsupported native option` on stderr (`main.rs:427-431`)
+- **validation-only** — internal validation surface, intentionally excluded
+  from the public parity contract (see decisions below)
+- **cut** — removed from both implementations in 56d7e8c; listed so nobody
+  re-files it as a gap
+
+## Scan modes and output options
+
+| Flag | Native status | Evidence / restriction |
 | --- | --- | --- |
-| `--report-unused-ignores` | Explicitly rejected, exit 2 | Run Node `--report-unused-ignores`; triage and self-test cover a stale directive. |
-| `--ui --render`, `--cdp` | Render/CDP options explicitly rejected, exit 2; static UI and snapshots are partial native modes | Run Node `--ui --render URL` with CDP; `tests/ui/render-protocol.mjs` and the conditional real-browser smoke cover limited cases. CDP is not a network sandbox. |
-| `--pre-tool`, `--stop-check`, `--no-receipt-required` | Standard Node flags rejected, exit 2 | Node handles these modes. Separate opt-in POSIX hook launchers use narrow framed native entry points and can delegate supported clean fallback responses to Node; crashes/uncertain side effects fail closed. See `NATIVE_PACKAGING.md`. |
-| `--self-test`, `--doctor`, `--ecosystem`, `--install`, `--install-hooks`, `--install-rules`, `--epistemic` | Explicitly rejected, exit 2 | Run Node CLI. No native installer, doctor, ecosystem audit or self-test dispatch is implied; git hook installation, including the pre-commit and commit-msg hooks, is Node-only and `--ecosystem` is a Node-only diagnostic. |
-| `--help`/`-h`, `--bench`, `--bench-write`, `--audit` | Explicitly rejected, exit 2 | Run Node CLI. `-V` remains a native version alias. |
-| `--annotations`, `--fix-suggestions`, `--cache` | Explicitly rejected, exit 2 | Use Node for these scan options; they are not silently ignored. |
-| `--arch-engine auto` or `deslop-please` | Explicitly rejected, exit 2 | Native accepts only `--arch-engine native`; use Node for other engine choices. |
-| `--rhythm` | Rejected by default; optional `node-deflate` native build is experimental | Node is the default rhythm implementation; release/security/platform evaluation is still tracked under PROSE-01. |
+| positional file scan (default) | implemented | `main.rs:431` paths, scan pipeline `990+` |
+| `scan` legacy prefix | implemented | stripped before parsing, `main.rs:232-234` |
+| `--staged` | implemented | `main.rs:325-334`, dispatch `1056` |
+| `--diff` / `--diff=` | implemented | `main.rs:335-362`, dispatch `1057` |
+| `--format` / `--format=` | implemented | all four formats text/json/sarif/agent, `main.rs:237,426,594,1954-1963` |
+| `--lang` | implemented | en/ru validation, `main.rs:238-243` |
+| `--strict` | implemented | exit severity and agent/text output, `main.rs:424,1955-1968`, `slop-format/src/lib.rs:235` |
+| `--terse` | implemented | agent output only, `main.rs:425`, `slop-format/src/lib.rs:386-434` |
+| `--annotations` | refused | Node-only scan output option |
+| `--fix-suggestions` | refused | Node-only scan/stdin-path option |
+| `--cache` | refused | Node no-op, see decisions below |
+| `--import` | refused | Node scan/baseline-prune import paths |
+| `--path-base` | refused | Node output path base cwd/repo |
+| `--report-unused-ignores` | refused | Node-only mode |
 
-The other Node CLI flags currently have an experimental native parser or
-explicit native entry point: `--explain`, `--policy`, `--strict`, `--staged`,
-`--diff`, `--fix`, `--dry-run`, `--baseline-write`, `--baseline-prune`,
-`--detbench`, `--stdin-path`, `--mcp`, `--format`, `--lang`, `--version`,
-`--arch`, `--integrity`, `--drift`, `--clones`, `--harness`, `--ui`,
-`--before`, `--kept`, `--verify`, `--cmd`, `--verify-timeout-ms`,
-`--check-receipt`, `--receipt`, `--max-age`, `--mutate`, `--test-cmd`,
-`--max-mutants`, `--mutation-timeout-ms`, `--prose`, `--pr-body`,
-`--commit-msg`, `--input`, `--hotspots`, `--near-clones`, `--terse`,
-`--max-file-lines`, `--max-dir-entries`, `--arch-engine`, `--layers` and
-`--clone-min-lines`. Parser recognition is not evidence of equivalent behavior,
-all combinations, or support on every platform. Native mutation execution and
-verify are POSIX-only; native fix, config, hooks, formats and analysis modes have
-additional documented limitations in `V4_REMAINING.md`. Native-only internal
-flags, including `--mutation-plan` and the framed hook protocol, are not Node
-CLI flags and are not classified by this inventory.
+## Baseline editing
 
-`tests/native-compat/triage.mjs` compares the classification with every current
-Node `KNOWN_FLAGS` entry, checks that each of the 30 Node-only flags fails with
-exit 2 and no stdout even beside `--version`, and exercises the Node help,
-unused-ignore alternatives. It does not prove semantic
-parity, real client integration or that all argument combinations are safe.
-Linux x86-64 with Node 18/20/22 and an offline, third-party Rust build was tested;
-external CI, macOS, Windows and a trusted `--locked` build remain unverified.
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--baseline-write` | partial | `main.rs:255,1917`; the `--force`/`--merge`/`--reset`/`--import` modifiers are refused, so only plain writes work |
+| `--baseline-prune` | partial | `main.rs:256,1918`; no `--import` support |
+| `--force` | refused | Node baseline-write modifier |
+| `--merge` | refused | Node baseline-write modifier |
+| `--reset` | refused | Node baseline-write modifier |
+
+## Fix
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--fix` | implemented | all 9 FIXABLE_RULES, byte-identical vs Node on the differential corpus (`docs/V4_REMAINING.md:110`), `main.rs:257,1919` |
+| `--dry-run` | implemented | only valid with `--fix`, `main.rs:324,545-546` |
+
+## Analysis modes
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--arch` | implemented | `main.rs:365` |
+| `--integrity` | implemented | `main.rs:363` |
+| `--drift` | implemented | `main.rs:366` |
+| `--clones` | implemented | `main.rs:409` |
+| `--harness` | implemented | `main.rs:364` |
+| `--hotspots` | implemented | `main.rs:367` |
+| `--near-clones` | implemented | `main.rs:410` |
+| `--clone-min-lines` | implemented | validated >= 4, `main.rs:411-420` |
+| `--max-file-lines` | implemented | `main.rs:377-392` |
+| `--max-dir-entries` | implemented | `main.rs:377-392` |
+| `--max-function-lines` | implemented | `main.rs:377-392` |
+| `--arch-engine` | partial | only the `native` value is accepted; `auto` and `deslop-please` are rejected with a dedicated error, `main.rs:368-373` — intentional, see decisions below |
+| `--layers` | implemented | JSON inline or file, `main.rs:374-376,1392-1420` |
+
+## UI
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--ui` | partial | static checks only, `main.rs:402` |
+| `--before` / `--kept` | partial | file-scope static snapshots, text output only, mutually exclusive, `main.rs:403-408,436-448` |
+| `--render` | refused | real gap — browser rendering, see decisions below |
+| `--cdp` | refused | real gap — CDP wiring capture, see decisions below |
+
+## Prose
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--prose` | implemented | `main.rs:393`, threaded at `1722` |
+| `--pr-body` | implemented | `main.rs:421` |
+| `--commit-msg` | implemented | `main.rs:422` |
+| `--input` | implemented | `main.rs:423` |
+| `--rhythm` | conditional | requires the `node-deflate` build feature; default builds reject it with a dedicated error, `main.rs:394-401` — see `NATIVE_RHYTHM_POLICY.md` |
+
+## Receipts, verify, mutation
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--verify` | conditional | POSIX-only; Windows refuses execution, `verify.rs:1-2,380`, `main.rs:260,1921` |
+| `--cmd` | implemented | with `--verify`, `main.rs:290` |
+| `--verify-timeout-ms` | implemented | 1-1200000 validated, `main.rs:297-306` |
+| `--check-receipt` | implemented | `main.rs:259`, `receipt::check` |
+| `--receipt` | implemented | `main.rs:307-313` |
+| `--max-age` | implemented | `main.rs:314-323` |
+| `--mutate` | conditional | POSIX execution; Windows supports planning only (`docs/V4_REMAINING.md:349`), `main.rs:261,1922` |
+| `--test-cmd` | implemented | `main.rs:263-269` |
+| `--max-mutants` | implemented | 1-1000 validated, `main.rs:270-279` |
+| `--mutation-timeout-ms` | implemented | 1-1200000 validated, `main.rs:280-289` |
+| `--no-receipt-required` | refused | Node stop-check modifier |
+
+## Meta modes
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--explain` | implemented | `main.rs:245-251,1891` |
+| `--policy` | implemented | `main.rs:252,1908` |
+| `--version` / `-V` | implemented | `main.rs:253,1912` |
+| `--detbench` | implemented | shared corpus, 181/181 (`docs/V4_REMAINING.md:114`), `main.rs:258,1920` |
+| `--stdin-path` | implemented | `main.rs:254,1916` |
+| `--mcp` | partial | full stdio server exposing all four tools (`docs/V4_REMAINING.md:111`), but only as a bare invocation with no other arguments — exact-match early dispatch `main.rs:1877-1879`; `--mcp` combined with any other flag is refused |
+| `--help` / `-h` | refused | Node-only; native has no help text |
+
+## Installer, doctor, hooks — refused, Node-only by design
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--install`, `--install-hooks`, `--install-rules` | refused | Node-only installer |
+| `--uninstall`, `--uninstall-hooks`, `--uninstall-rules` | refused | Node-only uninstaller |
+| `--allow-local-paths` | refused | installer modifier |
+| `--hook-failure` | refused | installer modifier |
+| `--epistemic` | refused | install-hooks modifier |
+| `--doctor` | refused | Node-only diagnostic |
+| `--ecosystem` | refused | Node-only diagnostic |
+| `--pre-tool` | refused | hook surface; narrow framed native entry points (`--pre-tool-native-framed`, `main.rs:1839-1875`) are internal protocol, not this CLI flag — see `NATIVE_PACKAGING.md` |
+| `--stop-check` | refused | hook surface; same framed-entry-point story as `--pre-tool` |
+
+## Validation-only surfaces — excluded from the parity contract
+
+| Flag | Native status | Evidence / restriction |
+| --- | --- | --- |
+| `--self-test` | validation-only | refused in native; internal Node detector health check |
+| `--bench` | validation-only | refused in native; internal FP regression corpus |
+| `--bench-write` | validation-only | refused in native |
+| `--audit` | validation-only | refused in native; internal audit-log review |
+
+## Subcommands — missing entirely
+
+Node expands leading subcommand words into flag form
+(`cli-spec.mjs:5-52`: `fix`, `baseline write|prune|merge|reset`,
+`hook pre-tool|stdin-path|pre-commit|commit-msg|stop-check`,
+`install`, `uninstall`, `bench`, `detbench`, `doctor`, `ecosystem`, `mcp`,
+`explain`, `audit`, `mutate`, `policy`, `staged`, `diff`, `harness`, `arch`,
+`integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `stop-check`,
+`check-receipt`, `report-unused-ignores`, `help`, `version`, `self-test`).
+The native parser has no subcommand expansion: a bare word like `fix` falls
+into the positional-path arm (`main.rs:431`) and is silently treated as a
+file path. This is a known misinterpretation hazard, not a parity gap to
+close by porting subcommands blindly — the decision (port the expansion
+table vs refuse bare words that collide with subcommand names when no such
+file exists) is deferred to the CLI-parity wave.
+
+## Cut surfaces — not gaps
+
+Removed from both implementations in commit 56d7e8c; do not re-file as parity
+gaps: `--diff-test`, `--trend` and drift-trend storage, prompt-guard/prompt
+rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
+
+## Decisions on ambiguous surfaces
+
+1. **`--cache`** — a verified Node no-op: parsed at `cli.mjs:613`, destructured
+   at `cli.mjs:35` and never read afterwards. Recommendation: remove it from
+   the Node lexer in a future wave (it is dead surface) rather than port it;
+   until removal, native refusal is correct because silently ignoring it
+   would pretend a cache exists. If removal is rejected, document it as a
+   permanent no-op in Node help instead.
+2. **External arch engines (`--arch-engine auto|deslop-please`)** — Node
+   bridges to the external `deslop-please` binary over SARIF
+   (`arch/checks.mjs:215-238`). Recommendation: keep native limited to
+   `native` permanently. The bridge exists to reuse a Node-ecosystem tool;
+   a Rust binary shelling out to a Node CLI for its own core analysis
+   inverts the migration. If external engines are ever wanted in native,
+   they should be a new explicit surface, not parity with this flag value.
+3. **`--render` / `--cdp`** — a real gap. The strategy keeps the browser/CDP
+   UI machinery in Node, and native UI stays static-only until a deliberate
+   decision on browser automation in Rust. Tracked in `docs/V4_REMAINING.md`
+   (UI row); not waived.
+4. **`--self-test` / `--bench` / `--bench-write` / `--audit`** — internal
+   validation surfaces, not user-facing CLI. Recommendation: validation-only,
+   permanently excluded from the public parity contract. Native refusal is
+   the intended end state; the self-test corpus is Node's detector health
+   gate and the bench/audit corpora compare Node output against human
+   baselines, so porting them buys nothing.
+
+`tests/native-compat/triage.mjs` compares the classification with every
+current Node `KNOWN_FLAGS` entry, checks that each of the 30 refused flags
+fails with exit 2, empty stdout and an `unsupported native option` stderr
+message even beside `--version`, and exercises the Node help and
+unused-ignore alternatives. It does not prove semantic parity, real client
+integration or that all argument combinations are safe. Linux x86-64 with
+Node 18/20/22 and an offline, third-party Rust build was tested; external
+CI, macOS, Windows and a trusted `--locked` build remain unverified.
+Native-only internal flags, including `--mutation-plan`, `--mcp-tool-native`
+and the framed hook protocol, are not Node CLI flags and are not classified
+by this inventory.
