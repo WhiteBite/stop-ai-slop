@@ -82,19 +82,19 @@ export function legacyNpmScriptValue(value) {
   return path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)
 }
 
-export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "--prompt-guard"]) {
+export function agentHookPath(command, modes = ["--pre-tool", "--stop-check"]) {
   if (typeof command !== "string") return null
-  const portable = /^(npx --no-install stop-ai-slop|pnpm exec stop-ai-slop|yarn stop-ai-slop)\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
+  const portable = /^(npx --no-install stop-ai-slop|pnpm exec stop-ai-slop|yarn stop-ai-slop)\s+(--pre-tool|--stop-check)\s*$/.exec(command)
   if (portable && modes.includes(portable[2])) return scannerPath()
-  const tracked = /^node\s+("?)(\.\/[^"\r\n]+scan\.mjs)\1\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
+  const tracked = /^node\s+("?)(\.\/[^"\r\n]+scan\.mjs)\1\s+(--pre-tool|--stop-check)\s*$/.exec(command)
   if (tracked && modes.includes(tracked[3])) return tracked[2]
-  const launcher = /^sh\s+"([^"\r\n]+\/pre-tool-native\.sh)"(?:\s+(--prompt-guard|--stop-check))?\s*$/.exec(command)
+  const launcher = /^sh\s+"([^"\r\n]+\/pre-tool-native\.sh)"(?:\s+(--stop-check))?\s*$/.exec(command)
   if (launcher && modes.includes(launcher[2] ?? "--pre-tool")) {
     const path = launcher[1].replaceAll("\\", "/")
     const scanner = path.replace(/pre-tool-native\.sh$/, "scan.mjs")
     if (scanner === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(scanner)) return path
   }
-  const match = /^node\s+"([^"\r\n]+)"\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
+  const match = /^node\s+"([^"\r\n]+)"\s+(--pre-tool|--stop-check)\s*$/.exec(command)
   if (!match || !modes.includes(match[2])) return null
   const path = match[1].replaceAll("\\", "/")
   if (path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)) return path
@@ -411,9 +411,8 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
   }
   const command = useNative ? `sh "${launcher}"` : `${portable} --pre-tool`
   const stopCmd = useNative ? `sh "${launcher}" --stop-check` : `${portable} --stop-check`
-  const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `${portable} --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
-  const commands = { "--pre-tool": command, "--stop-check": stopCmd, "--prompt-guard": promptCmd }
+  const commands = { "--pre-tool": command, "--stop-check": stopCmd }
   const isRecognized = (cmd) => agentHookPath(cmd) !== null
   const mergeHook = (adapter, template, plans) => {
     const { shape, kind } = adapter

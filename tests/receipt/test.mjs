@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkReceipt, computeReceiptDigest, hashWorkspaceTree, runVerifyCommand } from "../../skill/scripts/src/layers/verify/receipt.mjs"
-import { evaluateStopCheck } from "../../skill/scripts/src/layers/epistemic/checks.mjs"
+import { evaluateStopCheck } from "../../skill/scripts/src/integrity/stop-check.mjs"
 
 const cli = fileURLToPath(new URL("../../skill/scripts/scan.mjs", import.meta.url))
 const dir = mkdtempSync(join(tmpdir(), "slop-receipt-test-"))
@@ -27,7 +27,7 @@ try {
     const result = checkReceipt(dir, { maxAgeSec: 60 })
     assert.equal(result.ok, false, JSON.stringify(value))
     assert.match(result.findings[0].reason, /invalid receipt structure/)
-    assert.ok(evaluateStopCheck(claim, dir).findings.some((f) => f.rule === "epistemic/unverified-claim"))
+    assert.ok(evaluateStopCheck(claim, dir).findings.some((f) => f.rule === "integrity/unverified-claim"))
   }
   for (const value of [{ ...valid, createdAt: "2023-02-29T00:00:00.000Z" }, { ...valid, cmd: null }, { ...valid, durationMs: -1 }]) {
     write(value, true)
@@ -35,7 +35,7 @@ try {
   }
   write({ ...valid, createdAt: "2999-01-01T00:00:00.000Z" }, true)
   assert.match(checkReceipt(dir, { maxAgeSec: 60 }).findings[0].reason, /future/)
-  assert.ok(evaluateStopCheck(claim, dir, { maxAgeSec: 60 }).findings.some((f) => f.rule === "epistemic/unverified-claim"))
+  assert.ok(evaluateStopCheck(claim, dir, { maxAgeSec: 60 }).findings.some((f) => f.rule === "integrity/unverified-claim"))
   write({ ...valid, createdAt: "2000-01-01T00:00:00.000Z" }, true)
   assert.match(checkReceipt(dir, { maxAgeSec: 60 }).findings[0].reason, /expired/)
   write({ ...valid, fileCount: valid.fileCount + 1 }, true)
@@ -58,7 +58,7 @@ try {
   }
   const stop = spawnSync(process.execPath, [cli, "--stop-check"], { cwd: dir, input: claim, encoding: "utf8", timeout: 30000 })
   assert.equal(stop.status, 1, stop.stderr)
-  assert.match(stop.stdout, /epistemic\/unverified-claim/)
+  assert.match(stop.stdout, /integrity\/unverified-claim/)
   write({ ...valid, cmd: "never executed" }, true)
   assert.equal(checkReceipt(dir).ok, true, "unkeyed digest still cannot authenticate a receipt")
   const versionModule = fileURLToPath(new URL("../../skill/scripts/src/layers/verify/receipt.mjs", import.meta.url))
@@ -108,7 +108,7 @@ try {
   const missingRoot = join(dir, "missing-directory")
   assert.throws(() => hashWorkspaceTree(missingRoot), /cannot read receipt workspace directory/)
   assert.match(checkReceipt(missingRoot, { receiptPath }).findings[0].reason, /cannot check workspace tree/)
-  assert.ok(evaluateStopCheck(claim, missingRoot, { receiptPath }).findings.some((f) => f.rule === "epistemic/unverified-claim"))
+  assert.ok(evaluateStopCheck(claim, missingRoot, { receiptPath }).findings.some((f) => f.rule === "integrity/unverified-claim"))
 
   const pendingCommand = `"${process.execPath}" -e "const fs=require('fs');if(JSON.parse(fs.readFileSync('.stop-ai-slop/receipt.json','utf8')).version!==0)process.exit(9)"`
   assert.equal((await runVerifyCommand(pendingCommand, dir)).exitCode, 0, "command must observe pending receipt")
@@ -123,7 +123,7 @@ try {
     const interrupted = spawnSync(process.execPath, [cli, "--verify", "--cmd", "kill -9 $PPID"], { cwd: dir, encoding: "utf8", timeout: 30000 })
     assert.equal(interrupted.signal, "SIGKILL", interrupted.stderr)
     assert.equal(checkReceipt(dir).ok, false, "interrupted verification leaves pending, not old success")
-    assert.ok(evaluateStopCheck(claim, dir).findings.some((f) => f.rule === "epistemic/unverified-claim"))
+    assert.ok(evaluateStopCheck(claim, dir).findings.some((f) => f.rule === "integrity/unverified-claim"))
     const readLink = join(dir, ".stop-ai-slop", "read-link.json")
     symlinkSync(receiptPath, readLink)
     assert.match(checkReceipt(dir, { receiptPath: readLink }).findings[0].reason, /not a regular file/, "receipt symlinks are rejected")

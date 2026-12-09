@@ -43,6 +43,8 @@ obligations, or release blockers.
 
 ## Cut list — deleted before v3 ships (unreleased surfaces, no migration cost)
 
+Status: executed; the entries below are retained as the decision record.
+
 - `slop_mcp_lint` vacuous trigger rule (`TRIGGER_RE` matches ordinary function words);
   the hidden-unicode check folds into existing security scanning
 - trusted-receipt v2 key-ceremony machinery (`--attest*`, keyring/challenge/expect

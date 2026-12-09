@@ -1,6 +1,5 @@
 import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
 import { resolve } from "node:path"
-import { toRel } from "./paths.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, scanFiles } from "./git.mjs"
 import { collectDiffFindings } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
@@ -13,18 +12,15 @@ import { checkUnusedIgnores } from "../integrity/unused-ignores.mjs"
 import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_FUNCTION_SLOC, isDeslopPleaseAvailable, runDeslopPleaseBridge } from "../arch/checks.mjs"
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, computeCloneMetrics, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
-import { appendTrendEntry, formatTrendHistory, readTrendHistory, resolveTrendPath } from "../ops/trend.mjs"
 import { checkUi, collectUiFiles } from "../layers/ui/checks.mjs"
 import { captureUiSnapshot, compareUiSnapshots, loadUiSnapshot, writeUiSnapshot } from "../layers/ui/snapshot.mjs"
 import { runCdpRenderAudit } from "../layers/ui/render.mjs"
 import { checkReceipt, runVerifyCommand } from "../layers/verify/receipt.mjs"
-import { attestCommand, createLocalSigner, loadTrustedKeyFile, loadTrustedKeyring, readTrustedEnvelope, resolveTrustedReceiptPath, verifyTrustedReceipt } from "../layers/verify/trusted.mjs"
 import { runMutationTest } from "../layers/verify/mutate.mjs"
 import { selectMutationChanges } from "../layers/verify/mutation-diff.mjs"
-import { runDiffTest } from "../layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
 import { checkMetaArtifactText } from "../layers/meta/checks.mjs"
-import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/checks.mjs"
+import { evaluateStopCheck } from "../integrity/stop-check.mjs"
 import { T } from "./i18n.mjs"
 import { readInputStream } from "../gate/input.mjs"
 import { readRequiredUtf8Text } from "../ops/file-state/text-snapshot.mjs"
@@ -198,54 +194,6 @@ export function cmdClones(paths, opts = {}) {
   }
 }
 
-export function cmdTrend(paths, opts = {}) {
-  const ctx = prepareContext(opts, true)
-  if (ctx.exit !== null) return ctx.exit
-  try {
-    const trendPath = resolveTrendPath(ctx.root, opts.trendFile ?? null)
-    if (opts.trendRecord === true) {
-      const scanContext = createScanContext({ paths, root: ctx.root, excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, options: configOptions(ctx.config) })
-      const files = scanContext.codeFiles()
-      const slop = applyRuleConfig(scanFiles(files, ctx.root, scanContext.detectOptions, ctx.genCtx, scanContext), ctx.config)
-      const integrity = checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext })
-      const arch = checkArch(paths, ctx.root, { ...archOptions(ctx, opts), scanContext })
-      const cm = computeCloneMetrics(paths, ctx.root, {
-        excludePaths: ctx.excludePaths,
-        genCtx: ctx.genCtx,
-        minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
-        scanContext,
-      })
-      const drift = checkDrift(paths, ctx.root, {
-        excludePaths: ctx.excludePaths,
-        genCtx: ctx.genCtx,
-        contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
-        contextTokenError: ctx.config?.contextTokenError ?? undefined,
-        metaArtifactPaths: ctx.config?.metaArtifactPaths ?? [],
-        scanContext,
-      })
-      appendTrendEntry(
-        ctx.root,
-        {
-          slop: slop.length,
-          integrity: integrity.length,
-          arch: arch.length,
-          clones: cm.findings.length,
-          cloneDensityPct: cm.cloneDensityPct,
-          drift: drift.length,
-          totalSloc: cm.totalSloc,
-        },
-        opts.trendFile ?? null,
-      )
-    }
-    const entries = readTrendHistory(trendPath)
-    console.log(formatTrendHistory(entries, opts.format === "json" ? "json" : "text"))
-    return 0
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-    return 2
-  }
-}
-
 export function cmdUnusedIgnores(paths, opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
@@ -311,62 +259,12 @@ export function cmdUi(paths, opts = {}) {
   return finishHarness(findings, ctx.config, opts)
 }
 
-function parsePolicySpec(spec) {
-  if (typeof spec !== "string") return null
-  const at = spec.lastIndexOf("@")
-  if (at <= 0 || at === spec.length - 1) return null
-  return { id: spec.slice(0, at), version: spec.slice(at + 1) }
-}
-
 export async function cmdVerify(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   if (!opts.verifyCmd) {
     console.error(T("verifyRequiresCmd"))
     return 2
-  }
-  if (opts.attest !== true && (opts.attestKey || opts.attestKeyId || opts.attestVerifier || opts.attestPolicy || opts.challenge)) {
-    console.error(T("attestationOptionsRequireAttest"))
-    return 2
-  }
-  if (opts.attest === true) {
-    try {
-      if (!opts.attestKey || !opts.attestVerifier || !opts.attestPolicy || !opts.challenge) {
-        console.error(T("attestRequiresOptions"))
-        return 2
-      }
-      const policy = parsePolicySpec(opts.attestPolicy)
-      if (policy === null) {
-        console.error(T("attestPolicyShape"))
-        return 2
-      }
-      const key = loadTrustedKeyFile(resolve(ctx.root, opts.attestKey))
-      if (opts.attestKeyId !== null && opts.attestKeyId !== undefined && opts.attestKeyId !== key.keyId) {
-        console.error(T("attestKeyIdMismatch"))
-        return 2
-      }
-      const signer = createLocalSigner({ keyId: key.keyId, privateKey: key.privateKey })
-      const res = await attestCommand({
-        cmd: opts.verifyCmd,
-        root: ctx.root,
-        signer,
-        challenge: opts.challenge,
-        policy,
-        verifierId: opts.attestVerifier,
-        excludePaths: ctx.excludePaths,
-        timeoutMs: opts.verifyTimeoutMs,
-        receiptPath: opts.receiptPath ?? null,
-      })
-      if (res.stdout) process.stdout.write(res.stdout)
-      if (res.stderr) process.stderr.write(res.stderr)
-      console.log(
-        T("trustedReceiptSummary", res.exitCode === 0 ? "PASS" : "FAIL", res.exitCode, res.statement.verifier.keyId, res.statement.snapshot.treeHash.slice(0, 12), res.receiptPath),
-      )
-      return res.exitCode === 0 ? 0 : 1
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error))
-      return 2
-    }
   }
   try {
     const res = await runVerifyCommand(opts.verifyCmd, ctx.root, {
@@ -389,40 +287,6 @@ export async function cmdVerify(opts = {}) {
 export function cmdCheckReceipt(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
-  if (opts.trustedKeyring !== null && opts.trustedKeyring !== undefined) {
-    try {
-      const keyring = loadTrustedKeyring(resolve(ctx.root, opts.trustedKeyring))
-      const receiptPath = resolveTrustedReceiptPath(ctx.root, opts.receiptPath ?? null)
-      const envelope = readTrustedEnvelope(receiptPath)
-      const expectedPolicy = opts.expectPolicy !== null && opts.expectPolicy !== undefined ? parsePolicySpec(opts.expectPolicy) : null
-      if (opts.expectPolicy !== null && opts.expectPolicy !== undefined && expectedPolicy === null) {
-        console.error(T("expectPolicyShape"))
-        return 2
-      }
-      const res = verifyTrustedReceipt({
-        envelope,
-        keyring,
-        root: ctx.root,
-        challengeStoreDir: opts.challengeStore !== null && opts.challengeStore !== undefined ? resolve(ctx.root, opts.challengeStore) : null,
-        expected: {
-          cmd: opts.expectCmd ?? undefined,
-          policyId: expectedPolicy?.id,
-          policyVersion: expectedPolicy?.version,
-          challenge: opts.expectChallenge ?? undefined,
-          verifierId: opts.expectVerifier ?? undefined,
-          keyId: opts.expectKeyId ?? undefined,
-          excludePaths: ctx.excludePaths,
-        },
-      })
-      const rel = toRel(ctx.root, receiptPath)
-      const findings = res.failures.map((reason) => ({ rel, rule: "verify/trusted-receipt-invalid", severity: "error", lineNo: 1, lines: [rel], reason }))
-      if (res.ok) console.log(T("trustedReceiptOk", res.statement.verifier.keyId, res.statement.verifier.id))
-      return finishHarness(findings, null, opts)
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error))
-      return 2
-    }
-  }
   try {
     const res = checkReceipt(ctx.root, {
       excludePaths: ctx.excludePaths,
@@ -464,21 +328,6 @@ export async function cmdMutate(paths, opts = {}) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-}
-
-export function cmdDiffTest(opts = {}) {
-  const ctx = prepareContext(opts, false)
-  if (ctx.exit !== null) return ctx.exit
-  if (!opts.diffOld || !opts.diffNew) {
-    console.error(T("diffTestRequiresOldNew"))
-    return 2
-  }
-  return runDiffTest(opts.diffOld, opts.diffNew, ctx.root, { casesFile: opts.casesFile ?? null })
-    .then((res) => finishHarness(res.findings, ctx.config, opts))
-    .catch((error) => {
-      console.error(error instanceof Error ? error.message : String(error))
-      return 2
-    })
 }
 
 export async function cmdProse(paths, opts = {}) {
@@ -528,21 +377,6 @@ export async function cmdStopCheck(opts = {}) {
       requireReceipt: opts.noReceiptRequired !== true,
     })
     return finishHarness(res.findings, ctx.config, opts)
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-    return 2
-  }
-}
-
-export async function cmdPromptGuard(opts = {}) {
-  try {
-    const raw = opts.inputPath ? readRequiredUtf8Text(resolve(process.cwd(), opts.inputPath), "--input file") : await readInputStream(process.stdin)
-    const res = evaluatePromptGuard(raw)
-    if (res.triggered) {
-      if (res.isJson) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: res.additionalContext } }))
-      else console.log(res.additionalContext)
-    }
-    return 0
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2

@@ -18,7 +18,7 @@ try {
     }
   }
   assert.equal(run(["--pre-tool"], JSON.stringify({tool_name:"Read",tool_input:{file_path:"foo"}})).status, 0)
-  for (const flag of ["--prompt-guard", "--stop-check"]) {
+  for (const flag of ["--stop-check"]) {
     for (const text of ["{broken", '{"message":"x","message":"safe"}', '{"prompt":"\\ud800"}']) {
       const out = run([flag], text); assert.equal(out.status, 2, `${flag} ${text}: ${out.stderr}`)
     }

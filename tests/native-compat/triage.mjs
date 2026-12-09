@@ -8,8 +8,8 @@ import { join, resolve } from "node:path"
 import { KNOWN_FLAGS } from "../../skill/scripts/src/runtime/cli.mjs"
 
 // Classification is about dispatch, not semantic equivalence of implementations.
-const experimental = `--explain --policy --strict --staged --diff --fix --dry-run --baseline-write --baseline-prune --detbench --stdin-path --mcp --format --lang --version --arch --integrity --drift --clones --harness --ui --before --kept --verify --cmd --verify-timeout-ms --check-receipt --receipt --max-age --mutate --test-cmd --max-mutants --mutation-timeout-ms --prose --rhythm --pr-body --commit-msg --input --hotspots --near-clones --terse --max-file-lines --max-dir-entries --arch-engine --layers --clone-min-lines`.split(" ")
-const nodeOnly = `--self-test --annotations --doctor --install --install-hooks --install-rules --fix-suggestions --bench --bench-write --audit --pre-tool --help --render --cdp --diff-test --old --new --cases --stop-check --no-receipt-required --prompt-guard --epistemic --trend --record --trend-file --cache --report-unused-ignores`.split(" ")
+const experimental = `--explain --policy --strict --staged --diff --fix --dry-run --baseline-write --baseline-prune --detbench --stdin-path --mcp --format --lang --version --arch --integrity --drift --clones --harness --ui --before --kept --verify --cmd --verify-timeout-ms --check-receipt --receipt --max-age --mutate --test-cmd --max-mutants --mutation-timeout-ms --prose --rhythm --pr-body --commit-msg --input --hotspots --near-clones --terse --max-file-lines --max-dir-entries --max-function-lines --arch-engine --layers --clone-min-lines`.split(" ")
+const nodeOnly = `--self-test --annotations --doctor --install --install-hooks --install-rules --fix-suggestions --bench --bench-write --audit --pre-tool --help --render --cdp --stop-check --no-receipt-required --epistemic --cache --report-unused-ignores --allow-local-paths --ecosystem --force --hook-failure --import --merge --path-base --reset --uninstall --uninstall-hooks --uninstall-rules`.split(" ")
 assert.equal(new Set([...experimental, ...nodeOnly]).size, experimental.length + nodeOnly.length, "duplicate flag classification")
 assert.deepEqual([...experimental, ...nodeOnly].sort(), [...KNOWN_FLAGS].sort(), "new Node flags require an explicit native disposition")
 const bin = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
@@ -30,7 +30,7 @@ try {
     assert.equal(out.stdout, "", flag)
     assert.ok(out.stderr.includes(`unsupported native option: ${flag}`) && out.stderr.includes("Node CLI"), `${flag}: ${out.stderr}`)
   }
-  for (const args of [["-h"], ["--render=https://example.invalid"], ["--trend-file=trend.jsonl"], ["--ui", "--render", "https://example.invalid"], ["--ui", "--cdp", "ws://example.invalid"], ["--trend", "--record"], ["--diff-test", "--old", "a.mjs#f"], ["--report-unused-ignores", "."]]) {
+  for (const args of [["-h"], ["--render=https://example.invalid"], ["--ui", "--render", "https://example.invalid"], ["--ui", "--cdp", "ws://example.invalid"], ["--report-unused-ignores", "."]]) {
     const out = run(bin, args, { PATH: join(dir, "no-programs") })
     assert.equal(out.status, 2, args.join(" ")); assert.equal(out.stdout, ""); assert.match(out.stderr, /Node CLI/)
   }
@@ -39,18 +39,9 @@ try {
   assert.equal(version.status, 0, version.stderr); assert.match(version.stdout, /^\d+\.\d+\.\d+/)
   const arch = run(bin, ["--arch", "--arch-engine", "auto"])
   assert.equal(arch.status, 2); assert.match(arch.stderr, /Node CLI/)
-  const help = run(process.execPath, [cli, "--help"]); assert.equal(help.status, 0); assert.match(help.stdout, /--diff-test|--trend/)
-  writeFileSync(join(dir, "old.mjs"), "export function f(x) { return x + 1 }\n")
-  writeFileSync(join(dir, "new.mjs"), "export function f(x) { return x + 2 }\n")
-  writeFileSync(join(dir, "cases.json"), "[[1]]\n")
-  const diff = run(process.execPath, [cli, "--diff-test", "--old", "old.mjs#f", "--new", "new.mjs#f", "--cases", "cases.json"])
-  assert.equal(diff.status, 1, diff.stderr); assert.match(diff.stdout, /diff-divergence/)
+  const help = run(process.execPath, [cli, "--help"]); assert.equal(help.status, 0); assert.match(help.stdout, /--verify/)
   writeFileSync(join(dir, "stale.ts"), "// stop-ai-slop-ignore-next-line vend/step-numbered\nexport const x = 1\n")
   const unused = run(process.execPath, [cli, "--report-unused-ignores", ".", "--format", "agent", "--strict"])
   assert.equal(unused.status, 1, unused.stderr); assert.match(unused.stdout, /integrity\/unused-ignore/)
-  const history = { version: 1, timestamp: "2026-01-01T00:00:00.000Z", sha: "abc", branch: "main", slop: 0, integrity: 1, arch: 2, clones: 3, cloneDensityPct: 4.2, drift: 5, totalSloc: 6 }
-  writeFileSync(join(dir, "trend.jsonl"), JSON.stringify(history) + "\n")
-  const trend = run(process.execPath, [cli, "--trend", "--trend-file", "trend.jsonl", "--format", "json"])
-  assert.equal(trend.status, 0, trend.stderr); assert.equal(JSON.parse(trend.stdout).entries[0].sha, "abc")
-  console.log(`native triage: ${nodeOnly.length} Node-only flags refused without execution; ${experimental.length} experimental/conditional flags inventoried; Node help, diff-test, unused ignores and trend exercised`)
+  console.log(`native triage: ${nodeOnly.length} Node-only flags refused without execution; ${experimental.length} experimental/conditional flags inventoried; Node help and unused-ignore reporting exercised`)
 } finally { rmSync(dir, { recursive: true, force: true }) }

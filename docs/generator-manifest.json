@@ -380,6 +380,7 @@
       "script": "skill/scripts/rust/gen-hook-payload-fixtures.mjs",
       "directInputs": [
         "skill/scripts/src/detect.mjs",
+        "skill/scripts/src/gate/pretool.mjs",
         "skill/scripts/src/gate/gate.mjs",
         "skill/scripts/src/runtime/config.mjs",
         "skill/scripts/src/runtime/i18n.mjs"
@@ -543,16 +544,6 @@
       ]
     },
     {
-      "script": "skill/scripts/rust/gen-prompt-guard-data.mjs",
-      "directInputs": [
-        "skill/scripts/lib/run-generator.mjs",
-        "skill/scripts/src/layers/epistemic/checks.mjs"
-      ],
-      "outputs": [
-        "crates/slop-cli/src/prompt_guard_data.rs"
-      ]
-    },
-    {
       "script": "skill/scripts/rust/gen-prose-fixtures.mjs",
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",
@@ -609,7 +600,7 @@
       "script": "skill/scripts/rust/gen-stop-guard-data.mjs",
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",
-        "skill/scripts/src/layers/epistemic/checks.mjs"
+        "skill/scripts/src/integrity/stop-check.mjs"
       ],
       "outputs": [
         "crates/slop-cli/src/stop_guard_data.rs"

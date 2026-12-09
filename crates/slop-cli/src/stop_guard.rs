@@ -3,7 +3,7 @@ use crate::pre_tool::hook_config;
 use crate::{
     config::Config,
     root_dir,
-    stop_guard_data::{CLAIM, SYCOPHANCY, TAMPER},
+    stop_guard_data::{CLAIM, TAMPER},
 };
 use regress::Regex;
 use serde_json::Value;
@@ -69,24 +69,12 @@ fn evaluate(raw: &str, root: &Path, config: &Config) -> Result<Vec<Finding>, ()>
         return Err(());
     }
     let mut findings = Vec::new();
-    if let Some(found) = matches(&message, SYCOPHANCY)? {
-        let trimmed = js_trim(&found);
-        let mut finding = Finding::new(
-            "<stop-hook>",
-            "epistemic/sycophancy",
-            Severity::Warning,
-            1,
-            vec![trimmed.to_owned()],
-        );
-        finding.reason = Some(format!("reflexive sycophantic opener: \"{trimmed}\""));
-        findings.push(finding);
-    }
     for command in commands {
         for &(tag, pattern, flags) in TAMPER {
             if matches(&command, (pattern, flags))?.is_some() {
                 let mut finding = Finding::new(
                     "<stop-hook>",
-                    "epistemic/shell-tamper",
+                    "integrity/shell-tamper",
                     Severity::Error,
                     1,
                     vec![command.clone()],

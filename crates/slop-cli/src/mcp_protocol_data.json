@@ -84,42 +84,6 @@
         "required": [],
         "additionalProperties": false
       }
-    },
-    {
-      "name": "slop_mcp_lint",
-      "description": "Линт определений MCP-инструментов (tools/list JSON): длинные/маркетинговые description, restated-name, скрытые символы, смешанные стили имён, параметры без description, oversized definitions",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "tools": {
-            "type": "array",
-            "description": "Массив определений инструментов (значение tools из tools/list)"
-          },
-          "path": {
-            "type": "string",
-            "description": "JSON-файл с tools/list-ответом, {tools:[...]} или массивом определений"
-          },
-          "json": {
-            "type": "string",
-            "description": "Inline JSON: tools/list-ответ или массив определений"
-          },
-          "format": {
-            "type": "string",
-            "enum": [
-              "agent",
-              "text",
-              "json"
-            ],
-            "description": "Формат вывода (по умолчанию agent)"
-          },
-          "maxBytes": {
-            "type": "number",
-            "description": "Порог mcp/oversized-definition в байтах (по умолчанию 8192)"
-          }
-        },
-        "required": [],
-        "additionalProperties": false
-      }
     }
   ]
 }

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkReceipt, computeReceiptDigest, hashWorkspaceTree, runVerifyCommand } from "../../skill/scripts/src/layers/verify/receipt.mjs"
-import { evaluateStopCheck } from "../../skill/scripts/src/layers/epistemic/checks.mjs"
+import { evaluateStopCheck } from "../../skill/scripts/src/integrity/stop-check.mjs"
 
 const parent = mkdtempSync(join(tmpdir(), "slop-receipt-oversize-"))
 const root = join(parent, "workspace")
@@ -43,7 +43,7 @@ try {
   assert.throws(() => hashWorkspaceTree(root), /exceeds 4 MiB: big\.bin/)
   const checked = checkReceipt(root)
   assert.equal(checked.ok, false); assert.match(checked.findings[0].reason, /exceeds 4 MiB/)
-  assert.ok(evaluateStopCheck(JSON.stringify({ last_assistant_message: "All tests pass." }), root).findings.some((f) => f.rule === "epistemic/unverified-claim"))
+  assert.ok(evaluateStopCheck(JSON.stringify({ last_assistant_message: "All tests pass." }), root).findings.some((f) => f.rule === "integrity/unverified-claim"))
   let out = spawnSync(process.execPath, [cli, "--check-receipt"], { cwd: root, encoding: "utf8", timeout: 30000 })
   assert.equal(out.status, 1); assert.match(out.stdout, /exceeds 4 MiB/)
   await assert.rejects(() => runVerifyCommand(command, root), /exceeds 4 MiB: big\.bin/)

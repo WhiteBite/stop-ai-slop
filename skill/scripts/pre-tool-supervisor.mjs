@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url"
 
 const modes = {
   "": ["--pre-tool", "--pre-tool-native-framed", "stop-ai-slop-pre-tool-frame-v1"],
-  "--prompt-guard": ["--prompt-guard", "--prompt-guard-native-framed", "stop-ai-slop-prompt-guard-frame-v1"],
   "--stop-check": ["--stop-check", "--stop-check-native-framed", "stop-ai-slop-stop-guard-frame-v1"],
 }
 const mode = process.argv[2] ?? ""

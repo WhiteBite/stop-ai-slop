@@ -25,7 +25,7 @@ try {
   assert.deepEqual(run("sh", [launcher, "--stop-check"], claim), node(claim)); assert.equal(node(claim).status, 1)
   assert.deepEqual(run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: join(dir, "missing") }), node(safe))
   const old = join(dir, "old-native")
-  writeFileSync(old, '#!/bin/sh\nif [ "$1" = "--native-prompt-protocol" ]; then echo stop-ai-slop-prompt-guard-v1; exit 0; fi\nexit 0\n', { mode: 0o755 })
+  writeFileSync(old, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
   const oldResult = run("sh", [launcher, "--stop-check"], safe, { STOP_AI_SLOP_NATIVE_BIN: old })
   assert.equal(oldResult.status, 2); assert.match(oldResult.stderr, /native invalid frame/)
   const log = join(dir, "node.log"), observer = join(dir, "observer.cjs")
@@ -82,12 +82,10 @@ try {
   assert.equal(install("0").status, 0); assert.equal(readFileSync(settings, "utf8"), snapshot)
   const removeTestEntries = (prefix) => {
     const data = JSON.parse(readFileSync(settings, "utf8"))
-    for (const event of ["Stop", "UserPromptSubmit"]) {
-      const expected = prefix + (event === "Stop" ? "--stop-check" : "--prompt-guard")
-      const previous = data.hooks[event].length
-      data.hooks[event] = data.hooks[event].filter((entry) => !entry.hooks?.some((hook) => hook.command === expected))
-      assert.equal(data.hooks[event].length, previous - 1)
-    }
+    const expected = prefix + "--stop-check"
+    const previous = data.hooks.Stop.length
+    data.hooks.Stop = data.hooks.Stop.filter((entry) => !entry.hooks?.some((hook) => hook.command === expected))
+    assert.equal(data.hooks.Stop.length, previous - 1)
     writeFileSync(settings, JSON.stringify(data))
   }
   removeTestEntries(`sh "${launcher}" `)

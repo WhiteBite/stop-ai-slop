@@ -12,18 +12,6 @@ export const VERIFY_RULES = [
     ifBlocked: "Если тесты не проходят или окружение не готово, честно сообщите пользователю реальный вывод команды.",
   },
   {
-    id: "verify/trusted-receipt-invalid",
-    layer: "verify",
-    severity: "error",
-    message: "подписанная квитанция верификатора отсутствует, не проходит проверку подписи/политики/снапшота или challenge уже использован",
-    why: "Доверенная квитанция v2 — заявление доверенного верификатора о конкретной команде, снапшоте и challenge; подделка, реплей или несовпадение политики делают её недействительной.",
-    instead: "выполнить аттестацию доверенным верификатором: `--verify --attest --cmd \"<команда>\" --challenge <nonce> --attest-key <keyfile> --attest-verifier <id> --attest-policy <id>@<version>` и проверять через `--check-receipt --trusted-keyring <keyring> --challenge-store <dir>`",
-    write: 'stop-ai-slop --verify --attest --cmd "npm test" --challenge <nonce> --attest-key keys/ci.key.json --attest-verifier ci --attest-policy release@1',
-    ignoreWhen: "проект не использует доверенные квитанции; v1-квитанция остаётся только индикатором дрейфа",
-    doNot: "Не переносите ключ верификатора в репозиторий и не отдавайте его тестируемой команде; не принимайте квитанцию без проверки challenge store.",
-    ifBlocked: "Если доверенный верификатор или keyring недоступны, честно сообщите пользователю, что аттестация не может быть подтверждена.",
-  },
-  {
     id: "verify/mutant-survived",
     layer: "verify",
     severity: "warning",
@@ -34,18 +22,6 @@ export const VERIFY_RULES = [
     ignoreWhen: "эквивалентный мутант (семантика программы идентична после мутации)",
     doNot: "Не отключайте мутацию и не добавляйте фиктивный assert `expect(true).toBe(true)`.",
     ifBlocked: "Если ветка защищает внешнее окружение, задокументируйте причину или спросите пользователя.",
-  },
-  {
-    id: "verify/diff-divergence",
-    layer: "verify",
-    severity: "error",
-    message: "рефакторинг изменил поведение функции (расхождение в `--diff-test`)",
-    why: "Дифференциальный прогон старой и новой функции бок о бок показал разный результат или исключение на одинаковом входе.",
-    instead: "устранить расхождение поведения между старой и новой реализацией",
-    write: "эквивалентная реализация, возвращающая идентичный результат на всех входах",
-    ignoreWhen: "изменение поведения на этом входе было прямо запрошено пользователем",
-    doNot: "Не удаляйте проблемный тестовый кейс из `--cases`, чтобы скрыть расхождение.",
-    ifBlocked: "Покажите пользователю конкретный вход и разницу выходов старой и новой версии.",
   },
 ]
 
@@ -59,15 +35,6 @@ export const VERIFY_RULES_EN = {
     doNot: "Do not hand-edit `.stop-ai-slop/receipt.json`; an unkeyed digest can be recomputed and does not prevent forgery.",
     ifBlocked: "If tests fail or dependencies are unavailable, report the actual command output to the user.",
   },
-  "verify/trusted-receipt-invalid": {
-    message: "trusted verifier receipt is missing, fails signature/policy/snapshot checks, or reuses a consumed challenge",
-    why: "A v2 trusted receipt is a signed statement by a trusted verifier about a specific command, snapshot and challenge; forgery, replay or policy mismatch invalidates it.",
-    instead: 'attest with a trusted verifier: `--verify --attest --cmd "<command>" --challenge <nonce> --attest-key <keyfile> --attest-verifier <id> --attest-policy <id>@<version>` and verify via `--check-receipt --trusted-keyring <keyring> --challenge-store <dir>`',
-    write: 'stop-ai-slop --verify --attest --cmd "npm test" --challenge <nonce> --attest-key keys/ci.key.json --attest-verifier ci --attest-policy release@1',
-    ignoreWhen: "the project does not use trusted receipts; the v1 receipt remains a drift indicator only",
-    doNot: "Do not place the verifier key inside the repository or expose it to the tested command; do not accept a receipt without challenge-store verification.",
-    ifBlocked: "If the trusted verifier or keyring is unavailable, tell the user the attestation cannot be confirmed.",
-  },
   "verify/mutant-survived": {
     message: "mutation survived on changed line — tests do not distinguish this branch",
     why: "When inverting a condition or operator on a changed line leaves tests green, the test suite does not genuinely assert that behavior.",
@@ -76,14 +43,5 @@ export const VERIFY_RULES_EN = {
     ignoreWhen: "an equivalent mutant that produces identical observable behavior",
     doNot: "Do not weaken `--test-cmd` or add tautological assertions to hide surviving mutants.",
     ifBlocked: "If the branch handles an unreachable defensive invariant, explain why or confirm with the user.",
-  },
-  "verify/diff-divergence": {
-    message: "refactor changed observable function behavior (`--diff-test` divergence)",
-    why: "Running the old and new pure functions side by side produced different outputs or error types for the same input.",
-    instead: "restore behavioral equivalence between old and new implementations",
-    write: "a refactored function returning identical outputs across all inputs",
-    ignoreWhen: "the behavior change on that input was explicitly requested by the user",
-    doNot: "Do not remove failing cases from `--cases` to mask a behavioral regression.",
-    ifBlocked: "Show the user the concrete input and old vs new outputs to confirm intended behavior.",
   },
 }

@@ -78,7 +78,7 @@ export function directiveSuppresses(d, model, diffMode) {
 
 // layer catalogs are prefix-namespaced; comment-catalog ids match exactly, junk tokens fail both tests
 export const layeredKnownRule = (id) =>
-  RULE_BY_ID.has(id) || DIRECTIVE_ONLY_RULE_IDS.has(id) || /^(?:ui|prose|meta|context|integrity|arch|epistemic|drift|clone|harness)\//.test(id)
+  RULE_BY_ID.has(id) || DIRECTIVE_ONLY_RULE_IDS.has(id) || /^(?:ui|prose|meta|context|integrity|arch|drift|clone|harness)\//.test(id)
 
 // alias directives (slop-allow / reflex-override) share the id validation so they cannot bypass with junk ids
 export function validateAliasIds(tokens, knownRule) {

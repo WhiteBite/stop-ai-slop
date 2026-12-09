@@ -61,7 +61,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   )
   const listShape = (id, modern) => {
     const result = byId.get(id)?.result
-    const base = Array.isArray(result?.tools) && result.tools.length === 5
+    const base = Array.isArray(result?.tools) && result.tools.length === 4
     return modern
       ? base && result.resultType === "complete" && result.ttlMs === 3600000 && result.cacheScope === "public"
       : base && result.resultType === undefined && result.ttlMs === undefined && result.cacheScope === undefined
@@ -213,7 +213,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
       batchFirst.every((r) => r.jsonrpc === "2.0") &&
       JSON.stringify(batchFirst[0].result) === "{}" &&
       Array.isArray(batchFirst[1].result?.tools) &&
-      batchFirst[1].result.tools.length === 5 &&
+      batchFirst[1].result.tools.length === 4 &&
       JSON.stringify(batchFirst[2].result) === "{}" &&
       batchFirst[3].result?.content?.[0]?.type === "text" &&
       batchFirst[3].result?.isError !== true,

@@ -196,7 +196,7 @@ function userHookFindings(findings) {
     const kiroHooks = registry.harnesses?.kiro?.hooks
     if (kiroHooks?.shape != null) {
       const acc = { exists: false, ours: 0, broken: false }
-      const surface = { id: "kiro", path: ".kiro/hooks", shape: kiroHooks.shape, modes: ["--pre-tool", "--stop-check", "--prompt-guard"] }
+      const surface = { id: "kiro", path: ".kiro/hooks", shape: kiroHooks.shape, modes: ["--pre-tool", "--stop-check"] }
       let entries = []
       try {
         entries = readdirSync(kiroDir)

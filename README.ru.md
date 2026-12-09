@@ -56,7 +56,7 @@ brew install WhiteBite/stop-ai-slop/stop-ai-slop
 | Write-time плагин OpenCode | отклоняет `write`/`edit`/`multiedit` в момент записи; незнакомые имена инструментов с write-формой payload гейтится по форме | вручную: файл-стаб из одной строки (ниже) |
 | Плагин Claude Code | скилл + PreToolUse-хук (блокирует `Write`/`Edit`) + PostToolUse-хук (при срабатывании гейта печатает находки в stderr и выходит с кодом 2 — модель получает их обратно) | автоматически: `/plugin marketplace add` + `/plugin install` |
 | Agent skill (`skill/SKILL.md`) | даёт политику и команды любому агенту | автоматически с плагином Claude Code; вручную junction/симлинк для OpenCode |
-| MCP-сервер (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` / `slop_mcp_lint` для любого MCP-клиента | вручную: одна запись в конфиге клиента |
+| MCP-сервер (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` для любого MCP-клиента | вручную: одна запись в конфиге клиента |
 | GitHub Action / GitLab CI-шаблон | блокирует PR/MR-пайплайны на диффе | вручную: сниппет воркфлоу/CI |
 | VS Code task / IDEA File Watcher | скан по требованию или при сохранении в IDE | вручную: сниппет/импорт шаблона |
 | `--install-hooks` | пишет конфиги хуков агентов (`.codex/hooks.json`, `.github/hooks/stop-ai-slop.json`, `.devin/hooks.v1.json`) + печатает сниппеты настроек для Gemini CLI / Qwen Code; shape-gating для неизвестных имён инструментов | вручную: `npx stop-ai-slop --install-hooks` |
@@ -112,7 +112,7 @@ node skill/scripts/scan.mjs doctor            # диагностика окру�
 node skill/scripts/scan.mjs help              # справка по всем подкомандам и флагам
 ```
 
-Первое слово каждой команды выше — каноническая подкоманда. Подкоманды — синтаксический сахар над постоянными флаговыми формами: `fix` = `--fix`, `staged` = `--staged`, `baseline write` = `--baseline-write`, `baseline merge`/`reset` добавляют `--merge`/`--reset`, `install hooks`/`rules` = `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` = `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` = `--bench-write`, остальные режимы — просто флаг без дефисов (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `trend`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `diff-test`, `check-receipt`, `stop-check`, `prompt-guard`, `report-unused-ignores`). Обе формы раскрываются в один путь исполнения — скрипты и хуки на флаговых формах работают всегда: это постоянные алиасы, а не deprecated. Неизвестное первое слово, похожее на подкоманду, падает с подсказкой did-you-mean; существующий файл или каталог с именем подкоманды перекрывает её и сканируется как позиционный путь — `stop-ai-slop ui` в репо с каталогом `ui/` по-прежнему сканирует этот каталог (используйте `./ui` для ясности или `--ui` для флаговой формы).
+Первое слово каждой команды выше — каноническая подкоманда. Подкоманды — синтаксический сахар над постоянными флаговыми формами: `fix` = `--fix`, `staged` = `--staged`, `baseline write` = `--baseline-write`, `baseline merge`/`reset` добавляют `--merge`/`--reset`, `install hooks`/`rules` = `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` = `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` = `--bench-write`, остальные режимы — просто флаг без дефисов (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `check-receipt`, `stop-check`, `report-unused-ignores`). Обе формы раскрываются в один путь исполнения — скрипты и хуки на флаговых формах работают всегда: это постоянные алиасы, а не deprecated. Неизвестное первое слово, похожее на подкоманду, падает с подсказкой did-you-mean; существующий файл или каталог с именем подкоманды перекрывает её и сканируется как позиционный путь — `stop-ai-slop ui` в репо с каталогом `ui/` по-прежнему сканирует этот каталог (используйте `./ui` для ясности или `--ui` для флаговой формы).
 
 После `npm i -D stop-ai-slop` каждая команда `node skill/scripts/scan.mjs …` выше доступна и как `npx stop-ai-slop …`.
 
@@ -170,7 +170,7 @@ stop-ai-slop намеренно не переизобретает сканеры
 | Квитанции `--verify` / `--check-receipt`, receipt-aware `--stop-check` | экспериментально |
 | Мутационное тестирование `--mutate` | экспериментально |
 | UI-слой (`--ui`, `--render`), слой прозы (`--prose`, `--rhythm`, `--pr-body`) | экспериментально |
-| Эпистемические stop/prompt-хуки (`--install-hooks --epistemic`) | экспериментально |
+| Опциональные Claude PreToolUse/Stop-хуки (`--install-hooks --epistemic`) | экспериментально |
 | Широкая матрица адаптеров агентских harness'ов (поверхности `--install-hooks` за пределами проверенных) | экспериментально |
 | Нативная реализация на Rust (`crates/`) | экспериментально сегодня, но это целевой рантайм — Node становится legacy-реализацией, см. `docs/STRATEGY.md` |
 | Kotlin/detekt-порт (`detekt-rules/`) | только поддержка |
@@ -196,12 +196,12 @@ npx stop-ai-slop scan . --cache              # кэш только в памят
 
 Сниппет выше показывает частые точки входа; полная поверхность шире. Сгруппировано по слоям — `npx stop-ai-slop --help` печатает каждый флаг с правилами аргументов, а глубокая семантика — в `docs/V3_SPEC.md`, `docs/RECEIPT_TRUST.md`, `docs/HARNESS_SUPPORT.md` и `docs/NATIVE_PACKAGING.md`.
 
-- **Верификация и квитанции** — `--verify --cmd "<команда>"` запускает команду и пишет квитанцию (`--receipt <путь>`, `--verify-timeout-ms`, `--max-age`); `--check-receipt` перепроверяет дрейф; `--attest` с `--attest-key`/`--attest-key-id`/`--attest-verifier`/`--attest-policy` подписывает квитанцию v2 (Ed25519); `--issue-challenge`, `--challenge`, `--challenge-ttl-ms`, `--challenge-store`, `--trusted-keyring` и флаги `--expect-*` (`--expect-cmd`, `--expect-policy`, `--expect-challenge`, `--expect-verifier`, `--expect-key-id`) привязывают личность верификатора — модель доверия в `docs/RECEIPT_TRUST.md`; `--dev-keygen` (`--key-out`, `--keyring-out`) выпускает dev-ключ.
-- **Мутации и diff-тесты** — `--mutate --test-cmd "<cmd>"` мутационно тестирует правку в отдельных копиях (`--max-mutants`, `--mutation-timeout-ms`); `--mutate --staged` или `--mutate --diff <ref>` ограничивает мутации только изменёнными строками, печатает статистику мутантов по изменённым строкам и уведомление об усечении по лимиту, а при пустом diff завершается с кодом 0; `--diff-test --old <file.mjs#fn> --new <file.mjs#fn> --cases <json>` проверяет эквивалентность чистых функций.
+- **Верификация и квитанции** — `--verify --cmd "<команда>"` запускает команду и пишет квитанцию (`--receipt <путь>`, `--verify-timeout-ms`, `--max-age`); `--check-receipt` перепроверяет дрейф. Квитанции — локальное неподписанное свидетельство дрейфа, а не аутентификация исполнителя — модель в `docs/RECEIPT_TRUST.md`.
+- **Мутационное тестирование** — `--mutate --test-cmd "<cmd>"` мутационно тестирует правку в отдельных копиях (`--max-mutants`, `--mutation-timeout-ms`); `--mutate --staged` или `--mutate --diff <ref>` ограничивает мутации только изменёнными строками, печатает статистику мутантов по изменённым строкам и уведомление об усечении по лимиту, а при пустом diff завершается с кодом 0.
 - **UI-слой** — `--ui` с локами снапшотов `--before`/`--kept`, `--render <url>` и `--cdp <endpoint>` для проверок отрендеренной страницы в выделенной одноразовой вкладке (закрывается после аудита; существующие вкладки не навигируются). `--cdp` принимает http(s) endpoint (http://host:port, по умолчанию http://127.0.0.1:9222) или browser-level ws URL из строки "DevTools listening on"; ws URL отдельной страницы отклоняется. Требуется Node 22+.
 - **Слой прозы** — `--prose` (diff-якорная проза EN+RU), `--rhythm`, `--pr-body`, `--commit-msg`.
-- **Stop/prompt-хуки** — `--stop-check`, `--prompt-guard` (опциональные хуки Claude, подключаются `--install-hooks --epistemic`).
-- **Метрики** — `--trend [--record] [--trend-file <jsonl>]` локальная история по коммитам, `--arch --hotspots`, `--clones --near-clones`.
+- **Stop-хук** — `--stop-check` (опциональный хук Claude, подключается `--install-hooks --epistemic`).
+- **Метрики** — `--arch --hotspots`, `--clones --near-clones`.
 - **Гигиена и прочее** — `--report-unused-ignores` (протухшие директивы подавления), `--uninstall` / `--uninstall-hooks` / `--uninstall-rules`, `--terse`, `--doctor`, `--policy`, `--fix-suggestions`, `--annotations`, `--arch-engine`, `--layers`, `--clone-min-lines`, `--max-file-lines`, `--max-dir-entries`, `--no-receipt-required`.
 
 ## Разрешение путей
@@ -292,7 +292,7 @@ npx stop-ai-slop --mcp
 
 Сервер поддерживает протоколы `2024-11-05`, `2025-11-25`, `2026-07-28` — версия согласуется на `initialize`. Пакетные JSON-RPC-запросы (массив на входе) получают ответ массивом. stdout несёт только сообщения протокола, логи пишутся в stderr. `slop_scan` резолвит `.stop-ai-slop.yaml` и baseline из git-корня сканируемого пути, а не из cwd сервера.
 
-Пять инструментов (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — запуск v3-слоёв `integrity`/`arch`/`drift`/`clones`/`all` в формате `agent` по умолчанию — и `slop_mcp_lint` — детерминированный линт определений MCP-инструментов):
+Четыре инструмента (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — запуск v3-слоёв `integrity`/`arch`/`drift`/`clones`/`all` в формате `agent` по умолчанию):
 
 | Инструмент | Аргументы | Описание |
 | --- | --- | --- |
@@ -300,7 +300,6 @@ npx stop-ai-slop --mcp
 | `slop_explain` | `{ ruleId: string }` | Возвращает обоснование правила (Why / Instead of / Write / Ignore it when) |
 | `slop_baseline` | `{}` | Выводит записи baseline (`relpath:line` и `fp:<hash>`) |
 | `slop_harness` | `{ path?: string, layer?: "all"\|"integrity"\|"arch"\|"drift"\|"clones", format?: "agent"\|"text"\|"json" }` | Запускает v3-слои верификации на пути; `format` по умолчанию `agent` |
-| `slop_mcp_lint` | `{ tools?: array, path?: string, json?: string, format?: "agent"\|"text"\|"json", maxBytes?: number }` | Линтит определения MCP-инструментов (payload `tools/list`): verbose/маркетинговые description, restated-имена, отсутствие use-when-триггеров, скрытый Unicode, несогласованные/confusable-имена, параметры без description, oversized-определения (правила `mcp/*`) |
 
 Настройка клиента:
 
@@ -605,7 +604,7 @@ stop-ai-slop — детерминированный трипвайр, а не AI
 
 ## Ограничения
 
-Входы `--input`, `--layers` и Stop-транскрипты читаются как ограниченные UTF-8-снапшоты до 4 МиБ; история `--trend` использует ограниченные оптимистичные записи — это не race-free и может менять метаданные файлов. Выбранные Git-, doctor- и deslop-процессы имеют дедлайны, но не sandbox и не гарантии на дерево процессов.
+Входы `--input`, `--layers` и Stop-транскрипты читаются как ограниченные UTF-8-снапшоты до 4 МиБ. Выбранные Git-, doctor- и deslop-процессы имеют дедлайны, но не sandbox и не гарантии на дерево процессов.
 
 JSON хуков отклоняет битые пейлоады, дублирующиеся ключи и невалидный Unicode; MCP ограничивает NDJSON-сообщения 4 МиБ, батчи — 4096 сообщениями и 32 вызовами инструментов, ответы — 8 МиБ. Это границы ввода/вывода, а не sandbox.
 

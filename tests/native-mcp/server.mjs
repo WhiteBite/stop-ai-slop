@@ -54,7 +54,7 @@ try {
   assert.equal((await request("tools/list", {})).error.code, -32002)
   await write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n")
   const list = await request("tools/list", {})
-  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness", "slop_mcp_lint"])
+  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"])
   const explain = await call("slop_explain", { ruleId: "multi-line-comment" })
   assert.match(text(explain), /multi-line-comment \[error\]/); assert.equal(explain.resultType, undefined)
   assert.equal((await call("slop_explain", { ruleId: "missing" })).isError, true)
@@ -79,9 +79,10 @@ try {
     assert.deepEqual(JSON.parse(text(result)), JSON.parse(cli.stdout), `${layer} matches native CLI`)
   }
   assert.match(text(await call("slop_harness", { path: plain, layer: "integrity", format: "text" })), /integrity\/empty-catch/)
-  for (const [name, args] of [["slop_harness", { path: plain, layer: "bogus" }], ["slop_harness", { path: plain, format: "bogus" }], ["slop_scan", { path: 5 }], ["slop_scan", { path: join(dir, "absent") }], ["slop_explain", { ruleId: {} }], ["bad_tool", {}]]) {
+  for (const [name, args] of [["slop_harness", { path: plain, layer: "bogus" }], ["slop_harness", { path: plain, format: "bogus" }], ["slop_scan", { path: 5 }], ["slop_scan", { path: join(dir, "absent") }], ["slop_explain", { ruleId: {} }]]) {
     assert.equal((await call(name, args)).isError, true, name)
   }
+  assert.equal((await request("tools/call", { name: "bad_tool", arguments: {} })).error.code, -32602)
   // Unknown top-level keys warn and are ignored (Node parity); known rule ids still fail.
   writeFileSync(join(plain, ".stop-ai-slop.yaml"), "unknownOption: true\n  nested: ignored\n")
   const tolerant = await call("slop_scan", { path: plain })
@@ -136,5 +137,9 @@ try {
   assert.equal(text(repoBaseline.stdout.trim().split("\n").map(JSON.parse)[1].result), "root.ts:1\nfp:abc")
   const noNode = spawnSync(native, ["--mcp"], { cwd: plain, env: { ...env, PATH: join(dir, "no-executables") }, input: initSession + JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slop_scan" } }) + "\n", encoding: "utf8" })
   assert.equal(noNode.status, 0, noNode.stderr); assert.equal(noNode.stdout.trim().split("\n").map(JSON.parse)[1].result.isError, true)
-  console.log(`native MCP server: five tools, ${assertions} interactive checks, batches, isolation, oversized input, slow-pipe and large output passed`)
-} finally { child.kill(); rmSync(dir, { recursive: true, force: true }) }
+  console.log(`native MCP server: four tools, ${assertions} interactive checks, batches, isolation, oversized input, slow-pipe and large output passed`)
+} finally {
+  child.kill()
+  if (child.exitCode === null && child.signalCode === null) await Promise.race([once(child, "exit"), new Promise((done) => setTimeout(done, 1000))])
+  rmSync(dir, { recursive: true, force: true })
+}

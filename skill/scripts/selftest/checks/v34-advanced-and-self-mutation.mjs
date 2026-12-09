@@ -9,7 +9,7 @@ import { checkIntegrityFile, checkIntegrityFiles } from "../../src/integrity/che
 import { checkBrokenDocRefs, checkDrift } from "../../src/drift/checks.mjs"
 import { checkUi, checkUiFile } from "../../src/layers/ui/checks.mjs"
 import { checkProse, checkProseText } from "../../src/layers/prose/checks.mjs"
-import { evaluateStopCheck } from "../../src/layers/epistemic/checks.mjs"
+import { evaluateStopCheck } from "../../src/integrity/stop-check.mjs"
 import { collectDiffFindings } from "../../src/gate/diffgate.mjs"
 
 const RULE_WITNESSES = {
@@ -187,12 +187,6 @@ export default function run(ctx) {
       rmSync(driftDir, { recursive: true, force: true })
     }
 
-    // --trend --record and --trend history
-    const trendCli1 = spawnSync(process.execPath, [selfPath, "--trend", "--record", "--trend-file", "trend.jsonl", "src/infra"], { cwd: dir, encoding: "utf8" })
-    const trendCli2 = spawnSync(process.execPath, [selfPath, "--trend", "--record", "--trend-file", "trend.jsonl", "src/infra", "--format", "json"], { cwd: dir, encoding: "utf8" })
-    const trendJson = trendCli2.status === 0 ? JSON.parse(trendCli2.stdout) : null
-    check("v34 --trend records JSONL history and prints valid JSON with 2 entries", trendCli1.status === 0 && trendJson?.entries?.length === 2, trendCli2.stdout + trendCli2.stderr)
-
     // Silence Benchmark Suite: clean idiomatic multi-language workspace -> 0 findings across ALL layers
     const silenceDir = mkdtempSync(join(tmpdir(), "slop-v34-silence-"))
     try {
@@ -237,13 +231,13 @@ export default function run(ctx) {
     }
     check("v34 Self-Mutation: 100% of RULES fire on witness and go silent on clean mutant", ruleCoverageMisses.length === 0, JSON.stringify(ruleCoverageMisses))
 
-    // Cross-layer witness mutation sanity (L6 UI, L7 Prose, L8 Epistemic)
+    // Cross-layer witness mutation sanity (L6 UI, L7 Prose, L8 Stop integrity)
     const uiMut = checkUiFile("x.css", ".a { color: #999; background: #fff; }").length > 0 && checkUiFile("x.css", ".a { color: #111; background: #fff; }").length === 0
     const proseMut = checkProseText("a.md", "It is worth noting that this works.").length > 0 && checkProseText("a.md", "This works.").length === 0
     const epiMut =
-      evaluateStopCheck(JSON.stringify({ last_assistant_message: "You're absolutely right!" }), dir, { requireReceipt: false }).findings.length > 0 &&
+      evaluateStopCheck(JSON.stringify({ last_assistant_message: "done", commands: ["git commit -n -m wip"] }), dir, { requireReceipt: false }).findings.length > 0 &&
       evaluateStopCheck(JSON.stringify({ last_assistant_message: "Verified line 42 in calc.ts." }), dir, { requireReceipt: false }).findings.length === 0
-    check("v34 Self-Mutation: L6 UI, L7 Prose, and L8 Epistemic distinguish positive vs clean mutants", uiMut && proseMut && epiMut)
+    check("v34 Self-Mutation: L6 UI, L7 Prose, and L8 Stop integrity distinguish positive vs clean mutants", uiMut && proseMut && epiMut)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

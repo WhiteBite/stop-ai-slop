@@ -2,6 +2,8 @@
 
 ## 2.1.2
 
+- cut: удалены нерелизнутые слабые поверхности до первого публичного релиза: `slop_mcp_lint`, trusted receipt v2 (`--attest*`), `--diff-test`, prompt-rewrite epistemic-режим и trend-хранилище; `--stop-check` сохранён как две механические проверки receipt/shell-tamper, MCP оставляет четыре инструмента
+
 - OpenCode write-time плагин: `evaluateEdit` отдаёт `reason` (`not-shape`/`no-target`/`unparsed`), `unevaluated` пишется в аудит-лог только для реального пробела (`unparsed`) — правки не-кодовых файлов (`.json`, `.txt`) и пустой apply_patch больше не зашумляют счётчик `--audit`
 
 ## 2.1.1

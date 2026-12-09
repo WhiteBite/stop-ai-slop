@@ -29,7 +29,7 @@ try {
   const a = start(overflow, noisy); a.child.stdin.end(payload)
   const b = start(slow, sleeper); b.child.stdin.end(payload)
   const c = start(inputWait, sleeper); c.child.stdin.write("{")
-  const d = start(bigInput, sleeper, ["--prompt-guard"]); d.child.stdin.end(Buffer.alloc(4 * 1024 * 1024 + 1, 120))
+  const d = start(bigInput, sleeper, ["--stop-check"]); d.child.stdin.end(Buffer.alloc(4 * 1024 * 1024 + 1, 120))
   const stderrDir = join(root, "stderr-overflow"), exactDir = join(root, "exact")
   const stderrNative = join(root, "stderr-native")
   writeFileSync(stderrNative, '#!/bin/sh\nyes x | head -c 9000000 >&2\n', { mode: 0o755 })

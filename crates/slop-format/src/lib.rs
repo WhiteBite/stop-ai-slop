@@ -61,9 +61,7 @@ pub fn explain_rule(id: &str, lang: Language) -> Option<String> {
             "ui/",
             "prose/",
             "verify/",
-            "epistemic/",
             "context/",
-            "mcp/",
         ]
         .iter()
         .find_map(|prefix| rule(&format!("{prefix}{id}")))
@@ -192,14 +190,16 @@ fn message(f: &Finding, raw: &str) -> String {
 pub const PER_FILE_RULE_CAP: usize = 5;
 
 pub fn cap_findings_volume(findings: &[Finding]) -> Vec<Finding> {
-    let mut counts: std::collections::HashMap<(&str, &str), usize> = std::collections::HashMap::new();
+    let mut counts: std::collections::HashMap<(&str, &str), usize> =
+        std::collections::HashMap::new();
     for f in findings {
         *counts.entry((&f.rel, &f.rule)).or_insert(0) += 1;
     }
     if !counts.values().any(|n| *n > PER_FILE_RULE_CAP) {
         return findings.to_vec();
     }
-    let mut emitted: std::collections::HashMap<(&str, &str), usize> = std::collections::HashMap::new();
+    let mut emitted: std::collections::HashMap<(&str, &str), usize> =
+        std::collections::HashMap::new();
     let mut summarized: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
     let mut out = Vec::new();
     for f in findings {
@@ -474,9 +474,7 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
         .filter(|f| f.severity == Severity::Error)
         .count();
     let n = findings.len();
-    let has_warnings = findings
-        .iter()
-        .any(|f| f.severity == Severity::Warning);
+    let has_warnings = findings.iter().any(|f| f.severity == Severity::Warning);
     lines.push(match (lang, n, strict && errors == 0 && has_warnings) {
         (Language::En, 0, _) => "slop-gate: clean".to_owned(),
         (Language::Ru, 0, _) => "slop-gate: чисто".to_owned(),

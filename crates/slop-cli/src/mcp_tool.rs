@@ -47,12 +47,39 @@ fn baseline_result() -> Result<String, String> {
         return Err("baseline contains NUL".into());
     }
     let text = std::str::from_utf8(&bytes).map_err(|_| "baseline is not UTF-8".to_owned())?;
+    validate_baseline_text(text)?;
     let entries = entries_in_node_order(text);
     Ok(if entries.is_empty() {
         "baseline пуст".into()
     } else {
         entries.join("\n")
     })
+}
+
+fn validate_baseline_text(text: &str) -> Result<(), String> {
+    for (index, raw) in text.split('\n').enumerate() {
+        let line = js_trim(raw);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let valid = if let Some(fp) = line.strip_prefix("fp:") {
+            !fp.is_empty()
+        } else if let Some((path, number)) = line.rsplit_once(':') {
+            !path.is_empty()
+                && !path.contains(['\r', '\n', '\u{2028}', '\u{2029}'])
+                && !number.is_empty()
+                && number.bytes().all(|b| b.is_ascii_digit())
+        } else {
+            false
+        };
+        if !valid {
+            return Err(format!(
+                "slop-gate: stop-ai-slop.baseline.txt:{}: malformed baseline line",
+                index + 1
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'static str> {
@@ -66,7 +93,6 @@ pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'st
         "slop_explain" => Some(&["ruleId"]),
         "slop_baseline" => Some(&[]),
         "slop_harness" => Some(&["path", "layer", "format"]),
-        "slop_mcp_lint" => Some(&["tools", "path", "json", "format", "maxBytes"]),
         _ => None,
     };
     if let (Some(obj), Some(allowed)) = (obj, allowed) {
@@ -101,39 +127,6 @@ pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'st
                 .is_none_or(|s| !["agent", "text", "json"].contains(&s))
         }) {
             return Err("unsupported format");
-        }
-    }
-    if name == "slop_mcp_lint" {
-        if get("format").is_some_and(|value| {
-            value
-                .as_str()
-                .is_none_or(|s| !["agent", "text", "json"].contains(&s))
-        }) {
-            return Err("unsupported format");
-        }
-        if get("maxBytes")
-            .is_some_and(|value| value.as_f64().is_none_or(|n| !n.is_finite() || n < 1.0))
-        {
-            return Err("maxBytes must be a positive number");
-        }
-        if get("tools").is_some_and(|value| !value.is_array()) {
-            return Err("tools must be an array");
-        }
-        if get("path").is_some_and(|value| !value.is_string()) {
-            return Err("path must be a string");
-        }
-        if get("json").is_some_and(|value| !value.is_string()) {
-            return Err("json must be a string");
-        }
-        let sources = ["tools", "path", "json"]
-            .iter()
-            .filter(|key| get(key).is_some())
-            .count();
-        if sources == 0 {
-            return Err("provide tools, path, or json");
-        }
-        if sources > 1 {
-            return Err("tools, path and json are mutually exclusive");
         }
     }
     Ok(())
@@ -178,7 +171,7 @@ fn evaluate_mode(request: &Value, lang: Language, server: bool) -> Option<Value>
         "slop_baseline" => match baseline_result() {
             Ok(text) => (text, false),
             Err(error) => {
-                if !server {
+                if !server && !error.contains("malformed baseline line") {
                     return None;
                 }
                 return Some(Protocol::tool_result(
@@ -187,10 +180,6 @@ fn evaluate_mode(request: &Value, lang: Language, server: bool) -> Option<Value>
                     protocol,
                 ));
             }
-        },
-        "slop_mcp_lint" => match crate::mcp_lint::call(obj.get("arguments"), lang) {
-            Ok(text) => (text, false),
-            Err(message) => (message, true),
         },
         _ => return None,
     };

@@ -17,7 +17,7 @@ const client = new Client({ name: "native-mcp-smoke", version: "1.0.0" })
 try {
   await client.connect(transport)
   const tools = await client.listTools()
-  assert.deepEqual(tools.tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness", "slop_mcp_lint"])
+  assert.deepEqual(tools.tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"])
   const call = (name, args) => client.callTool({ name, arguments: args })
   assert.match((await call("slop_scan", { path: dir })).content[0].text, /multi-line-comment/)
   assert.match((await call("slop_harness", { path: dir, layer: "integrity" })).content[0].text, /integrity\/empty-catch/)

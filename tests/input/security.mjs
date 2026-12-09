@@ -13,7 +13,7 @@ const env = { ...process.env, STOP_AI_SLOP_LANG: "en", GIT_CONFIG_NOSYSTEM: "1",
 for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES"]) delete env[key]
 const run = (args, input) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env, input, encoding: "utf8", timeout: 20000, maxBuffer: 8 * 1024 * 1024 })
 try {
-  const modes = [["--pre-tool"], ["--stdin-path"], ["--prompt-guard"], ["--stop-check", "--no-receipt-required"], ["--prose", "--pr-body"]]
+  const modes = [["--pre-tool"], ["--stdin-path"], ["--stop-check", "--no-receipt-required"], ["--prose", "--pr-body"]]
   for (const args of modes) {
     const boundary = run(args, "{}" + " ".repeat(limit - 2)); assert.equal(boundary.error, undefined, `${args}: ${boundary.error?.message}`); assert.equal(boundary.status, 0, `${args}: ${boundary.stderr}`)
     for (const [name, input, pattern] of [["oversize", " ".repeat(limit + 1), /exceeds 4 MiB/], ["invalid", Buffer.from([0xff]), /UTF-8/], ["nul", Buffer.from([0]), /NUL/]]) {
@@ -44,7 +44,7 @@ try {
   const index = bytes.indexOf(Buffer.from("😀")); split.write(bytes.subarray(0, index + 1)); split.end(bytes.subarray(index + 1))
   assert.equal(await promised, utf)
   const stalled = await new Promise((resolveRun, reject) => {
-    const child = spawn(process.execPath, [cli, "--prompt-guard"], { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] })
+    const child = spawn(process.execPath, [cli, "--stop-check", "--no-receipt-required"], { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] })
     const errors = [], timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("CLI stdin timeout failed")) }, 15000)
     child.stderr.on("data", (c) => errors.push(c)); child.on("error", reject)
     child.on("close", (status) => { clearTimeout(timer); resolveRun({ status, stderr: Buffer.concat(errors).toString() }) })

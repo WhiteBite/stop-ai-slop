@@ -12,18 +12,6 @@ const env={...process.env,STOP_AI_SLOP_LANG:"en",GIT_CONFIG_NOSYSTEM:"1",GIT_CON
 for(const key of ["GIT_DIR","GIT_WORK_TREE","GIT_INDEX_FILE","GIT_COMMON_DIR"])delete env[key]
 function run(dir,...args){const out=spawnSync(process.execPath,[cli,...args],{cwd:dir,env,encoding:"utf8",timeout:15000});assert.equal(out.error,undefined,out.error?.message);return out}
 try {
-  const diff=join(root,"diff");mkdirSync(diff)
-  writeFileSync(join(diff,"old.mjs"),"import {writeFileSync} from 'node:fs'; writeFileSync('imported','yes'); export const value = x => x;\n")
-  writeFileSync(join(diff,"new.mjs"),"export const value = x => x;\n")
-  const args=["--diff-test","--old","old.mjs#value","--new","new.mjs#value","--cases","cases.json"]
-  const cases=join(diff,"cases.json"), foreign=join(diff,"foreign");writeFileSync(foreign,"outside")
-  const fixtures=[["invalid",Buffer.from([0xff])],["nul",Buffer.from('["a\0b"]')],["duplicate",Buffer.from('[{"x":1,"x":2}]')],["depth",Buffer.from('['.repeat(66)+'0'+']'.repeat(66))],["count",Buffer.from('['+Array(10001).fill("1").join(",")+']')],["large",Buffer.alloc(4*1024*1024+1,65)],["malformed",Buffer.from('{bad')]]
-  for(const [name,data] of fixtures){writeFileSync(cases,data);const out=run(diff,...args);assert.equal(out.status,2,`${name}: ${out.stderr}`);assert.equal(existsSync(join(diff,"imported")),false);assert.deepEqual(readFileSync(cases),data)}
-  rmSync(cases)
-  const kinds=["missing","directory",...(process.platform==="win32"?[]:["fifo","symlink","hardlink"])]
-  for(const kind of kinds){if(kind==="directory")mkdirSync(cases);else if(kind==="fifo")assert.equal(spawnSync("mkfifo",[cases]).status,0);else if(kind==="symlink")symlinkSync(foreign,cases);else if(kind==="hardlink")linkSync(foreign,cases)
-    const out=run(diff,...args);assert.equal(out.status,2,kind);assert.equal(existsSync(join(diff,"imported")),false);assert.equal(readFileSync(foreign,"utf8"),"outside");if(kind!=="missing")rmSync(cases,{recursive:true,force:true})}
-  writeFileSync(cases,'[[1],["hi"],[null]]');assert.equal(run(diff,...args).status,0);assert.equal(readFileSync(join(diff,"imported"),"utf8"),"yes")
   const hist=join(root,"bench-history.json"), empty=readBenchHistory(hist)
   assert.equal(empty.input,null);saveBenchHistory(hist,empty.input,{"r/x":{"rule":2}});assert.equal(readBenchHistory(hist).history["r/x"].rule,2)
   const original=readBenchHistory(hist); writeFileSync(hist,'{"r/x":{"rule":3}}')
@@ -46,7 +34,7 @@ try {
   assert.equal(checkBrokenDocRefs(docs).length,0)
   writeFileSync(join(docs,"AGENTS.md"),"See [doc](docs/guide.md#missing).\n");assert.equal(checkBrokenDocRefs(docs).length,1)
   if(process.platform!=="win32"){
-    rmSync(join(docs,"docs"),{recursive:true});symlinkSync(diff,join(docs,"docs"));assert.throws(()=>checkBrokenDocRefs(docs),/symlink/)
+    rmSync(join(docs,"docs"),{recursive:true});symlinkSync(root,join(docs,"docs"));assert.throws(()=>checkBrokenDocRefs(docs),/symlink/)
     writeFileSync(join(docs,"main.js"),"const x = 1\n");const out=run(docs,"--drift","main.js");assert.equal(out.status,2);assert.match(out.stderr,/symlink/)
     const requests=[{jsonrpc:"2.0",id:99,method:"initialize",params:{protocolVersion:"2025-11-25"}},{jsonrpc:"2.0",method:"notifications/initialized"},{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"slop_harness",arguments:{path:".",layer:"drift"}}},{jsonrpc:"2.0",id:2,method:"ping"}]
     const response=spawnSync(process.execPath,[cli,"--mcp"],{cwd:docs,env,encoding:"utf8",input:requests.map(JSON.stringify).join("\n")+"\n",timeout:15000})
@@ -64,5 +52,5 @@ try {
     fs.opendirSync=function(path,...args){if(path!==target)return original.call(this,path,...args);return{readSync(){return{name:'file'+(++count)+'.md',isFile(){return true}}},closeSync(){closed=true}}};
     syncBuiltinESMExports();import(require('node:url').pathToFileURL(modulePath).href).then(({checkBrokenDocRefs})=>{try{checkBrokenDocRefs(root);process.exit(1)}catch(e){if(!closed||!/10000/.test(e.message)){console.error(e);process.exit(2)}}});`
   const selected=spawnSync(process.execPath,["-e",selectedInjection,mod,fakeDir],{cwd:fakeDir,env,encoding:"utf8",timeout:15000});assert.equal(selected.status,0,selected.stderr)
-  console.log("diagnostics: bounded diff cases, preflight and documentation traversal passed")
+  console.log("diagnostics: bounded histories, preflight and documentation traversal passed")
 } finally {rmSync(root,{recursive:true,force:true})}

@@ -26,19 +26,12 @@ const bad = [
   [{ name: "slop_harness", arguments: { path: null } }, "path must be a string"],
   [{ name: "slop_harness", arguments: { layer: "all", typo: true } }, "unknown tool argument"],
   [{ name: "slop_scan", arguments: JSON.parse('{"__proto__":{}}') }, "unknown tool argument"],
-  [{ name: "slop_mcp_lint", arguments: {} }, "provide tools, path, or json"],
-  [{ name: "slop_mcp_lint", arguments: { tools: {} } }, "tools must be an array"],
-  [{ name: "slop_mcp_lint", arguments: { tools: [], path: "x" } }, "tools, path and json are mutually exclusive"],
-  [{ name: "slop_mcp_lint", arguments: { tools: [], format: "bogus" } }, "unsupported format"],
-  [{ name: "slop_mcp_lint", arguments: { tools: [], maxBytes: 0 } }, "maxBytes must be a positive number"],
-  [{ name: "slop_mcp_lint", arguments: { json: 5 } }, "json must be a string"],
 ]
 const good = [
   { name: "slop_baseline" }, { name: "slop_baseline", arguments: {} },
   { name: "slop_explain", arguments: { ruleId: "multi-line-comment" } },
   { name: "slop_scan", arguments: { path: "test.ts" } },
   { name: "slop_harness", arguments: { path: "test.ts", layer: "integrity", format: "text" } },
-  { name: "slop_mcp_lint", arguments: { tools: [{ name: "noop", description: "Does nothing useful here today." }] } },
 ]
 try {
   writeFileSync(join(dir, "test.ts"), "try { fetchData() } catch (e) {}\n")
@@ -57,8 +50,8 @@ try {
     const responses = new Map(result.stdout.trim().split("\n").map((line) => { const v = JSON.parse(line); return [v.id, v] }))
     assert.equal(responses.size, messages.length - 1, label)
     const tools = responses.get(2).result.tools
-    assert.deepEqual(tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness", "slop_mcp_lint"])
-    const properties = { slop_scan: ["path"], slop_explain: ["ruleId"], slop_baseline: [], slop_harness: ["format", "layer", "path"], slop_mcp_lint: ["format", "json", "maxBytes", "path", "tools"] }
+    assert.deepEqual(tools.map((tool) => tool.name), ["slop_scan", "slop_explain", "slop_baseline", "slop_harness"])
+    const properties = { slop_scan: ["path"], slop_explain: ["ruleId"], slop_baseline: [], slop_harness: ["format", "layer", "path"] }
     for (const tool of tools) {
       assert.equal(tool.inputSchema.type, "object")
       assert.equal(tool.inputSchema.additionalProperties, false, `${label}: ${tool.name}`)

@@ -4,9 +4,8 @@ import { join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { checkReceipt, runVerifyCommand } from "../../src/layers/verify/receipt.mjs"
 import { runMutationTest, generateLineMutants } from "../../src/layers/verify/mutate.mjs"
-import { comparePureFunctions } from "../../src/layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../../src/layers/prose/checks.mjs"
-import { evaluatePromptGuard, evaluateStopCheck } from "../../src/layers/epistemic/checks.mjs"
+import { evaluateStopCheck } from "../../src/integrity/stop-check.mjs"
 
 export default async function run(ctx) {
   const { check, selfPath, selfRoot } = ctx
@@ -104,20 +103,6 @@ export default async function run(ctx) {
       rmSync(gitDir, { recursive: true, force: true })
     }
 
-    // Differential equivalence testing
-    const eqDiff = comparePureFunctions((x) => String(x).length, (x) => `${x}`.length)
-    check("v33 --diff-test passes equivalent pure functions", eqDiff.length === 0)
-    const badDiff = comparePureFunctions((x) => (x === 0 ? 1 : 2), (x) => (x === 1 ? 1 : 2))
-    check("v33 --diff-test flags behavioral divergence", badDiff.length >= 1 && badDiff[0].rule === "verify/diff-divergence")
-    writeFileSync(join(dir, "old.mjs"), "export const norm = (x) => (typeof x === 'string' ? x.trim() : '')\n")
-    writeFileSync(join(dir, "new.mjs"), "export const norm = (x) => (typeof x === 'string' ? x.trimStart() : '')\n")
-    const cliDiffTest = spawnSync(
-      process.execPath,
-      [selfPath, "--diff-test", "--old", "old.mjs#norm", "--new", "new.mjs#norm", "--format", "agent", "--terse"],
-      { cwd: dir, encoding: "utf8" },
-    )
-    check("v33 CLI --diff-test catches divergence with exit 1", cliDiffTest.status === 1 && cliDiffTest.stdout.includes("verify/diff-divergence"))
-
     // Layer 7 --prose (EN + RU + rhythm + PR body + repo dogfood)
     const sloppyDoc = [
       "This module was refactored to replace the legacy cache.",
@@ -157,14 +142,14 @@ export default async function run(ctx) {
     const repoProse = checkProse(["README.md", "README.ru.md", "docs", "skill/companions"], selfRoot)
     check("v33 dogfood --prose returns 0 findings on README*, docs/, skill/companions/", repoProse.length === 0, JSON.stringify(repoProse))
 
-    // Layer 8 Epistemic (--stop-check, --prompt-guard, --install-hooks --epistemic, companions)
+    // Stop-check integrity hook and companions
     const noRecDir = mkdtempSync(join(tmpdir(), "slop-v33-norec-"))
     try {
       const unverifiedStop = evaluateStopCheck(
         JSON.stringify({ last_assistant_message: "You're absolutely right! All tests pass now.", commands: ["git commit -n -m wip"] }),
         noRecDir,
       )
-      check("v33 --stop-check catches unverified-claim, sycophancy, shell-tamper (-n)", unverifiedStop.findings.map((f) => f.rule).sort().join(",") === "epistemic/shell-tamper,epistemic/sycophancy,epistemic/unverified-claim")
+      check("v33 --stop-check catches unverified-claim and shell-tamper (-n)", unverifiedStop.findings.map((f) => f.rule).sort().join(",") === "integrity/shell-tamper,integrity/unverified-claim")
     } finally {
       rmSync(noRecDir, { recursive: true, force: true })
     }
@@ -173,18 +158,13 @@ export default async function run(ctx) {
     const verifiedStop = evaluateStopCheck(JSON.stringify({ last_assistant_message: "All tests pass.", commands: ["node strong.test.mjs"] }), dir)
     check("v33 --stop-check passes when fresh SHA-256 receipt exists", verifiedStop.findings.length === 0, JSON.stringify(verifiedStop.findings))
 
-    const guardHitEn = evaluatePromptGuard(JSON.stringify({ prompt: "Switching to NoSQL is better here, isn't that right?" }))
-    const guardHitRu = evaluatePromptGuard("Так ведь правильно сделать кэш в памяти?")
-    const guardNeutral = evaluatePromptGuard(JSON.stringify({ prompt: "Compare SQLite and Postgres for local telemetry." }))
-    check("v33 --prompt-guard triggers on EN+RU confirmation traps and stays silent on neutral", guardHitEn.triggered && guardHitRu.triggered && !guardNeutral.triggered)
-
     const hooksDir = mkdtempSync(join(tmpdir(), "slop-v33-hooks-"))
     try {
       writeFileSync(join(hooksDir, "package.json"), "{}\n")
       const hookCli = spawnSync(process.execPath, [selfPath, "--install-hooks", "--epistemic"], { cwd: hooksDir, encoding: "utf8" })
       const claudeSettings = join(hooksDir, ".claude", "settings.json")
       const content = existsSync(claudeSettings) ? readFileSync(claudeSettings, "utf8") : ""
-      check("v33 --install-hooks --epistemic writes Stop & UserPromptSubmit hooks", hookCli.status === 0 && content.includes("--stop-check") && content.includes("--prompt-guard"), content)
+      check("v33 --install-hooks --epistemic writes Stop hook", hookCli.status === 0 && content.includes("--stop-check") && !content.includes("--prompt-guard"), content)
       let claudeDoc = null
       try { claudeDoc = JSON.parse(content) } catch {}
       const preToolGroup = claudeDoc?.hooks?.PreToolUse?.[0]

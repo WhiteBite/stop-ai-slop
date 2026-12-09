@@ -3,11 +3,9 @@ import { INTEGRITY_EXTRA_EN, INTEGRITY_EXTRA_RULES } from "../integrity/rules.mj
 import { UI_RULES, UI_RULES_EN } from "../layers/ui/rules.mjs"
 import { VERIFY_RULES, VERIFY_RULES_EN } from "../layers/verify/rules.mjs"
 import { PROSE_RULES, PROSE_RULES_EN } from "../layers/prose/rules.mjs"
-import { EPISTEMIC_RULES, EPISTEMIC_RULES_EN } from "../layers/epistemic/rules.mjs"
 import { CONTEXT_RULES, CONTEXT_RULES_EN } from "../context/rules.mjs"
 import { META_RULES, META_RULES_EN } from "../layers/meta/rules.mjs"
 import { V34_RULES, V34_RULES_EN } from "../arch/v34-rules.mjs"
-import { MCP_LINT_RULES, MCP_LINT_RULES_EN } from "../gate/mcp-lint.mjs"
 
 const CORE_HARNESS_RULES = [
   {
@@ -317,11 +315,9 @@ export const HARNESS_RULES = [
   ...UI_RULES,
   ...VERIFY_RULES,
   ...PROSE_RULES,
-  ...EPISTEMIC_RULES,
   ...CONTEXT_RULES,
   ...META_RULES,
   ...V34_RULES,
-  ...MCP_LINT_RULES,
 ]
 
 export const HARNESS_RULE_EN = {
@@ -330,11 +326,9 @@ export const HARNESS_RULE_EN = {
   ...UI_RULES_EN,
   ...VERIFY_RULES_EN,
   ...PROSE_RULES_EN,
-  ...EPISTEMIC_RULES_EN,
   ...CONTEXT_RULES_EN,
   ...META_RULES_EN,
   ...V34_RULES_EN,
-  ...MCP_LINT_RULES_EN,
 }
 
 export const HARNESS_RULE_MAP = new Map(HARNESS_RULES.map((r) => [r.id, r]))

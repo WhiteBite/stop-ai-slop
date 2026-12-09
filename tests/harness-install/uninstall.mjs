@@ -82,7 +82,7 @@ try {
     put(dir, ".codex/hooks.json", { hooks: { PreToolUse: [
       { matcher: "Write", hooks: [
         { type: "command", command: "node \"/old/stop-ai-slop/skill/scripts/scan.mjs\" --pre-tool" },
-        { type: "command", command: "sh \"/old/stop-ai-slop/skill/scripts/pre-tool-native.sh\" --prompt-guard" },
+        { type: "command", command: "sh \"/old/stop-ai-slop/skill/scripts/pre-tool-native.sh\" --stop-check" },
         { type: "command", command: "echo foreign" },
       ] },
     ] } })

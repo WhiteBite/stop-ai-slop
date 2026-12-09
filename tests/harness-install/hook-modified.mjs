@@ -20,8 +20,6 @@ const cases = [
   { path: ".devin/hooks.v1.json", data: { PreToolUse: [{ matcher: "custom", hooks: [leaf("--pre-tool")] }] } },
   { path: ".devin/hooks.v1.json", data: { PreToolUse: [{ hooks: [leaf("--pre-tool", { timeout: 12 })] }] } },
   { path: ".claude/settings.json", data: { hooks: { Stop: [{ hooks: [leaf("--stop-check", { timeout: 12 })] }] } } },
-  { path: ".claude/settings.json", data: { hooks: { Stop: [{ hooks: [leaf("--prompt-guard")] }] } } },
-  { path: ".claude/settings.json", data: { hooks: { UserPromptSubmit: [{ extra: true, hooks: [leaf("--prompt-guard")] }] } } },
 ]
 try {
   for (const [index, test] of cases.entries()) {

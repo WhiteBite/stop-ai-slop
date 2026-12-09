@@ -54,7 +54,6 @@ jobs:
         run: |
           node tests/native-hook/launcher.mjs target/release/${{ matrix.executable }}
           node tests/native-hook/framed-launcher.mjs target/release/${{ matrix.executable }}
-          node tests/native-hook/prompt-launcher.mjs target/release/${{ matrix.executable }}
           node tests/native-hook/stop-launcher.mjs target/release/${{ matrix.executable }}
       - name: Stage binary
         run: node skill/scripts/rust/package-native.mjs stage target/release/${{ matrix.executable }} ${{ matrix.target }} native-artifact

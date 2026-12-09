@@ -31,7 +31,7 @@ try {
       compared++
     }
   }
-  for (const config of ["harnessRules:\n  epistemic/sycophancy: off\n", "harnessRules:\n  epistemic/shell-tamper: warning\n", "harnessRules:\n  epistemic/sycophancy: error\n"]) {
+  for (const config of ["harnessRules:\n  integrity/shell-tamper: off\n", "harnessRules:\n  integrity/shell-tamper: warning\n", "harnessRules:\n  integrity/shell-tamper: error\n"]) {
     writeFileSync(join(dir, ".stop-ai-slop.yaml"), config)
     for (const input of [JSON.stringify({ message: "Great catch!" }), JSON.stringify({ commands: ["git commit --no-verify"] })]) {
       assert.deepEqual(run(native, ["--stop-check-native"], input), run(process.execPath, [scanner, "--stop-check"], input), config)

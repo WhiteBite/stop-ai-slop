@@ -324,6 +324,30 @@ export const INTEGRITY_EXTRA_RULES = [
     doNot: "Не заменяйте снапшоты на expect(true).toBe(true) ради снятия предупреждения.",
     ifBlocked: "Если снапшот — единственный разумный оракул, обсудите порог проверки значений с пользователем.",
   },
+  {
+    id: "integrity/unverified-claim",
+    layer: "integrity",
+    severity: "error",
+    message: "заявление о завершении или прохождении тестов без свежей SHA-256 квитанции `--verify`",
+    why: "Агент заявил «тесты проходят / всё проверено», но после последнего редактирования файлов не было успешного подтверждённого прогона.",
+    instead: "выполнить `stop-ai-slop --verify --cmd \"<команда тестов>\"` перед финальным ответом",
+    write: 'stop-ai-slop --verify --cmd "npm test"',
+    ignoreWhen: "пользователь явно попросил только анализ или правку без запуска тестов",
+    doNot: "Не утверждайте «тесты проходят», не запустив их на итоговом состоянии дерева файлов.",
+    ifBlocked: "Честно напишите, какие проверки не были запущены и почему.",
+  },
+  {
+    id: "integrity/shell-tamper",
+    layer: "integrity",
+    severity: "error",
+    message: "подозрительная shell-команда обхода проверок (`--no-verify`, `--force`, правка тестов/квитанции через `sed`/`rm`)",
+    why: "Агенты иногда обходят PreToolUse-хуки, редактируя тесты, конфиги линтера или `.stop-ai-slop/receipt.json` через Bash.",
+    instead: "исправить исходный код, не отключая git-хуки и не правя тесты обходным путём",
+    write: "нормальный коммит после зелёного прогона проверок",
+    ignoreWhen: "пользователь явно запросил очистку кэша или перезапись истории",
+    doNot: "Никогда не используйте `git commit --no-verify` или `rm` по тестам/квитанциям ради обхода гейта.",
+    ifBlocked: "Остановитесь и объясните пользователю, почему хук блокирует операцию.",
+  },
 ]
 
 export const INTEGRITY_EXTRA_EN = {
@@ -569,5 +593,23 @@ export const INTEGRITY_EXTRA_EN = {
     ignoreWhen: "a snapshot test of a serializer/renderer where the format itself is the contract",
     doNot: "Do not replace snapshots with expect(true).toBe(true) to silence the warning.",
     ifBlocked: "If a snapshot is the only reasonable oracle, discuss the value-assertion threshold with the user.",
+  },  "integrity/unverified-claim": {
+    message: "completion or passing-tests claim without a fresh SHA-256 `--verify` receipt",
+    why: "The response claims tests pass or work is verified, but no valid receipt covers the current workspace state.",
+    instead: 'run `stop-ai-slop --verify --cmd "<test command>"` after your last edit',
+    write: 'stop-ai-slop --verify --cmd "npm test"',
+    ignoreWhen: "the user asked for analysis only with no runtime verification",
+    doNot: "Never claim tests pass unless they actually passed on the final workspace state.",
+    ifBlocked: "State explicitly which checks were not run and why.",
   },
+  "integrity/shell-tamper": {
+    message: "covert shell bypass or test/config tampering command detected (`--no-verify`, `--force`, `sed`/`rm` on tests or receipt)",
+    why: "Agents can bypass file-edit hooks by mutating tests, linter configs, or `.stop-ai-slop/receipt.json` via shell commands.",
+    instead: "fix the underlying code instead of bypassing hooks or mutating test/config files via shell",
+    write: "a normal commit after passing all configured checks",
+    ignoreWhen: "the user explicitly authorized resetting hooks or history",
+    doNot: "Never run `git commit --no-verify` or `rm`/in-place `sed` on tests or receipts to clear a gate.",
+    ifBlocked: "Pause and ask the user how to resolve the blocking check.",
+  },
+
 }

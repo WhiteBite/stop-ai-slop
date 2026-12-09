@@ -50,7 +50,6 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/mutation/diff.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/mutation/orphans.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/receipt/workspace-stability.mjs
-      - run: node skill/scripts/ci-annotate.mjs node tests/receipt/trusted.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/test.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/challenge.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/detection-quality/fullscan.mjs
@@ -85,7 +84,6 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/traversal/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/integrity/traversal.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/metadata/security.mjs
-      - run: node skill/scripts/ci-annotate.mjs node tests/difftest/semantics.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/binary-attributes.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/attribute-preflight.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/missing-git.mjs
@@ -113,7 +111,6 @@ jobs:
           chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$chrome" ]; then echo "Chrome not installed: skipped"; exit 0; fi
           SLOP_TEST_CHROME="$chrome" SLOP_TEST_CHROME_NO_SANDBOX=1 node skill/scripts/ci-annotate.mjs node tests/ui/real-browser.mjs
-      - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/trend-history.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/aux-files/process.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/bench/security.mjs
@@ -201,8 +198,6 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/launcher-security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/replay-security.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
-      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-guard.mjs target/release/stop-ai-slop
-      - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-guard.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-transcript.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
@@ -260,7 +255,6 @@ jobs:
       - run: node skill/scripts/rust/gen-hook-payload-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-hook-breaker-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-hook-format-fixtures.mjs --check
-      - run: node skill/scripts/rust/gen-prompt-guard-data.mjs --check
       - run: node skill/scripts/rust/gen-stop-guard-data.mjs --check
       - run: node skill/scripts/rust/gen-mutation-data.mjs --check
       - run: node skill/scripts/rust/gen-mcp-protocol-data.mjs --check
@@ -354,7 +348,6 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/native-hook/patches.mjs target/release/stop-ai-slop
           node skill/scripts/ci-annotate.mjs node tests/native-hook/launcher.mjs target/release/stop-ai-slop
           node skill/scripts/ci-annotate.mjs node tests/native-hook/framed-launcher.mjs target/release/stop-ai-slop
-          node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-launcher.mjs target/release/stop-ai-slop
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
       - run: cargo build -p slop-cli --example mcp_protocol_probe --release --locked
       - name: Compare test-only MCP protocol against Node
@@ -382,7 +375,6 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/native-ui-snapshot/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/ui/colors.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-bench/test.mjs "$bin"
-          node skill/scripts/ci-annotate.mjs node tests/native-hook/prompt-guard.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-guard.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-transcript.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs "$bin"

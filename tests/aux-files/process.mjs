@@ -6,7 +6,7 @@ import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
 const root = mkdtempSync(join(tmpdir(), "slop-aux-process-")), cli = resolve("skill/scripts/scan.mjs")
-const paths = ["skill/scripts/src/ops/install.mjs", "skill/scripts/src/ops/doctor.mjs", "skill/scripts/src/ops/trend.mjs", "skill/scripts/src/arch/advanced.mjs", "skill/scripts/src/arch/checks.mjs", "skill/scripts/src/layers/verify/mutation-diff.mjs", "skill/scripts/src/ops/bench.mjs"].map((path) => resolve(path))
+const paths = ["skill/scripts/src/ops/install.mjs", "skill/scripts/src/ops/doctor.mjs", "skill/scripts/src/arch/advanced.mjs", "skill/scripts/src/arch/checks.mjs", "skill/scripts/src/layers/verify/mutation-diff.mjs", "skill/scripts/src/ops/bench.mjs"].map((path) => resolve(path))
 const env = { ...process.env, STOP_AI_SLOP_LANG: "en", STOP_AI_SLOP_BENCH_CACHE: join(root, "bench") }
 try {
   mkdirSync(join(root, ".git")); mkdirSync(join(root, ".git", "hooks")); mkdirSync(join(root, "bench", "fake--repo", ".git"), { recursive: true })
@@ -19,8 +19,8 @@ try {
     };
     syncBuiltinESMExports();
     const [root, ...paths] = process.argv.slice(1);
-    Promise.all(paths.map(p => import(require('node:url').pathToFileURL(p).href))).then(([install, doctor, trend, advanced, arch, mutation, bench]) => {
-      const checks = [() => install.hooksDirFor(root), () => trend.appendTrendEntry(root, {}), () => advanced.collectGitChurn(root), () => arch.isDeslopPleaseAvailable(), () => arch.runDeslopPleaseBridge(root), () => mutation.selectMutationChanges(root, {staged:true})];
+    Promise.all(paths.map(p => import(require('node:url').pathToFileURL(p).href))).then(([install, doctor, advanced, arch, mutation, bench]) => {
+      const checks = [() => install.hooksDirFor(root), () => advanced.collectGitChurn(root), () => arch.isDeslopPleaseAvailable(), () => arch.runDeslopPleaseBridge(root), () => mutation.selectMutationChanges(root, {staged:true})];
       for (const test of checks) { try {test(); console.error('expected timeout failure'); process.exit(1)} catch (e) {if (!/timeout/.test(e.message)) { console.error(e); process.exit(2) }} }
       if (doctor.cmdDoctor() !== 1) { console.error('doctor must fail'); process.exit(3) }
       if (bench.benchEnsureRepo('fake/repo', '0000000000000000000000000000000000000000') !== null) process.exit(4);

@@ -38,7 +38,7 @@ try {
   writeFileSync(freezeFile, freezeBefore)
   const freezeOut = run(freezeRoot)
   assert.equal(freezeOut.status, 0, freezeOut.stderr)
-  assert.match(freezeOut.stdout, /\.claude\/settings\.json — пропущен.*--prompt-guard/s, freezeOut.stdout)
+  assert.match(freezeOut.stdout, /\.claude\/settings\.json — пропущен.*--pre-tool/s, freezeOut.stdout)
   assert.equal(readFileSync(freezeFile, "utf8"), freezeBefore, "freeze warning modified the file")
   const completeRoot = join(parent, "complete")
   const completeFile = join(completeRoot, ".claude", "settings.json")
@@ -46,7 +46,6 @@ try {
   const completeDoc = { hooks: {
     PreToolUse: [{ matcher: "Write|Edit|MultiEdit|write_file|replace|apply_patch", hooks: [{ type: "command", command: current }] }],
     Stop: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--stop-check") }] }],
-    UserPromptSubmit: [{ hooks: [{ type: "command", command: current.replace("--pre-tool", "--prompt-guard") }] }],
   } }
   writeFileSync(completeFile, JSON.stringify(completeDoc, null, 4) + "\n")
   const completeOut = run(completeRoot)

@@ -9,13 +9,10 @@ mod git_attribute_preflight;
 mod git_diff_input;
 mod git_process;
 mod harness;
-mod mcp_lint;
 mod mcp_server;
 mod mcp_tool;
 mod mutation;
 mod pre_tool;
-mod prompt_guard;
-mod prompt_guard_data;
 mod receipt;
 mod safe_write;
 mod staged_consistency;
@@ -31,8 +28,8 @@ use slop_core::{
     diskio::{read_scannable, read_scannable_snapshot},
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
     marker_scan::{detect_selected, MarkerOptions},
-    security_scan::{detect_security, SecurityOptions},
     profiles::{is_code_path, profile_for},
+    security_scan::{detect_security, SecurityOptions},
     Finding,
 };
 use slop_format::{
@@ -770,7 +767,11 @@ fn collect_external_git(root: &Path, dir: &Path, files: &mut BTreeSet<PathBuf>) 
     if rel == ".." || rel.starts_with("../") {
         return false;
     }
-    let pathspec = if rel.is_empty() { ".".to_owned() } else { format!(":(literal){rel}") };
+    let pathspec = if rel.is_empty() {
+        ".".to_owned()
+    } else {
+        format!(":(literal){rel}")
+    };
     let out = match git_process::run(
         &[
             "-c",
@@ -789,7 +790,8 @@ fn collect_external_git(root: &Path, dir: &Path, files: &mut BTreeSet<PathBuf>) 
         Ok(Some(out)) if out.success => out,
         _ => return false,
     };
-    if out.stdout.len() > MAX_GIT_OUTPUT || (!out.stdout.is_empty() && !out.stdout.ends_with(&[0])) {
+    if out.stdout.len() > MAX_GIT_OUTPUT || (!out.stdout.is_empty() && !out.stdout.ends_with(&[0]))
+    {
         return false;
     }
     let mut count = 0usize;
@@ -1749,8 +1751,6 @@ fn main() -> ExitCode {
     // The launcher buffers this frame and accepts it only for a completed supported event.
     let framed = if args == ["--pre-tool-native-framed"] {
         Some(("stop-ai-slop-pre-tool-frame-v1", 0))
-    } else if args == ["--prompt-guard-native-framed"] {
-        Some(("stop-ai-slop-prompt-guard-frame-v1", 1))
     } else if args == ["--stop-check-native-framed"] {
         Some(("stop-ai-slop-stop-guard-frame-v1", 2))
     } else {
@@ -1768,7 +1768,6 @@ fn main() -> ExitCode {
         return ExitCode::from(
             match mode {
                 0 => pre_tool::run(),
-                1 => prompt_guard::run(),
                 _ => stop_guard::run(default_language()),
             }
             .unwrap_or(75),
@@ -1780,13 +1779,6 @@ fn main() -> ExitCode {
     }
     if args == ["--pre-tool-native"] {
         return ExitCode::from(pre_tool::run().unwrap_or(75));
-    }
-    if args == ["--native-prompt-protocol"] {
-        println!("stop-ai-slop-prompt-guard-v1");
-        return ExitCode::SUCCESS;
-    }
-    if args == ["--prompt-guard-native"] {
-        return ExitCode::from(prompt_guard::run().unwrap_or(75));
     }
     if args == ["--native-stop-protocol"] {
         println!("stop-ai-slop-stop-guard-v1");

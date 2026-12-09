@@ -20,6 +20,6 @@ Use this module when cleaning technical debt, refactoring legacy code, or resolv
 
 ## Three Iron Rules of Safe Cleanup
 
-1. **Behavior stays identical.** Unless the user explicitly asked to change behavior, verify equivalence with tests or `stop-ai-slop --diff-test`.
+1. **Behavior stays identical.** Unless the user explicitly asked to change behavior, verify equivalence with tests.
 2. **No tests = report only.** If a legacy module has zero executable tests covering the lines you want to refactor, write characterization tests first or stop at a findings report.
 3. **One pattern class per commit.** Never mix mechanical formatting, dead-code deletion, and logic refactors in a single commit. Run `--harness` and `--verify --cmd` between passes.

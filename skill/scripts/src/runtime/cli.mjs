@@ -13,7 +13,6 @@ import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline
 import { cmdAudit } from "../gate/audit.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
-import { writeFileSync } from "node:fs"
 import { adaptTokensForPathBase, argvFromTokens, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, renderSubcommandHelp, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 export { CLI_SPEC, normalizeArgv, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 
@@ -225,45 +224,19 @@ export const KNOWN_FLAGS = new Set([
   "--test-cmd",
   "--max-mutants",
   "--mutation-timeout-ms",
-  "--diff-test",
-  "--old",
-  "--new",
-  "--cases",
   "--prose",
   "--rhythm",
   "--pr-body",
   "--commit-msg",
   "--stop-check",
   "--no-receipt-required",
-  "--prompt-guard",
   "--epistemic",
   "--input",
   "--hotspots",
   "--near-clones",
-  "--trend",
-  "--record",
-  "--trend-file",
   "--cache",
   "--terse",
   "--report-unused-ignores",
-  "--attest",
-  "--attest-key",
-  "--attest-key-id",
-  "--attest-verifier",
-  "--attest-policy",
-  "--challenge",
-  "--challenge-ttl-ms",
-  "--challenge-store",
-  "--trusted-keyring",
-  "--expect-cmd",
-  "--expect-policy",
-  "--expect-challenge",
-  "--expect-verifier",
-  "--expect-key-id",
-  "--issue-challenge",
-  "--dev-keygen",
-  "--key-out",
-  "--keyring-out",
   "--max-file-lines",
   "--max-dir-entries",
   "--max-function-lines",
@@ -347,32 +320,7 @@ const HARNESS_FLAG_SPECS = [
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1200000,
     msg: () => T("integerRangeRequiresEn", "--mutation-timeout-ms", 1, 1200000),
   },
-  { flag: "--old", key: "diffOld", fallback: null, msg: () => T("moduleSpecRequiresRu", "--old") },
-  { flag: "--new", key: "diffNew", fallback: null, msg: () => T("moduleSpecRequiresRu", "--new") },
-  { flag: "--cases", key: "casesFile", fallback: null, msg: () => T("casesRequiresRu") },
   { flag: "--input", key: "inputPath", fallback: null, msg: () => T("inputRequiresRu") },
-  { flag: "--trend-file", key: "trendFile", fallback: null, msg: () => T("trendFileRequiresRu") },
-  { flag: "--attest-key", key: "attestKey", fallback: null, msg: () => T("attestKeyRequiresRu") },
-  { flag: "--attest-key-id", key: "attestKeyId", fallback: null, msg: () => T("attestKeyIdRequiresRu") },
-  { flag: "--attest-verifier", key: "attestVerifier", fallback: null, msg: () => T("attestVerifierRequiresRu") },
-  { flag: "--attest-policy", key: "attestPolicy", fallback: null, msg: () => T("attestPolicyRequiresRu") },
-  { flag: "--challenge", key: "challenge", fallback: null, msg: () => T("challengeRequiresRu") },
-  {
-    flag: "--challenge-ttl-ms",
-    key: "challengeTtlMs",
-    parse: Number,
-    valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1000 && Number(v) <= 86400000,
-    msg: () => T("integerRangeRequiresEn", "--challenge-ttl-ms", 1000, 86400000),
-  },
-  { flag: "--challenge-store", key: "challengeStore", fallback: null, msg: () => T("challengeStoreRequiresRu") },
-  { flag: "--trusted-keyring", key: "trustedKeyring", fallback: null, msg: () => T("trustedKeyringRequiresRu") },
-  { flag: "--expect-cmd", key: "expectCmd", fallback: null, msg: () => T("expectCmdRequiresRu") },
-  { flag: "--expect-policy", key: "expectPolicy", fallback: null, msg: () => T("expectPolicyRequiresRu") },
-  { flag: "--expect-challenge", key: "expectChallenge", fallback: null, msg: () => T("expectChallengeRequiresRu") },
-  { flag: "--expect-verifier", key: "expectVerifier", fallback: null, msg: () => T("expectVerifierRequiresRu") },
-  { flag: "--expect-key-id", key: "expectKeyId", fallback: null, msg: () => T("expectKeyIdRequiresRu") },
-  { flag: "--key-out", key: "keyOut", fallback: null, msg: () => T("keyOutRequiresRu") },
-  { flag: "--keyring-out", key: "keyringOut", fallback: null, msg: () => T("keyringOutRequiresRu") },
 ]
 
 const HARNESS_BOOL_FLAGS = [
@@ -383,8 +331,6 @@ const HARNESS_BOOL_FLAGS = [
   ["--no-receipt-required", "noReceiptRequired"],
   ["--hotspots", "hotspots"],
   ["--near-clones", "nearClones"],
-  ["--record", "trendRecord"],
-  ["--attest", "attest"],
 ]
 
 function parseHarnessOpts(argv, base) {
@@ -434,8 +380,8 @@ const harnessMode =
   }
 
 async function verifyMode(argv, base) {
-  const allowed = new Set(["--verify", "--cmd", "--receipt", "--verify-timeout-ms", "--attest", "--attest-key", "--attest-key-id", "--attest-verifier", "--attest-policy", "--challenge"])
-  const values = new Set(["--cmd", "--receipt", "--verify-timeout-ms", "--attest-key", "--attest-key-id", "--attest-verifier", "--attest-policy", "--challenge"])
+  const allowed = new Set(["--verify", "--cmd", "--receipt", "--verify-timeout-ms"])
+  const values = new Set(["--cmd", "--receipt", "--verify-timeout-ms"])
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith("--") || !allowed.has(arg)) {
@@ -504,69 +450,9 @@ export const MODES = [
   ["--ui", harnessMode("cmdUi")],
   ["--verify", verifyMode],
   ["--check-receipt", harnessMode("cmdCheckReceipt", false)],
-  [
-    "--dev-keygen",
-    async (argv) => {
-      const { generateDevKeypair, keyringEntry, keyringJson, trustedKeyFileJson } = await import("../layers/verify/trusted.mjs")
-      const valueOf = (flag) => {
-        const idx = argv.indexOf(flag)
-        if (idx === -1) return undefined
-        const value = argv[idx + 1]
-        return value === undefined || value.startsWith("--") ? undefined : value
-      }
-      const verifierIdx = argv.indexOf("--attest-verifier")
-      const verifierId = verifierIdx === -1 ? undefined : argv[verifierIdx + 1]
-      if (verifierId === undefined || verifierId.startsWith("--")) {
-        console.error(T("devKeygenRequiresVerifier"))
-        return 2
-      }
-      try {
-        const pair = generateDevKeypair()
-        const keyPath = resolve(process.cwd(), valueOf("--key-out"))
-        writeFileSync(keyPath, trustedKeyFileJson({ keyId: pair.keyId, privateKey: pair.privateKey }), { flag: "wx", mode: 0o600 })
-        const keyring = keyringJson({ [pair.keyId]: keyringEntry({ verifierId, publicKey: pair.publicKey }) })
-        const keyringPath = valueOf("--keyring-out")
-        if (keyringPath !== undefined) {
-          writeFileSync(resolve(process.cwd(), keyringPath), JSON.stringify(keyring, null, 2) + "\n", { flag: "wx", mode: 0o600 })
-        } else {
-          console.log(JSON.stringify(keyring))
-        }
-        console.error(T("devKeypairWritten", pair.keyId))
-        return 0
-      } catch (error) {
-        console.error(T("slopError", error instanceof Error ? error.message : String(error)))
-        return 2
-      }
-    },
-  ],
-  [
-    "--issue-challenge",
-    async (argv) => {
-      const storeIdx = argv.indexOf("--challenge-store")
-      const storeDir = storeIdx === -1 ? undefined : argv[storeIdx + 1]
-      if (storeDir === undefined || storeDir.startsWith("--")) {
-        console.error(T("issueChallengeRequiresStore"))
-        return 2
-      }
-      const ttlIdx = argv.indexOf("--challenge-ttl-ms")
-      const ttlMs = ttlIdx === -1 ? undefined : Number(argv[ttlIdx + 1])
-      try {
-        const { issueChallenge } = await import("../layers/verify/trusted.mjs")
-        const issued = issueChallenge(resolve(process.cwd(), storeDir), ttlMs === undefined ? {} : { ttlMs })
-        console.log(JSON.stringify(issued))
-        return 0
-      } catch (error) {
-        console.error(T("slopError", error instanceof Error ? error.message : String(error)))
-        return 2
-      }
-    },
-  ],
   ["--mutate", mutationMode],
-  ["--diff-test", harnessMode("cmdDiffTest", false)],
   ["--prose", harnessMode("cmdProse")],
   ["--stop-check", harnessMode("cmdStopCheck", false)],
-  ["--prompt-guard", harnessMode("cmdPromptGuard", false)],
-  ["--trend", harnessMode("cmdTrend")],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse, importPaths }) => cmdStaged(strict, format, annotations, fixSuggestions, terse, importPaths)],
   [
     "--diff",
@@ -701,36 +587,6 @@ export function main(argv) {
   }
   if (argv.includes("--verify") && MODES.some(([flag]) => flag !== "--verify" && argv.includes(flag))) {
     console.error(T("verifyModeCombination"))
-    return 2
-  }
-  const attestFlags = ["--attest", "--attest-key", "--attest-key-id", "--attest-policy", "--challenge"]
-  if (!argv.includes("--verify") && attestFlags.some((flag) => argv.includes(flag))) {
-    console.error(T("attestationFlagsRequireVerify"))
-    return 2
-  }
-  if (!argv.includes("--verify") && !argv.includes("--dev-keygen") && argv.includes("--attest-verifier")) {
-    console.error(T("attestVerifierRequiresMode"))
-    return 2
-  }
-  const trustedFlags = ["--trusted-keyring", "--expect-cmd", "--expect-policy", "--expect-challenge", "--expect-verifier", "--expect-key-id"]
-  if (!argv.includes("--check-receipt") && trustedFlags.some((flag) => argv.includes(flag))) {
-    console.error(T("trustedFlagsRequireCheckReceipt"))
-    return 2
-  }
-  if (!argv.includes("--check-receipt") && !argv.includes("--issue-challenge") && argv.includes("--challenge-store")) {
-    console.error(T("challengeStoreRequiresMode"))
-    return 2
-  }
-  if (argv.includes("--issue-challenge") && !argv.includes("--challenge-store")) {
-    console.error(T("issueChallengeRequiresStore"))
-    return 2
-  }
-  if (!argv.includes("--dev-keygen") && (argv.includes("--key-out") || argv.includes("--keyring-out"))) {
-    console.error(T("keyOutRequiresDevKeygen"))
-    return 2
-  }
-  if (argv.includes("--dev-keygen") && !argv.includes("--key-out")) {
-    console.error(T("devKeygenRequiresKeyOut"))
     return 2
   }
   if (argv.includes("--mutation-timeout-ms") && !argv.includes("--mutate")) {

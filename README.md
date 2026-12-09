@@ -58,7 +58,7 @@ One scanner (`skill/scripts/scan.mjs`, the `RULES` table) is exposed through ele
 | OpenCode write-time plugin | rejects `write`/`edit`/`multiedit` at the moment of the write; shape-gates unknown tool names with write-shaped payloads | manual: a one-line stub file (below) |
 | Claude Code plugin | skill + PreToolUse hook (blocks `Write`/`Edit`) + PostToolUse hook (delivers findings for the written file back to the model via stderr, exit 2) | automatic: `/plugin marketplace add` + `/plugin install` |
 | Agent skill (`skill/SKILL.md`) | teaches the policy and the commands to any agent | automatic with the Claude Code plugin; a manual junction/symlink for OpenCode |
-| MCP server (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` / `slop_mcp_lint` for any MCP client | manual: one config entry per client |
+| MCP server (`--mcp`) | pull-mode `slop_scan` / `slop_explain` / `slop_baseline` / `slop_harness` for any MCP client | manual: one config entry per client |
 | GitHub Action / GitLab CI template | blocks PR/MR pipelines on the diff | manual: a workflow / CI snippet |
 | VS Code task / IDEA File Watcher | on-demand or on-save scan inside the IDE | manual: a snippet / template import |
 | `--install-hooks` | writes agent hook configs (`.codex/hooks.json`, `.github/hooks/stop-ai-slop.json`, `.devin/hooks.v1.json`) + prints settings snippets for Gemini CLI / Qwen Code; shape-gates UNKNOWN tool names | manual: `npx stop-ai-slop --install-hooks` |
@@ -114,7 +114,7 @@ node skill/scripts/scan.mjs doctor            # environment diagnostics: node, g
 node skill/scripts/scan.mjs help              # help for all subcommands and flags
 ```
 
-The leading word of every command above is a canonical subcommand. Subcommands are syntactic sugar for the permanent flag forms — `fix` is `--fix`, `staged` is `--staged`, `baseline write` is `--baseline-write`, `baseline merge`/`reset` add `--merge`/`--reset`, `install hooks`/`rules` are `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` are `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` is `--bench-write`, and every other mode flag drops its leading dashes (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `trend`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `diff-test`, `check-receipt`, `stop-check`, `prompt-guard`, `report-unused-ignores`). Both forms expand into one execution path, so scripts and hooks written against the flag forms keep working forever — the flag forms are permanent aliases, not deprecated. An unknown leading word close to a subcommand name fails with a did-you-mean hint; an existing file or directory with the same name as a subcommand shadows it and is scanned as a positional path, so `stop-ai-slop ui` in a repo with a `ui/` directory still scans that directory (use `./ui` for clarity or `--ui` for the unaliased form).
+The leading word of every command above is a canonical subcommand. Subcommands are syntactic sugar for the permanent flag forms — `fix` is `--fix`, `staged` is `--staged`, `baseline write` is `--baseline-write`, `baseline merge`/`reset` add `--merge`/`--reset`, `install hooks`/`rules` are `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` are `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` is `--bench-write`, and every other mode flag drops its leading dashes (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `check-receipt`, `stop-check`, `report-unused-ignores`). Both forms expand into one execution path, so scripts and hooks written against the flag forms keep working forever — the flag forms are permanent aliases, not deprecated. An unknown leading word close to a subcommand name fails with a did-you-mean hint; an existing file or directory with the same name as a subcommand shadows it and is scanned as a positional path, so `stop-ai-slop ui` in a repo with a `ui/` directory still scans that directory (use `./ui` for clarity or `--ui` for the unaliased form).
 
 Installed via npm (`npm i -D stop-ai-slop`), every `node skill/scripts/scan.mjs …` command above is also available as `npx stop-ai-slop …`.
 
@@ -176,7 +176,7 @@ The repository contains more than the shipped product. The split, per `docs/STRA
 | `--verify` / `--check-receipt` receipts, receipt-aware `--stop-check` | experimental |
 | `--mutate` mutation testing | experimental |
 | UI layer (`--ui`, `--render`), prose layer (`--prose`, `--rhythm`, `--pr-body`) | experimental |
-| Epistemic stop/prompt hooks (`--install-hooks --epistemic`) | experimental |
+| Optional Claude PreToolUse/Stop hooks (`--install-hooks --epistemic`) | experimental |
 | Broad agent-harness adapter matrix (`--install-hooks` surfaces beyond the validated ones) | experimental |
 | Rust native implementation (`crates/`) | experimental today, but the target runtime — Node is the legacy implementation, see `docs/STRATEGY.md` |
 | Kotlin/detekt port (`detekt-rules/`) | maintenance-only |
@@ -202,12 +202,12 @@ In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker app
 
 The snippet above shows the common entry points; the full surface is larger. Grouped by layer — `npx stop-ai-slop --help` prints every flag with its argument rules, and the deep semantics live in `docs/V3_SPEC.md`, `docs/RECEIPT_TRUST.md`, `docs/HARNESS_SUPPORT.md` and `docs/NATIVE_PACKAGING.md`.
 
-- **Verification & receipts** — `--verify --cmd "<command>"` runs a command and writes a receipt (`--receipt <path>`, `--verify-timeout-ms`, `--max-age`); `--check-receipt` re-checks drift; `--attest` with `--attest-key`/`--attest-key-id`/`--attest-verifier`/`--attest-policy` signs a v2 receipt (Ed25519); `--issue-challenge`, `--challenge`, `--challenge-ttl-ms`, `--challenge-store`, `--trusted-keyring` and the `--expect-*` flags (`--expect-cmd`, `--expect-policy`, `--expect-challenge`, `--expect-verifier`, `--expect-key-id`) bind verifier identity — trust model in `docs/RECEIPT_TRUST.md`; `--dev-keygen` (`--key-out`, `--keyring-out`) mints a development keypair.
-- **Mutation & diff testing** — `--mutate --test-cmd "<cmd>"` mutation-tests the change in scratch copies (`--max-mutants`, `--mutation-timeout-ms`); `--mutate --staged` or `--mutate --diff <ref>` scopes mutations to changed lines only, prints mutant-per-changed-line stats plus a truncation notice at the cap, and exits 0 when the diff has nothing mutable; `--diff-test --old <file.mjs#fn> --new <file.mjs#fn> --cases <json>` checks pure-function equivalence.
+- **Verification & receipts** — `--verify --cmd "<command>"` runs a command and writes a receipt (`--receipt <path>`, `--verify-timeout-ms`, `--max-age`); `--check-receipt` re-checks drift. Receipts are unkeyed local drift evidence, not issuer authentication — trust model in `docs/RECEIPT_TRUST.md`.
+- **Mutation testing** — `--mutate --test-cmd "<cmd>"` mutation-tests the change in scratch copies (`--max-mutants`, `--mutation-timeout-ms`); `--mutate --staged` or `--mutate --diff <ref>` scopes mutations to changed lines only, prints mutant-per-changed-line stats plus a truncation notice at the cap, and exits 0 when the diff has nothing mutable.
 - **UI layer** — `--ui` with `--before`/`--kept` snapshot locks, `--render <url>` and `--cdp <endpoint>` for rendered-page checks in a dedicated throwaway tab (closed after the audit; existing tabs are never navigated). `--cdp` accepts an http(s) endpoint (http://host:port, default http://127.0.0.1:9222) or the browser-level ws URL from the "DevTools listening on" line; single-page ws URLs are rejected. Requires Node 22+.
 - **Prose layer** — `--prose` (diff-anchored EN+RU docs), `--rhythm`, `--pr-body`, `--commit-msg`.
-- **Stop / prompt hooks** — `--stop-check`, `--prompt-guard` (optional Claude hooks wired by `--install-hooks --epistemic`).
-- **Metrics** — `--trend [--record] [--trend-file <jsonl>]` local per-commit history, `--arch --hotspots`, `--clones --near-clones`.
+- **Stop hook** — `--stop-check` (optional Claude hook wired by `--install-hooks --epistemic`).
+- **Metrics** — `--arch --hotspots`, `--clones --near-clones`.
 - **Hygiene & misc** — `--report-unused-ignores` (stale suppression directives), `--uninstall` / `--uninstall-hooks` / `--uninstall-rules`, `--terse`, `--doctor`, `--policy`, `--fix-suggestions`, `--annotations`, `--arch-engine`, `--layers`, `--clone-min-lines`, `--max-file-lines`, `--max-dir-entries`, `--no-receipt-required`.
 
 ## Output language
@@ -313,7 +313,7 @@ npx stop-ai-slop --mcp
 
 The server supports protocols `2024-11-05`, `2025-11-25` and `2026-07-28` — the version is negotiated on `initialize`. JSON-RPC batch requests (an array in) are answered with an array of responses. stdout carries only protocol messages; logs go to stderr. `slop_scan` resolves `.stop-ai-slop.yaml` and the baseline from the git root of the scanned path, not from the server's cwd.
 
-Five tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — runs v3 `integrity`/`arch`/`drift`/`clones`/`all` layers in `agent` format by default — and `slop_mcp_lint` — deterministic lint of MCP tool definitions):
+Four tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — runs v3 `integrity`/`arch`/`drift`/`clones`/`all` layers in `agent` format by default):
 
 | Tool | Arguments | Description |
 | --- | --- | --- |
@@ -321,7 +321,6 @@ Five tools (`slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness` — run
 | `slop_explain` | `{ ruleId: string }` | Returns a rule's rationale (Why / Instead of / Write / Ignore it when) |
 | `slop_baseline` | `{}` | Prints the baseline entries (`relpath:line` and `fp:<hash>` lines) |
 | `slop_harness` | `{ path?: string, layer?: "all"\|"integrity"\|"arch"\|"drift"\|"clones", format?: "agent"\|"text"\|"json" }` | Runs the v3 verification layers on a path; `format` defaults to `agent` |
-| `slop_mcp_lint` | `{ tools?: array, path?: string, json?: string, format?: "agent"\|"text"\|"json", maxBytes?: number }` | Lints MCP tool definitions (a `tools/list` payload): verbose/marketing descriptions, restated names, missing use-when triggers, hidden Unicode, inconsistent/confusable names, undocumented parameters, oversized definitions (`mcp/*` rules) |
 
 Client setup:
 
@@ -642,7 +641,7 @@ stop-ai-slop is a deterministic tripwire, not an AI-detector. It runs before —
 
 ## Limitations and safety bounds
 
-Node `--input`, `--layers` and Stop transcript files use bounded 4 MiB UTF-8 snapshots. Trend history uses bounded optimistic writes; these are not race-free and may change file metadata. Selected Git, doctor and deslop child processes have deadlines, not sandbox or process-tree guarantees.
+Node `--input`, `--layers` and Stop transcript files use bounded 4 MiB UTF-8 snapshots. Selected Git, doctor and deslop child processes have deadlines, not sandbox or process-tree guarantees.
 
 Node hook JSON rejects malformed payloads, duplicate keys and invalid Unicode; nonblank Stop transcript lines must be unambiguous JSON objects. This is not full schema validation, and optional native fast paths have not been verified against all these negative cases.
 

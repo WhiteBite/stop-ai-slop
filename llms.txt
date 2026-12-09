@@ -53,7 +53,7 @@ stop-ai-slop is for teams using AI coding agents (OpenCode, Claude Code, Cursor,
 ## Integrations
 
 - [OpenCode write-time plugin](https://github.com/WhiteBite/stop-ai-slop/blob/main/README.md#enforcement-points): blocks write/edit/multiedit with slop findings at the moment of the write
-- [MCP server](https://github.com/WhiteBite/stop-ai-slop/blob/main/README.md#mcp-server): `npx stop-ai-slop --mcp` — stdio JSON-RPC 2.0, tools `slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness`, `slop_mcp_lint`; works with any MCP client
+- [MCP server](https://github.com/WhiteBite/stop-ai-slop/blob/main/README.md#mcp-server): `npx stop-ai-slop --mcp` — stdio JSON-RPC 2.0, tools `slop_scan`, `slop_explain`, `slop_baseline`, `slop_harness`; works with any MCP client
 - [Claude Code pre-write blocking](https://github.com/WhiteBite/stop-ai-slop/blob/main/README.md#blocking-before-the-write-claude-code): `--pre-tool` reads PreToolUse JSON from stdin and denies Write/Edit with exit 2
 - [Agent hook integrations](https://github.com/WhiteBite/stop-ai-slop/blob/main/README.md#agent-hook-integrations): `--pre-tool` generalization (Gemini CLI / Qwen Code `write_file`/`replace`, Codex CLI `apply_patch` V4A, shape-gating for VS Code Copilot / Devin), `--install-hooks`, `--install-rules`
 - [Config JSON Schema](https://github.com/WhiteBite/stop-ai-slop/blob/main/README.md#config-json-schema): `schema/stop-ai-slop.schema.json` draft-07 with a yaml-language-server modeline and self-test parity gate

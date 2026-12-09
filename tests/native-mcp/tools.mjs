@@ -54,7 +54,7 @@ try {
   const calls = rules.map(({ id }) => ({ name: "slop_explain", arguments: { ruleId: id } }))
   calls.push(...rules.filter(({ id }) => id.includes("/")).map(({ id }) => ({ name: "slop_explain", arguments: { ruleId: id.split("/").slice(1).join("/") } })))
   calls.push(...["", "unknown", "😀", "__proto__"].map((ruleId) => ({ name: "slop_explain", arguments: { ruleId } })),
-    { name: "slop_explain" }, { name: "slop_explain", arguments: null }, { name: "slop_explain", arguments: { ruleId: null } },
+    { name: "slop_explain" }, { name: "slop_explain", arguments: { ruleId: null } },
     ...[1, [], {}].map((ruleId) => ({ name: "slop_explain", arguments: { ruleId } })))
   for (const lang of ["ru", "en"]) compare(dir, lang, calls, [...MCP_PROTOCOLS, "unknown-version"])
   const baseline = { name: "slop_baseline" }

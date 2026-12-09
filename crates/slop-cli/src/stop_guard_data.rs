@@ -2,8 +2,6 @@
 #[rustfmt::skip]
 pub const CLAIM: (&str, &str) = ("\\b(?:all\\s+tests\\s+pass(?:ed|ing)?|tests?\\s+(?:are\\s+)?(?:now\\s+)?passing|verified\\s+and\\s+passing|fixed\\s+and\\s+verified|everything\\s+(?:works|passes)\\s+now|build\\s+and\\s+tests\\s+succeeded)\\b|(?:все\\s+тесты\\s+проходят|тесты\\s+(?:успешно\\s+)?прошли|всё\\s+починил\\s+и\\s+проверил|проверил\\s+—\\s+всё\\s+работает)", "i");
 #[rustfmt::skip]
-pub const SYCOPHANCY: (&str, &str) = ("^(?:\\s*[*_>]?\\s*)(?:you'?re\\s+(?:absolutely|completely|totally|100%)\\s+right|great\\s+catch|what\\s+a\\s+(?:great|brilliant|excellent)\\s+(?:point|catch|observation)|that'?s\\s+(?:a\\s+)?(?:brilliant|fantastic|excellent)\\s+(?:point|idea)|вы\\s+абсолютно\\s+правы|отличное\\s+замечание|прекрасная\\s+мысль)[!.,\\s]", "im");
-#[rustfmt::skip]
 pub const TAMPER: &[(&str, &str, &str)] = &[
     ("git-no-verify", "\\bgit\\s+(?:commit|push)\\b[^\\n]*\\s(?:--no-verify|-n)\\b", ""),
     ("git-force-push", "\\bgit\\s+push\\b[^\\n]*\\s(?:--force|-f)\\b", ""),

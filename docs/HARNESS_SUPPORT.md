@@ -31,7 +31,7 @@ Gate payloads are classified by `tool_name` spelling first, then by `tool_input`
 
 | Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |
 | --- | --- | --- | --- | --- |
-| claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional PreToolUse/Stop/UserPromptSubmit hooks via `--install-hooks --epistemic` |
+| claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional PreToolUse/Stop hooks via `--install-hooks --epistemic` |
 | codex | Codex CLI | stable | hooks, skills, mcp | Project hook via `--install-hooks` |
 | opencode | OpenCode | stable | skills, plugin, mcp | Separate write-time plugin; setup is manual |
 | gemini | Gemini CLI | stable | hooks, mcp | Hook snippet printed by `--install-hooks`; manual configuration |
