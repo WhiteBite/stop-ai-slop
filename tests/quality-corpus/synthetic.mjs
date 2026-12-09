@@ -17,6 +17,29 @@ const e = (id, file, rule, label, lines, extra = {}) => ({
   ...extra,
 })
 
+// Theme context for ui/token-* entries; score.mjs rebuilds Maps from this shape.
+const UI_THEME = {
+  cssVars: [
+    ["--color-primary", "#3b82f6"],
+    ["--color-surface", "#ffffff"],
+    ["--space-md", "16px"],
+    ["--space-lg", "24px"],
+  ],
+  allowTokens: [],
+  sources: ["tokens.json", "tailwind.config.js"],
+  designMd: null,
+  tokens: [
+    ["color.primary", { value: "#3b82f6", kind: "dtcg" }],
+    ["color.surface", { value: "#ffffff", kind: "dtcg" }],
+    ["color.muted", { value: "#64748b", kind: "dtcg" }],
+    ["space.sm", { value: "8px", kind: "dtcg" }],
+    ["space.md", { value: "16px", kind: "dtcg" }],
+    ["space.lg", { value: "24px", kind: "dtcg" }],
+    ["space.xl", { value: "32px", kind: "dtcg" }],
+    ["tailwind.spacing.4", { value: "16px", kind: "tailwind" }],
+  ],
+}
+
 export const SYNTHETIC = [
   // multi-line-comment: languages the git history did not cover
   e("syn-ml-py-1", "worker.py", "multi-line-comment", "slop", [
@@ -702,4 +725,107 @@ export const SYNTHETIC = [
   e("syn-ui-motion-ok", "app.css", "ui/motion-perf", "clean", [
     ".card { transition: transform 150ms ease, opacity 150ms ease; }",
   ]),
+  e("syn-ui-tok-hardcoded", "src/site.css", "ui/token-hardcoded", "slop", [
+    ".card { color: #3b82f6; outline-color: var(--color-primary); }",
+  ], { uiProject: UI_THEME, note: "literal next to a token reference still counts as hardcoded" }),
+  e("syn-ui-tok-hardcoded-neg", "src/site.css", "ui/token-hardcoded", "clean", [
+    ".card { color: #ff0000; }",
+  ], { uiProject: UI_THEME, note: "no var() or token class reference means no hardcoded finding" }),
+  e("syn-ui-tok-undeclared", "src/site.css", "ui/token-undeclared", "slop", [
+    ".card { color: #ff0000; }",
+  ], { uiProject: UI_THEME }),
+  e("syn-ui-tok-undeclared-neg", "src/site.css", "ui/token-undeclared", "clean", [
+    ".card { color: #3b82f6; }",
+  ], { uiProject: UI_THEME, note: "palette color resolves against declared tokens" }),
+  e("syn-ui-tok-scale-drift", "src/site.css", "ui/token-scale-drift", "slop", [
+    ".card { padding: 13px; }",
+  ], { uiProject: UI_THEME }),
+  e("syn-ui-tok-scale-drift-neg", "src/site.css", "ui/token-scale-drift", "clean", [
+    ".card { padding: 16px; }",
+  ], { uiProject: UI_THEME, note: "16px is on the declared spacing scale" }),
+  e("syn-ui-tok-broken-ref", "src/site.css", "ui/token-broken-ref", "slop", [
+    ".card { color: var(--color-missing); }",
+  ], { uiProject: UI_THEME }),
+  e("syn-ui-tok-broken-ref-neg", "src/site.css", "ui/token-broken-ref", "clean", [
+    ".card { color: var(--color-primary); }",
+  ], { uiProject: UI_THEME, note: "declared custom property resolves" }),
+  e("syn-ui-tok-class-undeclared", "page.html", "ui/token-undeclared", "slop", [
+    '<div class="p-4 text-[#123456]">x</div>',
+  ], { uiProject: UI_THEME, note: "arbitrary Tailwind color outside the palette" }),
+  e("syn-ui-tok-class-neg", "page.html", "ui/token-undeclared", "clean", [
+    '<div class="p-4 text-brand-500">x</div>',
+  ], { uiProject: UI_THEME }),
+
+  // meta/*: agent-written prose artifacts (commit messages, PR templates, changelogs)
+  e("syn-meta-co-this-commit", ".gitmessage", "meta/commit-opener", "slop", [
+    "This commit adds a new frame parser for the vendor protocol.",
+  ]),
+  e("syn-meta-co-conventional", ".gitmessage", "meta/commit-opener", "clean", [
+    "fix(parser): reject empty frames after vendor reconnect",
+    "",
+    "Zero-length payloads now map to EOF instead of retrying forever.",
+  ]),
+  e("syn-meta-co-this-change", "commit.template", "meta/commit-opener", "slop", [
+    "This change refactors the retry budget computation.",
+  ]),
+  e("syn-meta-co-ru", ".gitmessage", "meta/commit-opener", "slop", [
+    "Этот коммит добавляет обработку пустых фреймов.",
+  ]),
+  e("syn-meta-ai-density", "CHANGELOG.md", "meta/ai-signature", "slop", [
+    "## 1.0.0",
+    "- seamless integration with the vendor API",
+    "- robust error handling throughout the stack",
+    "- comprehensive test coverage for edge cases",
+  ]),
+  e("syn-meta-ai-single-word", "CHANGELOG.md", "meta/ai-signature", "clean", [
+    "## 1.0.0",
+    "- fix(parser): reject empty frames; parsing is now robust against reconnects",
+  ], { note: "a single canonical word in human prose stays silent" }),
+  e("syn-meta-ai-vocab-list", "CHANGELOG.md", "meta/ai-signature", "clean", [
+    "## 1.0.0",
+    "- new rule meta/ai-signature watches delve, pivotal, tapestry, intricate tokens",
+  ], { note: "a term list on one line does not reach the density gate" }),
+  e("syn-meta-ge-various", "CHANGELOG.md", "meta/generic-entry", "slop", [
+    "## 1.0.0",
+    "- various improvements and bug fixes",
+  ]),
+  e("syn-meta-ge-na", "CHANGELOG.md", "meta/generic-entry", "slop", [
+    "## 1.0.0",
+    "- N/A",
+  ]),
+  e("syn-meta-ge-bare-bullet", "CHANGELOG.md", "meta/generic-entry", "slop", [
+    "## 1.0.0",
+    "-",
+  ]),
+  e("syn-meta-ge-specific", "CHANGELOG.md", "meta/generic-entry", "clean", [
+    "## 1.0.0",
+    "- fix(parser): reject empty frames after vendor reconnect",
+    "- feat(cli): add --meta flag for artifact lint",
+  ]),
+  e("syn-meta-ge-ru", "CHANGELOG.md", "meta/generic-entry", "slop", [
+    "## 1.0.0",
+    "- различные улучшения и исправления",
+  ]),
+  e("syn-meta-tp-bracket", ".github/pull_request_template.md", "meta/template-placeholder", "slop", [
+    "## Summary",
+    "[Describe your changes here]",
+  ]),
+  e("syn-meta-tp-tbd", ".gitlab/merge_request_templates/default.md", "meta/template-placeholder", "slop", [
+    "## Description",
+    "TBD",
+  ]),
+  e("syn-meta-tp-checkbox", ".github/pull_request_template.md", "meta/template-placeholder", "clean", [
+    "## Checklist",
+    "- [ ] `node skill/scripts/scan.mjs --self-test` passes",
+    "- [ ] CHANGELOG.md updated under Unreleased",
+  ], { note: "task-list checkboxes are not placeholders" }),
+  e("syn-meta-emoji-bullet", ".gitmessage", "meta/emoji-bullet", "slop", [
+    "- ✨ feat: shiny new parser",
+  ]),
+  e("syn-meta-emoji-content", ".gitmessage", "meta/emoji-bullet", "clean", [
+    "fix(ui): keep the 🎉 easter egg on the release page",
+  ], { note: "an emoji inside the message text is content, not a bullet marker" }),
+  e("syn-meta-nonartifact", "docs/notes.md", "meta/commit-opener", "clean", [
+    "This commit adds a comprehensive seamless robust overhaul.",
+  ], { note: "arbitrary markdown is outside the meta path set" }),
 ]

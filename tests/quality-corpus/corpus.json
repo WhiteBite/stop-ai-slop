@@ -7667,5 +7667,1181 @@
   ],
   "provenance": "synthetic",
   "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-hardcoded",
+  "file": "src/site.css",
+  "rule": "ui/token-hardcoded",
+  "label": "slop",
+  "lines": [
+   ".card { color: #3b82f6; outline-color: var(--color-primary); }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "note": "literal next to a token reference still counts as hardcoded",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-hardcoded-neg",
+  "file": "src/site.css",
+  "rule": "ui/token-hardcoded",
+  "label": "clean",
+  "lines": [
+   ".card { color: #ff0000; }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "note": "no var() or token class reference means no hardcoded finding",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-undeclared",
+  "file": "src/site.css",
+  "rule": "ui/token-undeclared",
+  "label": "slop",
+  "lines": [
+   ".card { color: #ff0000; }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-tok-undeclared-neg",
+  "file": "src/site.css",
+  "rule": "ui/token-undeclared",
+  "label": "clean",
+  "lines": [
+   ".card { color: #3b82f6; }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "note": "palette color resolves against declared tokens",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-scale-drift",
+  "file": "src/site.css",
+  "rule": "ui/token-scale-drift",
+  "label": "slop",
+  "lines": [
+   ".card { padding: 13px; }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-scale-drift-neg",
+  "file": "src/site.css",
+  "rule": "ui/token-scale-drift",
+  "label": "clean",
+  "lines": [
+   ".card { padding: 16px; }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "note": "16px is on the declared spacing scale",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-broken-ref",
+  "file": "src/site.css",
+  "rule": "ui/token-broken-ref",
+  "label": "slop",
+  "lines": [
+   ".card { color: var(--color-missing); }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-broken-ref-neg",
+  "file": "src/site.css",
+  "rule": "ui/token-broken-ref",
+  "label": "clean",
+  "lines": [
+   ".card { color: var(--color-primary); }"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "note": "declared custom property resolves",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-class-undeclared",
+  "file": "page.html",
+  "rule": "ui/token-undeclared",
+  "label": "slop",
+  "lines": [
+   "<div class=\"p-4 text-[#123456]\">x</div>"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "note": "arbitrary Tailwind color outside the palette",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-tok-class-neg",
+  "file": "page.html",
+  "rule": "ui/token-undeclared",
+  "label": "clean",
+  "lines": [
+   "<div class=\"p-4 text-brand-500\">x</div>"
+  ],
+  "provenance": "synthetic",
+  "uiProject": {
+   "cssVars": [
+    [
+     "--color-primary",
+     "#3b82f6"
+    ],
+    [
+     "--color-surface",
+     "#ffffff"
+    ],
+    [
+     "--space-md",
+     "16px"
+    ],
+    [
+     "--space-lg",
+     "24px"
+    ]
+   ],
+   "allowTokens": [],
+   "sources": [
+    "tokens.json",
+    "tailwind.config.js"
+   ],
+   "designMd": null,
+   "tokens": [
+    [
+     "color.primary",
+     {
+      "value": "#3b82f6",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.surface",
+     {
+      "value": "#ffffff",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "color.muted",
+     {
+      "value": "#64748b",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.sm",
+     {
+      "value": "8px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.md",
+     {
+      "value": "16px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.lg",
+     {
+      "value": "24px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "space.xl",
+     {
+      "value": "32px",
+      "kind": "dtcg"
+     }
+    ],
+    [
+     "tailwind.spacing.4",
+     {
+      "value": "16px",
+      "kind": "tailwind"
+     }
+    ]
+   ]
+  },
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-co-this-commit",
+  "file": ".gitmessage",
+  "rule": "meta/commit-opener",
+  "label": "slop",
+  "lines": [
+   "This commit adds a new frame parser for the vendor protocol."
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-co-conventional",
+  "file": ".gitmessage",
+  "rule": "meta/commit-opener",
+  "label": "clean",
+  "lines": [
+   "fix(parser): reject empty frames after vendor reconnect",
+   "",
+   "Zero-length payloads now map to EOF instead of retrying forever."
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-co-this-change",
+  "file": "commit.template",
+  "rule": "meta/commit-opener",
+  "label": "slop",
+  "lines": [
+   "This change refactors the retry budget computation."
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-meta-co-ru",
+  "file": ".gitmessage",
+  "rule": "meta/commit-opener",
+  "label": "slop",
+  "lines": [
+   "Этот коммит добавляет обработку пустых фреймов."
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ai-density",
+  "file": "CHANGELOG.md",
+  "rule": "meta/ai-signature",
+  "label": "slop",
+  "lines": [
+   "## 1.0.0",
+   "- seamless integration with the vendor API",
+   "- robust error handling throughout the stack",
+   "- comprehensive test coverage for edge cases"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ai-single-word",
+  "file": "CHANGELOG.md",
+  "rule": "meta/ai-signature",
+  "label": "clean",
+  "lines": [
+   "## 1.0.0",
+   "- fix(parser): reject empty frames; parsing is now robust against reconnects"
+  ],
+  "provenance": "synthetic",
+  "note": "a single canonical word in human prose stays silent",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ai-vocab-list",
+  "file": "CHANGELOG.md",
+  "rule": "meta/ai-signature",
+  "label": "clean",
+  "lines": [
+   "## 1.0.0",
+   "- new rule meta/ai-signature watches delve, pivotal, tapestry, intricate tokens"
+  ],
+  "provenance": "synthetic",
+  "note": "a term list on one line does not reach the density gate",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-meta-ge-various",
+  "file": "CHANGELOG.md",
+  "rule": "meta/generic-entry",
+  "label": "slop",
+  "lines": [
+   "## 1.0.0",
+   "- various improvements and bug fixes"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ge-na",
+  "file": "CHANGELOG.md",
+  "rule": "meta/generic-entry",
+  "label": "slop",
+  "lines": [
+   "## 1.0.0",
+   "- N/A"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ge-bare-bullet",
+  "file": "CHANGELOG.md",
+  "rule": "meta/generic-entry",
+  "label": "slop",
+  "lines": [
+   "## 1.0.0",
+   "-"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ge-specific",
+  "file": "CHANGELOG.md",
+  "rule": "meta/generic-entry",
+  "label": "clean",
+  "lines": [
+   "## 1.0.0",
+   "- fix(parser): reject empty frames after vendor reconnect",
+   "- feat(cli): add --meta flag for artifact lint"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-ge-ru",
+  "file": "CHANGELOG.md",
+  "rule": "meta/generic-entry",
+  "label": "slop",
+  "lines": [
+   "## 1.0.0",
+   "- различные улучшения и исправления"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-meta-tp-bracket",
+  "file": ".github/pull_request_template.md",
+  "rule": "meta/template-placeholder",
+  "label": "slop",
+  "lines": [
+   "## Summary",
+   "[Describe your changes here]"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-tp-tbd",
+  "file": ".gitlab/merge_request_templates/default.md",
+  "rule": "meta/template-placeholder",
+  "label": "slop",
+  "lines": [
+   "## Description",
+   "TBD"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-meta-tp-checkbox",
+  "file": ".github/pull_request_template.md",
+  "rule": "meta/template-placeholder",
+  "label": "clean",
+  "lines": [
+   "## Checklist",
+   "- [ ] `node skill/scripts/scan.mjs --self-test` passes",
+   "- [ ] CHANGELOG.md updated under Unreleased"
+  ],
+  "provenance": "synthetic",
+  "note": "task-list checkboxes are not placeholders",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-emoji-bullet",
+  "file": ".gitmessage",
+  "rule": "meta/emoji-bullet",
+  "label": "slop",
+  "lines": [
+   "- ✨ feat: shiny new parser"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-emoji-content",
+  "file": ".gitmessage",
+  "rule": "meta/emoji-bullet",
+  "label": "clean",
+  "lines": [
+   "fix(ui): keep the 🎉 easter egg on the release page"
+  ],
+  "provenance": "synthetic",
+  "note": "an emoji inside the message text is content, not a bullet marker",
+  "split": "train"
+ },
+ {
+  "id": "syn-meta-nonartifact",
+  "file": "docs/notes.md",
+  "rule": "meta/commit-opener",
+  "label": "clean",
+  "lines": [
+   "This commit adds a comprehensive seamless robust overhaul."
+  ],
+  "provenance": "synthetic",
+  "note": "arbitrary markdown is outside the meta path set",
+  "split": "train"
  }
 ]

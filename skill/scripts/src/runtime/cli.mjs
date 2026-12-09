@@ -20,6 +20,7 @@ import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { cmdBench } from "../ops/bench.mjs"
 import { cmdDetBench } from "../ops/detbench.mjs"
 import { cmdDoctor } from "../ops/doctor.mjs"
+import { cmdEcosystem } from "../ops/ecosystem.mjs"
 import {
   cmdArch,
   cmdCheckReceipt,
@@ -38,6 +39,7 @@ import {
   cmdVerify,
 } from "./harness.mjs"
 import { scanFilesCached } from "../ops/cache.mjs"
+import { loadMergedImportFindings } from "../ops/import.mjs"
 import { generateDevKeypair, issueChallenge, keyringEntry, keyringJson, trustedKeyFileJson } from "../layers/verify/trusted.mjs"
 import { writeFileSync } from "node:fs"
 
@@ -84,6 +86,7 @@ const VALUE_FLAGS = new Set([
   "--expect-key-id",
   "--key-out",
   "--keyring-out",
+  "--import",
 ])
 
 export function normalizeArgv(argv) {
@@ -126,7 +129,7 @@ function countStaleBaseline(baseline, findings) {
   return 0
 }
 
-export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false, terse = false } = {}) {
+export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false, terse = false, importPaths = [] } = {}) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -179,7 +182,16 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
-  const fresh = maskBaselined(baseline, findings)
+  let imported = []
+  if (importPaths.length > 0 || (config?.importReports?.length ?? 0) > 0) {
+    try {
+      imported = loadMergedImportFindings(root, config, importPaths)
+    } catch (error) {
+      console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
+    }
+  }
+  const fresh = [...maskBaselined(baseline, findings), ...imported]
   printFindings(fresh, format, strict, annotations, { terse })
   if (format === "text" && paths.length === 1 && paths[0] === ".") {
     const stale = countStaleBaseline(baseline, findings)
@@ -189,7 +201,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   return failsGate(fresh, strict) ? 1 : 0
 }
 
-export function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false) {
+export function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -210,10 +222,10 @@ export function cmdStaged(strict = false, format = "text", annotations = false, 
     console.log(T("notGitStaged"))
     return 0
   }
-  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse)
+  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse, importPaths)
 }
 
-export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false) {
+export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -233,7 +245,7 @@ export function cmdDiff(ref, strict = false, format = "text", annotations = fals
     console.log(T("notGitDiff"))
     return 0
   }
-  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse)
+  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse, importPaths)
 }
 
 export const KNOWN_FLAGS = new Set([
@@ -243,6 +255,7 @@ export const KNOWN_FLAGS = new Set([
   "--strict",
   "--annotations",
   "--doctor",
+  "--ecosystem",
   "--install",
   "--install-hooks",
   "--install-rules",
@@ -332,6 +345,7 @@ export const KNOWN_FLAGS = new Set([
   "--arch-engine",
   "--layers",
   "--clone-min-lines",
+  "--import",
 ])
 
 export const FORMATS = new Set(["text", "json", "sarif", "agent"])
@@ -636,21 +650,22 @@ export const MODES = [
   ["--stop-check", harnessMode(cmdStopCheck, false)],
   ["--prompt-guard", harnessMode(cmdPromptGuard, false)],
   ["--trend", harnessMode(cmdTrend)],
-  ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse }) => cmdStaged(strict, format, annotations, fixSuggestions, terse)],
+  ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse, importPaths }) => cmdStaged(strict, format, annotations, fixSuggestions, terse, importPaths)],
   [
     "--diff",
-    (argv, { strict, format, annotations, fixSuggestions, terse }) => {
+    (argv, { strict, format, annotations, fixSuggestions, terse, importPaths }) => {
       const ref = argv[argv.indexOf("--diff") + 1]
       if (ref === undefined || ref.startsWith("--")) {
         console.error("slop-gate: --diff требует ref (например, main)")
         return 2
       }
-      return cmdDiff(ref, strict, format, annotations, fixSuggestions, terse)
+      return cmdDiff(ref, strict, format, annotations, fixSuggestions, terse, importPaths)
     },
   ],
   ["--help", () => cmdUsage()],
   ["--policy", () => cmdPolicy()],
   ["--doctor", () => cmdDoctor()],
+  ["--ecosystem", (argv, { format }) => cmdEcosystem({ format })],
   [
     "--audit",
     (argv) => {
@@ -695,6 +710,25 @@ export function main(argv) {
   if (parsed === null) return 2
   const { format } = parsed
   argv = parsed.rest
+  const importPaths = []
+  for (let i = argv.length - 1; i >= 0; i--) {
+    if (argv[i] !== "--import") continue
+    const value = argv[i + 1]
+    if (value === undefined || value.startsWith("--")) {
+      console.error("slop-gate: --import требует путь к JSON-отчёту сканера")
+      return 2
+    }
+    importPaths.unshift(value)
+    argv.splice(i, 2)
+  }
+  if (importPaths.length > 0) {
+    const importModes = new Set(["--staged", "--diff", "--baseline-prune"])
+    const clash = MODES.find(([flag]) => argv.includes(flag) && !importModes.has(flag))
+    if (clash !== undefined) {
+      console.error(`slop-gate: --import работает только со scan, --staged и --diff (конфликт с ${clash[0]})`)
+      return 2
+    }
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (VALUE_FLAGS.has(a)) {
@@ -753,7 +787,7 @@ export function main(argv) {
     return 2
   }
   for (const [flag, run] of MODES) {
-    if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions, terse, knownFlags: KNOWN_FLAGS })
+    if (argv.includes(flag)) return run(argv, { strict, format, annotations, fixSuggestions, terse, knownFlags: KNOWN_FLAGS, importPaths })
   }
   return cmdScan(positionalPaths(argv), {
     writeBaseline: argv.includes("--baseline-write"),
@@ -763,5 +797,6 @@ export function main(argv) {
     fixSuggestions,
     cache: argv.includes("--cache"),
     terse,
+    importPaths,
   })
 }

@@ -1,0 +1,25 @@
+{
+  "check_type": "dockerfile",
+  "results": {
+    "passed_checks": [
+      { "check_id": "CKV_DOCKER_1", "check_result": "PASSED", "file_path": "/Dockerfile", "file_line_range": [1, 9] }
+    ],
+    "failed_checks": [
+      {
+        "check_id": "CKV_DOCKER_2",
+        "bc_check_id": "BC_DOCKER_2",
+        "check_result": "FAILED",
+        "file_path": "/Dockerfile",
+        "file_line_range": [3, 5],
+        "description": "Ensure that HEALTHCHECK instructions have been added to container images"
+      },
+      {
+        "check_id": "CKV_K8S_21",
+        "check_result": "UNKNOWN",
+        "file_path": "k8s/pod.yaml",
+        "file_line_range": [10, 12]
+      }
+    ],
+    "skipped_checks": []
+  }
+}

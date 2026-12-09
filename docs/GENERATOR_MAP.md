@@ -3,8 +3,8 @@
 The JS and Rust engines are separate implementations. Generated data and
 fixture comparisons prevent certain drift; they do not establish complete
 behavioral parity. The table below highlights core generated data. The separate
-[`generator-manifest.json`](generator-manifest.json) lists each of the 63 current
-conventional `gen-*.mjs` scripts, its 67 committed output files and selected
+[`generator-manifest.json`](generator-manifest.json) lists each of the 65 current
+conventional `gen-*.mjs` scripts, its 69 committed output files and selected
 direct inputs. A generator's own code is also an input. The input lists record
 static imports and some direct file reads, not a complete transitive dependency
 closure; they must be reviewed when the generator changes. A generated output
@@ -19,6 +19,7 @@ can itself be an input to another generator.
 | `skill/scripts/src/layers/ui/checks.mjs`, `snapshot.mjs`, `tokens.mjs` | `skill/scripts/rust/gen-ui-patterns.mjs` | `crates/slop-ui/src/patterns.rs` |
 | `skill/scripts/src/clone/checks.mjs` | `skill/scripts/rust/gen-clone-data.mjs` | `crates/slop-clone/src/data.rs` |
 | `skill/scripts/src/runtime/cli.mjs` | `skill/scripts/rust/gen-drift-flags.mjs` | `crates/slop-drift/src/flags.rs` |
+| `skill/scripts/src/layers/meta/checks.mjs` | `skill/scripts/rust/gen-meta-fixtures.mjs` | `tests/oracle/v2-meta.json` |
 | `skill/scripts/src/layers/verify/mutate.mjs` | `skill/scripts/rust/gen-mutation-data.mjs` | `crates/slop-cli/src/mutation_data.json` |
 | `skill/scripts/src/layers/epistemic/checks.mjs` | `skill/scripts/rust/gen-prompt-guard-data.mjs`, `gen-stop-guard-data.mjs` | `crates/slop-cli/src/prompt_guard_data.rs`, `stop_guard_data.rs` |
 

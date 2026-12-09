@@ -38,7 +38,11 @@ export function sortedFindings(findings) {
   return [...findings].sort((a, b) => (a.rel === b.rel ? a.lineNo - b.lineNo : a.rel < b.rel ? -1 : 1))
 }
 
-const withReason = (msg, f) => (f.reason === undefined ? msg : `${msg} (${sanitizeQuotedSnippet(f.reason, 80)})`)
+const withReason = (msg, f) => {
+  if (f.reason === undefined) return msg
+  const reason = sanitizeQuotedSnippet(f.reason, 80)
+  return msg === "" ? reason : `${msg} (${reason})`
+}
 
 function ruleField(ruleId, key) {
   if (RULE_BY_ID.has(ruleId)) return rt(ruleId, key)
@@ -264,7 +268,8 @@ export function findingsToText(findings, strict = false, color = supportsColor()
       f.severity === "error" ? paint.red(`[${f.severity}]`) : f.severity === "warning" ? paint.yellow(`[${f.severity}]`) : paint.dim(`[${f.severity}]`)
     const loc = paint.bold(`${f.rel}:${f.lineNo}`)
     lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withReason(ruleField(f.rule, "message"), f)}`)
-    lines.push(paint.dim(`  instead: ${f.fixHint ?? ruleField(f.rule, "instead")}`))
+    const instead = f.fixHint ?? ruleField(f.rule, "instead")
+    if (instead !== "") lines.push(paint.dim(`  instead: ${instead}`))
     if (f.picture) lines.push(f.picture)
   }
   const errors = findings.filter((f) => f.severity === "error").length

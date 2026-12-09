@@ -264,6 +264,7 @@ jobs:
       - run: node skill/scripts/rust/gen-stop-guard-data.mjs --check
       - run: node skill/scripts/rust/gen-mutation-data.mjs --check
       - run: node skill/scripts/rust/gen-mcp-protocol-data.mjs --check
+      - run: node skill/scripts/rust/gen-meta-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-data.mjs --check
       - run: node skill/scripts/rust/gen-ui-color-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-ui-patterns.mjs --check
@@ -286,6 +287,7 @@ jobs:
       - run: node skill/scripts/rust/gen-integrity-reward-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-integrity-security-patterns.mjs --check
       - run: node skill/scripts/rust/gen-integrity-security-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-integrity-trust-patterns.mjs --check
       - run: node skill/scripts/rust/gen-type-discipline-patterns.mjs --check
       - run: node skill/scripts/rust/gen-type-discipline-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-cross-reference-fixtures.mjs --check

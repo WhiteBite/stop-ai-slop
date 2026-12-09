@@ -141,6 +141,21 @@ npx stop-ai-slop --diff origin/main --format json | reviewdog -f=rdjson -reporte
     sarif_file: results.sarif
 ```
 
+## Companion scanners (`--import`)
+
+stop-ai-slop deliberately does not re-implement secrets, IaC or vulnerability scanners — it ingests their finished reports. `--import <file>` (repeatable) merges findings from an offline JSON report into `scan`, `--staged` and `--diff` output; the `importReports:` key in `.stop-ai-slop.yaml` does the same from config (paths relative to the repo root). No scanner is ever executed — this is file ingest only, and in diff modes the whole report is merged (external findings are not diff-scoped).
+
+Supported inputs:
+
+- **SARIF 2.1.0** — the universal format (Trivy, Checkov, gitleaks, zizmor, Semgrep, anything else that emits SARIF); the tool slug comes from `tool.driver.name`, `pass`-kind results are skipped.
+- **gitleaks** — the `-f json` report (a findings array or `{findings: [...]}`); every finding is `error`, and `Secret`/`Match` fields are never copied into the output.
+- **checkov** — `checkov -o json`; `failed_checks` → `error`, `UNKNOWN` results → `warning`.
+- **trivy** — `trivy ... -f json`; `CRITICAL`/`HIGH` → `error`, `MEDIUM` → `warning`, `LOW`/`UNKNOWN` → `advisory`; vulnerability targets that are not repo paths (e.g. container image names) are skipped.
+- **zizmor** — `zizmor --format json`; findings → `warning`, file/line taken from `locations`.
+- **Generic** — any `{results|findings|diagnostics|issues|violations: [...]}` object or a top-level array with `file`/`line`/`severity`-style fields; severity strings map `error|fatal|critical|high` → error, `warning|medium|moderate` → warning, `info|low|note|none` → advisory, unknown → warning.
+
+Imported findings get rule ids `ext/<tool>/<original-id>` (e.g. `ext/gitleaks/aws-access-token`), flow through every output format (`--format text|json|sarif|agent`, `--annotations`) and count toward the gate — a gitleaks hit fails the run like a detector `error`. They are excluded from `--baseline-write`, cannot be remapped via `rules:`/`overrides:` (external ids are not configurable), and respect the 8 MiB / 10 000-findings per-run ingest limits. Node CLI only: the experimental Rust binary rejects `--import` with "use the Node CLI".
+
 ## Agent-First Harness (v3 layers)
 
 Beyond comment slop, v3 adds deterministic verification layers designed for autonomous coding agents (details in `docs/V3_SPEC.md`, `docs/RUST_MIGRATION.md`, and `docs/ROADMAP.md`):
@@ -231,6 +246,7 @@ An optional `.stop-ai-slop.yaml` in the repository root (same place as the basel
 | `rules` | severity override per rule id: `error`, `warning`, `advisory` (reported, never blocks) or `off` (rule disabled) |
 | `overrides` | list of per-path severity overrides, each `{paths: [patterns], rules: {rule-id: severity}}`; a pattern without `*` is a path prefix (same semantics as `excludePaths`), `*` matches any characters except `/`, `**` matches any characters including `/`; for a matching file the last matching entry wins, and an override beats the global `rules` remap |
 | `ticketPattern` | regex source enabling `vend/ticket-ref` (e.g. `'\bKRY-\d+\b'`); without the key the rule is inert — a bare ticket reference in a comment is flagged, while TODO lines, tracker links and CVE-/GHSA- advisories are exempt |
+| `importReports` | list of repo-root-relative paths to external scanner JSON reports (same formats as `--import`), merged into `scan`/`--staged`/`--diff` output; offline file ingest only, see [Companion scanners](#companion-scanners-import) |
 
 ```yaml
 maxCommentLength: 100

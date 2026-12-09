@@ -8,6 +8,7 @@ const candidate = resolve(process.argv[2] ?? "target/release/stop-ai-slop")
 const nodeCli = fileURLToPath(new URL("../scan.mjs", import.meta.url))
 const imports = JSON.parse(readFileSync(new URL("../../../tests/oracle/v2-drift-imports.json", import.meta.url), "utf8"))
 const docs = JSON.parse(readFileSync(new URL("../../../tests/oracle/v2-drift-docs.json", import.meta.url), "utf8"))
+const meta = JSON.parse(readFileSync(new URL("../../../tests/oracle/v2-meta.json", import.meta.url), "utf8"))
 let checks = 0
 function run(cmd, args, cwd) { const r = spawnSync(cmd, args, { cwd, encoding: "utf8" }); if (r.error) throw r.error; return { status: r.status, stdout: r.stdout, stderr: r.stderr } }
 function compare(dir, args, name) {
@@ -44,6 +45,10 @@ materialize({
   for (const format of formats) compare(dir, ["--drift", "--diff", "HEAD", "--format", format], `diff/${format}`)
   if (run("git", ["add", "."], dir).status !== 0) throw new Error("git add failed")
   for (const format of formats) compare(dir, ["--drift", "--staged", "--format", format], `staged/${format}`)
+})
+for (const c of meta.cases) materialize({ ...c.files, ...(c.extraFiles ?? {}) }, dir => {
+  if (c.metaArtifactPaths) writeFileSync(join(dir, ".stop-ai-slop.yaml"), `metaArtifactPaths:\n${c.metaArtifactPaths.map((p) => `  - ${p}`).join("\n")}\n`)
+  for (const format of formats) compare(dir, ["--drift", "--format", format], `meta/${c.name}/${format}`)
 })
 materialize({ "tsconfig.json": "{broken", "app.ts": 'import "./a"\n' }, dir => {
   const actual = run(candidate, ["--drift"], dir)

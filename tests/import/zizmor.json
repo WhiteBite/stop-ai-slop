@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "findings": [
+    {
+      "ident": "artipacked",
+      "desc": "credential persistence via GitHub Actions artifacts",
+      "url": "https://docs.zizmor.sh/audits/#artipacked",
+      "determinations": { "confidence": "High", "severity": "Medium" },
+      "locations": [
+        {
+          "concrete": {
+            "location": {
+              "start_point": { "row": 20, "column": 3 },
+              "file": ".github/workflows/ci.yml"
+            }
+          },
+          "symbolic": {
+            "primary": {
+              "annotation": "uses: actions/upload-artifact@v4",
+              "location": { "start_point": { "row": 20, "column": 3 } }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ident": "template-injection",
+      "desc": "code injection via template expansion",
+      "determinations": { "confidence": "Low" },
+      "locations": [
+        {
+          "symbolic": {
+            "primary": {
+              "annotation": "run: echo ${{ github.event.issue.title }}",
+              "location": { "start_point": { "row": 42, "column": 9 } }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

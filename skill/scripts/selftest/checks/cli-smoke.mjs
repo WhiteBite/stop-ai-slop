@@ -50,6 +50,7 @@ const MODES = [
   { name: "detbench", args: ["--detbench"], input: null, expect: 0 },
   { name: "install", args: ["--install"], input: null, expect: 0 },
   { name: "doctor", args: ["--doctor"], input: null, expect: 0 },
+  { name: "ecosystem", args: ["--ecosystem"], input: null, expect: [0, 1] },
   { name: "install-hooks", args: ["--install-hooks"], input: null, expect: 0 },
   { name: "install-rules", args: ["--install-rules"], input: null, expect: 0 },
   { name: "stdin-path", args: ["--stdin-path"], input: (cwd) => payload(join(cwd, "a.ts")), expect: [0, 1] },

@@ -468,6 +468,16 @@
       ]
     },
     {
+      "script": "skill/scripts/rust/gen-integrity-trust-patterns.mjs",
+      "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
+        "skill/scripts/src/integrity/trust.mjs"
+      ],
+      "outputs": [
+        "crates/slop-integrity/src/trust_patterns.rs"
+      ]
+    },
+    {
       "script": "skill/scripts/rust/gen-io-fixtures.mjs",
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",
@@ -499,6 +509,16 @@
       ],
       "outputs": [
         "crates/slop-cli/src/mcp_protocol_data.json"
+      ]
+    },
+    {
+      "script": "skill/scripts/rust/gen-meta-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
+        "skill/scripts/src/layers/meta/checks.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-meta.json"
       ]
     },
     {

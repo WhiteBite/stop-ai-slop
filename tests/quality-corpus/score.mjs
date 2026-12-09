@@ -8,8 +8,11 @@ import { profileFor } from "../../skill/scripts/src/profiles.mjs"
 import { RULE_BY_ID } from "../../skill/scripts/src/rules.mjs"
 import { checkUiFile, isUiFile } from "../../skill/scripts/src/layers/ui/checks.mjs"
 import { UI_RULES } from "../../skill/scripts/src/layers/ui/rules.mjs"
+import { checkMetaArtifactText, isMetaArtifactPath } from "../../skill/scripts/src/layers/meta/checks.mjs"
+import { META_RULES } from "../../skill/scripts/src/layers/meta/rules.mjs"
 
 const UI_RULE_IDS = new Set(UI_RULES.map((r) => r.id))
+const META_RULE_IDS = new Set(META_RULES.map((r) => r.id))
 
 // Gate thresholds pinned to the 2026-11 baseline (FN=0, FP=6); rationale in README.md.
 const MAX_FN = 0
@@ -30,6 +33,20 @@ const bySplit = new Map() // split -> rule -> counts
 const byLang = new Map() // ext -> rule -> counts
 const disagreements = []
 
+// ui/token-* rules need a project theme; uiProject is the JSON-safe ctx shape.
+const uiProjectCtx = (p) => {
+  if (p == null) return {}
+  return {
+    projectCtx: {
+      cssVars: new Map(p.cssVars ?? []),
+      allowTokens: new Set(p.allowTokens ?? []),
+      sources: p.sources ?? [],
+      designMd: p.designMd ?? null,
+      tokens: new Map(p.tokens ?? []),
+    },
+  }
+}
+
 const bump = (map, key, sub, field) => {
   if (!map.has(key)) map.set(key, new Map())
   const m = map.get(key)
@@ -39,12 +56,13 @@ const bump = (map, key, sub, field) => {
 
 for (const en of corpus) {
   const isUi = UI_RULE_IDS.has(en.rule)
-  const profile = isUi ? null : profileFor(en.file)
-  if (!isUi && profile === null) {
+  const isMeta = META_RULE_IDS.has(en.rule)
+  const profile = isUi || isMeta ? null : profileFor(en.file)
+  if (!isUi && !isMeta && profile === null) {
     disagreements.push({ id: en.id, problem: `no profile for ${en.file}` })
     continue
   }
-  if (!isUi && !RULE_BY_ID.has(en.rule)) {
+  if (!isUi && !isMeta && !RULE_BY_ID.has(en.rule)) {
     disagreements.push({ id: en.id, problem: `unknown rule ${en.rule}` })
     continue
   }
@@ -53,8 +71,12 @@ for (const en of corpus) {
     continue
   }
   const hits = isUi
-    ? checkUiFile(en.file, en.lines.join("\n"), {})
-    : detectCommentSlop(en.lines, profile, en.diff === true, null, en.options ?? null)
+    ? checkUiFile(en.file, en.lines.join("\n"), uiProjectCtx(en.uiProject))
+    : isMeta
+      ? isMetaArtifactPath(en.file, en.metaPaths ?? [])
+        ? checkMetaArtifactText(en.file, en.lines.join("\n"), {})
+        : []
+      : detectCommentSlop(en.lines, profile, en.diff === true, null, en.options ?? null)
   const fired = hits.some((h) => h.rule === en.rule)
   const field = en.label === "slop" ? (fired ? "tp" : "fn") : fired ? "fp" : "tn"
   if (!stats.has(en.rule)) stats.set(en.rule, blank())

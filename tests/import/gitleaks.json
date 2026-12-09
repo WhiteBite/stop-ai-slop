@@ -1,0 +1,20 @@
+[
+  {
+    "Description": "AWS secret key detected",
+    "File": "src/config.ts",
+    "StartLine": 7,
+    "EndLine": 7,
+    "RuleID": "aws-access-token",
+    "Secret": "AKIAIOSFODNN7EXAMPLE",
+    "Match": "AKIAIOSFODNN7EXAMPLE",
+    "Fingerprint": "src/config.ts:aws-access-token:7"
+  },
+  {
+    "Description": "Generic API key detected",
+    "File": "deploy/app.py",
+    "StartLine": 3,
+    "RuleID": "generic-api-key",
+    "Secret": "sk-live-abcdef",
+    "Fingerprint": "deploy/app.py:generic-api-key:3"
+  }
+]

@@ -1,0 +1,58 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Trivy",
+          "version": "0.50.0",
+          "rules": [
+            { "id": "CVE-2024-0001", "defaultConfiguration": { "level": "error" } },
+            { "id": "AVD-DS-0002", "defaultConfiguration": { "level": "warning" } }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2024-0001",
+          "level": "error",
+          "message": { "text": "openssl: CVE-2024-0001" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "package-lock.json", "uriBaseId": "SRCROOT" },
+                "region": { "startLine": 12 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "AVD-DS-0002",
+          "message": { "text": "Container runs as root user" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "Dockerfile" },
+                "region": { "startLine": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-0001",
+          "kind": "pass",
+          "message": { "text": "already fixed" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "other.txt" },
+                "region": { "startLine": 5 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
