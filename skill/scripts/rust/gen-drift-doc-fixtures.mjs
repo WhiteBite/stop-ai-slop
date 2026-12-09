@@ -28,6 +28,30 @@ const cases = [
   { name: "changed", changed: ["docs/a.md"], flags: [], files: { "AGENTS.md": '[bad](#no)\n', "docs/a.md": '[bad](#no)\n', "docs/b.md": '[bad](#no)\n' } },
   { name: "no-flags-no-scripts", files: { "AGENTS.md": '`npm run absent` `stop-ai-slop --bad` `x/unknown.ts`\n' } },
   { name: "symbols", files: { "src/a.js": 'const _a = 1; const a_b = 2; const price$ = 3;\n', "CLAUDE.md": '`src/a.js#_a` `src/a.js#a` `src/a.js#price$` `src/a.js#$bad`\n' } },
+  { name: "symbol-strict", files: {
+    "src/svc.ts": 'import { used } from "./x"\nused()\n// mentions commented\nexport function real() {}\nexport { real as aliased }\n',
+    "src/x.ts": 'export function used() {}\n',
+    "AGENTS.md": '`src/svc.ts#real` `src/svc.ts#aliased` `src/svc.ts#used` `src/svc.ts#commented`\n',
+  } },
+  { name: "symbol-implicit", files: {
+    "src/eng.py": "def process():\n    pass\n",
+    "src/util.go": "package util\n\nfunc Run() {}\n",
+    "docs/guide.md": [
+      "Uses `process()` from `src/eng.py` to drive work.",
+      "Missing `vanished()` in `src/eng.py` here.",
+      "Ambiguous `zzz()` across `src/eng.py` and `src/util.go` files.",
+      "Qualified `os.path()` call near `src/eng.py` is not a plain identifier.",
+    ].join("\n") + "\n",
+  } },
+  { name: "symbol-implicit-lenient", files: {
+    "src/svc.ts": 'import { used } from "./x"\nused()\nexport function real() {}\n',
+    "src/x.ts": 'export function used() {}\n',
+    "CLAUDE.md": "The `used()` helper runs inside `src/svc.ts`.\n",
+  } },
+  { name: "symbol-other-ext", files: {
+    "src/cfg.json": '{"name": 1}\n',
+    "AGENTS.md": '`src/cfg.json#name` `src/cfg.json#absent`\n',
+  } },
 ]
 const root = mkdtempSync(join(tmpdir(), "slop-drift-docs-"))
 try {

@@ -38,6 +38,7 @@ pattern!(
     "i"
 );
 pattern!(symbol, r"^[A-Za-z_$][A-Za-z0-9_$-]*$");
+pattern!(fn_call, r"^([A-Za-z_$][A-Za-z0-9_$]*)\(\)$");
 
 struct Match {
     start: usize,
@@ -200,6 +201,92 @@ fn has_symbol(body: &str, name: &str) -> bool {
     let re = Regex::new(&format!(r"\b{escaped}\b")).expect("valid symbol");
     test(&re, body)
 }
+fn ext_kind(path: &str) -> Option<&'static str> {
+    let lower = path.to_lowercase();
+    let ext = lower.rsplit('.').next().unwrap_or("");
+    match ext {
+        "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" | "tsx" | "jsx" => Some("js"),
+        "py" => Some("py"),
+        "rs" => Some("rs"),
+        "go" => Some("go"),
+        _ => None,
+    }
+}
+pattern!(js_fn, r"(?:^|[^\w$])(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)");
+pattern!(js_class, r"(?:^|[^\w$])(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)");
+pattern!(js_var, r"(?:^|[^\w$])(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)");
+pattern!(js_type, "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?(?:interface|type|enum|namespace)\\s+([A-Za-z_$][\\w$]*)");
+pattern!(js_exports, r"\bexports\.([A-Za-z_$][\w$]*)\s*=");
+pattern!(js_export_list, r"\bexport\s*\{([^}]*)\}");
+pattern!(js_export_default, r"\bexport\s+default\s*\{([\s\S]*?)\}");
+pattern!(js_obj_key, r"([A-Za-z_$][\w$]*)\s*[,:=}]");
+pattern!(js_as_alias, r"\bas\s+([A-Za-z_$][\w$]*)\s*$");
+pattern!(js_plain, r"^([A-Za-z_$][\w$]*)\s*$");
+pattern!(py_def, r"^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)", "m");
+pattern!(py_class, r"^\s*class\s+([A-Za-z_]\w*)", "m");
+pattern!(py_assign, r"^([A-Za-z_]\w*)\s*=(?!=)", "m");
+pattern!(rs_fn, r"\bfn\s+([A-Za-z_]\w*)");
+pattern!(rs_type, r"\b(?:struct|enum|trait|union|type|mod)\s+([A-Za-z_]\w*)");
+pattern!(rs_const, r"\b(?:const|static)\s+([A-Za-z_]\w*)");
+pattern!(rs_macro, r"\bmacro_rules!\s*([A-Za-z_]\w*)");
+pattern!(go_func, r"^\s*func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)", "m");
+pattern!(go_type, r"^\s*type\s+([A-Za-z_]\w*)", "m");
+fn add_group(set: &mut HashSet<String>, re: &Regex, body: &str) {
+    for m in matches(re, body, false) {
+        if let Some(name) = m.groups.first() {
+            if !name.is_empty() {
+                set.insert(name.clone());
+            }
+        }
+    }
+}
+fn defined_symbols(body: &str, kind: &str) -> HashSet<String> {
+    let mut names = HashSet::new();
+    match kind {
+        "js" => {
+            add_group(&mut names, js_fn(), body);
+            add_group(&mut names, js_class(), body);
+            add_group(&mut names, js_var(), body);
+            add_group(&mut names, js_type(), body);
+            add_group(&mut names, js_exports(), body);
+            for m in matches(js_export_list(), body, false) {
+                for part in m.groups[0].split(',') {
+                    let piece = js_trim(part);
+                    if piece.is_empty() {
+                        continue;
+                    }
+                    if let Some(alias) = matches(js_as_alias(), piece, false).first() {
+                        names.insert(alias.groups[0].clone());
+                    } else if let Some(plain) = matches(js_plain(), piece, false).first() {
+                        names.insert(plain.groups[0].clone());
+                    }
+                }
+            }
+            for m in matches(js_export_default(), body, false) {
+                for key in matches(js_obj_key(), &m.groups[0], false) {
+                    names.insert(key.groups[0].clone());
+                }
+            }
+        }
+        "py" => {
+            add_group(&mut names, py_def(), body);
+            add_group(&mut names, py_class(), body);
+            add_group(&mut names, py_assign(), body);
+        }
+        "rs" => {
+            add_group(&mut names, rs_fn(), body);
+            add_group(&mut names, rs_type(), body);
+            add_group(&mut names, rs_const(), body);
+            add_group(&mut names, rs_macro(), body);
+        }
+        "go" => {
+            add_group(&mut names, go_func(), body);
+            add_group(&mut names, go_type(), body);
+        }
+        _ => {}
+    }
+    names
+}
 /// `known_flags=None` disables CLI flag checking just as in the Node API.
 pub fn check_doc_refs(
     root: &Path,
@@ -219,6 +306,7 @@ pub fn check_doc_refs(
     let scripts = scripts(root);
     let mut anchor_cache = HashMap::new();
     let mut symbol_cache = HashMap::new();
+    let mut defined_cache: HashMap<PathBuf, HashSet<String>> = HashMap::new();
     let mut out = Vec::new();
     for (abs, rel) in docs {
         if changed.is_some_and(|c| !c.contains(&rel)) {
@@ -271,8 +359,12 @@ pub fn check_doc_refs(
                     ));
                 }
             }
-            for m in matches(inline(), raw, false) {
-                let token = js_trim(&m.groups[0]);
+            let tokens: Vec<String> = matches(inline(), raw, false)
+                .iter()
+                .map(|m| js_trim(&m.groups[0]).to_string())
+                .collect();
+            for token in &tokens {
+                let token = token.as_str();
                 if let Some(known) = known_flags.filter(|_| test(cli(), token)) {
                     for flag_match in matches(flag(), token, false) {
                         let f = &flag_match.groups[0];
@@ -356,10 +448,25 @@ pub fn check_doc_refs(
                             ));
                         }
                     } else {
-                        let body = symbol_cache
-                            .entry(target.clone())
-                            .or_insert_with(|| read(&target).unwrap_or_default());
-                        if !has_symbol(body, sym) {
+                        let missing = match ext_kind(&clean) {
+                            Some(kind) => {
+                                let body = symbol_cache
+                                    .entry(target.clone())
+                                    .or_insert_with(|| read(&target).unwrap_or_default())
+                                    .clone();
+                                !defined_cache
+                                    .entry(target.clone())
+                                    .or_insert_with(|| defined_symbols(&body, kind))
+                                    .contains(sym)
+                            }
+                            None => {
+                                let body = symbol_cache
+                                    .entry(target.clone())
+                                    .or_insert_with(|| read(&target).unwrap_or_default());
+                                !has_symbol(body, sym)
+                            }
+                        };
+                        if missing {
                             out.push(finding(
                                 &rel,
                                 i + 1,
@@ -368,6 +475,61 @@ pub fn check_doc_refs(
                                 format!("update spec reference \"{token}\" in {rel}"),
                             ));
                         }
+                    }
+                }
+            }
+            // Unambiguous symbol inference: exactly one existing source file on the line anchors bare `name()` tokens
+            let mut source_targets: Vec<(String, PathBuf)> = Vec::new();
+            for token in &tokens {
+                if token.is_empty()
+                    || token.contains(' ')
+                    || !token.contains('/')
+                    || test(invalid_path(), token)
+                    || token.starts_with('/')
+                    || token.starts_with("./")
+                    || token.starts_with("../")
+                {
+                    continue;
+                }
+                let path = token.split_once('#').map_or(token.as_str(), |(p, _)| p);
+                let clean = replace(path_suffix(), path, false, |_| String::new());
+                if !test(extension(), &clean)
+                    || !dirs.contains(clean.split('/').next().unwrap_or(""))
+                {
+                    continue;
+                }
+                let target_abs = root.join(&clean);
+                if !target_abs.exists() || ext_kind(&clean).is_none() {
+                    continue;
+                }
+                if !source_targets.iter().any(|(p, _)| *p == clean) {
+                    source_targets.push((clean, target_abs));
+                }
+            }
+            if source_targets.len() == 1 {
+                let (clean, target_abs) = &source_targets[0];
+                let body = symbol_cache
+                    .entry(target_abs.clone())
+                    .or_insert_with(|| read(target_abs).unwrap_or_default())
+                    .clone();
+                let mut seen = HashSet::new();
+                for token in &tokens {
+                    let call_matches = matches(fn_call(), token, false);
+                    let Some(call) = call_matches.first() else {
+                        continue;
+                    };
+                    let name = &call.groups[0];
+                    if !seen.insert(name.clone()) {
+                        continue;
+                    }
+                    if !has_symbol(&body, name) {
+                        out.push(finding(
+                            &rel,
+                            i + 1,
+                            token,
+                            format!("referenced function \"{name}\" not found in {clean}"),
+                            format!("update or remove stale reference \"{token}\" in {rel}"),
+                        ));
                     }
                 }
             }

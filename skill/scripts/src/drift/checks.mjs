@@ -392,6 +392,61 @@ export function checkUnresolvedImports(paths, root, opts) {
   return findings
 }
 
+const JS_SYMBOL_EXTS = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".tsx", ".jsx"])
+const SOURCE_SYMBOL_EXTS = new Set([...JS_SYMBOL_EXTS, ".py", ".rs", ".go"])
+
+function extKind(cleanPath) {
+  const ext = extname(cleanPath).toLowerCase()
+  if (JS_SYMBOL_EXTS.has(ext)) return "js"
+  if (ext === ".py") return "py"
+  if (ext === ".rs") return "rs"
+  if (ext === ".go") return "go"
+  return null
+}
+
+function addMatches(set, text, re, group = 1) {
+  for (const m of text.matchAll(re)) {
+    if (m[group]) set.add(m[group])
+  }
+}
+
+export function extractDefinedSymbols(text, kind) {
+  const names = new Set()
+  if (kind === "js") {
+    addMatches(names, text, /(?:^|[^\w$])(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/g)
+    addMatches(names, text, /(?:^|[^\w$])(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)/g)
+    addMatches(names, text, /(?:^|[^\w$])(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)
+    addMatches(names, text, /(?:^|\n)\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)/g)
+    addMatches(names, text, /\bexports\.([A-Za-z_$][\w$]*)\s*=/g)
+    for (const m of text.matchAll(/\bexport\s*\{([^}]*)\}/g)) {
+      for (const part of m[1].split(",")) {
+        const piece = part.trim()
+        if (piece === "") continue
+        const asM = /\bas\s+([A-Za-z_$][\w$]*)\s*$/.exec(piece)
+        const plainM = /^([A-Za-z_$][\w$]*)\s*$/.exec(piece)
+        if (asM) names.add(asM[1])
+        else if (plainM) names.add(plainM[1])
+      }
+    }
+    for (const m of text.matchAll(/\bexport\s+default\s*\{([\s\S]*?)\}/g)) {
+      for (const km of m[1].matchAll(/([A-Za-z_$][\w$]*)\s*[,:=}]/g)) names.add(km[1])
+    }
+  } else if (kind === "py") {
+    addMatches(names, text, /^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)/gm)
+    addMatches(names, text, /^\s*class\s+([A-Za-z_]\w*)/gm)
+    addMatches(names, text, /^([A-Za-z_]\w*)\s*=(?!=)/gm)
+  } else if (kind === "rs") {
+    addMatches(names, text, /\bfn\s+([A-Za-z_]\w*)/g)
+    addMatches(names, text, /\b(?:struct|enum|trait|union|type|mod)\s+([A-Za-z_]\w*)/g)
+    addMatches(names, text, /\b(?:const|static)\s+([A-Za-z_]\w*)/g)
+    addMatches(names, text, /\bmacro_rules!\s*([A-Za-z_]\w*)/g)
+  } else if (kind === "go") {
+    addMatches(names, text, /^\s*func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)/gm)
+    addMatches(names, text, /^\s*type\s+([A-Za-z_]\w*)/gm)
+  }
+  return names
+}
+
 function optionalInfo(path) {
   try { return selectedPath(path) } catch (error) {
     if (error?.code === "ENOENT") return null
@@ -479,16 +534,118 @@ function extractMarkdownAnchors(filePath, cache, readDocument) {
   return anchors
 }
 
+function looseSymbolTest(body, symbol) {
+  const symRe = new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)
+  return symRe.test(body)
+}
+
+function checkDocAnchors(env, doc, raw, lineNo) {
+  for (const lm of raw.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
+    const href = lm[1]
+    if (/^https?:\/\/|^mailto:/.test(href) || !href.includes("#")) continue
+    const hashIdx = href.indexOf("#")
+    const targetPart = href.slice(0, hashIdx)
+    const anchor = decodeURIComponent(href.slice(hashIdx + 1)).toLowerCase()
+    if (anchor === "") continue
+    const targetAbs = targetPart === "" ? doc.abs : resolve(dirname(doc.abs), targetPart)
+    if (!existsSync(targetAbs)) continue
+    if (!targetAbs.endsWith(".md")) continue
+    const anchors = extractMarkdownAnchors(targetAbs, env.anchorCache, env.readDocument)
+    if (!anchors.has(anchor)) {
+      env.pushDocRef(doc.rel, lineNo, href, `markdown anchor "#${anchor}" not found in ${targetPart || doc.rel}`, `update or remove broken heading anchor "${href}" in ${doc.rel}`)
+    }
+  }
+}
+
+function checkDocPathToken(env, doc, token, lineNo) {
+  if (!token.includes("/") || token.includes(" ")) return
+  if (/[*?{}<>[\]$~]|\.\.\.|:\/\//.test(token)) return
+  if (token.startsWith("/") || token.startsWith("./") || token.startsWith("../")) return
+  const hashIdx = token.indexOf("#")
+  const pathPart = hashIdx !== -1 ? token.slice(0, hashIdx) : token
+  const symbolOrAnchor = hashIdx !== -1 ? token.slice(hashIdx + 1) : null
+  const cleanPath = pathPart.replace(/:\d+(?::\d+)?$/, "")
+  if (!DOC_PATH_EXT_RE.test(cleanPath)) return
+  if (!env.topDirs.has(cleanPath.split("/")[0])) return
+  const absTarget = join(env.root, cleanPath)
+  if (!existsSync(absTarget)) {
+    env.pushDocRef(doc.rel, lineNo, cleanPath, `referenced path "${cleanPath}" does not exist`, `update or remove stale path "${cleanPath}" in ${doc.rel}`)
+  } else if (symbolOrAnchor && /^[A-Za-z_$][A-Za-z0-9_$-]*$/.test(symbolOrAnchor)) {
+    if (cleanPath.endsWith(".md")) {
+      const anchors = extractMarkdownAnchors(absTarget, env.anchorCache, env.readDocument)
+      if (!anchors.has(symbolOrAnchor.toLowerCase())) {
+        env.pushDocRef(doc.rel, lineNo, token, `markdown anchor "#${symbolOrAnchor}" not found in ${cleanPath}`, `update or remove stale anchor "${token}" in ${doc.rel}`)
+      }
+    } else if (!env.symbolDefined(absTarget, symbolOrAnchor)) {
+      env.pushDocRef(doc.rel, lineNo, token, `symbol "${symbolOrAnchor}" not found in ${cleanPath}`, `update spec reference "${token}" in ${doc.rel}`)
+    }
+  }
+}
+
+function checkDocToken(env, doc, token, lineNo) {
+  if (env.knownFlags !== null && /^(?:npx\s+)?(?:stop-ai-slop|node\s+skill\/scripts\/scan\.mjs)\s+--[a-z0-9-]+/.test(token)) {
+    for (const fm of token.matchAll(/(?:^|\s)(--[a-z][a-z0-9-]*)(?==|\s|$)/g)) {
+      if (!env.knownFlags.has(fm[1])) {
+        env.pushDocRef(doc.rel, lineNo, token, `documented CLI flag "${fm[1]}" is not recognized by CLI`, `update or remove stale CLI flag "${fm[1]}" in ${doc.rel}`)
+      }
+    }
+  }
+  if (token === "" || (token.includes(" ") && !token.startsWith("npm run "))) {
+    if (env.rootScripts !== null) {
+      const runM = /\bnpm\s+run\s+([A-Za-z0-9:_-]+)/.exec(token)
+      if (runM && !Object.prototype.hasOwnProperty.call(env.rootScripts, runM[1])) {
+        env.pushDocRef(doc.rel, lineNo, token, `script "npm run ${runM[1]}" does not exist in package.json`, `update or remove "npm run ${runM[1]}" in ${doc.rel}`)
+      }
+    }
+    return
+  }
+  if (env.rootScripts !== null && token.startsWith("npm run ")) {
+    const scriptName = token.slice("npm run ".length).trim().split(/\s+/)[0]
+    if (scriptName && !Object.prototype.hasOwnProperty.call(env.rootScripts, scriptName)) {
+      env.pushDocRef(doc.rel, lineNo, token, `script "npm run ${scriptName}" does not exist in package.json`, `update or remove "npm run ${scriptName}" in ${doc.rel}`)
+    }
+    return
+  }
+  checkDocPathToken(env, doc, token, lineNo)
+}
+
+// Unambiguous symbol inference: exactly one existing source file on the line anchors bare `name()` tokens
+function checkImplicitRefs(env, doc, inlineTokens, lineNo) {
+  const sourceTargets = new Map()
+  for (const token of inlineTokens) {
+    if (token === "" || token.includes(" ") || !token.includes("/")) continue
+    if (/[*?{}<>[\]$~]|\.\.\.|:\/\//.test(token)) continue
+    if (token.startsWith("/") || token.startsWith("./") || token.startsWith("../")) continue
+    const hashIdx = token.indexOf("#")
+    const pathPart = hashIdx !== -1 ? token.slice(0, hashIdx) : token
+    const cleanPath = pathPart.replace(/:\d+(?::\d+)?$/, "")
+    if (!DOC_PATH_EXT_RE.test(cleanPath)) continue
+    if (!env.topDirs.has(cleanPath.split("/")[0])) continue
+    const absTarget = join(env.root, cleanPath)
+    if (!existsSync(absTarget) || extKind(cleanPath) === null) continue
+    sourceTargets.set(cleanPath, absTarget)
+  }
+  if (sourceTargets.size !== 1) return
+  const [cleanPath, absTarget] = [...sourceTargets.entries()][0]
+  const seen = new Set()
+  for (const token of inlineTokens) {
+    const fnM = /^([A-Za-z_$][A-Za-z0-9_$]*)\(\)$/.exec(token)
+    if (fnM === null || seen.has(fnM[1])) continue
+    seen.add(fnM[1])
+    if (!env.symbolMentioned(absTarget, fnM[1])) {
+      env.pushDocRef(doc.rel, lineNo, token, `referenced function "${fnM[1]}" not found in ${cleanPath}`, `update or remove stale reference "${token}" in ${doc.rel}`)
+    }
+  }
+}
+
 export function checkBrokenDocRefs(root, opts = {}) {
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
-  const knownFlags = opts.knownFlags instanceof Set ? opts.knownFlags : null
   const docs = collectDocTargets(root)
   if (docs.length === 0) return []
-  const topDirs = topLevelDirs(root)
   const rootPkg = readJsonSafe(join(root, "package.json"))
   const rootScripts = rootPkg && typeof rootPkg.scripts === "object" && rootPkg.scripts !== null ? rootPkg.scripts : null
-  const anchorCache = new Map()
   const documentCache = new Map()
+  const symbolCache = new Map()
   let documentBytes = 0
   const readDocument = (path) => {
     if (documentCache.has(path)) return documentCache.get(path)
@@ -498,10 +655,29 @@ export function checkBrokenDocRefs(root, opts = {}) {
     documentCache.set(path, input.text)
     return input.text
   }
+  const definedSymbols = (absTarget, body) => {
+    if (!symbolCache.has(absTarget)) symbolCache.set(absTarget, extractDefinedSymbols(body, extKind(absTarget)))
+    return symbolCache.get(absTarget)
+  }
+  const symbolDefined = (absTarget, symbol) => {
+    const body = readDocument(absTarget) ?? ""
+    if (extKind(absTarget) === null) return looseSymbolTest(body, symbol)
+    return definedSymbols(absTarget, body).has(symbol)
+  }
+  const symbolMentioned = (absTarget, symbol) => looseSymbolTest(readDocument(absTarget) ?? "", symbol)
   const findings = []
-
-  const pushDocRef = (rel, lineNo, token, reason, fixHint) => {
-    findings.push({ rel, rule: "drift/broken-doc-ref", severity: "warning", lineNo, lines: [token], reason, fixHint })
+  const env = {
+    root,
+    topDirs: topLevelDirs(root),
+    rootScripts,
+    knownFlags: opts.knownFlags instanceof Set ? opts.knownFlags : null,
+    anchorCache: new Map(),
+    readDocument,
+    symbolDefined,
+    symbolMentioned,
+    pushDocRef: (rel, lineNo, token, reason, fixHint) => {
+      findings.push({ rel, rule: "drift/broken-doc-ref", severity: "warning", lineNo, lines: [token], reason, fixHint })
+    },
   }
 
   for (const doc of docs) {
@@ -521,77 +697,10 @@ export function checkBrokenDocRefs(root, opts = {}) {
       if (/stop-ai-slop-ignore-line/i.test(raw)) continue
 
       // Drift v2: verify Markdown [label](file.md#anchor) and [label](#anchor) links
-      for (const lm of raw.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
-        const href = lm[1]
-        if (/^https?:\/\/|^mailto:/.test(href) || !href.includes("#")) continue
-        const hashIdx = href.indexOf("#")
-        const targetPart = href.slice(0, hashIdx)
-        const anchor = decodeURIComponent(href.slice(hashIdx + 1)).toLowerCase()
-        if (anchor === "") continue
-        const targetAbs = targetPart === "" ? doc.abs : resolve(dirname(doc.abs), targetPart)
-        if (!existsSync(targetAbs)) continue
-        if (!targetAbs.endsWith(".md")) continue
-        const anchors = extractMarkdownAnchors(targetAbs, anchorCache, readDocument)
-        if (!anchors.has(anchor)) {
-          pushDocRef(doc.rel, i + 1, href, `markdown anchor "#${anchor}" not found in ${targetPart || doc.rel}`, `update or remove broken heading anchor "${href}" in ${doc.rel}`)
-        }
-      }
-
-      for (const m of raw.matchAll(/`([^`\n]+)`/g)) {
-        const token = m[1].trim()
-        if (knownFlags !== null && /^(?:npx\s+)?(?:stop-ai-slop|node\s+skill\/scripts\/scan\.mjs)\s+--[a-z0-9-]+/.test(token)) {
-          for (const fm of token.matchAll(/(?:^|\s)(--[a-z][a-z0-9-]*)(?==|\s|$)/g)) {
-            if (!knownFlags.has(fm[1])) {
-              pushDocRef(doc.rel, i + 1, token, `documented CLI flag "${fm[1]}" is not recognized by CLI`, `update or remove stale CLI flag "${fm[1]}" in ${doc.rel}`)
-            }
-          }
-        }
-        if (token === "" || (token.includes(" ") && !token.startsWith("npm run "))) {
-          if (rootScripts !== null) {
-            const runM = /\bnpm\s+run\s+([A-Za-z0-9:_-]+)/.exec(token)
-            if (runM && !Object.prototype.hasOwnProperty.call(rootScripts, runM[1])) {
-              pushDocRef(doc.rel, i + 1, token, `script "npm run ${runM[1]}" does not exist in package.json`, `update or remove "npm run ${runM[1]}" in ${doc.rel}`)
-            }
-          }
-          continue
-        }
-
-        if (rootScripts !== null && token.startsWith("npm run ")) {
-          const scriptName = token.slice("npm run ".length).trim().split(/\s+/)[0]
-          if (scriptName && !Object.prototype.hasOwnProperty.call(rootScripts, scriptName)) {
-            pushDocRef(doc.rel, i + 1, token, `script "npm run ${scriptName}" does not exist in package.json`, `update or remove "npm run ${scriptName}" in ${doc.rel}`)
-          }
-          continue
-        }
-
-        if (!token.includes("/") || token.includes(" ")) continue
-        if (/[*?{}<>[\]$~]|\.\.\.|:\/\//.test(token)) continue
-        if (token.startsWith("/") || token.startsWith("./") || token.startsWith("../")) continue
-        const hashIdx = token.indexOf("#")
-        const pathPart = hashIdx !== -1 ? token.slice(0, hashIdx) : token
-        const symbolOrAnchor = hashIdx !== -1 ? token.slice(hashIdx + 1) : null
-        const cleanPath = pathPart.replace(/:\d+(?::\d+)?$/, "")
-        if (!DOC_PATH_EXT_RE.test(cleanPath)) continue
-        const firstSeg = cleanPath.split("/")[0]
-        if (!topDirs.has(firstSeg)) continue
-        const absTarget = join(root, cleanPath)
-        if (!existsSync(absTarget)) {
-          pushDocRef(doc.rel, i + 1, cleanPath, `referenced path "${cleanPath}" does not exist`, `update or remove stale path "${cleanPath}" in ${doc.rel}`)
-        } else if (symbolOrAnchor && /^[A-Za-z_$][A-Za-z0-9_$-]*$/.test(symbolOrAnchor)) {
-          if (cleanPath.endsWith(".md")) {
-            const anchors = extractMarkdownAnchors(absTarget, anchorCache, readDocument)
-            if (!anchors.has(symbolOrAnchor.toLowerCase())) {
-              pushDocRef(doc.rel, i + 1, token, `markdown anchor "#${symbolOrAnchor}" not found in ${cleanPath}`, `update or remove stale anchor "${token}" in ${doc.rel}`)
-            }
-          } else {
-            const body = readDocument(absTarget) ?? ""
-            const symRe = new RegExp(`\\b${symbolOrAnchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)
-            if (!symRe.test(body)) {
-              pushDocRef(doc.rel, i + 1, token, `symbol "${symbolOrAnchor}" not found in ${cleanPath}`, `update spec reference "${token}" in ${doc.rel}`)
-            }
-          }
-        }
-      }
+      checkDocAnchors(env, doc, raw, i + 1)
+      const inlineTokens = [...raw.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim())
+      for (const token of inlineTokens) checkDocToken(env, doc, token, i + 1)
+      checkImplicitRefs(env, doc, inlineTokens, i + 1)
     }
   }
 

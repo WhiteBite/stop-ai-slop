@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { checkDrift } from "../../src/drift/checks.mjs"
+import { checkBrokenDocRefs, checkDrift, extractDefinedSymbols } from "../../src/drift/checks.mjs"
 import { checkArch } from "../../src/arch/checks.mjs"
 import { checkIntegrityDiff, checkIntegrityFile } from "../../src/integrity/checks.mjs"
 import { buildOracle } from "../../gen-oracle.mjs"
@@ -41,6 +41,34 @@ export default async function ({ check, selfRoot, dir }) {
     JSON.stringify(found.filter((f) => f.rule === "drift/broken-doc-ref")),
   )
   rmSync(driftDir, { recursive: true, force: true })
+
+  const symDir = join(dir, "drift-symbol-case")
+  writeTree(symDir, {
+    "src/svc.ts": 'import { used } from "./x"\nused()\n// invokes helper2 at runtime\nexport function real() {}\nexport { real as aliased }\nexport default { server: real, setup: real }\n',
+    "src/x.ts": 'export function used() {}\nexport function helper2() {}\n',
+    "src/eng.py": "def process():\n    pass\n",
+    "src/lib.rs": "pub fn rust_fn() {}\npub struct RustStruct;\n",
+    "src/util.go": "package util\n\nfunc GoRun() {}\n",
+    "AGENTS.md": [
+      "Strict ok: `src/svc.ts#real` `src/svc.ts#aliased` `src/svc.ts#server` `src/eng.py#process` `src/lib.rs#rust_fn` `src/lib.rs#RustStruct` `src/util.go#GoRun`.",
+      "Strict bad: `src/svc.ts#used` `src/svc.ts#helper2` are only mentioned, not defined.",
+      "Implicit ok: `process()` drives `src/eng.py` along the pipeline.",
+      "Implicit bad: `vanished()` drives `src/eng.py` along the pipeline.",
+      "Implicit ambiguous: `ghost()` across `src/eng.py` and `src/util.go` is skipped.",
+    ].join("\n"),
+  })
+  const symFound = checkBrokenDocRefs(symDir, {})
+  const extractProbe = extractDefinedSymbols("export const a = 1\nclass B {}\nexport function c() {}\ninterface D {}\ntype E = number\n", "js")
+  check(
+    "drift-symbol-refs: strict #symbol requires a definition; implicit name() verified leniently, ambiguity skipped",
+    symFound.length === 3 &&
+      symFound.filter((f) => f.lineNo === 2).length === 2 &&
+      symFound.some((f) => f.lines[0] === "vanished()") &&
+      !symFound.some((f) => String(f.lines[0]).startsWith("ghost")) &&
+      extractProbe.has("a") && extractProbe.has("B") && extractProbe.has("c") && extractProbe.has("D") && extractProbe.has("E"),
+    JSON.stringify(symFound.map((f) => `${f.lineNo}:${f.lines[0]}:${f.reason}`)),
+  )
+  rmSync(symDir, { recursive: true, force: true })
 
   const workspaceDir = join(dir, "cargo-workspace-case")
   writeTree(workspaceDir, {
