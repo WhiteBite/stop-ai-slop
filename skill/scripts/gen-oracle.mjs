@@ -585,7 +585,7 @@ function diffAgainstBinary(binPath, oracle, workspaceModes = null) {
         rel: d.location.path,
         line: d.location.range.start.line,
         rule: d.ruleId,
-        severity: d.severity === "ERROR" ? "error" : "warning",
+        severity: d.severity === "ERROR" ? "error" : d.severity === "INFO" ? "advisory" : "warning",
       }))
       .sort(cmpFinding)
   }
