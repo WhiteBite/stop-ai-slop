@@ -29,7 +29,8 @@ export function gitListedFiles(root, env = undefined) {
     let text
     try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-files emitted non-UTF-8 paths") }
     if (text !== "" && !text.endsWith("\0")) throw new Error("git ls-files emitted incomplete paths")
-    const names = text.split("\0").filter((s) => s !== "")
+    // Embedded git repos surface as trailing-slash directory entries, never scannable files
+    const names = text.split("\0").filter((s) => s !== "" && !s.endsWith("/"))
     if (names.length > 100000) throw new Error("git ls-files exceeds 100000 entries")
     for (const name of names) {
       if (name.length > 4096 || isAbsolute(name) || name.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && name.includes("\\"))) throw new Error("git ls-files emitted unsafe path")

@@ -817,6 +817,10 @@ fn collect_with_policy(
                 return Err("git file listing exceeds 100000 paths".into());
             }
             let rel = std::str::from_utf8(raw).map_err(|_| "non-UTF-8 paths are not supported")?;
+            // Embedded git repos surface as trailing-slash directory entries, never scannable files.
+            if rel.ends_with('/') {
+                continue;
+            }
             if !valid_git_path(rel) {
                 return Err("git file listing contains unsafe path".into());
             }
