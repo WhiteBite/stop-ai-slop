@@ -387,7 +387,7 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       const fresh = runCli(["--install-hooks"], ihDir)
       const codexFirst = ihJson(ihDir, ihFiles[0])?.hooks?.PreToolUse?.[0]
       const devinFirst = ihJson(ihDir, ihFiles[1])?.PreToolUse?.[0]
-      const vscodeFirst = ihJson(ihDir, ihFiles[2])?.hooks?.preToolUse?.[0]
+      const vscodeFirst = ihJson(ihDir, ihFiles[2])?.hooks?.PreToolUse?.[0]
       check(
         "install-hooks-fresh: три файла с верной структурой [exit 0]",
         fresh.status === 0 &&
@@ -400,7 +400,8 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
           vscodeFirst?.type === "command" &&
           vscodeFirst.timeoutSec === 30 &&
           ihJson(ihDir, ihFiles[2])?.version === 1 &&
-          !("matcher" in vscodeFirst),
+          !("matcher" in vscodeFirst) &&
+          ihJson(ihDir, ihFiles[2])?.hooks?.preToolUse === undefined,
         `exit ${fresh.status}: ${fresh.out.slice(0, 200)}`,
       )
       runCli(["--install-hooks"], ihDir)

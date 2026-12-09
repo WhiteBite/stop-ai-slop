@@ -16,7 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skill/scripts/scan.mjs\" --pre-tool"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skill/scripts/scan.mjs\" --pre-tool",
+            "onFailure": "block"
           }
         ]
       }
@@ -27,7 +28,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skill/scripts/scan.mjs\" --stdin-path"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skill/scripts/scan.mjs\" --stdin-path",
+            "onFailure": "block"
           }
         ]
       }

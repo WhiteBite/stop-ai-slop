@@ -36,7 +36,7 @@ export function configFindings(root, filePath, lines, diffMode, config) {
   const rel = scanRel(root, resolve(filePath))
   const text = typeof disk === "string" ? disk : lines.join("\n")
   const generated = isGeneratedFile(rel, text, genContext(root, cfg))
-  const detected = generated ? detectSecuritySlop(lines, profile, diffMode, null) : detectCommentSlop(lines, profile, diffMode, null, configOptions(cfg))
+  const detected = generated ? detectSecuritySlop(lines, profile, diffMode, null) : detectCommentSlop(lines, profile, diffMode, null, { ...configOptions(cfg), filePath: rel })
   return applyRuleConfig(detected.map((f) => ({ rel, ...f })), cfg)
 }
 

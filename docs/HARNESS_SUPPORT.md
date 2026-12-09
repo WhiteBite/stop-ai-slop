@@ -18,7 +18,7 @@ A POSIX-only experimental native pre-tool launcher can be explicitly installed f
 
 ## Recognized `--pre-tool` payload dialects
 
-Gate payloads are classified by `tool_name` spelling first, then by `tool_input` shape; the Rust port (`crates/slop-hook`) mirrors the same contract and `tests/hook-payload/dialects.mjs` pins every row. Verdicts: `write`/`edit`/`multiedit` diff the added lines against the target file, `apply_patch` parses V4A `*** Begin Patch` text, anything else exits 0.
+Gate payloads are classified by `tool_name` spelling first, then by `tool_input` shape; the Rust port (`crates/slop-hook`) mirrors the same contract and `tests/hook-payload/dialects.mjs` pins every row. Verdicts: `write`/`edit`/`multiedit` diff the added lines against the target file, `apply_patch` parses V4A `*** Begin Patch` text, anything else exits 0. Two envelope dialects are normalized before classification: Claude/PascalCase-Copilot snake_case (`tool_name`/`tool_input`) and native Copilot camelCase (`toolName`/`toolArgs`); a string-encoded `tool_input`/`toolArgs` is parsed as JSON first. The payload `cwd` roots config and baseline lookup when present, because hosts do not pin the hook process cwd. Denials for the camelCase dialect additionally write a single `permissionDecision`/`permissionDecisionReason` JSON object to stdout — Copilot documents exit 2 as a deny regardless and merges that stdout object, while snake_case payloads stay stderr-only because Claude and PascalCase Copilot envelopes are indistinguishable. Generated Copilot configs use the PascalCase `PreToolUse` event alias so payloads arrive in the snake_case Claude-compatible shape with Claude matcher semantics. Generated Claude entries carry `onFailure: "block"` (supported since Claude Code 2.1.295) so a missing or crashing hook denies instead of passing; Codex, Cursor and Devin document no equivalent per-entry failure mode, while Copilot `preToolUse` command hooks are already fail-closed on non-zero exits (though never on timeouts).
 
 | `tool_name` (case-insensitive) | `tool_input` shape | Verdict |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Gate payloads are classified by `tool_name` spelling first, then by `tool_input`
 
 | Registry ID | Harness | Registry status | Registry surfaces | stop-ai-slop integration |
 | --- | --- | --- | --- | --- |
-| claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional Stop/UserPromptSubmit hooks via `--install-hooks --epistemic` |
+| claude | Claude Code | stable | hooks, skills, mcp | Bundled plugin; optional PreToolUse/Stop/UserPromptSubmit hooks via `--install-hooks --epistemic` |
 | codex | Codex CLI | stable | hooks, skills, mcp | Project hook via `--install-hooks` |
 | opencode | OpenCode | stable | skills, plugin, mcp | Separate write-time plugin; setup is manual |
 | gemini | Gemini CLI | stable | hooks, mcp | Hook snippet printed by `--install-hooks`; manual configuration |

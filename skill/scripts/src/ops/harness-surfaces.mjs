@@ -4,9 +4,11 @@ import { renderPath } from "../../vendor/harness-kit/src/index.mjs"
 const hookAdapters = [
   { id: "codex", optional: false, kind: "nested-merge", shape: "nested-hooks", write: "merge", events: [{ name: "PreToolUse", mode: "--pre-tool", matcher: true, registryEvent: true }] },
   { id: "devin", optional: false, kind: "root-merge", shape: "root-events", write: "merge", events: [{ name: "PreToolUse", mode: "--pre-tool", registryEvent: true }] },
-  { id: "copilot", optional: false, kind: "versioned-exact", shape: "versioned-typed", write: "overwrite", events: [{ name: "preToolUse", mode: "--pre-tool", registryEvent: true }] },
+  // PascalCase is Copilot documented alias with snake_case payloads; the vendored registry lists only camelCase.
+  { id: "copilot", optional: false, kind: "versioned-exact", shape: "versioned-typed", write: "overwrite", events: [{ name: "PreToolUse", mode: "--pre-tool", registryEvent: false }] },
   { id: "cursor", optional: false, kind: "versioned-flat", shape: "versioned-flat", write: "merge", events: [{ name: "preToolUse", mode: "--pre-tool", matcher: true, registryEvent: true }] },
-  { id: "claude", optional: true, kind: "nested-merge", shape: "nested-hooks", write: "merge", events: [{ name: "Stop", mode: "--stop-check", registryEvent: false }, { name: "UserPromptSubmit", mode: "--prompt-guard", registryEvent: false }] },
+  // onFailure:block (Claude 2.1.295+) fails closed on hook errors; other harnesses document no per-entry equivalent.
+  { id: "claude", optional: true, kind: "nested-merge", shape: "nested-hooks", write: "merge", entryFields: { onFailure: "block" }, events: [{ name: "PreToolUse", mode: "--pre-tool", matcher: true, registryEvent: true }, { name: "Stop", mode: "--stop-check", registryEvent: false }, { name: "UserPromptSubmit", mode: "--prompt-guard", registryEvent: false }] },
 ]
 export const AGENT_HOOK_ADAPTERS = Object.freeze(hookAdapters.map((entry) => Object.freeze({ ...entry, events: Object.freeze(entry.events.map(Object.freeze)), modes: Object.freeze(entry.events.map((event) => event.mode)) })))
 export const RULE_ADAPTER_SPECS = Object.freeze([
@@ -84,7 +86,7 @@ export function validateHarnessSurfaces(registry, { hooks = true, rules = true, 
 const hookIds = new Set(AGENT_HOOK_ADAPTERS.filter((adapter) => !adapter.optional).map((adapter) => adapter.id))
 const ruleIds = new Set(RULE_ADAPTERS)
 const descriptions = {
-  claude: "Bundled plugin; optional Stop/UserPromptSubmit hooks via `--install-hooks --epistemic`",
+  claude: "Bundled plugin; optional PreToolUse/Stop/UserPromptSubmit hooks via `--install-hooks --epistemic`",
   opencode: "Separate write-time plugin; setup is manual",
   git: "Pre-commit marker block via `--install`",
 }

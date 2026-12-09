@@ -185,6 +185,17 @@ export default async function run(ctx) {
       const claudeSettings = join(hooksDir, ".claude", "settings.json")
       const content = existsSync(claudeSettings) ? readFileSync(claudeSettings, "utf8") : ""
       check("v33 --install-hooks --epistemic writes Stop & UserPromptSubmit hooks", hookCli.status === 0 && content.includes("--stop-check") && content.includes("--prompt-guard"), content)
+      let claudeDoc = null
+      try { claudeDoc = JSON.parse(content) } catch {}
+      const preToolGroup = claudeDoc?.hooks?.PreToolUse?.[0]
+      check(
+        "v33 --install-hooks --epistemic writes PreToolUse with onFailure block",
+        preToolGroup?.matcher === "Write|Edit|MultiEdit|write_file|replace|apply_patch" &&
+          preToolGroup.hooks?.[0]?.command?.includes("--pre-tool") &&
+          preToolGroup.hooks?.[0]?.onFailure === "block" &&
+          claudeDoc?.hooks?.Stop?.[0]?.hooks?.[0]?.onFailure === "block",
+        content.slice(0, 400),
+      )
     } finally {
       rmSync(hooksDir, { recursive: true, force: true })
     }

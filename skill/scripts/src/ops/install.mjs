@@ -451,7 +451,7 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
     const rel = hookTarget(adapter.id)
     const events = {}
     for (const event of adapter.events) {
-      const action = { type: "command", command: commands[event.mode] }
+      const action = { type: "command", command: commands[event.mode], ...(adapter.entryFields ?? {}) }
       if (adapter.kind === "versioned-exact") {
         action[hooksOf(adapter.id).entryFields.timeoutUnit] = 30
         events[event.name] = [action]

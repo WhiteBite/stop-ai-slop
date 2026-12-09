@@ -3,7 +3,7 @@
 // crates/slop-hook/src/lib.rs mirrors the same contract and must be kept in sync by hand.
 import assert from "node:assert/strict"
 import { shapeTool, normalizeToolArgs } from "../../skill/scripts/src/gate/gate.mjs"
-import { PAYLOAD_DIALECTS as D } from "../../skill/scripts/src/gate/pretool.mjs"
+import { PAYLOAD_DIALECTS as D, normalizeHookEnvelope } from "../../skill/scripts/src/gate/pretool.mjs"
 
 const shaped = (tool, args) => shapeTool(tool, args)
 
@@ -60,4 +60,27 @@ assert.deepEqual(D.editStringFields.new, ["new_string", "newString", "new_str"])
 assert.deepEqual(D.multiEditEntryFields.old, ["old_string", "oldString"])
 assert.deepEqual(D.multiEditEntryFields.new, ["new_string", "newString"])
 assert.equal(D.patchMarker, "*** Begin Patch")
+
+// Envelope dialects: Copilot camelCase normalizes onto the snake_case contract; string-encoded args parse.
+const camel = normalizeHookEnvelope({ sessionId: "s", timestamp: 1, cwd: "/repo", toolName: "create", toolArgs: { filePath: "a.ts", content: "x" } })
+assert.equal(camel.toolName, "create")
+assert.equal(camel.copilotNative, true)
+assert.equal(camel.cwd, "/repo")
+assert.deepEqual(camel.toolInput, { filePath: "a.ts", content: "x" })
+const camelString = normalizeHookEnvelope({ toolName: "create", toolArgs: '{"filePath":"a.ts"}' })
+assert.deepEqual(camelString.toolInput, { filePath: "a.ts" })
+const camelBroken = normalizeHookEnvelope({ toolName: "create", toolArgs: "{not json" })
+assert.deepEqual(camelBroken.toolInput, {})
+const snake = normalizeHookEnvelope({ hook_event_name: "PreToolUse", session_id: "s", cwd: "/repo", tool_name: "Write", tool_input: { file_path: "a.ts" } })
+assert.equal(snake.toolName, "Write")
+assert.equal(snake.copilotNative, false)
+assert.equal(snake.cwd, "/repo")
+const snakeString = normalizeHookEnvelope({ tool_name: "Write", tool_input: '{"file_path":"a.ts"}' })
+assert.deepEqual(snakeString.toolInput, { file_path: "a.ts" })
+assert.equal(normalizeHookEnvelope(null).copilotNative, false)
+assert.deepEqual(normalizeHookEnvelope(null).toolInput, {})
+assert.equal(normalizeHookEnvelope({ tool_name: "Write" }).cwd, undefined)
+assert.equal(normalizeHookEnvelope({ toolName: "x", cwd: "" }).cwd, undefined)
+// A payload carrying both spellings is treated as snake_case: Claude/PascalCase is the primary dialect.
+assert.equal(normalizeHookEnvelope({ toolName: "create", tool_name: "Write", tool_input: {} }).copilotNative, false)
 console.log(`hook payload dialects: ${readOnlyNames.length} read-only tokens, aliases, inferred shapes and field spellings pinned`)

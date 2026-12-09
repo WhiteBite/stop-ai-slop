@@ -44,7 +44,7 @@ try {
   assert(files.every((p, i) => readFileSync(join(dir, p), "utf8") === snapshot[i]), "doctor changed a hook file")
   for (const [index, id] of [[0, "codex"], [1, "devin"], [2, "claude"], [3, "copilot"]]) {
     const config = JSON.parse(snapshot[index])
-    const entries = index === 0 ? config.hooks.PreToolUse : index === 1 ? config.PreToolUse : index === 2 ? config.hooks.Stop : config.hooks.preToolUse
+    const entries = index === 0 ? config.hooks.PreToolUse : index === 1 ? config.PreToolUse : index === 2 ? config.hooks.Stop : config.hooks.PreToolUse
     const staleEntry = index === 3 ? { ...entries[0], command: legacy } : group(legacy.replace("--pre-tool", index === 2 ? "--stop-check" : "--pre-tool"))
     entries.push(staleEntry)
     put(files[index], config)
@@ -59,14 +59,14 @@ try {
     put(files[index], snapshot[index])
   }
   const copilot = get(files[3])
-  copilot.hooks.preToolUse[0].command = legacy
+  copilot.hooks.PreToolUse[0].command = legacy
   put(files[3], copilot)
   const stale = run(["--doctor"])
   assert(stale.status === 1 && stale.stdout.includes("✗ copilot:") && stale.stdout.includes("/old/stop-ai-slop/"), `stale path not found: ${stale.stdout}`)
   put(files[3], "{ broken JSON")
   const broken = run(["--doctor"])
   assert(broken.status === 1 && broken.stdout.includes("✗ copilot:") && broken.stdout.includes("invalid JSON"), `invalid config not found: ${broken.stdout}`)
-  put(files[3], { version: 1, hooks: { preToolUse: [{ command: foreign[0] }] } })
+  put(files[3], { version: 1, hooks: { PreToolUse: [{ command: foreign[0] }] } })
   const unrelated = run(["--doctor"])
   assert(unrelated.status === 0 && unrelated.stdout.includes("! copilot: no recognized"), `foreign config misclassified: ${unrelated.stdout}`)
   console.log("harness install: foreign hooks, idempotence and read-only doctor across four surfaces passed")

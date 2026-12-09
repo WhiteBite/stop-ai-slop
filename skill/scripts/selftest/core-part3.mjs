@@ -427,12 +427,8 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
       String(JSON.stringify(baselineCall)).slice(0, 300),
     )
     const preTool = (payload) => {
-      try {
-        execFileSync(process.execPath, [selfPath, "--pre-tool"], { input: JSON.stringify(payload), encoding: "utf8", stdio: "pipe" })
-        return { status: 0, stderr: "" }
-      } catch (error) {
-        return { status: error.status ?? 1, stderr: String(error.stderr ?? "") }
-      }
+      const run = spawnSync(process.execPath, [selfPath, "--pre-tool"], { input: JSON.stringify(payload), encoding: "utf8" })
+      return { status: run.status ?? 1, stderr: String(run.stderr ?? ""), stdout: String(run.stdout ?? "") }
     }
     const blockedWrite = preTool({
       tool_name: "Write",
@@ -563,6 +559,85 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
       regressWrite.status === 2 && regressEdit.status === 0 && regressEdit.stderr === "" && regressRead.status === 0 && regressRead.stderr === "",
       `write: exit ${regressWrite.status}; edit: exit ${regressEdit.status}: ${regressEdit.stderr}; read: exit ${regressRead.status}: ${regressRead.stderr}`,
     )
+    const copilotSlop = "// было так, стало иначе\n"
+    const copilotDeny = preTool({
+      sessionId: "s1",
+      timestamp: 1,
+      cwd: dir,
+      toolName: "create",
+      toolArgs: { filePath: join(dir, "copilot-write.ts"), content: copilotSlop },
+    })
+    let copilotDecision = null
+    try { copilotDecision = JSON.parse(copilotDeny.stdout.trim()) } catch {}
+    check(
+      "pretool-copilot-camelcase-deny: Copilot toolName/toolArgs со слопом [exit 2 + stdout deny JSON]",
+      copilotDeny.status === 2 &&
+        copilotDeny.stderr.includes("changelog-marker") &&
+        copilotDecision?.permissionDecision === "deny" &&
+        typeof copilotDecision?.permissionDecisionReason === "string" &&
+        copilotDecision.permissionDecisionReason.includes("changelog-marker"),
+      `exit ${copilotDeny.status}: stderr ${copilotDeny.stderr.slice(0, 200)} stdout ${copilotDeny.stdout.slice(0, 200)}`,
+    )
+    const copilotStringArgs = preTool({
+      sessionId: "s1",
+      timestamp: 1,
+      cwd: dir,
+      toolName: "create",
+      toolArgs: JSON.stringify({ filePath: join(dir, "copilot-write.ts"), content: copilotSlop }),
+    })
+    check(
+      "pretool-copilot-stringargs-deny: toolArgs как JSON-строка парсится [exit 2]",
+      copilotStringArgs.status === 2 && copilotStringArgs.stderr.includes("changelog-marker"),
+      `exit ${copilotStringArgs.status}: ${copilotStringArgs.stderr.slice(0, 200)}`,
+    )
+    const copilotClean = preTool({
+      sessionId: "s1",
+      timestamp: 1,
+      cwd: dir,
+      toolName: "create",
+      toolArgs: { filePath: join(dir, "copilot-clean.ts"), content: "const x = 1\n" },
+    })
+    check(
+      "pretool-copilot-clean: чистый camelCase Write [exit 0, без stdout]",
+      copilotClean.status === 0 && copilotClean.stderr === "" && copilotClean.stdout.trim() === "",
+      `exit ${copilotClean.status}: ${copilotClean.stderr} ${copilotClean.stdout}`,
+    )
+    const snakeStringInput = preTool({
+      tool_name: "Write",
+      tool_input: JSON.stringify({ file_path: join(dir, "snake-string.ts"), content: copilotSlop }),
+    })
+    check(
+      "pretool-snake-stringinput-deny: snake_case tool_input как JSON-строка [exit 2, без stdout JSON]",
+      snakeStringInput.status === 2 && snakeStringInput.stderr.includes("changelog-marker") && snakeStringInput.stdout.trim() === "",
+      `exit ${snakeStringInput.status}: ${snakeStringInput.stderr.slice(0, 200)}`,
+    )
+    const pascalCopilot = preTool({
+      hook_event_name: "PreToolUse",
+      session_id: "s1",
+      timestamp: "2025-01-01T00:00:00Z",
+      cwd: dir,
+      tool_name: "Write",
+      tool_input: { file_path: join(dir, "copilot-write.ts"), content: copilotSlop },
+    })
+    check(
+      "pretool-copilot-pascalcase-deny: PascalCase-обёртка Copilot (snake_case) [exit 2]",
+      pascalCopilot.status === 2 && pascalCopilot.stderr.includes("changelog-marker"),
+      `exit ${pascalCopilot.status}: ${pascalCopilot.stderr.slice(0, 200)}`,
+    )
+    const cwdDir = mkdtempSync(join(tmpdir(), "slop-gate-payload-cwd-"))
+    try {
+      writeFileSync(join(cwdDir, ".stop-ai-slop.yaml"), "rules:\n  changelog-marker: off\n")
+      const cwdPayload = { tool_name: "Write", tool_input: { file_path: join(cwdDir, "cwd-target.ts"), content: copilotSlop } }
+      const cwdRooted = preTool({ ...cwdPayload, cwd: cwdDir })
+      const cwdControl = preTool(cwdPayload)
+      check(
+        "pretool-payload-cwd: конфиг читается от payload cwd (rule off → pass), без cwd — блок",
+        cwdRooted.status === 0 && cwdControl.status === 2,
+        `rooted exit ${cwdRooted.status}: ${cwdRooted.stderr.slice(0, 150)}; control exit ${cwdControl.status}`,
+      )
+    } finally {
+      rmSync(cwdDir, { recursive: true, force: true })
+    }
     const benchUp = benchDelta({ "a/b": { "r/one": 1 } }, { "a/b": { "r/one": 3 } })
     check(
       "bench-delta: рост счётчика — одна запись с was/now",

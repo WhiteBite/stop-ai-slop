@@ -28,15 +28,17 @@ export async function cmdStdinPath(fixSuggestions = false) {
     return 2
   }
   let filePath = null
+  let payloadCwd
   try {
     const parsed = parseHookObject(payload)
     filePath = parsed?.tool_input?.file_path ?? parsed?.tool_input?.filePath ?? null
+    payloadCwd = typeof parsed?.cwd === "string" && parsed.cwd !== "" ? parsed.cwd : undefined
   } catch (error) {
     process.stderr.write(`${T("hookInvalidPayload", error.message)}\n`)
     return 2
   }
   if (typeof filePath !== "string" || filePath === "") return 0
-  const root = gitToplevel(process.cwd())
+  const root = gitToplevel(payloadCwd ?? process.cwd())
   if (profileFor(filePath) === null || lstatSync(filePath, { throwIfNoEntry: false }) === undefined) return 0
   const text = readScannable(filePath)
   if (text === null) return 0
@@ -61,16 +63,16 @@ export async function cmdStdinPath(fixSuggestions = false) {
   return 0
 }
 
-export function preToolPatch(ti) {
+export function preToolPatch(ti, cwd, copilotNative = false) {
   const text = [ti.command, ti.input, ti.patch, ti.text].find((v) => typeof v === "string")
   if (text === undefined) return 0
   const deltas = extractPatchDeltas(text)
   if (deltas.length === 0) return 0
-  const root = gitToplevel(process.cwd())
+  const root = payloadRoot(cwd)
   const loaded = configOrError(root)
   if (loaded.error) return 2
   const config = loaded.config
-  let blocked = false
+  const denyMessages = []
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
     const violations = [...commentErrors, ...preToolExtraErrors(filePath, added)]
@@ -78,13 +80,38 @@ export function preToolPatch(ti) {
       // V4A patches carry no line numbers, so an index would be a false anchor
       const msg = formatFindings(filePath, violations.map((v) => ({ ...v, lineNo: null })), "slop-gate")
       const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root })
-      process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
-      blocked = true
+      denyMessages.push(msg + (breaker.tripped ? "\n" + breaker.banner : ""))
     } else {
       recordPass(filePath, { root })
     }
   }
-  return blocked ? 2 : 0
+  if (denyMessages.length === 0) return 0
+  return writeDeny(denyMessages.join("\n"), copilotNative)
+}
+
+// Copilot native sends camelCase, PascalCase PreToolUse and Claude snake_case; args may be a JSON string.
+export function normalizeHookEnvelope(payload) {
+  if (payload === null || typeof payload !== "object") return { toolName: undefined, toolInput: {}, cwd: undefined, copilotNative: false }
+  const copilotNative = typeof payload.toolName === "string" && payload.tool_name === undefined
+  let toolInput = copilotNative ? payload.toolArgs : payload.tool_input
+  if (typeof toolInput === "string") {
+    try { toolInput = JSON.parse(toolInput) } catch { toolInput = {} }
+  }
+  if (toolInput === null || typeof toolInput !== "object" || Array.isArray(toolInput)) toolInput = {}
+  const cwd = typeof payload.cwd === "string" && payload.cwd !== "" ? payload.cwd : undefined
+  return { toolName: copilotNative ? payload.toolName : payload.tool_name, toolInput, cwd, copilotNative }
+}
+
+// Hook hosts do not pin the process cwd; the payload cwd is the session project dir per Copilot/Claude docs.
+function payloadRoot(cwd) {
+  return gitToplevel(typeof cwd === "string" ? cwd : process.cwd())
+}
+
+// Copilot merges stdout deny-JSON with the exit-2 deny; snake_case stays stderr-only since Claude and PascalCase Copilot are indistinguishable.
+function writeDeny(msg, copilotNative) {
+  process.stderr.write(msg + "\n")
+  if (copilotNative) process.stdout.write(JSON.stringify({ permissionDecision: "deny", permissionDecisionReason: msg }) + "\n")
+  return 2
 }
 
 export async function cmdPreTool() {
@@ -100,11 +127,12 @@ export async function cmdPreTool() {
     process.stderr.write(`${T("hookInvalidPayload", error.message)}\n`)
     return 2
   }
-  const ti = payload?.tool_input ?? {}
-  const shaped = shapeTool(payload?.tool_name, ti)
+  const envelope = normalizeHookEnvelope(payload)
+  const ti = envelope.toolInput
+  const shaped = shapeTool(envelope.toolName, ti)
   if (shaped === null) return 0
-  if (shaped === "apply_patch") return preToolPatch(ti)
-  const root = gitToplevel(process.cwd())
+  if (shaped === "apply_patch") return preToolPatch(ti, envelope.cwd, envelope.copilotNative)
+  const root = payloadRoot(envelope.cwd)
   const loaded = configOrError(root)
   if (loaded.error) return 2
   const config = loaded.config
@@ -124,8 +152,7 @@ export async function cmdPreTool() {
   }
   const msg = formatFindings(extracted.filePath, violations, "slop-gate")
   const breaker = recordBlock(extracted.filePath, violations.map((v) => v.rule), { root })
-  process.stderr.write(msg + (breaker.tripped ? "\n" + breaker.banner : "") + "\n")
-  return 2
+  return writeDeny(msg + (breaker.tripped ? "\n" + breaker.banner : ""), envelope.copilotNative)
 }
 
 // Dialect contract spec; gate.mjs implements, crates/slop-hook mirrors; dialects.mjs test pins rows.
