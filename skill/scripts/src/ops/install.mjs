@@ -184,7 +184,7 @@ function legacyScannerCommand() {
 
 function hookExecutionLines(command, args, hookFailure) {
   if (hookFailure !== "open") return `${command} ${args}\nstatus=$?\nif [ "$status" -ne 0 ]; then\n  exit "$status"\nfi\nexit 0\n`
-  return `out=$(${command} ${args} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\nif [ "$status" -eq 2 ]; then\n  exit 2\nfi\nexit 0\n`
+  return `out=$(${command} ${args} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\n  echo "slop-gate: scanner exited 1 without findings output; commit allowed because hook-failure=open" >&2\n  exit 0\nfi\nif [ "$status" -eq 2 ]; then\n  echo "slop-gate: scanner operational failure (exit 2) blocks even in open mode" >&2\n  exit 2\nfi\necho "slop-gate: scanner unavailable (exit $status); commit allowed because hook-failure=open" >&2\nexit 0\n`
 }
 
 export function precommitBlockFor(strict = false, command = legacyScannerCommand(), hookFailure = "closed") {
@@ -205,10 +205,21 @@ function legacyCommitMsgBlockFor(strict = false) {
   return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "${T("legacyHookScannerMissingCommitRu", abs)}" >&2\n  exit 0\nfi\nif ! command -v node >/dev/null 2>&1; then\n  echo "${T("legacyHookNodeMissingCommitRu")}" >&2\n  exit 0\nfi\nout=$(node "${abs}" --prose --commit-msg --input "$1"${strict ? " --strict" : ""} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\necho "${T("legacyHookCommitUnavailableRu")}" >&2\nexit 0\n${PRECOMMIT_CLOSE}\n`
 }
 
+// Superseded open template, kept so hook blocks installed by older scanner versions stay recognized and replaceable.
+function legacyOpenExecutionLines(command, args) {
+  return `out=$(${command} ${args} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\nif [ "$status" -eq 2 ]; then\n  exit 2\nfi\nexit 0\n`
+}
+
+function legacyOpenBlockFor(label, strict, command) {
+  const args = label === "commit-msg" ? `--prose --commit-msg --input "$1"${strict ? " --strict" : ""}` : `--staged${strict ? " --strict" : ""}`
+  return `${PRECOMMIT_OPEN}\n${legacyOpenExecutionLines(command, args)}${PRECOMMIT_CLOSE}\n`
+}
+
 export function gitHookBlockAlternatives(root, label) {
   const blocks = []
   for (const strict of [false, true]) {
     blocks.push((label === "commit-msg" ? legacyCommitMsgBlockFor(strict) : legacyPrecommitBlockFor(strict)).trimEnd())
+    blocks.push(legacyOpenBlockFor(label, strict, legacyScannerCommand()).trimEnd())
     for (const failure of ["closed", "open"]) {
       blocks.push((label === "commit-msg" ? commitMsgBlockFor(strict, legacyScannerCommand(), failure) : precommitBlockFor(strict, legacyScannerCommand(), failure)).trimEnd())
     }
@@ -221,6 +232,7 @@ export function gitHookBlockAlternatives(root, label) {
   for (const portable of portableCommands) {
     for (const strict of [false, true]) for (const failure of ["closed", "open"]) {
       blocks.push((label === "commit-msg" ? commitMsgBlockFor(strict, portable, failure) : precommitBlockFor(strict, portable, failure)).trimEnd())
+      if (failure === "open") blocks.push(legacyOpenBlockFor(label, strict, portable).trimEnd())
     }
   }
   return [...new Set(blocks)]

@@ -489,6 +489,7 @@ export function loadProjectDesignContext(root, uiAllowTokens = []) {
   const allowTokens = new Set(uiAllowTokens.map((t) => String(t).toLowerCase()))
   const sources = []
   const tokens = new Map()
+  const problems = []
   let designMd = null
 
   if (root) {
@@ -514,8 +515,9 @@ export function loadProjectDesignContext(root, uiAllowTokens = []) {
           try {
             const parsed = parseUnambiguousJson(raw)
             parseJsonTokens(parsed, rel, tokens, cssVars, allowTokens)
-          } catch {
-            // invalid JSON token file ignored
+          } catch (error) {
+            // An existing but unparseable token file mints an empty token universe, which false-positives ui findings.
+            problems.push({ rel, detail: error instanceof Error ? error.message : String(error) })
           }
         } else if (/tailwind\.config\.(?:[cm]?[jt]s)$/.test(rel)) {
           parseTailwindConfig(raw, rel, tokens, allowTokens)
@@ -526,7 +528,7 @@ export function loadProjectDesignContext(root, uiAllowTokens = []) {
     }
   }
 
-  return { cssVars, allowTokens, sources, designMd, tokens }
+  return { cssVars, allowTokens, sources, designMd, tokens, problems }
 }
 
 export function buildProjectFixHint(ruleId, projectCtx, fallback) {

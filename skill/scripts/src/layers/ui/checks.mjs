@@ -875,6 +875,17 @@ export function checkUi(paths, root, opts = {}) {
   const projectCtx = loadProjectDesignContext(root, opts.uiAllowTokens ?? [])
   const files = collectUiFiles(paths, root, excludePaths)
   const findings = []
+  for (const problem of projectCtx.problems ?? []) {
+    findings.push({
+      rel: problem.rel,
+      rule: "ui/token-file-unparseable",
+      severity: "advisory",
+      lineNo: 1,
+      lines: [],
+      reason: `token file ${problem.rel} is not valid JSON (${problem.detail}); its tokens are treated as absent`,
+      fixHint: `fix the JSON syntax in ${problem.rel} or delete the file so token analysis matches reality`,
+    })
+  }
   for (const file of files) {
     const rel = toRel(root, file)
     if (changedFiles !== null && !changedFiles.has(rel)) continue

@@ -129,23 +129,167 @@ pub(crate) fn run(args: &[&str], cwd: &Path, limit: usize) -> Result<Option<Outp
     target_os = "macos"
 )))]
 pub(crate) fn run(args: &[&str], cwd: &Path, limit: usize) -> Result<Option<Output>, String> {
-    let result = match Command::new("git")
+    run_fallback("git", args, cwd, limit, std::time::Duration::from_secs(10))
+}
+
+// No-fcntl fallback: reader thread owns the pipe, main thread holds the deadline; descendant kills best effort.
+#[cfg(not(any(
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ),
+    target_os = "macos"
+)))]
+fn run_fallback(
+    program: &str,
+    args: &[&str],
+    cwd: &Path,
+    limit: usize,
+    deadline: std::time::Duration,
+) -> Result<Option<Output>, String> {
+    use std::{
+        io::{self, Read},
+        sync::mpsc,
+        thread,
+        time::Instant,
+    };
+    let mut child = match Command::new(program)
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .output()
+        .spawn()
     {
-        Ok(output) => output,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Ok(child) => child,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("git spawn failed: {e}")),
     };
-    if result.stdout.len() > limit {
-        return Err("git stdout exceeds limit".into());
+    let mut stdout = child.stdout.take().ok_or("git stdout unavailable")?;
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut out = Vec::new();
+        let mut buf = [0u8; 8192];
+        let result: Result<Vec<u8>, String> = loop {
+            match stdout.read(&mut buf) {
+                Ok(0) => break Ok(out),
+                Ok(n) if out.len() + n > limit => break Err("git stdout exceeds limit".into()),
+                Ok(n) => out.extend_from_slice(&buf[..n]),
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => break Err(format!("git stdout read failed: {e}")),
+            }
+        };
+        let _ = tx.send(result);
+    });
+    let stop = |child: &mut std::process::Child| {
+        let _ = child.kill();
+        let _ = child.wait();
+    };
+    let start = Instant::now();
+    let mut data = None;
+    let mut status = None;
+    loop {
+        if status.is_none() {
+            match child.try_wait() {
+                Ok(s) => status = s,
+                Err(e) => {
+                    stop(&mut child);
+                    return Err(format!("git wait failed: {e}"));
+                }
+            }
+        }
+        if data.is_none() {
+            match rx.recv_timeout(std::time::Duration::from_millis(5)) {
+                Ok(result) => data = Some(result),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    stop(&mut child);
+                    return Err("git stdout reader disconnected".into());
+                }
+            }
+        }
+        if data.as_ref().is_some_and(|r| r.is_err()) {
+            stop(&mut child);
+            return Err(data.unwrap().err().unwrap_or_default());
+        }
+        if status.is_some() {
+            if let Some(Ok(bytes)) = data.take() {
+                let exit = status.unwrap_or_default();
+                return Ok(Some(Output {
+                    stdout: bytes,
+                    success: exit.success(),
+                    code: exit.code(),
+                }));
+            }
+        }
+        if start.elapsed() >= deadline {
+            stop(&mut child);
+            return Err("git timed out".into());
+        }
     }
-    Ok(Some(Output {
-        success: result.status.success(),
-        code: result.status.code(),
-        stdout: result.stdout,
-    }))
+}
+
+#[cfg(all(test, not(any(
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ),
+    target_os = "macos"
+))))]
+mod tests {
+    use super::run_fallback;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn finished_child_reports_output() {
+        let dir = std::env::temp_dir();
+        let result = run_fallback(
+            "cmd",
+            &["/c", "echo hello"],
+            &dir,
+            65536,
+            Duration::from_secs(10),
+        );
+        let out = result.expect("run").expect("spawned");
+        assert!(out.success);
+        assert!(String::from_utf8_lossy(&out.stdout).contains("hello"));
+    }
+
+    #[test]
+    fn hanging_child_is_killed_within_deadline() {
+        let dir = std::env::temp_dir();
+        let start = Instant::now();
+        let result = run_fallback(
+            "cmd",
+            &["/c", "ping", "-n", "30", "127.0.0.1", ">nul"],
+            &dir,
+            65536,
+            Duration::from_millis(500),
+        );
+        let elapsed = start.elapsed();
+        assert!(
+            matches!(&result, Err(e) if e.contains("timed out")),
+            "expected timeout error"
+        );
+        assert!(
+            elapsed < Duration::from_secs(10),
+            "hang outlived the deadline: {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn oversized_output_is_capped() {
+        let dir = std::env::temp_dir();
+        let result = run_fallback(
+            "cmd",
+            &["/c", "echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+            &dir,
+            4,
+            Duration::from_secs(10),
+        );
+        assert!(
+            matches!(&result, Err(e) if e.contains("exceeds limit")),
+            "expected cap error"
+        );
+    }
 }

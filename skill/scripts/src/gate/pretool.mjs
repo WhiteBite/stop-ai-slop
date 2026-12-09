@@ -1,7 +1,8 @@
 import { lstatSync } from "node:fs"
 import { resolve } from "node:path"
 import { profileFor } from "../profiles.mjs"
-import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "./gate.mjs"
+import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, preToolExtraErrors, shapeTool } from "./gate.mjs"
+import { appendAudit } from "./audit.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
 import { gitToplevel, scanRel } from "../runtime/git.mjs"
@@ -38,10 +39,21 @@ export async function cmdStdinPath(fixSuggestions = false) {
     return 2
   }
   if (typeof filePath !== "string" || filePath === "") return 0
-  const root = gitToplevel(payloadCwd ?? process.cwd())
-  if (profileFor(filePath) === null || lstatSync(filePath, { throwIfNoEntry: false }) === undefined) return 0
+  let root
+  try { root = gitToplevel(payloadCwd ?? process.cwd()) } catch (error) {
+    process.stderr.write(`${T("hookGitRootFailed", error instanceof Error ? error.message : String(error))}\n`)
+    return 2
+  }
+  if (profileFor(filePath) === null) return 0
+  if (lstatSync(filePath, { throwIfNoEntry: false }) === undefined) {
+    process.stderr.write(`${T("hookNothingScanned", filePath, "file vanished before the scan")}\n`)
+    return 0
+  }
   const text = readScannable(filePath)
-  if (text === null) return 0
+  if (text === null) {
+    process.stderr.write(`${T("hookNothingScanned", filePath, "file is unreadable, oversize, or binary")}\n`)
+    return 0
+  }
   const loaded = configOrError(root)
   if (loaded.error) return 2
   const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loaded.config).map(
@@ -65,9 +77,20 @@ export async function cmdStdinPath(fixSuggestions = false) {
 
 export function preToolPatch(ti, cwd, copilotNative = false) {
   const text = [ti.command, ti.input, ti.patch, ti.text].find((v) => typeof v === "string")
-  if (text === undefined) return 0
+  if (text === undefined) {
+    // A tool named apply_patch without a payload in any known field is a dialect we cannot read.
+    process.stderr.write(`${T("hookPatchUnevaluated")}\n`)
+    appendAudit({ verdict: "unevaluated", tool: "apply_patch", filePath: null })
+    return 0
+  }
   const deltas = extractPatchDeltas(text)
-  if (deltas.length === 0) return 0
+  if (deltas.length === 0) {
+    if (patchParseFailed(text, deltas)) {
+      process.stderr.write(`${T("hookPatchUnevaluated")}\n`)
+      appendAudit({ verdict: "unevaluated", tool: "apply_patch", filePath: null })
+    }
+    return 0
+  }
   const root = payloadRoot(cwd)
   const loaded = configOrError(root)
   if (loaded.error) return 2
@@ -130,7 +153,13 @@ export async function cmdPreTool() {
   const envelope = normalizeHookEnvelope(payload)
   const ti = envelope.toolInput
   const shaped = shapeTool(envelope.toolName, ti)
-  if (shaped === null) return 0
+  if (shaped === null) {
+    if (!isReadOnlyToolName(envelope.toolName)) {
+      process.stderr.write(`${T("hookUnknownTool", String(envelope.toolName ?? "").slice(0, 80))}\n`)
+      appendAudit({ verdict: "unevaluated", tool: String(envelope.toolName ?? "").slice(0, 80), filePath: null })
+    }
+    return 0
+  }
   if (shaped === "apply_patch") return preToolPatch(ti, envelope.cwd, envelope.copilotNative)
   const root = payloadRoot(envelope.cwd)
   const loaded = configOrError(root)

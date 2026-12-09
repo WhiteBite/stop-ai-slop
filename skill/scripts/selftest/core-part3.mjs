@@ -541,8 +541,8 @@ export async function runCorePart3({ check, skip, runCli, selfPath, dir, narrati
     const shapeReadPass = preTool({ tool_name: "strReplaceEditor", tool_input: { file_path: join(dir, "x.ts") } })
     const shapeExecPass = preTool({ tool_name: "runInTerminal", tool_input: { command: "apply_patch <<'EOF'\n*** Begin Patch\n+// было\n" } })
     check(
-      "pretool-shape-read-pass: неизвестный read без content и exec-имя с patch-текстом [exit 0]",
-      shapeReadPass.status === 0 && shapeReadPass.stderr === "" && shapeExecPass.status === 0 && shapeExecPass.stderr === "",
+      "pretool-shape-read-pass: неизвестный инструмент падает громко, exec-имя с patch-текстом молчит [exit 0]",
+      shapeReadPass.status === 0 && shapeReadPass.stderr.includes("cannot be evaluated") && shapeExecPass.status === 0 && shapeExecPass.stderr === "",
       `read: exit ${shapeReadPass.status}: ${shapeReadPass.stderr}; exec: exit ${shapeExecPass.status}: ${shapeExecPass.stderr}`,
     )
     const regressWrite = preTool({

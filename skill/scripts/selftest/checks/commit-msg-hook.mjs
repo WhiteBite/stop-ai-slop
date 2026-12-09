@@ -159,6 +159,28 @@ export default async function ({ check, runCli, selfPath }) {
       operationalError.status !== 0,
       `commit ${operationalError.status}: ${operationalError.out.slice(0, 500)}`,
     )
+    const findingsScanner = join(openDir, "findings-scan.mjs").split(sep).join("/")
+    writeFileSync(join(openDir, "findings-scan.mjs"), 'console.log("src/a.ts:1 vend/step-numbered [error] step-numbered comment")\nconsole.log("slop-gate: 1 finding(s), 1 error(s)")\nprocess.exit(1)\n')
+    writeFileSync(hookPath, originalHook.split(abs).join(findingsScanner))
+    writeFileSync(join(openDir, "a.ts"), "const x = 1\nconst y = 2\nconst z = 3\nconst w = 4\n")
+    git(openDir, ["add", "a.ts"])
+    const findingsCommit = git(openDir, ["commit", "-m", CLEAN_MESSAGE])
+    check(
+      "commit-msg-hook: open mode still blocks exit 1 with slop findings [nonzero]",
+      findingsCommit.status !== 0,
+      `commit ${findingsCommit.status}: ${findingsCommit.out.slice(0, 500)}`,
+    )
+    const degradedScanner = join(openDir, "degraded-scan.mjs").split(sep).join("/")
+    writeFileSync(join(openDir, "degraded-scan.mjs"), 'console.error("Error: some scanner-internal failure without findings")\nprocess.exit(1)\n')
+    writeFileSync(hookPath, originalHook.split(abs).join(degradedScanner))
+    writeFileSync(join(openDir, "a.ts"), "const x = 1\nconst y = 2\nconst z = 3\nconst w = 4\nconst v = 5\n")
+    git(openDir, ["add", "a.ts"])
+    const degradedCommit = git(openDir, ["commit", "-m", CLEAN_MESSAGE])
+    check(
+      "commit-msg-hook: open mode passes exit 1 without findings, loudly [exit 0]",
+      degradedCommit.status === 0 && degradedCommit.out.includes("hook-failure=open"),
+      `commit ${degradedCommit.status}: ${degradedCommit.out.slice(0, 500)}`,
+    )
   } finally {
     rmSync(openDir, { recursive: true, force: true })
   }

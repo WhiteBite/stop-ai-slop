@@ -9,7 +9,7 @@ appendAudit({ event: "loaded" })
 function guard(tool: string, args: Record<string, unknown>) {
   const result = evaluateEdit(tool, args)
   if (!result.evaluated) {
-    if (result.reason === "unparsed") appendAudit({ verdict: "unevaluated", tool, filePath: result.filePath })
+    if (result.reason === "unparsed" || result.reason === "patch-unparsed" || result.reason === "unknown-tool") appendAudit({ verdict: "unevaluated", tool, filePath: result.filePath })
     return
   }
   if (!result.blocked) {

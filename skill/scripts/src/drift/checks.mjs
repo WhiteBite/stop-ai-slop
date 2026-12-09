@@ -46,20 +46,43 @@ const PY_STDLIB = new Set([
   "zipapp", "zipfile", "zipimport", "zlib", "zoneinfo", "__future__",
 ])
 
-function readJsonSafe(path) {
+function readJsonSafe(path, problems) {
   const input = readAuxText(path, `drift metadata ${path}`)
   if (input === null) return null
-  try { return JSON.parse(input.text) } catch { return null }
+  try { return JSON.parse(input.text) } catch (error) {
+    if (Array.isArray(problems)) problems.push({ path, detail: error instanceof Error ? error.message : String(error) })
+    return null
+  }
 }
 
-export function findNearestPackageJson(root, relFile) {
+export function manifestParseFindings(root, problems) {
+  const seen = new Set()
+  const findings = []
+  for (const { path, detail } of problems) {
+    if (seen.has(path)) continue
+    seen.add(path)
+    const rel = toRel(root, path)
+    findings.push({
+      rel,
+      rule: "drift/manifest-unparseable",
+      severity: "advisory",
+      lineNo: 1,
+      lines: [],
+      reason: `manifest ${rel} is not valid JSON (${detail}); dependency analysis treats it as absent`,
+      fixHint: `fix the JSON syntax in ${rel} so dependency declarations are visible to drift analysis`,
+    })
+  }
+  return findings
+}
+
+export function findNearestPackageJson(root, relFile, problems) {
   let dir = resolve(root, dirname(relFile))
   const normRoot = resolve(root)
   const pkgs = []
   while (true) {
     const fromRoot = relative(normRoot, dir)
     if (fromRoot === ".." || fromRoot.startsWith(".." + sep) || isAbsolute(fromRoot)) break
-    const parsed = readJsonSafe(join(dir, "package.json"))
+    const parsed = readJsonSafe(join(dir, "package.json"), problems)
     if (parsed) pkgs.push({ dir, pkg: parsed })
     if (dir === normRoot) break
     dir = dirname(dir)
@@ -364,11 +387,12 @@ export function checkUnresolvedImports(paths, root, opts) {
   const goManifest = loadGoRequires(root)
   const pkgCache = new Map()
   const findings = []
+  const manifestProblems = []
 
   const getDeclaredJs = (rel) => {
     const dir = posix.dirname(rel)
     if (!pkgCache.has(dir)) {
-      const pkgs = findNearestPackageJson(root, rel)
+      const pkgs = findNearestPackageJson(root, rel, manifestProblems)
       pkgCache.set(dir, { hasPkg: pkgs.length > 0, names: collectDeclaredJsPackages(pkgs), pkgs })
     }
     return pkgCache.get(dir)
@@ -390,6 +414,7 @@ export function checkUnresolvedImports(paths, root, opts) {
     }
   }
 
+  findings.push(...manifestParseFindings(root, manifestProblems))
   return findings
 }
 
@@ -649,7 +674,8 @@ export function checkBrokenDocRefs(root, opts = {}) {
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
   const docs = collectDocTargets(root)
   if (docs.length === 0) return []
-  const rootPkg = readJsonSafe(join(root, "package.json"))
+  const manifestProblems = []
+  const rootPkg = readJsonSafe(join(root, "package.json"), manifestProblems)
   const rootScripts = rootPkg && typeof rootPkg.scripts === "object" && rootPkg.scripts !== null ? rootPkg.scripts : null
   const documentCache = new Map()
   const symbolCache = new Map()
@@ -717,6 +743,7 @@ export function checkBrokenDocRefs(root, opts = {}) {
     }
   }
 
+  findings.push(...manifestParseFindings(root, manifestProblems))
   return findings
 }
 

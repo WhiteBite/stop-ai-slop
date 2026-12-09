@@ -156,13 +156,16 @@ export function evaluateEdit(tool, args, opts) {
   const filePathArg = typeof raw.filePath === "string" ? raw.filePath : typeof raw.file_path === "string" ? raw.file_path : null
   const shaped = typeof tool === "string" ? shapeTool(tool, raw) : null
   if (shaped === null) {
-    return { tool, evaluated: false, blocked: false, reason: "not-shape", filePath: filePathArg, addedCount: 0, violations: [], message: null }
+    const reason = isReadOnlyToolName(tool) ? "not-shape" : "unknown-tool"
+    return { tool, evaluated: false, blocked: false, reason, filePath: filePathArg, addedCount: 0, violations: [], message: null }
   }
   if (shaped === "apply_patch") {
     const text = [raw.command, raw.input, raw.patch, raw.text].find((v) => typeof v === "string")
     const deltas = typeof text === "string" ? extractPatchDeltas(text) : []
     if (deltas.length === 0) {
-      return { tool: shaped, evaluated: false, blocked: false, reason: "no-target", filePath: null, addedCount: 0, violations: [], message: null }
+      const parseFailed = typeof text !== "string" || patchParseFailed(text, deltas)
+      const reason = parseFailed ? "patch-unparsed" : "no-target"
+      return { tool: shaped, evaluated: false, blocked: false, reason, filePath: null, addedCount: 0, violations: [], message: null }
     }
     const groups = []
     let addedCount = 0
@@ -243,4 +246,26 @@ export function extractPatchDeltas(patchText) {
     out.push({ filePath, added })
   }
   return out
+}
+
+// Zero deltas are absence only when the payload is a well-formed patch with no code additions;
+// missing directives or a truncated body mean the parser never saw the edit, which is not absence.
+export function patchParseFailed(text, deltas) {
+  if (deltas.length > 0 || !text.includes("*** Begin Patch")) return false
+  let sawDirective = false
+  let sawContent = false
+  let sawEnd = false
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("*** Add File: ") || line.startsWith("*** Update File: ") || line.startsWith("*** Delete File: ")) sawDirective = true
+    else if (line.startsWith("*** End Patch")) sawEnd = true
+    else if (line.startsWith("+")) sawContent = true
+  }
+  if (!sawDirective) return true
+  return !sawContent && !sawEnd
+}
+
+// Null shape is absence only for read-only names; anything else may be a mutating tool we do not know.
+export function isReadOnlyToolName(tool) {
+  const name = String(tool ?? "").toLowerCase()
+  return name === "" || PRE_TOOL_READ_ONLY.test(name)
 }
