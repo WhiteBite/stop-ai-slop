@@ -33,6 +33,58 @@ fn root_check(root: &Path) -> Result<(), String> {
     attributes(&root.join(".gitattributes"))
 }
 
+fn check_name(
+    root: &Path,
+    index: usize,
+    name: &str,
+    seen: &mut HashSet<PathBuf>,
+) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("empty Git diff name".into());
+    }
+    if index >= 100_000 || name.len() > 4096 {
+        return Err("Git diff name list exceeds limits".into());
+    }
+    let parts: Vec<_> = name.split('/').collect();
+    if Path::new(name).is_absolute()
+        || parts.len() > 129
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || *p == "." || *p == "..")
+        || (cfg!(windows) && name.contains(['\\', ':']))
+    {
+        return Err("unsafe Git diff name".into());
+    }
+    let mut dir = root.to_path_buf();
+    for part in &parts[..parts.len().saturating_sub(1)] {
+        dir.push(part);
+        if !seen.insert(dir.clone()) {
+            continue;
+        }
+        if seen.len() > 10_000 {
+            return Err("Git attributes preflight exceeds 10000 directories".into());
+        }
+        let meta = match fs::symlink_metadata(&dir) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => break,
+            Err(error) => {
+                return Err(format!(
+                    "Git attributes directory {}: {error}",
+                    dir.display()
+                ))
+            }
+        };
+        if !meta.is_dir() || meta.file_type().is_symlink() {
+            return Err(format!(
+                "unsafe Git attributes directory: {}",
+                dir.display()
+            ));
+        }
+        attributes(&dir.join(".gitattributes"))?;
+    }
+    Ok(())
+}
+
 fn names(root: &Path, bytes: &[u8], seen: &mut HashSet<PathBuf>) -> Result<(), String> {
     if !bytes.is_empty() && !bytes.ends_with(&[0]) {
         return Err("incomplete Git diff name list".into());
@@ -41,50 +93,8 @@ fn names(root: &Path, bytes: &[u8], seen: &mut HashSet<PathBuf>) -> Result<(), S
         return Ok(());
     }
     for (index, name) in bytes[..bytes.len() - 1].split(|b| *b == 0).enumerate() {
-        if name.is_empty() {
-            return Err("empty Git diff name".into());
-        }
-        if index >= 100_000 || name.len() > 4096 {
-            return Err("Git diff name list exceeds limits".into());
-        }
         let name = str::from_utf8(name).map_err(|_| "Git diff name list contains invalid UTF-8")?;
-        let parts: Vec<_> = name.split('/').collect();
-        if Path::new(name).is_absolute()
-            || parts.len() > 129
-            || parts
-                .iter()
-                .any(|p| p.is_empty() || *p == "." || *p == "..")
-            || (cfg!(windows) && name.contains(['\\', ':']))
-        {
-            return Err("unsafe Git diff name".into());
-        }
-        let mut dir = root.to_path_buf();
-        for part in &parts[..parts.len().saturating_sub(1)] {
-            dir.push(part);
-            if !seen.insert(dir.clone()) {
-                continue;
-            }
-            if seen.len() > 10_000 {
-                return Err("Git attributes preflight exceeds 10000 directories".into());
-            }
-            let meta = match fs::symlink_metadata(&dir) {
-                Ok(meta) => meta,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => break,
-                Err(error) => {
-                    return Err(format!(
-                        "Git attributes directory {}: {error}",
-                        dir.display()
-                    ))
-                }
-            };
-            if !meta.is_dir() || meta.file_type().is_symlink() {
-                return Err(format!(
-                    "unsafe Git attributes directory: {}",
-                    dir.display()
-                ));
-            }
-            attributes(&dir.join(".gitattributes"))?;
-        }
+        check_name(root, index, name, seen)?;
     }
     Ok(())
 }
@@ -108,8 +118,12 @@ fn check_git_path(root: &Path, output: &[u8]) -> Result<(), String> {
     attributes(&root.join(path))
 }
 
-// Name-only worktree diffs can consult attributes, so inspect index and base tree first.
-pub(crate) fn trees(root: &Path, reference: Option<&str>) -> Result<(), String> {
+// WHY: worktree diffs can consult attributes, so inspect index and base tree first.
+pub(crate) fn trees(
+    root: &Path,
+    reference: Option<&str>,
+    index_names: Option<&[&str]>,
+) -> Result<(), String> {
     root_check(root)?;
     let info = git(root, &["rev-parse", "--git-path", "info/attributes"], 4096)?;
     if !info.success {
@@ -140,15 +154,21 @@ pub(crate) fn trees(root: &Path, reference: Option<&str>) -> Result<(), String> 
         return Err("Git global attributes path lookup failed".into());
     }
     let mut seen = HashSet::new();
-    let index = git(
-        root,
-        &["-c", "core.fsmonitor=false", "ls-files", "--cached", "-z"],
-        32 * 1024 * 1024,
-    )?;
-    if !index.success {
-        return Err("Git index path enumeration failed".into());
+    if let Some(index_names) = index_names {
+        for (index, name) in index_names.iter().enumerate() {
+            check_name(root, index, name, &mut seen)?;
+        }
+    } else {
+        let index = git(
+            root,
+            &["-c", "core.fsmonitor=false", "ls-files", "--cached", "-z"],
+            32 * 1024 * 1024,
+        )?;
+        if !index.success {
+            return Err("Git index path enumeration failed".into());
+        }
+        names(root, &index.stdout, &mut seen)?;
     }
-    names(root, &index.stdout, &mut seen)?;
     let head = if reference.is_none() {
         let out = git(
             root,

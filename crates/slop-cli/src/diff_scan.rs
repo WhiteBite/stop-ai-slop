@@ -99,14 +99,12 @@ fn file_suppressions(lines: &[AddedLine], profile: &Profile) -> Option<HashSet<S
     }
 }
 
-pub fn scan_diff(
+pub fn scan_diff_input(
     root: &Path,
-    diff_ref: Option<&str>,
+    input: &crate::git_diff_input::Input,
     config: &Config,
 ) -> Result<Option<Vec<Finding>>, String> {
-    let Some(diff) = crate::git_diff_input::read(root, diff_ref)? else {
-        return Ok(None);
-    };
+    let diff = &input.diff;
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let gen = GeneratedOptions {
         git_attributes: &attributes,
@@ -116,7 +114,7 @@ pub fn scan_diff(
         ..Default::default()
     };
     let mut all = Vec::new();
-    for (file, lines) in parse_diff(&diff) {
+    for (file, lines) in parse_diff(diff) {
         if !is_code_path(&file, true) || config.excluded(&file) {
             continue;
         }

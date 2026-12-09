@@ -11,9 +11,34 @@ pub(crate) fn scan(
     layer: &str,
     include_comments: bool,
 ) -> Result<Option<Vec<Finding>>, String> {
+    let input = match &options.mode {
+        crate::ScanMode::Staged => crate::git_diff_input::read_shared(root, None)?,
+        crate::ScanMode::Diff(reference) => {
+            crate::git_diff_input::read_shared(root, Some(reference))?
+        }
+        _ => None,
+    };
+    scan_with_input(
+        root,
+        options,
+        config,
+        layer,
+        include_comments,
+        input.as_ref(),
+    )
+}
+
+pub(crate) fn scan_with_input(
+    root: &Path,
+    options: &Options,
+    config: &Config,
+    layer: &str,
+    include_comments: bool,
+    input: Option<&crate::git_diff_input::Input>,
+) -> Result<Option<Vec<Finding>>, String> {
     let mut findings = Vec::new();
     if include_comments {
-        let Some(items) = scan_l1(root, options, config)? else {
+        let Some(items) = scan_l1(root, options, config, input)? else {
             return Ok(None);
         };
         findings.extend(items);
@@ -23,10 +48,10 @@ pub(crate) fn scan(
             continue;
         }
         let items = match name {
-            "integrity" => integrity_scan(root, options, config)?,
-            "arch" => arch_scan(root, options, config)?,
-            "drift" => drift_scan(root, options, config)?,
-            "clones" => clone_scan(root, options, config)?,
+            "integrity" => integrity_scan(root, options, config, input)?,
+            "arch" => arch_scan(root, options, config, input)?,
+            "drift" => drift_scan(root, options, config, input)?,
+            "clones" => clone_scan(root, options, config, input)?,
             _ => unreachable!(),
         };
         let Some(items) = items else { return Ok(None) };

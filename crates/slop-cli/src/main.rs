@@ -1031,43 +1031,51 @@ fn config_load_error(error: config::ConfigError) -> String {
 fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root.to_path_buf();
     let config = config::Config::load(&root).map_err(config_load_error)?;
-    if matches!(options.mode, ScanMode::Staged) {
-        staged_consistency::check(&root).map_err(|e| format!("slop-gate: git error: {e}"))?;
+    let diff_input = match &options.mode {
+        ScanMode::Staged => git_diff_input::read_shared(&root, None)?,
+        ScanMode::Diff(reference) => git_diff_input::read_shared(&root, Some(reference))?,
+        _ => None,
+    };
+    if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) && diff_input.is_none() {
+        return Ok(None);
     }
+    let input = diff_input.as_ref();
     if options.harness {
-        return harness::scan(&root, options, &config, "all", true);
+        return harness::scan_with_input(&root, options, &config, "all", true, input);
     }
     if options.drift {
-        return drift_scan(&root, options, &config);
+        return drift_scan(&root, options, &config, input);
     }
     if options.arch {
-        return arch_scan(&root, options, &config);
+        return arch_scan(&root, options, &config, input);
     }
     if options.clones {
-        return clone_scan(&root, options, &config);
+        return clone_scan(&root, options, &config, input);
     }
     if options.ui {
-        return ui_scan(&root, options, &config);
+        return ui_scan(&root, options, &config, input);
     }
     if options.prose {
-        return prose_scan(&root, options, &config);
+        return prose_scan(&root, options, &config, input);
     }
     if options.integrity {
-        return integrity_scan(&root, options, &config);
+        return integrity_scan(&root, options, &config, input);
     }
-    scan_l1(&root, options, &config)
+    scan_l1(&root, options, &config, input)
 }
 
 fn scan_l1(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
     let root = root.to_path_buf();
-    match &options.mode {
-        ScanMode::Staged => return diff_scan::scan_diff(&root, None, config),
-        ScanMode::Diff(reference) => return diff_scan::scan_diff(&root, Some(reference), config),
-        _ => (),
+    if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) {
+        let Some(input) = input else {
+            return Ok(None);
+        };
+        return diff_scan::scan_diff_input(&root, input, config);
     }
     let findings = scan_l1_unmasked(&root, options, config)?;
     let baseline = Baseline::load(&root)
@@ -1231,6 +1239,7 @@ fn integrity_scan(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
@@ -1241,18 +1250,15 @@ fn integrity_scan(
         ..Default::default()
     };
     if matches!(options.mode, ScanMode::Staged | ScanMode::Diff(_)) {
-        let reference = match &options.mode {
-            ScanMode::Staged => None,
-            ScanMode::Diff(reference) => Some(reference.as_str()),
-            _ => unreachable!(),
-        };
-        let Some(diff) = git_diff_input::read(root, reference)? else {
+        let Some(input) = input else {
             return Ok(None);
         };
-        let findings =
-            slop_integrity::diff::check_integrity_diff(&diff, Some(root), &generated, &|rel| {
-                config.excluded(rel)
-            })?;
+        let findings = slop_integrity::diff::check_integrity_diff(
+            &input.diff,
+            Some(root),
+            &generated,
+            &|rel| config.excluded(rel),
+        )?;
         return Ok(Some(config.apply(findings)));
     }
     let mut files: BTreeSet<_> = collect(root, &options.paths)?.into_iter().collect();
@@ -1315,29 +1321,25 @@ fn collect_prose(root: &Path, path: &Path, config: &config::Config, out: &mut BT
 }
 
 fn changed_for_mode(
-    root: &Path,
     mode: &ScanMode,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Option<HashSet<String>>>, String> {
     if !matches!(mode, ScanMode::Staged | ScanMode::Diff(_)) {
         return Ok(Some(None));
     }
-    let reference = match mode {
-        ScanMode::Staged => None,
-        ScanMode::Diff(reference) => Some(reference.as_str()),
-        _ => unreachable!(),
-    };
-    let Some(diff) = git_diff_input::read(root, reference)? else {
+    let Some(input) = input else {
         return Ok(None);
     };
-    Ok(Some(Some(slop_integrity::diff::changed_paths(&diff))))
+    Ok(Some(Some(input.changed.clone())))
 }
 
 fn drift_scan(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
-    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+    let Some(changed) = changed_for_mode(&options.mode, input)? else {
         return Ok(None);
     };
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
@@ -1455,8 +1457,9 @@ fn arch_scan(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
-    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+    let Some(changed) = changed_for_mode(&options.mode, input)? else {
         return Ok(None);
     };
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
@@ -1574,8 +1577,9 @@ fn clone_scan(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
-    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+    let Some(changed) = changed_for_mode(&options.mode, input)? else {
         return Ok(None);
     };
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
@@ -1649,8 +1653,9 @@ fn ui_scan(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
-    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+    let Some(changed) = changed_for_mode(&options.mode, input)? else {
         return Ok(None);
     };
     let project = slop_ui::project::load_project(root, &config.ui_allow_tokens)?;
@@ -1718,6 +1723,7 @@ fn prose_scan(
     root: &Path,
     options: &Options,
     config: &config::Config,
+    input: Option<&git_diff_input::Input>,
 ) -> Result<Option<Vec<Finding>>, String> {
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
@@ -1727,7 +1733,7 @@ fn prose_scan(
         scan_generated: config.scan_generated,
         ..Default::default()
     };
-    let Some(changed) = changed_for_mode(root, &options.mode)? else {
+    let Some(changed) = changed_for_mode(&options.mode, input)? else {
         return Ok(None);
     };
     let prose_options = slop_prose::Options {

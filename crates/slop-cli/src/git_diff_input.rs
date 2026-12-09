@@ -1,6 +1,11 @@
-use std::{path::Path, str};
+use std::{collections::HashSet, path::Path, str};
 
 const LIMIT: usize = 64 * 1024 * 1024;
+
+pub(crate) struct Input {
+    pub(crate) diff: String,
+    pub(crate) changed: HashSet<String>,
+}
 
 fn run(root: &Path, args: &[&str], limit: usize) -> Result<Vec<u8>, String> {
     let out = crate::git_process::run(args, root, limit)?.ok_or("git unavailable")?;
@@ -28,7 +33,7 @@ fn validate_headers(diff: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, String> {
+fn read_input(root: &Path, reference: Option<&str>) -> Result<Option<Input>, String> {
     if reference.is_some_and(|reference| {
         reference.is_empty()
             || reference.len() > 1024
@@ -64,15 +69,50 @@ pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, Stri
     } else {
         None
     };
-    if !run(
+    let index = run(
         root,
-        &["-c", "core.fsmonitor=false", "ls-files", "--unmerged", "-z"],
+        &[
+            "-c",
+            "core.fsmonitor=false",
+            "ls-files",
+            "--cached",
+            "--stage",
+            "-z",
+        ],
         32 * 1024 * 1024,
-    )?
-    .is_empty()
-    {
-        return Err("unmerged Git index is unsupported for diff".into());
-    }
+    )?;
+    let entries = crate::staged_consistency::parse_index(&index);
+    let index_names = match entries {
+        Ok(entries) => {
+            if crate::staged_consistency::has_unmerged(&entries) {
+                return Err("unmerged Git index is unsupported for diff".into());
+            }
+            entries.iter().map(|entry| entry.path).collect::<Vec<_>>()
+        }
+        Err(error) if reference.is_none() => return Err(error),
+        // WHY: cached-shaped output lacks object ids; commit diffs need a separate conflict check.
+        Err(error) => {
+            if !index.ends_with(&[0]) {
+                return Err("incomplete Git diff name list".into());
+            }
+            let text = str::from_utf8(&index[..index.len() - 1])
+                .map_err(|_| "Git diff name list contains invalid UTF-8")?;
+            let names = text.split('\0').collect::<Vec<_>>();
+            if names.iter().any(|name| name.contains('\t')) {
+                return Err(error);
+            }
+            if !run(
+                root,
+                &["-c", "core.fsmonitor=false", "ls-files", "--unmerged", "-z"],
+                32 * 1024 * 1024,
+            )?
+            .is_empty()
+            {
+                return Err("unmerged Git index is unsupported for diff".into());
+            }
+            names
+        }
+    };
     let mut args = vec![
         "-c",
         "core.quotepath=false",
@@ -90,7 +130,7 @@ pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, Stri
         "--src-prefix=a/",
         "--dst-prefix=b/",
     ]);
-    crate::git_attribute_preflight::trees(root, resolved.as_deref())?;
+    crate::git_attribute_preflight::trees(root, resolved.as_deref(), Some(&index_names))?;
     let mut patch_args = args.clone();
     patch_args.extend(["-U0", "--"]);
     let bytes = run(root, &patch_args, LIMIT)?;
@@ -156,6 +196,12 @@ pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, Stri
         validate_headers(patch)?;
         text.push_str(patch);
     }
+    let ordered = if reference.is_none() {
+        crate::staged_consistency::check_bytes(root, &text, &index)?
+    } else {
+        crate::staged_consistency::changed_paths_ordered(&text)?
+    };
+    let changed = ordered.into_iter().collect();
     // WHY: integrity's downstream reader must not follow obvious unsafe entries.
     #[cfg(unix)]
     {
@@ -193,5 +239,16 @@ pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, Stri
             }
         }
     }
-    Ok(Some(text))
+    Ok(Some(Input {
+        diff: text,
+        changed,
+    }))
+}
+
+pub(crate) fn read_shared(root: &Path, reference: Option<&str>) -> Result<Option<Input>, String> {
+    read_input(root, reference)
+}
+
+pub fn read(root: &Path, reference: Option<&str>) -> Result<Option<String>, String> {
+    Ok(read_input(root, reference)?.map(|input| input.diff))
 }
