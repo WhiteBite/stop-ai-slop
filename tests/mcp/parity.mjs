@@ -49,7 +49,7 @@ function maskVersion(value) {
   if (Array.isArray(value)) return value.map(maskVersion)
   if (value && typeof value === "object") {
     const out = {}
-    for (const [k, v] of Object.entries(value)) out[k] = k === "serverInfo" && v && typeof v === "object" ? { ...v, version: "<version>" } : maskVersion(v)
+    for (const [k, v] of Object.entries(value)) out[k] = (k === "serverInfo" || k === "io.modelcontextprotocol/serverInfo") && v && typeof v === "object" ? { ...v, version: "<version>" } : maskVersion(v)
     return out
   }
   return value

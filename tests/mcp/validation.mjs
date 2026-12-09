@@ -31,7 +31,8 @@ try {
   assert.equal(result.error, undefined, result.error?.message); assert.equal(result.status, 0, result.stderr)
   const responses = result.stdout.trim().split("\n").map(JSON.parse)
   assert.equal(responses.length, requests.length - 1)
-  for (let i = 1; i <= 9; i++) { assert.equal(responses[i].id, i); assert.equal(responses[i].result.isError, true, JSON.stringify(inputs[i - 1])); assert.equal(responses[i].result.resultType, "complete") }
+  for (let i = 1; i <= 7; i++) { assert.equal(responses[i].id, i); assert.equal(responses[i].result.isError, true, JSON.stringify(inputs[i - 1])); assert.equal(responses[i].result.resultType, "complete") }
+  for (const i of [8, 9]) { assert.equal(responses[i].id, i); assert.equal(responses[i].error?.code, -32602, JSON.stringify(inputs[i - 1])); assert.equal(responses[i].result, undefined) }
   assert.equal(responses[10].result.isError, undefined); assert.match(responses[10].result.content[0].text, /integrity\/empty-catch/)
   assert.equal(responses[11].result.isError, true)
   for (const index of [12, 13]) {

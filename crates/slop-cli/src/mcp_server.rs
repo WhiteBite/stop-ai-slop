@@ -260,7 +260,8 @@ mod tests {
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2026-07-28\"}}\n",
             "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n",
             "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_explain\",\"arguments\":{\"ruleId\":\"multi-line-comment\"}}}\n",
-            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_scan\",\"arguments\":[]}}\n"
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"slop_scan\",\"arguments\":[]}}\n",
+            "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"no_such_tool\",\"arguments\":{}}}\n"
         );
         serve(Cursor::new(input), &mut output, Language::En).unwrap();
         let messages: Vec<Value> = std::str::from_utf8(&output)
@@ -274,6 +275,36 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("multi-line-comment"));
-        assert_eq!(messages[2]["result"]["isError"], true);
+        assert_eq!(messages[2]["error"]["code"], -32602);
+        assert_eq!(messages[3]["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn modern_discovery_and_stateless_requests_do_not_need_initialize() {
+        let meta = json!({"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}});
+        let requests = [
+            json!({"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":meta.clone()}}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":meta}}),
+            json!({"jsonrpc":"2.0","id":3,"method":"no/such-method"}),
+        ];
+        let input = requests
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        let mut output = Vec::new();
+        serve(Cursor::new(input), &mut output, Language::En).unwrap();
+        let messages: Vec<Value> = std::str::from_utf8(&output)
+            .unwrap()
+            .lines()
+            .map(|s| serde_json::from_str(s).unwrap())
+            .collect();
+        assert_eq!(messages[0]["result"]["resultType"], "complete");
+        assert_eq!(messages[0]["result"]["ttlMs"], 3_600_000);
+        assert_eq!(messages[0]["result"]["cacheScope"], "public");
+        assert_eq!(messages[1]["result"]["resultType"], "complete");
+        assert_eq!(messages[1]["result"]["ttlMs"], 3_600_000);
+        assert_eq!(messages[2]["error"]["code"], -32601);
     }
 }

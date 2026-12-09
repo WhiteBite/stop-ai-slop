@@ -59,13 +59,16 @@ export default async function ({ check, runCli, selfPath, dir }) {
     callOk(8) && callResult(8).resultType === undefined,
     String(JSON.stringify(callResult(8))).slice(0, 300),
   )
-  const listClean = [3, 6, 9, 12].every((id) => {
+  const listShape = (id, modern) => {
     const result = byId.get(id)?.result
-    return Array.isArray(result?.tools) && result.tools.length === 5 && result.resultType === undefined
-  })
+    const base = Array.isArray(result?.tools) && result.tools.length === 5
+    return modern
+      ? base && result.resultType === "complete" && result.ttlMs === 3600000 && result.cacheScope === "public"
+      : base && result.resultType === undefined && result.ttlMs === undefined && result.cacheScope === undefined
+  }
   check(
-    "mcp-resulttype-tools-list: tools/list без resultType при любой negotiate-версии",
-    listClean,
+    "mcp-resulttype-tools-list: resultType и cache hints только при negotiate 2026-07-28",
+    listShape(3, false) && listShape(6, true) && listShape(9, false) && listShape(12, true),
     [3, 6, 9, 12].map((id) => String(JSON.stringify(byId.get(id))).slice(0, 200)).join(" | "),
   )
   check(
@@ -100,6 +103,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }),
     JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "no_such_tool", arguments: {} } }),
     JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "slop_explain", arguments: { ruleId: "no-such-rule" } } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "slop_scan", arguments: null } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "slop_scan", arguments: [] } }),
   ])
   let protoParsed = null
   let protoJson = true
@@ -115,14 +120,64 @@ export default async function ({ check, runCli, selfPath, dir }) {
     `exit ${proto.status}: ${proto.out.slice(0, 300)}`,
   )
   check(
-    "mcp-unknown-tool: tools/call с неизвестным именем → isError",
-    protoJson && protoById.get(3)?.result?.isError === true,
+    "mcp-unknown-tool: tools/call с неизвестным именем → protocol error -32602",
+    protoJson && protoById.get(3)?.error?.code === -32602 && protoById.get(3)?.result === undefined,
     String(JSON.stringify(protoById.get(3))).slice(0, 300),
   )
   check(
     "mcp-unknown-ruleid: slop_explain с неизвестным ruleId → isError",
     protoJson && protoById.get(4)?.result?.isError === true,
     String(JSON.stringify(protoById.get(4))).slice(0, 300),
+  )
+  check(
+    "mcp-arguments-shape: arguments null/[] → protocol error -32602",
+    protoJson && protoById.get(5)?.error?.code === -32602 && protoById.get(6)?.error?.code === -32602,
+    String(JSON.stringify([protoById.get(5), protoById.get(6)])).slice(0, 300),
+  )
+
+  const modernMeta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} }
+  const modernParams = { _meta: modernMeta }
+  const modern = runSession([
+    JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover", params: modernParams }),
+    JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: modernParams }),
+    JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { ...modernParams, name: "slop_explain", arguments: { ruleId: "changelog-marker" } } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/list" }),
+    JSON.stringify({ jsonrpc: "2.0", id: 5, method: "no/such-method" }),
+    JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/list", params: { _meta: { ...modernMeta, "io.modelcontextprotocol/protocolVersion": "2999-01-01" } } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } } }),
+  ])
+  let modernParsed = null
+  let modernJson = true
+  try {
+    modernParsed = parseSession(modern.out)
+  } catch {
+    modernJson = false
+  }
+  const modernById = new Map((modernParsed ?? []).filter((r) => typeof r === "object" && r !== null && "id" in r).map((r) => [r.id, r]))
+  const discover = modernById.get(1)?.result
+  check(
+    "mcp-discover-stateless: server/discover без initialize → supportedVersions/capabilities/identity/cache hints",
+    modernJson && discover?.resultType === "complete" && Array.isArray(discover.supportedVersions) && discover.supportedVersions.includes("2026-07-28") &&
+      typeof discover.capabilities?.tools === "object" && discover._meta?.["io.modelcontextprotocol/serverInfo"]?.name === "stop-ai-slop" &&
+      discover.ttlMs === 3600000 && discover.cacheScope === "public",
+    `exit ${modern.status}: ${String(JSON.stringify(modernById.get(1))).slice(0, 300)}`,
+  )
+  check(
+    "mcp-modern-stateless: _meta 2026-07-28 открывает tools/list и tools/call без legacy handshake",
+    modernJson && modernById.get(2)?.result?.resultType === "complete" && modernById.get(2)?.result?.ttlMs === 3600000 &&
+      modernById.get(2)?.result?.cacheScope === "public" && modernById.get(3)?.result?.resultType === "complete" && modernById.get(3)?.result?.isError !== true,
+    String(JSON.stringify([modernById.get(2), modernById.get(3)])).slice(0, 400),
+  )
+  check(
+    "mcp-modern-meta-required: без _meta stateless-доступа нет, неизвестный метод до initialize → -32601",
+    modernJson && modernById.get(4)?.error?.code === -32002 && modernById.get(5)?.error?.code === -32601,
+    String(JSON.stringify([modernById.get(4), modernById.get(5)])).slice(0, 300),
+  )
+  check(
+    "mcp-modern-meta-validation: unsupported version → -32022, отсутствующие clientCapabilities → -32602",
+    modernJson && modernById.get(6)?.error?.code === -32022 && modernById.get(6)?.error?.data?.requested === "2999-01-01" &&
+      Array.isArray(modernById.get(6)?.error?.data?.supported) && modernById.get(7)?.error?.code === -32602,
+    String(JSON.stringify([modernById.get(6), modernById.get(7)])).slice(0, 400),
   )
 
   const batch = runSession([

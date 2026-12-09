@@ -8,6 +8,8 @@ const req = (id, method, params) => ({ jsonrpc: "2.0", id, method, ...(params ==
 const note = (method, params) => ({ jsonrpc: "2.0", method, ...(params === undefined ? {} : { params }) })
 const call = (id, name, args) => req(id, "tools/call", { name, arguments: args })
 const init = (id, v) => req(id, "initialize", { protocolVersion: v })
+const modernMeta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} }
+const modernParams = { _meta: modernMeta }
 
 // "tool" cases reach callTool; live text is compared only when liveText is set.
 const cases = []
@@ -59,8 +61,8 @@ add("scan cwd", call(38, "slop_scan", {}), { tool: true, liveText: true })
 add("scan single file", call(39, "slop_scan", { path: "slop.ts" }), { tool: true, liveText: true })
 add("harness integrity agent", call(40, "slop_harness", { path: ".", layer: "integrity", format: "agent" }), { tool: true })
 add("harness json format", call(41, "slop_harness", { path: ".", layer: "clones", format: "json" }), { tool: true })
-add("stub throw is isError", call(42, "throw", {}), { tool: true })
-add("stub error flag is isError", call(43, "error", { x: 1 }), { tool: true })
+add("stub throw is isError", call(42, "slop_explain", { ruleId: "throw" }), { tool: true })
+add("stub error flag is isError", call(43, "slop_explain", { ruleId: "error" }), { tool: true })
 add("tools/call missing name", req(44, "tools/call", { arguments: {} }))
 add("tools/call empty name", req(45, "tools/call", { name: "" }))
 add("tools/call null params", req(46, "tools/call", null))
@@ -104,6 +106,13 @@ for (const [i, v] of V.entries()) {
 add("session unknown version initialize", init(130, "2099-01-01"), { reset: true })
 add("session unknown version initialized", note("notifications/initialized"), { noResponse: true })
 add("session unknown version negotiates latest", call(131, "slop_explain", { ruleId: "multi-line-comment" }), { tool: true, liveText: true })
+
+add("modern discover without initialize", req(150, "server/discover", modernParams), { reset: true })
+add("modern tools/list stateless", req(151, "tools/list", modernParams))
+add("modern tools/call stateless", req(152, "tools/call", { ...modernParams, name: "slop_explain", arguments: { ruleId: "multi-line-comment" } }), { tool: true, liveText: true })
+add("modern unsupported version", req(153, "tools/list", { _meta: { ...modernMeta, "io.modelcontextprotocol/protocolVersion": "2999-01-01" } }))
+add("modern missing clientCapabilities", req(154, "tools/list", { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } }))
+add("modern absent meta still legacy-gated", req(155, "tools/list"))
 
 // --- live-only fixture cases ---
 add("fixture session initialize", init(140, V[2]), { reset: true })

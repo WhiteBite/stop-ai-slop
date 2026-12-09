@@ -9,7 +9,8 @@ const dir = mkdtempSync(join(tmpdir(), "slop-mcp-arguments-"))
 const engines = [[process.execPath, [resolve("skill/scripts/scan.mjs"), "--mcp"], "Node"]]
 if (process.argv[2]) engines.push([resolve(process.argv[2]), ["--mcp"], "native"])
 const bad = [
-  [{ name: "slop_scan", arguments: null }, "tool arguments must be an object"],
+  [{ name: "slop_scan", arguments: null }, null],
+  [{ name: "slop_scan", arguments: [] }, null],
   [{ name: "slop_scan", arguments: { paths: ["test.ts"] } }, "unknown tool argument"],
   [{ name: "slop_scan", arguments: { path: null } }, "path must be a string"],
   [{ name: "slop_scan", arguments: { path: 1 } }, "path must be a string"],
@@ -67,6 +68,11 @@ try {
     assert.equal(tools.find((t) => t.name === "slop_explain").inputSchema.properties.ruleId.minLength, 1)
     bad.forEach(([params, expected], i) => {
       const response = responses.get(i + 3)
+      if (expected === null) {
+        assert.equal(response.error?.code, -32602, `${label}: ${JSON.stringify(params)}`)
+        assert.equal(response.result, undefined, `${label}: ${JSON.stringify(params)}`)
+        return
+      }
       assert.equal(response.result?.isError, true, `${label}: ${JSON.stringify(params)}`)
       assert.equal(response.result.content[0].text, expected, `${label}: ${JSON.stringify(params)}`)
     })

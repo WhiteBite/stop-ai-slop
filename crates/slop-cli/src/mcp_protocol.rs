@@ -2,6 +2,11 @@
 use serde_json::{json, Value};
 
 pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const MODERN_PROTOCOL: &str = "2026-07-28";
+const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CLIENT_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
+const MCP_CACHE_TTL_MS: u64 = 3_600_000;
 
 pub struct Protocol {
     data: Value,
@@ -39,6 +44,26 @@ impl Protocol {
             result.insert("isError".into(), json!(true));
         }
         Value::Object(result)
+    }
+
+    fn has_result_type(&self, version: Option<&str>) -> bool {
+        version.is_some_and(|v| {
+            self.data["resultTypeProtocols"]
+                .as_array()
+                .expect("protocols")
+                .iter()
+                .any(|p| p.as_str() == Some(v))
+        })
+    }
+
+    fn complete_result(&self, mut result: Value, version: Option<&str>) -> Value {
+        if self.has_result_type(version) {
+            result
+                .as_object_mut()
+                .expect("result object")
+                .insert("resultType".into(), json!("complete"));
+        }
+        result
     }
 
     // The caller supplies the actual tool implementations.
@@ -102,37 +127,119 @@ impl Protocol {
         {
             return Some(bad_params());
         }
+        if ![
+            "initialize",
+            "ping",
+            "server/discover",
+            "tools/list",
+            "tools/call",
+        ]
+        .contains(&method)
+        {
+            return Some(
+                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not found"}}),
+            );
+        }
+        let protocols = self.data["protocols"].as_array().expect("protocols");
+        let mut meta_version = None;
+        if let Some(meta) = params.and_then(|p| p.get("_meta")) {
+            let Some(meta) = meta.as_object() else {
+                return Some(bad_params());
+            };
+            if let Some(requested) = meta.get(META_PROTOCOL_VERSION) {
+                let Some(requested) = requested.as_str().filter(|s| !s.is_empty()) else {
+                    return Some(bad_params());
+                };
+                if !protocols.iter().any(|p| p.as_str() == Some(requested)) {
+                    return Some(
+                        json!({"jsonrpc":"2.0","id":id,"error":{"code":-32022,"message":"Unsupported protocol version","data":{"requested":requested,"supported":protocols}}}),
+                    );
+                }
+                if !meta
+                    .get(META_CLIENT_CAPABILITIES)
+                    .is_some_and(Value::is_object)
+                {
+                    return Some(bad_params());
+                }
+                meta_version = Some(requested.to_owned());
+            }
+        }
         if method == "initialize" && self.negotiated.is_some() {
             return Some(
                 json!({"jsonrpc":"2.0","id":id,"error":{"code":-32002,"message":"MCP session is already initialized"}}),
             );
         }
-        if method != "initialize" && method != "ping" && !self.ready {
+        if !["initialize", "ping", "server/discover"].contains(&method)
+            && meta_version.as_deref() != Some(MODERN_PROTOCOL)
+            && !self.ready
+        {
             return Some(
                 json!({"jsonrpc":"2.0","id":id,"error":{"code":-32002,"message":"MCP session is not ready"}}),
             );
         }
+        let effective_version = meta_version.clone().or_else(|| self.negotiated.clone());
         let result = match Some(method) {
             Some("initialize") => {
-                let protocols = self.data["protocols"].as_array().expect("protocols");
+                // Legacy initialize validates only protocolVersion: old clients omit capabilities/clientInfo.
                 let requested = params.and_then(|p| p.get("protocolVersion"));
                 let selected = requested
                     .filter(|r| protocols.contains(r))
                     .unwrap_or_else(|| protocols.last().expect("protocols not empty"));
                 self.negotiated = selected.as_str().map(str::to_owned);
-                json!({"protocolVersion":selected,"capabilities":{"tools":{}},"serverInfo":{"name":"stop-ai-slop","version":self.version}})
+                self.complete_result(
+                    json!({"protocolVersion":selected,"capabilities":{"tools":{}},"serverInfo":{"name":"stop-ai-slop","version":self.version}}),
+                    self.negotiated.as_deref(),
+                )
             }
-            Some("ping") => json!({}),
-            Some("tools/list") => json!({"tools":self.data["tools"]}),
-            Some("tools/call") => call(
-                params.and_then(|p| p.get("name")),
-                params.and_then(|p| p.get("arguments")),
-                self.negotiated.as_deref(),
-            )
-            .unwrap_or_else(|error| Self::tool_result(&error, true, self.negotiated.as_deref())),
-            _ => {
-                return obj.get("id").map(|id| json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not found"}}));
+            Some("ping") => self.complete_result(json!({}), effective_version.as_deref()),
+            Some("server/discover") => {
+                if meta_version.is_none() {
+                    return Some(bad_params());
+                }
+                json!({
+                    "resultType":"complete",
+                    "supportedVersions":protocols,
+                    "capabilities":{"tools":{}},
+                    "_meta":{META_SERVER_INFO:{"name":"stop-ai-slop","version":self.version}},
+                    "ttlMs":MCP_CACHE_TTL_MS,
+                    "cacheScope":"public"
+                })
             }
+            Some("tools/list") => {
+                let mut result = self.complete_result(
+                    json!({"tools":self.data["tools"]}),
+                    effective_version.as_deref(),
+                );
+                if self.has_result_type(effective_version.as_deref()) {
+                    let obj = result.as_object_mut().expect("result object");
+                    obj.insert("ttlMs".into(), json!(MCP_CACHE_TTL_MS));
+                    obj.insert("cacheScope".into(), json!("public"));
+                }
+                result
+            }
+            Some("tools/call") => {
+                let name = params.and_then(|p| p.get("name")).and_then(Value::as_str);
+                let known = name.is_some_and(|name| {
+                    self.data["tools"]
+                        .as_array()
+                        .expect("tools")
+                        .iter()
+                        .any(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
+                });
+                let args = params.and_then(|p| p.get("arguments"));
+                if !known || args.is_some_and(|args| !args.is_object()) {
+                    return Some(bad_params());
+                }
+                call(
+                    params.and_then(|p| p.get("name")),
+                    args,
+                    effective_version.as_deref(),
+                )
+                .unwrap_or_else(|error| {
+                    Self::tool_result(&error, true, effective_version.as_deref())
+                })
+            }
+            _ => unreachable!("validated method"),
         };
         let mut response = json!({"jsonrpc":"2.0","result":result});
         if let Some(id) = obj.get("id") {
@@ -149,6 +256,7 @@ impl Protocol {
         F: FnMut(Option<&Value>, Option<&Value>, Option<&str>) -> Result<Value, String>,
     {
         if let Some(batch) = msg.as_array() {
+            // Batch is removed from modern MCP; kept as an unadvertised compatibility extension.
             if batch.is_empty()
                 || batch.len() > 4096
                 || batch

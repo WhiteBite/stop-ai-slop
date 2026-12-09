@@ -18,8 +18,13 @@ import { createScanContext } from "../runtime/scan-context.mjs"
 
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
 
-// resultType определён схемой 2026-07-28 (обязательное поле базового Result); ранние ревизии его не знают
+// Dual-era MCP: legacy initialize for pre-2026 clients; 2026 uses _meta/discover and requires resultType.
 export const RESULT_TYPE_PROTOCOLS = new Set(["2026-07-28"])
+const MCP_MODERN_PROTOCOL = "2026-07-28"
+const META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion"
+const META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
+const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo"
+const MCP_CACHE_HINTS = { ttlMs: 3600000, cacheScope: "public" }
 
 export const MCP_TOOLS = [
   {
@@ -243,6 +248,22 @@ export function mcpCallTool(name, args, protocolVersion) {
 export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTool } = {}) {
   let negotiated = null
   let ready = false
+  const serverInfo = { name: "stop-ai-slop", version }
+  const capabilities = { tools: {} }
+  const knownMethods = new Set(["initialize", "ping", "server/discover", "tools/list", "tools/call"])
+  const completeResult = (result, protocolVersion) => RESULT_TYPE_PROTOCOLS.has(protocolVersion) ? { resultType: "complete", ...result } : result
+  const metaProtocol = (params) => {
+    const meta = params?._meta
+    if (meta === undefined) return {}
+    if (meta === null || typeof meta !== "object" || Array.isArray(meta)) return { invalid: true }
+    if (!Object.hasOwn(meta, META_PROTOCOL_VERSION)) return {}
+    const requested = meta[META_PROTOCOL_VERSION]
+    if (typeof requested !== "string" || requested === "") return { invalid: true }
+    if (!MCP_PROTOCOLS.includes(requested)) return { unsupported: requested }
+    const caps = meta[META_CLIENT_CAPABILITIES]
+    if (caps === null || typeof caps !== "object" || Array.isArray(caps)) return { invalid: true }
+    return { version: requested }
+  }
   return (msg, options = {}) => {
     const invalid = () => ({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
     if (typeof msg !== "object" || msg === null || Array.isArray(msg)) return invalid()
@@ -260,38 +281,64 @@ export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTo
     if (params !== undefined && (params === null || typeof params !== "object" || Array.isArray(params))) return badParams()
     if (method === "initialize" && (typeof params?.protocolVersion !== "string" || params.protocolVersion === "")) return badParams()
     if (method === "tools/call" && (typeof params?.name !== "string" || params.name === "")) return badParams()
+    if (!knownMethods.has(method)) return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } }
+    const meta = metaProtocol(params)
+    if (meta.invalid) return badParams()
+    if (meta.unsupported) {
+      return { jsonrpc: "2.0", id, error: { code: -32022, message: "Unsupported protocol version", data: { requested: meta.unsupported, supported: MCP_PROTOCOLS } } }
+    }
+    const effectiveVersion = meta.version ?? negotiated
     const stateError = (message) => ({ jsonrpc: "2.0", id, error: { code: -32002, message } })
     if (method === "initialize") {
       if (negotiated !== null) return stateError("MCP session is already initialized")
+      // Legacy initialize validates only protocolVersion: old clients omit capabilities/clientInfo.
       const requested = params?.protocolVersion
       negotiated = MCP_PROTOCOLS.includes(requested) ? requested : MCP_PROTOCOLS[MCP_PROTOCOLS.length - 1]
       return {
         jsonrpc: "2.0",
         id,
-        result: {
+        result: completeResult({
           protocolVersion: negotiated,
-          capabilities: { tools: {} },
-          serverInfo: { name: "stop-ai-slop", version },
-        },
+          capabilities,
+          serverInfo,
+        }, negotiated),
       }
     }
     if (method === "ping") {
-      return { jsonrpc: "2.0", id, result: {} }
+      return { jsonrpc: "2.0", id, result: completeResult({}, effectiveVersion) }
     }
-    if (!ready) return stateError("MCP session is not ready")
+    if (method === "server/discover") {
+      if (meta.version === undefined) return badParams()
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          resultType: "complete",
+          supportedVersions: MCP_PROTOCOLS,
+          capabilities,
+          _meta: { [META_SERVER_INFO]: serverInfo },
+          ...MCP_CACHE_HINTS,
+        },
+      }
+    }
+    if (meta.version !== MCP_MODERN_PROTOCOL && !ready) return stateError("MCP session is not ready")
     if (method === "tools/list") {
-      return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } }
+      const result = completeResult({ tools: MCP_TOOLS }, effectiveVersion)
+      if (RESULT_TYPE_PROTOCOLS.has(effectiveVersion)) Object.assign(result, MCP_CACHE_HINTS)
+      return { jsonrpc: "2.0", id, result }
     }
     if (method === "tools/call") {
+      if (!MCP_TOOLS.some((tool) => tool.name === params?.name)) return badParams()
+      const args = params?.arguments
+      if (args !== undefined && (args === null || typeof args !== "object" || Array.isArray(args))) return badParams()
       let result
       try {
-        result = callTool(params?.name, params?.arguments, negotiated)
+        result = callTool(params?.name, args, effectiveVersion)
       } catch (error) {
-        result = mcpToolResult(String(error?.message ?? error), true, negotiated)
+        result = mcpToolResult(String(error?.message ?? error), true, effectiveVersion)
       }
       return { jsonrpc: "2.0", id, result }
     }
-    if (id !== undefined) return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } }
     return null
   }
 }
@@ -317,6 +364,7 @@ export async function cmdMcp() {
       return
     }
     if (Array.isArray(msg)) {
+      // Batch is removed from modern MCP; kept as an unadvertised compatibility extension.
       if (msg.length === 0 || msg.length > 4096 || msg.filter((item) => item?.method === "tools/call").length > 32) {
         await write({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })
         return

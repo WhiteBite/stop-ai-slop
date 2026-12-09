@@ -14,12 +14,15 @@ fn main() -> io::Result<()> {
         }
         let response = match serde_json::from_str::<Value>(&line) {
             Ok(msg) => protocol.handle(&msg, |name, args, version| {
-                if name.and_then(Value::as_str) == Some("throw") {
+                let rule_id = args
+                    .and_then(|args| args.get("ruleId"))
+                    .and_then(Value::as_str);
+                if rule_id == Some("throw") {
                     return Err("stub failure".into());
                 }
                 Ok(mcp_protocol::Protocol::tool_result(
                     &json!({"name":name,"args":args,"protocolVersion":version}).to_string(),
-                    name.and_then(Value::as_str) == Some("error"),
+                    rule_id == Some("error"),
                     version,
                 ))
             }),

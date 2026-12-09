@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline"
 import { toolVersion } from "../../skill/scripts/src/runtime/report.mjs"
 import { createMcpHandler, mcpToolResult, MAX_MCP_RESPONSE_BYTES } from "../../skill/scripts/src/gate/mcp.mjs"
-const handle = createMcpHandler({ version: process.env.MCP_TEST_REAL_VERSION ? toolVersion() : "test-version", callTool: (name, args, protocolVersion) => { if (name === "throw") throw new Error("stub failure"); return mcpToolResult(JSON.stringify({ name: name ?? null, args: args ?? null, protocolVersion: protocolVersion ?? null }), name === "error", protocolVersion) } })
+const handle = createMcpHandler({ version: process.env.MCP_TEST_REAL_VERSION ? toolVersion() : "test-version", callTool: (name, args, protocolVersion) => { if (args?.ruleId === "throw") throw new Error("stub failure"); return mcpToolResult(JSON.stringify({ name: name ?? null, args: args ?? null, protocolVersion: protocolVersion ?? null }), args?.ruleId === "error", protocolVersion) } })
 const write = (msg) => process.stdout.write(JSON.stringify(msg) + "\n")
 // Mirrors cmdMcp batch pre-validation so the probe covers the same caps.
 const invalidBatch = { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }
