@@ -47,6 +47,30 @@ export const COPY_LIVE_CLOCK_RE = /\bLIVE\s+09:41\b/
 export const COPY_BENEFIT_RE = /\b(?:supercharge\s+your\s+workflow|unlock\s+the\s+power\s+of|revolutionize\s+your|seamless\s+experience|elevate\s+your\s+(?:productivity|workflow|experience))\b/i
 export const COPY_FAKE_STAT_RE = /\b(?:99\.9%|10x\s+(?:faster|better)|10,000\+\s+(?:users|teams|customers))\b/i
 
+export const SCRIPT_STYLE_BLOCK_RE = /<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi
+export const COPY_TEXT_RE = />([^<>]+)</g
+export const CTA_ELEMENT_RE = /<(?:a|button)\b[^>]*>([\s\S]{0,240}?)<\/(?:a|button)>/gi
+export const HTML_TAG_STRIP_RE = /<[^>]+>/g
+export const VAGUE_CTA_WORDS = new Set([
+  "learn more",
+  "read more",
+  "see more",
+  "get started",
+  "click here",
+  "try now",
+  "start now",
+  "подробнее",
+  "узнать больше",
+  "читать далее",
+  "нажмите сюда",
+  "приступить",
+])
+export const STOCK_IMAGE_RE = /\b((?:images\.unsplash\.com|source\.unsplash\.com|images\.pexels\.com|cdn\.pixabay\.com|unsplash\.com\/photos|(?:www\.)?pexels\.com\/(?:photo|video)|(?:www\.)?pixabay\.com\/(?:photos|images)))(?:[/?#]|\s|["')>]|$)/i
+export const HEADING_ELEMENT_RE = /<h[1-6]\b[^>]*>([\s\S]{0,240}?)<\/h[1-6]>/gi
+export const HEADING_EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
+export const FILLER_COPY_RE = /(?:\b(?:just|simply|easily)\s+(?:click|tap|press|add|enter|paste|install|run|drop|drag|configure|set up|integrate|connect|upload|choose|select|sign up)\b|\b(?:amazing|seamless(?:ly)?|effortless(?:ly)?|magical(?:ly)?)\b|(?:^|\s)(?:просто|легко)\s+(?:нажмите|кликните|введите|добавьте|установите|запустите|подключите|выберите)(?:\s|$|[,.!?])|(?:^|\s)(?:потрясающ[а-яё]*|бесшовн[а-яё]*|волшебн[а-яё]*)(?:\s|$|[,.!?]))/u
+export const TESTIMONIAL_TEMPLATE_RE = /(?:\b(?:this product changed my life|this tool changed my life|it's a game changer|it is a game changer|best tool i've ever used|best tool i have ever used|i can't imagine working without it)\b|(?:^|\s)(?:этот продукт изменил мою жизнь|этот инструмент изменил мою жизнь|лучший инструмент, который я использовал|не могу представить работу без него)(?:\s|$|[,.!?]))/u
+
 export const PROP_BOOL_NAME_RE = /\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*/g
 
 export const TOKEN_VAR_REF_RE = /var\(\s*(--[A-Za-z0-9_-]+)\s*\)/g
@@ -364,6 +388,40 @@ function blankMarkupComments(lines) {
   return out
 }
 
+function blankScriptStyleBlocks(text) {
+  return String(text).replace(SCRIPT_STYLE_BLOCK_RE, (m) => m.replace(/[^\n]/g, " "))
+}
+
+function normalizeVisibleCopy(value) {
+  return String(value).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()
+}
+
+function visibleCopySegments(text) {
+  const cleaned = blankScriptStyleBlocks(text)
+  const out = []
+  for (const m of cleaned.matchAll(COPY_TEXT_RE)) {
+    const copy = normalizeVisibleCopy(m[1] ?? "")
+    if (copy === "") continue
+    out.push({ copy, lower: copy.toLowerCase(), line: line_at_offset(cleaned, m.index + 1) })
+  }
+  return out
+}
+
+const CTA_EDGE_NOISE = new Set([..." \t\n\r\f\v.!…?→›»"])
+
+function trimCtaNoise(value) {
+  let start = 0
+  let end = value.length
+  while (start < end && CTA_EDGE_NOISE.has(value[start])) start++
+  while (end > start && CTA_EDGE_NOISE.has(value[end - 1])) end--
+  return value.slice(start, end)
+}
+
+function normalizeCtaText(inner) {
+  const stripped = String(inner).replace(HTML_TAG_STRIP_RE, " ")
+  return trimCtaNoise(normalizeVisibleCopy(stripped).toLowerCase())
+}
+
 export function checkUiFile(rel, text, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const lines = text.replaceAll("\r\n", "\n").split("\n")
@@ -421,6 +479,36 @@ export function checkUiFile(rel, text, opts = {}) {
   let fakeStatHits = 0
   let firstFakeStatLine = -1
   const visibleLines = isMarkupLike ? blankMarkupComments(lines) : lines
+  const tasteScanText = isMarkupLike ? blankScriptStyleBlocks(visibleLines.join("\n")) : ""
+  const copySegments = isMarkupLike ? visibleCopySegments(tasteScanText) : []
+  const stockScanLines = isCssLike ? blankCssComments(text).split("\n") : visibleLines
+
+  if (isMarkupLike) {
+    for (const m of tasteScanText.matchAll(CTA_ELEMENT_RE)) {
+      const ctaText = normalizeCtaText(m[1] ?? "")
+      if (VAGUE_CTA_WORDS.has(ctaText)) {
+        push("ui/vague-cta", "advisory", line_at_offset(tasteScanText, m.index), `bare CTA text "${ctaText}"`)
+      }
+    }
+    for (const m of tasteScanText.matchAll(HEADING_ELEMENT_RE)) {
+      if (HEADING_EMOJI_RE.test(m[1] ?? "")) {
+        push("ui/emoji-heading", "advisory", line_at_offset(tasteScanText, m.index), "emoji inside heading text")
+      }
+    }
+    const exclamationLines = []
+    for (const seg of copySegments) {
+      if (seg.copy.includes("!") || seg.copy.includes("！")) exclamationLines.push(seg.line)
+      if (FILLER_COPY_RE.test(seg.lower)) {
+        push("ui/filler-words", "advisory", seg.line, "marketing filler wording in visible copy")
+      }
+      if (TESTIMONIAL_TEMPLATE_RE.test(seg.lower)) {
+        push("ui/testimonial-template", "advisory", seg.line, "canned testimonial praise template")
+      }
+    }
+    if (exclamationLines.length >= 2) {
+      push("ui/exclamation-density", "advisory", exclamationLines[0], `${exclamationLines.length} exclamation-marked copy fragments`)
+    }
+  }
 
   if (isMarkupLike) {
     for (const m of text.matchAll(/<img\b([^>]*)>/gi)) {
@@ -485,6 +573,12 @@ export function checkUiFile(rel, text, opts = {}) {
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
+
+    const stockLine = stockScanLines[i] ?? ""
+    const stockHit = STOCK_IMAGE_RE.exec(stockLine)
+    if (stockHit !== null && !TOKEN_JS_COMMENT_RE.test(stockLine.slice(0, stockHit.index))) {
+      push("ui/generic-imagery", "advisory", i, `stock imagery CDN reference ${stockHit[1] ?? stockHit[0]}`)
+    }
 
     if (PLACEHOLDER_RE.test(raw)) {
       push("ui/placeholder-asset", "error", i, raw.trim().slice(0, 80))

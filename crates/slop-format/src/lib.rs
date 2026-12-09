@@ -410,12 +410,13 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
             f.severity.as_str(),
             message(f, meta.map_or("", |m| m.message))
         ));
-        lines.push(format!(
-            "  instead: {}",
-            f.fix_hint
-                .as_deref()
-                .unwrap_or_else(|| meta.map_or("", |m| m.instead))
-        ));
+        let instead = f
+            .fix_hint
+            .as_deref()
+            .unwrap_or_else(|| meta.map_or("", |m| m.instead));
+        if !instead.is_empty() {
+            lines.push(format!("  instead: {instead}"));
+        }
         if let Some(pic) = &f.picture {
             if !pic.is_empty() {
                 lines.push(pic.clone());

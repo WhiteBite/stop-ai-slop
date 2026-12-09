@@ -74,6 +74,24 @@ pub const COPY_BENEFIT_RE: (&str, &str) = ("\\b(?:supercharge\\s+your\\s+workflo
 #[rustfmt::skip]
 pub const COPY_FAKE_STAT_RE: (&str, &str) = ("\\b(?:99\\.9%|10x\\s+(?:faster|better)|10,000\\+\\s+(?:users|teams|customers))\\b", "i");
 #[rustfmt::skip]
+pub const SCRIPT_STYLE_BLOCK_RE: (&str, &str) = ("<(?:script|style)\\b[^>]*>[\\s\\S]*?<\\/(?:script|style)>", "gi");
+#[rustfmt::skip]
+pub const COPY_TEXT_RE: (&str, &str) = (">([^<>]+)<", "g");
+#[rustfmt::skip]
+pub const CTA_ELEMENT_RE: (&str, &str) = ("<(?:a|button)\\b[^>]*>([\\s\\S]{0,240}?)<\\/(?:a|button)>", "gi");
+#[rustfmt::skip]
+pub const HTML_TAG_STRIP_RE: (&str, &str) = ("<[^>]+>", "g");
+#[rustfmt::skip]
+pub const STOCK_IMAGE_RE: (&str, &str) = ("\\b((?:images\\.unsplash\\.com|source\\.unsplash\\.com|images\\.pexels\\.com|cdn\\.pixabay\\.com|unsplash\\.com\\/photos|(?:www\\.)?pexels\\.com\\/(?:photo|video)|(?:www\\.)?pixabay\\.com\\/(?:photos|images)))(?:[/?#]|\\s|[\"')>]|$)", "i");
+#[rustfmt::skip]
+pub const HEADING_ELEMENT_RE: (&str, &str) = ("<h[1-6]\\b[^>]*>([\\s\\S]{0,240}?)<\\/h[1-6]>", "gi");
+#[rustfmt::skip]
+pub const HEADING_EMOJI_RE: (&str, &str) = ("[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]", "u");
+#[rustfmt::skip]
+pub const FILLER_COPY_RE: (&str, &str) = ("(?:\\b(?:just|simply|easily)\\s+(?:click|tap|press|add|enter|paste|install|run|drop|drag|configure|set up|integrate|connect|upload|choose|select|sign up)\\b|\\b(?:amazing|seamless(?:ly)?|effortless(?:ly)?|magical(?:ly)?)\\b|(?:^|\\s)(?:просто|легко)\\s+(?:нажмите|кликните|введите|добавьте|установите|запустите|подключите|выберите)(?:\\s|$|[,.!?])|(?:^|\\s)(?:потрясающ[а-яё]*|бесшовн[а-яё]*|волшебн[а-яё]*)(?:\\s|$|[,.!?]))", "u");
+#[rustfmt::skip]
+pub const TESTIMONIAL_TEMPLATE_RE: (&str, &str) = ("(?:\\b(?:this product changed my life|this tool changed my life|it's a game changer|it is a game changer|best tool i've ever used|best tool i have ever used|i can't imagine working without it)\\b|(?:^|\\s)(?:этот продукт изменил мою жизнь|этот инструмент изменил мою жизнь|лучший инструмент, который я использовал|не могу представить работу без него)(?:\\s|$|[,.!?]))", "u");
+#[rustfmt::skip]
 pub const PROP_BOOL_NAME_RE: (&str, &str) = ("\\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*", "g");
 #[rustfmt::skip]
 pub const TOKEN_VAR_REF_RE: (&str, &str) = ("var\\(\\s*(--[A-Za-z0-9_-]+)\\s*\\)", "g");

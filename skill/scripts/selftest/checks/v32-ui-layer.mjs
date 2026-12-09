@@ -211,7 +211,27 @@ export default function run(ctx) {
       '<html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><!-- TODO: hidden --><p>John Doerflinger</p><p>Jane Smith</p></body></html>',
     ]
     check("ui craft-floor negatives stay silent", craftNeg.every((t) => !checkUiFile("n.html", t).some((f) => ["ui/viewport-meta", "ui/dead-link", "ui/placeholder-as-label"].includes(f.rule) || (f.rule === "ui/placeholder-asset" && f.severity === "warning"))))
-    check("ui rules table has 19 rules across floor/reflex/finish", UI_RULES.length === 19)
+
+    const taste = [
+      '<a href="/docs">Learn more</a>',
+      '<p>Deploy finished!</p><p>Share it now!</p>',
+      '<p>Simply add your API key.</p>',
+      '<blockquote>This product changed my life</blockquote>',
+      '<img src="https://images.unsplash.com/photo-1" alt="hero">',
+      '<h1>Launch 🚀</h1>',
+    ]
+    const tasteRules = ["ui/vague-cta", "ui/exclamation-density", "ui/filler-words", "ui/testimonial-template", "ui/generic-imagery", "ui/emoji-heading"]
+    check("ui taste rules fire as advisory", taste.every((t, i) => checkUiFile("taste.html", t).some((f) => f.rule === tasteRules[i] && f.severity === "advisory")))
+    const tasteNeg = [
+      '<a href="/pricing">Learn more about pricing</a>',
+      '<p>Deployment finished!</p><p>Share the release notes.</p>',
+      '<p>Use just enough bandwidth for the stream.</p>',
+      '<blockquote>After migrating, retry volume fell by 42%. — Ada, Platform Lead</blockquote>',
+      '<!-- stock example https://images.unsplash.com/x --><img src="/assets/hero.png" alt="hero">',
+      '<p>Launch 🚀</p><h1>Release notes</h1>',
+    ]
+    check("ui taste negatives stay silent", tasteNeg.every((t, i) => !checkUiFile("taste-clean.html", t).some((f) => f.rule === tasteRules[i])))
+    check("ui rules table has 25 rules across floor/reflex/finish/taste", UI_RULES.length === 25)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -8625,6 +8625,280 @@
   "split": "train"
  },
  {
+  "id": "syn-ui-cta-learn-more",
+  "file": "cta.html",
+  "rule": "ui/vague-cta",
+  "label": "slop",
+  "lines": [
+   "<a href=\"/docs\">Learn more</a>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-cta-ru",
+  "file": "cta.html",
+  "rule": "ui/vague-cta",
+  "label": "slop",
+  "lines": [
+   "<button type=\"button\">Подробнее</button>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-cta-object",
+  "file": "cta.html",
+  "rule": "ui/vague-cta",
+  "label": "clean",
+  "lines": [
+   "<a href=\"/pricing\">Learn more about pricing</a>"
+  ],
+  "provenance": "synthetic",
+  "note": "the object after the verb makes the CTA specific",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-cta-specific",
+  "file": "cta.html",
+  "rule": "ui/vague-cta",
+  "label": "clean",
+  "lines": [
+   "<a href=\"/webhooks\">Set up webhooks</a>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ex-double",
+  "file": "copy.html",
+  "rule": "ui/exclamation-density",
+  "label": "slop",
+  "lines": [
+   "<p>Deploy finished!</p><p>Share it now!</p>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ex-multiline",
+  "file": "copy.html",
+  "rule": "ui/exclamation-density",
+  "label": "slop",
+  "lines": [
+   "<section>",
+   "  <p>Готово!</p>",
+   "  <p>Запустите сегодня!</p>",
+   "</section>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ex-single",
+  "file": "copy.html",
+  "rule": "ui/exclamation-density",
+  "label": "clean",
+  "lines": [
+   "<p>Deployment finished!</p><p>Share the release notes.</p>"
+  ],
+  "provenance": "synthetic",
+  "note": "one deliberate exclamation stays below the density gate",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-ex-script-ne",
+  "file": "copy.html",
+  "rule": "ui/exclamation-density",
+  "label": "clean",
+  "lines": [
+   "<script>if (a != b) run()</script><p>Deployment finished.</p>"
+  ],
+  "provenance": "synthetic",
+  "note": "script operators are not visible copy",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-filler-simply",
+  "file": "copy.html",
+  "rule": "ui/filler-words",
+  "label": "slop",
+  "lines": [
+   "<p>Simply add your API key.</p>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-filler-ru",
+  "file": "copy.html",
+  "rule": "ui/filler-words",
+  "label": "slop",
+  "lines": [
+   "<p>просто нажмите кнопку</p>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-filler-concrete",
+  "file": "copy.html",
+  "rule": "ui/filler-words",
+  "label": "clean",
+  "lines": [
+   "<p>Add your API key.</p>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-filler-just-quantity",
+  "file": "copy.html",
+  "rule": "ui/filler-words",
+  "label": "clean",
+  "lines": [
+   "<p>Use just enough bandwidth for the stream.</p>"
+  ],
+  "provenance": "synthetic",
+  "note": "just as a quantity qualifier is not instruction filler",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-testimonial-life",
+  "file": "proof.html",
+  "rule": "ui/testimonial-template",
+  "label": "slop",
+  "lines": [
+   "<blockquote>This product changed my life</blockquote>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-testimonial-ru",
+  "file": "proof.html",
+  "rule": "ui/testimonial-template",
+  "label": "slop",
+  "lines": [
+   "<blockquote>Этот продукт изменил мою жизнь</blockquote>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-testimonial-specific",
+  "file": "proof.html",
+  "rule": "ui/testimonial-template",
+  "label": "clean",
+  "lines": [
+   "<blockquote>After migrating, retry volume fell by 42%. — Ada, Platform Lead</blockquote>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-testimonial-discussion",
+  "file": "proof.html",
+  "rule": "ui/testimonial-template",
+  "label": "clean",
+  "lines": [
+   "<p>The game changer discussion is quoted from the analyst report.</p>"
+  ],
+  "provenance": "synthetic",
+  "note": "bare noun discussion without the canned first-person template stays silent",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-stock-unsplash",
+  "file": "hero.html",
+  "rule": "ui/generic-imagery",
+  "label": "slop",
+  "lines": [
+   "<img src=\"https://images.unsplash.com/photo-1\" alt=\"hero\">"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-stock-pexels",
+  "file": "hero.html",
+  "rule": "ui/generic-imagery",
+  "label": "slop",
+  "lines": [
+   "<img src=\"https://images.pexels.com/photos/1/hero.jpeg\" alt=\"hero\">"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-stock-local",
+  "file": "hero.html",
+  "rule": "ui/generic-imagery",
+  "label": "clean",
+  "lines": [
+   "<img src=\"/assets/hero-product.png\" alt=\"hero\">"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-stock-comment",
+  "file": "hero.html",
+  "rule": "ui/generic-imagery",
+  "label": "clean",
+  "lines": [
+   "<!-- stock example https://images.unsplash.com/x --><img src=\"/assets/hero.png\" alt=\"hero\">"
+  ],
+  "provenance": "synthetic",
+  "note": "URLs inside markup comments are not production asset references",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-emoji-h1",
+  "file": "heading.html",
+  "rule": "ui/emoji-heading",
+  "label": "slop",
+  "lines": [
+   "<h1>Launch 🚀</h1>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-emoji-nested",
+  "file": "heading.html",
+  "rule": "ui/emoji-heading",
+  "label": "slop",
+  "lines": [
+   "<h2><span>Release</span> notes ✨</h2>"
+  ],
+  "provenance": "synthetic",
+  "split": "holdout"
+ },
+ {
+  "id": "syn-ui-emoji-paragraph",
+  "file": "heading.html",
+  "rule": "ui/emoji-heading",
+  "label": "clean",
+  "lines": [
+   "<p>Launch 🚀</p><h1>Release notes</h1>"
+  ],
+  "provenance": "synthetic",
+  "note": "emoji outside the heading text is outside this rule",
+  "split": "train"
+ },
+ {
+  "id": "syn-ui-emoji-clean",
+  "file": "heading.html",
+  "rule": "ui/emoji-heading",
+  "label": "clean",
+  "lines": [
+   "<h1>Release notes</h1>"
+  ],
+  "provenance": "synthetic",
+  "split": "train"
+ },
+ {
   "id": "syn-meta-co-this-commit",
   "file": ".gitmessage",
   "rule": "meta/commit-opener",

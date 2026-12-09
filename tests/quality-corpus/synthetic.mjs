@@ -756,6 +756,83 @@ export const SYNTHETIC = [
     '<div class="p-4 text-brand-500">x</div>',
   ], { uiProject: UI_THEME }),
 
+  // ui/* taste catalog (advisory, deterministic visible-copy tells)
+  e("syn-ui-cta-learn-more", "cta.html", "ui/vague-cta", "slop", [
+    '<a href="/docs">Learn more</a>',
+  ]),
+  e("syn-ui-cta-ru", "cta.html", "ui/vague-cta", "slop", [
+    '<button type="button">Подробнее</button>',
+  ]),
+  e("syn-ui-cta-object", "cta.html", "ui/vague-cta", "clean", [
+    '<a href="/pricing">Learn more about pricing</a>',
+  ], { note: "the object after the verb makes the CTA specific" }),
+  e("syn-ui-cta-specific", "cta.html", "ui/vague-cta", "clean", [
+    '<a href="/webhooks">Set up webhooks</a>',
+  ]),
+  e("syn-ui-ex-double", "copy.html", "ui/exclamation-density", "slop", [
+    '<p>Deploy finished!</p><p>Share it now!</p>',
+  ]),
+  e("syn-ui-ex-multiline", "copy.html", "ui/exclamation-density", "slop", [
+    '<section>',
+    '  <p>Готово!</p>',
+    '  <p>Запустите сегодня!</p>',
+    '</section>',
+  ]),
+  e("syn-ui-ex-single", "copy.html", "ui/exclamation-density", "clean", [
+    '<p>Deployment finished!</p><p>Share the release notes.</p>',
+  ], { note: "one deliberate exclamation stays below the density gate" }),
+  e("syn-ui-ex-script-ne", "copy.html", "ui/exclamation-density", "clean", [
+    '<script>if (a != b) run()</script><p>Deployment finished.</p>',
+  ], { note: "script operators are not visible copy" }),
+  e("syn-ui-filler-simply", "copy.html", "ui/filler-words", "slop", [
+    '<p>Simply add your API key.</p>',
+  ]),
+  e("syn-ui-filler-ru", "copy.html", "ui/filler-words", "slop", [
+    '<p>просто нажмите кнопку</p>',
+  ]),
+  e("syn-ui-filler-concrete", "copy.html", "ui/filler-words", "clean", [
+    '<p>Add your API key.</p>',
+  ]),
+  e("syn-ui-filler-just-quantity", "copy.html", "ui/filler-words", "clean", [
+    '<p>Use just enough bandwidth for the stream.</p>',
+  ], { note: "just as a quantity qualifier is not instruction filler" }),
+  e("syn-ui-testimonial-life", "proof.html", "ui/testimonial-template", "slop", [
+    '<blockquote>This product changed my life</blockquote>',
+  ]),
+  e("syn-ui-testimonial-ru", "proof.html", "ui/testimonial-template", "slop", [
+    '<blockquote>Этот продукт изменил мою жизнь</blockquote>',
+  ]),
+  e("syn-ui-testimonial-specific", "proof.html", "ui/testimonial-template", "clean", [
+    '<blockquote>After migrating, retry volume fell by 42%. — Ada, Platform Lead</blockquote>',
+  ]),
+  e("syn-ui-testimonial-discussion", "proof.html", "ui/testimonial-template", "clean", [
+    '<p>The game changer discussion is quoted from the analyst report.</p>',
+  ], { note: "bare noun discussion without the canned first-person template stays silent" }),
+  e("syn-ui-stock-unsplash", "hero.html", "ui/generic-imagery", "slop", [
+    '<img src="https://images.unsplash.com/photo-1" alt="hero">',
+  ]),
+  e("syn-ui-stock-pexels", "hero.html", "ui/generic-imagery", "slop", [
+    '<img src="https://images.pexels.com/photos/1/hero.jpeg" alt="hero">',
+  ]),
+  e("syn-ui-stock-local", "hero.html", "ui/generic-imagery", "clean", [
+    '<img src="/assets/hero-product.png" alt="hero">',
+  ]),
+  e("syn-ui-stock-comment", "hero.html", "ui/generic-imagery", "clean", [
+    '<!-- stock example https://images.unsplash.com/x --><img src="/assets/hero.png" alt="hero">',
+  ], { note: "URLs inside markup comments are not production asset references" }),
+  e("syn-ui-emoji-h1", "heading.html", "ui/emoji-heading", "slop", [
+    '<h1>Launch 🚀</h1>',
+  ]),
+  e("syn-ui-emoji-nested", "heading.html", "ui/emoji-heading", "slop", [
+    '<h2><span>Release</span> notes ✨</h2>',
+  ]),
+  e("syn-ui-emoji-paragraph", "heading.html", "ui/emoji-heading", "clean", [
+    '<p>Launch 🚀</p><h1>Release notes</h1>',
+  ], { note: "emoji outside the heading text is outside this rule" }),
+  e("syn-ui-emoji-clean", "heading.html", "ui/emoji-heading", "clean", [
+    '<h1>Release notes</h1>',
+  ]),
+
   // meta/*: agent-written prose artifacts (commit messages, PR templates, changelogs)
   e("syn-meta-co-this-commit", ".gitmessage", "meta/commit-opener", "slop", [
     "This commit adds a new frame parser for the vendor protocol.",

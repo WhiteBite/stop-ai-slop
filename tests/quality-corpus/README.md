@@ -50,7 +50,7 @@ a Kotlin regex) — suspected false positives kept as probes.
 
 ## Measured results (this corpus, Node engine)
 
-166 entries: 86 slop / 80 clean; 19 rules; 19 file extensions.
+241 entries: 128 slop / 113 clean; 40 rules; 22 file extensions.
 Provenance mix: 31 git, 16 audit, 119 synthetic.
 Overall: TP=86 FN=0 FP=6 TN=74 — precision 93.5%, recall 100%, FPR 7.5%.
 Per-rule and per-split tables: `node tests/quality-corpus/score.mjs`.

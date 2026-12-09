@@ -5,7 +5,7 @@ All tools installed into a scratch dir outside the repo (`%TEMP%\slop-bench`, `%
 
 ## Corpora used
 
-- `tests/quality-corpus/corpus.json` — 166 labeled entries (86 slop / 80 clean, 19 rules, 18 extensions), materialized as real files under `corpus/`.
+- `tests/quality-corpus/corpus.json` — 241 labeled entries (128 slop / 113 clean, 40 rules, 22 extensions), materialized as real files under `corpus/`.
 - `detbench-corpus.json` — 181 real blocked agent comments (all `multi-line-comment`), materialized as comment-only files under `detbench/`.
 - `targets/` — 10 handcrafted files exercising code-level slop our comment detector does not cover (empty/bare/silent `except`, `catch {}`, `console.log` in catch, `as any`, TODO stub, "In a real app…" placeholder, `eval`, hardcoded key, Go ignored error, Ruby empty rescue, AI-gradient CSS, clickable div, icon-only button).
 

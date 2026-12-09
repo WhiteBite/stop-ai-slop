@@ -69,6 +69,15 @@ pattern!(oops, COPY_OOPS_RE);
 pattern!(clock, COPY_LIVE_CLOCK_RE);
 pattern!(benefit, COPY_BENEFIT_RE);
 pattern!(fake_stat, COPY_FAKE_STAT_RE);
+pattern!(script_style_block, SCRIPT_STYLE_BLOCK_RE);
+pattern!(copy_text, COPY_TEXT_RE);
+pattern!(cta_element, CTA_ELEMENT_RE);
+pattern!(html_tag_strip, HTML_TAG_STRIP_RE);
+pattern!(stock_image, STOCK_IMAGE_RE);
+pattern!(heading_element, HEADING_ELEMENT_RE);
+pattern!(heading_emoji, HEADING_EMOJI_RE);
+pattern!(filler_copy, FILLER_COPY_RE);
+pattern!(testimonial_template, TESTIMONIAL_TEMPLATE_RE);
 pattern!(prop_bool_name, PROP_BOOL_NAME_RE);
 pattern!(token_var_ref, TOKEN_VAR_REF_RE);
 pattern!(token_var_use, TOKEN_VAR_USE_RE);
@@ -493,6 +502,114 @@ fn blank_markup_comments(lines: &[&str]) -> Vec<String> {
     out
 }
 
+fn regex_replace_all(re: &Regex, text: &str, replacement: &str) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let repl: Vec<u16> = replacement.encode_utf16().collect();
+    let mut out: Vec<u16> = Vec::with_capacity(units.len());
+    let mut pos = 0usize;
+    for m in re.find_from_ucs2(&units, 0) {
+        out.extend_from_slice(&units[pos..m.range.start]);
+        out.extend_from_slice(&repl);
+        pos = m.range.end;
+    }
+    out.extend_from_slice(&units[pos..]);
+    String::from_utf16_lossy(&out)
+}
+
+fn blank_script_style_blocks(text: &str) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut out = units.clone();
+    for m in script_style_block().find_from_ucs2(&units, 0) {
+        for i in m.range.clone() {
+            if units[i] != 0x0A {
+                out[i] = 0x20;
+            }
+        }
+    }
+    String::from_utf16_lossy(&out)
+}
+
+fn replace_nbsp(value: &str) -> String {
+    let lower = value.to_ascii_lowercase();
+    let mut out = String::with_capacity(value.len());
+    let mut pos = 0usize;
+    while let Some(found) = lower[pos..].find("&nbsp;") {
+        let at = pos + found;
+        out.push_str(&value[pos..at]);
+        out.push(' ');
+        pos = at + 6;
+    }
+    out.push_str(&value[pos..]);
+    out
+}
+
+fn normalize_visible_copy(value: &str) -> String {
+    let mut out = String::new();
+    let mut whitespace = false;
+    for ch in replace_nbsp(value).chars() {
+        if js_whitespace(ch) {
+            whitespace = true;
+        } else {
+            if whitespace && !out.is_empty() {
+                out.push(' ');
+            }
+            out.push(ch);
+            whitespace = false;
+        }
+    }
+    out
+}
+
+struct CopySegment {
+    lower: String,
+    line: usize,
+}
+
+fn visible_copy_segments(text: &str) -> Vec<CopySegment> {
+    let cleaned = blank_script_style_blocks(text);
+    let mut out = Vec::new();
+    for hit in all(copy_text(), &cleaned) {
+        let copy = normalize_visible_copy(hit.groups[0].as_deref().unwrap_or(""));
+        if copy.is_empty() {
+            continue;
+        }
+        out.push(CopySegment {
+            lower: copy.to_lowercase(),
+            line: line_at(&cleaned, hit.offset + 1),
+        });
+    }
+    out
+}
+
+fn trim_cta_noise(value: &str) -> &str {
+    value.trim_matches(|ch| {
+        matches!(
+            ch,
+            ' ' | '\t' | '\n' | '\r' | '\u{000b}' | '\u{000c}' | '.' | '!' | '…' | '?' | '→' | '›' | '»'
+        )
+    })
+}
+
+fn normalize_cta_text(inner: &str) -> String {
+    let stripped = regex_replace_all(html_tag_strip(), inner, " ");
+    trim_cta_noise(&normalize_visible_copy(&stripped).to_lowercase()).to_owned()
+}
+
+const VAGUE_CTA_WORDS: &[&str] = &[
+    "learn more",
+    "read more",
+    "see more",
+    "get started",
+    "click here",
+    "try now",
+    "start now",
+    "подробнее",
+    "узнать больше",
+    "читать далее",
+    "нажмите сюда",
+    "приступить",
+];
+
 fn blank_css_comments(text: &str) -> String {
     let units: Vec<u16> = text.encode_utf16().collect();
     let mut out = units.clone();
@@ -819,6 +936,92 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             }
         }
     }
+    let visible_lines: Vec<String> = if markup {
+        blank_markup_comments(&lines)
+    } else {
+        Vec::new()
+    };
+    let taste_scan_text = if markup {
+        blank_script_style_blocks(&visible_lines.join("\n"))
+    } else {
+        String::new()
+    };
+    let copy_segments = if markup {
+        visible_copy_segments(&taste_scan_text)
+    } else {
+        Vec::new()
+    };
+    let stock_scan_lines: Vec<String> = if css {
+        blank_css_comments(text)
+            .split('\n')
+            .map(str::to_owned)
+            .collect()
+    } else if markup {
+        visible_lines.clone()
+    } else {
+        lines.iter().map(|line| (*line).to_owned()).collect()
+    };
+    if markup {
+        for hit in all(cta_element(), &taste_scan_text) {
+            let cta_text = normalize_cta_text(hit.groups[0].as_deref().unwrap_or(""));
+            if VAGUE_CTA_WORDS.contains(&cta_text.as_str()) {
+                scan.push(
+                    "ui/vague-cta",
+                    Severity::Advisory,
+                    line_at(&taste_scan_text, hit.offset),
+                    format!("bare CTA text \"{cta_text}\""),
+                    None,
+                );
+            }
+        }
+        for hit in all(heading_element(), &taste_scan_text) {
+            if test_unicode(heading_emoji(), hit.groups[0].as_deref().unwrap_or("")) {
+                scan.push(
+                    "ui/emoji-heading",
+                    Severity::Advisory,
+                    line_at(&taste_scan_text, hit.offset),
+                    "emoji inside heading text".into(),
+                    None,
+                );
+            }
+        }
+        let mut exclamation_lines = Vec::new();
+        for segment in &copy_segments {
+            if segment.lower.contains('!') || segment.lower.contains('！') {
+                exclamation_lines.push(segment.line);
+            }
+            if test_unicode(filler_copy(), &segment.lower) {
+                scan.push(
+                    "ui/filler-words",
+                    Severity::Advisory,
+                    segment.line,
+                    "marketing filler wording in visible copy".into(),
+                    None,
+                );
+            }
+            if test_unicode(testimonial_template(), &segment.lower) {
+                scan.push(
+                    "ui/testimonial-template",
+                    Severity::Advisory,
+                    segment.line,
+                    "canned testimonial praise template".into(),
+                    None,
+                );
+            }
+        }
+        if exclamation_lines.len() >= 2 {
+            scan.push(
+                "ui/exclamation-density",
+                Severity::Advisory,
+                exclamation_lines[0],
+                format!(
+                    "{} exclamation-marked copy fragments",
+                    exclamation_lines.len()
+                ),
+                None,
+            );
+        }
+    }
     if markup {
         for hit in all(images(), text) {
             let attrs = hit.groups[0].as_deref().unwrap_or("");
@@ -944,13 +1147,24 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             );
         }
     }
-    let visible_lines: Vec<String> = if markup {
-        blank_markup_comments(&lines)
-    } else {
-        Vec::new()
-    };
     let mut fake = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
+        let stock_line = stock_scan_lines.get(i).map(String::as_str).unwrap_or("");
+        if let Some(hit) = first(stock_image(), stock_line) {
+            let prefix_units: Vec<u16> = stock_line.encode_utf16().take(hit.offset).collect();
+            if !test(token_js_comment(), &String::from_utf16_lossy(&prefix_units)) {
+                scan.push(
+                    "ui/generic-imagery",
+                    Severity::Advisory,
+                    i,
+                    format!(
+                        "stock imagery CDN reference {}",
+                        hit.groups[0].as_deref().unwrap_or(&hit.whole)
+                    ),
+                    None,
+                );
+            }
+        }
         if test(placeholder(), raw) {
             scan.push(
                 "ui/placeholder-asset",

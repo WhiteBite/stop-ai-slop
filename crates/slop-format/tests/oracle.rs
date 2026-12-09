@@ -129,10 +129,11 @@ fn every_rule_matches_node_in_each_report_format() {
     for line in fixture.lines().filter(|s| !s.starts_with('#')) {
         let f: Vec<_> = line.split('\t').collect();
         assert_eq!(f.len(), 5);
-        let severity = if f[1] == "error" {
-            Severity::Error
-        } else {
-            Severity::Warning
+        let severity = match f[1] {
+            "error" => Severity::Error,
+            "warning" => Severity::Warning,
+            "advisory" => Severity::Advisory,
+            _ => panic!("unknown severity"),
         };
         let finding = Finding::new("src/ёж a.ts", f[0], severity, 4, vec!["line".into()])
             .with_reason("context");

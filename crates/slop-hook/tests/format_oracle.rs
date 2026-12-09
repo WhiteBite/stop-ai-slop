@@ -19,6 +19,7 @@ fn hook_messages_and_banners_match_node() {
                     match f["severity"].as_str().unwrap() {
                         "error" => Severity::Error,
                         "warning" => Severity::Warning,
+                        "advisory" => Severity::Advisory,
                         other => panic!("unexpected severity {other}"),
                     },
                     f["lineNo"].as_u64().unwrap() as usize,
