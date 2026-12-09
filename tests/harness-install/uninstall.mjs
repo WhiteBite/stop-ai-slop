@@ -32,6 +32,7 @@ try {
     put(dir, "package.json", pkg)
     appendFileSync(join(dir, ".windsurfrules"), "\n# user note\n")
     appendFileSync(join(dir, ".git/hooks/pre-commit"), "# user hook line\n")
+    appendFileSync(join(dir, ".git/hooks/commit-msg"), "# user commit-msg line\n")
 
     r = run(dir, ["--uninstall"])
     assert.equal(r.status, 0, `uninstall: ${r.stderr}`)
@@ -39,6 +40,8 @@ try {
     assert.deepEqual(Object.keys(after.scripts).sort(), ["lint", "test"], `npm scripts not fully removed: ${JSON.stringify(after.scripts)}`)
     const hook = readFileSync(join(dir, ".git/hooks/pre-commit"), "utf8")
     assert.ok(hook.includes("# user hook line") && !hook.includes("slop-gate"), `pre-commit not cleaned: ${hook}`)
+    const commitMsg = readFileSync(join(dir, ".git/hooks/commit-msg"), "utf8")
+    assert.ok(commitMsg.includes("# user commit-msg line") && !commitMsg.includes("slop-gate"), `commit-msg not cleaned: ${commitMsg}`)
 
     r = run(dir, ["--uninstall-hooks", "--epistemic"])
     assert.equal(r.status, 0, `uninstall-hooks: ${r.stderr}`)
@@ -60,7 +63,7 @@ try {
       assert.equal(existsSync(join(dir, rel)), false, `${rel} should be deleted`)
     }
 
-    const snapPaths = ["package.json", ".git/hooks/pre-commit", ".codex/hooks.json", ".github/copilot-instructions.md", ".windsurfrules"]
+    const snapPaths = ["package.json", ".git/hooks/pre-commit", ".git/hooks/commit-msg", ".codex/hooks.json", ".github/copilot-instructions.md", ".windsurfrules"]
     const snap = snapPaths.map((rel) => readFileSync(join(dir, rel), "utf8"))
     for (const args of [["--uninstall"], ["--uninstall-hooks", "--epistemic"], ["--uninstall-rules"]]) {
       const again = run(dir, args)

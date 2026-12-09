@@ -131,6 +131,8 @@ export function checkProseText(rel, text, opts = {}) {
 
   const bodyState = createMarkdownBodyState(lines)
   const proseBodyLines = []
+  const scissorsIndex = opts.commitMsg ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
+  const isCommitArtifactLine = (idx) => !opts.commitMsg || ((scissorsIndex === -1 || idx < scissorsIndex) && !(lines[idx] ?? "").trim().startsWith("#"))
   let boldRun = []
 
   const flushBoldRun = () => {
@@ -150,6 +152,10 @@ export function checkProseText(rel, text, opts = {}) {
     const bodyStep = markdownBodyStep(bodyState, i, trimmed)
     if (bodyStep === "fence") flushBoldRun()
     if (bodyStep !== "body") continue
+    if (!isCommitArtifactLine(i)) {
+      flushBoldRun()
+      continue
+    }
 
     const masked = maskProseLine(raw, protectTerms)
     if (!trimmed.startsWith("#") && !trimmed.startsWith("|")) {
@@ -197,8 +203,10 @@ export function checkProseText(rel, text, opts = {}) {
   }
   flushBoldRun()
 
-  if ((opts.prBody || opts.commitMsg) && PR_UNVERIFIED_PASS_RE.test(text) && !PR_CMD_EVIDENCE_RE.test(text)) {
-    const idx = lines.findIndex((l) => PR_UNVERIFIED_PASS_RE.test(l))
+  const artifactEntries = lines.map((line, idx) => ({ line, idx })).filter(({ idx }) => isCommitArtifactLine(idx))
+  const artifactText = artifactEntries.map(({ line }) => line).join("\n")
+  if ((opts.prBody || opts.commitMsg) && PR_UNVERIFIED_PASS_RE.test(artifactText) && !PR_CMD_EVIDENCE_RE.test(artifactText)) {
+    const idx = artifactEntries.find(({ line }) => PR_UNVERIFIED_PASS_RE.test(line))?.idx ?? 0
     push("prose/pr-slop", Math.max(0, idx), "unverified 'All tests pass' claim without test command or output")
   }
 

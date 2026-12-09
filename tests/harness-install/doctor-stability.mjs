@@ -9,7 +9,7 @@ const parent = mkdtempSync(join(tmpdir(), "slop-doctor-stability-")), home = joi
 mkdirSync(home)
 const cli = resolve("skill/scripts/scan.mjs"), env = { ...process.env, HOME: home, USERPROFILE: home, STOP_AI_SLOP_LANG: "en" }
 const hooks = [".codex/hooks.json", ".devin/hooks.v1.json", ".github/hooks/stop-ai-slop.json", ".claude/settings.json"]
-const files = ["package.json", ".git/hooks/pre-commit", ...hooks]
+const files = ["package.json", ".git/hooks/pre-commit", ".git/hooks/commit-msg", ...hooks]
 function run(root, args) { return spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: "utf8", timeout: 30000 }) }
 function put(root, rel, data) { const file = join(root, rel); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); return file }
 function project(name) {
@@ -21,6 +21,7 @@ function project(name) {
   const healthy = run(root, ["--doctor"]); assert.equal(healthy.status, 0, healthy.stdout + healthy.stderr)
   return root
 }
+function gitHookExpectation(rel) { return new RegExp(`cannot parse.*${rel.endsWith("commit-msg") ? "commit-msg" : "pre-commit"}`) }
 function diagnose(root, rel, expected) {
   const result = run(root, ["--doctor"])
   assert.equal(result.error, undefined, `${rel}: ${result.error?.message}`)
@@ -30,10 +31,10 @@ function diagnose(root, rel, expected) {
 try {
   for (const [i, rel] of files.entries()) {
     const root = project(`large-${i}`), target = put(root, rel, "x".repeat(4 * 1024 * 1024 + 1))
-    diagnose(root, rel, rel === "package.json" ? /package.json: cannot safely read.*exceeds/ : rel.startsWith(".git/") ? /cannot parse.*pre-commit/ : /cannot read.*exceeds/)
+    diagnose(root, rel, rel === "package.json" ? /package.json: cannot safely read.*exceeds/ : rel.startsWith(".git/") ? gitHookExpectation(rel) : /cannot read.*exceeds/)
     assert.equal(readFileSync(target).length, 4 * 1024 * 1024 + 1)
     const utf = project(`utf-${i}`), bad = Buffer.from([0x7b, 0xff, 0x7d]), file = put(utf, rel, bad)
-    diagnose(utf, rel, rel === "package.json" ? /cannot safely read.*UTF-8/ : rel.startsWith(".git/") ? /cannot parse.*pre-commit/ : /cannot read.*UTF-8/)
+    diagnose(utf, rel, rel === "package.json" ? /cannot safely read.*UTF-8/ : rel.startsWith(".git/") ? gitHookExpectation(rel) : /cannot read.*UTF-8/)
     assert.deepEqual(readFileSync(file), bad)
   }
   for (const [i, rel] of ["package.json", ...hooks].entries()) {
@@ -51,7 +52,7 @@ try {
     else if (kind === "symlink") symlinkSync(outside, target)
     else if (kind === "hardlink") linkSync(outside, target)
     else mkdirSync(target)
-    diagnose(root, rel, rel === "package.json" ? /cannot safely read/ : rel.startsWith(".git/") ? /cannot parse.*pre-commit/ : /cannot read/)
+    diagnose(root, rel, rel === "package.json" ? /cannot safely read/ : rel.startsWith(".git/") ? gitHookExpectation(rel) : /cannot read/)
     assert.equal(readFileSync(outside, "utf8"), "outside")
   }
   const pathRoot = project("terminal"), unsafe = '/missing/\x1b[31m/stop-ai-slop/skill/scripts/scan.mjs'

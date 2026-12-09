@@ -12,7 +12,7 @@ const put = (rel, content) => { const path = join(dir, rel); mkdirSync(dirname(p
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { cwd: dir, encoding: "utf8" }); if (r.error || r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} failed: ${r.stderr || r.stdout || r.error}`); return r }
 const foreign = { matcher: "Write", hooks: [{ type: "command", command: "other-tool --pre-tool" }] }
 const files = [
-  "package.json", ".git/hooks/pre-commit", ".codex/hooks.json", ".devin/hooks.v1.json", ".github/hooks/stop-ai-slop.json", ".claude/settings.json",
+  "package.json", ".git/hooks/pre-commit", ".git/hooks/commit-msg", ".codex/hooks.json", ".devin/hooks.v1.json", ".github/hooks/stop-ai-slop.json", ".claude/settings.json",
   ".cursor/rules/stop-ai-slop.mdc", ".windsurfrules", "CONVENTIONS.md", ".clinerules", ".devin/rules/stop-ai-slop.md", ".github/copilot-instructions.md",
 ]
 try {

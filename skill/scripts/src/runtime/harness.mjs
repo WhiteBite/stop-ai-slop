@@ -23,6 +23,7 @@ import { runMutationTest } from "../layers/verify/mutate.mjs"
 import { selectMutationChanges } from "../layers/verify/mutation-diff.mjs"
 import { runDiffTest } from "../layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
+import { checkMetaArtifactText } from "../layers/meta/checks.mjs"
 import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/checks.mjs"
 import { T } from "./i18n.mjs"
 import { readInputStream } from "../gate/input.mjs"
@@ -445,7 +446,14 @@ export async function cmdMutate(paths, opts = {}) {
       staged: opts.staged,
     })
     if (opts.format === "text" || opts.format === undefined) {
-      console.log(`slop-gate: mutate: killed ${res.killed}/${res.total} (${res.score}%), survived ${res.survived}`)
+      if (res.noop) console.log("slop-gate: mutate: no mutable lines in diff scope; nothing to test")
+      if (res.scopedLines !== null && res.scopedLines !== undefined && !res.noop) {
+        console.log(`slop-gate: mutate: ${res.total} mutants from ${res.scopedLines} changed lines`)
+      }
+      if (res.truncated) {
+        console.log(`slop-gate: mutate: mutant budget reached; truncated to first ${res.total} candidates (raise --max-mutants)`)
+      }
+      if (!res.noop) console.log(`slop-gate: mutate: killed ${res.killed}/${res.total} (${res.score}%), survived ${res.survived}`)
     }
     return finishHarness(res.findings, ctx.config, opts)
   } catch (error) {
@@ -482,13 +490,18 @@ export async function cmdProse(paths, opts = {}) {
     commitMsg: opts.commitMsg === true,
   }
   try {
+    const checkRawArtifact = (rel, text) => {
+      const findings = checkProseText(rel, text, proseOpts)
+      if (opts.commitMsg) findings.push(...checkMetaArtifactText(rel, text, { kind: "commit" }))
+      return findings
+    }
     let findings
     if ((opts.prBody || opts.commitMsg) && opts.inputPath) {
       const abs = resolve(ctx.root, opts.inputPath)
-      findings = checkProseText(opts.inputPath, readRequiredUtf8Text(abs, "--input file"), proseOpts)
+      findings = checkRawArtifact(opts.inputPath, readRequiredUtf8Text(abs, "--input file"))
     } else if ((opts.prBody || opts.commitMsg) && paths.length === 1 && paths[0] === ".") {
       const stdinText = await readInputStream(process.stdin)
-      findings = checkProseText(opts.prBody ? "<pr-body>" : "<commit-msg>", stdinText, proseOpts)
+      findings = checkRawArtifact(opts.prBody ? "<pr-body>" : "<commit-msg>", stdinText)
     } else {
       findings = checkProse(paths, ctx.root, proseOpts)
     }

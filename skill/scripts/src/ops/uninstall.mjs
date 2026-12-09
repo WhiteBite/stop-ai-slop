@@ -6,6 +6,7 @@ import {
   PRECOMMIT_OPEN,
   agentHookPath,
   ambiguousMarkers,
+  commitMsgBlockFor,
   hookConfigSkipMessage,
   hookTargetInput,
   hooksDirFor,
@@ -33,39 +34,38 @@ function isOurNpmScript(value) {
   return path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)
 }
 
-function uninstallPrecommit(path) {
+function uninstallGitHook(path, label, alternatives) {
   let snapshot
-  try { snapshot = readOptionalStableFile(path, "pre-commit") } catch (error) {
-    console.error(`slop-gate: не удалось прочитать pre-commit hook: ${error instanceof Error ? error.message : String(error)}`)
+  try { snapshot = readOptionalStableFile(path, label) } catch (error) {
+    console.error(`slop-gate: не удалось прочитать ${label} hook: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
   if (snapshot === null) {
-    console.log("slop-gate: pre-commit hook не найден — блок пропущен")
+    console.log(`slop-gate: ${label} hook не найден — блок пропущен`)
     return 0
   }
   let text
   try { text = decodeUtf8Strict(snapshot.bytes) } catch {
-    console.error("slop-gate: pre-commit is not valid UTF-8; file left untouched")
+    console.error(`slop-gate: ${label} is not valid UTF-8; file left untouched`)
     return 2
   }
   if (text.includes("\0")) {
-    console.error("slop-gate: pre-commit contains NUL; file left untouched")
+    console.error(`slop-gate: ${label} contains NUL; file left untouched`)
     return 2
   }
   const hasMarkers = text.includes(PRECOMMIT_OPEN) || text.includes(PRECOMMIT_CLOSE)
   if (ambiguousMarkers(text, PRECOMMIT_OPEN, PRECOMMIT_CLOSE)) {
-    console.error("slop-gate: pre-commit содержит неоднозначные маркеры stop-ai-slop; файл сохранён, проверьте вручную")
+    console.error(`slop-gate: ${label} содержит неоднозначные маркеры stop-ai-slop; файл сохранён, проверьте вручную`)
     return 2
   }
   if (!hasMarkers) {
-    console.log("slop-gate: pre-commit hook — блока stop-ai-slop нет")
+    console.log(`slop-gate: ${label} hook — блока stop-ai-slop нет`)
     return 0
   }
   const start = text.indexOf(PRECOMMIT_OPEN)
   const end = text.indexOf(PRECOMMIT_CLOSE, start) + PRECOMMIT_CLOSE.length
-  const alternatives = [precommitBlockFor(false).trimEnd(), precommitBlockFor(true).trimEnd()]
   if (!alternatives.includes(text.slice(start, end))) {
-    console.log("slop-gate: pre-commit hook — изменённый или устаревший блок stop-ai-slop сохранён (требуется ручная миграция)")
+    console.log(`slop-gate: ${label} hook — изменённый или устаревший блок stop-ai-slop сохранён (требуется ручная миграция)`)
     return 0
   }
   const newlineLength = text.slice(end).startsWith("\r\n") ? 2 : text.slice(end).startsWith("\n") ? 1 : 0
@@ -73,25 +73,33 @@ function uninstallPrecommit(path) {
   try {
     if (next.trim() === "" || next.trim() === "#!/bin/sh") {
       let current
-      try { current = readStableFile(path, "pre-commit") } catch (error) {
-        if (error?.code === "ENOENT") { console.log("slop-gate: pre-commit hook уже отсутствует"); return 0 }
+      try { current = readStableFile(path, label) } catch (error) {
+        if (error?.code === "ENOENT") { console.log(`slop-gate: ${label} hook уже отсутствует`); return 0 }
         throw error
       }
       if (!current.bytes.equals(snapshot.bytes)) {
-        console.log("slop-gate: pre-commit hook изменился после чтения — сохранён")
+        console.log(`slop-gate: ${label} hook изменился после чтения — сохранён`)
         return 0
       }
       rmSync(path)
-      console.log("slop-gate: pre-commit hook удалён (содержал только блок stop-ai-slop)")
+      console.log(`slop-gate: ${label} hook удалён (содержал только блок stop-ai-slop)`)
     } else {
-      writeStableFile(path, snapshot, next, "pre-commit", modeOf(snapshot))
-      console.log("slop-gate: pre-commit hook — блок stop-ai-slop удалён")
+      writeStableFile(path, snapshot, next, label, modeOf(snapshot))
+      console.log(`slop-gate: ${label} hook — блок stop-ai-slop удалён`)
     }
   } catch (error) {
-    console.error(`slop-gate: не удалось обновить pre-commit hook: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`slop-gate: не удалось обновить ${label} hook: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
   return 0
+}
+
+function uninstallPrecommit(path) {
+  return uninstallGitHook(path, "pre-commit", [precommitBlockFor(false).trimEnd(), precommitBlockFor(true).trimEnd()])
+}
+
+function uninstallCommitMsg(path) {
+  return uninstallGitHook(path, "commit-msg", [commitMsgBlockFor(false).trimEnd(), commitMsgBlockFor(true).trimEnd()])
 }
 
 export function cmdUninstall() {
@@ -155,10 +163,12 @@ export function cmdUninstall() {
     }
   }
   if (hooksDir === null) {
-    console.log("slop-gate: .git не найден — pre-commit hook пропущен")
+    console.log("slop-gate: .git не найден — git hooks пропущены")
     return 0
   }
-  return uninstallPrecommit(join(hooksDir, "pre-commit"))
+  const precommit = uninstallPrecommit(join(hooksDir, "pre-commit"))
+  const commitMsg = uninstallCommitMsg(join(hooksDir, "commit-msg"))
+  return precommit !== 0 ? precommit : commitMsg
 }
 
 function isOurHookAction(node) {

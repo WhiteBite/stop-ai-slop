@@ -249,10 +249,11 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       runCli(["--install"], hookDir)
       runCli(["--install"], hookDir)
       if (process.platform === "win32") {
-        skip("install: pre-commit hook исполняемый на POSIX", "win32 не хранит POSIX exec-бит; git запускает hook через sh")
+        skip("install: git hooks исполняемые на POSIX", "win32 не хранит POSIX exec-бит; git запускает hook через sh")
       } else {
-        const hookMode = statSync(join(hookDir, ".git", "hooks", "pre-commit")).mode
-        check("install: pre-commit hook исполняемый на POSIX", (hookMode & 0o111) !== 0, hookMode.toString(8))
+        const precommitMode = statSync(join(hookDir, ".git", "hooks", "pre-commit")).mode
+        const commitMsgMode = statSync(join(hookDir, ".git", "hooks", "commit-msg")).mode
+        check("install: git hooks исполняемые на POSIX", (precommitMode & 0o111) !== 0 && (commitMsgMode & 0o111) !== 0, `${precommitMode.toString(8)}/${commitMsgMode.toString(8)}`)
       }
     } finally {
       rmSync(hookDir, { recursive: true, force: true })
@@ -340,7 +341,7 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       runCli(["--install"], hooksPathDir)
       check(
         "install: hook пишется в core.hooksPath",
-        existsSync(join(hooksPathDir, ".husky", "_", "pre-commit")),
+        existsSync(join(hooksPathDir, ".husky", "_", "pre-commit")) && existsSync(join(hooksPathDir, ".husky", "_", "commit-msg")),
         readdirSync(join(hooksPathDir, ".husky", "_")),
       )
     } finally {

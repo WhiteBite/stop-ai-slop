@@ -15,6 +15,7 @@ const pkg = '{"name":"fixture"}\n', script = "#!/bin/sh\necho old\n", json = '{"
 const cases = [
   { mode: "install", rel: "package.json", content: pkg },
   { mode: "install", rel: ".git/hooks/pre-commit", content: script },
+  { mode: "install", rel: ".git/hooks/commit-msg", content: script },
   ...[".codex/hooks.json", ".devin/hooks.v1.json", ".github/hooks/stop-ai-slop.json", ".claude/settings.json"].map((rel) => ({ mode: "hooks", rel, content: json })),
   ...[".cursor/rules/stop-ai-slop.mdc", ".windsurfrules", "CONVENTIONS.md", ".clinerules", ".devin/rules/stop-ai-slop.md", ".github/copilot-instructions.md"].map((rel) => ({ mode: "rules", rel, content: rules })),
 ]
@@ -53,9 +54,9 @@ try {
     assert.equal(readFileSync(target + ".saved", "utf8"), entry.content)
     if (entry.mode === "install" && entry.rel !== "package.json") assert.equal(readFileSync(join(root, "package.json"), "utf8"), pkg)
     const forbidden = entry.mode === "hooks" ? cases.filter((e) => e.mode === "hooks").map((e) => e.rel)
-      : entry.mode === "rules" ? cases.filter((e) => e.mode === "rules").map((e) => e.rel) : [".git/hooks/pre-commit"]
+      : entry.mode === "rules" ? cases.filter((e) => e.mode === "rules").map((e) => e.rel) : [".git/hooks/pre-commit", ".git/hooks/commit-msg"]
     for (const rel of forbidden) assert.equal(existsSync(join(root, rel)), false, `${entry.rel}: unexpected write ${rel}`)
     assert.ok(!readdirSync(dirname(target)).some((name) => name.endsWith(".tmp")), `${entry.rel}: temp remains`)
   }
-  console.log("installer: disappearance after initial stat fails closed across package, pre-commit, hooks and rules")
+  console.log("installer: disappearance after initial stat fails closed across package, git hooks, agent hooks and rules")
 } finally { rmSync(parent, { recursive: true, force: true }) }

@@ -8,7 +8,7 @@ import { parseUnambiguousJson } from "../gate/json.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, PRINTED_HOOK_SPECS, RULE_ADAPTER_SPECS, validateHarnessSurfaces } from "./harness-surfaces.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
-import { ambiguousMarkers, preparePrecommit, installPrecommit } from "./file-state/precommit-file.mjs"
+import { ambiguousMarkers, prepareGitHook, preparePrecommit, installGitHook, installPrecommit } from "./file-state/precommit-file.mjs"
 import { applyInstallPlans, planInstallWrite, readInstallText } from "./file-state/install-files.mjs"
 import { decodeUtf8Strict } from "./file-state/text-snapshot.mjs"
 import { sweepStaleTemps } from "./file-state/stable-file.mjs"
@@ -124,6 +124,11 @@ export function precommitBlockFor(strict = false) {
   return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strict ? " --strict" : ""}\n${PRECOMMIT_CLOSE}\n`
 }
 
+export function commitMsgBlockFor(strict = false) {
+  const abs = scannerPath()
+  return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — commit-msg проверка пропущена" >&2\n  exit 0\nfi\nif ! command -v node >/dev/null 2>&1; then\n  echo "slop-gate: node не найден — commit-msg проверка пропущена" >&2\n  exit 0\nfi\nout=$(node "${abs}" --prose --commit-msg --input "$1"${strict ? " --strict" : ""} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\necho "slop-gate: commit-msg проверка недоступна — коммит разрешён" >&2\nexit 0\n${PRECOMMIT_CLOSE}\n`
+}
+
 // Round-trips package.json byte layout (BOM, EOL, indent); callers must pass the raw text the snapshot was decoded from.
 export function serializeInstallerJson(raw, value) {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n"
@@ -180,6 +185,7 @@ export function cmdInstall(strict = false) {
   const MARK = PRECOMMIT_OPEN
   const CLOSE = PRECOMMIT_CLOSE
   const block = precommitBlockFor(strict)
+  const commitMsgBlock = commitMsgBlockFor(strict)
   const pkgPath = join(root, "package.json")
   let hooksDir = null
   try { hooksDir = hooksDirFor(root) } catch (error) {
@@ -192,15 +198,19 @@ export function cmdInstall(strict = false) {
     console.error("slop-gate: scanner path cannot be quoted safely")
     return 2
   }
-  let hookPlan
+  let hookPlan, commitMsgPlan
   try {
     assertNoSymlinkComponents(pkgPath)
     assertRegularOrAbsent(pkgPath)
     if (hooksDir !== null) {
       const hook = join(hooksDir, "pre-commit")
+      const commitMsgHook = join(hooksDir, "commit-msg")
       assertNoSymlinkComponents(hook)
       assertRegularOrAbsent(hook)
+      assertNoSymlinkComponents(commitMsgHook)
+      assertRegularOrAbsent(commitMsgHook)
       hookPlan = preparePrecommit(hook, block, [precommitBlockFor(false).trimEnd(), precommitBlockFor(true).trimEnd()], MARK, CLOSE)
+      commitMsgPlan = prepareGitHook(commitMsgHook, commitMsgBlock, [commitMsgBlockFor(false).trimEnd(), commitMsgBlockFor(true).trimEnd()], MARK, CLOSE, "commit-msg")
     }
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить гейт: ${error instanceof Error ? error.message : String(error)}`)
@@ -251,7 +261,7 @@ export function cmdInstall(strict = false) {
     console.log("slop-gate: package.json не найден — npm scripts пропущены")
   }
   if (hooksDir === null) {
-    console.log("slop-gate: .git не найден — pre-commit hook пропущен")
+    console.log("slop-gate: .git не найден — git hooks пропущены")
     return 0
   }
   const hookPath = join(hooksDir, "pre-commit")
@@ -265,6 +275,17 @@ export function cmdInstall(strict = false) {
   if (action === "created") console.log("slop-gate: pre-commit hook создан")
   else if (action === "appended") console.log("slop-gate: pre-commit hook — добавлен блок после существующего содержимого")
   else console.log(`slop-gate: pre-commit hook — ${SLOP_GATE_ID} блок обновлён`)
+  const commitMsgPath = join(hooksDir, "commit-msg")
+  let commitMsgAction
+  try {
+    commitMsgAction = installGitHook(commitMsgPath, commitMsgPlan, "commit-msg")
+  } catch (error) {
+    console.error(`slop-gate: не удалось записать commit-msg hook в ${commitMsgPath}: ${error.message}`)
+    return 2
+  }
+  if (commitMsgAction === "created") console.log("slop-gate: commit-msg hook создан")
+  else if (commitMsgAction === "appended") console.log("slop-gate: commit-msg hook — добавлен блок после существующего содержимого")
+  else console.log(`slop-gate: commit-msg hook — ${SLOP_GATE_ID} блок обновлён`)
   return 0
 }
 

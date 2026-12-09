@@ -10,10 +10,13 @@ import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 import { agentHookPath, agentHookSurfaces, hooksDirFor, SLOP_GATE_ID } from "./install.mjs"
 import { isDeslopPleaseAvailable } from "../arch/checks.mjs"
 import { extractCliPath } from "../../vendor/harness-kit/src/index.mjs"
-import { doctorHookConfig, doctorPackage, doctorPrecommit, readDoctorText } from "./doctor-files.mjs"
+import { doctorGitHook, doctorHookConfig, doctorPackage, readDoctorText } from "./doctor-files.mjs"
 import { findDoctorPlugin } from "./doctor-plugins.mjs"
 
-const HOOK_INVOCATION_RE = /node\s+"([^"]+)"\s+--staged/
+const GIT_HOOK_CHECKS = [
+  { label: "pre-commit", invocation: /node\s+"([^"]+)"\s+--staged/ },
+  { label: "commit-msg", invocation: /node\s+"([^"]+)"\s+--prose\s+--commit-msg\s+--input/ },
+]
 
 export function cmdDoctor() {
   let failed = false
@@ -60,17 +63,19 @@ export function cmdDoctor() {
     let hooksDir = null, hooksError = false
     try { hooksDir = hooksDirFor(root) } catch (error) { hooksError = true; bad(`git hooks path lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`) }
     if (!hooksError && hooksDir === null) {
-      info(T("doctorHookAbsent"))
+      info(T("doctorHooksAbsent"))
     } else if (hooksDir !== null) {
-      const hookPath = join(hooksDir, "pre-commit")
-      try {
-        const finding = doctorPrecommit(hookPath, SLOP_GATE_ID, (text) => extractCliPath(text, HOOK_INVOCATION_RE))
-        if (finding.status === "missing") info(T("doctorHookAbsent"))
-        else if (finding.status === "ok") ok(T("doctorHookOk", sanitizeQuotedSnippet(finding.detail, 200)))
-        else if (finding.status === "stale" && finding.detail !== null) bad(T("doctorHookBroken", sanitizeQuotedSnippet(finding.detail, 200)))
-        else bad(T("doctorHookUnparsed", sanitizeQuotedSnippet(hookPath, 200)))
-      } catch {
-        bad(T("doctorHookUnparsed", sanitizeQuotedSnippet(hookPath, 200)))
+      for (const hookCheck of GIT_HOOK_CHECKS) {
+        const hookPath = join(hooksDir, hookCheck.label)
+        try {
+          const finding = doctorGitHook(hookPath, hookCheck.label, SLOP_GATE_ID, (text) => extractCliPath(text, hookCheck.invocation))
+          if (finding.status === "missing") info(T("doctorHookAbsent", hookCheck.label))
+          else if (finding.status === "ok") ok(T("doctorHookOk", hookCheck.label, sanitizeQuotedSnippet(finding.detail, 200)))
+          else if (finding.status === "stale" && finding.detail !== null) bad(T("doctorHookBroken", hookCheck.label, sanitizeQuotedSnippet(finding.detail, 200)))
+          else bad(T("doctorHookUnparsed", hookCheck.label, sanitizeQuotedSnippet(hookPath, 200)))
+        } catch {
+          bad(T("doctorHookUnparsed", hookCheck.label, sanitizeQuotedSnippet(hookPath, 200)))
+        }
       }
     }
   }

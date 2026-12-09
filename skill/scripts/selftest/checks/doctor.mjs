@@ -16,8 +16,8 @@ export default async function ({ check, runCli }) {
     const installed = runCli(["--install"], dir)
     const healthy = runCli(["--doctor"], dir)
     check(
-      "doctor: после --install окружение зелёное, hook-строка со ✓ [exit 0]",
-      installed.status === 0 && healthy.status === 0 && healthy.out.includes("✓ pre-commit hook:"),
+      "doctor: после --install окружение зелёное, обе hook-строки со ✓ [exit 0]",
+      installed.status === 0 && healthy.status === 0 && healthy.out.includes("✓ pre-commit hook:") && healthy.out.includes("✓ commit-msg hook:"),
       `install exit ${installed.status}; doctor exit ${healthy.status}: ${healthy.out.slice(0, 300)}`,
     )
     const hookFile = join(dir, ".git", "hooks", "pre-commit")

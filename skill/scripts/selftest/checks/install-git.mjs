@@ -28,9 +28,11 @@ export default async function ({ check, runCli, selfPath }) {
       "install-worktree: --install в git worktree — exit 0, hook в git rev-parse --git-path hooks, doctor его видит",
       res.status === 0 &&
         existsSync(join(hooksDir, "pre-commit")) &&
+        existsSync(join(hooksDir, "commit-msg")) &&
         scriptsOk(JSON.parse(readFileSync(join(wtDir, "package.json"), "utf8"))) &&
         doctor.status === 0 &&
-        doctor.out.includes("pre-commit hook: "),
+        doctor.out.includes("pre-commit hook: ") &&
+        doctor.out.includes("commit-msg hook: "),
       `exit ${res.status}/${doctor.status}: hooksDir ${hooksDir}: ${res.out.slice(0, 200)}`,
     )
   } finally {

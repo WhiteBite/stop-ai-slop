@@ -3,6 +3,7 @@
   "sha256": {
     "package.json": "6327a045496a61c9ac25e60e2ed84758cd25daa1679152d942134bcc5d5ef91a",
     ".git/hooks/pre-commit": "9f4bfeaa35285da80cad71ee4e3a7deba46bcc2d11064b889f7202ffcc71e9fb",
+    ".git/hooks/commit-msg": "8cd4546c99201ababd8c3e5c69c0ded1192689d57c78d68f6dfeebde1477b847",
     ".codex/hooks.json": "55759dbb1f32bf30a3b633bc4ac5cf044025ca43767de84f6961a959dbdc0ae3",
     ".devin/hooks.v1.json": "267a9eff1bfea0c03aa27f6b86f1d99b3dfde5bf619059394d78490761b1d20a",
     ".github/hooks/stop-ai-slop.json": "7253838415d65ac92c2d5e433419d8a6ebc6553227ccdf399f4ff9de78d56c25",

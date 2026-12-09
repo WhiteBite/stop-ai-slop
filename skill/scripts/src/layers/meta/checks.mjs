@@ -86,6 +86,7 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
   }
 
   const bodyState = createMarkdownBodyState(lines)
+  const scissorsIndex = kind === "commit" ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
   let aiHits = 0
   let aiHitLines = 0
   let firstAiLine = -1
@@ -95,7 +96,7 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
     const trimmed = raw.trim()
     const step = markdownBodyStep(bodyState, i, trimmed)
     if (step !== "body") continue
-    if (kind === "commit" && trimmed.startsWith("#")) continue
+    if (kind === "commit" && ((scissorsIndex !== -1 && i >= scissorsIndex) || trimmed.startsWith("#"))) continue
     const masked = maskMetaLine(raw)
 
     if (COMMIT_OPENER_RE.test(masked)) {

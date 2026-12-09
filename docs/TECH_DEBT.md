@@ -137,7 +137,7 @@
 
 - hedge-language REJECTED: когорта даёт FP (redis 19 / PowerShell 24 файла честных человеческих оговорок «We are not sure the input is sane»); конфликт с OBVIOUS_WHY should-маркером.
 - ticket-ref REJECTED as specified: TICKET_REF матчит RFC-3330/UTF-8/SHA-256/ISO-8859; рецепт на случай рецидива — обязательный ticketPattern + warning + denylist спеков, только по юзер-комплейнам.
-- `--commit-msg` REJECTED: README отдаёт prose в ai-slop-linter; RU-императив морфологически нерешаем детерминированно.
+- Полноценный lint грамматики `--commit-msg` REJECTED: RU-императив морфологически нерешаем детерминированно. Существующий режим ограничен `prose/pr-slop` и advisory `meta/*` артефакт-правилами; blocking-линтер широкой прозы остаётся территорией ai-slop-linter.
 - per-path overrides REJECTED: yaml-кейс реален (PowerShell `.github/workflows/codeql-analysis.yml:32,35,49`), но закрыт global remap + baseline + excludePaths; триггер пересмотра — юзер-ишью, где все три не спасают.
 - diff-mode FN: obvious-коммент, добавленный над НЕдобавленной строкой кода, ускользает в `--staged`/`--diff` (lines[j] видит только добавленные строки).
 - harm-map: GitClear 2026 — рефакторинг 25%→3.8%, дубликаты +81% vs 2023; прямых данных о коммент-чёрне нет — экстраполяция «клон × вложенный нарратив».
