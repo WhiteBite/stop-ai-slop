@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { main } from "./src/runtime/cli.mjs"
+import { emitInfraError } from "./src/runtime/i18n.mjs"
 
 export { RULES, RULE_BY_ID } from "./src/rules.mjs"
 export { currentLang, resolveLang, setLang } from "./src/runtime/i18n.mjs"
@@ -30,14 +31,16 @@ const isMain = (() => {
   }
 })()
 if (isMain) {
-  let exitCode
-  try { exitCode = main(process.argv.slice(2)) } catch (error) {
-    console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+  const argv = process.argv.slice(2)
+  const formatIdx = argv.findIndex((a) => a === "--format" || a.startsWith("--format="))
+  const crashFormat = formatIdx === -1 ? "text" : (argv[formatIdx].includes("=") ? argv[formatIdx].slice(9) : argv[formatIdx + 1]) ?? "text"
+  const crash = (error) => {
+    const detail = error instanceof Error ? error.message : String(error)
+    emitInfraError(error, crashFormat, `slop-gate: ${detail}`)
     process.exitCode = 2
   }
-  if (exitCode instanceof Promise) exitCode.then((code) => { process.exitCode = code }, (error) => {
-    console.error(`slop-gate: ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
-    process.exitCode = 2
-  })
+  let exitCode
+  try { exitCode = main(argv) } catch (error) { crash(error) }
+  if (exitCode instanceof Promise) exitCode.then((code) => { process.exitCode = code }, crash)
   else if (exitCode !== undefined) process.exitCode = exitCode
 }

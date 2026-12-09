@@ -488,7 +488,7 @@ impl Config {
                 if ignore_block {
                     continue;
                 }
-                return Err(err("unsupported configuration structure; use the Node CLI"));
+                return Err(err("unsupported configuration structure: indentation is only valid inside rules:, harnessRules:, overrides: and list sections; flatten the key or move it into its section"));
             }
             let Some((key, value)) = raw.split_once(':') else {
                 section = "";
@@ -604,7 +604,7 @@ impl Config {
                     }
                     if value == "true" && !cfg!(feature = "node-deflate") {
                         return Err(err(
-                            "proseRhythm is unsupported by this native build; use the Node CLI",
+                            "proseRhythm requires prose-rhythm deflate support: this binary was built without the node-deflate feature; rebuild with --features node-deflate or set proseRhythm: false",
                         ));
                     }
                     config.prose_rhythm = value == "true";

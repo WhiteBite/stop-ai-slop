@@ -8,7 +8,7 @@ import { genContext } from "../generated.mjs"
 import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile, renderMergedBaselineFile } from "../baseline.mjs"
 import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
-import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
+import { currentLang, emitInfraError, ERROR_CODES, infraError, resolveLang, setLang, T } from "./i18n.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
 import { cmdAudit } from "../gate/audit.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
@@ -38,7 +38,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   try {
     config = loadConfig(root)
   } catch (error) {
-    console.error(error.message)
+    emitInfraError(error, format)
     return 2
   }
   if (writeBaseline && explicitPaths && !baselineMerge) {
@@ -48,7 +48,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   let baselineWrite
   if (writeBaseline || prune) {
     try { baselineWrite = readBaselineForWrite(root, { resetMalformed: baselineForce && baselineReset }) } catch (error) {
-      console.error(T("baselinePreflightFailed", error instanceof Error ? error.message : String(error)))
+      emitInfraError(error, format, T("baselinePreflightFailed", error instanceof Error ? error.message : String(error)))
       return 2
     }
     if (writeBaseline && baselineWrite.snapshot !== null && !baselineForce && !baselineDryRun) {
@@ -61,7 +61,11 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   try {
     files = collectFiles(paths, root, config?.excludePaths ?? [])
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
+    if (error?.code === "ENOENT" || error?.code === "EACCES" || error?.code === "EPERM") {
+      emitInfraError(infraError(ERROR_CODES.inputFileUnreadable, T("pathMissingInput", error.path ?? paths[0] ?? ".", error.message)), format)
+    } else {
+      emitInfraError(error, format)
+    }
     return 2
   }
   const rawFindings = scanFiles(files, root, configOptions(config), genContext(root, config))
@@ -90,13 +94,13 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
       }
       return 0
     } catch (error) {
-      console.error(T("baselineWriteFailed", error instanceof Error ? error.message : String(error)))
+      emitInfraError(error, format, T("baselineWriteFailed", error instanceof Error ? error.message : String(error)))
       return 2
     }
   }
   let baseline
   try { baseline = loadBaseline(root) } catch (error) {
-    console.error(T("baselineReadFailedCli", error instanceof Error ? error.message : String(error)))
+    emitInfraError(error, format, T("baselineReadFailedCli", error instanceof Error ? error.message : String(error)))
     return 2
   }
   let imported = []
@@ -104,7 +108,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     try {
       imported = loadMergedImportFindings(root, config, importPaths)
     } catch (error) {
-      console.error(T("slopError", error instanceof Error ? error.message : String(error)))
+      emitInfraError(error, format, T("slopError", error instanceof Error ? error.message : String(error)))
       return 2
     }
   }
@@ -124,7 +128,7 @@ export async function cmdStaged(strict = false, format = "text", annotations = f
   try {
     config = loadConfig(root)
   } catch (error) {
-    console.error(error.message)
+    emitInfraError(error, format)
     return 2
   }
   let diff
@@ -135,7 +139,7 @@ export async function cmdStaged(strict = false, format = "text", annotations = f
       assertStagedConsistency(root, parseDiffChanges(diff))
     }
   } catch (error) {
-    console.error(T("gitError", error.message))
+    emitInfraError(error, format, T("gitError", error.message))
     return 2
   }
   if (diff === null) {
@@ -151,14 +155,14 @@ export function cmdDiff(ref, strict = false, format = "text", annotations = fals
   try {
     config = loadConfig(root)
   } catch (error) {
-    console.error(error.message)
+    emitInfraError(error, format)
     return 2
   }
   let diff
   try {
     diff = gitDiffRef(ref, root)
   } catch (error) {
-    console.error(T("gitError", error.message))
+    emitInfraError(error, format, T("gitError", error.message))
     return 2
   }
   if (diff === null) {

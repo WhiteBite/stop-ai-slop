@@ -3,7 +3,7 @@ import { RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 import { readOptionalUtf8File } from "../ops/file-state/text-snapshot.mjs"
 import { compileGlob } from "./paths.mjs"
-import { T } from "./i18n.mjs"
+import { ERROR_CODES, infraError, T } from "./i18n.mjs"
 
 export const CONFIG_KEYS = [
   "maxCommentLength",
@@ -162,7 +162,7 @@ function configKeyHint(key) {
 }
 
 function malformedConfig(path, lineNo) {
-  throw new Error(T("configMalformedLine", path, lineNo))
+  throw infraError(ERROR_CODES.configInvalid, T("configMalformedLine", path, lineNo))
 }
 
 function handleUnknownConfigKey(key, path, lineNo, legacy) {
@@ -171,7 +171,7 @@ function handleUnknownConfigKey(key, path, lineNo, legacy) {
     console.error(T("configLegacyUnknownKey", path, lineNo, key))
     return
   }
-  throw new Error(T("configUnknownKey", path, lineNo, key, configKeyHint(key)))
+  throw infraError(ERROR_CODES.configKeyUnknown, T("configUnknownKey", path, lineNo, key, configKeyHint(key)))
 }
 
 function inlineListValues(rawValue) {
@@ -182,7 +182,7 @@ const CONFIG_SEVERITIES = new Set(["off", "warning", "error", "advisory"])
 
 function assertConfigSeverity(value, path, lineNo) {
   if (!CONFIG_SEVERITIES.has(value)) {
-    throw new Error(T("configInvalidSeverity", path, lineNo, value))
+    throw infraError(ERROR_CODES.configInvalid, T("configInvalidSeverity", path, lineNo, value))
   }
 }
 
@@ -230,7 +230,7 @@ function consumeRuleSeverityLine(config, section, t, path, i) {
   const known = isHarness ? HARNESS_RULE_MAP.has(id) : RULE_BY_ID.has(id)
   if (!known) {
     const kind = T(isHarness ? "configHarnessRuleKind" : "configRuleKind")
-    throw new Error(T("configUnknownRuleId", path, i + 1, kind, id))
+    throw infraError(ERROR_CODES.configInvalid, T("configUnknownRuleId", path, i + 1, kind, id))
   }
   ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
 }
@@ -266,7 +266,7 @@ function consumeOverrideSectionLine(config, raw, t, st, path, i) {
       } else {
         assertConfigSeverity(value, path, i + 1)
         if (!RULE_BY_ID.has(key)) {
-          throw new Error(T("configUnknownRuleId", path, i + 1, T("configRuleKind"), key))
+          throw infraError(ERROR_CODES.configInvalid, T("configUnknownRuleId", path, i + 1, T("configRuleKind"), key))
         }
         st.entry.rules.set(key, value)
       }
@@ -279,7 +279,7 @@ function applyScalarConfigKey(config, key, value, path, i) {
   if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines" || key === "contextTokenWarn" || key === "contextTokenError") {
     const n = Number(value)
     if (!Number.isInteger(n) || n <= 0) {
-      throw new Error(T("configPositiveInteger", path, lineNo, key))
+      throw infraError(ERROR_CODES.configInvalid, T("configPositiveInteger", path, lineNo, key))
     }
     config[key] = n
     return true
@@ -287,34 +287,34 @@ function applyScalarConfigKey(config, key, value, path, i) {
   if (key === "cloneMinLines") {
     const n = Number(value)
     if (!Number.isInteger(n) || n < 4) {
-      throw new Error(T("configIntegerAtLeast", path, lineNo, "cloneMinLines", 4))
+      throw infraError(ERROR_CODES.configInvalid, T("configIntegerAtLeast", path, lineNo, "cloneMinLines", 4))
     }
     config.cloneMinLines = n
     return true
   }
   if (key === "scanGenerated" || key === "proseRhythm") {
     if (value !== "true" && value !== "false") {
-      throw new Error(T("configBoolean", path, lineNo, key))
+      throw infraError(ERROR_CODES.configInvalid, T("configBoolean", path, lineNo, key))
     }
     config[key] = value === "true"
     return true
   }
   if (key === "suppressionModel") {
     if (value !== "legacy" && value !== "strict") {
-      throw new Error(T("configSuppressionModel", path, lineNo, value))
+      throw infraError(ERROR_CODES.configInvalid, T("configSuppressionModel", path, lineNo, value))
     }
     config.suppressionModel = value
     return true
   }
   if (key === "ticketPattern") {
     if (value === "") {
-      throw new Error(T("configTicketEmpty", path, lineNo))
+      throw infraError(ERROR_CODES.configInvalid, T("configTicketEmpty", path, lineNo))
     }
     try {
       assertSafeRegexSource(value, "ticketPattern")
       config.ticketPattern = new RegExp(value).source
     } catch (error) {
-      throw new Error(T("configTicketUnsafe", path, lineNo, String(error.message ?? error)))
+      throw infraError(ERROR_CODES.configInvalid, T("configTicketUnsafe", path, lineNo, String(error.message ?? error)))
     }
     return true
   }
@@ -351,7 +351,7 @@ function emptyConfig(legacy) {
 }
 
 export function parseConfigText(text, path) {
-  if (text.includes("\0")) throw new Error(`${path}: config contains NUL`)
+  if (text.includes("\0")) throw infraError(ERROR_CODES.configInvalid, `${path}: config contains NUL`)
   const legacy = /^configVersion:\s*2\s*(?:#.*)?$/m.test(text)
   const config = emptyConfig(legacy)
   const st = { section: null, entry: null, entryIndent: 0, sub: null, layerEntry: null, layerIndent: 0, layerSub: null }
@@ -473,7 +473,7 @@ export function parseConfigText(text, path) {
       st.entry = null
       st.sub = null
     } else if (RULE_BY_ID.has(key)) {
-      throw new Error(T("configRuleAtTop", path, i + 1, key))
+      throw infraError(ERROR_CODES.configInvalid, T("configRuleAtTop", path, i + 1, key))
     } else {
       handleUnknownConfigKey(key, path, i + 1, legacy)
       st.section = null

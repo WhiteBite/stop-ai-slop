@@ -10,7 +10,7 @@ import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
 import { detectCommentSlop, detectSecuritySlop, isCodePath } from "../detect.mjs"
 import { readScannableSnapshot } from "./diskio.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
-import { T } from "./i18n.mjs"
+import { classifyGitSpawnError, ERROR_CODES, infraError, T } from "./i18n.mjs"
 
 const GIT_TIMEOUT_MS = 10000
 export const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
@@ -62,7 +62,7 @@ export function gitListedFiles(root, env = undefined) {
     return parseGitLsFiles(runGitLsFiles(root, env, []))
   } catch (error) {
     if (isNotARepoError(error)) return null
-    throw new Error(`git ls-files failed: ${gitErrorText(error)}`)
+    throw gitFail("git ls-files failed", error)
   }
 }
 
@@ -164,7 +164,7 @@ export function assertScanCount(files) {
 }
 export function countScanBytes(total, bytes) {
   const next = total + bytes
-  if (next > 256 * 1024 * 1024) throw new Error("scan scope exceeds 256 MiB")
+  if (next > 256 * 1024 * 1024) throw infraError(ERROR_CODES.scanScopeExceeded, "scan scope exceeds 256 MiB")
   return next
 }
 
@@ -224,7 +224,7 @@ export function gitToplevel(root) {
     return execFileSync("git", ["rev-parse", "--show-toplevel"], { ...GIT_OPTIONS, cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
   } catch (error) {
     if (isNotARepoError(error)) return root
-    throw new Error(`git rev-parse failed: ${gitErrorText(error)}`)
+    throw gitFail("git rev-parse failed", error)
   }
 }
 export function isNotARepoError(error) {
@@ -234,6 +234,13 @@ export function isNotARepoError(error) {
 export function gitErrorText(error) {
   const stderr = String(error.stderr ?? "").trim()
   return stderr === "" ? String(error.message ?? error) : stderr
+}
+
+// Spawn-level failures (git absent, timeout) get taxonomy codes; parse/validation errors stay untagged.
+function gitFail(prefix, error) {
+  const message = `${prefix}: ${gitErrorText(error)}`
+  const code = classifyGitSpawnError(error)
+  return code === null ? new Error(message) : infraError(code, message)
 }
 
 function decodeGitDiff(bytes) {
@@ -280,6 +287,8 @@ function runGitDiff(root, diffArgs) {
     return diff
   } catch (error) {
     if (isNotARepoError(error)) return null
+    const code = classifyGitSpawnError(error)
+    if (code !== null) throw infraError(code, `git diff failed: ${gitErrorText(error)}`)
     throw new Error(gitErrorText(error))
   }
 }
@@ -402,7 +411,7 @@ export function gitDiffRef(ref, root) {
     }).trim()
   } catch (error) {
     if (isNotARepoError(error)) return null
-    throw new Error(`git revision lookup failed for ${JSON.stringify(ref)}: ${gitErrorText(error)}`)
+    throw gitFail(`git revision lookup failed for ${JSON.stringify(ref)}`, error)
   }
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(resolved)) throw new Error("git returned an invalid commit id")
   return runGitDiff(root, [resolved])

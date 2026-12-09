@@ -214,7 +214,7 @@ pub fn build_context_checked(root: &Path, files: &[String]) -> Result<Context, S
             let text = String::from_utf8_lossy(&bytes);
             serde_json::from_str::<Value>(&strip_json_comments(&text)).map_err(|e| {
                 format!(
-                    "{}: unsupported or malformed configuration ({e}); use the Node CLI",
+                    "{}: malformed tsconfig/jsconfig JSON ({e}); fix or delete the file — it is only needed for path-alias resolution",
                     file.display()
                 )
             })?;

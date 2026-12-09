@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { T } from "./runtime/i18n.mjs"
+import { ERROR_CODES, infraError, T } from "./runtime/i18n.mjs"
 import { join } from "node:path"
 import { readOptionalUtf8File } from "./ops/file-state/text-snapshot.mjs"
 
@@ -8,7 +8,7 @@ export function readBaselineSnapshot(root, { allowMalformed = false } = {}) {
   const input = readOptionalUtf8File(join(root, label), label)
   if (!input) return { snapshot: null, text: "", baseline: parseBaselineText("") }
   const { snapshot, text } = input
-  if (text.includes("\0")) throw new Error(`${label} contains NUL`)
+  if (text.includes("\0")) throw infraError(ERROR_CODES.baselineInvalid, `${label} contains NUL`)
   try {
     return { snapshot, text, baseline: parseBaselineText(text, label) }
   } catch (error) {
@@ -34,7 +34,7 @@ export function parseBaselineText(text, label = "stop-ai-slop.baseline.txt") {
     }
     if (t.startsWith("fp:")) {
       const fp = t.slice(3)
-      if (fp === "") throw new Error(T("baselineMalformedLine", label, lineIndex + 1))
+      if (fp === "") throw infraError(ERROR_CODES.baselineInvalid, T("baselineMalformedLine", label, lineIndex + 1))
       baseline.fp.add(fp)
       // renderBaselineFile emits each rel:line key on the line before its fp:
       if (pendingKey !== null) {
@@ -50,7 +50,7 @@ export function parseBaselineText(text, label = "stop-ai-slop.baseline.txt") {
       baseline.legacy.add(t)
       pendingKey = t
     } else {
-      throw new Error(T("baselineMalformedLine", label, lineIndex + 1))
+      throw infraError(ERROR_CODES.baselineInvalid, T("baselineMalformedLine", label, lineIndex + 1))
     }
   }
   return baseline

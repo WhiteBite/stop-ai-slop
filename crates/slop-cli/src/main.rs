@@ -3,6 +3,7 @@
 mod baseline_edit;
 mod config;
 mod detbench;
+mod errors;
 mod diff_scan;
 mod fix;
 mod git_attribute_preflight;
@@ -366,7 +367,7 @@ fn parse_options() -> Result<Options, String> {
             "--hotspots" => options.hotspots = true,
             "--arch-engine" => {
                 if args.next().as_deref() != Some("native") {
-                    return Err("only --arch-engine native is supported; use the Node CLI".into());
+                    return Err("unsupported arch engine: this native binary implements only --arch-engine native; the auto and deslop-please engines are not implemented in Rust — pass native or omit the flag".into());
                 }
                 options.arch_engine_native = true;
             }
@@ -393,7 +394,7 @@ fn parse_options() -> Result<Options, String> {
             "--rhythm" => {
                 if !cfg!(feature = "node-deflate") {
                     return Err(
-                        "--rhythm is unsupported by this native build; use the Node CLI".into(),
+                        "--rhythm requires prose-rhythm deflate support: this binary was built without the node-deflate feature; rebuild with --features node-deflate or drop --rhythm".into(),
                     );
                 }
                 options.rhythm = true;
@@ -425,7 +426,7 @@ fn parse_options() -> Result<Options, String> {
             _ if arg.starts_with("--format=") => options.format = arg[9..].to_owned(),
             _ if arg.starts_with('-') => {
                 return Err(format!(
-                    "unsupported native option: {arg}; use the Node CLI"
+                    "unsupported native option: {arg}; the native binary implements a subset of the CLI — see docs/NATIVE_MODE_MATRIX.md for the supported surface"
                 ))
             }
             _ => options.paths.push(arg),
@@ -606,7 +607,7 @@ fn parse_options() -> Result<Options, String> {
     .count()
         > 1
     {
-        return Err("combining scan modes is not supported; use the Node CLI".into());
+        return Err("combining scan layers in one run is not implemented in the native binary; run one layer per invocation (e.g. --integrity, then --clones)".into());
     }
     if options.harness
         && [
@@ -946,7 +947,8 @@ fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
 
 fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root.to_path_buf();
-    let config = config::Config::load(&root)?;
+    let config = config::Config::load(&root)
+        .map_err(|e| errors::tagged(errors::CONFIG_INVALID, &e))?;
     if matches!(options.mode, ScanMode::Staged) {
         staged_consistency::check(&root).map_err(|e| format!("slop-gate: git error: {e}"))?;
     }
@@ -986,7 +988,8 @@ fn scan_l1(
         _ => (),
     }
     let findings = scan_l1_unmasked(&root, options, config)?;
-    let baseline = Baseline::load(&root).map_err(|e| e.to_string())?;
+    let baseline = Baseline::load(&root)
+        .map_err(|e| errors::tagged(errors::BASELINE_INVALID, &e.to_string()))?;
     if options.baseline_file_scope {
         Ok(Some(baseline.mask_file_scoped(findings)))
     } else {
@@ -1031,7 +1034,7 @@ fn scan_l1_unmasked(
         }
         total = total.checked_add(size).ok_or("scan size overflow")?;
         if total > MAX_SCAN_BYTES {
-            return Err("scan scope exceeds 256 MiB".into());
+            return Err(errors::tagged(errors::SCAN_SCOPE_EXCEEDED, "scan scope exceeds 256 MiB"));
         }
         let Some(text) = text else {
             continue;
@@ -1609,7 +1612,7 @@ fn prose_text(
             return Ok(findings);
         }
         #[cfg(not(feature = "node-deflate"))]
-        return Err("rhythm is unsupported by this native build; use the Node CLI".into());
+        return Err("--rhythm requires prose-rhythm deflate support: this binary was built without the node-deflate feature; rebuild with --features node-deflate or drop --rhythm".into());
     }
     Ok(findings)
 }
@@ -1796,7 +1799,7 @@ fn main() -> ExitCode {
     let opts = match parse_options() {
         Ok(options) => options,
         Err(message) => {
-            eprintln!("{message}");
+            errors::emit_error(&message, "text");
             return ExitCode::from(2);
         }
     };
@@ -1845,7 +1848,7 @@ fn main() -> ExitCode {
     } {
         Ok(findings) => findings,
         Err(message) => {
-            eprintln!("{message}");
+            errors::emit_error(&message, &opts.format);
             return ExitCode::from(2);
         }
     };
