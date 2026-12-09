@@ -11,6 +11,7 @@ import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { consecutiveRuns, generatedVisible, parseUnifiedDiff, scanProfile } from "../runtime/git.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
 import { isGeneratedFile } from "../generated.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 const DIRECTIVE_TOKEN = "stop-ai-slop-ignore-"
 // counterfactual rescan neutralizes directive lines so nothing inside the run can suppress
@@ -90,12 +91,12 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     }
     if (!generated) {
       for (const x of suppressed) {
-        findings.push({ rel: file, rule: "vend/suppression-used", severity: "advisory", lineNo: x.lineNo, lines: x.lines, reason: `suppressed ${x.rule} on this added line` })
+        findings.push({ rel: file, rule: "vend/suppression-used", severity: "advisory", lineNo: x.lineNo, lines: x.lines, reason: T("diffSuppressedReason", x.rule) })
       }
       for (const l of lines) {
         const d = directiveOnLine(l.text, profile)
         if (d !== null && d.valid) {
-          findings.push({ rel: file, rule: "vend/suppression-added", severity: "advisory", lineNo: l.lineNo, lines: [l.text], reason: `${[...d.ids].join(", ")} -- ${d.reason ?? ""}` })
+          findings.push({ rel: file, rule: "vend/suppression-added", severity: "advisory", lineNo: l.lineNo, lines: [l.text], reason: T("diffSuppressionAddedReason", [...d.ids].join(", "), d.reason ?? "") })
         }
       }
     }
@@ -108,7 +109,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
 export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
   let diffFindings
   try { diffFindings = collectDiffFindings(diffText, root, config, genCtx) } catch (error) {
-    console.error(`slop-gate: diff scan failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("diffScanFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
   let imported = []
@@ -116,7 +117,7 @@ export function runDiffGate(diffText, root, strict, format = "text", config = nu
     try {
       imported = loadMergedImportFindings(root, config, importPaths)
     } catch (error) {
-      console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+      console.error(T("slopError", error instanceof Error ? error.message : String(error)))
       return 2
     }
   }

@@ -7,6 +7,7 @@ import { assertMatchesIndex } from "./mutation-diff.mjs"
 import { isMutationSource } from "./mutation-policy.mjs"
 import { runCommand } from "./command-process.mjs"
 import { assertMutationPath, createMutationWorkspace, readMutationFile } from "./mutation-workspace.mjs"
+import { T } from "../../runtime/i18n.mjs"
 
 export const MUTATION_OPS = [
   { name: "strict-eq", re: /===/, replace: "!==" },
@@ -163,11 +164,11 @@ export function generateLineMutants(rel, text, targetLines = null, maxCandidates
 
 export async function runMutationTest(paths, root, opts = {}) {
   const testCmd = opts.testCmd
-  if (typeof testCmd !== "string" || !testCmd.trim() || Buffer.byteLength(testCmd, "utf8") > 64 * 1024) throw new Error("slop-gate: --mutate requires a nonempty --test-cmd of at most 64 KiB")
+  if (typeof testCmd !== "string" || !testCmd.trim() || Buffer.byteLength(testCmd, "utf8") > 64 * 1024) throw new Error(T("mutateTestCmdRequired"))
   const maxMutants = opts.maxMutants ?? 25
   const timeoutMs = opts.timeoutMs ?? 30000
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000) throw new Error("slop-gate: mutation timeout must be between 1 and 1200000 ms")
-  if (!Number.isInteger(maxMutants) || maxMutants < 1 || maxMutants > 1000) throw new Error("slop-gate: --max-mutants must be between 1 and 1000")
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000) throw new Error(T("mutationTimeoutRange"))
+  if (!Number.isInteger(maxMutants) || maxMutants < 1 || maxMutants > 1000) throw new Error(T("maxMutantsRange"))
   const excludePaths = opts.excludePaths ?? []
 
   const perFile = new Map()
@@ -230,7 +231,7 @@ export async function runMutationTest(paths, root, opts = {}) {
   const truncated = candidatesTotal > selected.length
   if (selected.length === 0) {
     if (scoped) return { total: 0, killed: 0, survived: 0, score: 0, findings: [], noop: true, truncated: false, scopedLines, candidatesTotal: 0 }
-    throw new Error("slop-gate: --mutate has no mutation candidates; test effectiveness not measured")
+    throw new Error(T("mutateNoCandidates"))
   }
 
   const workspace = createMutationWorkspace(root)
@@ -249,7 +250,7 @@ export async function runMutationTest(paths, root, opts = {}) {
       throw new Error(`mutation baseline: ${error instanceof Error ? error.message : String(error)}`)
     }
     if (baselineExit !== 0) {
-      throw new Error(`slop-gate: --mutate baseline test command failed (exit ${baselineExit}) before any mutation`)
+      throw new Error(T("mutateBaselineFailed", baselineExit))
     }
     workspace.remove(baseline)
     let killed = 0

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { T } from "../../runtime/i18n.mjs"
 import { join } from "node:path"
 
 const CLEANUP_WAIT_MS = 2000
@@ -15,7 +16,7 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
     try {
       child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] })
     } catch (error) {
-      reject(new Error(`slop-gate: ${label} command could not run: ${error.message}`))
+      reject(new Error(T("commandCouldNotRun", label, error.message)))
       return
     }
     let exited = false
@@ -47,7 +48,7 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
     }
     function abort(message) {
       if (done || failure) return
-      failure = new Error(`slop-gate: ${label} command ${message}`)
+      failure = new Error(T("commandFailed", label, message))
       if (process.platform === "win32" && child.pid !== undefined && !exited) {
         cleanupInProgress = true
         const systemRoot = process.env.SystemRoot || process.env.SYSTEMROOT
@@ -103,7 +104,7 @@ export function runCommand(command, cwd, { timeoutMs, maxOutputBytes, captureOut
       if (!failure && process.platform !== "win32") killGroup()
       if (failure && !cleanupInProgress) finish(failure)
       else if (failure) return
-      else if (signal !== null || typeof code !== "number") finish(new Error(`slop-gate: ${label} shell terminated without an exit status${signal ? ` (${signal})` : ""}`))
+      else if (signal !== null || typeof code !== "number") finish(new Error(T("commandNoExitStatus", label, signal)))
       else finish(null, { exitCode: code, stdout: Buffer.concat(stdout.chunks).toString("utf8"), stderr: Buffer.concat(stderr.chunks).toString("utf8") })
     })
     timer = setTimeout(() => abort("timed out"), timeoutMs)

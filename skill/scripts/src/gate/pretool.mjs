@@ -12,10 +12,11 @@ import { recordBlock, recordPass } from "./spinner.mjs"
 import { loadConfig } from "../runtime/config.mjs"
 import { readInputStream } from "./input.mjs"
 import { parseHookObject } from "./json.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 function configOrError(root) {
   try { return { config: loadConfig(root) } } catch (error) {
-    process.stderr.write(`slop-gate: config read failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    process.stderr.write(`${T("hookConfigReadFailed", error instanceof Error ? error.message : String(error))}\n`)
     return { error: true }
   }
 }
@@ -23,7 +24,7 @@ function configOrError(root) {
 export async function cmdStdinPath(fixSuggestions = false) {
   let payload
   try { payload = await readInputStream(process.stdin) } catch (error) {
-    process.stderr.write(`slop-gate: ${error.message}\n`)
+    process.stderr.write(`${T("slopError", error.message)}\n`)
     return 2
   }
   let filePath = null
@@ -31,7 +32,7 @@ export async function cmdStdinPath(fixSuggestions = false) {
     const parsed = parseHookObject(payload)
     filePath = parsed?.tool_input?.file_path ?? parsed?.tool_input?.filePath ?? null
   } catch (error) {
-    process.stderr.write(`slop-gate: invalid hook payload: ${error.message}\n`)
+    process.stderr.write(`${T("hookInvalidPayload", error.message)}\n`)
     return 2
   }
   if (typeof filePath !== "string" || filePath === "") return 0
@@ -46,7 +47,7 @@ export async function cmdStdinPath(fixSuggestions = false) {
   )
   let baseline
   try { baseline = loadBaseline(root) } catch (error) {
-    process.stderr.write(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    process.stderr.write(`${T("hookBaselineReadFailed", error instanceof Error ? error.message : String(error))}\n`)
     return 2
   }
   const fresh = maskBaselined(baseline, findings, true)
@@ -89,14 +90,14 @@ export function preToolPatch(ti) {
 export async function cmdPreTool() {
   let raw
   try { raw = await readInputStream(process.stdin) } catch (error) {
-    process.stderr.write(`slop-gate: ${error.message}\n`)
+    process.stderr.write(`${T("slopError", error.message)}\n`)
     return 2
   }
   let payload
   try {
     payload = parseHookObject(raw)
   } catch (error) {
-    process.stderr.write(`slop-gate: invalid hook payload: ${error.message}\n`)
+    process.stderr.write(`${T("hookInvalidPayload", error.message)}\n`)
     return 2
   }
   const ti = payload?.tool_input ?? {}

@@ -10,6 +10,7 @@ import { sanitizeQuotedSnippet } from "../../runtime/report.mjs"
 import { sameFileVersion } from "../../runtime/bounded-read.mjs"
 import { validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
 import { parseUnambiguousJson } from "../../gate/json.mjs"
+import { T } from "../../runtime/i18n.mjs"
 
 export const DEFAULT_RECEIPT_REL = ".stop-ai-slop/receipt.json"
 const RECEIPT_SKIP_DIRS = new Set([...CLI_SKIPPED_SEGMENTS, ".stop-ai-slop", ".git", "node_modules"])
@@ -159,8 +160,8 @@ export function writeReceipt(path, text) {
 export async function runVerifyCommand(cmd, root, opts = {}) {
   const excludePaths = opts.excludePaths ?? []
   const timeoutMs = opts.timeoutMs ?? 120000
-  if (typeof cmd !== "string" || !cmd.trim() || Buffer.byteLength(cmd, "utf8") > 64 * 1024) throw new Error("slop-gate: --verify requires a nonempty --cmd of at most 64 KiB")
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000) throw new Error("slop-gate: verify timeout must be between 1 and 1200000 ms")
+  if (typeof cmd !== "string" || !cmd.trim() || Buffer.byteLength(cmd, "utf8") > 64 * 1024) throw new Error(T("verifyNonemptyCmd"))
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 1200000) throw new Error(T("verifyTimeoutRange"))
   const receiptPath = resolveReceiptPath(root, opts.receiptPath ?? null)
   const defaultPath = resolveReceiptPath(root)
   if (resolve(dirname(receiptPath)) !== resolve(dirname(defaultPath))) throw new Error("--verify receipt must be a direct file inside .stop-ai-slop")

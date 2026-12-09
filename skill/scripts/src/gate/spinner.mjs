@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { currentLang } from "../runtime/i18n.mjs"
+import { T } from "../runtime/i18n.mjs"
 import { readAuxText, writeAuxText } from "../ops/file-state/aux-text.mjs"
 import { parseHookObject } from "./json.mjs"
 
@@ -41,20 +41,7 @@ function writeState(statePath, input, state) {
 
 export function formatLoopBanner(filePath, ruleIds, count) {
   const rules = ruleIds.join(", ")
-  if (currentLang() === "en") {
-    return [
-      `LOOP DETECTED (${count} consecutive blocks on ${filePath} for [${rules}]):`,
-      "  STOP making cosmetic rewrites to bypass the gate.",
-      "  FIX: Delete the offending comment/construct cleanly or redesign the code so no workaround is needed.",
-      "  IF BLOCKED: Pause immediately and ask the user for clarification instead of retrying.",
-    ].join("\n")
-  }
-  return [
-    `ОБНАРУЖЕН ЦИКЛ (${count} блокировок подряд для ${filePath}, правила [${rules}]):`,
-    "  ОСТАНОВИТЕСЬ: прекратите косметические правки ради обхода гейта.",
-    "  FIX: Удалите проблемный комментарий/конструкцию целиком или перепроектируйте код.",
-    "  IF BLOCKED: Остановитесь и запросите уточнение у пользователя вместо повторных попыток.",
-  ].join("\n")
+  return T("loopBanner", count, filePath, rules)
 }
 
 export function recordBlock(filePath, ruleIds, opts = {}) {

@@ -4,6 +4,7 @@ import { parseUnambiguousJson } from "../../gate/json.mjs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { inspect, isDeepStrictEqual } from "node:util"
+import { T } from "../../runtime/i18n.mjs"
 
 export const DEFAULT_DIFF_CASES = [
   [0],
@@ -29,17 +30,17 @@ export const DEFAULT_DIFF_CASES = [
 
 function parseSpec(spec, root) {
   const hash = String(spec ?? "").lastIndexOf("#")
-  if (hash <= 0) throw new Error(`slop-gate: --diff-test expects <file.mjs#exportName> (got "${spec}")`)
+  if (hash <= 0) throw new Error(T("diffTestSpecInvalid", spec))
   const fileRel = spec.slice(0, hash)
   const exportName = spec.slice(hash + 1)
   const abs = resolve(root, fileRel)
-  if (!existsSync(abs)) throw new Error(`slop-gate: --diff-test file not found: ${fileRel}`)
+  if (!existsSync(abs)) throw new Error(T("diffTestFileNotFound", fileRel))
   return { fileRel, abs, exportName }
 }
 
 function invokeSafe(fn, original) {
   let args
-  try { args = structuredClone(original) } catch { throw new Error("slop-gate: --diff-test case cannot be cloned") }
+  try { args = structuredClone(original) } catch { throw new Error(T("diffTestCaseClone")) }
   let result
   try {
     result = { ok: true, value: fn(...args) }
@@ -49,9 +50,9 @@ function invokeSafe(fn, original) {
   if (result.ok && result.value !== null && (typeof result.value === "object" || typeof result.value === "function") && typeof result.value.then === "function") {
     // Consume rejected promises to avoid an unhandled rejection after refusing them.
     Promise.resolve(result.value).catch(() => {})
-    throw new Error("slop-gate: --diff-test async results are unsupported")
+    throw new Error(T("diffTestAsyncUnsupported"))
   }
-  if (!isDeepStrictEqual(args, original)) throw new Error("slop-gate: --diff-test function mutated its input")
+  if (!isDeepStrictEqual(args, original)) throw new Error(T("diffTestInputMutation"))
   return result
 }
 
@@ -91,14 +92,14 @@ export async function runDiffTest(oldSpec, newSpec, root, { casesFile = null } =
   if (casesFile) {
     const absCases = resolve(root, casesFile)
     const parsed = parseUnambiguousJson(readRequiredUtf8Text(absCases, "diff-test cases"))
-    if (!Array.isArray(parsed) || parsed.length > 10000) throw new Error("slop-gate: --cases JSON must be an array of at most 10000 cases")
+    if (!Array.isArray(parsed) || parsed.length > 10000) throw new Error(T("diffTestCasesJson"))
     cases = parsed
   }
   const leftMod = await import(pathToFileURL(left.abs).href)
   const rightMod = await import(pathToFileURL(right.abs).href)
   const oldFn = leftMod[left.exportName]
   const newFn = rightMod[right.exportName]
-  if (typeof oldFn !== "function") throw new Error(`slop-gate: export "${left.exportName}" is not a function in ${left.fileRel}`)
-  if (typeof newFn !== "function") throw new Error(`slop-gate: export "${right.exportName}" is not a function in ${right.fileRel}`)
+  if (typeof oldFn !== "function") throw new Error(T("diffTestExportNotFunction", left.exportName, left.fileRel))
+  if (typeof newFn !== "function") throw new Error(T("diffTestExportNotFunction", right.exportName, right.fileRel))
   return { total: cases.length, findings: comparePureFunctions(oldFn, newFn, cases, right.fileRel) }
 }

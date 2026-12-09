@@ -49,7 +49,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   let baselineWrite
   if (writeBaseline || prune) {
     try { baselineWrite = readBaselineForWrite(root, { resetMalformed: baselineForce && baselineReset }) } catch (error) {
-      console.error(`slop-gate: baseline preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+      console.error(T("baselinePreflightFailed", error instanceof Error ? error.message : String(error)))
       return 2
     }
     if (writeBaseline && baselineWrite.snapshot !== null && !baselineForce && !baselineDryRun) {
@@ -91,13 +91,13 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
       }
       return 0
     } catch (error) {
-      console.error(`slop-gate: baseline write failed: ${error instanceof Error ? error.message : String(error)}`)
+      console.error(T("baselineWriteFailed", error instanceof Error ? error.message : String(error)))
       return 2
     }
   }
   let baseline
   try { baseline = loadBaseline(root) } catch (error) {
-    console.error(`slop-gate: baseline read failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("baselineReadFailedCli", error instanceof Error ? error.message : String(error)))
     return 2
   }
   let imported = []
@@ -105,7 +105,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     try {
       imported = loadMergedImportFindings(root, config, importPaths)
     } catch (error) {
-      console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+      console.error(T("slopError", error instanceof Error ? error.message : String(error)))
       return 2
     }
   }
@@ -282,97 +282,97 @@ const HARNESS_FLAG_SPECS = [
     key: "maxFileLines",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) > 0,
-    msg: () => "slop-gate: --max-file-lines требует положительное целое число",
+    msg: () => T("harnessPositiveIntegerRu", "--max-file-lines"),
   },
   {
     flag: "--max-dir-entries",
     key: "maxDirEntries",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) > 0,
-    msg: () => "slop-gate: --max-dir-entries требует положительное целое число",
+    msg: () => T("harnessPositiveIntegerRu", "--max-dir-entries"),
   },
   {
     flag: "--max-function-lines",
     key: "maxFunctionLines",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) > 0,
-    msg: () => "slop-gate: --max-function-lines требует положительное целое число",
+    msg: () => T("harnessPositiveIntegerRu", "--max-function-lines"),
   },
   {
     flag: "--arch-engine",
     key: "archEngine",
     valid: (v) => ["native", "auto", "deslop-please"].includes(v),
-    msg: () => "slop-gate: --arch-engine требует native, auto или deslop-please",
+    msg: () => T("archEngineRequiresRu"),
   },
-  { flag: "--layers", key: "layers", msg: () => "slop-gate: --layers требует JSON-массив или путь к файлу" },
+  { flag: "--layers", key: "layers", msg: () => T("layersRequiresRu") },
   {
     flag: "--clone-min-lines",
     key: "cloneMinLines",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 4,
-    msg: () => "slop-gate: --clone-min-lines требует целое число >= 4",
+    msg: () => T("cloneMinLinesRequiresRu"),
   },
-  { flag: "--before", key: "uiBefore", fallback: null, msg: () => "slop-gate: --before требует путь к JSON-файлу снапшота" },
-  { flag: "--kept", key: "uiKept", fallback: null, msg: () => "slop-gate: --kept требует путь к JSON-файлу снапшота" },
-  { flag: "--render", key: "uiRender", fallback: null, msg: () => "slop-gate: --render требует http(s) URL" },
-  { flag: "--cdp", key: "uiCdp", fallback: null, msg: () => "slop-gate: --cdp требует ws:// URL" },
-  { flag: "--cmd", key: "verifyCmd", fallback: null, msg: () => 'slop-gate: --cmd требует команду ("npm test")' },
+  { flag: "--before", key: "uiBefore", fallback: null, msg: () => T("uiSnapshotPathRequiresRu", "--before") },
+  { flag: "--kept", key: "uiKept", fallback: null, msg: () => T("uiSnapshotPathRequiresRu", "--kept") },
+  { flag: "--render", key: "uiRender", fallback: null, msg: () => T("renderRequiresRu") },
+  { flag: "--cdp", key: "uiCdp", fallback: null, msg: () => T("cdpRequiresRu") },
+  { flag: "--cmd", key: "verifyCmd", fallback: null, msg: () => T("cmdRequiresRu") },
   {
     flag: "--verify-timeout-ms",
     key: "verifyTimeoutMs",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1200000,
-    msg: () => "slop-gate: --verify-timeout-ms requires an integer between 1 and 1200000",
+    msg: () => T("integerRangeRequiresEn", "--verify-timeout-ms", 1, 1200000),
   },
-  { flag: "--receipt", key: "receiptPath", fallback: null, msg: () => "slop-gate: --receipt требует путь к файлу квитанции" },
+  { flag: "--receipt", key: "receiptPath", fallback: null, msg: () => T("receiptRequiresRu") },
   {
     flag: "--max-age",
     key: "maxAgeSec",
     parse: Number,
     valid: (v) => Number.isFinite(Number(v)) && Number(v) > 0,
-    msg: () => "slop-gate: --max-age требует положительное число секунд",
+    msg: () => T("maxAgeRequiresRu"),
   },
-  { flag: "--test-cmd", key: "testCmd", fallback: null, msg: () => 'slop-gate: --test-cmd требует команду тестов' },
+  { flag: "--test-cmd", key: "testCmd", fallback: null, msg: () => T("testCmdRequiresRu") },
   {
     flag: "--max-mutants",
     key: "maxMutants",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1000,
-    msg: () => "slop-gate: --max-mutants requires an integer between 1 and 1000",
+    msg: () => T("integerRangeRequiresEn", "--max-mutants", 1, 1000),
   },
   {
     flag: "--mutation-timeout-ms",
     key: "mutationTimeoutMs",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1200000,
-    msg: () => "slop-gate: --mutation-timeout-ms requires an integer between 1 and 1200000",
+    msg: () => T("integerRangeRequiresEn", "--mutation-timeout-ms", 1, 1200000),
   },
-  { flag: "--old", key: "diffOld", fallback: null, msg: () => "slop-gate: --old требует <file.mjs#exportName>" },
-  { flag: "--new", key: "diffNew", fallback: null, msg: () => "slop-gate: --new требует <file.mjs#exportName>" },
-  { flag: "--cases", key: "casesFile", fallback: null, msg: () => "slop-gate: --cases требует путь к JSON-файлу кейсов" },
-  { flag: "--input", key: "inputPath", fallback: null, msg: () => "slop-gate: --input требует путь к файлу" },
-  { flag: "--trend-file", key: "trendFile", fallback: null, msg: () => "slop-gate: --trend-file требует путь к JSONL-файлу" },
-  { flag: "--attest-key", key: "attestKey", fallback: null, msg: () => "slop-gate: --attest-key требует путь к файлу ключа верификатора" },
-  { flag: "--attest-key-id", key: "attestKeyId", fallback: null, msg: () => "slop-gate: --attest-key-id требует id ключа" },
-  { flag: "--attest-verifier", key: "attestVerifier", fallback: null, msg: () => "slop-gate: --attest-verifier требует id верификатора" },
-  { flag: "--attest-policy", key: "attestPolicy", fallback: null, msg: () => "slop-gate: --attest-policy требует <id>@<version>" },
-  { flag: "--challenge", key: "challenge", fallback: null, msg: () => "slop-gate: --challenge требует 64-hex nonce из --issue-challenge" },
+  { flag: "--old", key: "diffOld", fallback: null, msg: () => T("moduleSpecRequiresRu", "--old") },
+  { flag: "--new", key: "diffNew", fallback: null, msg: () => T("moduleSpecRequiresRu", "--new") },
+  { flag: "--cases", key: "casesFile", fallback: null, msg: () => T("casesRequiresRu") },
+  { flag: "--input", key: "inputPath", fallback: null, msg: () => T("inputRequiresRu") },
+  { flag: "--trend-file", key: "trendFile", fallback: null, msg: () => T("trendFileRequiresRu") },
+  { flag: "--attest-key", key: "attestKey", fallback: null, msg: () => T("attestKeyRequiresRu") },
+  { flag: "--attest-key-id", key: "attestKeyId", fallback: null, msg: () => T("attestKeyIdRequiresRu") },
+  { flag: "--attest-verifier", key: "attestVerifier", fallback: null, msg: () => T("attestVerifierRequiresRu") },
+  { flag: "--attest-policy", key: "attestPolicy", fallback: null, msg: () => T("attestPolicyRequiresRu") },
+  { flag: "--challenge", key: "challenge", fallback: null, msg: () => T("challengeRequiresRu") },
   {
     flag: "--challenge-ttl-ms",
     key: "challengeTtlMs",
     parse: Number,
     valid: (v) => Number.isInteger(Number(v)) && Number(v) >= 1000 && Number(v) <= 86400000,
-    msg: () => "slop-gate: --challenge-ttl-ms requires an integer between 1000 and 86400000",
+    msg: () => T("integerRangeRequiresEn", "--challenge-ttl-ms", 1000, 86400000),
   },
-  { flag: "--challenge-store", key: "challengeStore", fallback: null, msg: () => "slop-gate: --challenge-store требует каталог хранилища challenge" },
-  { flag: "--trusted-keyring", key: "trustedKeyring", fallback: null, msg: () => "slop-gate: --trusted-keyring требует путь к keyring верификатора" },
-  { flag: "--expect-cmd", key: "expectCmd", fallback: null, msg: () => "slop-gate: --expect-cmd требует ожидаемую команду" },
-  { flag: "--expect-policy", key: "expectPolicy", fallback: null, msg: () => "slop-gate: --expect-policy требует <id>@<version>" },
-  { flag: "--expect-challenge", key: "expectChallenge", fallback: null, msg: () => "slop-gate: --expect-challenge требует 64-hex nonce" },
-  { flag: "--expect-verifier", key: "expectVerifier", fallback: null, msg: () => "slop-gate: --expect-verifier требует id верификатора" },
-  { flag: "--expect-key-id", key: "expectKeyId", fallback: null, msg: () => "slop-gate: --expect-key-id требует id ключа" },
-  { flag: "--key-out", key: "keyOut", fallback: null, msg: () => "slop-gate: --key-out требует путь к файлу ключа" },
-  { flag: "--keyring-out", key: "keyringOut", fallback: null, msg: () => "slop-gate: --keyring-out требует путь к файлу keyring" },
+  { flag: "--challenge-store", key: "challengeStore", fallback: null, msg: () => T("challengeStoreRequiresRu") },
+  { flag: "--trusted-keyring", key: "trustedKeyring", fallback: null, msg: () => T("trustedKeyringRequiresRu") },
+  { flag: "--expect-cmd", key: "expectCmd", fallback: null, msg: () => T("expectCmdRequiresRu") },
+  { flag: "--expect-policy", key: "expectPolicy", fallback: null, msg: () => T("expectPolicyRequiresRu") },
+  { flag: "--expect-challenge", key: "expectChallenge", fallback: null, msg: () => T("expectChallengeRequiresRu") },
+  { flag: "--expect-verifier", key: "expectVerifier", fallback: null, msg: () => T("expectVerifierRequiresRu") },
+  { flag: "--expect-key-id", key: "expectKeyId", fallback: null, msg: () => T("expectKeyIdRequiresRu") },
+  { flag: "--key-out", key: "keyOut", fallback: null, msg: () => T("keyOutRequiresRu") },
+  { flag: "--keyring-out", key: "keyringOut", fallback: null, msg: () => T("keyringOutRequiresRu") },
 ]
 
 const HARNESS_BOOL_FLAGS = [
@@ -439,19 +439,19 @@ async function verifyMode(argv, base) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith("--") || !allowed.has(arg)) {
-      console.error(`slop-gate: unsupported --verify argument: ${arg}`)
+      console.error(T("unsupportedVerifyArgument", arg))
       return 2
     }
     if (values.has(arg)) i++
   }
   if (base.format !== "text") {
-    console.error("slop-gate: --verify supports text output only")
+    console.error(T("verifyTextOnly"))
     return 2
   }
   const parsed = parseHarnessOpts(argv, base)
   if (parsed === null) return 2
   if (parsed.rest.some((arg) => arg !== "--verify")) {
-    console.error("slop-gate: duplicate or unsupported --verify option")
+    console.error(T("verifyDuplicateOption"))
     return 2
   }
   return (await import("./harness.mjs")).cmdVerify(parsed.opts)
@@ -464,7 +464,7 @@ async function mutationMode(argv, base) {
     const arg = argv[i]
     if (!arg.startsWith("--")) continue
     if (!allowed.has(arg)) {
-      console.error(`slop-gate: unsupported --mutate option: ${arg}`)
+      console.error(T("unsupportedMutateOption", arg))
       return 2
     }
     if (values.has(arg)) i++
@@ -475,7 +475,7 @@ async function mutationMode(argv, base) {
   const unsupported = rest.filter((arg) => arg.startsWith("--") && !["--mutate", "--strict", "--annotations", "--terse"].includes(arg))
   const paths = rest.filter((arg) => arg !== "scan" && !arg.startsWith("--"))
   if (unsupported.length || (argv.includes("--diff") && !opts.diffRef) || (opts.staged && opts.diffRef) || ((opts.staged || opts.diffRef) && paths.length)) {
-    console.error("slop-gate: --mutate does not combine scope flags, paths, or other modes")
+    console.error(T("mutateScopeCombination"))
     return 2
   }
   return (await import("./harness.mjs")).cmdMutate(paths.length ? paths : ["."], opts)
@@ -517,7 +517,7 @@ export const MODES = [
       const verifierIdx = argv.indexOf("--attest-verifier")
       const verifierId = verifierIdx === -1 ? undefined : argv[verifierIdx + 1]
       if (verifierId === undefined || verifierId.startsWith("--")) {
-        console.error("slop-gate: --dev-keygen requires --attest-verifier <id>")
+        console.error(T("devKeygenRequiresVerifier"))
         return 2
       }
       try {
@@ -531,10 +531,10 @@ export const MODES = [
         } else {
           console.log(JSON.stringify(keyring))
         }
-        console.error(`slop-gate: dev keypair written (keyId=${pair.keyId}); this key is for development and tests only`)
+        console.error(T("devKeypairWritten", pair.keyId))
         return 0
       } catch (error) {
-        console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+        console.error(T("slopError", error instanceof Error ? error.message : String(error)))
         return 2
       }
     },
@@ -545,7 +545,7 @@ export const MODES = [
       const storeIdx = argv.indexOf("--challenge-store")
       const storeDir = storeIdx === -1 ? undefined : argv[storeIdx + 1]
       if (storeDir === undefined || storeDir.startsWith("--")) {
-        console.error("slop-gate: --issue-challenge requires --challenge-store <dir>")
+        console.error(T("issueChallengeRequiresStore"))
         return 2
       }
       const ttlIdx = argv.indexOf("--challenge-ttl-ms")
@@ -556,7 +556,7 @@ export const MODES = [
         console.log(JSON.stringify(issued))
         return 0
       } catch (error) {
-        console.error(`slop-gate: ${error instanceof Error ? error.message : String(error)}`)
+        console.error(T("slopError", error instanceof Error ? error.message : String(error)))
         return 2
       }
     },
@@ -573,7 +573,7 @@ export const MODES = [
     (argv, { strict, format, annotations, fixSuggestions, terse, importPaths }) => {
       const ref = argv[argv.indexOf("--diff") + 1]
       if (ref === undefined || ref.startsWith("--")) {
-        console.error("slop-gate: --diff требует ref (например, main)")
+        console.error(T("diffRequiresRefRu"))
         return 2
       }
       return cmdDiff(ref, strict, format, annotations, fixSuggestions, terse, importPaths)
@@ -606,7 +606,7 @@ function prepareImportPaths(argv) {
     if (rest[i] !== "--import") continue
     const value = rest[i + 1]
     if (value === undefined || value.startsWith("--")) {
-      console.error("slop-gate: --import требует путь к JSON-отчёту сканера")
+      console.error(T("importRequiresPathRu"))
       return null
     }
     importPaths.unshift(value)
@@ -616,7 +616,7 @@ function prepareImportPaths(argv) {
     const importModes = new Set(["--staged", "--diff", "--baseline-prune"])
     const clash = MODES.find(([flag]) => rest.includes(flag) && !importModes.has(flag))
     if (clash !== undefined) {
-      console.error(`slop-gate: --import работает только со scan, --staged и --diff (конфликт с ${clash[0]})`)
+      console.error(T("importModeConflictRu", clash[0]))
       return null
     }
   }
@@ -648,7 +648,7 @@ export function main(argv) {
   const envPathBase = process.env.STOP_AI_SLOP_PATH_BASE
   const pathBase = pathBaseFlag.value ?? (envPathBase === undefined || envPathBase === "" ? "cwd" : envPathBase)
   if (pathBase !== "cwd" && pathBase !== "repo") {
-    console.error("slop-gate: STOP_AI_SLOP_PATH_BASE requires cwd or repo")
+    console.error(T("pathBaseEnvRequires"))
     return 2
   }
   const semantic = validateCommandSemantics(lexed.tokens)
@@ -696,49 +696,49 @@ export function main(argv) {
     }
   }
   if ((argv.includes("--verify-timeout-ms") || argv.includes("--cmd")) && !argv.includes("--verify")) {
-    console.error("slop-gate: --cmd and --verify-timeout-ms require --verify")
+    console.error(T("verifyCmdRequireVerify"))
     return 2
   }
   if (argv.includes("--verify") && MODES.some(([flag]) => flag !== "--verify" && argv.includes(flag))) {
-    console.error("slop-gate: --verify cannot be combined with another mode")
+    console.error(T("verifyModeCombination"))
     return 2
   }
   const attestFlags = ["--attest", "--attest-key", "--attest-key-id", "--attest-policy", "--challenge"]
   if (!argv.includes("--verify") && attestFlags.some((flag) => argv.includes(flag))) {
-    console.error("slop-gate: attestation flags require --verify")
+    console.error(T("attestationFlagsRequireVerify"))
     return 2
   }
   if (!argv.includes("--verify") && !argv.includes("--dev-keygen") && argv.includes("--attest-verifier")) {
-    console.error("slop-gate: --attest-verifier requires --verify or --dev-keygen")
+    console.error(T("attestVerifierRequiresMode"))
     return 2
   }
   const trustedFlags = ["--trusted-keyring", "--expect-cmd", "--expect-policy", "--expect-challenge", "--expect-verifier", "--expect-key-id"]
   if (!argv.includes("--check-receipt") && trustedFlags.some((flag) => argv.includes(flag))) {
-    console.error("slop-gate: trusted receipt flags require --check-receipt")
+    console.error(T("trustedFlagsRequireCheckReceipt"))
     return 2
   }
   if (!argv.includes("--check-receipt") && !argv.includes("--issue-challenge") && argv.includes("--challenge-store")) {
-    console.error("slop-gate: --challenge-store requires --check-receipt or --issue-challenge")
+    console.error(T("challengeStoreRequiresMode"))
     return 2
   }
   if (argv.includes("--issue-challenge") && !argv.includes("--challenge-store")) {
-    console.error("slop-gate: --issue-challenge requires --challenge-store <dir>")
+    console.error(T("issueChallengeRequiresStore"))
     return 2
   }
   if (!argv.includes("--dev-keygen") && (argv.includes("--key-out") || argv.includes("--keyring-out"))) {
-    console.error("slop-gate: --key-out and --keyring-out require --dev-keygen")
+    console.error(T("keyOutRequiresDevKeygen"))
     return 2
   }
   if (argv.includes("--dev-keygen") && !argv.includes("--key-out")) {
-    console.error("slop-gate: --dev-keygen requires --key-out <path>")
+    console.error(T("devKeygenRequiresKeyOut"))
     return 2
   }
   if (argv.includes("--mutation-timeout-ms") && !argv.includes("--mutate")) {
-    console.error("slop-gate: --mutation-timeout-ms requires --mutate")
+    console.error(T("mutationTimeoutRequiresMutate"))
     return 2
   }
   if (argv.includes("--mutate") && MODES.some(([flag]) => !["--mutate", "--staged", "--diff"].includes(flag) && argv.includes(flag))) {
-    console.error("slop-gate: --mutate cannot be combined with another mode")
+    console.error(T("mutateModeCombination"))
     return 2
   }
   for (const [flag, run] of MODES) {

@@ -4,6 +4,7 @@ import { readAuxText, writeAuxText } from "./file-state/aux-text.mjs"
 import { GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { parseUnambiguousJson } from "../gate/json.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 export const DEFAULT_TREND_REL = ".stop-ai-slop/trend.jsonl"
 
@@ -89,7 +90,7 @@ function fmtDelta(cur, prev) {
 
 export function formatTrendHistory(entries, format = "text") {
   if (format === "json") return JSON.stringify({ entries }, null, 2)
-  if (entries.length === 0) return "slop-gate: trend history empty — run `--trend --record` to capture a snapshot"
+  if (entries.length === 0) return T("trendHistoryEmpty")
   const tail = entries.slice(-15)
   const lines = ["SHA      | SLOP | INTG | ARCH | CLONE | DENS% | DRFT | SLOC"]
   for (let i = 0; i < tail.length; i++) {

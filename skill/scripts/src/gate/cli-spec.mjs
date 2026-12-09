@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs"
 import { isAbsolute, relative, resolve, sep } from "node:path"
+import { T } from "../runtime/i18n.mjs"
 
 // Subcommands expand to flag forms (one execution path); an existing same-named path shadows the subcommand.
 export const SUBCOMMANDS = {
@@ -115,11 +116,8 @@ export function renderSubcommandHelp(lang) {
     }
     rows.push(`  ${usage.padEnd(38)} ${[...flags].join(" ")}`)
   }
-  const header = lang === "en" ? "Canonical subcommands (flag forms are permanent aliases — one execution path):" : "Канонические подкоманды (флаговые формы — постоянные алиасы, единый путь исполнения):"
-  const note =
-    lang === "en"
-      ? "  a same-named existing file/directory shadows the subcommand and stays a positional path"
-      : "  существующий файл/каталог с тем же именем перекрывает подкоманду и остаётся позиционным путём"
+  const header = T("subcommandsHeader")
+  const note = T("subcommandsNote")
   return ["", header, ...rows, note]
 }
 
@@ -132,7 +130,7 @@ export function expandSubcommand(argv) {
   if (spec === undefined) {
     if (!shadowed) {
       const suggestion = closestSubcommand(first)
-      if (suggestion !== null) return { error: `slop-gate: unknown command '${first}' — did you mean '${suggestion}'?` }
+      if (suggestion !== null) return { error: T("unknownCommandLex", first, suggestion) }
     }
     return { argv }
   }
@@ -144,8 +142,8 @@ export function expandSubcommand(argv) {
       const action = spec.actions[second]
       if (action === undefined) {
         const names = Object.keys(spec.actions).join(", ")
-        const suffix = spec.expand !== undefined ? `; bare '${first}' maps to ${spec.expand.join(" ")}` : ""
-        return { error: `slop-gate: unknown ${first} subaction '${second}' — valid: ${names}${suffix}` }
+        const suffix = spec.expand !== undefined ? T("bareSubcommandSuffixLex", first, spec.expand.join(" ")) : ""
+        return { error: T("unknownSubactionLex", first, second, names, suffix) }
       }
       const { expand, valueFlag } = actionExpansion(action)
       const tail = rest.slice(1)
@@ -154,7 +152,7 @@ export function expandSubcommand(argv) {
       }
       return { argv: [...expand, ...tail] }
     }
-    if (spec.expand === undefined) return { error: `slop-gate: '${first}' requires a subaction: ${Object.keys(spec.actions).join(", ")}` }
+    if (spec.expand === undefined) return { error: T("subactionRequiredLex", first, Object.keys(spec.actions).join(", ")) }
     return { argv: [...spec.expand, ...rest] }
   }
   return { argv: [...spec.expand, ...rest] }
@@ -289,7 +287,7 @@ function lexArgv(argv) {
       continue
     }
     if (!endOfOptions && raw === "scan") {
-      if (i !== 0) return { error: "slop-gate: legacy scan command is only valid as the first argument" }
+      if (i !== 0) return { error: T("legacyScanPosition") }
       tokens.push({ kind: "command", value: raw, index: i })
       continue
     }
@@ -309,22 +307,22 @@ function lexArgv(argv) {
         if (eq !== -1) value = raw.slice(eq + 1)
         else {
           value = argv[i + 1]
-          if (value === undefined || value === "--" || value.startsWith("--")) return { error: `slop-gate: ${flag} requires a value${flag === "--diff" ? " (ref)" : ""}` }
+          if (value === undefined || value === "--" || value.startsWith("--")) return { error: T("flagRequiresValue", flag) }
           i++
         }
         if (!CLI_SPEC.repeatableValueFlags.has(flag)) {
-          if (valuesSeen.has(flag)) return { error: `slop-gate: duplicate option ${flag}` }
+          if (valuesSeen.has(flag)) return { error: T("duplicateOption", flag) }
           valuesSeen.add(flag)
         }
         tokens.push({ kind: "flag", flag, value, index: i })
         continue
       }
       if (CLI_SPEC.boolFlags.has(flag)) {
-        if (eq !== -1) return { error: `slop-gate: ${flag} does not take a value` }
+        if (eq !== -1) return { error: T("flagRejectsValue", flag) }
         tokens.push({ kind: "flag", flag, index: i })
         continue
       }
-      return { error: `slop-gate: unknown flag ${flag} (help: --help)` }
+      return { error: T("unknownFlagLex", flag) }
     }
     tokens.push({ kind: "positional", value: endOfOptions && raw.startsWith("-") ? `./${raw}` : raw, index: i })
   }
@@ -335,19 +333,19 @@ function validateLexedValues(tokens) {
   const positiveInteger = (v) => Number.isInteger(Number(v)) && Number(v) > 0
   const rangedInteger = (min, max) => (v) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max
   const validators = new Map([
-    ["--format", [(v) => FORMATS.has(v), "slop-gate: --format requires text, json, sarif or agent"]],
-    ["--lang", [(v) => v === "ru" || v === "en", "slop-gate: --lang requires ru or en"]],
-    ["--path-base", [(v) => v === "cwd" || v === "repo", "slop-gate: --path-base requires cwd or repo"]],
-    ["--hook-failure", [(v) => v === "open" || v === "closed", "slop-gate: --hook-failure requires open or closed"]],
-    ["--max-file-lines", [positiveInteger, "slop-gate: --max-file-lines requires a positive integer"]],
-    ["--max-dir-entries", [positiveInteger, "slop-gate: --max-dir-entries requires a positive integer"]],
-    ["--max-function-lines", [positiveInteger, "slop-gate: --max-function-lines requires a positive integer"]],
-    ["--clone-min-lines", [(v) => Number.isInteger(Number(v)) && Number(v) >= 4, "slop-gate: --clone-min-lines requires an integer >= 4"]],
-    ["--verify-timeout-ms", [rangedInteger(1, 1200000), "slop-gate: --verify-timeout-ms requires an integer between 1 and 1200000"]],
-    ["--max-age", [(v) => Number.isFinite(Number(v)) && Number(v) > 0, "slop-gate: --max-age requires a positive number of seconds"]],
-    ["--max-mutants", [rangedInteger(1, 1000), "slop-gate: --max-mutants requires an integer between 1 and 1000"]],
-    ["--mutation-timeout-ms", [rangedInteger(1, 1200000), "slop-gate: --mutation-timeout-ms requires an integer between 1 and 1200000"]],
-    ["--challenge-ttl-ms", [rangedInteger(1000, 86400000), "slop-gate: --challenge-ttl-ms requires an integer between 1000 and 86400000"]],
+    ["--format", [(v) => FORMATS.has(v), T("formatRequiresLex")]],
+    ["--lang", [(v) => v === "ru" || v === "en", T("langRequiresLex")]],
+    ["--path-base", [(v) => v === "cwd" || v === "repo", T("pathBaseRequiresLex")]],
+    ["--hook-failure", [(v) => v === "open" || v === "closed", T("hookFailureRequiresLex")]],
+    ["--max-file-lines", [positiveInteger, T("positiveIntegerRequiresLex", "--max-file-lines")]],
+    ["--max-dir-entries", [positiveInteger, T("positiveIntegerRequiresLex", "--max-dir-entries")]],
+    ["--max-function-lines", [positiveInteger, T("positiveIntegerRequiresLex", "--max-function-lines")]],
+    ["--clone-min-lines", [(v) => Number.isInteger(Number(v)) && Number(v) >= 4, T("integerAtLeastRequiresLex", "--clone-min-lines", 4)]],
+    ["--verify-timeout-ms", [rangedInteger(1, 1200000), T("integerRangeRequiresLex", "--verify-timeout-ms", 1, 1200000)]],
+    ["--max-age", [(v) => Number.isFinite(Number(v)) && Number(v) > 0, T("maxAgeRequiresLex")]],
+    ["--max-mutants", [rangedInteger(1, 1000), T("integerRangeRequiresLex", "--max-mutants", 1, 1000)]],
+    ["--mutation-timeout-ms", [rangedInteger(1, 1200000), T("integerRangeRequiresLex", "--mutation-timeout-ms", 1, 1200000)]],
+    ["--challenge-ttl-ms", [rangedInteger(1000, 86400000), T("integerRangeRequiresLex", "--challenge-ttl-ms", 1000, 86400000)]],
   ])
   for (const token of tokens) {
     if (token.kind !== "flag" || token.value === undefined) continue
@@ -478,7 +476,7 @@ function conflictingError(a, b) {
     return idx === -1 ? MODE_CANONICAL_ORDER.length : idx
   }
   const ordered = [a, b].sort((x, y) => rank(x) - rank(y))
-  return `slop-gate: conflicting modes: ${ordered[0]} and ${ordered[1]}`
+  return T("conflictingModes", ordered[0], ordered[1])
 }
 
 export function validateCommandSemantics(tokens) {
@@ -502,18 +500,18 @@ export function validateCommandSemantics(tokens) {
   if (scopeCapable.includes(mode)) for (const flag of scope) allowed.add(flag)
   for (const flag of flags) {
     if (META_FLAGS.has(flag) || flag === mode) continue
-    if (!allowed.has(flag)) return { error: `slop-gate: ${flag} is only valid with ${validModeLabels(flag)}` }
+    if (!allowed.has(flag)) return { error: T("flagOnlyValidWith", flag, validModeLabels(flag)) }
   }
-  if (present.has("--dry-run") && mode !== "--fix" && !(mode === "scan" && present.has("--baseline-write"))) return { error: "slop-gate: --dry-run is only valid with --fix or --baseline-write" }
+  if (present.has("--dry-run") && mode !== "--fix" && !(mode === "scan" && present.has("--baseline-write"))) return { error: T("dryRunMode") }
   for (const flag of ["--force", "--merge", "--reset"]) {
-    if (present.has(flag) && !(mode === "scan" && present.has("--baseline-write"))) return { error: `slop-gate: ${flag} is only valid with --baseline-write` }
+    if (present.has(flag) && !(mode === "scan" && present.has("--baseline-write"))) return { error: T("baselineFlagMode", flag) }
   }
   const positionals = tokens.filter((token) => token.kind === "positional").map((token) => token.value)
   if (mode === "--audit") {
-    if (positionals.length > 1) return { error: "slop-gate: --audit accepts at most one positive integer" }
-    if (positionals.length === 1 && (!Number.isInteger(Number(positionals[0])) || Number(positionals[0]) <= 0)) return { error: "slop-gate: --audit accepts at most one positive integer" }
+    if (positionals.length > 1) return { error: T("auditCount") }
+    if (positionals.length === 1 && (!Number.isInteger(Number(positionals[0])) || Number(positionals[0]) <= 0)) return { error: T("auditCount") }
   } else if (spec.paths === "none" && positionals.length > 0) {
-    return { error: `slop-gate: ${mode} does not accept positional arguments` }
+    return { error: T("noPositionals", mode) }
   }
   return { mode, explicitScan, positionals, scope }
 }
@@ -523,7 +521,7 @@ export function parseFormat(argv) {
   if (idx === -1) return { format: "text", rest: argv }
   const value = argv[idx + 1]
   if (value === undefined || value.startsWith("--") || !FORMATS.has(value)) {
-    console.error("slop-gate: --format требует значение text, json, sarif или agent")
+    console.error(T("formatRequiresValueRu"))
     return null
   }
   return { format: value, rest: [...argv.slice(0, idx), ...argv.slice(idx + 2)] }

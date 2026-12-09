@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { T } from "./runtime/i18n.mjs"
 import { join } from "node:path"
 import { readOptionalUtf8File } from "./ops/file-state/text-snapshot.mjs"
 
@@ -33,7 +34,7 @@ export function parseBaselineText(text, label = "stop-ai-slop.baseline.txt") {
     }
     if (t.startsWith("fp:")) {
       const fp = t.slice(3)
-      if (fp === "") throw new Error(`slop-gate: ${label}:${lineIndex + 1}: malformed baseline line`)
+      if (fp === "") throw new Error(T("baselineMalformedLine", label, lineIndex + 1))
       baseline.fp.add(fp)
       // renderBaselineFile emits each rel:line key on the line before its fp:
       if (pendingKey !== null) {
@@ -49,7 +50,7 @@ export function parseBaselineText(text, label = "stop-ai-slop.baseline.txt") {
       baseline.legacy.add(t)
       pendingKey = t
     } else {
-      throw new Error(`slop-gate: ${label}:${lineIndex + 1}: malformed baseline line`)
+      throw new Error(T("baselineMalformedLine", label, lineIndex + 1))
     }
   }
   return baseline

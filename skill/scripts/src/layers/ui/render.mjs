@@ -1,10 +1,11 @@
 import { contrastRatio, parseColor } from "./wcag.mjs"
+import { T } from "../../runtime/i18n.mjs"
 
 const ALLOWED_URL_RE = /^https?:\/\/[^\s]+$/i
 
 export function validateRenderUrl(url) {
   if (!ALLOWED_URL_RE.test(String(url ?? ""))) {
-    throw new Error(`slop-gate: --render requires an http:// or https:// URL (got "${url}")`)
+    throw new Error(T("renderUrlRequires", url))
   }
   return url
 }
@@ -168,7 +169,7 @@ export async function runCdpRenderAudit(url, { cdp = "http://127.0.0.1:9222", cd
       !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error("invalid CDP audit limits")
   const endpoint = cdpUrl ?? cdp
   if (typeof globalThis.WebSocket !== "function") {
-    throw new Error("slop-gate: --render requires Node WebSocket support (Node 22+)")
+    throw new Error(T("renderNodeWebSocket"))
   }
   const wsUrl = await resolveCdpWsUrl(endpoint)
   const ws = new globalThis.WebSocket(wsUrl)

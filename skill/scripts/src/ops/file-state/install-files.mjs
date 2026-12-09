@@ -3,6 +3,7 @@ import { dirname, join } from "node:path"
 import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
 import { MAX_INSTALL_BYTES, modeOf, readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile, writeStableFileBytes } from "./stable-file.mjs"
 import { decodeUtf8Strict } from "./text-snapshot.mjs"
+import { T } from "../../runtime/i18n.mjs"
 
 export function readInstallText(root, rel) {
   const snapshot = readOptionalStableFile(join(root, rel), rel)
@@ -69,7 +70,7 @@ export function applyInstallPlans(root, plans) {
       if (plan.action === "delete") {
         const outcome = applyDelete(root, plan)
         if (outcome === "deleted") applied.push(plan)
-        console.log(`slop-gate: ${plan.rel} — ${outcome === "deleted" ? plan.message : outcome === "gone" ? "уже отсутствует" : "изменён после чтения, сохранён"}`)
+        console.log(T("installPlanLine", plan.rel, outcome === "deleted" ? plan.message : outcome === "gone" ? T("installPlanAlreadyMissing") : T("installPlanChangedAfterRead")))
         continue
       }
       if (plan.text !== undefined) {
@@ -79,7 +80,7 @@ export function applyInstallPlans(root, plans) {
         writeStableFile(file, plan.snapshot, plan.text, plan.rel, plan.mode)
         applied.push(plan)
       }
-      console.log(`slop-gate: ${plan.rel} — ${plan.message}`)
+      console.log(T("installPlanLine", plan.rel, plan.message))
     }
   } catch (error) {
     const unrestored = []
@@ -89,7 +90,7 @@ export function applyInstallPlans(root, plans) {
         if (!ok) unrestored.push(plan.rel)
       } catch { unrestored.push(plan.rel) }
     }
-    const detail = unrestored.length ? `; rollback incomplete, left as installed: ${unrestored.join(", ")}` : "; rolled back"
+    const detail = unrestored.length ? T("installRollbackIncomplete", unrestored.join(", ")) : T("installRollbackRolledBack")
     throw new Error(`${error instanceof Error ? error.message : String(error)}${detail}`)
   }
 }

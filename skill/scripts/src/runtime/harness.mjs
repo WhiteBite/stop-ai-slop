@@ -121,7 +121,7 @@ export function cmdArch(paths, opts = {}) {
     const bridged = runDeslopPleaseBridge(ctx.root)
     if (bridged !== null) findings = bridged
     else if (engine === "deslop-please") {
-      console.error("slop-gate: deslop-please not found in PATH")
+      console.error(T("deslopMissing"))
       return 2
     }
   }
@@ -272,7 +272,7 @@ export function cmdUi(paths, opts = {}) {
       const snapshot = captureUiSnapshot(files, ctx.root)
       const outPath = resolve(ctx.root, opts.uiBefore)
       writeUiSnapshot(outPath, snapshot)
-      console.log(`slop-gate: ui snapshot written -> ${opts.uiBefore} (${Object.keys(snapshot.files).length} files)`)
+      console.log(T("uiSnapshotWritten", opts.uiBefore, Object.keys(snapshot.files).length))
       return 0
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error))
@@ -322,27 +322,27 @@ export async function cmdVerify(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   if (!opts.verifyCmd) {
-    console.error('slop-gate: --verify requires --cmd "<command>"')
+    console.error(T("verifyRequiresCmd"))
     return 2
   }
   if (opts.attest !== true && (opts.attestKey || opts.attestKeyId || opts.attestVerifier || opts.attestPolicy || opts.challenge)) {
-    console.error("slop-gate: attestation options require --attest")
+    console.error(T("attestationOptionsRequireAttest"))
     return 2
   }
   if (opts.attest === true) {
     try {
       if (!opts.attestKey || !opts.attestVerifier || !opts.attestPolicy || !opts.challenge) {
-        console.error("slop-gate: --attest requires --attest-key, --attest-verifier, --attest-policy <id>@<version> and --challenge")
+        console.error(T("attestRequiresOptions"))
         return 2
       }
       const policy = parsePolicySpec(opts.attestPolicy)
       if (policy === null) {
-        console.error("slop-gate: --attest-policy must be <id>@<version>")
+        console.error(T("attestPolicyShape"))
         return 2
       }
       const key = loadTrustedKeyFile(resolve(ctx.root, opts.attestKey))
       if (opts.attestKeyId !== null && opts.attestKeyId !== undefined && opts.attestKeyId !== key.keyId) {
-        console.error("slop-gate: --attest-key-id does not match the key file keyId")
+        console.error(T("attestKeyIdMismatch"))
         return 2
       }
       const signer = createLocalSigner({ keyId: key.keyId, privateKey: key.privateKey })
@@ -360,7 +360,7 @@ export async function cmdVerify(opts = {}) {
       if (res.stdout) process.stdout.write(res.stdout)
       if (res.stderr) process.stderr.write(res.stderr)
       console.log(
-        `slop-gate: trusted receipt ${res.exitCode === 0 ? "PASS" : "FAIL"} (exit=${res.exitCode}, key=${res.statement.verifier.keyId}, tree=${res.statement.snapshot.treeHash.slice(0, 12)}) -> ${res.receiptPath}`,
+        T("trustedReceiptSummary", res.exitCode === 0 ? "PASS" : "FAIL", res.exitCode, res.statement.verifier.keyId, res.statement.snapshot.treeHash.slice(0, 12), res.receiptPath),
       )
       return res.exitCode === 0 ? 0 : 1
     } catch (error) {
@@ -377,7 +377,7 @@ export async function cmdVerify(opts = {}) {
     if (res.stdout) process.stdout.write(res.stdout)
     if (res.stderr) process.stderr.write(res.stderr)
     console.log(
-      `slop-gate: verify receipt ${res.exitCode === 0 ? "PASS" : "FAIL"} (exit=${res.exitCode}, tree=${res.receipt.treeHash.slice(0, 12)}, files=${res.receipt.fileCount}) -> ${opts.receiptPath ?? ".stop-ai-slop/receipt.json"}`,
+      T("verifyReceiptSummary", res.exitCode === 0 ? "PASS" : "FAIL", res.exitCode, res.receipt.treeHash.slice(0, 12), res.receipt.fileCount, opts.receiptPath ?? ".stop-ai-slop/receipt.json"),
     )
     return res.exitCode === 0 ? 0 : 1
   } catch (error) {
@@ -396,7 +396,7 @@ export function cmdCheckReceipt(opts = {}) {
       const envelope = readTrustedEnvelope(receiptPath)
       const expectedPolicy = opts.expectPolicy !== null && opts.expectPolicy !== undefined ? parsePolicySpec(opts.expectPolicy) : null
       if (opts.expectPolicy !== null && opts.expectPolicy !== undefined && expectedPolicy === null) {
-        console.error("slop-gate: --expect-policy must be <id>@<version>")
+        console.error(T("expectPolicyShape"))
         return 2
       }
       const res = verifyTrustedReceipt({
@@ -416,7 +416,7 @@ export function cmdCheckReceipt(opts = {}) {
       })
       const rel = toRel(ctx.root, receiptPath)
       const findings = res.failures.map((reason) => ({ rel, rule: "verify/trusted-receipt-invalid", severity: "error", lineNo: 1, lines: [rel], reason }))
-      if (res.ok) console.log(`slop-gate: trusted receipt OK (key=${res.statement.verifier.keyId}, verifier=${res.statement.verifier.id})`)
+      if (res.ok) console.log(T("trustedReceiptOk", res.statement.verifier.keyId, res.statement.verifier.id))
       return finishHarness(findings, null, opts)
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error))
@@ -450,14 +450,14 @@ export async function cmdMutate(paths, opts = {}) {
       staged: opts.staged,
     })
     if (opts.format === "text" || opts.format === undefined) {
-      if (res.noop) console.log("slop-gate: mutate: no mutable lines in diff scope; nothing to test")
+      if (res.noop) console.log(T("mutateNoop"))
       if (res.scopedLines !== null && res.scopedLines !== undefined && !res.noop) {
-        console.log(`slop-gate: mutate: ${res.total} mutants from ${res.scopedLines} changed lines`)
+        console.log(T("mutateTotal", res.total, res.scopedLines))
       }
       if (res.truncated) {
-        console.log(`slop-gate: mutate: mutant budget reached; truncated to first ${res.total} candidates (raise --max-mutants)`)
+        console.log(T("mutateTruncated", res.total))
       }
-      if (!res.noop) console.log(`slop-gate: mutate: killed ${res.killed}/${res.total} (${res.score}%), survived ${res.survived}`)
+      if (!res.noop) console.log(T("mutateSummary", res.killed, res.total, res.score, res.survived))
     }
     return finishHarness(res.findings, ctx.config, opts)
   } catch (error) {
@@ -470,7 +470,7 @@ export function cmdDiffTest(opts = {}) {
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   if (!opts.diffOld || !opts.diffNew) {
-    console.error("slop-gate: --diff-test requires --old <file.mjs#fn> and --new <file.mjs#fn>")
+    console.error(T("diffTestRequiresOldNew"))
     return 2
   }
   return runDiffTest(opts.diffOld, opts.diffNew, ctx.root, { casesFile: opts.casesFile ?? null })

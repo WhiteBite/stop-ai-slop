@@ -24,6 +24,7 @@ import { planInstallDelete, planInstallWrite } from "./file-state/install-files.
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
 import { decodeUtf8Strict } from "./file-state/text-snapshot.mjs"
 import { modeOf, readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile } from "./file-state/stable-file.mjs"
+import { T } from "../runtime/i18n.mjs"
 
 
 // Only values shaped like our own install commands count as ours; anything else under the same key is foreign.
@@ -36,35 +37,35 @@ function isOurNpmScript(value) {
 function uninstallGitHook(path, label, alternatives) {
   let snapshot
   try { snapshot = readOptionalStableFile(path, label) } catch (error) {
-    console.error(`slop-gate: не удалось прочитать ${label} hook: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("hookReadFailedRu", label, error instanceof Error ? error.message : String(error)))
     return 2
   }
   if (snapshot === null) {
-    console.log(`slop-gate: ${label} hook не найден — блок пропущен`)
+    console.log(T("hookNotFoundRu", label))
     return 0
   }
   let text
   try { text = decodeUtf8Strict(snapshot.bytes) } catch {
-    console.error(`slop-gate: ${label} is not valid UTF-8; file left untouched`)
+    console.error(T("fileInvalidUtf8", label))
     return 2
   }
   if (text.includes("\0")) {
-    console.error(`slop-gate: ${label} contains NUL; file left untouched`)
+    console.error(T("fileContainsNul", label))
     return 2
   }
   const hasMarkers = text.includes(PRECOMMIT_OPEN) || text.includes(PRECOMMIT_CLOSE)
   if (ambiguousMarkers(text, PRECOMMIT_OPEN, PRECOMMIT_CLOSE)) {
-    console.error(`slop-gate: ${label} содержит неоднозначные маркеры stop-ai-slop; файл сохранён, проверьте вручную`)
+    console.error(T("hookAmbiguousMarkersRu", label))
     return 2
   }
   if (!hasMarkers) {
-    console.log(`slop-gate: ${label} hook — блока stop-ai-slop нет`)
+    console.log(T("hookNoBlockRu", label))
     return 0
   }
   const start = text.indexOf(PRECOMMIT_OPEN)
   const end = text.indexOf(PRECOMMIT_CLOSE, start) + PRECOMMIT_CLOSE.length
   if (!alternatives.includes(text.slice(start, end))) {
-    console.log(`slop-gate: ${label} hook — изменённый или устаревший блок stop-ai-slop сохранён (требуется ручная миграция)`)
+    console.log(T("hookModifiedBlockKeptRu", label))
     return 0
   }
   const newlineLength = text.slice(end).startsWith("\r\n") ? 2 : text.slice(end).startsWith("\n") ? 1 : 0
@@ -73,21 +74,21 @@ function uninstallGitHook(path, label, alternatives) {
     if (next.trim() === "" || next.trim() === "#!/bin/sh") {
       let current
       try { current = readStableFile(path, label) } catch (error) {
-        if (error?.code === "ENOENT") { console.log(`slop-gate: ${label} hook уже отсутствует`); return 0 }
+        if (error?.code === "ENOENT") { console.log(T("hookAlreadyMissingRu", label)); return 0 }
         throw error
       }
       if (!current.bytes.equals(snapshot.bytes)) {
-        console.log(`slop-gate: ${label} hook изменился после чтения — сохранён`)
+        console.log(T("hookChangedAfterReadKeptRu", label))
         return 0
       }
       rmSync(path)
-      console.log(`slop-gate: ${label} hook удалён (содержал только блок stop-ai-slop)`)
+      console.log(T("hookDeletedOnlyBlockRu", label))
     } else {
       writeStableFile(path, snapshot, next, label, modeOf(snapshot))
-      console.log(`slop-gate: ${label} hook — блок stop-ai-slop удалён`)
+      console.log(T("hookBlockRemovedRu", label))
     }
   } catch (error) {
-    console.error(`slop-gate: не удалось обновить ${label} hook: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("hookUpdateFailedRu", label, error instanceof Error ? error.message : String(error)))
     return 2
   }
   return 0
@@ -106,32 +107,32 @@ export function cmdUninstall() {
   const pkgPath = join(root, "package.json")
   let hooksDir = null
   try { hooksDir = hooksDirFor(root) } catch (error) {
-    console.error(`slop-gate: git hooks path lookup failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("gitHooksPathLookupFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
   sweepStaleTemps(root)
   if (hooksDir !== null) sweepStaleTemps(hooksDir)
   if (!existsSync(pkgPath)) {
-    console.log("slop-gate: package.json не найден — npm scripts пропущены")
+    console.log(T("packageMissingSkipRu"))
   } else {
     let snapshot, raw
     try { snapshot = readPackageFile(pkgPath) } catch (error) {
-      console.error(`slop-gate: не удалось прочитать package.json: ${error.message}`)
+      console.error(T("packageReadFailedRu", error.message))
       return 2
     }
     try { raw = decodeUtf8Strict(snapshot.bytes) } catch {
-      console.error("slop-gate: package.json is not valid UTF-8; file left untouched")
+      console.error(T("packageInvalidUtf8"))
       return 2
     }
     const parsed = parsePackageJsonDoc(raw, pkgPath)
     if (parsed === null) return 2
     const pkg = parsed.value
     if (typeof pkg !== "object" || pkg === null || Array.isArray(pkg)) {
-      console.error("slop-gate: package.json is not a JSON object; file left untouched")
+      console.error(T("packageNotJsonObject"))
       return 2
     }
     if (pkg.scripts !== undefined && (typeof pkg.scripts !== "object" || pkg.scripts === null || Array.isArray(pkg.scripts))) {
-      console.error("slop-gate: package.json scripts must be an object; file left untouched")
+      console.error(T("packageScriptsMustBeObject"))
       return 2
     }
     const removed = []
@@ -147,22 +148,22 @@ export function cmdUninstall() {
     }
     if (removed.length === 0) {
       console.log(conflicts.length > 0
-        ? `slop-gate: package.json — чужие commands сохранены: ${conflicts.join(", ")}`
-        : "slop-gate: package.json — наших scripts нет")
+        ? T("packageForeignCommandsRu", conflicts.join(", "))
+        : T("packageNoOurScriptsRu"))
     } else {
       pkg.scripts = scripts
       try {
         replacePackageFile(pkgPath, snapshot, serializeInstallerJson(raw, pkg))
       } catch (error) {
-        console.error(`slop-gate: не удалось записать package.json: ${error.message}`)
+        console.error(T("packageWriteFailedRu", error.message))
         return 2
       }
-      console.log(`slop-gate: package.json — удалены scripts.${removed.join(", scripts.")}`)
-      if (conflicts.length > 0) console.log(`slop-gate: package.json — чужие commands сохранены: ${conflicts.join(", ")}`)
+      console.log(T("packageScriptsRemovedRu", removed.join(", scripts.")))
+      if (conflicts.length > 0) console.log(T("packageForeignCommandsRu", conflicts.join(", ")))
     }
   }
   if (hooksDir === null) {
-    console.log("slop-gate: .git не найден — git hooks пропущены")
+    console.log(T("gitMissingSkipRu"))
     return 0
   }
   const precommit = uninstallPrecommit(join(hooksDir, "pre-commit"), root)
@@ -239,43 +240,43 @@ function hookDocIsOnlyOurs(doc, kind) {
 export function cmdUninstallHooks(epistemic = false) {
   const root = installRoot()
   const adapters = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic)
-  return runHookPlans(root, adapters, { action: "удалить хуки" }, (adapter, plans) => {
+  return runHookPlans(root, adapters, { action: T("actionUninstallHooksRu") }, (adapter, plans) => {
     const { rel, snapshot, raw } = hookTargetInput(root, adapter)
-    if (snapshot === null) { plans.push({ rel, message: "файл отсутствует" }); return }
-    if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }
+    if (snapshot === null) { plans.push({ rel, message: T("planFileMissingRu") }); return }
+    if (raw === null) { plans.push({ rel, message: T("planNotUtf8SkippedRu") }); return }
     const parsed = parseHookConfigDoc(raw)
     if (parsed.error) { plans.push({ rel, message: hookConfigSkipMessage(parsed.error) }); return }
     const removed = removeOurHookEntries(parsed.doc, adapter.kind)
-    if (removed === 0) { plans.push({ rel, message: "наших хуков нет" }); return }
+    if (removed === 0) { plans.push({ rel, message: T("planNoOurHooksRu") }); return }
     if (hookDocIsOnlyOurs(parsed.doc, adapter.kind)) {
-      plans.push(planInstallDelete(rel, snapshot, snapshot.bytes, "удалён (содержал только наши хуки)"))
+      plans.push(planInstallDelete(rel, snapshot, snapshot.bytes, T("planDeleteOnlyOurHooksRu")))
     } else {
-      plans.push(planInstallWrite(rel, snapshot, JSON.stringify(parsed.doc, null, 2) + "\n", `удалено наших хуков: ${removed}`))
+      plans.push(planInstallWrite(rel, snapshot, JSON.stringify(parsed.doc, null, 2) + "\n", T("planRemovedOurHooksRu", removed)))
     }
   })
 }
 
 export function cmdUninstallRules() {
   const root = installRoot()
-  return runRuleSurface(root, "удалить правила", (spec, { rel, content, snapshot, raw }, plans) => {
-    if (snapshot === null) { plans.push({ rel, message: "файл отсутствует" }); return }
-    if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }
+  return runRuleSurface(root, T("actionUninstallRulesRu"), (spec, { rel, content, snapshot, raw }, plans) => {
+    if (snapshot === null) { plans.push({ rel, message: T("planFileMissingRu") }); return }
+    if (raw === null) { plans.push({ rel, message: T("planNotUtf8SkippedRu") }); return }
     if (content.shape === "file") {
       if (raw === content.content) {
-        plans.push(planInstallDelete(rel, snapshot, snapshot.bytes, "удалён (совпадал сгенерированным содержимым)"))
+        plans.push(planInstallDelete(rel, snapshot, snapshot.bytes, T("planDeleteGeneratedMatchRu")))
       } else if (raw.includes(content.needle)) {
-        plans.push({ rel, message: "изменён после установки, сохранён" })
+        plans.push({ rel, message: T("planChangedSinceInstallRu") })
       } else {
-        plans.push({ rel, message: "чужой контент, пропущен" })
+        plans.push({ rel, message: T("planForeignContentSkippedRu") })
       }
       return
     }
     const state = ruleBlockState(raw, content)
-    if (state.kind === "nul") { plans.push({ rel, message: "NUL, пропущен" }); return }
-    if (state.kind === "ambiguous") { plans.push({ rel, message: "неоднозначные маркеры, пропущен" }); return }
-    if (state.kind === "absent") { plans.push({ rel, message: "блока stop-ai-slop нет" }); return }
+    if (state.kind === "nul") { plans.push({ rel, message: T("planNulSkippedRu") }); return }
+    if (state.kind === "ambiguous") { plans.push({ rel, message: T("planAmbiguousMarkersSkippedRu") }); return }
+    if (state.kind === "absent") { plans.push({ rel, message: T("planNoSlopBlockRu") }); return }
     if (state.kind === "foreign") {
-      plans.push({ rel, message: "изменённый блок stop-ai-slop, сохранён" })
+      plans.push({ rel, message: T("planModifiedSlopBlockKeptRu") })
       return
     }
     let blockEnd = state.end
@@ -284,9 +285,9 @@ export function cmdUninstallRules() {
     // The blank separator line install added stays: it cannot be told apart from foreign trailing newlines.
     const next = raw.slice(0, state.start) + raw.slice(blockEnd)
     if (next.trim() === "") {
-      plans.push(planInstallDelete(rel, snapshot, snapshot.bytes, "удалён (содержал только блок stop-ai-slop)"))
+      plans.push(planInstallDelete(rel, snapshot, snapshot.bytes, T("planDeleteOnlySlopBlockRu")))
     } else {
-      plans.push(planInstallWrite(rel, snapshot, next, "блок stop-ai-slop удалён"))
+      plans.push(planInstallWrite(rel, snapshot, next, T("planSlopBlockRemovedRu")))
     }
   })
 }

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { TextDecoder } from "node:util"
 import { readWithGrowthProbe, sameFileVersion } from "../../runtime/bounded-read.mjs"
+import { T } from "../../runtime/i18n.mjs"
 
 const SKIP_COPY = new Set([".git", "node_modules", ".stop-ai-slop", ".next", "dist", "build", "target", ".venv"])
 const MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -32,19 +33,19 @@ export function assertMutationPath(root, path, allowDirectory = false) {
   const absRoot = resolve(root)
   const abs = resolve(absRoot, path)
   const rel = relative(absRoot, abs)
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`slop-gate: --mutate path outside workspace: ${path}`)
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(T("mutatePathOutsideWorkspace", path))
   let current = absRoot
   const parts = rel ? rel.split(sep) : []
   const rootInfo = lstatSync(current)
-  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("slop-gate: --mutate workspace must be a directory, not a symlink")
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error(T("mutateWorkspaceDirectory"))
   for (const [index, part] of parts.entries()) {
     current = join(current, part)
     const info = lstatSync(current)
-    if (info.isSymbolicLink()) throw new Error(`slop-gate: --mutate refuses symlink path: ${path}`)
-    if (index < parts.length - 1 && !info.isDirectory()) throw new Error(`slop-gate: --mutate parent is not a directory: ${path}`)
-    if (index === parts.length - 1 && !info.isFile() && !(allowDirectory && info.isDirectory())) throw new Error(`slop-gate: --mutate requires a regular file: ${path}`)
+    if (info.isSymbolicLink()) throw new Error(T("mutateRefusesSymlink", path))
+    if (index < parts.length - 1 && !info.isDirectory()) throw new Error(T("mutateParentNotDirectory", path))
+    if (index === parts.length - 1 && !info.isFile() && !(allowDirectory && info.isDirectory())) throw new Error(T("mutateRegularFilePath", path))
   }
-  if (!allowDirectory && parts.length === 0) throw new Error("slop-gate: --mutate requires a regular file")
+  if (!allowDirectory && parts.length === 0) throw new Error(T("mutateRegularFile"))
 }
 
 function copyTree(source, destination) {

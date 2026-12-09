@@ -131,7 +131,7 @@ export function cmdDetBench() {
     return 0
   }
   if (corpus === null) {
-    console.error(`slop-gate: detbench: ${sanitizeQuotedSnippet(path, 180)} — invalid corpus (max 8 MiB, 1..20000 valid L1 entries)`)
+    console.error(T("detbenchInvalidCorpus", sanitizeQuotedSnippet(path, 180)))
     return 2
   }
   const perRule = new Map()

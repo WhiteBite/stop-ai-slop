@@ -3,7 +3,7 @@ import { RULES, RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULES, findHarnessRule, harnessRuleField } from "./harness-rules.mjs"
 import { fingerprint } from "../baseline.mjs"
 import { createPaint, supportsColor } from "./picture.mjs"
-import { T, currentLang, rt } from "./i18n.mjs"
+import { T, rt } from "./i18n.mjs"
 import { packageVersion } from "./version.mjs"
 
 export function sanitizeQuotedSnippet(text, maxLen = 80) {
@@ -183,7 +183,6 @@ export function toAgentFormat(findings, opts = {}) {
   const maxItems = opts.maxItems ?? 5
   const strict = opts.strict === true
   const terse = opts.terse === true
-  const en = currentLang() === "en"
   const ordered = [...findings].sort((a, b) => {
     const rank = (f) => (f.severity === "error" ? 0 : f.severity === "warning" ? 1 : 2)
     const sa = rank(a)
@@ -198,7 +197,7 @@ export function toAgentFormat(findings, opts = {}) {
   const advisories = ordered.length - errors - warnings
   const failed = strict ? ordered.some((f) => f.severity !== "advisory") : errors > 0
   if (ordered.length === 0) {
-    return terse ? "PASS 0" : "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
+    return terse ? T("agentPassTerse") : T("agentPassClean")
   }
   const status = failed ? "FAIL" : "WARN"
   if (terse) {
@@ -217,45 +216,37 @@ export function toAgentFormat(findings, opts = {}) {
     if (hidden > 0) lines.push(`+${hidden} more`)
     return lines.join("\n")
   }
-  const counts = `${errors} error(s), ${warnings} warning(s)${advisories > 0 ? `, ${advisories} advisory` : ""}`
-  const out = [`STOP-AI-SLOP HARNESS [${status}] — ${counts}`]
+  const counts = T("agentCounts", errors, warnings, advisories)
+  const out = [T("agentHarnessHeader", status, counts)]
   const shown = ordered.slice(0, maxItems)
   for (let i = 0; i < shown.length; i++) {
     const f = shown[i]
-    const sev = f.severity === "error" ? "ERROR" : f.severity === "warning" ? "WARN" : "ADVISORY"
+    const sev = T("agentSeverityLabel", f.severity)
     const why = ruleField(f.rule, "why")
     const fix = f.fixHint ?? ruleField(f.rule, "instead")
     const hr = findHarnessRule(f.rule)
     const doNot =
       (hr ? harnessRuleField(hr, "doNot") : "") ||
-      (en
-        ? "Do not rephrase the slop comment or add a blind ignore directive to bypass this rule."
-        : "Не перефразируйте мусорный комментарий и не добавляйте слепое подавление ради обхода.")
+T("agentDefaultDoNot")
     const ifBlocked =
       (hr ? harnessRuleField(hr, "ifBlocked") : "") ||
-      (en
-        ? "If this finding blocks a required invariant, pause and ask the user instead of working around the gate."
-        : "Если правило мешает обязательному требованию, остановитесь и спросите пользователя вместо обхода.")
+T("agentDefaultIfBlocked")
     out.push("")
-    out.push(`[${i + 1}/${ordered.length}] ${sev} [${f.rule}] ${f.rel}:${f.lineNo}`)
-    out.push(`MSG: ${withReason(ruleField(f.rule, "message"), f)}`)
+    out.push(T("agentFindingHeader", i + 1, ordered.length, sev, f.rule, f.rel, f.lineNo))
+    out.push(T("agentMessageLabel", withReason(ruleField(f.rule, "message"), f)))
     if (f.picture) {
-      out.push("GRAPH:")
+      out.push(T("agentGraphLabel"))
       out.push(f.picture)
     }
-    if (why) out.push(`WHY: ${why}`)
-    if (fix) out.push(`FIX: ${fix}`)
-    out.push(`DO NOT: ${doNot}`)
-    out.push(`IF BLOCKED: ${ifBlocked}`)
+    if (why) out.push(T("agentWhyLabel", why))
+    if (fix) out.push(T("agentFixLabel", fix))
+    out.push(T("agentDoNotLabel", doNot))
+    out.push(T("agentIfBlockedLabel", ifBlocked))
   }
   const hidden = ordered.length - shown.length
   if (hidden > 0) {
     out.push("")
-    out.push(
-      en
-        ? `... +${hidden} more finding(s) hidden to protect context budget; fix the above first and re-run.`
-        : `... ещё ${hidden} находок скрыто для экономии контекста; исправьте верхние и перезапустите проверку.`,
-    )
+    out.push(T("agentHiddenMore", hidden))
   }
   return out.join("\n")
 }
@@ -269,7 +260,7 @@ export function findingsToText(findings, strict = false, color = supportsColor()
     const loc = paint.bold(`${f.rel}:${f.lineNo}`)
     lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withReason(ruleField(f.rule, "message"), f)}`)
     const instead = f.fixHint ?? ruleField(f.rule, "instead")
-    if (instead !== "") lines.push(paint.dim(`  instead: ${instead}`))
+    if (instead !== "") lines.push(paint.dim(`  ${T("gateInsteadLine", instead)}`))
     if (f.picture) lines.push(f.picture)
   }
   const errors = findings.filter((f) => f.severity === "error").length
@@ -332,16 +323,16 @@ export function explainText(ruleId) {
   const rule = RULE_BY_ID.get(id) ?? findHarnessRule(id)
   const lines = [
     `${rule.id} [${rule.severity}]`,
-    `Message: ${ruleField(id, "message")}`,
-    `Why: ${ruleField(id, "why")}`,
-    `Instead of: ${ruleField(id, "instead")}`,
-    `Write: ${ruleField(id, "write")}`,
-    `Ignore it when: ${ruleField(id, "ignoreWhen")}`,
+    T("explainMessageLabel", ruleField(id, "message")),
+    T("explainWhyLabel", ruleField(id, "why")),
+    T("explainInsteadLabel", ruleField(id, "instead")),
+    T("explainWriteLabel", ruleField(id, "write")),
+    T("explainIgnoreLabel", ruleField(id, "ignoreWhen")),
   ]
   const hr = findHarnessRule(id)
   if (hr !== null) {
-    lines.push(`Do not: ${harnessRuleField(hr, "doNot")}`)
-    lines.push(`If blocked: ${harnessRuleField(hr, "ifBlocked")}`)
+    lines.push(T("explainDoNotLabel", harnessRuleField(hr, "doNot")))
+    lines.push(T("explainIfBlockedLabel", harnessRuleField(hr, "ifBlocked")))
   }
   return lines.join("\n")
 }

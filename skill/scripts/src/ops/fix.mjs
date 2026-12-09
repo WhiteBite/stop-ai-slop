@@ -186,7 +186,7 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
       for (const f of generated ? rest.filter((f) => SECURITY_RULES.has(f.rule)) : rest) remaining.push({ rel, ...f })
     }
   } catch (error) {
-    console.error(`slop-gate: fix preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("fixPreflightFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
   if (dryRun) {
@@ -196,12 +196,12 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
   }
   let baseline
   try { baseline = readBaselineForWrite(root).baseline } catch (error) {
-    console.error(`slop-gate: fix baseline preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("fixBaselinePreflightFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
   for (const { file, rel, snapshot, updated } of writes) {
     try { writeStableFile(file, snapshot, updated, rel, modeOf(snapshot)) } catch (error) {
-      console.error(`slop-gate: fix write failed for ${rel}: ${error instanceof Error ? error.message : String(error)}`)
+      console.error(T("fixWriteFailed", rel, error instanceof Error ? error.message : String(error)))
       return 2
     }
   }

@@ -100,51 +100,51 @@ function scanPathRoot(args, protocolVersion) {
   const path = typeof args?.path === "string" && args.path !== "" ? args.path : "."
   const abs = resolve(path)
   const entry = statSync(abs, { throwIfNoEntry: false })
-  if (entry === undefined) return { error: mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion) }
-  if (!entry.isFile() && !entry.isDirectory()) return { error: mcpToolResult("path is not a file or directory", true, protocolVersion) }
+  if (entry === undefined) return { error: mcpToolResult(T("mcpPathDoesNotExist", abs), true, protocolVersion) }
+  if (!entry.isFile() && !entry.isDirectory()) return { error: mcpToolResult(T("mcpPathNotFileOrDirectory"), true, protocolVersion) }
   return { abs, root: gitToplevel(entry.isFile() ? dirname(abs) : abs) }
 }
 export function mcpCallTool(name, args, protocolVersion) {
   if (args !== undefined && (args === null || typeof args !== "object" || Array.isArray(args))) {
-    return mcpToolResult("tool arguments must be an object", true, protocolVersion)
+    return mcpToolResult(T("mcpToolArgumentsObject"), true, protocolVersion)
   }
   const schema = MCP_TOOLS.find((tool) => tool.name === name)?.inputSchema
   if (schema && Object.keys(args ?? {}).some((key) => !Object.hasOwn(schema.properties, key))) {
-    return mcpToolResult("unknown tool argument", true, protocolVersion)
+    return mcpToolResult(T("mcpUnknownToolArgument"), true, protocolVersion)
   }
   if ((name === "slop_scan" || name === "slop_harness") && args?.path !== undefined && typeof args.path !== "string") {
-    return mcpToolResult("path must be a string", true, protocolVersion)
+    return mcpToolResult(T("mcpPathMustBeString"), true, protocolVersion)
   }
   if (name === "slop_explain" && (typeof args?.ruleId !== "string" || args.ruleId === "")) {
-    return mcpToolResult("ruleId must be a non-empty string", true, protocolVersion)
+    return mcpToolResult(T("mcpRuleIdNonEmpty"), true, protocolVersion)
   }
   if (name === "slop_harness") {
     if (args?.layer !== undefined && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones"].includes(args.layer))) {
-      return mcpToolResult("unsupported layer", true, protocolVersion)
+      return mcpToolResult(T("mcpUnsupportedLayer"), true, protocolVersion)
     }
     if (args?.format !== undefined && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
-      return mcpToolResult("unsupported format", true, protocolVersion)
+      return mcpToolResult(T("mcpUnsupportedFormat"), true, protocolVersion)
     }
   }
   if (name === "slop_mcp_lint") {
     if (args?.format !== undefined && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
-      return mcpToolResult("unsupported format", true, protocolVersion)
+      return mcpToolResult(T("mcpUnsupportedFormat"), true, protocolVersion)
     }
     if (args?.maxBytes !== undefined && (typeof args.maxBytes !== "number" || !Number.isFinite(args.maxBytes) || args.maxBytes < 1)) {
-      return mcpToolResult("maxBytes must be a positive number", true, protocolVersion)
+      return mcpToolResult(T("mcpMaxBytesPositive"), true, protocolVersion)
     }
     if (args?.tools !== undefined && !Array.isArray(args.tools)) {
-      return mcpToolResult("tools must be an array", true, protocolVersion)
+      return mcpToolResult(T("mcpToolsArray"), true, protocolVersion)
     }
     if (args?.path !== undefined && typeof args.path !== "string") {
-      return mcpToolResult("path must be a string", true, protocolVersion)
+      return mcpToolResult(T("mcpPathMustBeString"), true, protocolVersion)
     }
     if (args?.json !== undefined && typeof args.json !== "string") {
-      return mcpToolResult("json must be a string", true, protocolVersion)
+      return mcpToolResult(T("mcpJsonString"), true, protocolVersion)
     }
     const sources = ["tools", "path", "json"].filter((key) => args?.[key] !== undefined)
-    if (sources.length === 0) return mcpToolResult("provide tools, path, or json", true, protocolVersion)
-    if (sources.length > 1) return mcpToolResult("tools, path and json are mutually exclusive", true, protocolVersion)
+    if (sources.length === 0) return mcpToolResult(T("mcpProvideInput"), true, protocolVersion)
+    if (sources.length > 1) return mcpToolResult(T("mcpInputsExclusive"), true, protocolVersion)
   }
   if (name === "slop_scan") {
     const { abs, root, error } = scanPathRoot(args, protocolVersion)
@@ -153,27 +153,27 @@ export function mcpCallTool(name, args, protocolVersion) {
     try {
       config = loadConfig(root)
     } catch (error) {
-      return mcpToolResult(`ошибка конфига: ${error.message}`, true, protocolVersion)
+      return mcpToolResult(T("mcpConfigErrorRu", error.message), true, protocolVersion)
     }
     const files = collectFiles([abs], root, config?.excludePaths ?? [])
     const findings = applyRuleConfig(scanFiles(files, root, configOptions(config), genContext(root, config)), config)
     let baseline
     try { baseline = loadBaseline(root) } catch (error) {
-      return mcpToolResult(`baseline read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)
+      return mcpToolResult(T("mcpBaselineReadFailed", error instanceof Error ? error.message : String(error)), true, protocolVersion)
     }
     return mcpToolResult(findingsToText(maskBaselined(baseline, findings)), false, protocolVersion)
   }
   if (name === "slop_explain") {
     const text = explainText(String(args?.ruleId ?? ""))
-    return text === null ? mcpToolResult("правило не найдено", true, protocolVersion) : mcpToolResult(text, false, protocolVersion)
+    return text === null ? mcpToolResult(T("mcpRuleNotFoundRu"), true, protocolVersion) : mcpToolResult(text, false, protocolVersion)
   }
   if (name === "slop_baseline") {
     let baseline
     try { baseline = loadBaseline(gitToplevel(process.cwd())) } catch (error) {
-      return mcpToolResult(`baseline read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)
+      return mcpToolResult(T("mcpBaselineReadFailed", error instanceof Error ? error.message : String(error)), true, protocolVersion)
     }
     const entries = [...baseline.legacy, ...[...baseline.fp].map((p) => `fp:${p}`)]
-    return mcpToolResult(entries.length === 0 ? "baseline пуст" : entries.join("\n"), false, protocolVersion)
+    return mcpToolResult(entries.length === 0 ? T("mcpBaselineEmptyRu") : entries.join("\n"), false, protocolVersion)
   }
   if (name === "slop_harness") {
     const layer = typeof args?.layer === "string" ? args.layer : "all"
@@ -184,7 +184,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     try {
       config = loadConfig(root)
     } catch (error) {
-      return mcpToolResult(`ошибка конфига: ${error.message}`, true, protocolVersion)
+      return mcpToolResult(T("mcpConfigErrorRu", error.message), true, protocolVersion)
     }
     const genCtx = genContext(root, config)
     const scanContext = createScanContext({ paths: [abs], root, excludePaths: config?.excludePaths ?? [], genCtx, options: configOptions(config) })
@@ -215,23 +215,23 @@ export function mcpCallTool(name, args, protocolVersion) {
       if (text === undefined) {
         const abs = resolve(args.path)
         const entry = statSync(abs, { throwIfNoEntry: false })
-        if (entry === undefined) return mcpToolResult(`path does not exist: ${abs}`, true, protocolVersion)
-        if (!entry.isFile()) return mcpToolResult("path is not a file", true, protocolVersion)
-        if (entry.size > MAX_INPUT_BYTES) return mcpToolResult("tools/list JSON exceeds 4 MiB", true, protocolVersion)
+        if (entry === undefined) return mcpToolResult(T("mcpPathDoesNotExist", abs), true, protocolVersion)
+        if (!entry.isFile()) return mcpToolResult(T("mcpPathNotFile"), true, protocolVersion)
+        if (entry.size > MAX_INPUT_BYTES) return mcpToolResult(T("mcpToolsListTooLarge"), true, protocolVersion)
         try {
           text = readFileSync(abs, "utf8")
         } catch (error) {
-          return mcpToolResult(`read failed: ${error instanceof Error ? error.message : String(error)}`, true, protocolVersion)
+          return mcpToolResult(T("mcpReadFailed", error instanceof Error ? error.message : String(error)), true, protocolVersion)
         }
       }
       let parsed
       try {
         parsed = parseUnambiguousJson(text)
       } catch {
-        return mcpToolResult("invalid JSON", true, protocolVersion)
+        return mcpToolResult(T("mcpInvalidJson"), true, protocolVersion)
       }
       tools = extractMcpTools(parsed)
-      if (tools === null) return mcpToolResult("no tools array found in input", true, protocolVersion)
+      if (tools === null) return mcpToolResult(T("mcpNoToolsArray"), true, protocolVersion)
     }
     const findings = lintMcpTools(tools, { maxBytes: args.maxBytes })
     const format = typeof args.format === "string" ? args.format : "agent"
@@ -365,7 +365,7 @@ export async function cmdMcp() {
     process.stdout.write("")
     return 0
   } catch (error) {
-    console.error(`slop-gate: MCP input/output failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("mcpIoFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
 }

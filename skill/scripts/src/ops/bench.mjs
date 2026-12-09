@@ -69,10 +69,10 @@ export function benchEnsureRepo(repo, sha) {
     return dir
   } catch (error) {
     if (dir !== null && activeBenchRepos.has(dir)) {
-      try { disposeBenchRepo(dir) } catch (cleanup) { console.error(`slop-gate: bench cleanup refused: ${cleanup.message}`) }
+      try { disposeBenchRepo(dir) } catch (cleanup) { console.error(T("benchCleanupRefused", cleanup.message)) }
     }
     const detail = String(error?.stderr ?? error?.message ?? error).trim().split("\n")[0]
-    console.error(`slop-gate: bench: не удалось получить ${repo}@${String(sha).slice(0, 12)}: ${detail}`)
+    console.error(T("benchFetchFailedRu", repo, String(sha).slice(0, 12), detail))
     return null
   }
 }
@@ -139,7 +139,7 @@ export function cmdBench(write) {
     console.log(T("benchWritten", BENCH_COHORT.length))
     return 0
   }
-  if (input === null) console.log("slop-gate: bench: история пуста — запишите эталон через --bench-write")
+  if (input === null) console.log(T("benchHistoryEmptyRu"))
   const delta = benchDelta(history, perRepo)
   if (delta.length === 0) {
     console.log(T("benchNoGrowth"))

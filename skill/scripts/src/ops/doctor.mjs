@@ -80,7 +80,7 @@ export function cmdDoctor() {
       stdio: ["ignore", "pipe", "pipe"],
     }).trim()
   } catch (error) {
-    if (!isNotARepoError(error)) bad(`git root lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`)
+    if (!isNotARepoError(error)) bad(T("doctorGitRootLookupFailed", sanitizeQuotedSnippet(error.message ?? String(error), 200)))
     toplevel = null
   }
   if (toplevel === null) info(T("doctorRepoNone"))
@@ -89,7 +89,7 @@ export function cmdDoctor() {
 
   if (toplevel !== null) {
     let hooksDir = null, hooksError = false
-    try { hooksDir = hooksDirFor(root) } catch (error) { hooksError = true; bad(`git hooks path lookup failed: ${sanitizeQuotedSnippet(error.message ?? String(error), 200)}`) }
+    try { hooksDir = hooksDirFor(root) } catch (error) { hooksError = true; bad(T("doctorHooksPathLookupFailed", sanitizeQuotedSnippet(error.message ?? String(error), 200))) }
     if (!hooksError && hooksDir === null) {
       info(T("doctorHooksAbsent"))
     } else if (hooksDir !== null) {

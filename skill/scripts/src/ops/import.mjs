@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
+import { T } from "../runtime/i18n.mjs"
 
 const MAX_IMPORT_BYTES = 8 * 1024 * 1024
 const MAX_IMPORT_FINDINGS = 10000
@@ -328,7 +329,7 @@ export function parseImportReport(text, label = "import") {
   try {
     doc = JSON.parse(text)
   } catch (error) {
-    throw new Error(`${label}: not valid JSON (${error instanceof Error ? error.message : String(error)})`)
+    throw new Error(T("importNotJson", label, error instanceof Error ? error.message : String(error)))
   }
   let tool = "json"
   let findings = []
@@ -356,7 +357,7 @@ export function parseImportReport(text, label = "import") {
           Array.isArray(doc) ||
           (isObject(doc) && ["findings", "results", "diagnostics", "issues", "violations"].some((k) => Array.isArray(doc[k])))
         if (!hasContainer) {
-          throw new Error(`${label}: unrecognized report format (expected SARIF 2.1.0 or a findings array from gitleaks/checkov/trivy/zizmor)`)
+          throw new Error(T("importUnknownFormat", label))
         }
       }
     }
@@ -378,21 +379,21 @@ export function loadImportFindings(paths) {
     let size
     try {
       const st = statSync(abs)
-      if (!st.isFile()) throw new Error("not a regular file")
+      if (!st.isFile()) throw new Error(T("importNotRegularFile"))
       size = st.size
     } catch (error) {
-      throw new Error(`${input}: cannot read import report (${error instanceof Error ? error.message : String(error)})`)
+      throw new Error(T("importReadFailed", input, error instanceof Error ? error.message : String(error)))
     }
-    if (size > MAX_IMPORT_BYTES) throw new Error(`${input}: import report exceeds ${MAX_IMPORT_BYTES} bytes`)
+    if (size > MAX_IMPORT_BYTES) throw new Error(T("importTooLarge", input, MAX_IMPORT_BYTES))
     let text
     try {
       text = readFileSync(abs, "utf8")
     } catch (error) {
-      throw new Error(`${input}: cannot read import report (${error instanceof Error ? error.message : String(error)})`)
+      throw new Error(T("importReadFailed", input, error instanceof Error ? error.message : String(error)))
     }
     const { findings: parsed } = parseImportReport(text, input)
     findings.push(...parsed)
-    if (findings.length > MAX_IMPORT_FINDINGS) throw new Error(`import reports exceed ${MAX_IMPORT_FINDINGS} findings`)
+    if (findings.length > MAX_IMPORT_FINDINGS) throw new Error(T("importTooManyFindings", MAX_IMPORT_FINDINGS))
   }
   return findings
 }

@@ -197,12 +197,12 @@ export function commitMsgBlockFor(strict = false, command = legacyScannerCommand
 
 function legacyPrecommitBlockFor(strict = false) {
   const abs = scannerPath()
-  return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strict ? " --strict" : ""}\n${PRECOMMIT_CLOSE}\n`
+  return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "${T("legacyHookScannerMissingReinstallRu", abs)}" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strict ? " --strict" : ""}\n${PRECOMMIT_CLOSE}\n`
 }
 
 function legacyCommitMsgBlockFor(strict = false) {
   const abs = scannerPath()
-  return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — commit-msg проверка пропущена" >&2\n  exit 0\nfi\nif ! command -v node >/dev/null 2>&1; then\n  echo "slop-gate: node не найден — commit-msg проверка пропущена" >&2\n  exit 0\nfi\nout=$(node "${abs}" --prose --commit-msg --input "$1"${strict ? " --strict" : ""} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\necho "slop-gate: commit-msg проверка недоступна — коммит разрешён" >&2\nexit 0\n${PRECOMMIT_CLOSE}\n`
+  return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "${T("legacyHookScannerMissingCommitRu", abs)}" >&2\n  exit 0\nfi\nif ! command -v node >/dev/null 2>&1; then\n  echo "${T("legacyHookNodeMissingCommitRu")}" >&2\n  exit 0\nfi\nout=$(node "${abs}" --prose --commit-msg --input "$1"${strict ? " --strict" : ""} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\necho "${T("legacyHookCommitUnavailableRu")}" >&2\nexit 0\n${PRECOMMIT_CLOSE}\n`
 }
 
 export function gitHookBlockAlternatives(root, label) {
@@ -292,13 +292,13 @@ export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailur
   const pkgPath = join(root, "package.json")
   let hooksDir = null
   try { hooksDir = hooksDirFor(root) } catch (error) {
-    console.error(`slop-gate: git hooks path lookup failed: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("gitHooksPathLookupFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
   sweepStaleTemps(root)
   if (hooksDir !== null) sweepStaleTemps(hooksDir)
   if (scannerCommand.includes(abs) && !shellPathIsSafe(abs)) {
-    console.error("slop-gate: scanner path cannot be quoted safely")
+    console.error(T("scannerPathQuoteUnsafe"))
     return 2
   }
   let hookPlan, commitMsgPlan
@@ -316,18 +316,18 @@ export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailur
       commitMsgPlan = prepareGitHook(commitMsgHook, commitMsgBlock, gitHookBlockAlternatives(root, "commit-msg"), MARK, CLOSE, "commit-msg")
     }
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно установить гейт: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("installGateFailedRu", error instanceof Error ? error.message : String(error)))
     return 2
   }
   if (existsSync(pkgPath)) {
     let snapshot, raw
     try { snapshot = readPackageFile(pkgPath) } catch (error) {
-      console.error(`slop-gate: не удалось прочитать package.json: ${error.message}`)
+      console.error(T("packageReadFailedRu", error.message))
       return 2
     }
     try { raw = decodeUtf8Strict(snapshot.bytes) } catch { raw = null }
     if (raw === null) {
-      console.error("slop-gate: package.json is not valid UTF-8; file left untouched")
+      console.error(T("packageInvalidUtf8"))
       return 2
     }
     const parsed = parsePackageJsonDoc(raw, pkgPath)
@@ -339,7 +339,7 @@ export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailur
     }
     if (pkg.scripts === undefined) pkg.scripts = {}
     else if (typeof pkg.scripts !== "object" || pkg.scripts === null || Array.isArray(pkg.scripts)) {
-      console.error("slop-gate: package.json scripts must be an object; file left untouched")
+      console.error(T("packageScriptsMustBeObject"))
       return 2
     }
     const before = JSON.stringify(pkg.scripts)
@@ -347,24 +347,24 @@ export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailur
     const desired = [["stop-ai-slop", stagedCmd], ["stop-ai-slop:all", allCmd]]
     const conflicts = desired.filter(([key, value]) => Object.prototype.hasOwnProperty.call(pkg.scripts, key) && pkg.scripts[key] !== value && !(typeof pkg.scripts[key] === "string" && legacyNpmScriptValue(pkg.scripts[key])))
     if (conflicts.length > 0) {
-      console.error(`slop-gate: package.json — конфликт scripts: ${conflicts.map(([key]) => key).join(", ")}; проверьте и измените вручную, установка отменена`)
+      console.error(T("packageScriptsConflictRu", conflicts.map(([key]) => key).join(", ")))
       return 2
     }
     for (const [key, value] of desired) if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key) || (typeof pkg.scripts[key] === "string" && legacyNpmScriptValue(pkg.scripts[key]))) pkg.scripts[key] = value
-    if (JSON.stringify(pkg.scripts) === before) console.log("slop-gate: package.json — scripts уже на месте")
+    if (JSON.stringify(pkg.scripts) === before) console.log(T("packageScriptsAlreadyRu"))
     else {
       const updated = serializeInstallerJson(raw, pkg)
       try { replacePackageFile(pkgPath, snapshot, updated) } catch (error) {
-        console.error(`slop-gate: не удалось записать package.json: ${error.message}`)
+        console.error(T("packageWriteFailedRu", error.message))
         return 2
       }
-      console.log(`slop-gate: package.json — ${had ? "обновлены" : "добавлены"} scripts.stop-ai-slop и scripts.stop-ai-slop:all`)
+      console.log(T("packageScriptsUpdatedRu", had))
     }
   } else {
-    console.log("slop-gate: package.json не найден — npm scripts пропущены")
+    console.log(T("packageMissingSkipRu"))
   }
   if (hooksDir === null) {
-    console.log("slop-gate: .git не найден — git hooks пропущены")
+    console.log(T("gitMissingSkipRu"))
     return 0
   }
   const hookPath = join(hooksDir, "pre-commit")
@@ -372,23 +372,23 @@ export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailur
   try {
     action = installPrecommit(hookPath, hookPlan)
   } catch (error) {
-    console.error(`slop-gate: не удалось записать pre-commit hook в ${hookPath}: ${error.message}`)
+    console.error(T("hookWriteFailedRu", "pre-commit", hookPath, error.message))
     return 2
   }
-  if (action === "created") console.log("slop-gate: pre-commit hook создан")
-  else if (action === "appended") console.log("slop-gate: pre-commit hook — добавлен блок после существующего содержимого")
-  else console.log(`slop-gate: pre-commit hook — ${SLOP_GATE_ID} блок обновлён`)
+  if (action === "created") console.log(T("hookCreatedRu", "pre-commit"))
+  else if (action === "appended") console.log(T("hookAppendedRu", "pre-commit"))
+  else console.log(T("hookBlockUpdatedRu", "pre-commit", SLOP_GATE_ID))
   const commitMsgPath = join(hooksDir, "commit-msg")
   let commitMsgAction
   try {
     commitMsgAction = installGitHook(commitMsgPath, commitMsgPlan, "commit-msg")
   } catch (error) {
-    console.error(`slop-gate: не удалось записать commit-msg hook в ${commitMsgPath}: ${error.message}`)
+    console.error(T("hookWriteFailedRu", "commit-msg", commitMsgPath, error.message))
     return 2
   }
-  if (commitMsgAction === "created") console.log("slop-gate: commit-msg hook создан")
-  else if (commitMsgAction === "appended") console.log("slop-gate: commit-msg hook — добавлен блок после существующего содержимого")
-  else console.log(`slop-gate: commit-msg hook — ${SLOP_GATE_ID} блок обновлён`)
+  if (commitMsgAction === "created") console.log(T("hookCreatedRu", "commit-msg"))
+  else if (commitMsgAction === "appended") console.log(T("hookAppendedRu", "commit-msg"))
+  else console.log(T("hookBlockUpdatedRu", "commit-msg", SLOP_GATE_ID))
   return 0
 }
 
@@ -399,7 +399,7 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
   const useNative = process.env.STOP_AI_SLOP_EXPERIMENTAL_NATIVE === "1" && process.platform !== "win32"
   const launcher = abs.replace(/scan\.mjs$/, "pre-tool-native.sh")
   if (!shellPathIsSafe(useNative ? launcher : abs)) {
-    console.error("slop-gate: hook path cannot be quoted safely")
+    console.error(T("hookPathQuoteUnsafe"))
     return 2
   }
   let portable = null
@@ -420,13 +420,13 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
     const { rel, snapshot, raw } = hookTargetInput(root, adapter)
     let existing = null
     if (snapshot) {
-      if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }
+      if (raw === null) { plans.push({ rel, message: T("planNotUtf8SkippedRu") }); return }
       const parsed = parseHookConfigDoc(raw)
       if (parsed.error) { plans.push({ rel, message: hookConfigSkipMessage(parsed.error) }); return }
       existing = parsed.doc
     }
     if (existing !== null && kind === "versioned-flat" && existing.version !== undefined && existing.version !== hooksOf(adapter.id).envelope?.version) {
-      plans.push({ rel, message: "неподдерживаемая версия конфига, пропущен" }); return
+      plans.push({ rel, message: T("planUnsupportedVersionRu") }); return
     }
     if (existing !== null) {
       const found = collectCommands(existing, { shape })
@@ -435,19 +435,19 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
         plans.push({
           rel,
           message: missing.length === 0
-            ? "пропущен (неподтверждённое владение хуком; требуется ручная проверка)"
-            : `пропущен (наш хук уже есть); отсутствуют режимы ${missing.join(", ")} — обновите файл вручную`,
+            ? T("planUnconfirmedOwnershipRu")
+            : T("planMissingModesRu", missing.join(", ")),
         })
         return
       }
     }
     let merged
     try { merged = appendHookGroups(existing ?? {}, template, kind === "root-merge") } catch {
-      plans.push({ rel, message: "несовместимая структура хуков, пропущен" }); return
+      plans.push({ rel, message: T("planIncompatibleHooksRu") }); return
     }
-    plans.push(planInstallWrite(rel, snapshot, JSON.stringify(merged, null, 2) + "\n", "хук добавлен"))
+    plans.push(planInstallWrite(rel, snapshot, JSON.stringify(merged, null, 2) + "\n", T("planHookAddedRu")))
   }
-  const code = runHookPlans(root, adapters, { printed: true, action: "установить хуки" }, (adapter, plans) => {
+  const code = runHookPlans(root, adapters, { printed: true, action: T("actionInstallHooksRu") }, (adapter, plans) => {
     const rel = hookTarget(adapter.id)
     const events = {}
     for (const event of adapter.events) {
@@ -467,10 +467,10 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
     } else if (adapter.kind === "versioned-exact") {
       const data = JSON.stringify({ ...(hooksOf(adapter.id).envelope ?? {}), hooks: events }, null, 2) + "\n"
       const { snapshot, raw } = readInstallText(root, rel)
-      if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
-      else if (snapshot && raw !== data) plans.push({ rel, message: "пропущен (чужой или изменённый конфиг)" })
-      else if (snapshot) plans.push({ rel, message: "уже на месте" })
-      else plans.push(planInstallWrite(rel, null, data, "создан"))
+      if (snapshot && raw === null) plans.push({ rel, message: T("planSkippedNotUtf8Ru") })
+      else if (snapshot && raw !== data) plans.push({ rel, message: T("planForeignOrModifiedRu") })
+      else if (snapshot) plans.push({ rel, message: T("planAlreadyInPlaceRu") })
+      else plans.push(planInstallWrite(rel, null, data, T("planCreatedRu")))
     } else {
       const template = adapter.kind === "root-merge" ? events : { hooks: events }
       mergeHook(adapter, template, plans)
@@ -480,7 +480,7 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
   for (const spec of PRINTED_HOOK_SPECS.map((s) => ({ ...s, path: hookTarget(s.id) }))) {
     const action = { type: "command", command: "npx stop-ai-slop --pre-tool", ...(spec.timeout === undefined ? {} : { timeout: spec.timeout }) }
     const events = { [spec.event]: [{ matcher: "write_file|replace", hooks: [action] }] }
-    console.log(`slop-gate: добавьте в ${spec.path}:`)
+    console.log(T("printedHookIntro", spec.path))
     console.log(`"hooks": ${JSON.stringify(events, null, 2)}`)
   }
   return 0
@@ -555,7 +555,7 @@ export function parseHookConfigDoc(raw) {
 }
 
 export function hookConfigSkipMessage(error) {
-  return error === "syntax" ? "не JSON, пропущен" : error === "not-object" ? "не объект, пропущен" : "неоднозначный или неподдерживаемый JSON, пропущен"
+  return error === "syntax" ? T("hookConfigNotJsonRu") : error === "not-object" ? T("hookConfigNotObjectRu") : T("hookConfigAmbiguousJsonRu")
 }
 
 // Shared preflight/plan/apply driver; planFor fills plans per adapter or rule spec.
@@ -563,7 +563,7 @@ export function runHookPlans(root, adapters, { printed = false, action }, planFo
   try {
     preflightHookTargets(root, adapters, { printed })
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("installSafeActionFailedRu", action, error instanceof Error ? error.message : String(error)))
     return 2
   }
   const plans = []
@@ -571,7 +571,7 @@ export function runHookPlans(root, adapters, { printed = false, action }, planFo
     for (const adapter of adapters) planFor(adapter, plans)
     applyInstallPlans(root, plans)
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("installSafeActionFailedRu", action, error instanceof Error ? error.message : String(error)))
     return 2
   }
   return 0
@@ -605,7 +605,7 @@ export function runRuleSurface(root, action, planFor) {
   try {
     preflightRuleTargets(root)
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("installSafeActionFailedRu", action, error instanceof Error ? error.message : String(error)))
     return 2
   }
   const plans = []
@@ -613,7 +613,7 @@ export function runRuleSurface(root, action, planFor) {
     for (const spec of RULE_ADAPTER_SPECS) planFor(spec, ruleTargetInput(root, spec, body), plans)
     applyInstallPlans(root, plans)
   } catch (error) {
-    console.error(`slop-gate: не удалось безопасно ${action}: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(T("installSafeActionFailedRu", action, error instanceof Error ? error.message : String(error)))
     return 2
   }
   return 0
@@ -621,30 +621,30 @@ export function runRuleSurface(root, action, planFor) {
 
 export function cmdInstallRules() {
   const root = installRoot()
-  return runRuleSurface(root, "установить правила", (spec, { rel, content, snapshot, raw }, plans) => {
+  return runRuleSurface(root, T("actionInstallRulesRu"), (spec, { rel, content, snapshot, raw }, plans) => {
     if (content.shape === "file") {
       if (snapshot) {
-        const message = raw === null ? "пропущен (не UTF-8)" : raw === content.content ? "уже на месте" : "пропущен (чужой контент)"
+        const message = raw === null ? "пропущен (не UTF-8)" : raw === content.content ? T("planAlreadyInPlaceRu") : T("planForeignContentRu")
         plans.push({ rel, message })
-      } else plans.push(planInstallWrite(rel, null, content.content, "создан"))
+      } else plans.push(planInstallWrite(rel, null, content.content, T("planCreatedRu")))
       return
     }
     const copilotBlock = content.block
-    if (snapshot && raw === null) plans.push({ rel, message: "пропущен (не UTF-8)" })
+    if (snapshot && raw === null) plans.push({ rel, message: T("planSkippedNotUtf8Ru") })
     else if (raw !== null) {
       const state = ruleBlockState(raw, content)
-      if (state.kind === "nul") plans.push({ rel, message: "пропущен (NUL)" })
-      else if (state.kind === "ambiguous") plans.push({ rel, message: "пропущен (неоднозначные маркеры)" })
-      else if (state.kind === "foreign") plans.push({ rel, message: "пропущен (чужой контент)" })
-      else if (state.kind === "ours") plans.push({ rel, message: "уже на месте" })
+      if (state.kind === "nul") plans.push({ rel, message: T("planNulRu") })
+      else if (state.kind === "ambiguous") plans.push({ rel, message: T("planAmbiguousMarkersRu") })
+      else if (state.kind === "foreign") plans.push({ rel, message: T("planForeignContentRu") })
+      else if (state.kind === "ours") plans.push({ rel, message: T("planAlreadyInPlaceRu") })
       else {
         let end = raw.length
         while (end > 0 && raw.charCodeAt(end - 1) === 10) end--
         const next = raw + "\n".repeat(Math.max(0, 2 - (raw.length - end))) + copilotBlock
-        plans.push(planInstallWrite(rel, snapshot, next, "обновлён"))
+        plans.push(planInstallWrite(rel, snapshot, next, T("planUpdatedRu")))
       }
     } else {
-      plans.push(planInstallWrite(rel, snapshot, copilotBlock, "создан"))
+      plans.push(planInstallWrite(rel, snapshot, copilotBlock, T("planCreatedRu")))
     }
   })
 }

@@ -99,14 +99,14 @@ export function formatFindings(filePath, violations, prefix = "comment-gate") {
     const instead = hr !== null ? harnessRuleField(hr, "instead") : (rt(v.rule, "instead") ?? "")
     const rawLines = Array.isArray(v.lines) ? v.lines : []
     const snippet = sanitizeQuotedSnippet(rawLines.slice(0, 3).join(" | "), 80)
-    const lines = [`${prefix}: ${v.rule} [${v.severity}] at ${at}`, snippet, `instead: ${instead}`]
+    const lines = [T("gateViolationHeader", prefix, v.rule, v.severity, at), snippet, T("gateInsteadLine", instead)]
     if (hr !== null) {
-      lines.push(`DO NOT: ${harnessRuleField(hr, "doNot")}`)
-      lines.push(`IF BLOCKED: ${harnessRuleField(hr, "ifBlocked")}`)
+      lines.push(T("gateDoNotLine", harnessRuleField(hr, "doNot")))
+      lines.push(T("gateIfBlockedLine", harnessRuleField(hr, "ifBlocked")))
     }
     return lines.join("\n")
   })
-  return `${blocks.join("\n\n")}\nPolicy: ${T("gatePolicy")}`
+  return `${blocks.join("\n\n")}\n${T("gatePolicyLine", T("gatePolicy"))}`
 }
 export const MUTATING_TOOLS = new Set(["edit", "write", "multiedit"])
 const PRE_TOOL_READ_ONLY = /read|view|grep|search|glob|list|ls|bash|shell|exec|run|fetch|web|think|todo|plan/

@@ -323,7 +323,7 @@ export function cmdEcosystem({ format = "text" } = {}) {
   try {
     root = gitToplevel(process.cwd())
   } catch (error) {
-    console.error(`slop-gate: ecosystem: ${String(error?.message ?? error).slice(0, 200)}`)
+    console.error(T("ecosystemFailed", String(error?.message ?? error).slice(0, 200)))
     return 2
   }
   const findings = []
