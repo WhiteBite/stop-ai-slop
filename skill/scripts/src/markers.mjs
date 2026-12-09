@@ -107,6 +107,7 @@ export const BIDI = new RegExp(
 )
 export const BIDI_MARK = new RegExp("[" + CP(0x200e, 0x200f) + "]|" + BS + BS + "u200[eEfF]")
 export const hasBadZwj = (line) => {
+  if (!line.includes(ZWJ_CHAR)) return false
   const chars = [...line]
   for (let k = 0; k < chars.length; k++) {
     if (chars[k] !== ZWJ_CHAR) continue

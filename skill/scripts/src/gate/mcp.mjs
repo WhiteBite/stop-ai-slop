@@ -14,6 +14,7 @@ import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { lintMcpTools } from "./mcp-lint.mjs"
+import { createScanContext } from "../runtime/scan-context.mjs"
 
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
 
@@ -185,9 +186,12 @@ export function mcpCallTool(name, args, protocolVersion) {
     } catch (error) {
       return mcpToolResult(`ошибка конфига: ${error.message}`, true, protocolVersion)
     }
+    const genCtx = genContext(root, config)
+    const scanContext = createScanContext({ paths: [abs], root, excludePaths: config?.excludePaths ?? [], genCtx, options: configOptions(config) })
     const opts = {
       excludePaths: config?.excludePaths ?? [],
-      genCtx: genContext(root, config),
+      genCtx,
+      scanContext,
       maxFileLines: config?.archMaxFileLines ?? DEFAULT_MAX_FILE_SLOC,
       maxDirEntries: config?.archMaxDirEntries ?? DEFAULT_MAX_DIR_ENTRIES,
       maxFunctionLines: config?.archMaxFunctionLines ?? DEFAULT_MAX_FUNCTION_SLOC,

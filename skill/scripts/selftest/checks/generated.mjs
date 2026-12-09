@@ -10,8 +10,32 @@ const CP = (...cps) => String.fromCodePoint(...cps)
 
 export default async function ({ check, runCli, selfRoot }) {
   const mod = await import(pathToFileURL(join(selfRoot, "skill", "scripts", "scan.mjs")).href)
+  const detectMod = await import(pathToFileURL(join(selfRoot, "skill", "scripts", "src", "detect.mjs")).href)
+  const rulesMod = await import(pathToFileURL(join(selfRoot, "skill", "scripts", "src", "rules.mjs")).href)
+  const profileMod = await import(pathToFileURL(join(selfRoot, "skill", "scripts", "src", "profiles.mjs")).href)
   const ctx = { gitattr: null, cfgPaths: [], scanGenerated: false }
   const classified = (relPath, text) => mod.isGeneratedFile(relPath, text, ctx)
+
+  const zwsp = CP(0x200b), bidi = CP(0x202e), cjk = CP(0x7ed3)
+  const securityFixtures = [
+    [`const z = "${zwsp}"`, "export const x = 1"],
+    [`const z = 1 // ${bidi}`, `const c = item${cjk}`],
+    [`// ${zwsp} hidden`, `const c${cjk} = 1`],
+    ["// stop-ai-slop-ignore-next-line vend/cjk-noise", `const c = item${cjk}`, `const z = "${zwsp}"`],
+    ["// stop-ai-slop-ignore-file vend/cjk-noise", `const c = item${cjk}`, `const z = "${zwsp}"`],
+  ]
+  let securityProperty = true
+  for (const lines of securityFixtures) {
+    for (const diffMode of [false, true]) {
+      for (const fileSuppress of [null, new Set(["vend/cjk-noise"])]) {
+        const profile = profileMod.profileFor("fixture.ts") ?? profileMod.PROFILES.legacy
+        const full = detectMod.detectCommentSlop(lines, profile, diffMode, fileSuppress).filter((f) => rulesMod.SECURITY_RULES.has(f.rule))
+        const only = detectMod.detectSecuritySlop(lines, profile, diffMode, fileSuppress)
+        if (JSON.stringify(full) !== JSON.stringify(only)) securityProperty = false
+      }
+    }
+  }
+  check("generated-security: security-only scan equals the security slice of a full scan", securityProperty, "security-only detector diverged from full detector")
 
   const own = readFileSync(join(selfRoot, "skill", "scripts", "src", "markers.mjs"), "utf8")
   check(

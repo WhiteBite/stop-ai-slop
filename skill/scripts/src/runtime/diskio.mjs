@@ -12,7 +12,7 @@ export function readDisk(filePath) {
 export function readScannableSnapshot(file) {
   const snapshot = readStableFile(file, `source ${file}`)
   const text = decodeText(snapshot.bytes)
-  return { text: text.slice(0, 8192).includes("\u0000") ? null : text, bytes: snapshot.bytes.length }
+  return { text: text.slice(0, 8192).includes("\u0000") ? null : text, bytes: snapshot.bytes.length, rawText: text }
 }
 export function readScannable(file) {
   return readScannableSnapshot(file).text

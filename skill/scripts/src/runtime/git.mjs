@@ -5,9 +5,9 @@ import { execFileSync } from "node:child_process"
 import { lstatSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { SECURITY_RULES } from "../rules.mjs"
-import { addSelected, isExcludedPath, selectedPath, toRelPhysical, walkMatchingFiles } from "./paths.mjs"
+import { addSelected, isExcludedPath, selectedPath, toRel, toRelPhysical, walkMatchingFiles, windowsPhysicalPath } from "./paths.mjs"
 import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
-import { detectCommentSlop, isCodePath } from "../detect.mjs"
+import { detectCommentSlop, detectSecuritySlop, isCodePath } from "../detect.mjs"
 import { readScannableSnapshot } from "./diskio.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
 
@@ -52,25 +52,27 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
     } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
     else insideDirs.push(abs)
   }
-  const listed = gitListedFiles(root, gitEnv)
-  if (listed !== null) {
-    const prefixes = new Set(insideDirs.map((abs) => toRelPhysical(root, abs)))
-    for (const rel of listed) {
-      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
-      let parent = rel, included = prefixes.has("") || prefixes.has(rel)
-      while (!included) {
-        const slash = parent.lastIndexOf("/")
-        if (slash < 0) break
-        parent = parent.slice(0, slash)
-        included = prefixes.has(parent)
+  if (insideDirs.length > 0) {
+    const listed = gitListedFiles(root, gitEnv)
+    if (listed !== null) {
+      const prefixes = new Set(insideDirs.map((abs) => toRelPhysical(root, abs)))
+      for (const rel of listed) {
+        if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
+        let parent = rel, included = prefixes.has("") || prefixes.has(rel)
+        while (!included) {
+          const slash = parent.lastIndexOf("/")
+          if (slash < 0) break
+          parent = parent.slice(0, slash)
+          included = prefixes.has(parent)
+        }
+        if (!included) continue
+        const abs = join(root, rel)
+        // Git includes deleted tracked paths; those are not working-tree scan inputs.
+        if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
+        addSelected(out, abs)
       }
-      if (!included) continue
-      const abs = join(root, rel)
-      // Git includes deleted tracked paths; those are not working-tree scan inputs.
-      if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
-      addSelected(out, abs)
-    }
-  } else outsideDirs.push(...insideDirs)
+    } else outsideDirs.push(...insideDirs)
+  }
   walkMatchingFiles(outsideDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out)
   return [...out].sort()
 }
@@ -102,21 +104,31 @@ export function generatedVisible(visible, rel, text, genCtx) {
   return applyGeneratedFilter(visible, isGeneratedFile(rel, text, genCtx))
 }
 
-export function scanFileText(root, file, text, options = null, genCtx = null) {
-  const rel = scanRel(root, file)
-  const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), scanProfile(file), false, null, options)
-  return generatedVisible(visible, rel, text, genCtx).map((v) => ({ rel, ...v }))
+export function scanFileText(root, file, text, options = null, genCtx = null, scan = null, relFor = null) {
+  const rel = scan?.scanRel(file) ?? relFor?.(file) ?? scanRel(root, file)
+  const profile = scan?.profile(file) ?? scanProfile(file)
+  const generated = scan ? scan.generated(file, "scan") : isGeneratedFile(rel, text, genCtx)
+  const lines = scan !== null && scan.text(file) === text ? scan.lines(file) : text.replaceAll("\r\n", "\n").split("\n")
+  const visible = generated
+    ? detectSecuritySlop(lines, profile, false, null)
+    : detectCommentSlop(lines, profile, false, null, scan?.detectOptions ?? options)
+  return visible.map((v) => ({ rel, ...v }))
 }
 
-export function scanFiles(files, root, options = null, genCtx = null) {
+export function scanFiles(files, root, options = null, genCtx = null, scan = null) {
   const findings = []
   assertScanCount(files)
-  let total = 0
+  const scanOptions = scan?.detectOptions ?? (typeof options?.ticketPattern === "string" && options.ticketPattern !== "" ? { ...options, ticketRe: new RegExp(options.ticketPattern) } : options)
+  let total = 0, physicalRoot
+  const relFor = scan !== null || process.platform !== "win32" ? null : (file) => {
+    if (physicalRoot === undefined) physicalRoot = windowsPhysicalPath(root)
+    return toRel(physicalRoot, windowsPhysicalPath(file))
+  }
   for (const file of files) {
-    const input = readScannableSnapshot(file)
+    const input = scan?.record(file) ?? readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
     if (input.text === null) continue
-    findings.push(...scanFileText(root, file, input.text, options, genCtx))
+    findings.push(...scanFileText(root, file, input.text, scanOptions, genCtx, scan, relFor))
   }
   return findings
 }

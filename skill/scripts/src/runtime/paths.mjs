@@ -11,7 +11,7 @@ export function toRel(root, absPath) {
 }
 
 // Call after the normal path safety check; Windows Git and Node may use different aliases.
-function windowsPhysicalPath(path) {
+export function windowsPhysicalPath(path) {
   let current = resolve(path)
   const suffix = []
   for (let i = 0; i <= 128; i++) {

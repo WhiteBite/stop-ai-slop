@@ -1,11 +1,11 @@
 import { dirname, resolve } from "node:path"
 import { findHarnessRule, harnessRuleField } from "../runtime/harness-rules.mjs"
 import { T, rt } from "../runtime/i18n.mjs"
-import { detectCommentSlop, isCodePath, multisetDiffLines } from "../detect.mjs"
+import { detectCommentSlop, detectSecuritySlop, isCodePath, multisetDiffLines } from "../detect.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
 import { genContext, isGeneratedFile } from "../generated.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
-import { generatedVisible, gitToplevel, scanProfile, scanRel } from "../runtime/git.mjs"
+import { gitToplevel, scanProfile, scanRel } from "../runtime/git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "../integrity/checks.mjs"
 import { checkRulesBackdoorFile, isSupplyChainTarget } from "../integrity/security.mjs"
@@ -30,13 +30,14 @@ function resolveConfigRoot(filePath) {
 
 export function configFindings(root, filePath, lines, diffMode, config) {
   const cfg = config === undefined ? (root === null ? null : loadConfig(root)) : config
-  const detected = detectCommentSlop(lines, scanProfile(filePath), diffMode, null, configOptions(cfg))
-  if (root === null) return applyRuleConfig(detected, cfg)
+  const profile = scanProfile(filePath)
+  if (root === null) return applyRuleConfig(detectCommentSlop(lines, profile, diffMode, null, configOptions(cfg)), cfg)
   const disk = readDisk(filePath)
   const rel = scanRel(root, resolve(filePath))
   const text = typeof disk === "string" ? disk : lines.join("\n")
-  const visible = generatedVisible(detected, rel, text, genContext(root, cfg))
-  return applyRuleConfig(visible.map((f) => ({ rel, ...f })), cfg)
+  const generated = isGeneratedFile(rel, text, genContext(root, cfg))
+  const detected = generated ? detectSecuritySlop(lines, profile, diffMode, null) : detectCommentSlop(lines, profile, diffMode, null, configOptions(cfg))
+  return applyRuleConfig(detected.map((f) => ({ rel, ...f })), cfg)
 }
 
 const countLines = (text) => text.replaceAll("\r\n", "\n").split("\n").length

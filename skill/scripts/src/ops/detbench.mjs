@@ -9,7 +9,7 @@ import { detectCommentSlop } from "../detect.mjs"
 import { profileFor } from "../profiles.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
-import { sameFileVersion } from "../runtime/file-version.mjs"
+import { sameFileVersion } from "../runtime/bounded-read.mjs"
 import { validJsonUnicodeEscapes, validUnicodeStrings } from "../runtime/unicode-strings.mjs"
 import { RULE_BY_ID } from "../rules.mjs"
 

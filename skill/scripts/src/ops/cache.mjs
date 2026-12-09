@@ -1,9 +1,9 @@
 import { resolve } from "node:path"
 import { SECURITY_RULES, RULES } from "../rules.mjs"
 import { PROSE_PROFILES } from "../profiles.mjs"
-import { detectCommentSlop } from "../detect.mjs"
+import { detectCommentSlop, detectSecuritySlop } from "../detect.mjs"
 import { readScannableSnapshot } from "../runtime/diskio.mjs"
-import { applyGeneratedFilter, assertScanCount, countScanBytes, scanProfile, scanRel } from "../runtime/git.mjs"
+import { assertScanCount, countScanBytes, scanProfile, scanRel } from "../runtime/git.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 
 // Private, process-local LRU; never read or write a cache file.
@@ -49,8 +49,9 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
       serialized = prior.serialized
     } else {
       misses++
-      const visible = detectCommentSlop(text.replaceAll("\r\n", "\n").split("\n"), profile, false, null, options)
-      serialized = JSON.stringify(applyGeneratedFilter(visible, generated).map((v) => ({ rel, ...v })))
+      const lines = text.replaceAll("\r\n", "\n").split("\n")
+      const visible = generated ? detectSecuritySlop(lines, profile, false, null) : detectCommentSlop(lines, profile, false, null, options)
+      serialized = JSON.stringify(visible.map((v) => ({ rel, ...v })))
       remember(key, text, serialized)
     }
     // Returned findings cannot mutate the private cached result.

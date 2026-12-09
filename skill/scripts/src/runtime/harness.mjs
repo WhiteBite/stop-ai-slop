@@ -1,7 +1,7 @@
 import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
 import { resolve } from "node:path"
 import { toRel } from "./paths.mjs"
-import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
+import { gitDiffRef, gitStagedDiff, gitToplevel, scanFiles } from "./git.mjs"
 import { collectDiffFindings } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
@@ -28,6 +28,7 @@ import { evaluatePromptGuard, evaluateStopCheck } from "../layers/epistemic/chec
 import { T } from "./i18n.mjs"
 import { readInputStream } from "../gate/input.mjs"
 import { readRequiredUtf8Text } from "../ops/file-state/text-snapshot.mjs"
+import { createScanContext } from "./scan-context.mjs"
 
 function resolveDiffInput(root, { staged = false, diffRef = null } = {}) {
   if (!staged && !diffRef) return { diff: null, changedFiles: null, notRepo: false }
@@ -203,14 +204,16 @@ export function cmdTrend(paths, opts = {}) {
   try {
     const trendPath = resolveTrendPath(ctx.root, opts.trendFile ?? null)
     if (opts.trendRecord === true) {
-      const files = collectFiles(paths, ctx.root, ctx.excludePaths)
-      const slop = applyRuleConfig(scanFiles(files, ctx.root, configOptions(ctx.config), ctx.genCtx), ctx.config)
-      const integrity = checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx })
-      const arch = checkArch(paths, ctx.root, archOptions(ctx, opts))
+      const scanContext = createScanContext({ paths, root: ctx.root, excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, options: configOptions(ctx.config) })
+      const files = scanContext.codeFiles()
+      const slop = applyRuleConfig(scanFiles(files, ctx.root, scanContext.detectOptions, ctx.genCtx, scanContext), ctx.config)
+      const integrity = checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext })
+      const arch = checkArch(paths, ctx.root, { ...archOptions(ctx, opts), scanContext })
       const cm = computeCloneMetrics(paths, ctx.root, {
         excludePaths: ctx.excludePaths,
         genCtx: ctx.genCtx,
         minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
+        scanContext,
       })
       const drift = checkDrift(paths, ctx.root, {
         excludePaths: ctx.excludePaths,
@@ -218,6 +221,7 @@ export function cmdTrend(paths, opts = {}) {
         contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
         contextTokenError: ctx.config?.contextTokenError ?? undefined,
         metaArtifactPaths: ctx.config?.metaArtifactPaths ?? [],
+        scanContext,
       })
       appendTrendEntry(
         ctx.root,
@@ -549,17 +553,18 @@ export function cmdHarness(paths, opts = {}) {
   const ctx = prepareContext(opts, true)
   if (ctx.exit !== null) return ctx.exit
   const findings = []
+  const scanContext = createScanContext({ paths, root: ctx.root, excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, options: configOptions(ctx.config) })
   try {
     if (ctx.diffInfo.diff !== null) {
-      findings.push(...collectDiffFindings(ctx.diffInfo.diff, ctx.root, ctx.config, ctx.genCtx))
-      findings.push(...checkIntegrityDiff(ctx.diffInfo.diff, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx }))
+      findings.push(...collectDiffFindings(ctx.diffInfo.diff, ctx.root, ctx.config, ctx.genCtx, scanContext))
+      findings.push(...checkIntegrityDiff(ctx.diffInfo.diff, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext }))
     } else {
-      const files = collectFiles(paths, ctx.root, ctx.excludePaths)
-      const commentRaw = applyRuleConfig(scanFiles(files, ctx.root, configOptions(ctx.config), ctx.genCtx), ctx.config)
+      const files = scanContext.codeFiles()
+      const commentRaw = applyRuleConfig(scanFiles(files, ctx.root, scanContext.detectOptions, ctx.genCtx, scanContext), ctx.config)
       findings.push(...maskBaselined(loadBaseline(ctx.root), commentRaw))
-      findings.push(...checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx }))
+      findings.push(...checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext }))
     }
-    findings.push(...checkArch(paths, ctx.root, archOptions(ctx, opts)))
+    findings.push(...checkArch(paths, ctx.root, { ...archOptions(ctx, opts), scanContext }))
     findings.push(
       ...checkDrift(paths, ctx.root, {
         excludePaths: ctx.excludePaths,
@@ -569,6 +574,7 @@ export function cmdHarness(paths, opts = {}) {
         contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
         contextTokenError: ctx.config?.contextTokenError ?? undefined,
         metaArtifactPaths: ctx.config?.metaArtifactPaths ?? [],
+        scanContext,
       }),
     )
     findings.push(
@@ -577,6 +583,7 @@ export function cmdHarness(paths, opts = {}) {
         genCtx: ctx.genCtx,
         minLines: opts.cloneMinLines ?? ctx.config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
         changedFiles: ctx.diffInfo.changedFiles,
+        scanContext,
       }),
     )
   } catch (error) {

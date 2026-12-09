@@ -1,8 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { closeSync, constants, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import { sameFileVersion } from "../../runtime/file-version.mjs"
-import { readWithGrowthProbe } from "../../runtime/bounded-read.mjs"
+import { readWithGrowthProbe, sameFileVersion } from "../../runtime/bounded-read.mjs"
 import { assertNoSymlinkComponents } from "../../../vendor/harness-kit/src/atomic.mjs"
 
 export const MAX_INSTALL_BYTES = 4 * 1024 * 1024

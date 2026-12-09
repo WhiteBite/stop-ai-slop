@@ -113,7 +113,7 @@ export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diff
 }
 const scanContext = (addedLines, profile, diffMode, fileSuppress, options) => {
   const maxCommentLength = options?.maxLength ?? MAX_COMMENT_LENGTH
-  const ticketRe = typeof options?.ticketPattern === "string" && options.ticketPattern !== "" ? new RegExp(options.ticketPattern) : null
+  const ticketRe = options?.ticketRe instanceof RegExp ? options.ticketRe : typeof options?.ticketPattern === "string" && options.ticketPattern !== "" ? new RegExp(options.ticketPattern) : null
   const rawLines = addedLines.map((l) => l ?? "")
   const lines = rawLines.map((l) => l.replace(STRIP_INVISIBLE, ""))
   const classify = makeClassify(profile)
@@ -248,6 +248,22 @@ const checkObviousComment = (ctx, i, line) => {
     ctx.obvious.push(finding("vend/obvious-comment", i + 1, [line]))
   }
 }
+const scanSecurityLine = (ctx, cls, rawLine, i) => {
+  if (rawLine === "") return
+  if (zeroWidthHit(rawLine, ctx.diffMode ? -1 : i)) ctx.push(finding("vend/zero-width-chars", i + 1, [rawLine]))
+  if (BIDI.test(rawLine)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
+  if (!cls.comment && !cls.doc && cls.literal !== true && !ctx.proseCjk) {
+    const m = inlineMarkerAt(rawLine, ctx.profile)
+    const codePart = m === null ? rawLine : rawLine.slice(0, m.idx)
+    if (BIDI_MARK.test(codePart)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
+    if (CJK_ADJACENT.test(codePart)) ctx.push(finding("vend/cjk-noise", i + 1, [rawLine]))
+  }
+}
+export function detectSecuritySlop(addedLines, profile = PROFILES.legacy, diffMode = false, fileSuppress = null) {
+  const ctx = scanContext(addedLines, profile, diffMode, fileSuppress, null)
+  for (let i = 0; i < ctx.lines.length; i++) scanSecurityLine(ctx, ctx.clss[i], ctx.rawLines[i] ?? "", i)
+  return ctx.violations
+}
 const scanLines = (ctx) => {
   let weakRun = 0
   let weakRunLine = -1
@@ -261,16 +277,7 @@ const scanLines = (ctx) => {
     const cls = ctx.clss[i]
     const rawLine = ctx.rawLines[i] ?? ""
     if (!cls.comment && !cls.doc && line.trim() !== "") ctx.codeLines++
-    if (rawLine !== "") {
-      if (zeroWidthHit(rawLine, ctx.diffMode ? -1 : i)) ctx.push(finding("vend/zero-width-chars", i + 1, [rawLine]))
-      if (BIDI.test(rawLine)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
-      if (!cls.comment && !cls.doc && cls.literal !== true && !ctx.proseCjk) {
-        const m = inlineMarkerAt(rawLine, ctx.profile)
-        const codePart = m === null ? rawLine : rawLine.slice(0, m.idx)
-        if (BIDI_MARK.test(codePart)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
-        if (CJK_ADJACENT.test(codePart)) ctx.push(finding("vend/cjk-noise", i + 1, [rawLine]))
-      }
-    }
+    scanSecurityLine(ctx, cls, rawLine, i)
     if (cls.literal === true) continue
     if (ctx.userScriptLines.has(i)) continue
     if (ctx.directives[i] !== null) continue

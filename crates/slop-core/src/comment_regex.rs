@@ -24,36 +24,41 @@ pattern!(citation_author, CITATION_AUTHOR_YEAR);
 pattern!(citation_arxiv, CITATION_ARXIV);
 pattern!(obvious_why, OBVIOUS_WHY);
 
-fn matches(re: &Regex, text: &str) -> bool {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    re.find_from_ucs2(&units, 0).next().is_some()
+pub fn fill_utf16<'a>(text: &str, scratch: &'a mut Vec<u16>) -> &'a [u16] {
+    scratch.clear();
+    scratch.extend(text.encode_utf16());
+    scratch
 }
 
-pub fn has_strong_marker(text: &str) -> bool {
-    matches(changelog_strong(), text)
+fn matches_units(re: &Regex, units: &[u16]) -> bool {
+    re.find_from_ucs2(units, 0).next().is_some()
 }
 
-pub fn weak_marker_hits(text: &str) -> usize {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    changelog_weak().find_from_ucs2(&units, 0).count()
+pub fn has_strong_marker_units(units: &[u16]) -> bool {
+    matches_units(changelog_strong(), units)
 }
 
-pub fn plan_reason(text: &str) -> Option<&'static str> {
-    if matches(plan_reference(), text) {
+pub fn weak_marker_hits_units(units: &[u16]) -> usize {
+    changelog_weak().find_from_ucs2(units, 0).count()
+}
+
+pub fn plan_reason_units(units: &[u16]) -> Option<&'static str> {
+    if matches_units(plan_reference(), units) {
         Some("plan-reference")
-    } else if matches(plan_ack(), text) {
+    } else if matches_units(plan_ack(), units) {
         Some("instruction-ack")
     } else {
         None
     }
 }
 
-pub fn is_citation(text: &str) -> bool {
-    matches(citation_author(), text) || matches(citation_arxiv(), text)
+pub fn is_citation_units(units: &[u16]) -> bool {
+    matches_units(citation_author(), units) || matches_units(citation_arxiv(), units)
 }
 
 pub fn has_obvious_why(text: &str) -> bool {
-    matches(obvious_why(), text)
+    let units: Vec<u16> = text.encode_utf16().collect();
+    matches_units(obvious_why(), &units)
 }
 
 /// Mirrors the Node quoted-span mask without altering unquoted content.

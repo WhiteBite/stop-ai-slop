@@ -64,19 +64,18 @@ export function loadGitattributesGenerated(root) {
     if (attrs.length === 0) continue
     if (parts[0].length > 512 || res.length >= 1024) throw new Error(".gitattributes generated patterns exceed limits")
     const last = attrs.at(-1)
-    res.push({ pattern: parts[0], generated: last === "linguist-generated" || last === "linguist-generated=true" })
+    const pattern = parts[0].replace(/^\//, "")
+    res.push({ pattern, tokens: gitattrGlobTokens(pattern), generated: last === "linguist-generated" || last === "linguist-generated=true" })
   }
   if (res.length === 0) return null
   const nested = new Map()
   let nestedBytes = 0
   return (rel) => {
     let budget = 4 * 1024 * 1024, generated = false
-    for (const { pattern, generated: value } of res) {
-      const p = pattern.replace(/^\//, "")
-      const tokens = gitattrGlobTokens(p)
+    for (const { pattern, tokens, generated: value } of res) {
       budget -= (tokens.length + 1) * (rel.length + 1)
       if (budget < 0) throw new Error(".gitattributes pattern matching exceeds work limit")
-      if (gitattrGlobMatchTokens(p, tokens, rel)) generated = value
+      if (gitattrGlobMatchTokens(pattern, tokens, rel)) generated = value
     }
     if (!generated) return false
     const parts = rel.split("/")

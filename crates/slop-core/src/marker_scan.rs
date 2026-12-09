@@ -3,7 +3,8 @@
 use crate::{
     baseline::{js_trim, js_whitespace},
     comment_regex::{
-        blank_quoted_spans, has_strong_marker, is_citation, plan_reason, weak_marker_hits,
+        blank_quoted_spans, fill_utf16, has_strong_marker_units, is_citation_units,
+        plan_reason_units, weak_marker_hits_units,
     },
     cross_reference::is_cross_file_ref,
     obvious::is_obvious_comment,
@@ -387,6 +388,7 @@ fn detect_selected_impl(
     let mut weak_first = None;
     let mut obvious = Vec::new();
     let mut code_lines = 0;
+    let mut utf16_scratch = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         while security.peek().is_some_and(|f| f.line_no == i + 1) {
             findings.push(security.next().expect("peeked finding"));
@@ -436,7 +438,11 @@ fn detect_selected_impl(
             }
         };
         let unquoted = blank_quoted_spans(comment);
-        if has_strong_marker(&unquoted) {
+        let (strong_marker, weak) = {
+            let units = fill_utf16(&unquoted, &mut utf16_scratch);
+            (has_strong_marker_units(units), weak_marker_hits_units(units))
+        };
+        if strong_marker {
             add("changelog-marker", Severity::Error, Some("strong-marker"));
         }
         if !class.doc
@@ -462,32 +468,41 @@ fn detect_selected_impl(
         if this_opener(body) {
             add("vend/this-function-opener", Severity::Warning, None);
         }
-        if let Some(reason) = plan_reason(body) {
-            if !(todo_word(body) && (has_ticket(comment) || has_issue_link(comment))) {
+        let todo = todo_word(body);
+        let ticket = has_ticket(comment);
+        let issue_link = has_issue_link(comment);
+        let ticket_scan_needed = !class.doc && !todo && !issue_link && options.ticket_pattern.is_some();
+        let advisory = ticket_scan_needed && has_advisory(comment);
+        let (plan, ticket_hit, citation_hit) = {
+            let units = fill_utf16(body, &mut utf16_scratch);
+            let ticket_hit = ticket_scan_needed
+                && !advisory
+                && options.ticket_pattern.is_some_and(|pattern| {
+                    pattern.find_from_ucs2(units, 0).next().is_some()
+                });
+            (
+                plan_reason_units(units),
+                ticket_hit,
+                !class.doc && is_citation_units(units),
+            )
+        };
+        if let Some(reason) = plan {
+            if !(todo && (ticket || issue_link)) {
                 add("vend/ai-plan-narration", Severity::Warning, Some(reason));
             }
         }
-        if todo_word(body) && !has_ticket(comment) && !has_issue_link(comment) {
+        if todo && !ticket && !issue_link {
             add("vend/generic-todo", Severity::Warning, None);
         }
-        if !class.doc
-            && !todo_word(body)
-            && !has_issue_link(comment)
-            && !has_advisory(comment)
-            && options.ticket_pattern.is_some_and(|pattern| {
-                let units: Vec<_> = body.encode_utf16().collect();
-                pattern.find_from_ucs2(&units, 0).next().is_some()
-            })
-        {
+        if ticket_hit {
             add("vend/ticket-ref", Severity::Warning, None);
         }
         if !class.doc && is_cross_file_ref(body) {
             add("vend/cross-file-ref", Severity::Warning, None);
         }
-        if !class.doc && is_citation(body) {
+        if citation_hit {
             add("vend/research-citation", Severity::Warning, None);
         }
-        let weak = weak_marker_hits(&unquoted);
         if class.comment || class.doc {
             if weak > 0 {
                 weak_count += weak;
@@ -495,7 +510,7 @@ fn detect_selected_impl(
                     weak_first = Some(i);
                 }
             }
-            if class.comment && !class.doc && !profile.prose && !todo_word(body) {
+            if class.comment && !class.doc && !profile.prose && !todo {
                 let next = (i + 1..lines.len()).find(|j| !js_trim(&lines[*j]).is_empty());
                 let prev_ok = i == 0 || (!classes[i - 1].comment && !classes[i - 1].doc);
                 if let Some(j) = next {

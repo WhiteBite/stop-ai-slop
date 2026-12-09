@@ -196,15 +196,16 @@ export function computeCloneMetrics(paths, root, opts = {}) {
   const genCtx = opts.genCtx ?? null
   const minLines = Math.max(4, opts.minLines ?? DEFAULT_CLONE_MIN_LINES)
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
-  const files = collectFiles(paths, root, excludePaths)
+  const scan = opts.scanContext ?? null
+  const files = scan?.codeFiles() ?? collectFiles(paths, root, excludePaths)
 
   const records = []
   let totalSloc = 0
   for (const abs of files) {
-    const rel = toRel(root, abs)
+    const rel = scan?.logicalRel(abs) ?? toRel(root, abs)
     if (isExcludedPath(rel, excludePaths) || isTestFile(rel)) continue
-    const text = readScannable(abs)
-    if (text === null || isGeneratedFile(rel, text, genCtx)) continue
+    const text = scan ? scan.text(abs) : readScannable(abs)
+    if (text === null || (scan ? scan.generated(abs, "logical") : isGeneratedFile(rel, text, genCtx))) continue
     const profile = profileFor(rel)
     if (profile === null || NON_CODE_CLONE_PROFILES.has(profile)) continue
     const sloc = extractNormalizedSloc(text, profile)

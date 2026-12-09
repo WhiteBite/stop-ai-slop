@@ -30,8 +30,8 @@ use slop_core::{
     baseline::Baseline,
     diskio::{read_scannable, read_scannable_snapshot},
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
-    is_security_rule,
     marker_scan::{detect_selected, MarkerOptions},
+    security_scan::{detect_security, SecurityOptions},
     profiles::{is_code_path, profile_for},
     Finding,
 };
@@ -943,19 +943,20 @@ fn scan_l1_unmasked(
         let profile = profile_for(&rel).expect("collected only supported files");
         let normalized = text.replace("\r\n", "\n");
         let lines: Vec<_> = normalized.split('\n').collect();
-        let mut found = detect_selected(
-            &rel,
-            &lines,
-            profile,
-            &MarkerOptions {
-                max_length: config.max_length,
-                ticket_pattern: config.ticket_pattern.as_ref(),
-                ..Default::default()
-            },
-        );
-        if is_generated_file(&rel, &text, &gen)? {
-            found.retain(|finding| is_security_rule(&finding.rule));
-        }
+        let found = if is_generated_file(&rel, &text, &gen)? {
+            detect_security(&rel, &lines, profile, &SecurityOptions::default())
+        } else {
+            detect_selected(
+                &rel,
+                &lines,
+                profile,
+                &MarkerOptions {
+                    max_length: config.max_length,
+                    ticket_pattern: config.ticket_pattern.as_ref(),
+                    ..Default::default()
+                },
+            )
+        };
         findings.extend(found);
     }
     Ok(config.apply(findings))
