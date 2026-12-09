@@ -9,7 +9,7 @@ const git = (cwd, args) =>
     stdio: "pipe",
   })
 
-export default async function ({ check, runCli }) {
+export default async function ({ check, runCli, selfRoot }) {
   const dir = mkdtempSync(join(tmpdir(), "slop-gate-eco-"))
   try {
     git(dir, ["init", "-q", "-b", "main"])
@@ -71,6 +71,94 @@ export default async function ({ check, runCli }) {
       json.status === 1 && parsed !== null && parsed.ok === false && parsed.counts.error > 0 && Array.isArray(parsed.findings),
       `exit ${json.status}: ${json.out.slice(0, 300)}`,
     )
+
+    const home = mkdtempSync(join(tmpdir(), "slop-gate-ecohome-"))
+    const homeEnv = { ...process.env, HOME: home, USERPROFILE: home }
+    try {
+      const emptyHome = runCli(["--ecosystem", "--format", "json"], dir, homeEnv)
+      let emptyParsed = null
+      try {
+        emptyParsed = JSON.parse(emptyHome.out)
+      } catch {
+        emptyParsed = null
+      }
+      check(
+        "ecosystem: пустой user-home → все harness not-installed/unsupported в userHooks",
+        emptyParsed !== null &&
+          emptyParsed.userHooks?.claude === "not-installed" &&
+          emptyParsed.userHooks?.codex === "not-installed" &&
+          emptyParsed.userHooks?.windsurf === "unsupported" &&
+          !emptyParsed.findings.some((f) => f.area === "user-hooks" && f.severity === "error"),
+        `exit ${emptyHome.status}: ${emptyHome.out.slice(0, 300)}`,
+      )
+
+      mkdirSync(join(home, ".claude"), { recursive: true })
+      writeFileSync(
+        join(home, ".claude", "settings.json"),
+        JSON.stringify({ hooks: { PreToolUse: [{ matcher: ".*", hooks: [{ type: "command", command: 'node "C:/nowhere/stop-ai-slop/scripts/scan.mjs" --pre-tool' }] }] } }) + "\n",
+      )
+      const brokenHome = runCli(["--ecosystem", "--format", "json"], dir, homeEnv)
+      let brokenParsed = null
+      try {
+        brokenParsed = JSON.parse(brokenHome.out)
+      } catch {
+        brokenParsed = null
+      }
+      check(
+        "ecosystem: user-level claude с битым сканером → misconfigured + error-находка в [user-hooks]",
+        brokenParsed !== null &&
+          brokenParsed.userHooks?.claude === "misconfigured" &&
+          brokenParsed.findings.some((f) => f.area === "user-hooks" && f.severity === "error"),
+        `exit ${brokenHome.status}: ${brokenHome.out.slice(0, 400)}`,
+      )
+
+      const realScanner = join(selfRoot, "skill", "scripts", "scan.mjs").replaceAll("\\", "/")
+      writeFileSync(
+        join(home, ".claude", "settings.json"),
+        JSON.stringify({ hooks: { PreToolUse: [{ matcher: ".*", hooks: [{ type: "command", command: `node "${realScanner}" --pre-tool` }, { type: "command", command: "echo foreign" }] }] } }) + "\n",
+      )
+      const goodHome = runCli(["--ecosystem", "--format", "json"], dir, homeEnv)
+      let goodParsed = null
+      try {
+        goodParsed = JSON.parse(goodHome.out)
+      } catch {
+        goodParsed = null
+      }
+      check(
+        "ecosystem: user-level claude с живым сканером и чужим хуком → installed + info о foreign",
+        goodParsed !== null &&
+          goodParsed.userHooks?.claude === "installed" &&
+          goodParsed.findings.some((f) => f.area === "user-hooks" && f.severity === "info" && /foreign|чужих/i.test(f.message)),
+        `exit ${goodHome.status}: ${goodHome.out.slice(0, 400)}`,
+      )
+
+      writeFileSync(join(home, ".claude", "settings.local.json"), JSON.stringify({ hooks: { PreToolUse: [{ matcher: ".*", hooks: [{ type: "command", command: "echo local-foreign" }] }] } }) + "\n")
+      mkdirSync(join(home, ".config", "opencode", "plugin"), { recursive: true })
+      writeFileSync(join(home, ".config", "opencode", "plugin", "comment-gate.ts"), '// stub: runs node scan.mjs --pre-tool\nexport const x = 1\n')
+      const fullHome = runCli(["--ecosystem", "--format", "json"], dir, homeEnv)
+      let fullParsed = null
+      try {
+        fullParsed = JSON.parse(fullHome.out)
+      } catch {
+        fullParsed = null
+      }
+      check(
+        "ecosystem: settings.local.json аудируется, opencode plugin stub → installed",
+        fullParsed !== null &&
+          fullParsed.userHooks?.opencode === "installed" &&
+          fullParsed.findings.some((f) => f.area === "user-hooks" && f.message.includes("settings.local.json")),
+        `exit ${fullHome.status}: ${fullHome.out.slice(0, 400)}`,
+      )
+
+      const summaryText = runCli(["--ecosystem"], dir, homeEnv)
+      check(
+        "ecosystem: текстовый вывод содержит компактную строку user-level статусов",
+        summaryText.out.includes("[user-hooks]") && summaryText.out.includes("user-level hooks:") && summaryText.out.includes("claude="),
+        `exit ${summaryText.status}: ${summaryText.out.slice(0, 300)}`,
+      )
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

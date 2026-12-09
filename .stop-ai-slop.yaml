@@ -3,3 +3,15 @@ excludePaths:
   - crates/slop-prose/vendor/node-zlib
   - tests/quality-corpus
   - tests/native-fix
+
+# Dogfood policy (docs/TECH_DEBT.md): these integrity classes are intentional
+# idioms in this repo, downgraded to advisory — reported, never gate-blocking.
+harnessRules:
+  # Platform-skip idiom in native/integration tests: if (process.platform !== "linux") process.exit(0).
+  integrity/premature-exit: advisory
+  # Best-effort cleanup/probe catches in install/verify/packaging code, not hidden failures.
+  integrity/empty-catch: advisory
+  # FP on error-message strings containing "unimplemented" in rust/test-native-prose.mjs harness checks.
+  integrity/stub-todo: advisory
+  # Integration tests wait on real native process starts; the waits are the synchronization.
+  integrity/test-sleep: advisory

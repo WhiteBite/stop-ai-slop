@@ -1282,8 +1282,18 @@
   fallback и сохранение остальных находок; CI также сравнивает native. Это не
   полноценный CSS resolver: неразрешённые цвета пропускаются, что может скрыть
   проблемы контраста; покрытие браузеров и реальных страниц остаётся открытым.
-- [ ] **UI-01: реальный render-аудит.** Проверить Node CDP и решить поддержку
-  браузера для native; статический wiring snapshot не доказывает работу UI.
+- [x] **UI-01: реальный render-аудит.** Node CDP проверен на Windows в Chrome
+  158 и Edge 158 (headless, `--remote-debugging-port`): реальные коэффициенты
+  WCAG-контраста на вьюпортах 375px/1280px, touch-targets, lang/alt, fail-closed
+  на мёртвом endpoint и недостижимой странице (exit 2). Валидация нашла реальные
+  баги, исправлены в 75beaaf: горизонтальный overflow мерился по innerWidth,
+  который расширяется вместе с контентом (теперь scrollWidth против clientWidth,
+  pinned к эмулированному вьюпорту); аудит захватывал первую существующую вкладку
+  (теперь throwaway target через browser-level websocket, первую вкладку не
+  трогаем); browser-level ws endpoint не принимался; Windows teardown не убивал
+  дерево процессов. Известные остатки зафиксированы в REMAINING_WORK UI-01:
+  post-load DOM-мутации — silent-pass gap, settle-delay не решён, Firefox/WebKit
+  и native render не покрыты.
 - [ ] **PROSE-01: контракт rhythm.** Проверить Node-derived compression на
   матрице Node/OS, обновления безопасности и несовпадения; до этого не включать
   экспериментальный backend по умолчанию.

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { T } from "../runtime/i18n.mjs"
@@ -34,6 +34,84 @@ function expandHome(path) {
   return path
 }
 
+const USER_CONFIG_MAX_BYTES = 1024 * 1024
+
+// User-level dotfiles are commonly symlinked (chezmoi/dotfiles repos); the audit never writes, so the write-safe doctor reader does not apply here.
+function readUserConfigText(abs) {
+  let text
+  try {
+    text = readFileSync(abs, "utf8")
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return null
+    throw error
+  }
+  if (Buffer.byteLength(text, "utf8") > USER_CONFIG_MAX_BYTES) throw new Error("config exceeds 1 MiB")
+  return text
+}
+
+// Returns the per-file audit outcome so the user-level pass can classify harness status.
+function auditHookFile({ abs, label, surface, area, findings, selfScanner, adapters, envelopeVersion, reader = readDoctorText }) {
+  const outcome = { exists: false, ours: 0, foreign: 0, broken: false }
+  let text = null
+  try {
+    text = reader(abs, surface.id)
+  } catch (error) {
+    findings.push({ severity: "error", area, message: T("ecoHookBroken", surface.id, label, String(error?.message ?? error)) })
+    outcome.exists = true
+    outcome.broken = true
+    return outcome
+  }
+  if (text === null) return outcome
+  outcome.exists = true
+  const parsed = parseHookConfigDoc(text)
+  if (parsed.error) {
+    findings.push({ severity: "error", area, message: T("ecoHookBroken", surface.id, label, parsed.error) })
+    outcome.broken = true
+    return outcome
+  }
+  const config = parsed.doc
+  const adapter = adapters.get(surface.id)
+  const wantVersion = envelopeVersion(surface.id)
+  if ((adapter?.kind === "versioned-exact" || adapter?.kind === "versioned-flat") && config.version !== undefined && wantVersion !== undefined && config.version !== wantVersion) {
+    findings.push({ severity: "warning", area, message: T("ecoHookVersion", surface.id, label, String(config.version), String(wantVersion)) })
+    outcome.broken = true
+  }
+  const commands = collectCommands(config, { shape: surface.shape })
+  let firstForeign = null
+  for (const command of commands) {
+    const scanner = agentHookPath(command, surface.modes)
+    if (scanner !== null) {
+      outcome.ours++
+      const normalized = scanner.replaceAll("\\", "/")
+      if (!existsSync(scanner)) {
+        findings.push({ severity: "error", area, message: T("ecoHookMissingScanner", surface.id, label, scanner) })
+        outcome.broken = true
+        continue
+      }
+      if (normalized !== selfScanner) {
+        findings.push({ severity: "info", area, message: T("ecoHookOtherInstall", surface.id, label, normalized) })
+      }
+      if (normalized.endsWith("/pre-tool-native.sh")) {
+        const sibling = normalized.replace(/pre-tool-native\.sh$/, "scan.mjs")
+        if (!existsSync(sibling)) {
+          findings.push({ severity: "error", area, message: T("ecoHookMissingScanner", surface.id, label, sibling) })
+          outcome.broken = true
+        }
+      }
+    } else if (looksLikeSlopCommand(command)) {
+      findings.push({ severity: "warning", area, message: T("ecoHookUnrecognized", surface.id, label, command.slice(0, 160)) })
+      outcome.broken = true
+    } else {
+      outcome.foreign++
+      if (firstForeign === null) firstForeign = command
+    }
+  }
+  if (outcome.foreign > 0) {
+    findings.push({ severity: "info", area, message: T("ecoHookForeign", surface.id, label, outcome.foreign, String(firstForeign ?? "").slice(0, 120)) })
+  }
+  return outcome
+}
+
 function hookFindings(root, findings) {
   const adapters = new Map(AGENT_HOOK_ADAPTERS.map((adapter) => [adapter.id, adapter]))
   const registry = loadRegistry()
@@ -47,58 +125,133 @@ function hookFindings(root, findings) {
   }
   const selfScanner = scannerPath().replaceAll("\\", "/")
   for (const surface of surfaces) {
-    const rel = surface.path
-    let text = null
-    try {
-      text = readDoctorText(join(root, rel), surface.id)
-    } catch (error) {
-      findings.push({ severity: "error", area: "hooks", message: T("ecoHookBroken", surface.id, rel, String(error?.message ?? error)) })
+    auditHookFile({ abs: join(root, surface.path), label: surface.path, surface, area: "hooks", findings, selfScanner, adapters, envelopeVersion })
+  }
+}
+
+function userHomePath(userPath) {
+  const expanded = expandHome(userPath)
+  return isAbsolute(expanded) ? expanded : join(homedir(), expanded)
+}
+
+// User-level pass is read-only like the project pass; registry hooks-null harnesses have no file surface to audit.
+function userHookFindings(findings) {
+  const adapters = new Map(AGENT_HOOK_ADAPTERS.map((adapter) => [adapter.id, adapter]))
+  const registry = loadRegistry()
+  const envelopeVersion = (id) => registry.harnesses?.[id]?.hooks?.envelope?.version
+  const selfScanner = scannerPath().replaceAll("\\", "/")
+  const statuses = {}
+  const seen = new Set()
+  const auditUserFile = (surface, abs, label, merge) => {
+    const key = abs.toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    const outcome = auditHookFile({ abs, label, surface, area: "user-hooks", findings, selfScanner, adapters, envelopeVersion, reader: readUserConfigText })
+    if (!outcome.exists) return
+    merge(outcome)
+  }
+  for (const adapter of AGENT_HOOK_ADAPTERS) {
+    const hooks = registry.harnesses?.[adapter.id]?.hooks
+    const userPath = hooks?.config?.user
+    if (typeof userPath !== "string" || hooks?.shape == null) {
+      statuses[adapter.id] = "not-installed"
       continue
     }
-    if (text === null) continue
-    const parsed = parseHookConfigDoc(text)
-    if (parsed.error) {
-      findings.push({ severity: "error", area: "hooks", message: T("ecoHookBroken", surface.id, rel, parsed.error) })
-      continue
+    const acc = { exists: false, ours: 0, broken: false }
+    const merge = (outcome) => {
+      acc.exists = true
+      acc.ours += outcome.ours
+      if (outcome.broken) acc.broken = true
     }
-    const config = parsed.doc
-    const adapter = adapters.get(surface.id)
-    const wantVersion = envelopeVersion(surface.id)
-    if ((adapter?.kind === "versioned-exact" || adapter?.kind === "versioned-flat") && config.version !== undefined && wantVersion !== undefined && config.version !== wantVersion) {
-      findings.push({ severity: "warning", area: "hooks", message: T("ecoHookVersion", surface.id, rel, String(config.version), String(wantVersion)) })
+    const surface = { id: adapter.id, path: userPath, shape: hooks.shape, modes: adapter.modes }
+    const rendered = renderPath(userPath, { tool: "stop-ai-slop" })
+    const abs = userHomePath(rendered)
+    auditUserFile(surface, abs, `~/${rendered}`, merge)
+    // Claude reads settings.local.json after settings.json; both carry hooks.
+    if (adapter.id === "claude") {
+      auditUserFile(surface, join(dirname(abs), "settings.local.json"), "~/.claude/settings.local.json", merge)
     }
-    const commands = collectCommands(config, { shape: surface.shape })
-    let ours = 0
-    let foreign = 0
-    let firstForeign = null
-    for (const command of commands) {
-      const scanner = agentHookPath(command, surface.modes)
-      if (scanner !== null) {
-        ours++
-        const normalized = scanner.replaceAll("\\", "/")
-        if (!existsSync(scanner)) {
-          findings.push({ severity: "error", area: "hooks", message: T("ecoHookMissingScanner", surface.id, rel, scanner) })
-          continue
-        }
-        if (normalized !== selfScanner) {
-          findings.push({ severity: "info", area: "hooks", message: T("ecoHookOtherInstall", surface.id, rel, normalized) })
-        }
-        if (normalized.endsWith("/pre-tool-native.sh")) {
-          const sibling = normalized.replace(/pre-tool-native\.sh$/, "scan.mjs")
-          if (!existsSync(sibling)) {
-            findings.push({ severity: "error", area: "hooks", message: T("ecoHookMissingScanner", surface.id, rel, sibling) })
-          }
-        }
-      } else if (looksLikeSlopCommand(command)) {
-        findings.push({ severity: "warning", area: "hooks", message: T("ecoHookUnrecognized", surface.id, rel, command.slice(0, 160)) })
-      } else {
-        foreign++
-        if (firstForeign === null) firstForeign = command
+    // {tool}-in-filename layouts share one hooks directory; sibling files are foreign hooks on the same events.
+    if (rendered.includes("stop-ai-slop")) {
+      const dir = dirname(abs)
+      let entries = []
+      try {
+        entries = readdirSync(dir)
+      } catch {
+        entries = []
+      }
+      for (const entry of entries) {
+        if (!entry.endsWith(".json") || entry === "stop-ai-slop.json") continue
+        auditUserFile(surface, join(dir, entry), `~/${rendered.split("/").slice(0, -1).join("/")}/${entry}`, merge)
       }
     }
-    if (foreign > 0) {
-      findings.push({ severity: "info", area: "hooks", message: T("ecoHookForeign", surface.id, rel, foreign, String(firstForeign ?? "").slice(0, 120)) })
+    statuses[adapter.id] = !acc.exists ? "not-installed" : acc.broken ? "misconfigured" : acc.ours > 0 ? "installed" : "foreign-only"
+  }
+  // Windsurf declares no hook file surface at all (registry hooks: null); nothing exists to audit.
+  statuses.windsurf = "unsupported"
+  // Kiro has no user-level row in the vendored registry, but ~/.kiro/hooks is the documented user hooks directory.
+  const kiroDir = join(homedir(), ".kiro", "hooks")
+  statuses.kiro = "not-installed"
+  if (existsSync(kiroDir)) {
+    const kiroHooks = registry.harnesses?.kiro?.hooks
+    if (kiroHooks?.shape != null) {
+      const acc = { exists: false, ours: 0, broken: false }
+      const surface = { id: "kiro", path: ".kiro/hooks", shape: kiroHooks.shape, modes: ["--pre-tool", "--stop-check", "--prompt-guard"] }
+      let entries = []
+      try {
+        entries = readdirSync(kiroDir)
+      } catch {
+        entries = []
+      }
+      for (const entry of entries) {
+        if (!entry.endsWith(".json")) continue
+        auditUserFile(surface, join(kiroDir, entry), `~/.kiro/hooks/${entry}`, (outcome) => {
+          acc.exists = true
+          acc.ours += outcome.ours
+          if (outcome.broken) acc.broken = true
+        })
+      }
+      statuses.kiro = !acc.exists ? "not-installed" : acc.broken ? "misconfigured" : acc.ours > 0 ? "installed" : "foreign-only"
     }
+  }
+  // OpenCode hooks live in a plugin stub, not a JSON config; presence of the stub means installed.
+  const opencodeBase = join(homedir(), ".config", "opencode")
+  if (existsSync(opencodeBase)) {
+    let installed = false
+    for (const name of ["plugins", "plugin"]) {
+      const dir = join(opencodeBase, name)
+      if (!existsSync(dir)) continue
+      let entries = []
+      try {
+        entries = readdirSync(dir)
+      } catch {
+        entries = []
+      }
+      for (const entry of entries) {
+        if (!/comment-gate\.(?:ts|js)$/.test(entry)) continue
+        installed = true
+        const pluginAbs = join(dir, entry)
+        if (!/stop-ai-slop|scan\.mjs/.test(readPluginHead(pluginAbs))) {
+          findings.push({ severity: "warning", area: "user-hooks", message: T("ecoHookUnrecognized", "opencode", `~/.config/opencode/${name}/${entry}`, entry) })
+        }
+      }
+    }
+    statuses.opencode = installed ? "installed" : "not-installed"
+  }
+  return statuses
+}
+
+function formatUserSummary(statuses) {
+  return Object.entries(statuses)
+    .map(([id, status]) => `${id}=${status}`)
+    .join(", ")
+}
+
+function readPluginHead(abs) {
+  try {
+    return String(readDoctorText(abs, "opencode-plugin") ?? "").slice(0, 4096)
+  } catch {
+    return ""
   }
 }
 
@@ -328,13 +481,19 @@ export function cmdEcosystem({ format = "text" } = {}) {
   }
   const findings = []
   hookFindings(root, findings)
+  let userHooks = {}
+  try {
+    userHooks = userHookFindings(findings) ?? {}
+  } catch (error) {
+    findings.push({ severity: "error", area: "user-hooks", message: T("ecoHooksRegistry", String(error?.message ?? error)) })
+  }
   mcpFindings(root, findings)
   contextFindings(root, findings)
   deadWeightFindings(root, findings)
   const counts = { error: 0, warning: 0, info: 0 }
   for (const finding of findings) counts[finding.severity]++
   if (format === "json") {
-    console.log(JSON.stringify({ root, findings, counts, ok: counts.error === 0 }, null, 2))
+    console.log(JSON.stringify({ root, findings, counts, userHooks, ok: counts.error === 0 }, null, 2))
     return counts.error === 0 ? 0 : 1
   }
   const prefix = { error: "✗", warning: "!", info: "·" }
@@ -342,6 +501,7 @@ export function cmdEcosystem({ format = "text" } = {}) {
   for (const finding of findings) {
     console.log(`${prefix[finding.severity]} [${finding.area}] ${finding.message}`)
   }
+  console.log(`· [user-hooks] ${T("ecoUserSummary", formatUserSummary(userHooks))}`)
   console.log(T("ecoSummary", counts.error, counts.warning, counts.info))
   if (counts.error === 0 && counts.warning === 0 && counts.info === 0) console.log(T("ecoClean"))
   return counts.error === 0 ? 0 : 1
