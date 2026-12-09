@@ -129,13 +129,23 @@ internal object SlopMarkers {
     )
 
     val BIDI = Pat.of(
-        "[" + 0x202A.toChar() + "-" + 0x202E.toChar() + 0x2066.toChar() + "-" + 0x2069.toChar() + "]|" +
-            BS + BS + "u202[a-eA-E]|" + BS + BS + "u206[6-9]",
+        "[" + 0x202A.toChar() + "-" + 0x202E.toChar() + 0x2066.toChar() + "-" + 0x2069.toChar() + "]",
+    )
+
+    // escape forms count only inside string literals: in regexes/charclasses they are sanitizer patterns, not smuggling
+    val BIDI_ESCAPES = Pat.of(
+        BS + BS + "u202[a-eA-E]|" + BS + BS + "u206[6-9]",
     )
 
     val BIDI_MARK = Pat.of(
-        "[" + 0x200E.toChar() + 0x200F.toChar() + "]|" + BS + BS + "u200[eEfF]",
+        "[" + 0x200E.toChar() + 0x200F.toChar() + "]",
     )
+
+    val BIDI_MARK_ESCAPES = Pat.of(
+        BS + BS + "u200[eEfF]",
+    )
+
+    val ZWNJ_CHAR: String = 0x200C.toChar().toString()
 
     val DIRECTIVE_HEAD = Regex("""(?U)^\s*stop-ai-slop-ignore-(next-line|line|file)\b""")
 
@@ -236,4 +246,38 @@ internal object SlopMarkers {
 
     fun zeroWidthHit(line: String, lineIdx: Int): Boolean =
         ZERO_WIDTH.find(line) || hasBadZwj(line) || hasBadFeff(line, lineIdx)
+
+    // string content survives verbatim, everything outside quotes blanks: escape matching is literal-only
+    fun stringSpanMask(line: String): String {
+        val out = StringBuilder()
+        var quote: Char? = null
+        val chars = line.toCharArray()
+        var k = 0
+        while (k < chars.size) {
+            val ch = chars[k]
+            if (quote != null) {
+                out.append(ch)
+                if (ch == 0x5C.toChar()) {
+                    if (k + 1 < chars.size) {
+                        out.append(chars[k + 1])
+                        k++
+                    }
+                    k++
+                    continue
+                }
+                if (ch == quote) quote = null
+                k++
+                continue
+            }
+            if (ch == '"' || ch == '\'' || ch == '`') {
+                quote = ch
+                out.append(' ')
+                k++
+                continue
+            }
+            out.append(' ')
+            k++
+        }
+        return out.toString()
+    }
 }

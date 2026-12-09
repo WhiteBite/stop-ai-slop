@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, locateViolations, normalizeToolArgs, preToolExtraErrors, shapeTool } from "../src/gate/gate.mjs"
+import { normalizeHookEnvelope } from "../src/gate/pretool.mjs"
 import { isCodePath } from "../src/detect.mjs"
 import { loadConfig } from "../src/runtime/config.mjs"
 import { setLang } from "../src/runtime/i18n.mjs"
@@ -53,6 +54,16 @@ add("write-config-clean", mk("Write", { file_path: ".claude/settings.json", cont
 add("edit-block", mk("Edit", { file_path: target, old_string: "repeat", new_string: "// first comment\n// second comment" }), { [target]: initial })
 add("generated-comment", mk("Write", { file_path: "src/model.g.dart", content: "// first comment\n// second comment\nconst a = 1" }))
 add("patch-block", mk("apply_patch", { patch: "*** Add File: src/f.ts\n+// first comment\n+// second comment\n+const a = 1\n" }))
+const copilot = (toolName, toolArgs) => ({ sessionId: "s", timestamp: 1, toolName, toolArgs })
+add("copilot-write", copilot("Write", { filePath: target, content: "first\nrepeat\nnew\nlast\n" }), { [target]: initial })
+add("copilot-string-args", copilot("Write", JSON.stringify({ filePath: target, content: "alpha\nalpha\n" })))
+add("copilot-broken-args", copilot("Write", "{not json"))
+add("copilot-inferred", copilot("create", { filePath: target, content: "hello" }))
+add("copilot-blocked", copilot("Write", { filePath: target, content: "// first comment\n// second comment\nconst x = 1\n" }))
+add("copilot-null-args", copilot("Write", null))
+add("snake-string-input", { tool_name: "Write", tool_input: JSON.stringify({ file_path: target, content: "alpha\nalpha\n" }) })
+add("both-dialects-snake-wins", { toolName: "create", tool_name: "Write", toolArgs: { filePath: "wrong.ts", content: "bad" }, tool_input: { file_path: target, content: "hello" } })
+add("copilot-null-tool-name-snake", { toolName: "create", tool_name: null, toolArgs: { filePath: target, content: "x" }, tool_input: null })
 for (const tool of ["Write", "write_file", "mystery", "Read", "Shell"]) {
   for (const suffix of ["src/file.ts", "src/generated.g.dart", "README.md", "docs/note.txt"]) {
     add(`matrix-${tool}-${suffix}`, mk(tool, { file_path: suffix, content: "// first comment\n// second comment\nconst x = 1\n" }))
@@ -79,8 +90,9 @@ try {
     for (const [path, content] of Object.entries(c.files)) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content) }
     if (c.yaml) writeFileSync(".stop-ai-slop.yaml", c.yaml)
     const config = c.yaml ? loadConfig(dir) : null
-    const args = c.payload?.tool_input ?? {}
-    const shape = shapeTool(c.payload?.tool_name, args)
+    const envelope = normalizeHookEnvelope(c.payload)
+    const args = envelope.toolInput
+    const shape = shapeTool(envelope.toolName, args)
     let extracted = null
     if (shape === "apply_patch") {
       const text = [args.command, args.input, args.patch, args.text].find((v) => typeof v === "string")

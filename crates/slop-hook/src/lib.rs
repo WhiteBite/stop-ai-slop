@@ -83,6 +83,57 @@ pub fn shape_tool(name: &Value, args: &Value) -> Option<&'static str> {
     }
     None
 }
+/// Mirror of normalizeHookEnvelope in pretool.mjs: Copilot camelCase vs Claude snake_case.
+pub struct HookEnvelope {
+    pub tool_name: Value,
+    pub tool_input: Value,
+    pub cwd: Option<String>,
+    pub copilot_native: bool,
+}
+
+pub fn normalize_hook_envelope(data: &Value) -> HookEnvelope {
+    let Some(map) = data.as_object() else {
+        return HookEnvelope {
+            tool_name: Value::Null,
+            tool_input: json!({}),
+            cwd: None,
+            copilot_native: false,
+        };
+    };
+    // A present null tool_name still counts as defined, matching `!== undefined`.
+    let copilot_native =
+        map.get("toolName").is_some_and(Value::is_string) && !map.contains_key("tool_name");
+    let tool_name = if copilot_native {
+        map.get("toolName").cloned().unwrap_or(Value::Null)
+    } else {
+        map.get("tool_name").cloned().unwrap_or(Value::Null)
+    };
+    let raw = if copilot_native {
+        map.get("toolArgs")
+    } else {
+        map.get("tool_input")
+    };
+    let mut input = match raw {
+        Some(Value::String(text)) => serde_json::from_str::<Value>(text).unwrap_or(Value::Null),
+        Some(value) => value.clone(),
+        None => Value::Null,
+    };
+    if input.as_object().is_none() {
+        input = json!({});
+    }
+    let cwd = data
+        .get("cwd")
+        .and_then(Value::as_str)
+        .filter(|cwd| !cwd.is_empty())
+        .map(str::to_owned);
+    HookEnvelope {
+        tool_name,
+        tool_input: input,
+        cwd,
+        copilot_native,
+    }
+}
+
 fn allowed(file: &str) -> bool {
     is_code_path(file, false) || slop_integrity::is_supply_chain_target(file)
 }
@@ -136,8 +187,9 @@ where
 {
     let data = strict_json::parse_object(payload)
         .map_err(|e| format!("unsupported or invalid hook JSON: {e}"))?;
-    let args = property(&data, "tool_input");
-    let Some(shape) = shape_tool(property(&data, "tool_name"), args) else {
+    let envelope = normalize_hook_envelope(&data);
+    let args = &envelope.tool_input;
+    let Some(shape) = shape_tool(&envelope.tool_name, args) else {
         return Ok(json!({"shape":null,"extracted":null}));
     };
     if shape == "apply_patch" {

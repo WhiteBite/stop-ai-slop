@@ -24,13 +24,13 @@ class StopAiSlopCrossCuttingTest {
     }
 
     @Test
-    fun `bare ignore-next-line suppresses everything`() {
-        assertEquals(0, step.lint(lines("// stop-ai-slop-ignore-next-line -- probe", "// Step 1: run", "val x = 1")).size)
+    fun `bare ignore-next-line without rule ids is inert`() {
+        assertEquals(1, step.lint(lines("// stop-ai-slop-ignore-next-line -- probe", "// Step 1: run", "val x = 1")).size)
     }
 
     @Test
-    fun `ignore-file suppresses everything`() {
-        assertEquals(0, step.lint(lines(ignoreFileLine(), "// Step 1: run", "val x = 1")).size)
+    fun `bare ignore-file without rule ids is inert`() {
+        assertEquals(1, step.lint(lines(ignoreFileLine(), "// Step 1: run", "val x = 1")).size)
     }
 
     @Test

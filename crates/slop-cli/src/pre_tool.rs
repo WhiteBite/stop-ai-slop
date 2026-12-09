@@ -1,5 +1,5 @@
 //! Experimental native pre-tool protocol; `None` delegates to Node.
-use crate::{default_language, normalize, relative, root_dir};
+use crate::{default_language, normalize, relative, root_dir, root_dir_at};
 use slop_core::{
     cmp_js_strings,
     diskio::decode_text,
@@ -231,10 +231,14 @@ pub fn run() -> Option<u8> {
     }
     // Delegate unsupported JSON rather than treating it as a safe edit.
     let payload = std::str::from_utf8(&payload).ok()?;
-    slop_hook::strict_json::parse_object(payload).ok()?;
+    let parsed = slop_hook::strict_json::parse_object(payload).ok()?;
+    let envelope = slop_hook::normalize_hook_envelope(&parsed);
     let cwd = env::current_dir().ok()?;
     cwd.to_str()?;
-    let root = root_dir().ok()?;
+    let root = match &envelope.cwd {
+        Some(dir) => root_dir_at(Path::new(dir)).ok()?,
+        None => root_dir().ok()?,
+    };
     root.to_str()?;
     // Invalid or unsupported configurations delegate before any state change.
     let config = hook_config(&root)?;
@@ -406,5 +410,12 @@ pub fn run() -> Option<u8> {
         }
     }
     let _ = io::stderr().write_all(stderr.as_bytes());
+    if blocked && envelope.copilot_native {
+        // Copilot native merges a stdout deny-JSON with the exit-2 deny.
+        let reason = stderr.strip_suffix('\n').unwrap_or(&stderr);
+        let deny = serde_json::json!({"permissionDecision":"deny","permissionDecisionReason":reason});
+        let _ = io::stdout().write_all(deny.to_string().as_bytes());
+        let _ = io::stdout().write_all(b"\n");
+    }
     Some(if blocked { 2 } else { 0 })
 }

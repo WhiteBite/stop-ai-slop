@@ -14,8 +14,18 @@ class StopAiSlopBidiControlsTest {
     }
 
     @Test
-    fun `escape spelling in source is flagged`() {
-        assertEquals(1, rule.lint(lines("// a " + BS + "u202E")).size)
+    fun `escape spelling in a comment is clean`() {
+        assertEquals(0, rule.lint(lines("// a " + BS + "u202E", "val x = 1")).size)
+    }
+
+    @Test
+    fun `escape spelling inside a string literal is flagged`() {
+        assertEquals(1, rule.lint(lines("val s = \"" + BS + "u202E\"")).size)
+    }
+
+    @Test
+    fun `escape spelling outside a string literal is clean`() {
+        assertEquals(0, rule.lint(lines("val x = 1 " + BS + "u202E")).size)
     }
 
     @Test

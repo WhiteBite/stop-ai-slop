@@ -27,6 +27,7 @@ internal object SlopDetector {
         val stripped = raw.map { SlopMarkers.STRIP_INVISIBLE.matcher(it).replaceAll("") }
         val n = stripped.size
         val cls = classifyLines(stripped)
+        val localeFile = localeFileOf(root)
         val headComments = collectHeadComments(root, src, n)
         val suppress = collectSuppressions(stripped, cls)
         val hits = ArrayList<SlopHit>()
@@ -109,14 +110,16 @@ internal object SlopDetector {
             val line = stripped[i]
             if (!cls[i].comment && !cls[i].doc && line.trim().isNotEmpty()) codeLines++
             if (rawLine.isNotEmpty()) {
-                if (SlopMarkers.zeroWidthHit(rawLine, i)) push("vend/zero-width-chars", i)
-                if (SlopMarkers.BIDI.find(rawLine)) push("vend/bidi-controls", i)
+                // locale files carry mandatory zero-width joiners (Persian ZWNJ) and CJK-latin adjacency by design
+                val zwLine = if (localeFile) rawLine.replace(SlopMarkers.ZWNJ_CHAR, "") else rawLine
+                if (SlopMarkers.zeroWidthHit(zwLine, i)) push("vend/zero-width-chars", i)
+                if (SlopMarkers.BIDI.find(rawLine) || SlopMarkers.BIDI_ESCAPES.find(SlopMarkers.stringSpanMask(rawLine))) push("vend/bidi-controls", i)
                 if (!cls[i].comment && !cls[i].doc) {
                     val m = inlineMarkerAt(rawLine)
                     val codePart = if (m == null) rawLine else rawLine.substring(0, m.idx)
                     // U+200E/U+200F в комментарии — легальная RTL-типографика, поэтому только код
-                    if (SlopMarkers.BIDI_MARK.find(codePart)) push("vend/bidi-controls", i)
-                    if (SlopMarkers.CJK_ADJACENT.find(codePart)) push("vend/cjk-noise", i)
+                    if (SlopMarkers.BIDI_MARK.find(codePart) || SlopMarkers.BIDI_MARK_ESCAPES.find(SlopMarkers.stringSpanMask(codePart))) push("vend/bidi-controls", i)
+                    if (!localeFile && SlopMarkers.CJK_ADJACENT.find(codePart)) push("vend/cjk-noise", i)
                 }
             }
             if (directiveOf(line, cls[i]) != null) continue

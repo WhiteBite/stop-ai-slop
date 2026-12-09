@@ -10,6 +10,8 @@ const CORPUS_PATH = fileURLToPath(new URL("../../detekt-rules/src/test/resources
 // the port is .kt-only: cases run under cfamily, CASE_FILE only feeds generated-name detection
 const CASE_FILE = "Parity.kt"
 
+const BS = String.fromCharCode(0x5c)
+
 const DENSE_CODE = Array.from({ length: 100 }, (_, i) => `val v${i} = ${i}`)
 
 // expected verdicts are computed by the JS engine, never typed by hand; the Kotlin port is the side under test
@@ -46,6 +48,11 @@ export const CASES = [
     "val y = 2",
   ] },
   { name: "bom-escape", lines: ['val s = "a' + "\\u" + 'FEFF"'] },
+  { name: "bidi-escape-in-string", lines: ['val s = "x' + BS + 'u202Ey"'] },
+  { name: "bidi-escape-in-comment", lines: ["// note " + BS + "u202E", "val x = 1"] },
+  { name: "bidi-escape-bare-code", lines: ["val x = 1 " + BS + "u202E"] },
+  { name: "bidi-mark-escape-in-string", lines: ['val s = "' + BS + 'u200E"'] },
+  { name: "bidi-literal-in-comment", lines: ["// note " + String.fromCharCode(0x202e), "val x = 1"] },
   { name: "nolonger", lines: ["// the pool no longer trims idle entries, previously it did", "val x = 1"] },
 ]
 

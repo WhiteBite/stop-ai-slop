@@ -1,5 +1,57 @@
 [
   {
+    "name": "bidi-escape-bare-code",
+    "lines": [
+      "val x = 1 \\u202E"
+    ],
+    "expected": []
+  },
+  {
+    "name": "bidi-escape-in-comment",
+    "lines": [
+      "// note \\u202E",
+      "val x = 1"
+    ],
+    "expected": []
+  },
+  {
+    "name": "bidi-escape-in-string",
+    "lines": [
+      "val s = \"x\\u202Ey\""
+    ],
+    "expected": [
+      {
+        "rule": "vend/bidi-controls",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "bidi-literal-in-comment",
+    "lines": [
+      "// note ‮",
+      "val x = 1"
+    ],
+    "expected": [
+      {
+        "rule": "vend/bidi-controls",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "bidi-mark-escape-in-string",
+    "lines": [
+      "val s = \"\\u200E\""
+    ],
+    "expected": [
+      {
+        "rule": "vend/bidi-controls",
+        "line": 1
+      }
+    ]
+  },
+  {
     "name": "block-continuation",
     "lines": [
       "val x = 1",

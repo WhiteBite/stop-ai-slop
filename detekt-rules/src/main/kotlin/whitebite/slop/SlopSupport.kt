@@ -40,6 +40,14 @@ internal fun directiveHead(text: String): Directive? {
     return Directive(kind, text.substring(m.range.last + 1))
 }
 
+// translation resources: i18n dirs or lang-tagged names; bare two-letter tags are ambiguous, region subtag required
+private val LOCALE_PATH_RE =
+    Regex("""(?:^|[\/])(?:i18n|l10n|locales?|translations?)(?:[\/])|(?:^|[\/])[^\/]*\.[a-z]{2,3}[-_][a-zA-Z]{2,4}\.[^.\/]+${'$'}""")
+
+internal fun isLocalePath(path: String): Boolean = LOCALE_PATH_RE.containsMatchIn(path.replace('\\', '/'))
+
+internal fun localeFileOf(root: KtFile): Boolean = isLocalePath(root.virtualFile?.path ?: root.name)
+
 internal class InlineMarker(val idx: Int, val marker: String)
 
 // единственный префикс cfamily из INLINE_SAFE_PREFIXES; template-литералы с ${ } отслеживаются как в JS
