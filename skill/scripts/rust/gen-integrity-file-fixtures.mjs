@@ -22,6 +22,7 @@ const texts = [
   "@overload", "def typed(x: int) -> int: ...",
   "await sleep(100)", "await new Promise(r => setTimeout(r, 50))", "time.sleep(1)", "await asyncio.sleep(1)",
   "expect(result)", "await expect(p).resolves", "expect(x).toBeDefined()", "const s = \"expect(foo)\"",
+  ".expect(200, done)", "test.expect(200, 'body', done)", "request(app).get('/').expect(404, done)", "supertest(agent).expect(500)",
   "expect(x).toMatchSnapshot()", "it.only.each([1])(\"y\", () => {})", "const t = fit(\"z\", () => {})",
 ]
 const cases = INTEGRITY_FILE_CASES.map(({ file, lines }) => [file, lines])

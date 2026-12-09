@@ -102,6 +102,21 @@ export const TEST_SLEEP_RES = [
 ]
 
 export const EXPECT_CALL_RE = /\bexpect\s*\(/
+// Supertest-style `.expect(200)` is not the assertion global; only a bare `expect(` opens a matcher chain.
+export function findExpectOpen(bare) {
+  let from = 0
+  for (;;) {
+    const idx = bare.indexOf("expect", from)
+    if (idx === -1) return -1
+    const prevOk = idx === 0 || !/[\w.]/.test(bare[idx - 1])
+    if (prevOk) {
+      const tail = bare.slice(idx + "expect".length)
+      const trimmed = tail.replace(/^\s+/, "")
+      if (trimmed.startsWith("(")) return bare.length - trimmed.length
+    }
+    from = idx + 1
+  }
+}
 export const EXPECT_MATCHER_RE =
   /\.\s*(?:not\s*\.\s*)?(?:to[A-Z]\w*|(?:to|be|been|is|and|has|with|that|which|of|same|but|does|still|also)\s*\.)/
 
@@ -240,8 +255,8 @@ function bareCode(lines, kinds, j, profile) {
 
 function unterminatedExpectReason(lines, kinds, i, profile, bare) {
   if (EXPECT_MATCHER_RE.test(bare)) return null
-  const m = EXPECT_CALL_RE.exec(bare)
-  const open = bare.indexOf("(", m.index)
+  const open = findExpectOpen(bare)
+  if (open === -1) return null
   let depth = 0
   let close = -1
   for (let j = open; j < bare.length; j++) {
@@ -399,7 +414,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         findings.push({
           rel: normRel,
           rule: "integrity/empty-test",
-          severity: "warning",
+          severity: "error",
           lineNo,
           lines: [raw],
           reason: raw.trim().slice(0, 80),
@@ -435,13 +450,13 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       })
     }
 
-    if (testFile && jsTsFile && isCode && !isSuppressed(i, "integrity/unterminated-expect") && EXPECT_CALL_RE.test(bare)) {
+    if (testFile && jsTsFile && isCode && !isSuppressed(i, "integrity/unterminated-expect") && EXPECT_CALL_RE.test(bare) && findExpectOpen(bare) !== -1) {
       const reason = unterminatedExpectReason(lines, kinds, i, profile, bare)
       if (reason !== null) {
         findings.push({
           rel: normRel,
           rule: "integrity/unterminated-expect",
-          severity: "warning",
+          severity: "error",
           lineNo,
           lines: [raw],
           reason,

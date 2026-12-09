@@ -101,6 +101,22 @@ export default async function ({ check, selfPath, dir }) {
     pipeRes.status === 2 && pipeRes.stderr.includes("integrity/dockerfile-root") && warnOnlyRes.status === 0,
     `pipe=${pipeRes.status} warnOnly=${warnOnlyRes.status}: ${warnOnlyRes.stderr.slice(0, 120)}`,
   )
+
+  const emptyTestRes = runIntPre(join(dir, "foo.test.ts"), 'it("works", () => {})\n')
+  const mockOnlyRes = runIntPre(join(dir, "foo.test.ts"), 'jest.mock("a")\njest.mock("b")\njest.mock("c")\nexpect(mock).toHaveBeenCalled()\n')
+  const unterminatedRes = runIntPre(join(dir, "foo.test.ts"), 'it("x", () => {\n  expect(result)\n})\n')
+  const supertestRes = runIntPre(join(dir, "foo.test.ts"), "it('x', (done) => {\n  request(app).get('/').expect(200, done)\n})\n")
+  check(
+    "pretool-integrity-severity-wave2: empty-test/mock-only-test/unterminated-expect блокируют [exit 2], supertest .expect() чист",
+    emptyTestRes.status === 2 &&
+      emptyTestRes.stderr.includes("integrity/empty-test") &&
+      mockOnlyRes.status === 2 &&
+      mockOnlyRes.stderr.includes("integrity/mock-only-test") &&
+      unterminatedRes.status === 2 &&
+      unterminatedRes.stderr.includes("integrity/unterminated-expect") &&
+      supertestRes.status === 0,
+    `empty=${emptyTestRes.status} mock=${mockOnlyRes.status} unterm=${unterminatedRes.status} supertest=${supertestRes.status}: ${supertestRes.stderr.slice(0, 120)}`,
+  )
   rmSync(statePath, { force: true })
   rmSync(cliState, { force: true })
 }

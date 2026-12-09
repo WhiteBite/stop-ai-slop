@@ -181,6 +181,11 @@ export default async function ({ check, runCli, selfPath, dir }) {
       mockWithValue: mockWithValue.length,
     }),
   )
+  check(
+    "v31-mock-only-test-severity: mock-only-test промоутнут до error",
+    mockOnly.some((f) => f.rule === "integrity/mock-only-test" && f.severity === "error"),
+    JSON.stringify(mockOnly.map((f) => [f.rule, f.severity])),
+  )
 
   // Diff rules: baseline-growth, scope-creep, expanded harness-tamper
   const baseGrowDiff = [

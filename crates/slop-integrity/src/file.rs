@@ -91,11 +91,12 @@ local_pattern!(throw_or_panic, r"\b(?:throw|panic)\b");
 
 fn find_expect_open(s: &str) -> Option<usize> {
     for (idx, _) in s.match_indices("expect") {
+        // Method calls like supertest's `.expect(200)` are not the assertion global.
         let before_ok = idx == 0
             || !s[..idx]
                 .chars()
                 .next_back()
-                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
         if !before_ok {
             continue;
         }
@@ -491,7 +492,7 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
                     })
             };
             if empty {
-                add("integrity/empty-test", Severity::Warning, snippet(raw));
+                add("integrity/empty-test", Severity::Error, snippet(raw));
             }
         }
         if python && !is_test && !pyi && code_line && !suppressed(i, "integrity/py-pass-body") {
@@ -516,7 +517,7 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             if let Some(reason) = unterminated_expect_reason(lines, &kinds, i, profile, bare) {
                 add(
                     "integrity/unterminated-expect",
-                    Severity::Warning,
+                    Severity::Error,
                     reason.to_owned(),
                 );
             }

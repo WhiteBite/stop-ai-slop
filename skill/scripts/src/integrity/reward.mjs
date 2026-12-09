@@ -217,7 +217,7 @@ export function checkRewardAndChatFile(normRel, lines, ctx) {
   if (testFile && mockDecls >= 3 && mockAsserts >= 1 && valueAsserts === 0 && firstMockLine !== -1) {
     push(
       "integrity/mock-only-test",
-      "warning",
+      "error",
       firstMockLine,
       `${mockDecls} module mocks and ${mockAsserts} mock-call assertion(s) with 0 value assertions`,
     )

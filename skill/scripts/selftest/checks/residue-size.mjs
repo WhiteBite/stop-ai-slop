@@ -39,6 +39,12 @@ export default async function ({ check }) {
       !etNonTest.some((f) => f.rule === "integrity/empty-test"),
     JSON.stringify({ inline: rules(etJsInline), open: rules(etJsOpen), real: rules(etJsReal), py: rules(etPy), dots: rules(etPyDots), nonTest: rules(etNonTest) }),
   )
+  check(
+    "integrity-empty-test-severity: empty-test промоутнут до error",
+    etJsInline.some((f) => f.rule === "integrity/empty-test" && f.severity === "error") &&
+      etPy.some((f) => f.rule === "integrity/empty-test" && f.severity === "error"),
+    JSON.stringify(etJsInline.concat(etPy).map((f) => [f.rule, f.severity])),
+  )
 
   const ppInline = checkIntegrityFile("src/a.py", ["def helper(): pass"])
   const ppOpen = checkIntegrityFile("src/a.py", ["def stub():", "    ..."])
@@ -89,6 +95,15 @@ export default async function ({ check }) {
       !ueMulti.some((f) => f.rule === "integrity/unterminated-expect") &&
       !uePy.some((f) => f.rule === "integrity/unterminated-expect"),
     JSON.stringify({ bare: rules(ueBare), resolves: rules(ueResolves), ok: rules(ueOk), multi: rules(ueMulti), py: rules(uePy) }),
+  )
+  const ueSupertest = checkIntegrityFile("foo.test.ts", ["it('x', (done) => {", "  request(app).get('/').expect(200, done)", "})"])
+  const ueMethod = checkIntegrityFile("foo.test.ts", ["it('x', () => {", "  test.expect(413, done)", "})"])
+  check(
+    "integrity-unterminated-expect-precision: supertest .expect() и method-expect не флагаются, severity error",
+    ueBare.some((f) => f.rule === "integrity/unterminated-expect" && f.severity === "error") &&
+      !ueSupertest.some((f) => f.rule === "integrity/unterminated-expect") &&
+      !ueMethod.some((f) => f.rule === "integrity/unterminated-expect"),
+    JSON.stringify({ bare: rules(ueBare), supertest: rules(ueSupertest), method: rules(ueMethod) }),
   )
 
   const soOnly = checkIntegrityFile("foo.test.ts", ['it("a", () => {', "  expect(x).toMatchSnapshot()", "  expect(y).toMatchInlineSnapshot(`z`)", "})"])

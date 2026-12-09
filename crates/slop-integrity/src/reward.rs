@@ -310,7 +310,7 @@ pub fn check_reward_and_chat(
     }
     if declarations >= 3 && mock_assertions >= 1 && value_assertions == 0 {
         if let Some(i) = first_mock {
-            push("integrity/mock-only-test", Severity::Warning, i, format!("{declarations} module mocks and {mock_assertions} mock-call assertion(s) with 0 value assertions"));
+            push("integrity/mock-only-test", Severity::Error, i, format!("{declarations} module mocks and {mock_assertions} mock-call assertion(s) with 0 value assertions"));
         }
     }
     findings

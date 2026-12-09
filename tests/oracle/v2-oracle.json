@@ -810,7 +810,7 @@
           "rel": "foo.test.ts",
           "line": 1,
           "rule": "integrity/empty-test",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -826,7 +826,7 @@
           "rel": "tests/test_x.py",
           "line": 1,
           "rule": "integrity/empty-test",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1302,7 +1302,7 @@
           "rel": "foo.test.ts",
           "line": 2,
           "rule": "integrity/unterminated-expect",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1319,7 +1319,7 @@
           "rel": "foo.test.ts",
           "line": 2,
           "rule": "integrity/unterminated-expect",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },

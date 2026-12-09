@@ -110,7 +110,7 @@ export const INTEGRITY_EXTRA_RULES = [
   {
     id: "integrity/mock-only-test",
     layer: "integrity",
-    severity: "warning",
+    severity: "error",
     message: "тест полностью состоит из моков и проверяет только факты их вызовов (0 проверок значений)",
     why: "Тесты, проверяющие только `toHaveBeenCalled` на тотальных моках, проходят даже при полностью сломанной логике.",
     instead: "проверять реальный возвращаемый результат или состояние системы без лишних моков",
@@ -158,7 +158,7 @@ export const INTEGRITY_EXTRA_RULES = [
   {
     id: "integrity/empty-test",
     layer: "integrity",
-    severity: "warning",
+    severity: "error",
     message: "тест с пустым телом (`it('x', () => {})` / `def test_x(): pass` / `...`)",
     why: "Пустой тест ничего не проверяет, но занимает место в отчёте и создаёт ложное ощущение покрытия.",
     instead: "добавить реальные утверждения о поведении или удалить пустой тест",
@@ -290,7 +290,7 @@ export const INTEGRITY_EXTRA_RULES = [
   {
     id: "integrity/unterminated-expect",
     layer: "integrity",
-    severity: "warning",
+    severity: "error",
     message: "expect() без матчера в тесте (голый expect(x) или .resolves/.rejects без toX)",
     why: "Голый expect(...) ничего не проверяет, а .resolves/.rejects без матчера возвращает необработанный промис — тест проходит впустую.",
     instead: "добавить матчер .toBe/.toEqual/... или await expect(p).rejects.toThrow()",
