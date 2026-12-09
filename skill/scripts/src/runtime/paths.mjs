@@ -38,13 +38,13 @@ export function selectedPath(path) {
   return lstatSync(path)
 }
 
-export function addSelected(out, path) {
+export function addSelected(out, path, limit = MAX_SELECTED_FILES) {
   out.add(path)
-  if (out.size > MAX_SELECTED_FILES) throw new Error("selection exceeds 10000 files")
+  if (out.size > limit) throw new Error(`selection exceeds ${limit} files`)
 }
 
 // Bounds directory traversal itself, not just the files returned to a scanner.
-export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skippedSegments = new Set(), out = new Set(), shouldEnter = () => true) {
+export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skippedSegments = new Set(), out = new Set(), shouldEnter = () => true, selectLimit = MAX_SELECTED_FILES) {
   const stack = dirs.map((dir) => ({ dir, depth: 0 })), visited = new Set()
   let count = 0
   while (stack.length > 0) {
@@ -63,7 +63,7 @@ export function walkMatchingFiles(dirs, root, predicate, excludePaths = [], skip
         if (isExcludedPath(rel, excludePaths)) continue
         if (entry.isDirectory()) {
           if (!skippedSegments.has(entry.name) && shouldEnter(entry.name, rel)) stack.push({ dir: full, depth: depth + 1 })
-        } else if (predicate(rel)) addSelected(out, full)
+        } else if (predicate(rel)) addSelected(out, full, selectLimit)
       }
     } finally { handle.closeSync() }
   }

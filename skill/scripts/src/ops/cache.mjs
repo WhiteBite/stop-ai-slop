@@ -3,7 +3,8 @@ import { SECURITY_RULES, RULES } from "../rules.mjs"
 import { PROSE_PROFILES } from "../profiles.mjs"
 import { detectCommentSlop, detectSecuritySlop } from "../detect.mjs"
 import { readScannableSnapshot } from "../runtime/diskio.mjs"
-import { assertScanCount, countScanBytes, scanProfile, scanRel } from "../runtime/git.mjs"
+import { assertScanCount, countScanBytes, scanProfile, scanRel, scanWarnOnce } from "../runtime/git.mjs"
+import { T } from "../runtime/i18n.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 
 // Private, process-local LRU; never read or write a cache file.
@@ -31,9 +32,11 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
   const findings = []
   let hits = 0, misses = 0, total = 0
   const policy = JSON.stringify([options?.maxLength ?? null, options?.ticketPattern ?? null, RULES.map((r) => [r.id, r.severity]), [...SECURITY_RULES].sort()])
+  let skippedOversize = 0
   for (const file of files) {
     const input = readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
+    if (input.skipped === "oversize") skippedOversize++
     if (input.text === null) continue
     const text = input.text, rel = scanRel(root, file)
     // Generated status is recomputed on every call; it may depend on changed metadata.
@@ -57,5 +60,6 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
     // Returned findings cannot mutate the private cached result.
     for (const finding of JSON.parse(serialized)) findings.push(finding)
   }
+  if (skippedOversize > 0) scanWarnOnce("oversize", T("scanOversizeSkipped", skippedOversize))
   return { findings, hits, misses }
 }

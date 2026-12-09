@@ -38,7 +38,7 @@ export function createScanContext({ paths = ["."], root, excludePaths = [], genC
     const key = keyFor(path)
     if (!records.has(key)) {
       const input = readScannableSnapshot(key)
-      records.set(key, { text: input.text, rawText: input.rawText, bytes: input.bytes, lines: undefined, generatedScan: undefined, generatedLogical: undefined })
+      records.set(key, { text: input.text, rawText: input.rawText, bytes: input.bytes, skipped: input.skipped ?? null, lines: undefined, generatedScan: undefined, generatedLogical: undefined })
     }
     return records.get(key)
   }

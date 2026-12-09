@@ -40,18 +40,37 @@ pub fn read_scannable(path: &Path) -> io::Result<Option<String>> {
     Ok(is_scannable(&text).then_some(text))
 }
 
+pub const SCAN_FILE_BYTES: u64 = 4 * 1024 * 1024;
+
+fn is_oversize(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| meta.len() > SCAN_FILE_BYTES)
+        .unwrap_or(false)
+}
+
 /// Bounded optimistic source read on Unix and Windows; other platforms retain the legacy reader.
-pub fn read_scannable_snapshot(path: &Path) -> io::Result<(Option<String>, usize)> {
-    #[cfg(any(unix, windows))]
-    let bytes = crate::stable_file::read_optional(path)
-        .map_err(io::Error::other)?
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "source file disappeared"))?
-        .bytes;
-    #[cfg(not(any(unix, windows)))]
-    let bytes = fs::read(path)?;
+/// Oversized inputs degrade to a skip flag instead of an error so one large file cannot abort the scan.
+pub fn read_scannable_snapshot(path: &Path) -> io::Result<(Option<String>, usize, bool)> {
+    if is_oversize(path) {
+        return Ok((None, 0, true));
+    }
+    let read = (|| {
+        #[cfg(any(unix, windows))]
+        return crate::stable_file::read_optional(path)
+            .map_err(io::Error::other)?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "source file disappeared"))
+            .map(|snapshot| snapshot.bytes);
+        #[cfg(not(any(unix, windows)))]
+        fs::read(path)
+    })();
+    let bytes = match read {
+        Ok(bytes) => bytes,
+        Err(_) if is_oversize(path) => return Ok((None, 0, true)),
+        Err(error) => return Err(error),
+    };
     let size = bytes.len();
     let text = decode_text(&bytes);
-    Ok((is_scannable(&text).then_some(text), size))
+    Ok((is_scannable(&text).then_some(text), size, false))
 }
 
 #[cfg(test)]
@@ -74,6 +93,22 @@ mod tests {
             "A\u{fffd}"
         );
         assert_eq!(decode_text(&[0xff, 0xfe, 0x00, 0xd8]), "\u{fffd}");
+    }
+
+    #[test]
+    fn oversize_snapshot_skips_instead_of_erroring() {
+        let dir = std::env::temp_dir().join(format!("slop-diskio-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let big = dir.join("big.ts");
+        fs::write(&big, vec![b'a'; 5 * 1024 * 1024]).unwrap();
+        let (text, size, skipped) = read_scannable_snapshot(&big).unwrap();
+        assert!(text.is_none() && size == 0 && skipped);
+        let small = dir.join("small.ts");
+        fs::write(&small, b"// alpha
+").unwrap();
+        let (text, _size, skipped) = read_scannable_snapshot(&small).unwrap();
+        assert!(text.is_some() && !skipped);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

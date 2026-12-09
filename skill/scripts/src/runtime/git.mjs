@@ -10,6 +10,7 @@ import { CLI_SKIPPED_SEGMENTS, PROFILES, profileFor } from "../profiles.mjs"
 import { detectCommentSlop, detectSecuritySlop, isCodePath } from "../detect.mjs"
 import { readScannableSnapshot } from "./diskio.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
+import { T } from "./i18n.mjs"
 
 const GIT_TIMEOUT_MS = 10000
 export const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
@@ -17,28 +18,74 @@ export function isProcessLimitError(error) {
   return error?.code === "ETIMEDOUT" || error?.code === "ENOBUFS" || error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || error?.signal != null
 }
 
+export const MAX_SCAN_FILES = 10000
+// Collection may exceed the scan cap so truncation can pick the first sorted slice deterministically.
+const SCAN_COLLECT_HARD_CAP = 100000
+
+// Scan-scope degradation warnings go to stderr once per process; stdout stays machine-parseable.
+const emittedScanWarnings = new Set()
+export function scanWarnOnce(key, message) {
+  if (emittedScanWarnings.has(key)) return
+  emittedScanWarnings.add(key)
+  console.error(message)
+}
+// Test hook: long-lived self-test processes scan many fixtures per key.
+export function resetScanWarnings() {
+  emittedScanWarnings.clear()
+}
+
+function runGitLsFiles(root, env, extraArgs) {
+  return execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard", ...extraArgs], {
+    ...GIT_OPTIONS,
+    cwd: root,
+    env,
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+}
+
+function parseGitLsFiles(out) {
+  let text
+  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-files emitted non-UTF-8 paths") }
+  if (text !== "" && !text.endsWith("\0")) throw new Error("git ls-files emitted incomplete paths")
+  // Embedded git repos surface as trailing-slash directory entries, never scannable files
+  const names = text.split("\0").filter((s) => s !== "" && !s.endsWith("/"))
+  if (names.length > 100000) throw new Error("git ls-files exceeds 100000 entries")
+  for (const name of names) {
+    if (name.length > 4096 || isAbsolute(name) || name.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && name.includes("\\"))) throw new Error("git ls-files emitted unsafe path")
+  }
+  return names
+}
+
 export function gitListedFiles(root, env = undefined) {
   try {
-    const out = execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-      ...GIT_OPTIONS,
-      cwd: root,
-      env,
-      maxBuffer: 32 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-    let text
-    try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-files emitted non-UTF-8 paths") }
-    if (text !== "" && !text.endsWith("\0")) throw new Error("git ls-files emitted incomplete paths")
-    // Embedded git repos surface as trailing-slash directory entries, never scannable files
-    const names = text.split("\0").filter((s) => s !== "" && !s.endsWith("/"))
-    if (names.length > 100000) throw new Error("git ls-files exceeds 100000 entries")
-    for (const name of names) {
-      if (name.length > 4096 || isAbsolute(name) || name.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && name.includes("\\"))) throw new Error("git ls-files emitted unsafe path")
-    }
-    return names
+    return parseGitLsFiles(runGitLsFiles(root, env, []))
   } catch (error) {
     if (isNotARepoError(error)) return null
     throw new Error(`git ls-files failed: ${gitErrorText(error)}`)
+  }
+}
+
+// Positive-only cache: a missing or moved worktree must not pin a stale negative answer.
+const externalToplevels = new Map()
+export function gitToplevelOf(dir, env = undefined) {
+  const key = resolve(dir)
+  if (externalToplevels.has(key)) return externalToplevels.get(key)
+  let top = null
+  try {
+    const out = execFileSync("git", ["-C", key, "rev-parse", "--show-toplevel"], { ...GIT_OPTIONS, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+    if (out !== "" && isAbsolute(out)) top = out
+  } catch { top = null }
+  if (top !== null && externalToplevels.size < 256) externalToplevels.set(key, top)
+  return top
+}
+
+// Pathspec-scoped ls-files against the external worktree so its .gitignore applies; null means the caller walks.
+function gitListedFilesUnder(toplevel, pathspec, env = undefined) {
+  try {
+    return parseGitLsFiles(runGitLsFiles(toplevel, env, ["--", pathspec]))
+  } catch {
+    return null
   }
 }
 
@@ -49,7 +96,7 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
     const abs = resolve(root, p), info = selectedPath(abs), rel = toRelPhysical(root, abs)
     if (isExcludedPath(rel, excludePaths)) continue
     if (!info.isDirectory()) {
-      if (profileFor(rel) !== null) addSelected(out, abs)
+      if (profileFor(rel) !== null) addSelected(out, abs, SCAN_COLLECT_HARD_CAP)
     } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
     else insideDirs.push(abs)
   }
@@ -70,16 +117,50 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
         const abs = join(root, rel)
         // Git includes deleted tracked paths; those are not working-tree scan inputs.
         if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
-        addSelected(out, abs)
+        addSelected(out, abs, SCAN_COLLECT_HARD_CAP)
       }
     } else outsideDirs.push(...insideDirs)
   }
-  walkMatchingFiles(outsideDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out)
-  return [...out].sort()
+  const walkDirs = []
+  for (const abs of outsideDirs) {
+    const toplevel = gitToplevelOf(abs, gitEnv)
+    let listed = null, relInRepo = null
+    if (toplevel !== null) {
+      relInRepo = toRelPhysical(toplevel, abs)
+      if (relInRepo === ".." || relInRepo.startsWith("../") || isAbsolute(relInRepo)) relInRepo = null
+      else listed = gitListedFilesUnder(toplevel, relInRepo === "" ? "." : `:(literal)${relInRepo}`, gitEnv)
+    }
+    if (listed === null || toplevel === null || relInRepo === null) {
+      walkDirs.push(abs)
+      continue
+    }
+    for (const name of listed) {
+      if (relInRepo !== "" && name !== relInRepo && !name.startsWith(relInRepo + "/")) continue
+      const fileAbs = join(toplevel, name)
+      const rel = toRelPhysical(root, fileAbs)
+      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
+      if (lstatSync(fileAbs, { throwIfNoEntry: false }) === undefined) continue
+      addSelected(out, fileAbs, SCAN_COLLECT_HARD_CAP)
+    }
+  }
+  walkMatchingFiles(walkDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out, () => true, SCAN_COLLECT_HARD_CAP)
+  return truncateScanScope([...out].sort())
 }
 
+// Degrades oversized scopes to the deterministic first slice instead of aborting the scan.
+export function truncateScanScope(files) {
+  if (files.length <= MAX_SCAN_FILES) return files
+  scanWarnOnce("truncated", T("scanScopeTruncated", MAX_SCAN_FILES, files.length))
+  return files.slice(0, MAX_SCAN_FILES)
+}
+
+// Kept under the old name for existing callers; now truncates in place with a warning instead of throwing.
 export function assertScanCount(files) {
-  if (files.length > 10000) throw new Error("scan scope exceeds 10000 files")
+  if (files.length > MAX_SCAN_FILES) {
+    scanWarnOnce("truncated", T("scanScopeTruncated", MAX_SCAN_FILES, files.length))
+    files.sort()
+    files.length = MAX_SCAN_FILES
+  }
 }
 export function countScanBytes(total, bytes) {
   const next = total + bytes
@@ -110,9 +191,11 @@ export function scanFileText(root, file, text, options = null, genCtx = null, sc
   const profile = scan?.profile(file) ?? scanProfile(file)
   const generated = scan ? scan.generated(file, "scan") : isGeneratedFile(rel, text, genCtx)
   const lines = scan !== null && scan.text(file) === text ? scan.lines(file) : text.replaceAll("\r\n", "\n").split("\n")
+  const baseOptions = scan?.detectOptions ?? options
+  const detectOpts = { ...(baseOptions ?? {}), filePath: rel }
   const visible = generated
     ? detectSecuritySlop(lines, profile, false, null)
-    : detectCommentSlop(lines, profile, false, null, scan?.detectOptions ?? options)
+    : detectCommentSlop(lines, profile, false, null, detectOpts)
   return visible.map((v) => ({ rel, ...v }))
 }
 
@@ -125,12 +208,15 @@ export function scanFiles(files, root, options = null, genCtx = null, scan = nul
     if (physicalRoot === undefined) physicalRoot = windowsPhysicalPath(root)
     return toRel(physicalRoot, windowsPhysicalPath(file))
   }
+  let skippedOversize = 0
   for (const file of files) {
     const input = scan?.record(file) ?? readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
+    if (input.skipped === "oversize") skippedOversize++
     if (input.text === null) continue
     findings.push(...scanFileText(root, file, input.text, scanOptions, genCtx, scan, relFor))
   }
+  if (skippedOversize > 0) scanWarnOnce("oversize", T("scanOversizeSkipped", skippedOversize))
   return findings
 }
 export function gitToplevel(root) {

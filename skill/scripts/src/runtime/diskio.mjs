@@ -9,10 +9,21 @@ export function readDisk(filePath) {
   const snapshot = readOptionalStableFile(filePath, `source ${filePath}`)
   return snapshot === null ? null : decodeText(snapshot.bytes)
 }
+export function isOversizeReadError(error) {
+  return error instanceof Error && error.message.includes("exceeds 4 MiB")
+}
+
+// Oversized inputs degrade to a skipped file; scanFiles counts and warns instead of aborting.
 export function readScannableSnapshot(file) {
-  const snapshot = readStableFile(file, `source ${file}`)
+  let snapshot
+  try {
+    snapshot = readStableFile(file, `source ${file}`)
+  } catch (error) {
+    if (isOversizeReadError(error)) return { text: null, bytes: 0, rawText: null, skipped: "oversize" }
+    throw error
+  }
   const text = decodeText(snapshot.bytes)
-  return { text: text.slice(0, 8192).includes("\u0000") ? null : text, bytes: snapshot.bytes.length, rawText: text }
+  return { text: text.slice(0, 8192).includes("\u0000") ? null : text, bytes: snapshot.bytes.length, rawText: text, skipped: null }
 }
 export function readScannable(file) {
   return readScannableSnapshot(file).text

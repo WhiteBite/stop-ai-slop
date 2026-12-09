@@ -706,11 +706,9 @@ const MAX_WALK_DEPTH: usize = 64;
 const MAX_GIT_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_SCAN_BYTES: usize = 256 * 1024 * 1024;
 
+// Inserts without a count cap; the bounded walk caps growth and the final sorted output truncates deterministically.
 fn add_file(files: &mut BTreeSet<PathBuf>, path: PathBuf) -> Result<(), String> {
     files.insert(path);
-    if files.len() > MAX_SCAN_FILES {
-        return Err("scan scope exceeds 10000 files".into());
-    }
     Ok(())
 }
 
@@ -750,6 +748,78 @@ fn walk(
         }
     }
     Ok(())
+}
+
+// External directories inside a git worktree list through that repo so its .gitignore applies; failure means walking.
+fn collect_external_git(root: &Path, dir: &Path, files: &mut BTreeSet<PathBuf>) -> bool {
+    let top = match git_process::run(&["rev-parse", "--show-toplevel"], dir, 4096) {
+        Ok(Some(out)) if out.success => match std::str::from_utf8(&out.stdout) {
+            Ok(text) if !text.trim().is_empty() => PathBuf::from(text.trim()),
+            _ => return false,
+        },
+        _ => return false,
+    };
+    if !top.is_absolute() {
+        return false;
+    }
+    let rel = relative(&top, dir);
+    if rel == ".." || rel.starts_with("../") {
+        return false;
+    }
+    let pathspec = if rel.is_empty() { ".".to_owned() } else { format!(":(literal){rel}") };
+    let out = match git_process::run(
+        &[
+            "-c",
+            "core.fsmonitor=false",
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+            &pathspec,
+        ],
+        &top,
+        MAX_GIT_OUTPUT,
+    ) {
+        Ok(Some(out)) if out.success => out,
+        _ => return false,
+    };
+    if out.stdout.len() > MAX_GIT_OUTPUT || (!out.stdout.is_empty() && !out.stdout.ends_with(&[0])) {
+        return false;
+    }
+    let mut count = 0usize;
+    for raw in out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty()) {
+        count += 1;
+        if count > MAX_WALK_ENTRIES {
+            return false;
+        }
+        let rel = match std::str::from_utf8(raw) {
+            Ok(rel) => rel,
+            Err(_) => return false,
+        };
+        if rel.ends_with('/') {
+            continue;
+        }
+        if !valid_git_path(rel) {
+            return false;
+        }
+        let file = top.join(rel);
+        let scan_rel = relative(root, &file);
+        if !is_code_path(&scan_rel, true) {
+            continue;
+        }
+        match fs::symlink_metadata(&file) {
+            Ok(_) => {
+                if add_file(files, file).is_err() {
+                    return false;
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+            Err(_) => return false,
+        }
+    }
+    true
 }
 
 fn valid_git_path(path: &str) -> bool {
@@ -836,18 +906,30 @@ fn collect_with_policy(
             }
         }
         for dir in dirs.iter().filter(|dir| !dir.starts_with(root)) {
-            walk(root, dir, &mut files, &mut walked)?;
+            if !collect_external_git(root, dir, &mut files) {
+                walk(root, dir, &mut files, &mut walked)?;
+            }
         }
     } else {
         if strict && (root.join(".git").exists() || env::var_os("GIT_DIR").is_some()) {
             return Err("git file listing failed; refusing to replace baseline".into());
         }
         for dir in &dirs {
-            walk(root, dir, &mut files, &mut walked)?;
+            if !collect_external_git(root, dir, &mut files) {
+                walk(root, dir, &mut files, &mut walked)?;
+            }
         }
     }
     let mut files: Vec<_> = files.into_iter().collect();
     files.sort_by(|a, b| slop_core::cmp_js_strings(&a.to_string_lossy(), &b.to_string_lossy()));
+    if files.len() > MAX_SCAN_FILES {
+        eprintln!(
+            "slop-gate: scan scope truncated to the first {} of {} files (sorted order)",
+            MAX_SCAN_FILES,
+            files.len()
+        );
+        files.truncate(MAX_SCAN_FILES);
+    }
     Ok(files)
 }
 
@@ -930,13 +1012,17 @@ fn scan_l1_unmasked(
         ScanMode::BaselineWrite | ScanMode::BaselinePrune
     );
     let mut total = 0usize;
+    let mut oversize = 0usize;
     for path in collect_with_policy(&root, &options.paths, strict)? {
         let rel = relative(&root, &path);
         if config.excluded(&rel) {
             continue;
         }
-        let (text, size) =
+        let (text, size, skipped_oversize) =
             read_scannable_snapshot(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if skipped_oversize {
+            oversize += 1;
+        }
         total = total.checked_add(size).ok_or("scan size overflow")?;
         if total > MAX_SCAN_BYTES {
             return Err("scan scope exceeds 256 MiB".into());
@@ -962,6 +1048,9 @@ fn scan_l1_unmasked(
             )
         };
         findings.extend(found);
+    }
+    if oversize > 0 {
+        eprintln!("slop-gate: skipped {oversize} file(s) exceeding 4 MiB");
     }
     Ok(config.apply(findings))
 }
