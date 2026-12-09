@@ -1,0 +1,84 @@
+# Strategy decision — 2026-05
+
+Decision owner: maintainer. Process: 3 independent strategy agents (evidence, market,
+engineering-economics) unanimously recommended retrenchment; 3 hostile critics attacked
+that consensus; the maintainer made the final calls. This document is the binding result.
+It supersedes contradictory implications in ROADMAP / V3_SPEC / REMAINING_WORK where they
+conflict; those documents get aligned in the first execution wave.
+
+## Mission
+
+Detect and gate the patterns of AI-generated slop across everything an agent produces:
+code, comments, prose, config, UI, docs. Not a comment linter, not only a
+fake-completion oracle. The breadth already built (8 layers) is the scope; the job now
+is validation and quality of what exists, not new surfaces.
+
+## Runtime direction: Rust is the target, Node is legacy
+
+Node is the legacy implementation. Rust is the target runtime. Direction of travel:
+
+1. Rust reaches full CLI/mode parity and becomes the primary shipped artifact
+   (single binary, no Node requirement).
+2. Node remains the reference implementation and fallback during migration; semantic
+   changes land in both until parity is complete, then Node freezes.
+3. Hook-path performance gap must be closed before Rust-primary: measured native
+   `--staged` is slower than Node (444ms vs 363ms) because Git subprocess overhead
+   dominates, not because of Rust itself. Full-scan native is already ~2.2x faster.
+4. The generator/oracle parity machinery is the migration's critical asset and is
+   maintained until cutover, then retired with Node.
+
+## Kotlin/detekt: maintenance-only canary
+
+No new features. CI triggers only on detector-semantics or detekt changes. It is the
+small independent implementation validating core L1 semantics, and a distribution
+channel into Kotlin builds. Revisit if parity maintenance pain outlives frozen semantics.
+
+## Freeze (ratchet, not prohibition)
+
+No new rules, layers, adapters, CLI flags, harnesses, trust machinery, or research
+surfaces. Allowed: correctness fixes, FP calibration, migration completion, validation
+of existing surfaces against real clients, deletions, documentation. Experimental/lab
+work may exist in-tree but must not become public product commitments, parity
+obligations, or release blockers.
+
+## Cut list — deleted before v3 ships (unreleased surfaces, no migration cost)
+
+- `slop_mcp_lint` vacuous trigger rule (`TRIGGER_RE` matches ordinary function words);
+  the hidden-unicode check folds into existing security scanning
+- trusted-receipt v2 key-ceremony machinery (`--attest*`, keyring/challenge/expect
+  flags, `--dev-keygen`, `--issue-challenge`) — no external signer/consumer exists;
+  v1 receipts and receipt-aware stop-check stay
+- `--diff-test` (in-process trusted JS execution without sandbox or deadline)
+- prompt-guard epistemic vibes (sycophancy/confirmation-trap regexes); shell-tamper
+  detection folds into integrity/stop-check if not redundant
+- `--trend`/`--record`/`--trend-file` — no evidence of operational use; recreatable
+
+Kept: verify/check-receipt v1, receipt-aware stop-check, diff-scoped mutation
+(experimental labeling), UI static/wiring/render machinery (frozen, no new taste rules),
+ecosystem folded into doctor rather than shipped as its own public surface.
+
+Deletion method: archive tag `archive/pre-v3-research` first, then separate green PRs,
+no tombstones, no migration theater.
+
+## Validation posture
+
+- The product claims only what is measured. Public copy must distinguish stable
+  surfaces (validated) from lab surfaces (experimental) — README honesty pass is part
+  of wave 1.
+- Integrity rules promote to error/default-blocking one at a time, per-rule precision
+  evidence required (V3_SPEC 95% bar). The dogfood config must not downgrade a rule
+  that public copy calls blocking.
+- External adoption is an optional side effect, not the organizing goal. The maintainer
+  is the proven user; disposition of frozen surfaces follows measured personal use.
+
+## What this rejects
+
+- Plugin-platform expansion (no users, unvalidated integrations multiply dishonestly)
+- Status quo multi-implementation parity firefighting as a permanent state
+- Fake-completion-oracle hero positioning (credibility trap: adversarial claim with
+  accidental-pattern implementation, crowded niche, harness vendors own execution
+  evidence)
+- Deleting verify/mutation wholesale (they are the coherence of the agent-harness
+  thesis)
+- One-shot deletion waves (they destroy the green validation signal needed to delete
+  safely)
