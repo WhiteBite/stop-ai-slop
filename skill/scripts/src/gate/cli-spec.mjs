@@ -1,4 +1,164 @@
+import { existsSync } from "node:fs"
 import { isAbsolute, relative, resolve, sep } from "node:path"
+
+// Subcommands expand to flag forms (one execution path); an existing same-named path shadows the subcommand.
+export const SUBCOMMANDS = {
+  fix: { expand: ["--fix"] },
+  baseline: {
+    actions: {
+      write: ["--baseline-write"],
+      prune: ["--baseline-prune"],
+      merge: ["--baseline-write", "--merge"],
+      reset: ["--baseline-write", "--reset"],
+    },
+  },
+  hook: {
+    actions: {
+      "pre-tool": ["--pre-tool"],
+      "stdin-path": ["--stdin-path"],
+      "pre-commit": ["--staged"],
+      "commit-msg": { expand: ["--prose", "--commit-msg"], valueFlag: "--input" },
+      "stop-check": ["--stop-check"],
+      "prompt-guard": ["--prompt-guard"],
+    },
+  },
+  install: { expand: ["--install"], actions: { hooks: ["--install-hooks"], rules: ["--install-rules"] } },
+  uninstall: { expand: ["--uninstall"], actions: { hooks: ["--uninstall-hooks"], rules: ["--uninstall-rules"] } },
+  bench: { expand: ["--bench"], actions: { write: ["--bench-write"] } },
+  detbench: { expand: ["--detbench"] },
+  doctor: { expand: ["--doctor"] },
+  ecosystem: { expand: ["--ecosystem"] },
+  mcp: { expand: ["--mcp"] },
+  explain: { expand: ["--explain"] },
+  audit: { expand: ["--audit"] },
+  mutate: { expand: ["--mutate"] },
+  policy: { expand: ["--policy"] },
+  staged: { expand: ["--staged"] },
+  diff: { expand: ["--diff"] },
+  harness: { expand: ["--harness"] },
+  arch: { expand: ["--arch"] },
+  integrity: { expand: ["--integrity"] },
+  drift: { expand: ["--drift"] },
+  clones: { expand: ["--clones"] },
+  ui: { expand: ["--ui"] },
+  prose: { expand: ["--prose"] },
+  verify: { expand: ["--verify"] },
+  trend: { expand: ["--trend"] },
+  "stop-check": { expand: ["--stop-check"] },
+  "prompt-guard": { expand: ["--prompt-guard"] },
+  "diff-test": { expand: ["--diff-test"] },
+  "check-receipt": { expand: ["--check-receipt"] },
+  "report-unused-ignores": { expand: ["--report-unused-ignores"] },
+  "dev-keygen": { expand: ["--dev-keygen"] },
+  "issue-challenge": { expand: ["--issue-challenge"] },
+  help: { expand: ["--help"] },
+  version: { expand: ["--version"] },
+  "self-test": { expand: ["--self-test"] },
+}
+
+function levenshtein(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]
+    row[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const cur = row[j]
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+      prev = cur
+    }
+  }
+  return row[b.length]
+}
+
+function editDistance(a, b) {
+  const plain = levenshtein(a, b)
+  for (let i = 0; i < a.length - 1; i++) {
+    if (a[i] !== a[i + 1]) {
+      const swapped = a.slice(0, i) + a[i + 1] + a[i] + a.slice(i + 2)
+      if (levenshtein(swapped, b) < plain) return Math.min(plain, levenshtein(swapped, b) + 1)
+    }
+  }
+  return plain
+}
+
+export function closestSubcommand(word) {
+  let best = null
+  let bestDistance = Infinity
+  for (const name of Object.keys(SUBCOMMANDS)) {
+    const distance = editDistance(word, name)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = name
+    }
+  }
+  const threshold = best !== null && best.length > 5 ? 2 : 1
+  return bestDistance <= threshold ? best : null
+}
+
+function actionExpansion(spec) {
+  return Array.isArray(spec) ? { expand: spec, valueFlag: undefined } : spec
+}
+
+// Canonical subcommand section appended to --help; derived from SUBCOMMANDS so the two never drift.
+export function renderSubcommandHelp(lang) {
+  const rows = []
+  for (const [name, spec] of Object.entries(SUBCOMMANDS)) {
+    let usage = name
+    if (spec.actions !== undefined) {
+      const names = Object.keys(spec.actions)
+      usage = spec.expand === undefined ? `${name} <${names.join("|")}>` : `${name} [${names.join("|")}]`
+    }
+    const flags = new Set()
+    if (spec.expand !== undefined) for (const flag of spec.expand) flags.add(flag)
+    if (spec.actions !== undefined) {
+      for (const action of Object.values(spec.actions)) for (const flag of actionExpansion(action).expand) flags.add(flag)
+    }
+    rows.push(`  ${usage.padEnd(38)} ${[...flags].join(" ")}`)
+  }
+  const header = lang === "en" ? "Canonical subcommands (flag forms are permanent aliases — one execution path):" : "Канонические подкоманды (флаговые формы — постоянные алиасы, единый путь исполнения):"
+  const note =
+    lang === "en"
+      ? "  a same-named existing file/directory shadows the subcommand and stays a positional path"
+      : "  существующий файл/каталог с тем же именем перекрывает подкоманду и остаётся позиционным путём"
+  return ["", header, ...rows, note]
+}
+
+// Expand a leading subcommand into flag form before lexing; near-miss unknown words fail with did-you-mean.
+export function expandSubcommand(argv) {
+  const first = argv[0]
+  if (first === undefined || first === "scan" || first.startsWith("-")) return { argv }
+  const spec = SUBCOMMANDS[first]
+  const shadowed = existsSync(resolve(process.cwd(), first))
+  if (spec === undefined) {
+    if (!shadowed) {
+      const suggestion = closestSubcommand(first)
+      if (suggestion !== null) return { error: `slop-gate: unknown command '${first}' — did you mean '${suggestion}'?` }
+    }
+    return { argv }
+  }
+  if (shadowed) return { argv }
+  const rest = argv.slice(1)
+  if (spec.actions !== undefined) {
+    const second = rest[0]
+    if (second !== undefined && !second.startsWith("-")) {
+      const action = spec.actions[second]
+      if (action === undefined) {
+        const names = Object.keys(spec.actions).join(", ")
+        const suffix = spec.expand !== undefined ? `; bare '${first}' maps to ${spec.expand.join(" ")}` : ""
+        return { error: `slop-gate: unknown ${first} subaction '${second}' — valid: ${names}${suffix}` }
+      }
+      const { expand, valueFlag } = actionExpansion(action)
+      const tail = rest.slice(1)
+      if (valueFlag !== undefined && tail[0] !== undefined && !tail[0].startsWith("-")) {
+        return { argv: [...expand, valueFlag, tail[0], ...tail.slice(1)] }
+      }
+      return { argv: [...expand, ...tail] }
+    }
+    if (spec.expand === undefined) return { error: `slop-gate: '${first}' requires a subaction: ${Object.keys(spec.actions).join(", ")}` }
+    return { argv: [...spec.expand, ...rest] }
+  }
+  return { argv: [...spec.expand, ...rest] }
+}
 
 const VALUE_FLAGS = new Set([
   "--format",
@@ -198,7 +358,9 @@ function validateLexedValues(tokens) {
 }
 
 export function tokenizeArgv(argv) {
-  const lexed = lexArgv(argv)
+  const expanded = expandSubcommand(argv)
+  if (expanded.error !== undefined) return { error: expanded.error }
+  const lexed = lexArgv(expanded.argv)
   if (lexed.error) return lexed
   const invalid = validateLexedValues(lexed.tokens)
   if (invalid !== null) return { error: invalid }

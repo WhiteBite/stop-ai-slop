@@ -1,6 +1,5 @@
 import { assertStagedConsistency } from "../gate/staged-consistency.mjs"
 import { resolve } from "node:path"
-import { parseDiffChanges } from "../integrity/checks.mjs"
 import { HELP_EN, HELP_RU } from "../../messages.mjs"
 import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from "./git.mjs"
 import { runDiffGate } from "../gate/diffgate.mjs"
@@ -10,38 +9,12 @@ import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFi
 import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
-import { cmdInstall, cmdInstallHooks, cmdInstallRules } from "../ops/install.mjs"
-import { cmdUninstall, cmdUninstallHooks, cmdUninstallRules } from "../ops/uninstall.mjs"
-import { cmdFix } from "../ops/fix.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
 import { cmdAudit } from "../gate/audit.mjs"
-import { cmdMcp } from "../gate/mcp.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
-import { cmdBench } from "../ops/bench.mjs"
-import { cmdDetBench } from "../ops/detbench.mjs"
-import { cmdDoctor } from "../ops/doctor.mjs"
-import { cmdEcosystem } from "../ops/ecosystem.mjs"
-import {
-  cmdArch,
-  cmdCheckReceipt,
-  cmdClones,
-  cmdDiffTest,
-  cmdDrift,
-  cmdHarness,
-  cmdIntegrity,
-  cmdMutate,
-  cmdPromptGuard,
-  cmdProse,
-  cmdStopCheck,
-  cmdTrend,
-  cmdUi,
-  cmdUnusedIgnores,
-  cmdVerify,
-} from "./harness.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
-import { generateDevKeypair, issueChallenge, keyringEntry, keyringJson, trustedKeyFileJson } from "../layers/verify/trusted.mjs"
 import { writeFileSync } from "node:fs"
-import { adaptTokensForPathBase, argvFromTokens, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
+import { adaptTokensForPathBase, argvFromTokens, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, renderSubcommandHelp, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 export { CLI_SPEC, normalizeArgv, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 
 function countStaleBaseline(baseline, findings) {
@@ -146,7 +119,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   return failsGate(fresh, strict) ? 1 : 0
 }
 
-export function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
+export async function cmdStaged(strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -158,7 +131,10 @@ export function cmdStaged(strict = false, format = "text", annotations = false, 
   let diff
   try {
     diff = gitStagedDiff(root)
-    if (diff !== null) assertStagedConsistency(root, parseDiffChanges(diff))
+    if (diff !== null) {
+      const { parseDiffChanges } = await import("../integrity/checks.mjs")
+      assertStagedConsistency(root, parseDiffChanges(diff))
+    }
   } catch (error) {
     console.error(T("gitError", error.message))
     return 2
@@ -437,7 +413,8 @@ function parseHarnessOpts(argv, base) {
 }
 
 export function cmdUsage() {
-  console.log((currentLang() === "en" ? HELP_EN : HELP_RU).join("\n"))
+  const lang = currentLang()
+  console.log([...(lang === "en" ? HELP_EN : HELP_RU), ...renderSubcommandHelp(lang)].join("\n"))
   return 0
 }
 
@@ -446,14 +423,17 @@ export const positionalPaths = (argv) => {
   return paths.length > 0 ? paths : ["."]
 }
 
+// Mode modules load lazily so hook invocations skip the harness/ops module graph
 const harnessMode =
-  (fn, withPaths = true) =>
-  (argv, base) => {
+  (exportName, withPaths = true) =>
+  async (argv, base) => {
     const parsed = parseHarnessOpts(argv, base)
-    return parsed === null ? 2 : withPaths ? fn(positionalPaths(parsed.rest), parsed.opts) : fn(parsed.opts)
+    if (parsed === null) return 2
+    const fn = (await import("./harness.mjs"))[exportName]
+    return withPaths ? fn(positionalPaths(parsed.rest), parsed.opts) : fn(parsed.opts)
   }
 
-function verifyMode(argv, base) {
+async function verifyMode(argv, base) {
   const allowed = new Set(["--verify", "--cmd", "--receipt", "--verify-timeout-ms", "--attest", "--attest-key", "--attest-key-id", "--attest-verifier", "--attest-policy", "--challenge"])
   const values = new Set(["--cmd", "--receipt", "--verify-timeout-ms", "--attest-key", "--attest-key-id", "--attest-verifier", "--attest-policy", "--challenge"])
   for (let i = 0; i < argv.length; i++) {
@@ -474,10 +454,10 @@ function verifyMode(argv, base) {
     console.error("slop-gate: duplicate or unsupported --verify option")
     return 2
   }
-  return cmdVerify(parsed.opts)
+  return (await import("./harness.mjs")).cmdVerify(parsed.opts)
 }
 
-function mutationMode(argv, base) {
+async function mutationMode(argv, base) {
   const allowed = new Set(["--mutate", "--staged", "--diff", "--test-cmd", "--max-mutants", "--mutation-timeout-ms", "--strict", "--annotations", "--terse"])
   const values = new Set(["--diff", "--test-cmd", "--max-mutants", "--mutation-timeout-ms"])
   for (let i = 0; i < argv.length; i++) {
@@ -498,7 +478,7 @@ function mutationMode(argv, base) {
     console.error("slop-gate: --mutate does not combine scope flags, paths, or other modes")
     return 2
   }
-  return cmdMutate(paths.length ? paths : ["."], opts)
+  return (await import("./harness.mjs")).cmdMutate(paths.length ? paths : ["."], opts)
 }
 
 function installOptions(argv) {
@@ -508,25 +488,26 @@ function installOptions(argv) {
 
 export const MODES = [
   ["--version", () => (console.log(toolVersion()), 0)],
-  ["--install", (argv, { strict }) => cmdInstall(strict, installOptions(argv))],
-  ["--install-hooks", (argv) => cmdInstallHooks(argv.includes("--epistemic"), installOptions(argv))],
-  ["--install-rules", () => cmdInstallRules()],
-  ["--uninstall", () => cmdUninstall()],
-  ["--uninstall-hooks", (argv) => cmdUninstallHooks(argv.includes("--epistemic"))],
-  ["--uninstall-rules", () => cmdUninstallRules()],
-  ["--fix", (argv, { strict }) => cmdFix(positionalPaths(argv), { dryRun: argv.includes("--dry-run"), strict })],
-  ["--harness", harnessMode(cmdHarness)],
-  ["--arch", harnessMode(cmdArch)],
-  ["--integrity", harnessMode(cmdIntegrity)],
-  ["--drift", harnessMode(cmdDrift)],
-  ["--clones", harnessMode(cmdClones)],
-  ["--report-unused-ignores", harnessMode(cmdUnusedIgnores)],
-  ["--ui", harnessMode(cmdUi)],
+  ["--install", async (argv, { strict }) => (await import("../ops/install.mjs")).cmdInstall(strict, installOptions(argv))],
+  ["--install-hooks", async (argv) => (await import("../ops/install.mjs")).cmdInstallHooks(argv.includes("--epistemic"), installOptions(argv))],
+  ["--install-rules", async () => (await import("../ops/install.mjs")).cmdInstallRules()],
+  ["--uninstall", async () => (await import("../ops/uninstall.mjs")).cmdUninstall()],
+  ["--uninstall-hooks", async (argv) => (await import("../ops/uninstall.mjs")).cmdUninstallHooks(argv.includes("--epistemic"))],
+  ["--uninstall-rules", async () => (await import("../ops/uninstall.mjs")).cmdUninstallRules()],
+  ["--fix", async (argv, { strict }) => (await import("../ops/fix.mjs")).cmdFix(positionalPaths(argv), { dryRun: argv.includes("--dry-run"), strict })],
+  ["--harness", harnessMode("cmdHarness")],
+  ["--arch", harnessMode("cmdArch")],
+  ["--integrity", harnessMode("cmdIntegrity")],
+  ["--drift", harnessMode("cmdDrift")],
+  ["--clones", harnessMode("cmdClones")],
+  ["--report-unused-ignores", harnessMode("cmdUnusedIgnores")],
+  ["--ui", harnessMode("cmdUi")],
   ["--verify", verifyMode],
-  ["--check-receipt", harnessMode(cmdCheckReceipt, false)],
+  ["--check-receipt", harnessMode("cmdCheckReceipt", false)],
   [
     "--dev-keygen",
-    (argv) => {
+    async (argv) => {
+      const { generateDevKeypair, keyringEntry, keyringJson, trustedKeyFileJson } = await import("../layers/verify/trusted.mjs")
       const valueOf = (flag) => {
         const idx = argv.indexOf(flag)
         if (idx === -1) return undefined
@@ -560,7 +541,7 @@ export const MODES = [
   ],
   [
     "--issue-challenge",
-    (argv) => {
+    async (argv) => {
       const storeIdx = argv.indexOf("--challenge-store")
       const storeDir = storeIdx === -1 ? undefined : argv[storeIdx + 1]
       if (storeDir === undefined || storeDir.startsWith("--")) {
@@ -570,6 +551,7 @@ export const MODES = [
       const ttlIdx = argv.indexOf("--challenge-ttl-ms")
       const ttlMs = ttlIdx === -1 ? undefined : Number(argv[ttlIdx + 1])
       try {
+        const { issueChallenge } = await import("../layers/verify/trusted.mjs")
         const issued = issueChallenge(resolve(process.cwd(), storeDir), ttlMs === undefined ? {} : { ttlMs })
         console.log(JSON.stringify(issued))
         return 0
@@ -580,11 +562,11 @@ export const MODES = [
     },
   ],
   ["--mutate", mutationMode],
-  ["--diff-test", harnessMode(cmdDiffTest, false)],
-  ["--prose", harnessMode(cmdProse)],
-  ["--stop-check", harnessMode(cmdStopCheck, false)],
-  ["--prompt-guard", harnessMode(cmdPromptGuard, false)],
-  ["--trend", harnessMode(cmdTrend)],
+  ["--diff-test", harnessMode("cmdDiffTest", false)],
+  ["--prose", harnessMode("cmdProse")],
+  ["--stop-check", harnessMode("cmdStopCheck", false)],
+  ["--prompt-guard", harnessMode("cmdPromptGuard", false)],
+  ["--trend", harnessMode("cmdTrend")],
   ["--staged", (argv, { strict, format, annotations, fixSuggestions, terse, importPaths }) => cmdStaged(strict, format, annotations, fixSuggestions, terse, importPaths)],
   [
     "--diff",
@@ -599,8 +581,8 @@ export const MODES = [
   ],
   ["--help", () => cmdUsage()],
   ["--policy", () => cmdPolicy()],
-  ["--doctor", () => cmdDoctor()],
-  ["--ecosystem", (argv, { format }) => cmdEcosystem({ format })],
+  ["--doctor", async () => (await import("../ops/doctor.mjs")).cmdDoctor()],
+  ["--ecosystem", async (argv, { format }) => (await import("../ops/ecosystem.mjs")).cmdEcosystem({ format })],
   [
     "--audit",
     (argv) => {
@@ -609,11 +591,11 @@ export const MODES = [
     },
   ],
   ["--baseline-prune", (argv) => cmdScan(positionalPaths(argv), { prune: true })],
-  ["--bench-write", () => cmdBench(true)],
-  ["--bench", () => cmdBench(false)],
-  ["--detbench", () => cmdDetBench()],
+  ["--bench-write", async () => (await import("../ops/bench.mjs")).cmdBench(true)],
+  ["--bench", async () => (await import("../ops/bench.mjs")).cmdBench(false)],
+  ["--detbench", async () => (await import("../ops/detbench.mjs")).cmdDetBench()],
   ["--stdin-path", (argv) => cmdStdinPath(argv.includes("--fix-suggestions"))],
-  ["--mcp", () => cmdMcp()],
+  ["--mcp", async () => (await import("../gate/mcp.mjs")).cmdMcp()],
   ["--pre-tool", () => cmdPreTool()],
 ]
 

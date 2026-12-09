@@ -95,22 +95,24 @@ Error-правила блокируют (exit 1, write-time gate бросает 
 
 ```
 git clone https://github.com/WhiteBite/stop-ai-slop && cd stop-ai-slop
-node skill/scripts/scan.mjs --self-test       # саботаж-тест детектора
+node skill/scripts/scan.mjs self-test         # саботаж-тест детектора
 node skill/scripts/scan.mjs scan .            # полное сканирование всех поддерживаемых языков (см. «Языковые профили»)
-node skill/scripts/scan.mjs --staged          # только добавленные строки из git diff --cached
-node skill/scripts/scan.mjs --diff <ref>      # добавленные строки файлов, отслеживаемых в репо, относительно ref; неотслеживаемые файлы не видны
-node skill/scripts/scan.mjs --fix --dry-run   # превью механических правок unified-диффом, ничего не меняя
-node skill/scripts/scan.mjs --fix             # применить механические правки, затем рескан и отчёт об остатке
-node skill/scripts/scan.mjs --strict          # warning тоже блокируют гейт (exit 1)
-node skill/scripts/scan.mjs --install         # npm scripts + pre-commit/commit-msg hooks в текущем репо
-node skill/scripts/scan.mjs --install --strict  # то же самое, но hooks запускают --strict
-node skill/scripts/scan.mjs --install-hooks     # написать конфиги хуков агентов (Codex CLI, VS Code Copilot local hooks, Devin CLI) + напечатать сниппеты настроек для Gemini CLI / Qwen Code
-node skill/scripts/scan.mjs --install-rules     # сгенерировать файлы инструкций агентов из таблицы RULES (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, отмеченный блок в .github/copilot-instructions.md)
-node skill/scripts/scan.mjs --baseline-write    # записать текущие находки в baseline
-node skill/scripts/scan.mjs --baseline-prune    # удалить из baseline записи без живых находок
-node skill/scripts/scan.mjs --doctor            # диагностика окружения: node, git, путь сканера в pre-commit hook, конфиг, baseline
-node skill/scripts/scan.mjs --help              # справка по всем флагам
+node skill/scripts/scan.mjs staged            # только добавленные строки из git diff --cached
+node skill/scripts/scan.mjs diff <ref>        # добавленные строки файлов, отслеживаемых в репо, относительно ref; неотслеживаемые файлы не видны
+node skill/scripts/scan.mjs fix --dry-run     # превью механических правок unified-диффом, ничего не меняя
+node skill/scripts/scan.mjs fix               # применить механические правки, затем рескан и отчёт об остатке
+node skill/scripts/scan.mjs scan --strict     # warning тоже блокируют гейт (exit 1)
+node skill/scripts/scan.mjs install           # npm scripts + pre-commit/commit-msg hooks в текущем репо
+node skill/scripts/scan.mjs install --strict  # то же самое, но hooks запускают --strict
+node skill/scripts/scan.mjs install hooks     # написать конфиги хуков агентов (Codex CLI, VS Code Copilot local hooks, Devin CLI) + напечатать сниппеты настроек для Gemini CLI / Qwen Code
+node skill/scripts/scan.mjs install rules     # сгенерировать файлы инструкций агентов из таблицы RULES (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, отмеченный блок в .github/copilot-instructions.md)
+node skill/scripts/scan.mjs baseline write    # записать текущие находки в baseline
+node skill/scripts/scan.mjs baseline prune    # удалить из baseline записи без живых находок
+node skill/scripts/scan.mjs doctor            # диагностика окружения: node, git, путь сканера в pre-commit hook, конфиг, baseline
+node skill/scripts/scan.mjs help              # справка по всем подкомандам и флагам
 ```
+
+Первое слово каждой команды выше — каноническая подкоманда. Подкоманды — синтаксический сахар над постоянными флаговыми формами: `fix` = `--fix`, `staged` = `--staged`, `baseline write` = `--baseline-write`, `baseline merge`/`reset` добавляют `--merge`/`--reset`, `install hooks`/`rules` = `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` = `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` = `--bench-write`, остальные режимы — просто флаг без дефисов (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `trend`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `diff-test`, `check-receipt`, `stop-check`, `prompt-guard`, `report-unused-ignores`). Обе формы раскрываются в один путь исполнения — скрипты и хуки на флаговых формах работают всегда: это постоянные алиасы, а не deprecated. Неизвестное первое слово, похожее на подкоманду, падает с подсказкой did-you-mean; существующий файл или каталог с именем подкоманды перекрывает её и сканируется как позиционный путь — `stop-ai-slop ui` в репо с каталогом `ui/` по-прежнему сканирует этот каталог (используйте `./ui` для ясности или `--ui` для флаговой формы).
 
 После `npm i -D stop-ai-slop` каждая команда `node skill/scripts/scan.mjs …` выше доступна и как `npx stop-ai-slop …`.
 

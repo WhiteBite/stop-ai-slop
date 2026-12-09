@@ -44,6 +44,79 @@ export default async function ({ check, selfPath }) {
     rmSync(dir, { recursive: true, force: true })
   }
 
+  const subDir = tempRepo("slop-gate-subcommands-")
+  try {
+    writeFileSync(join(subDir, "slop.ts"), "// first line of the block\n// second line of the block\nconst x = 1\n")
+    writeFileSync(join(subDir, "clean.ts"), "const x = 1\n")
+    const fixFlag = runCli(["--fix", "--dry-run", "."], subDir, enEnv)
+    const fixSub = runCli(["fix", "--dry-run", "."], subDir, enEnv)
+    check(
+      "cli-coherence: subcommand fix expands to the flag form byte-identically",
+      fixSub.status === fixFlag.status && fixSub.out === fixFlag.out && fixSub.out.includes("slop.ts"),
+      `flag ${fixFlag.status} vs sub ${fixSub.status}`,
+    )
+    const scanSub = runCli(["scan", "clean.ts"], subDir, enEnv)
+    const scanDefault = runCli(["clean.ts"], subDir, enEnv)
+    check(
+      "cli-coherence: scan command and bare positional agree",
+      scanSub.status === scanDefault.status && scanSub.out === scanDefault.out,
+      `scan ${scanSub.status} vs bare ${scanDefault.status}`,
+    )
+    const typo = runCli(["fxi"], subDir, enEnv)
+    check(
+      "cli-coherence: unknown leading word close to a subcommand fails with did-you-mean",
+      typo.status === 2 && typo.out.includes("did you mean 'fix'"),
+      `exit ${typo.status}: ${typo.out}`,
+    )
+    const bareBaseline = runCli(["baseline"], subDir, enEnv)
+    const bogusBaseline = runCli(["baseline", "bogus"], subDir, enEnv)
+    check(
+      "cli-coherence: baseline requires a known subaction",
+      bareBaseline.status === 2 && bareBaseline.out.includes("requires a subaction") && bogusBaseline.status === 2 && bogusBaseline.out.includes("unknown baseline subaction 'bogus'"),
+      `bare ${bareBaseline.status}, bogus ${bogusBaseline.status}: ${bogusBaseline.out}`,
+    )
+    const writeSub = runCli(["baseline", "write"], subDir, enEnv)
+    const writeFlag = runCli(["--baseline-write", "--force"], subDir, enEnv)
+    check(
+      "cli-coherence: baseline write subaction maps to --baseline-write",
+      writeSub.status === 0 && writeSub.out.includes("baseline written") && writeFlag.status === 0,
+      `sub ${writeSub.status}: ${writeSub.out}; flag ${writeFlag.status}: ${writeFlag.out}`,
+    )
+    const pruneSub = runCli(["baseline", "prune"], subDir, enEnv)
+    check("cli-coherence: baseline prune subaction runs", pruneSub.status === 0, `exit ${pruneSub.status}: ${pruneSub.out}`)
+    const hookBare = runCli(["hook"], subDir, enEnv)
+    check("cli-coherence: hook requires a subaction", hookBare.status === 2 && hookBare.out.includes("pre-tool"), `exit ${hookBare.status}: ${hookBare.out}`)
+    const explainSub = runCli(["explain", "multi-line-comment"], subDir, enEnv)
+    const explainFlag = runCli(["--explain", "multi-line-comment"], subDir, enEnv)
+    check(
+      "cli-coherence: explain subcommand consumes the rule id as the flag value",
+      explainSub.status === 0 && explainSub.out === explainFlag.out,
+      `sub ${explainSub.status} vs flag ${explainFlag.status}`,
+    )
+    mkdirSync(join(subDir, "fix"))
+    writeFileSync(join(subDir, "fix", "clean.ts"), "const x = 1\n")
+    const shadowed = runCli(["fix"], subDir, enEnv)
+    check(
+      "cli-coherence: an existing same-named directory shadows the subcommand and scans as a path",
+      shadowed.status === 0 && !shadowed.out.includes("unknown command"),
+      `exit ${shadowed.status}: ${shadowed.out.slice(0, 160)}`,
+    )
+    const hookInput = JSON.stringify({ tool_name: "Edit", tool_input: { file_path: "x.ts", old_string: "", new_string: "const a = 1\n" } })
+    const runHook = (args) => {
+      const res = spawnSync(process.execPath, [selfPath, ...args], { cwd: subDir, encoding: "utf8", input: hookInput, env: enEnv })
+      return { status: res.status ?? 1, out: `${res.stdout ?? ""}${res.stderr ?? ""}` }
+    }
+    const hookSubResult = runHook(["hook", "pre-tool"])
+    const hookFlagResult = runHook(["--pre-tool"])
+    check(
+      "cli-coherence: hook pre-tool matches --pre-tool",
+      hookSubResult.status === hookFlagResult.status && hookSubResult.out === hookFlagResult.out,
+      `sub ${hookSubResult.status} vs flag ${hookFlagResult.status}`,
+    )
+  } finally {
+    rmSync(subDir, { recursive: true, force: true })
+  }
+
   const pathDir = tempRepo("slop-gate-path-base-")
   try {
     mkdirSync(join(pathDir, "deep"), { recursive: true })

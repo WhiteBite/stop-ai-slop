@@ -97,22 +97,24 @@ Error rules block (exit 1; the write-time gate throws). Warning rules teach: the
 
 ```
 git clone https://github.com/WhiteBite/stop-ai-slop && cd stop-ai-slop
-node skill/scripts/scan.mjs --self-test       # detector sabotage test
+node skill/scripts/scan.mjs self-test         # detector sabotage test
 node skill/scripts/scan.mjs scan .            # full scan: git-tracked + untracked non-ignored files, generated/binary/artifacts skipped
-node skill/scripts/scan.mjs --staged          # only lines added in git diff --cached
-node skill/scripts/scan.mjs --diff <ref>      # added lines of tracked files relative to <ref>; untracked files are invisible
-node skill/scripts/scan.mjs --fix --dry-run   # preview the mechanical fixes as a unified diff, change nothing
-node skill/scripts/scan.mjs --fix             # apply the mechanical fixes, then rescan and report what is left
-node skill/scripts/scan.mjs --strict          # warnings also block the gate (exit 1)
-node skill/scripts/scan.mjs --install         # npm scripts + pre-commit/commit-msg hooks in the current repo
-node skill/scripts/scan.mjs --install --strict  # same, but the hooks run --strict
-node skill/scripts/scan.mjs --install-hooks     # write agent hook configs (Codex CLI, VS Code Copilot local hooks, Devin CLI) + print settings snippets for Gemini CLI / Qwen Code
-node skill/scripts/scan.mjs --install-rules     # generate agent instruction files from the RULES table (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, marked block in .github/copilot-instructions.md)
-node skill/scripts/scan.mjs --baseline-write    # record current findings into the baseline
-node skill/scripts/scan.mjs --baseline-prune    # remove baseline entries with no live finding
-node skill/scripts/scan.mjs --doctor            # environment diagnostics: node, git, pre-commit hook path, config, baseline
-node skill/scripts/scan.mjs --help              # help for all flags
+node skill/scripts/scan.mjs staged            # only lines added in git diff --cached
+node skill/scripts/scan.mjs diff <ref>        # added lines of tracked files relative to <ref>; untracked files are invisible
+node skill/scripts/scan.mjs fix --dry-run     # preview the mechanical fixes as a unified diff, change nothing
+node skill/scripts/scan.mjs fix               # apply the mechanical fixes, then rescan and report what is left
+node skill/scripts/scan.mjs scan --strict     # warnings also block the gate (exit 1)
+node skill/scripts/scan.mjs install           # npm scripts + pre-commit/commit-msg hooks in the current repo
+node skill/scripts/scan.mjs install --strict  # same, but the hooks run --strict
+node skill/scripts/scan.mjs install hooks     # write agent hook configs (Codex CLI, VS Code Copilot local hooks, Devin CLI) + print settings snippets for Gemini CLI / Qwen Code
+node skill/scripts/scan.mjs install rules     # generate agent instruction files from the RULES table (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, marked block in .github/copilot-instructions.md)
+node skill/scripts/scan.mjs baseline write    # record current findings into the baseline
+node skill/scripts/scan.mjs baseline prune    # remove baseline entries with no live finding
+node skill/scripts/scan.mjs doctor            # environment diagnostics: node, git, pre-commit hook path, config, baseline
+node skill/scripts/scan.mjs help              # help for all subcommands and flags
 ```
+
+The leading word of every command above is a canonical subcommand. Subcommands are syntactic sugar for the permanent flag forms — `fix` is `--fix`, `staged` is `--staged`, `baseline write` is `--baseline-write`, `baseline merge`/`reset` add `--merge`/`--reset`, `install hooks`/`rules` are `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` are `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` is `--bench-write`, and every other mode flag drops its leading dashes (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `trend`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `diff-test`, `check-receipt`, `stop-check`, `prompt-guard`, `report-unused-ignores`). Both forms expand into one execution path, so scripts and hooks written against the flag forms keep working forever — the flag forms are permanent aliases, not deprecated. An unknown leading word close to a subcommand name fails with a did-you-mean hint; an existing file or directory with the same name as a subcommand shadows it and is scanned as a positional path, so `stop-ai-slop ui` in a repo with a `ui/` directory still scans that directory (use `./ui` for clarity or `--ui` for the unaliased form).
 
 Installed via npm (`npm i -D stop-ai-slop`), every `node skill/scripts/scan.mjs …` command above is also available as `npx stop-ai-slop …`.
 
