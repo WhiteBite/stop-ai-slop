@@ -211,7 +211,7 @@ export default function run(ctx) {
       '<html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><!-- TODO: hidden --><p>John Doerflinger</p><p>Jane Smith</p></body></html>',
     ]
     check("ui craft-floor negatives stay silent", craftNeg.every((t) => !checkUiFile("n.html", t).some((f) => ["ui/viewport-meta", "ui/dead-link", "ui/placeholder-as-label"].includes(f.rule) || (f.rule === "ui/placeholder-asset" && f.severity === "warning"))))
-    check("ui rules table has 15 rules across floor/reflex/finish", UI_RULES.length === 15)
+    check("ui rules table has 19 rules across floor/reflex/finish", UI_RULES.length === 19)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

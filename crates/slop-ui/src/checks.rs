@@ -9,7 +9,7 @@ use slop_core::{
     Finding, Severity,
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::OnceLock,
 };
 
@@ -70,6 +70,28 @@ pattern!(clock, COPY_LIVE_CLOCK_RE);
 pattern!(benefit, COPY_BENEFIT_RE);
 pattern!(fake_stat, COPY_FAKE_STAT_RE);
 pattern!(prop_bool_name, PROP_BOOL_NAME_RE);
+pattern!(token_var_ref, TOKEN_VAR_REF_RE);
+pattern!(token_var_use, TOKEN_VAR_USE_RE);
+pattern!(token_hex, TOKEN_HEX_RE);
+pattern!(token_colorfn, TOKEN_COLORFN_RE);
+pattern!(token_px, TOKEN_PX_RE);
+pattern!(token_class, TOKEN_CLASS_RE);
+pattern!(token_quoted, TOKEN_QUOTED_RE);
+pattern!(token_arb, TOKEN_ARBITRARY_RE);
+pattern!(token_arb_dim, TOKEN_ARB_DIM_RE);
+pattern!(token_scale_prop, TOKEN_SCALE_PROP_RE);
+pattern!(token_dim_prop, TOKEN_DIM_PROP_RE);
+pattern!(token_scale_util, TOKEN_SCALE_UTIL_RE);
+pattern!(token_dim_util, TOKEN_DIM_UTIL_RE);
+pattern!(token_color_util, TOKEN_COLOR_UTIL_RE);
+pattern!(token_radius_util, TOKEN_RADIUS_UTIL_RE);
+pattern!(token_css_comment, TOKEN_CSS_COMMENT_RE);
+pattern!(token_url_strip, TOKEN_URL_STRIP_RE);
+pattern!(token_js_comment, TOKEN_JS_COMMENT_RE);
+pattern!(token_style_attr, TOKEN_STYLE_ATTR_RE);
+pattern!(token_style_obj, TOKEN_STYLE_OBJ_RE);
+pattern!(token_style_pair, TOKEN_STYLE_PAIR_RE);
+pattern!(token_camel_prop, TOKEN_CAMEL_PROP_RE);
 pattern!(css_var, CSS_VAR_DEF_RE);
 local!(css_ext, r"\.(?:css|scss)$", "i");
 local!(markup_ext, r"\.(?:html|htm|jsx|tsx|vue|svelte|astro)$", "i");
@@ -115,6 +137,7 @@ local!(label_open, r"<label", "i");
 local!(label_close, r"</label", "i");
 local!(color_key, r"(?:color|text|fg|bg|surface|accent|brand)", "i");
 local!(radius_key, r"radius", "i");
+local!(token_dim_val, r"^(-?\d+(?:\.\d+)?)(px|rem)$", "i");
 
 #[derive(Debug)]
 struct Hit {
@@ -244,6 +267,27 @@ fn fix_hint(rule: &str, project: Option<&ProjectContext>) -> Option<String> {
         if let Some(path) = &project.design_md {
             return Some(format!("follow palette & typography defined in {path}"));
         }
+    }
+    let src = project
+        .sources
+        .first()
+        .map_or(String::new(), |s| format!(" ({s})"));
+    if rule == "ui/token-broken-ref" {
+        return Some(format!(
+            "define the custom property in the theme or fix the var() name{src}"
+        ));
+    }
+    if rule.starts_with("ui/token-") {
+        let names: Vec<_> = project.tokens.iter().take(3).map(|(k, _)| k.as_str()).collect();
+        if !names.is_empty() {
+            return Some(format!(
+                "replace the raw value with a declared token ({}){src}",
+                names.join(", ")
+            ));
+        }
+        return Some(format!(
+            "replace the raw value with a token declared in the project theme{src}"
+        ));
     }
     None
 }
@@ -449,6 +493,233 @@ fn blank_markup_comments(lines: &[&str]) -> Vec<String> {
     out
 }
 
+fn blank_css_comments(text: &str) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut out = units.clone();
+    for m in token_css_comment().find_from_ucs2(&units, 0) {
+        for i in m.range.clone() {
+            if units[i] != 0x0A {
+                out[i] = 0x20;
+            }
+        }
+    }
+    String::from_utf16_lossy(&out)
+}
+
+fn strip_url_quotes(text: &str) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut out: Vec<u16> = Vec::with_capacity(units.len());
+    let mut pos = 0usize;
+    for m in token_url_strip().find_from_ucs2(&units, 0) {
+        out.extend_from_slice(&units[pos..m.range.start]);
+        out.push(0x20);
+        pos = m.range.end;
+    }
+    out.extend_from_slice(&units[pos..]);
+    String::from_utf16_lossy(&out)
+}
+
+fn ui_color_literals(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for m in all(token_hex(), text) {
+        out.push(m.whole.to_lowercase());
+    }
+    for m in all(token_colorfn(), text) {
+        out.push(
+            m.whole
+                .to_lowercase()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+    }
+    out
+}
+
+struct UiDecl {
+    prop: String,
+    value: String,
+    off: usize,
+}
+
+fn iter_decls(body: &str) -> Vec<UiDecl> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    loop {
+        let semi = body[pos..].find(';').map(|i| pos + i);
+        let end = semi.unwrap_or(body.len());
+        let part = &body[pos..end];
+        if let Some(colon) = part.find(':') {
+            let prop = js_trim(&part[..colon]).to_lowercase();
+            let value = js_trim(&part[colon + 1..]);
+            if !prop.is_empty() && !value.is_empty() {
+                out.push(UiDecl {
+                    prop,
+                    value: value.to_string(),
+                    off: pos + colon + 1,
+                });
+            }
+        }
+        match semi {
+            None => break,
+            Some(s) => pos = s + 1,
+        }
+    }
+    out
+}
+
+fn camel_to_kebab(prop: &str) -> String {
+    let units: Vec<u16> = prop.encode_utf16().collect();
+    let mut out: Vec<u16> = Vec::with_capacity(units.len() + 4);
+    let mut pos = 0usize;
+    for m in token_camel_prop().find_from_ucs2(&units, 0) {
+        out.extend_from_slice(&units[pos..m.range.start]);
+        if let Some(g) = &m.captures[0] {
+            out.extend_from_slice(&units[g.clone()]);
+        }
+        out.push(b'-' as u16);
+        if let Some(g) = &m.captures[1] {
+            out.extend_from_slice(&units[g.clone()]);
+        }
+        pos = m.range.end;
+    }
+    out.extend_from_slice(&units[pos..]);
+    String::from_utf16_lossy(&out).to_lowercase()
+}
+
+fn strip_class_variants(cls: &str) -> &str {
+    let cls = cls.strip_prefix('!').unwrap_or(cls);
+    let lb = cls.find('[');
+    let colon = cls.rfind(':');
+    match (colon, lb) {
+        (Some(c), Some(b)) if c < b => &cls[c + 1..],
+        (Some(c), None) => &cls[c + 1..],
+        _ => cls,
+    }
+}
+
+fn class_has_leaf(base: &str, leaf: &str) -> bool {
+    if base == leaf || base.ends_with(&format!("-{leaf}")) {
+        return true;
+    }
+    if leaf.chars().count() <= 3
+        && base.chars().count() > leaf.chars().count()
+        && base.ends_with(leaf)
+    {
+        let before = base[..base.len() - leaf.len()].chars().next_back();
+        return before.is_some_and(|c| !c.is_ascii_alphanumeric());
+    }
+    false
+}
+
+fn js_comment_before(text: &str, offset: usize) -> bool {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let end = offset.min(units.len());
+    let mut start = end;
+    while start > 0 && units[start - 1] != 0x0A {
+        start -= 1;
+    }
+    let prefix = String::from_utf16_lossy(&units[start..end]);
+    test(token_js_comment(), &prefix)
+}
+
+struct TokenCtx {
+    is_theme: bool,
+    infra: bool,
+    token_count: usize,
+    tok_names: HashSet<String>,
+    color_keys: HashSet<String>,
+    dims: HashSet<i64>,
+    leaves: Vec<String>,
+}
+
+fn token_ctx(project: Option<&ProjectContext>, vars: &HashMap<String, String>, rel: &str) -> Option<TokenCtx> {
+    let project = project?;
+    let is_theme = project.sources.iter().any(|s| s.as_str() == rel);
+    let mut tok_names: HashSet<String> = project
+        .tokens
+        .iter()
+        .map(|(k, _)| k.clone())
+        .collect();
+    tok_names.extend(project.css_vars.iter().map(|(k, _)| k.clone()));
+    let mut color_keys = HashSet::new();
+    let mut dims = HashSet::new();
+    let mut values: Vec<&str> = project
+        .tokens
+        .iter()
+        .map(|(_, t)| t.value.as_str())
+        .collect();
+    values.extend(project.css_vars.iter().map(|(_, v)| v.as_str()));
+    for v in values {
+        if let Some(c) = parse_color(v, vars) {
+            color_keys.insert(format!("{},{},{}", c.r, c.g, c.b));
+        }
+        if let Some(m) = first(token_dim_val(), js_trim(v)) {
+            let num = m.groups[0].as_deref().unwrap_or("").parse::<f64>().unwrap_or(f64::NAN);
+            let unit = m.groups[1].as_deref().unwrap_or("").to_lowercase();
+            let n = num.abs() * if unit == "rem" { 16.0 } else { 1.0 };
+            dims.insert((n * 100.0).round() as i64);
+        }
+    }
+    let mut leaves = Vec::new();
+    for (name, t) in &project.tokens {
+        if t.kind != "tailwind" {
+            continue;
+        }
+        let parts: Vec<&str> = name.split('.').collect();
+        if parts.len() > 2 && parts[0] == "tailwind" {
+            leaves.push(parts[2..].join("-"));
+        }
+    }
+    let infra = !project.sources.is_empty() || !tok_names.is_empty();
+    Some(TokenCtx {
+        is_theme,
+        infra,
+        token_count: tok_names.len(),
+        tok_names,
+        color_keys,
+        dims,
+        leaves,
+    })
+}
+
+#[derive(Default)]
+struct TokenLineEvents {
+    colors: Vec<String>,
+    dims: Vec<(String, bool, i64)>,
+}
+
+fn add_token_decl_lits(
+    prop: &str,
+    value: &str,
+    idx: usize,
+    events: &mut BTreeMap<usize, TokenLineEvents>,
+) {
+    let p = js_trim(prop).to_lowercase();
+    if p.is_empty() || p.starts_with("--") {
+        return;
+    }
+    let clean = strip_url_quotes(value);
+    for lit in ui_color_literals(&clean) {
+        events.entry(idx).or_default().colors.push(lit);
+    }
+    if !test(token_dim_prop(), &p) {
+        return;
+    }
+    for m in all(token_px(), &clean) {
+        let num = m.groups[0].as_deref().unwrap_or("").parse::<f64>().unwrap_or(f64::NAN);
+        let unit = m.groups[1].as_deref().unwrap_or("").to_lowercase();
+        let px = num.abs() * if unit == "rem" { 16.0 } else { 1.0 };
+        if px >= 4.0 {
+            events.entry(idx).or_default().dims.push((
+                m.whole.clone(),
+                test(token_scale_prop(), &p),
+                (px * 100.0).round() as i64,
+            ));
+        }
+    }
+}
+
 pub fn is_ui_file(rel: &str) -> bool {
     test(extension(), &rel.replace('\\', "/"))
 }
@@ -512,8 +783,9 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
     } else {
         vec![]
     };
-    for (offset, segment) in segments {
-        for block in css_blocks(&segment, 0) {
+    for (offset, segment) in segments.iter() {
+        let offset = *offset;
+        for block in css_blocks(segment, 0) {
             let props = declarations(&block.body);
             let idx = offset + block.line_no - 1;
             scan.contrast(&props, idx, &vars);
@@ -868,6 +1140,255 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                             .join(", ")
                     ),
                     None,
+                );
+            }
+        }
+    }
+    if let Some(tok) = token_ctx(project, &vars, &rel) {
+        let svg = rel.len() >= 4 && rel[rel.len() - 4..].eq_ignore_ascii_case(".svg");
+        let scan_text = if css {
+            blank_css_comments(text)
+        } else if markup || svg {
+            blank_markup_comments(&lines).join("\n")
+        } else {
+            text.to_string()
+        };
+        let mut file_has_token_ref = test(token_var_use(), &scan_text);
+        let mut events: BTreeMap<usize, TokenLineEvents> = BTreeMap::new();
+
+        for (offset, segment) in segments.iter() {
+            for block in css_blocks(segment, 0) {
+                let body = blank_css_comments(&block.body);
+                let base = *offset + block.line_no - 1;
+                for d in iter_decls(&body) {
+                    let idx =
+                        base + body[..d.off.min(body.len())].bytes().filter(|b| *b == b'\n').count();
+                    add_token_decl_lits(&d.prop, &d.value, idx, &mut events);
+                }
+            }
+        }
+
+        if markup {
+            for h in all(token_style_attr(), &scan_text) {
+                if js_comment_before(&scan_text, h.offset) {
+                    continue;
+                }
+                let idx = line_at(&scan_text, h.offset);
+                let val = h
+                    .groups
+                    .iter()
+                    .take(2)
+                    .flatten()
+                    .next()
+                    .cloned()
+                    .unwrap_or_default();
+                for d in iter_decls(&val) {
+                    add_token_decl_lits(&d.prop, &d.value, idx, &mut events);
+                }
+            }
+            for h in all(token_style_obj(), &scan_text) {
+                if js_comment_before(&scan_text, h.offset) {
+                    continue;
+                }
+                let idx = line_at(&scan_text, h.offset);
+                let inner = h.groups[0].clone().unwrap_or_default();
+                for pm in all(token_style_pair(), &inner) {
+                    let prop = camel_to_kebab(pm.groups[0].as_deref().unwrap_or(""));
+                    let raw = match pm
+                        .groups
+                        .iter()
+                        .skip(1)
+                        .take(3)
+                        .flatten()
+                        .next()
+                    {
+                        Some(v) => v.clone(),
+                        None => match &pm.groups[4] {
+                            Some(n) => format!("{n}px"),
+                            None => String::new(),
+                        },
+                    };
+                    add_token_decl_lits(&prop, &raw, idx, &mut events);
+                }
+            }
+            for h in all(token_class(), &scan_text) {
+                if js_comment_before(&scan_text, h.offset) {
+                    continue;
+                }
+                let idx = line_at(&scan_text, h.offset);
+                let attr = h
+                    .groups
+                    .iter()
+                    .flatten()
+                    .next()
+                    .cloned()
+                    .unwrap_or_default();
+                let strings: Vec<String> = if h.groups[3].is_some() {
+                    all(token_quoted(), &attr)
+                        .iter()
+                        .map(|q| {
+                            q.groups
+                                .iter()
+                                .flatten()
+                                .next()
+                                .cloned()
+                                .unwrap_or_default()
+                        })
+                        .collect()
+                } else {
+                    vec![attr]
+                };
+                for s in &strings {
+                    for raw_cls in s.split(|c: char| js_whitespace(c)) {
+                        if raw_cls.is_empty() {
+                            continue;
+                        }
+                        let cls = strip_class_variants(raw_cls);
+                        if cls.is_empty() {
+                            continue;
+                        }
+                        if let Some(arb) = first(token_arb(), cls) {
+                            let prefix = arb.groups[0].clone().unwrap_or_default();
+                            let inner = js_trim(arb.groups[1].as_deref().unwrap_or(""));
+                            for lit in ui_color_literals(inner) {
+                                if test(token_color_util(), &prefix) {
+                                    events.entry(idx).or_default().colors.push(lit);
+                                }
+                            }
+                            if let Some(dm) = first(token_arb_dim(), inner) {
+                                let num = dm
+                                    .groups
+                                    .first()
+                                    .and_then(|g| g.as_deref())
+                                    .unwrap_or("")
+                                    .parse::<f64>()
+                                    .unwrap_or(f64::NAN);
+                                let unit = dm
+                                    .groups
+                                    .get(1)
+                                    .and_then(|g| g.as_deref())
+                                    .unwrap_or("")
+                                    .to_lowercase();
+                                let px = num.abs() * if unit == "rem" { 16.0 } else { 1.0 };
+                                if px >= 4.0 && test(token_dim_util(), &prefix) {
+                                    let scale = test(token_scale_util(), &prefix)
+                                        || test(token_radius_util(), &prefix);
+                                    events.entry(idx).or_default().dims.push((
+                                        dm.whole.clone(),
+                                        scale,
+                                        (px * 100.0).round() as i64,
+                                    ));
+                                }
+                            }
+                            continue;
+                        }
+                        let base = cls.split('/').next().unwrap_or("");
+                        if !tok.leaves.is_empty()
+                            && tok
+                                .leaves
+                                .iter()
+                                .any(|leaf| class_has_leaf(base, leaf))
+                        {
+                            file_has_token_ref = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        let hardcoded = !tok.is_theme && tok.token_count >= 3 && file_has_token_ref;
+        let undeclared = !tok.is_theme && tok.color_keys.len() >= 3;
+        let scale_drift = !tok.is_theme && tok.dims.len() >= 4;
+        let mut reported: HashSet<(&str, usize)> = HashSet::new();
+        for (idx, ev) in events {
+            if hardcoded {
+                if let Some(lit) = ev.colors.first() {
+                    if reported.insert(("ui/token-hardcoded", idx)) {
+                        scan.push(
+                            "ui/token-hardcoded",
+                            Severity::Warning,
+                            idx,
+                            format!("hardcoded color literal {lit}"),
+                            fix_hint("ui/token-hardcoded", project),
+                        );
+                    }
+                } else if let Some((lit, _, _)) = ev.dims.first() {
+                    if reported.insert(("ui/token-hardcoded", idx)) {
+                        scan.push(
+                            "ui/token-hardcoded",
+                            Severity::Warning,
+                            idx,
+                            format!("hardcoded dimension literal {lit}"),
+                            fix_hint("ui/token-hardcoded", project),
+                        );
+                    }
+                }
+            }
+            if undeclared {
+                for lit in &ev.colors {
+                    let Some(c) = parse_color(lit, &vars) else {
+                        continue;
+                    };
+                    let spread = c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b);
+                    if spread <= 24.0 {
+                        continue;
+                    }
+                    let key = format!("{},{},{}", c.r, c.g, c.b);
+                    if !tok.color_keys.contains(&key) {
+                        if reported.insert(("ui/token-undeclared", idx)) {
+                            scan.push(
+                                "ui/token-undeclared",
+                                Severity::Warning,
+                                idx,
+                                format!("color literal {lit} is not in the declared palette"),
+                                fix_hint("ui/token-undeclared", project),
+                            );
+                        }
+                        break;
+                    }
+                }
+            }
+            if scale_drift {
+                for (lit, scale, px) in &ev.dims {
+                    if *scale && !tok.dims.contains(px) {
+                        if reported.insert(("ui/token-scale-drift", idx)) {
+                            scan.push(
+                                "ui/token-scale-drift",
+                                Severity::Advisory,
+                                idx,
+                                format!(
+                                    "spacing value {lit} does not match the declared scale"
+                                ),
+                                fix_hint("ui/token-scale-drift", project),
+                            );
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        if tok.infra {
+            let mut seen_names: HashSet<String> = HashSet::new();
+            for m in all(token_var_ref(), &scan_text) {
+                if markup && js_comment_before(&scan_text, m.offset) {
+                    continue;
+                }
+                let name = m.groups[0].clone().unwrap_or_default();
+                if vars.contains_key(&name)
+                    || tok.tok_names.contains(&name)
+                    || seen_names.contains(&name)
+                {
+                    continue;
+                }
+                seen_names.insert(name.clone());
+                let idx = line_at(&scan_text, m.offset);
+                scan.push(
+                    "ui/token-broken-ref",
+                    Severity::Warning,
+                    idx,
+                    format!("var({name}) is not defined in project tokens or local styles"),
+                    fix_hint("ui/token-broken-ref", project),
                 );
             }
         }

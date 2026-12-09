@@ -1,5 +1,5 @@
 use slop_core::{baseline::fingerprint, sha256::hex};
-use slop_ui::checks::{check_ui_file, ProjectContext};
+use slop_ui::checks::{check_ui_file, DesignToken, ProjectContext};
 use std::collections::HashSet;
 
 fn encode(s: &str) -> String {
@@ -39,6 +39,52 @@ fn ui_file_matches_node() {
         design_md: Some("DESIGN.md".into()),
         tokens: vec![],
     };
+    let dtcg = |name: &str, value: &str, ty: &str, group: &str| {
+        (
+            name.to_string(),
+            DesignToken {
+                value: value.into(),
+                r#type: Some(ty.into()),
+                group: Some(group.into()),
+                source: "tokens.json".into(),
+                kind: "dtcg",
+            },
+        )
+    };
+    let theme = ProjectContext {
+        css_vars: vec![
+            ("--color-primary".into(), "#3b82f6".into()),
+            ("--color-surface".into(), "#ffffff".into()),
+            ("--space-md".into(), "16px".into()),
+            ("--space-lg".into(), "24px".into()),
+        ],
+        allow_tokens: HashSet::new(),
+        sources: vec![
+            "tokens.json".into(),
+            "tailwind.config.js".into(),
+            "app.css".into(),
+        ],
+        design_md: None,
+        tokens: vec![
+            dtcg("color.primary", "#3b82f6", "color", "color"),
+            dtcg("color.surface", "#ffffff", "color", "color"),
+            dtcg("color.muted", "#64748b", "color", "color"),
+            dtcg("space.sm", "8px", "dimension", "space"),
+            dtcg("space.md", "16px", "dimension", "space"),
+            dtcg("space.lg", "24px", "dimension", "space"),
+            dtcg("space.xl", "32px", "dimension", "space"),
+            (
+                "tailwind.spacing.4".to_string(),
+                DesignToken {
+                    value: "16px".into(),
+                    r#type: Some("dimension".into()),
+                    group: Some("tailwind".into()),
+                    source: "tailwind.config.js".into(),
+                    kind: "tailwind",
+                },
+            ),
+        ],
+    };
     let mut count = 0;
     for row in include_str!("../../../tests/oracle/v2-ui-file.tsv")
         .lines()
@@ -51,6 +97,7 @@ fn ui_file_matches_node() {
             "0" => None,
             "1" => Some(&project),
             "2" => Some(&design),
+            "3" => Some(&theme),
             _ => panic!(),
         };
         let actual = check_ui_file(&path, &text, ctx)

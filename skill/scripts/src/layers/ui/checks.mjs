@@ -49,6 +49,29 @@ export const COPY_FAKE_STAT_RE = /\b(?:99\.9%|10x\s+(?:faster|better)|10,000\+\s
 
 export const PROP_BOOL_NAME_RE = /\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*/g
 
+export const TOKEN_VAR_REF_RE = /var\(\s*(--[A-Za-z0-9_-]+)\s*\)/g
+export const TOKEN_VAR_USE_RE = /var\(\s*--/g
+export const TOKEN_HEX_RE = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b/gi
+export const TOKEN_COLORFN_RE = /\b(?:rgba?|hsla?)\([^)\n]*\)/gi
+export const TOKEN_PX_RE = /(-?\d+(?:\.\d+)?)(px|rem)\b/gi
+export const TOKEN_CLASS_RE = /\bclass(?:Name)?\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`|\{((?:[^{}]|\{[^{}]*\}){0,800})\})/g
+export const TOKEN_QUOTED_RE = /"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`/g
+export const TOKEN_ARBITRARY_RE = /^([A-Za-z][A-Za-z0-9-]*)-\[([^\]\n]{1,160})\]$/
+export const TOKEN_ARB_DIM_RE = /^(-?\d+(?:\.\d+)?)(px|rem)$/
+export const TOKEN_SCALE_PROP_RE = /^(?:padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|gap|row-gap|column-gap|inset(?:-[a-z]+)?|top|right|bottom|left|border(?:-[a-z]+)*-radius)$/
+export const TOKEN_DIM_PROP_RE = /^(?:padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|gap|row-gap|column-gap|inset(?:-[a-z]+)?|top|right|bottom|left|width|height|min-width|min-height|max-width|max-height|font-size|line-height|letter-spacing|border(?:-[a-z]+)*-radius|border(?:-(?:top|right|bottom|left|block|inline|x|y|start|end))?(?:-width)?|outline(?:-width|-offset)?|scroll-margin(?:-[a-z]+)?|scroll-padding(?:-[a-z]+)?|text-indent|column-width|flex-basis|grid-template-columns|grid-template-rows|background-position|background-size)$/
+export const TOKEN_SCALE_UTIL_RE = /^(?:p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y|top|right|bottom|left|start|end)$/
+export const TOKEN_DIM_UTIL_RE = /^(?:p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y|top|right|bottom|left|start|end|w|h|min-w|min-h|max-w|max-h|size|basis|indent|border|border-[xy]|border-[trbl]|outline|text)$/
+export const TOKEN_COLOR_UTIL_RE = /^(?:bg|text|border|border-[xytrbl]|from|via|to|ring|ring-offset|fill|stroke|caret|accent|divide|placeholder|decoration|outline|shadow|inset-ring)$/
+export const TOKEN_RADIUS_UTIL_RE = /^rounded(?:-[a-z]{1,2})?$/
+export const TOKEN_CSS_COMMENT_RE = /\/\*[\s\S]*?\*\//g
+export const TOKEN_URL_STRIP_RE = /url\([^)]*\)|data:[^;\s)"']*|"[^"\n]*"|'[^'\n]*'/gi
+export const TOKEN_JS_COMMENT_RE = /(?:^|[^:"'`\w])\/\//
+export const TOKEN_CAMEL_PROP_RE = /([a-z0-9])([A-Z])/g
+export const TOKEN_STYLE_ATTR_RE = /\bstyle\s*=\s*"([^"]*)"|\bstyle\s*=\s*'([^']*)'/g
+export const TOKEN_STYLE_OBJ_RE = /\bstyle\s*=\s*\{\{([\s\S]*?)\}\}/g
+export const TOKEN_STYLE_PAIR_RE = /([A-Za-z_$][\w$]*)\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`|(-?\d+(?:\.\d+)?))/g
+
 export function isUiFile(rel) {
   return UI_EXT_RE.test(String(rel).replaceAll("\\", "/"))
 }
@@ -112,6 +135,112 @@ function firstColorToken(val, cssVars) {
 function parsePx(val) {
   const m = /^(\d+(?:\.\d+)?)px$/i.exec(String(val ?? "").trim())
   return m === null ? null : Number(m[1])
+}
+
+function asStringMap(v) {
+  if (v instanceof Map) return v
+  if (Array.isArray(v)) return new Map(v)
+  if (v !== null && typeof v === "object") return new Map(Object.entries(v))
+  return new Map()
+}
+
+function blankCssComments(text) {
+  return String(text).replace(TOKEN_CSS_COMMENT_RE, (m) => m.replace(/[^\n]/g, " "))
+}
+
+function uiColorLiterals(text) {
+  const out = []
+  for (const m of String(text).matchAll(TOKEN_HEX_RE)) out.push(m[0].toLowerCase())
+  for (const m of String(text).matchAll(TOKEN_COLORFN_RE)) out.push(m[0].toLowerCase().replace(/\s+/g, " "))
+  return out
+}
+
+function iterDecls(body) {
+  const out = []
+  let pos = 0
+  for (;;) {
+    const semi = body.indexOf(";", pos)
+    const end = semi === -1 ? body.length : semi
+    const part = body.slice(pos, end)
+    const colon = part.indexOf(":")
+    if (colon !== -1) {
+      const prop = part.slice(0, colon).trim().toLowerCase()
+      const value = part.slice(colon + 1).trim()
+      if (prop !== "" && value !== "") out.push({ prop, value, off: pos + colon + 1 })
+    }
+    if (semi === -1) break
+    pos = semi + 1
+  }
+  return out
+}
+
+function countNewlines(s) {
+  let n = 0
+  for (let i = 0; i < s.length; i++) if (s[i] === "\n") n++
+  return n
+}
+
+function lineStartOffset(text, offset) {
+  const idx = text.lastIndexOf("\n", Math.max(0, offset - 1))
+  return idx === -1 ? 0 : idx + 1
+}
+
+function jsCommentBefore(text, offset) {
+  const start = lineStartOffset(text, offset)
+  return TOKEN_JS_COMMENT_RE.test(text.slice(start, offset))
+}
+
+function stripClassVariants(cls) {
+  if (cls.startsWith("!")) cls = cls.slice(1)
+  const lb = cls.indexOf("[")
+  const colon = cls.lastIndexOf(":")
+  if (colon !== -1 && (lb === -1 || colon < lb)) return cls.slice(colon + 1)
+  return cls
+}
+
+function classHasLeaf(base, leaf) {
+  if (base === leaf || base.endsWith("-" + leaf)) return true
+  if (leaf.length <= 3 && base.length > leaf.length && base.endsWith(leaf)) {
+    const before = base[base.length - leaf.length - 1]
+    return before !== undefined && !/[A-Za-z0-9]/.test(before)
+  }
+  return false
+}
+
+function tokenDriftCtx(projectCtx, localVars, rel) {
+  if (projectCtx == null) return null
+  const isTheme = (projectCtx.sources ?? []).includes(rel)
+  const tokMap = asStringMap(projectCtx.tokens)
+  const projVars = asStringMap(projectCtx.cssVars)
+  const projNames = new Set([...tokMap.keys(), ...projVars.keys()])
+  const values = []
+  for (const e of tokMap.values()) {
+    if (e !== null && typeof e === "object" && typeof e.value === "string") values.push(e.value)
+  }
+  for (const v of projVars.values()) values.push(String(v))
+  const colorKeys = new Set()
+  const dims = new Set()
+  for (const v of values) {
+    const c = parseColor(v, localVars)
+    if (c !== null) colorKeys.add(`${c.r},${c.g},${c.b}`)
+    const dm = /^(-?\d+(?:\.\d+)?)(px|rem)$/i.exec(v.trim())
+    if (dm !== null) {
+      const n = Math.abs(Number(dm[1])) * (dm[2].toLowerCase() === "rem" ? 16 : 1)
+      dims.add(Math.round(n * 100))
+    }
+  }
+  const leaves = new Set()
+  for (const [name, e] of tokMap) {
+    if (e === null || typeof e !== "object" || e.kind !== "tailwind") continue
+    const parts = name.split(".")
+    if (parts[0] === "tailwind" && parts.length > 2) leaves.add(parts.slice(2).join("-"))
+  }
+  const infra = (projectCtx.sources ?? []).length > 0 || projNames.size > 0
+  return { isTheme, tokMap, projNames, colorKeys, dims, leaves, infra, tokenCount: projNames.size }
+}
+
+function camelToKebab(prop) {
+  return prop.replace(TOKEN_CAMEL_PROP_RE, "$1-$2").toLowerCase()
 }
 
 function parseCssBlocks(text, baseLine = 0) {
@@ -458,7 +587,162 @@ export function checkUiFile(rel, text, opts = {}) {
     }
   }
 
+  // Token drift: literals outside the declared palette/scale, dangling var() refs
+  const tok = tokenDriftCtx(projectCtx, localVars, normRel)
+  if (tok !== null) {
+    const scanText = isCssLike ? blankCssComments(text) : isMarkupLike || /\.svg$/i.test(normRel) ? blankMarkupComments(lines).join("\n") : text
+    let fileHasTokenRef = false
+    for (const _ of scanText.matchAll(TOKEN_VAR_USE_RE)) {
+      fileHasTokenRef = true
+      break
+    }
+    const lineEvents = new Map()
+    const addLit = (idx, kind, lit, scale = false, px = null) => {
+      if (!lineEvents.has(idx)) lineEvents.set(idx, { colors: [], dims: [] })
+      const ev = lineEvents.get(idx)
+      if (kind === "color") ev.colors.push(lit)
+      else ev.dims.push({ lit, scale, px })
+    }
+    const addDecls = (prop, value, idx) => {
+      const p = String(prop).trim().toLowerCase()
+      if (p === "" || p.startsWith("--")) return
+      const clean = String(value).replace(TOKEN_URL_STRIP_RE, " ")
+      for (const lit of uiColorLiterals(clean)) addLit(idx, "color", lit)
+      if (TOKEN_DIM_PROP_RE.test(p)) {
+        for (const m of clean.matchAll(TOKEN_PX_RE)) {
+          const px = Math.abs(Number(m[1])) * (m[2].toLowerCase() === "rem" ? 16 : 1)
+          if (px >= 4) addLit(idx, "dim", m[0], TOKEN_SCALE_PROP_RE.test(p), Math.round(px * 100))
+        }
+      }
+    }
+
+    for (const seg of cssSegments) {
+      for (const block of parseCssBlocks(seg.css)) {
+        const body = blankCssComments(block.body)
+        const baseIdx = seg.offsetLine + block.lineNo - 1
+        for (const d of iterDecls(body)) {
+          addDecls(d.prop, d.value, baseIdx + countNewlines(body.slice(0, d.off)))
+        }
+      }
+    }
+
+    if (isMarkupLike) {
+      for (const m of scanText.matchAll(TOKEN_STYLE_ATTR_RE)) {
+        if (jsCommentBefore(scanText, m.index)) continue
+        const idx = line_at_offset(scanText, m.index)
+        for (const d of iterDecls(m[1] ?? m[2] ?? "")) addDecls(d.prop, d.value, idx)
+      }
+      for (const m of scanText.matchAll(TOKEN_STYLE_OBJ_RE)) {
+        if (jsCommentBefore(scanText, m.index)) continue
+        const idx = line_at_offset(scanText, m.index)
+        const inner = m[1]
+        for (const pm of inner.matchAll(TOKEN_STYLE_PAIR_RE)) {
+          const prop = camelToKebab(pm[1])
+          const raw = pm[2] ?? pm[3] ?? pm[4] ?? (pm[5] !== undefined ? `${pm[5]}px` : "")
+          addDecls(prop, raw, idx)
+        }
+      }
+      for (const m of scanText.matchAll(TOKEN_CLASS_RE)) {
+        if (jsCommentBefore(scanText, m.index)) continue
+        const idx = line_at_offset(scanText, m.index)
+        const attr = m[1] ?? m[2] ?? m[3] ?? m[4] ?? ""
+        const strings = m[4] !== undefined
+          ? [...attr.matchAll(TOKEN_QUOTED_RE)].map((q) => q[1] ?? q[2] ?? q[3] ?? "")
+          : [attr]
+        for (const s of strings) {
+          for (const rawCls of s.split(/\s+/)) {
+            if (rawCls === "") continue
+            const cls = stripClassVariants(rawCls)
+            if (cls === "") continue
+            const arb = TOKEN_ARBITRARY_RE.exec(cls)
+            if (arb !== null) {
+              const [, prefix, innerRaw] = arb
+              const inner = innerRaw.trim()
+              for (const lit of uiColorLiterals(inner)) {
+                if (TOKEN_COLOR_UTIL_RE.test(prefix)) addLit(idx, "color", lit)
+              }
+              const dm = TOKEN_ARB_DIM_RE.exec(inner)
+              if (dm !== null) {
+                const px = Math.abs(Number(dm[1])) * (dm[2].toLowerCase() === "rem" ? 16 : 1)
+                if (px >= 4 && TOKEN_DIM_UTIL_RE.test(prefix)) {
+                  addLit(idx, "dim", dm[0], TOKEN_SCALE_UTIL_RE.test(prefix) || TOKEN_RADIUS_UTIL_RE.test(prefix), Math.round(px * 100))
+                }
+              }
+              continue
+            }
+            const base = cls.split("/")[0]
+            if (tok.leaves.size > 0) {
+              for (const leaf of tok.leaves) {
+                if (classHasLeaf(base, leaf)) {
+                  fileHasTokenRef = true
+                  break
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const tokenFix = (rule) => buildProjectFixHint(rule, projectCtx, null)
+    const hardcoded = !tok.isTheme && tok.tokenCount >= 3 && fileHasTokenRef
+    const undeclared = !tok.isTheme && tok.colorKeys.size >= 3
+    const scaleDrift = !tok.isTheme && tok.dims.size >= 4
+    const reported = new Set()
+    const emit = (rule, severity, idx, reason) => {
+      const key = `${rule}${idx}`
+      if (reported.has(key)) return
+      reported.add(key)
+      push(rule, severity, idx, reason, tokenFix(rule))
+    }
+    for (const [idxStr, ev] of [...lineEvents.entries()].sort((a, b) => a[0] - b[0])) {
+      const idx = Number(idxStr)
+      if (hardcoded) {
+        if (ev.colors.length > 0) emit("ui/token-hardcoded", "warning", idx, `hardcoded color literal ${ev.colors[0]}`)
+        else if (ev.dims.length > 0) emit("ui/token-hardcoded", "warning", idx, `hardcoded dimension literal ${ev.dims[0].lit}`)
+      }
+      if (undeclared) {
+        for (const lit of ev.colors) {
+          const c = parseColor(lit, localVars)
+          if (c === null) continue
+          const spread = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)
+          if (spread <= 24) continue
+          if (!tok.colorKeys.has(`${c.r},${c.g},${c.b}`)) {
+            emit("ui/token-undeclared", "warning", idx, `color literal ${lit} is not in the declared palette`)
+            break
+          }
+        }
+      }
+      if (scaleDrift) {
+        for (const d of ev.dims) {
+          if (d.scale && !tok.dims.has(d.px)) {
+            emit("ui/token-scale-drift", "advisory", idx, `spacing value ${d.lit} does not match the declared scale`)
+            break
+          }
+        }
+      }
+    }
+
+    if (tok.infra) {
+      const seenNames = new Set()
+      for (const m of scanText.matchAll(TOKEN_VAR_REF_RE)) {
+        if (isMarkupLike && jsCommentBefore(scanText, m.index)) continue
+        const name = m[1]
+        if (localVars.has(name) || tok.tokMap.has(name) || seenNames.has(name)) continue
+        seenNames.add(name)
+        const idx = line_at_offset(scanText, m.index)
+        push("ui/token-broken-ref", "warning", idx, `var(${name}) is not defined in project tokens or local styles`, tokenFix("ui/token-broken-ref"))
+      }
+    }
+  }
+
   return findings
+}
+
+function line_at_offset(text, offset) {
+  let n = 0
+  for (let i = 0; i < offset && i < text.length; i++) if (text.charCodeAt(i) === 10) n++
+  return n
 }
 
 export function checkUi(paths, root, opts = {}) {

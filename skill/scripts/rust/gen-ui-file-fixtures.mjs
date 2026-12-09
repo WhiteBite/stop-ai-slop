@@ -6,7 +6,7 @@ import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-ui-file.tsv", import.meta.url))
 const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
-const paths = ["app.css", "src/page.html", "src/App.tsx", "icon.svg", "README.md"]
+const paths = ["app.css", "src/site.css", "src/page.html", "src/App.tsx", "icon.svg", "README.md"]
 const samples = [
   ".muted { color: #999999; background-color: #ffffff; transition: all 200ms ease; }",
   "body { font-size: 10px; }\nbutton { width: 20px; height: 20px; }",
@@ -46,9 +46,35 @@ const samples = [
   '<input type="hidden" placeholder="x">',
   '<p>John Doe</p>', '<p>TODO: wire the form</p>', '<!-- TODO: hidden --><p>ok</p>',
   '<img src="https://dummyimage.com/300x200">', '<img src="https://placehold.it/200">',
+  '.card { color: #ff0000; background: #00ff00; padding: 13px; margin: 7px; gap: 22px; border-radius: 3px; outline-color: var(--color-missing); }',
+  '.card { color: var(--color-primary); padding: var(--space-md); }',
+  '<div class="p-4 bg-brand-500 text-[#123456]">x</div>',
+  '<div class="p-4" style="color: #3b82f6">x</div>',
+  '<div style="color: var(--color-missing)">x</div>',
+  '<div class="p-4" style={{ color: "#ff0000", padding: 13, marginTop: "7px" }}>x</div>',
+  '<div className={"p-4 bg-brand-500"}>x</div>',
+  '<div className={`p-4`}>x</div>',
+  '<div class="text-brand-500 p-4">clean</div>',
+  '<div style="color: #3b82f6">palette</div>',
+  '<div style="color: #ff0000">x</div>',
+  '<div style="padding: 13px">x</div>',
+  '<div style="color: #3b82f6; padding: 16px">x</div>',
+  '{"color": {"brand": "#ff0000"}}',
+  'module.exports = { theme: { colors: { brand: "#ff0000" } } }',
 ]
+const themeTokens = new Map([
+  ["color.primary", { value: "#3b82f6", type: "color", group: "color", source: "tokens.json", kind: "dtcg" }],
+  ["color.surface", { value: "#ffffff", type: "color", group: "color", source: "tokens.json", kind: "dtcg" }],
+  ["color.muted", { value: "#64748b", type: "color", group: "color", source: "tokens.json", kind: "dtcg" }],
+  ["space.sm", { value: "8px", type: "dimension", group: "space", source: "tokens.json", kind: "dtcg" }],
+  ["space.md", { value: "16px", type: "dimension", group: "space", source: "tokens.json", kind: "dtcg" }],
+  ["space.lg", { value: "24px", type: "dimension", group: "space", source: "tokens.json", kind: "dtcg" }],
+  ["space.xl", { value: "32px", type: "dimension", group: "space", source: "tokens.json", kind: "dtcg" }],
+  ["tailwind.spacing.4", { value: "16px", type: "dimension", group: "tailwind", source: "tailwind.config.js", kind: "tailwind" }],
+])
 const projects = [null, { cssVars: new Map([["--text-color", "#999"], ["--bg-color", "white"], ["--radius-card", "8px"]]), allowTokens: new Set(), sources: ["tokens.css"], designMd: null },
-  { cssVars: new Map(), allowTokens: new Set(["purple", "gradient-text"]), sources: ["DESIGN.md"], designMd: "DESIGN.md" }]
+  { cssVars: new Map(), allowTokens: new Set(["purple", "gradient-text"]), sources: ["DESIGN.md"], designMd: "DESIGN.md" },
+  { cssVars: new Map([["--color-primary", "#3b82f6"], ["--color-surface", "#ffffff"], ["--space-md", "16px"], ["--space-lg", "24px"]]), allowTokens: new Set(), sources: ["tokens.json", "tailwind.config.js", "app.css"], designMd: null, tokens: themeTokens }]
 const rows = ["# path(hex)\ttext(hex)\tproject\tline~rule~severity~reason(hex)~fix(hex)~fingerprint"]
 for (const path of paths) for (const text of samples) for (let project = 0; project < projects.length; project++) {
   const findings = checkUiFile(path, text, { projectCtx: projects[project] })

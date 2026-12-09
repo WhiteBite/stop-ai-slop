@@ -546,5 +546,14 @@ export function buildProjectFixHint(ruleId, projectCtx, fallback) {
     if (vars.length > 0) return `use project design tokens ${vars.join(", ")}${srcHint} instead of generic AI styling`
     if (projectCtx.designMd) return `follow palette & typography defined in ${projectCtx.designMd}`
   }
+  if (ruleId === "ui/token-broken-ref") {
+    return `define the custom property in the theme or fix the var() name${srcHint}`
+  }
+  if (ruleId.startsWith("ui/token-")) {
+    const names = [...(projectCtx.tokens instanceof Map ? projectCtx.tokens.keys() : [])].slice(0, 3)
+    return names.length > 0
+      ? `replace the raw value with a declared token (${names.join(", ")})${srcHint}`
+      : `replace the raw value with a token declared in the project theme${srcHint}`
+  }
   return fallback
 }

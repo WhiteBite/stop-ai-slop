@@ -76,6 +76,50 @@ pub const COPY_FAKE_STAT_RE: (&str, &str) = ("\\b(?:99\\.9%|10x\\s+(?:faster|bet
 #[rustfmt::skip]
 pub const PROP_BOOL_NAME_RE: (&str, &str) = ("\\b(?:is|has|show|hide|can|with|no|enable|disable)[A-Z][A-Za-z0-9]*", "g");
 #[rustfmt::skip]
+pub const TOKEN_VAR_REF_RE: (&str, &str) = ("var\\(\\s*(--[A-Za-z0-9_-]+)\\s*\\)", "g");
+#[rustfmt::skip]
+pub const TOKEN_VAR_USE_RE: (&str, &str) = ("var\\(\\s*--", "g");
+#[rustfmt::skip]
+pub const TOKEN_HEX_RE: (&str, &str) = ("#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\\b", "gi");
+#[rustfmt::skip]
+pub const TOKEN_COLORFN_RE: (&str, &str) = ("\\b(?:rgba?|hsla?)\\([^)\\n]*\\)", "gi");
+#[rustfmt::skip]
+pub const TOKEN_PX_RE: (&str, &str) = ("(-?\\d+(?:\\.\\d+)?)(px|rem)\\b", "gi");
+#[rustfmt::skip]
+pub const TOKEN_CLASS_RE: (&str, &str) = ("\\bclass(?:Name)?\\s*=\\s*(?:\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`\\n]*)`|\\{((?:[^{}]|\\{[^{}]*\\}){0,800})\\})", "g");
+#[rustfmt::skip]
+pub const TOKEN_QUOTED_RE: (&str, &str) = ("\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`\\n]*)`", "g");
+#[rustfmt::skip]
+pub const TOKEN_ARBITRARY_RE: (&str, &str) = ("^([A-Za-z][A-Za-z0-9-]*)-\\[([^\\]\\n]{1,160})\\]$", "");
+#[rustfmt::skip]
+pub const TOKEN_ARB_DIM_RE: (&str, &str) = ("^(-?\\d+(?:\\.\\d+)?)(px|rem)$", "");
+#[rustfmt::skip]
+pub const TOKEN_SCALE_PROP_RE: (&str, &str) = ("^(?:padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|gap|row-gap|column-gap|inset(?:-[a-z]+)?|top|right|bottom|left|border(?:-[a-z]+)*-radius)$", "");
+#[rustfmt::skip]
+pub const TOKEN_DIM_PROP_RE: (&str, &str) = ("^(?:padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|gap|row-gap|column-gap|inset(?:-[a-z]+)?|top|right|bottom|left|width|height|min-width|min-height|max-width|max-height|font-size|line-height|letter-spacing|border(?:-[a-z]+)*-radius|border(?:-(?:top|right|bottom|left|block|inline|x|y|start|end))?(?:-width)?|outline(?:-width|-offset)?|scroll-margin(?:-[a-z]+)?|scroll-padding(?:-[a-z]+)?|text-indent|column-width|flex-basis|grid-template-columns|grid-template-rows|background-position|background-size)$", "");
+#[rustfmt::skip]
+pub const TOKEN_SCALE_UTIL_RE: (&str, &str) = ("^(?:p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y|top|right|bottom|left|start|end)$", "");
+#[rustfmt::skip]
+pub const TOKEN_DIM_UTIL_RE: (&str, &str) = ("^(?:p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y|top|right|bottom|left|start|end|w|h|min-w|min-h|max-w|max-h|size|basis|indent|border|border-[xy]|border-[trbl]|outline|text)$", "");
+#[rustfmt::skip]
+pub const TOKEN_COLOR_UTIL_RE: (&str, &str) = ("^(?:bg|text|border|border-[xytrbl]|from|via|to|ring|ring-offset|fill|stroke|caret|accent|divide|placeholder|decoration|outline|shadow|inset-ring)$", "");
+#[rustfmt::skip]
+pub const TOKEN_RADIUS_UTIL_RE: (&str, &str) = ("^rounded(?:-[a-z]{1,2})?$", "");
+#[rustfmt::skip]
+pub const TOKEN_CSS_COMMENT_RE: (&str, &str) = ("\\/\\*[\\s\\S]*?\\*\\/", "g");
+#[rustfmt::skip]
+pub const TOKEN_URL_STRIP_RE: (&str, &str) = ("url\\([^)]*\\)|data:[^;\\s)\"']*|\"[^\"\\n]*\"|'[^'\\n]*'", "gi");
+#[rustfmt::skip]
+pub const TOKEN_JS_COMMENT_RE: (&str, &str) = ("(?:^|[^:\"'`\\w])\\/\\/", "");
+#[rustfmt::skip]
+pub const TOKEN_CAMEL_PROP_RE: (&str, &str) = ("([a-z0-9])([A-Z])", "g");
+#[rustfmt::skip]
+pub const TOKEN_STYLE_ATTR_RE: (&str, &str) = ("\\bstyle\\s*=\\s*\"([^\"]*)\"|\\bstyle\\s*=\\s*'([^']*)'", "g");
+#[rustfmt::skip]
+pub const TOKEN_STYLE_OBJ_RE: (&str, &str) = ("\\bstyle\\s*=\\s*\\{\\{([\\s\\S]*?)\\}\\}", "g");
+#[rustfmt::skip]
+pub const TOKEN_STYLE_PAIR_RE: (&str, &str) = ("([A-Za-z_$][\\w$]*)\\s*:\\s*(?:\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`\\n]*)`|(-?\\d+(?:\\.\\d+)?))", "g");
+#[rustfmt::skip]
 pub const CSS_VAR_DEF_RE: (&str, &str) = ("(--[A-Za-z0-9_-]+)\\s*:\\s*([^;}\\n]+);", "g");
 #[rustfmt::skip]
 pub const HREF_RE: (&str, &str) = ("<(?:a|Link)\\b[^>]*\\b(?:href|to)\\s*=\\s*[\"'{]([^\"'}\\n]+)[\"'}]", "gi");
