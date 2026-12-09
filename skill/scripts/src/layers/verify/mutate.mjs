@@ -63,6 +63,9 @@ export async function runMutationTest(paths, root, opts = {}) {
 
   const candidates = []
   const sourceHashes = new Map()
+  const scoped = opts.selection !== null && opts.selection !== undefined
+  const scopedLines = scoped ? [...opts.selection.values()].reduce((sum, added) => sum + added.length, 0) : null
+  const collectCap = maxMutants + 1
   function addCandidates(rel, abs, added) {
     assertMutationPath(root, abs)
     const { bytes } = readMutationFile(abs)
@@ -80,11 +83,11 @@ export async function runMutationTest(paths, root, opts = {}) {
       }
     }
     sourceHashes.set(rel, createHash("sha256").update(bytes).digest("hex"))
-    candidates.push(...generateLineMutants(rel, text, added === null ? null : new Set(added.map((item) => item.lineNo)), maxMutants - candidates.length))
+    candidates.push(...generateLineMutants(rel, text, added === null ? null : new Set(added.map((item) => item.lineNo)), collectCap - candidates.length))
   }
-  if (opts.selection !== null && opts.selection !== undefined) {
+  if (scoped) {
     for (const [rel, added] of opts.selection) {
-      if (candidates.length >= maxMutants) break
+      if (candidates.length >= collectCap) break
       const abs = resolve(root, rel)
       addCandidates(rel, abs, added)
     }
@@ -92,15 +95,17 @@ export async function runMutationTest(paths, root, opts = {}) {
     for (const path of paths) assertMutationPath(root, path, true)
     const files = collectFiles(paths, root, excludePaths)
     for (const abs of files) {
-      if (candidates.length >= maxMutants) break
+      if (candidates.length >= collectCap) break
       const rel = toRel(root, abs)
       if (!isMutationSource(rel)) continue
       addCandidates(rel, abs, null)
     }
   }
 
+  const truncated = candidates.length > maxMutants
   const selected = candidates.slice(0, maxMutants)
   if (selected.length === 0) {
+    if (scoped) return { total: 0, killed: 0, survived: 0, score: 0, findings: [], noop: true, truncated: false, scopedLines }
     throw new Error("slop-gate: --mutate has no mutation candidates; test effectiveness not measured")
   }
 
@@ -162,7 +167,7 @@ export async function runMutationTest(paths, root, opts = {}) {
     const total = selected.length
     const survived = total - killed
     const score = Math.round((killed / total) * 100)
-    return { total, killed, survived, score, findings }
+    return { total, killed, survived, score, findings, noop: false, truncated, scopedLines }
   } finally {
     workspace.dispose()
   }

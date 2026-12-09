@@ -25,7 +25,7 @@ try {
   const changed = "const x = a === b;\nconst y = flag && value;\nconst z = a !== b;\n"
   writeFileSync(file, initial); git("add", "a.js"); git("commit", "-qm", "initial")
   writeFileSync(join(root, "check.mjs"), `import {readFileSync} from 'node:fs'; if (!readFileSync('a.js','utf8').includes('&&')) process.exit(1);\n`)
-  let out = run("--staged"); assert.equal(out.status, 2); assert.match(out.stderr, /not measured/)
+  let out = run("--staged"); assert.equal(out.status, 0, out.stderr); assert.match(out.stdout, /nothing to test/)
   writeFileSync(file, changed); git("add", "a.js")
   for (const args of [["--staged"], ["--diff", "HEAD"], ["--diff=HEAD"]]) {
     out = run(...args); assert.equal(out.status, 0, out.stderr); assert.match(out.stdout, /killed 1\/1/)

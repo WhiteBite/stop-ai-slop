@@ -154,12 +154,15 @@ fn diff_selection(
     Ok(result)
 }
 
-fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, String> {
+fn plan(root: &Path, options: &Options, config: &Config) -> Result<(Vec<Mutant>, Option<usize>), String> {
     let selection = options
         .mutation_scope
         .as_ref()
         .map(|scope| diff_selection(root, scope))
         .transpose()?;
+    let scoped_lines = selection
+        .as_ref()
+        .map(|sel| sel.values().map(|lines| lines.len()).sum());
     let files = if let Some(selection) = &selection {
         let mut names: Vec<_> = selection.keys().cloned().collect();
         names.sort_by(|a, b| slop_core::cmp_js_strings(a, b));
@@ -173,6 +176,7 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, 
     };
     let ops = operators()?;
     let max = options.max_mutants.unwrap_or(25);
+    let cap = max.saturating_add(1);
     let mut result = Vec::new();
     for path in files {
         let rel = relative(root, &path);
@@ -225,14 +229,14 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<Vec<Mutant>, 
             text,
             &hash,
             &ops,
-            max - result.len(),
+            cap.saturating_sub(result.len()),
             selected.as_ref(),
         ));
-        if result.len() == max {
+        if result.len() == cap {
             break;
         }
     }
-    Ok(result)
+    Ok((result, scoped_lines))
 }
 fn plan_output(items: &[Mutant], options: &Options) {
     if options.format == "json" {
@@ -549,10 +553,30 @@ mod workspace {
 fn execute(options: &Options) -> Result<u8, String> {
     let root = safe_root()?;
     let config = Config::load(&root)?;
-    let items = plan(&root, options, &config)?;
+    let (mut items, scoped_lines) = plan(&root, options, &config)?;
+    let max = options.max_mutants.unwrap_or(25);
+    let truncated = items.len() > max;
+    items.truncate(max);
     if matches!(options.mode, ScanMode::MutationPlan) {
         plan_output(&items, options);
         return Ok(0);
+    }
+    if items.is_empty() && options.mutation_scope.is_some() {
+        if options.format == "text" {
+            println!("slop-gate: mutate: no mutable lines in diff scope; nothing to test");
+        }
+        return Ok(0);
+    }
+    if options.format == "text" {
+        if let Some(lines) = scoped_lines {
+            println!("slop-gate: mutate: {} mutants from {lines} changed lines", items.len());
+        }
+        if truncated {
+            println!(
+                "slop-gate: mutate: mutant budget reached; truncated to first {} candidates (raise --max-mutants)",
+                items.len()
+            );
+        }
     }
     #[cfg(unix)]
     {

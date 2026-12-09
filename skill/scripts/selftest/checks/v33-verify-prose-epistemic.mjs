@@ -52,6 +52,35 @@ export default async function run(ctx) {
     const strongMut = await runMutationTest(["app.mjs"], dir, { testCmd: "node strong.test.mjs" })
     check("v33 --mutate kills all mutants on strong test", strongMut.total >= 1 && strongMut.survived === 0, JSON.stringify(strongMut))
 
+    // Diff-scoped mutation testing (--mutate --staged)
+    const gitDir = mkdtempSync(join(tmpdir(), "slop-v33-git-"))
+    try {
+      const git = (args) => spawnSync("git", ["-c", "user.email=slop@test", "-c", "user.name=slop", "-c", "commit.gpgsign=false", ...args], { cwd: gitDir, encoding: "utf8" })
+      git(["init", "-q", "-b", "main"])
+      writeFileSync(join(gitDir, "app.mjs"), "export const isPositive = (n) => n >= 1 && n !== 0\n")
+      writeFileSync(join(gitDir, "weak.test.mjs"), 'import { isPositive } from "./app.mjs"\nif (!isPositive(5)) process.exit(1)\n')
+      git(["add", "-A"])
+      git(["commit", "-qm", "init"])
+
+      const emptyMut = spawnSync(process.execPath, [selfPath, "--mutate", "--staged", "--test-cmd", "node weak.test.mjs"], { cwd: gitDir, encoding: "utf8" })
+      check("v33 --mutate --staged with empty diff is a graceful no-op exit 0", emptyMut.status === 0 && emptyMut.stdout.includes("nothing to test"), emptyMut.stdout + emptyMut.stderr)
+
+      writeFileSync(join(gitDir, "app.mjs"), "export const isPositive = (n) => n >= 1 && n !== 0\nexport const isEven = (n) => n % 2 === 0 && n !== 1\n")
+      git(["add", "-A"])
+      const scopedMut = spawnSync(process.execPath, [selfPath, "--mutate", "--staged", "--test-cmd", "node weak.test.mjs"], { cwd: gitDir, encoding: "utf8" })
+      check(
+        "v33 --mutate --staged catches surviving mutant within diff scope",
+        scopedMut.stdout.includes("verify/mutant-survived") && scopedMut.stdout.includes("mutants from 1 changed lines"),
+        scopedMut.stdout + scopedMut.stderr,
+      )
+      check("v33 --mutate --staged generates no mutant outside diff scope", !scopedMut.stdout.includes("app.mjs:1"), scopedMut.stdout)
+
+      const cappedMut = spawnSync(process.execPath, [selfPath, "--mutate", "--staged", "--test-cmd", "node weak.test.mjs", "--max-mutants", "1"], { cwd: gitDir, encoding: "utf8" })
+      check("v33 --mutate budget cap prints truncation notice", cappedMut.stdout.includes("truncated to first 1 candidates"), cappedMut.stdout)
+    } finally {
+      rmSync(gitDir, { recursive: true, force: true })
+    }
+
     // Differential equivalence testing
     const eqDiff = comparePureFunctions((x) => String(x).length, (x) => `${x}`.length)
     check("v33 --diff-test passes equivalent pure functions", eqDiff.length === 0)
