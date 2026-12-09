@@ -129,6 +129,20 @@ fn excluded(path: &str, excludes: &[String]) -> bool {
         .any(|p| path == p || path.strip_prefix(p).is_some_and(|s| s.starts_with('/')))
 }
 
+// bundler output is machine-shaped: a few very long minified lines dominate; hand-written code stays short
+pub fn looks_bundled(text: &str) -> bool {
+    let mut long_lines = 0;
+    for line in text.lines().take(100) {
+        if line.len() >= 4000 {
+            return true;
+        }
+        if line.len() >= 800 {
+            long_lines += 1;
+        }
+    }
+    long_lines >= 3
+}
+
 pub fn is_generated_file(
     rel: &str,
     text: &str,
@@ -149,7 +163,7 @@ pub fn is_generated_file(
     {
         return Ok(true);
     }
-    Ok(excluded(rel, opts.generated_paths) || has_generated_header(rel, text))
+    Ok(excluded(rel, opts.generated_paths) || has_generated_header(rel, text) || looks_bundled(text))
 }
 
 // Optimistic, bounded snapshots: any nested attributes withhold the root exemption.
@@ -341,10 +355,11 @@ pub fn parse_gitattributes(text: &str) -> Vec<GitAttribute> {
         }
         let mut assignment = None;
         for attr in parts {
-            if matches!(attr, "linguist-generated" | "linguist-generated=true") {
+            if matches!(attr, "linguist-generated" | "linguist-generated=true" | "linguist-vendored" | "linguist-vendored=true") {
                 assignment = Some(true);
-            } else if matches!(attr, "-linguist-generated" | "!linguist-generated")
+            } else if matches!(attr, "-linguist-generated" | "!linguist-generated" | "-linguist-vendored" | "!linguist-vendored")
                 || attr.starts_with("linguist-generated=")
+                || attr.starts_with("linguist-vendored=")
             {
                 assignment = Some(false);
             }

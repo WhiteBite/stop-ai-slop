@@ -12,7 +12,7 @@ export const PROFILES = {
   legacy: P(["//", "#", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TRIPLE_SLASH_DOC, PYDOC_DQ], ["*/"]),
   cfamily: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TRIPLE_SLASH_DOC], ["*/"], [], { templates: true }),
   jsfamily: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC, TS_REFERENCE_DOC], ["*/"], [], { templates: true }),
-  golang: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC], ["*/"], [], { goDoc: true, templates: true }),
+  golang: P(["//", "/*", "*"], [["/*", "*/"], ["{/*", "*/}"]], [JSDOC], ["*/"], [], { goDoc: true, templates: true, directiveRe: /^\/\/(?:go:|line\b)/ }),
   css: P(["//", "/*", "*"], [["/*", "*/"]], [], ["*/"]),
   py: P(["#"], [], [PYDOC_DQ, PYDOC_SQ]),
   php: P(["//", "#", "/*", "*"], [["/*", "*/"]], [JSDOC], ["*/"]),
@@ -132,6 +132,12 @@ export function profileFor(filePath) {
   }
   return null
 }
+// translation resources: i18n dirs or lang-tagged names; bare two-letter tags are ambiguous, region subtag required
+export const LOCALE_PATH_RE =
+  /(?:^|[\\/])(?:i18n|l10n|locales?|translations?)(?:[\\/])|(?:^|[\\/])[^\\/]*\.[a-z]{2,3}[-_][a-zA-Z]{2,4}\.[^.\\/]+$/
+export function isLocalePath(filePath) {
+  return LOCALE_PATH_RE.test(String(filePath).replaceAll("\\", "/"))
+}
 export const SKIPPED_SEGMENTS = new Set([
   "node_modules",
   "dist",
@@ -149,7 +155,8 @@ export const SKIPPED_SEGMENTS = new Set([
   ".idea",
   ".codegraph",
 ])
-export const CLI_SKIPPED_SEGMENTS = new Set([...SKIPPED_SEGMENTS, "coverage", ".git"])
+// vendor/third_party are committed dependency trees (composer, go mod vendor, gem vendor), never authored code
+export const CLI_SKIPPED_SEGMENTS = new Set([...SKIPPED_SEGMENTS, "coverage", ".git", "vendor", "third_party", "third-party"])
 export const MAX_COMMENT_LENGTH = 120
 export function isCommentLine(line, profile = PROFILES.legacy) {
   const t = line.trim()
@@ -193,6 +200,8 @@ export function makeClassify(profile = PROFILES.legacy) {
         return { comment: false, doc: true }
       }
     }
+    // compiler directives (//go:embed, //line) are functional code wearing a comment shape
+    if (profile.directiveRe instanceof RegExp && profile.directiveRe.test(t)) return { comment: false, doc: false }
     for (const [open, close] of profile.blocks) {
       if (t.startsWith(open) && !t.slice(open.length).includes(close)) {
         blockClose = close

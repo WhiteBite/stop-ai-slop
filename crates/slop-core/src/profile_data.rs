@@ -14,6 +14,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -28,6 +29,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -42,6 +44,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -56,6 +59,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: true,
         prose: false,
     },
     Profile {
@@ -70,6 +74,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -84,6 +89,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -98,6 +104,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -112,6 +119,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -126,6 +134,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: true,
         no_summary_header: true,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -140,6 +149,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: true,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -154,6 +164,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -168,6 +179,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -182,6 +194,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -196,6 +209,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -210,6 +224,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -224,6 +239,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -238,6 +254,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -252,6 +269,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -266,6 +284,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -280,6 +299,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -294,6 +314,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -308,6 +329,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -322,6 +344,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: true,
     },
     Profile {
@@ -336,6 +359,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: true,
     },
     Profile {
@@ -350,6 +374,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -364,6 +389,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -378,6 +404,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -392,6 +419,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -406,6 +434,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: true,
     },
     Profile {
@@ -420,6 +449,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -434,6 +464,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -448,6 +479,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -462,6 +494,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -476,6 +509,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: true,
     },
     Profile {
@@ -490,6 +524,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
     Profile {
@@ -504,6 +539,7 @@ pub static PROFILES: &[Profile] = &[
         no_multi_line: false,
         no_summary_header: false,
         block_scalars: false,
+        directives: false,
         prose: false,
     },
 ];
@@ -736,4 +772,7 @@ pub static CLI_SKIPPED: &[&str] = &[
     ".codegraph",
     "coverage",
     ".git",
+    "vendor",
+    "third_party",
+    "third-party",
 ];

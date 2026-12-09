@@ -26,6 +26,7 @@ pub struct Profile {
     pub no_multi_line: bool,
     pub no_summary_header: bool,
     pub block_scalars: bool,
+    pub directives: bool,
     pub prose: bool,
 }
 
@@ -57,6 +58,44 @@ pub fn is_code_path(path: &str, cli: bool) -> bool {
         .split(['/', '\\'])
         .any(|segment| skipped.contains(&segment))
         && profile_for(path).is_some()
+}
+
+fn lang_tagged(base: &str) -> bool {
+    // filename form requires a region subtag (messages.ja_JP.toml); bare two-letter tags are too ambiguous
+    let Some(dot) = base.rfind('.') else {
+        return false;
+    };
+    if dot == 0 || dot == base.len() - 1 {
+        return false;
+    }
+    let stem = &base[..dot];
+    let Some(tag) = stem.rsplit('.').next() else {
+        return false;
+    };
+    let parts: Vec<&str> = tag.split(['-', '_']).collect();
+    if parts.len() != 2 {
+        return false;
+    }
+    let (lang, region) = (parts[0], parts[1]);
+    stem.len() > tag.len()
+        && (2..=3).contains(&lang.len())
+        && lang.bytes().all(|b| b.is_ascii_lowercase())
+        && (2..=4).contains(&region.len())
+        && region.bytes().all(|b| b.is_ascii_alphabetic())
+}
+
+/// Translation resources: i18n dir segments or region-tagged filenames.
+pub fn is_locale_path(path: &str) -> bool {
+    let normalized = path.replace('\\', "/");
+    let lower = normalized.to_lowercase();
+    let segments: Vec<&str> = lower.split('/').collect();
+    for segment in &segments[..segments.len().saturating_sub(1)] {
+        if matches!(*segment, "i18n" | "l10n" | "locale" | "locales" | "translation" | "translations") {
+            return true;
+        }
+    }
+    let base = normalized.rsplit('/').next().unwrap_or("");
+    lang_tagged(base)
 }
 
 pub fn is_comment_line(line: &str, profile: &Profile) -> bool {

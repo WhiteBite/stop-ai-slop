@@ -146,10 +146,54 @@ fn secret_token_exempt(token: &str) -> bool {
     alnum.len() >= 8 && alnum.iter().all(|c| *c == alnum[0])
 }
 
+// PEM headers in string/regex literals are detector patterns, not keys; a real key carries base64 after the header
+fn has_base64_payload(text: &str) -> bool {
+    let mut run = 0;
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() || c == '+' || c == '/' {
+            run += 1;
+            if run >= 32 {
+                return true;
+            }
+        } else {
+            run = 0;
+        }
+    }
+    false
+}
+
+fn pem_is_pattern_context(raw: &str) -> bool {
+    let Some(idx) = raw.find("-----BEGIN") else {
+        return false;
+    };
+    if idx == 0 {
+        return false;
+    }
+    if !raw[..idx].contains(['"', '\'', '`', '/']) {
+        return false;
+    }
+    !has_base64_payload(&raw[idx..])
+}
+
+fn secret_context_exempt_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::with_flags(
+            r"\b(?:examples?|samples?|dummy|fake|placeholders?|redacted|not[-_ ]?real|test[-_ ]?keys?|documentation|docs?)\b",
+            "i",
+        )
+        .expect("invalid context regex")
+    })
+}
+
 fn secret_shape_in_line(raw: &str) -> Option<&'static str> {
+    if regex_match(secret_context_exempt_re(), raw) {
+        return None;
+    }
     for (re, label) in secret_shape_res() {
         if let Some(m) = first_match(re, raw) {
-            if !secret_token_exempt(&m) {
+            let pattern_context = m.starts_with("-----BEGIN") && pem_is_pattern_context(raw);
+            if !secret_token_exempt(&m) && !pattern_context {
                 return Some(label);
             }
         }

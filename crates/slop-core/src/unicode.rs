@@ -27,7 +27,49 @@ pub fn zero_width_hit(line: &str, line_index: Option<usize>) -> bool {
     false
 }
 
-/// Both actual controls and literal JavaScript-style `\\u` escapes are considered.
+/// Characters outside string literals become spaces; positions are approximate for wide chars.
+/// Escape forms only count inside strings: in regexes/charclasses they are sanitizer patterns.
+pub fn string_span_mask(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len());
+    let mut quote: Option<char> = None;
+    let mut k = 0;
+    while k < chars.len() {
+        let ch = chars[k];
+        if quote.is_some() {
+            out.push(ch);
+            if ch == '\\' {
+                if k + 1 < chars.len() {
+                    out.push(chars[k + 1]);
+                    k += 1;
+                }
+                k += 1;
+                continue;
+            }
+            if Some(ch) == quote {
+                quote = None;
+            }
+            k += 1;
+            continue;
+        }
+        if matches!(ch, '"' | '\'' | '`') {
+            quote = Some(ch);
+        }
+        out.push(' ');
+        k += 1;
+    }
+    out
+}
+
+fn bidi_escapes_hit(masked: &str) -> bool {
+    masked.as_bytes().windows(6).any(|w| {
+        w[0..2] == *b"\\u"
+            && ((w[2..5] == *b"202" && matches!(w[5], b'a'..=b'e' | b'A'..=b'E'))
+                || (w[2..5] == *b"206" && matches!(w[5], b'6'..=b'9')))
+    })
+}
+
+/// Actual controls always hit; literal `\\u` escapes hit only inside string literals.
 pub fn bidi_hit(line: &str) -> bool {
     if line
         .chars()
@@ -35,20 +77,18 @@ pub fn bidi_hit(line: &str) -> bool {
     {
         return true;
     }
-    line.as_bytes().windows(6).any(|w| {
-        w[0..2] == *b"\\u"
-            && ((w[2..5] == *b"202" && matches!(w[5], b'a'..=b'e' | b'A'..=b'E'))
-                || (w[2..5] == *b"206" && matches!(w[5], b'6'..=b'9')))
-    })
+    bidi_escapes_hit(&string_span_mask(line))
 }
 
 /// Call on the code portion only; directional marks in comments may be legitimate.
 pub fn bidi_mark_hit(code: &str) -> bool {
-    code.chars().any(|c| matches!(c, '\u{200e}' | '\u{200f}'))
-        || code
-            .as_bytes()
-            .windows(6)
-            .any(|w| w[0..5] == *b"\\u200" && matches!(w[5], b'e' | b'E' | b'f' | b'F'))
+    if code.chars().any(|c| matches!(c, '\u{200e}' | '\u{200f}')) {
+        return true;
+    }
+    string_span_mask(code)
+        .as_bytes()
+        .windows(6)
+        .any(|w| w[0..5] == *b"\\u200" && matches!(w[5], b'e' | b'E' | b'f' | b'F'))
 }
 
 /// Detects CJK characters directly adjacent to an ASCII identifier character.
@@ -127,10 +167,14 @@ mod tests {
             assert!(bidi_hit(&char::from_u32(cp).unwrap().to_string()));
         }
         assert!(bidi_hit(concat!(r"const x = '\u", "202E'")));
-        assert!(bidi_hit(concat!(r"\u", "2066")));
+        // bare escapes outside string literals are sanitizer patterns, not smuggling
+        assert!(!bidi_hit(concat!(r"\u", "2066")));
+        assert!(!bidi_hit(concat!(r"let re = /[\u", "202e]/g")));
+        assert!(bidi_hit(concat!(r#"let x = "\u"#, "2066", r#"""#)));
         assert!(!bidi_hit(r"\u202f"));
         assert!(bidi_mark_hit("\u{200e}"));
-        assert!(bidi_mark_hit(concat!(r"\u", "200F")));
+        assert!(bidi_mark_hit(concat!(r"const x = '\u", "200F'")));
+        assert!(!bidi_mark_hit(concat!(r"\u", "200F")));
         assert!(!bidi_hit("\u{200e}"));
     }
 }

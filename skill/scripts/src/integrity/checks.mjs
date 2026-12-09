@@ -2,7 +2,7 @@ import { isHarnessConfig, isBaselineFile } from "./file-policy.mjs"
 export { HARNESS_CONFIG_RE, BASELINE_FILE_RE, isHarnessConfig, isBaselineFile } from "./file-policy.mjs"
 import { join } from "node:path"
 import { isExcludedPath, toRel } from "../runtime/paths.mjs"
-import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, inlineMarkerAt, profileFor } from "../profiles.mjs"
+import { CLI_SKIPPED_SEGMENTS, PROFILES, PROSE_PROFILES, inlineMarkerAt, profileFor, stripCommentMarker } from "../profiles.mjs"
 import { cutInlineComment, makeLineClassifier, stripQuotedLiterals } from "../runtime/classify.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readScannable, readScannableSnapshot } from "../runtime/diskio.mjs"
@@ -18,7 +18,7 @@ import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
 
 
 export const TEST_FILE_RE =
-  /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
+  /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)tests?_[^/]+\.py$/i
 
 
 export const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|forbidden|required|prohibited|always\s+run|не\s+удаля|запрещ)\b/i
@@ -253,6 +253,33 @@ function bareCode(lines, kinds, j, profile) {
   return kinds[j] === "code" ? cutInlineComment(stripQuotedLiterals(lines[j]), profile) : ""
 }
 
+// a comment documenting the swallow is the correct pattern; a TODO is an admission, not a justification
+function nonEmptyComment(text) {
+  const stripped = stripCommentMarker(text.trim()).trim()
+  return stripped !== "" && !/^(?:todo|fixme)\b/i.test(stripped)
+}
+
+function bracesContainComment(raw) {
+  const open = raw.indexOf("{")
+  const close = raw.lastIndexOf("}")
+  if (open === -1 || close <= open) return false
+  const inner = raw.slice(open + 1, close).trim()
+  return inner.startsWith("/*") && nonEmptyComment(inner)
+}
+
+function catchBodyDocumented(lines, kinds, openIdx, closeIdx, profile) {
+  for (let k = openIdx + 1; k < closeIdx; k++) {
+    if ((kinds[k] === "comment" || kinds[k] === "doc") && nonEmptyComment(lines[k] ?? "")) return true
+  }
+  const inline = extractInlineComment(lines[openIdx] ?? "", profile)
+  return inline !== "" && nonEmptyComment(inline)
+}
+
+function pyTrailingComment(raw) {
+  const idx = raw.indexOf("#")
+  return idx !== -1 && nonEmptyComment(raw.slice(idx))
+}
+
 function unterminatedExpectReason(lines, kinds, i, profile, bare) {
   if (EXPECT_MATCHER_RE.test(bare)) return null
   const open = findExpectOpen(bare)
@@ -340,7 +367,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       let emptyCatchReason = null
       if (pyFile) {
         if (/^\s*except\b[^:]*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$/.test(raw)) {
-          emptyCatchReason = raw.trim()
+          if (!pyTrailingComment(raw)) emptyCatchReason = raw.trim()
         } else if (/^\s*except\b[^:]*:\s*(?:#.*)?$/.test(raw)) {
           const exceptIndent = raw.match(/^\s*/)[0].length
           const j = nextCodeIndex(kinds, i + 1)
@@ -350,25 +377,26 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
             if (nextIndent > exceptIndent && /^\s*(?:pass|\.\.\.)\s*(?:#.*)?$/.test(nextRaw)) {
               const k = nextCodeIndex(kinds, j + 1)
               const nextStmtIndent = k < lines.length ? lines[k].match(/^\s*/)[0].length : 0
-              if (k >= lines.length || nextStmtIndent <= exceptIndent) emptyCatchReason = "except: pass"
+              const documented = pyTrailingComment(raw) || pyTrailingComment(nextRaw) || catchBodyDocumented(lines, kinds, i, j, profile)
+              if ((k >= lines.length || nextStmtIndent <= exceptIndent) && !documented) emptyCatchReason = "except: pass"
             }
           }
         }
       } else if (goFile) {
         if (/\bif\s+err\s*!=\s*nil\s*\{\s*\}/.test(codeNoStrings)) {
-          emptyCatchReason = "if err != nil {}"
+          if (!bracesContainComment(raw)) emptyCatchReason = "if err != nil {}"
         } else if (/\bif\s+err\s*!=\s*nil\s*\{\s*$/.test(codeNoStrings)) {
           const j = nextCodeIndex(kinds, i + 1)
-          if (j < lines.length && kinds[j] === "code" && /^\s*\}\s*$/.test(bareAt(j))) emptyCatchReason = "empty if err != nil block"
+          if (j < lines.length && kinds[j] === "code" && /^\s*\}\s*$/.test(bareAt(j)) && !catchBodyDocumented(lines, kinds, i, j, profile)) emptyCatchReason = "empty if err != nil block"
         }
       } else {
         if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(codeNoStrings)) {
-          emptyCatchReason = "catch {}"
+          if (!bracesContainComment(raw)) emptyCatchReason = "catch {}"
         } else if (PROMISE_EMPTY_CATCH_RE.test(codeNoStrings)) {
-          emptyCatchReason = ".catch(() => {})"
+          if (!bracesContainComment(raw)) emptyCatchReason = ".catch(() => {})"
         } else if (/\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/.test(bare)) {
           const j = nextCodeIndex(kinds, i + 1)
-          if (j < lines.length && kinds[j] === "code" && /^\s*\}\s*(?:finally\b.*)?$/.test(bareAt(j))) emptyCatchReason = "empty catch block"
+          if (j < lines.length && kinds[j] === "code" && /^\s*\}\s*(?:finally\b.*)?$/.test(bareAt(j)) && !catchBodyDocumented(lines, kinds, i, j, profile)) emptyCatchReason = "empty catch block"
         }
       }
       if (emptyCatchReason !== null) {

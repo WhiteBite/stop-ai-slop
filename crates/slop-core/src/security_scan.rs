@@ -2,7 +2,7 @@
 
 use crate::{
     is_never_suppressible,
-    profiles::{inline_marker_at, Profile},
+    profiles::{inline_marker_at, is_locale_path, Profile},
     slop_classify::SlopClassifier,
     suppression::{collect_suppressions, LineClass},
     unicode::{bidi_hit, bidi_mark_hit, cjk_adjacent, zero_width_hit},
@@ -42,6 +42,7 @@ pub fn detect_security(
         .collect();
     let clean_refs: Vec<_> = clean.iter().map(String::as_str).collect();
     let suppression = collect_suppressions(&clean_refs, &supp_classes, profile, options.diff_mode);
+    let locale = is_locale_path(rel);
     let mut findings = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
         let mut push = |rule, severity| {
@@ -60,7 +61,15 @@ pub fn detect_security(
                 ));
             }
         };
-        if zero_width_hit(raw, if options.diff_mode { None } else { Some(i) }) {
+        // locale files carry mandatory zero-width joiners (Persian ZWNJ) and CJK-latin adjacency by design
+        let zw;
+        let zw_line = if locale {
+            zw = raw.replace('\u{200c}', "");
+            zw.as_str()
+        } else {
+            raw
+        };
+        if zero_width_hit(zw_line, if options.diff_mode { None } else { Some(i) }) {
             push("vend/zero-width-chars", Severity::Error);
         }
         if bidi_hit(raw) {
@@ -72,7 +81,7 @@ pub fn detect_security(
             if bidi_mark_hit(code) {
                 push("vend/bidi-controls", Severity::Error);
             }
-            if cjk_adjacent(code) {
+            if !locale && cjk_adjacent(code) {
                 push("vend/cjk-noise", Severity::Warning);
             }
         }

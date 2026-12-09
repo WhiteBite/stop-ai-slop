@@ -182,6 +182,43 @@ fn message(f: &Finding, raw: &str) -> String {
     }
 }
 
+// one file repeating a rule is one problem: keep the first PER_FILE_RULE_CAP, collapse the rest into a summary
+pub const PER_FILE_RULE_CAP: usize = 5;
+
+pub fn cap_findings_volume(findings: &[Finding]) -> Vec<Finding> {
+    let mut counts: std::collections::HashMap<(&str, &str), usize> = std::collections::HashMap::new();
+    for f in findings {
+        *counts.entry((&f.rel, &f.rule)).or_insert(0) += 1;
+    }
+    if !counts.values().any(|n| *n > PER_FILE_RULE_CAP) {
+        return findings.to_vec();
+    }
+    let mut emitted: std::collections::HashMap<(&str, &str), usize> = std::collections::HashMap::new();
+    let mut summarized: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for f in findings {
+        let key = (f.rel.as_str(), f.rule.as_str());
+        let total = counts[&key];
+        let seen = *emitted.get(&key).unwrap_or(&0);
+        if total <= PER_FILE_RULE_CAP || seen < PER_FILE_RULE_CAP {
+            out.push(f.clone());
+            emitted.insert(key, seen + 1);
+            continue;
+        }
+        if summarized.insert(key) {
+            let mut summary = f.clone();
+            summary.lines = Vec::new();
+            summary.reason = Some(format!(
+                "and {} more {} finding(s) in this file",
+                total - PER_FILE_RULE_CAP,
+                f.rule
+            ));
+            out.push(summary);
+        }
+    }
+    out
+}
+
 fn sorted(findings: &[Finding]) -> Vec<&Finding> {
     let mut out: Vec<_> = findings.iter().collect();
     out.sort_by(|a, b| cmp_js_strings(&a.rel, &b.rel).then_with(|| a.line_no.cmp(&b.line_no)));
@@ -219,7 +256,8 @@ pub(crate) fn sarif_level(severity: &str) -> &str {
 
 /// RDJSON, with Node's rule messages and ordering.
 pub fn to_rdjson(findings: &[Finding]) -> String {
-    let sorted = sorted(findings);
+    let capped = cap_findings_volume(findings);
+    let sorted = sorted(&capped);
     let diagnostics = sorted.iter().map(|f| format!(
         "{{\"message\":{},\"location\":{{\"path\":{},\"range\":{{\"start\":{{\"line\":{}}}}}}},\"code\":{{\"value\":{}}},\"ruleId\":{},\"severity\":{}}}",
         message_json(f, raw_message(&f.rule)), json::quote(&f.rel), f.line_no, json::quote(&f.rule), json::quote(&f.rule), json::quote(rdjson_level(f.severity))
@@ -268,6 +306,7 @@ impl Default for AgentOptions {
 }
 
 pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
+    let findings = &cap_findings_volume(findings);
     if findings.is_empty() {
         return if opts.terse {
             "PASS 0"
@@ -400,7 +439,8 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
 
 pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> String {
     let mut lines = Vec::new();
-    for f in sorted(findings) {
+    let capped = cap_findings_volume(findings);
+    for f in sorted(&capped) {
         let meta = fields(&f.rule, lang);
         lines.push(format!(
             "{}:{} {} [{}] {}",

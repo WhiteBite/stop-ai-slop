@@ -880,18 +880,27 @@
     },
     {
       "name": "l2-secret-shape-pem",
-      "file": "src/tls.ts",
+      "file": "src/tls.pem",
       "lines": [
-        "const pem = \"-----BEGIN RSA PRIVATE KEY-----\""
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "MIIEpAIBAAKCAQEA7q8bnRw0vbnRw0vbnRw0vbnRw0vb"
       ],
       "expected": [
         {
-          "rel": "src/tls.ts",
+          "rel": "src/tls.pem",
           "line": 1,
           "rule": "integrity/secret-shape",
           "severity": "error"
         }
       ]
+    },
+    {
+      "name": "l2-secret-shape-pem-pattern-clean",
+      "file": "src/scrub.ts",
+      "lines": [
+        "const re = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY/"
+      ],
+      "expected": []
     },
     {
       "name": "l2-secret-shape-ghp",

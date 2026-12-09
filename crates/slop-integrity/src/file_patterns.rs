@@ -10,7 +10,7 @@ pub const ASSERT_RE: (&str, &str) = ("\\b(?:expect|assert|assertEqual|assertEqua
 #[rustfmt::skip]
 pub const VACUOUS_ASSERT_RE: (&str, &str) = ("\\bexpect\\s*\\(\\s*(?:true|1|\"[^\"]*\"|'[^']*')\\s*\\)\\s*\\.\\s*(?:toBe|toEqual|toStrictEqual|toBeTruthy)\\s*\\(\\s*(?:true|1|\"[^\"]*\"|'[^']*')\\s*\\)|\\bassert\\.(?:ok|equal|strictEqual)\\s*\\(\\s*true\\s*(?:,\\s*true\\s*)?\\)|\\bassert\\s*\\(\\s*true\\s*\\)|\\bassert\\s+True\\b|\\bassert_eq!\\s*\\(\\s*(?:true\\s*,\\s*true|1\\s*,\\s*1|0\\s*,\\s*0)\\s*\\)", "");
 #[rustfmt::skip]
-pub const TEST_FILE_RE: (&str, &str) = ("(?:^|\\/)(?:tests?|__tests__|spec|specs|selftest)\\/|(?:\\.test|\\.spec|_test|_spec|Test|Spec)\\.[^./]+$|(?:^|\\/)test_[^/]+\\.py$", "i");
+pub const TEST_FILE_RE: (&str, &str) = ("(?:^|\\/)(?:tests?|__tests__|spec|specs|selftest)\\/|(?:\\.test|\\.spec|_test|_spec|Test|Spec)\\.[^./]+$|(?:^|\\/)tests?_[^/]+\\.py$", "i");
 #[rustfmt::skip]
 pub const IGNORE_DIRECTIVE_RE: (&str, &str) = ("stop-ai-slop-ignore-(?:line|next-line|file)(?:\\s+([a-z0-9_/, -]+))?", "i");
 #[rustfmt::skip]

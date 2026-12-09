@@ -38,6 +38,43 @@ export function sortedFindings(findings) {
   return [...findings].sort((a, b) => (a.rel === b.rel ? a.lineNo - b.lineNo : a.rel < b.rel ? -1 : 1))
 }
 
+// one file repeating a rule is one problem: keep the first PER_FILE_RULE_CAP, collapse the rest into a summary
+export const PER_FILE_RULE_CAP = 5
+export function capFindingsVolume(findings, cap = PER_FILE_RULE_CAP) {
+  const counts = new Map()
+  for (const f of findings) {
+    const key = f.rel + String.fromCharCode(10) + f.rule
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  if (![...counts.values()].some((n) => n > cap)) return findings
+  const emitted = new Map()
+  const summarized = new Set()
+  const out = []
+  for (const f of findings) {
+    const key = f.rel + String.fromCharCode(10) + f.rule
+    const total = counts.get(key)
+    const seen = emitted.get(key) ?? 0
+    if (total <= cap || seen < cap) {
+      out.push(f)
+      emitted.set(key, seen + 1)
+      continue
+    }
+    if (!summarized.has(key)) {
+      summarized.add(key)
+      out.push({
+        rel: f.rel,
+        rule: f.rule,
+        severity: f.severity,
+        lineNo: f.lineNo,
+        lines: [],
+        reason: `and ${total - cap} more ${f.rule} finding(s) in this file`,
+        volumeSummary: true,
+      })
+    }
+  }
+  return out
+}
+
 const withReason = (msg, f) => {
   if (f.reason === undefined) return msg
   const reason = sanitizeQuotedSnippet(f.reason, 80)
@@ -85,7 +122,7 @@ export function toolVersion() {
 const rdjsonSeverity = (sev) => (sev === "error" ? "ERROR" : sev === "warning" ? "WARNING" : "INFO")
 
 export function toRdjson(findings) {
-  const sorted = sortedFindings(findings)
+  const sorted = sortedFindings(capFindingsVolume(findings))
   const out = {
     source: { name: "stop-ai-slop", url: "https://github.com/WhiteBite/stop-ai-slop" },
     diagnostics: sorted.map((f) => ({
@@ -110,7 +147,7 @@ export function toRdjson(findings) {
 const sarifLevel = (sev) => (sev === "advisory" ? "note" : sev)
 
 export function toSarif(findings) {
-  const sorted = sortedFindings(findings)
+  const sorted = sortedFindings(capFindingsVolume(findings))
   const driverRules = RULES.map((r) => ({
     id: r.id,
     shortDescription: { text: r.message },
@@ -180,6 +217,7 @@ export function toSarif(findings) {
 }
 
 export function toAgentFormat(findings, opts = {}) {
+  findings = capFindingsVolume(findings)
   const maxItems = opts.maxItems ?? 5
   const strict = opts.strict === true
   const terse = opts.terse === true
@@ -252,6 +290,7 @@ T("agentDefaultIfBlocked")
 }
 
 export function findingsToText(findings, strict = false, color = supportsColor()) {
+  findings = capFindingsVolume(findings)
   const paint = createPaint(color)
   const lines = []
   for (const f of sortedFindings(findings)) {
@@ -275,6 +314,7 @@ export function escapeAnnotationMessage(msg) {
 }
 
 export function annotationsToText(findings) {
+  findings = capFindingsVolume(findings)
   const lines = []
   for (const f of sortedFindings(findings)) {
     const level = f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "notice"

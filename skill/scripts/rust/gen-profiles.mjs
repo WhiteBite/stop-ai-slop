@@ -28,7 +28,7 @@ function data() {
     out.push(`        docs: &[${docNames.join(", ")}],`)
     out.push(`        suffixes: ${list(p.suffixes)},`)
     out.push(`        rem_prefix: ${p.regexPrefixes.length > 0},`)
-    for (const [field, value] of Object.entries({ templates: p.templates === true, go_doc: p.goDoc === true, no_multi_line: p.noMultiLine === true, no_summary_header: p.noSummaryHeader === true, block_scalars: p.blockScalars === true, prose: PROSE_PROFILES.has(p) })) out.push(`        ${field}: ${value},`)
+    for (const [field, value] of Object.entries({ templates: p.templates === true, go_doc: p.goDoc === true, no_multi_line: p.noMultiLine === true, no_summary_header: p.noSummaryHeader === true, block_scalars: p.blockScalars === true, directives: p.directiveRe instanceof RegExp, prose: PROSE_PROFILES.has(p) })) out.push(`        ${field}: ${value},`)
     out.push("    },")
   }
   out.push("];", "")

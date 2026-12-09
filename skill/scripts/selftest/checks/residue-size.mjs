@@ -120,16 +120,22 @@ export default async function ({ check }) {
   )
 
   const ecJsComment = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "  // TODO: handle", "}"])
-  const ecPyComment = checkIntegrityFile("src/a.py", ["try:", "    x()", "except Exception:", "    # why", "    pass"])
+  const ecPyComment = checkIntegrityFile("src/a.py", ["try:", "    x()", "except Exception:", "    # TODO", "    pass"])
   const ecGoComment = checkIntegrityFile("src/a.go", ["if err != nil {", "  // TODO", "}"])
   const ecHandled = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "  log(e)", "}"])
+  const ecJsWhy = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "  // unreadable lockfile — treat as stealable", "}"])
+  const ecPyWhy = checkIntegrityFile("src/a.py", ["try:", "    x()", "except Exception:", "    # unreadable lockfile", "    pass"])
+  const ecBare = checkIntegrityFile("src/a.ts", ["try { x() } catch (e) {", "}"])
   check(
-    "integrity-empty-catch: comment-only тела catch/except/if err пойманы, обработанный чист",
+    "integrity-empty-catch: todo-comment и bare catch пойманы, обработанный и объяснённый чисты",
     ecJsComment.some((f) => f.rule === "integrity/empty-catch") &&
       ecPyComment.some((f) => f.rule === "integrity/empty-catch") &&
       ecGoComment.some((f) => f.rule === "integrity/empty-catch") &&
-      !ecHandled.some((f) => f.rule === "integrity/empty-catch"),
-    JSON.stringify({ js: rules(ecJsComment), py: rules(ecPyComment), go: rules(ecGoComment), handled: rules(ecHandled) }),
+      ecBare.some((f) => f.rule === "integrity/empty-catch") &&
+      !ecHandled.some((f) => f.rule === "integrity/empty-catch") &&
+      !ecJsWhy.some((f) => f.rule === "integrity/empty-catch") &&
+      !ecPyWhy.some((f) => f.rule === "integrity/empty-catch"),
+    JSON.stringify({ js: rules(ecJsComment), py: rules(ecPyComment), go: rules(ecGoComment), handled: rules(ecHandled), jsWhy: rules(ecJsWhy), pyWhy: rules(ecPyWhy), bare: rules(ecBare) }),
   )
 
   const jsLong = "export function f() {\n" + Array.from({ length: 20 }, (_, k) => `  const x${k} = ${k}`).join("\n") + "\n  return x0\n}\n"

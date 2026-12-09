@@ -338,6 +338,63 @@ fn inline_comment<'a>(line: &'a str, profile: &Profile) -> &'a str {
     ""
 }
 
+// a comment documenting the swallow is the correct pattern; a TODO is an admission, not a justification
+fn strip_comment_marks(text: &str) -> &str {
+    let t = trim(text);
+    let t = t
+        .trim_start_matches(|c: char| c == '/' || c == '*' || c == '#' || c == '-' || c == ';')
+        .trim_end_matches(|c: char| c == '*' || c == '/');
+    trim(t)
+}
+
+fn non_empty_comment(text: &str) -> bool {
+    let stripped = strip_comment_marks(text);
+    if stripped.is_empty() {
+        return false;
+    }
+    let lower = stripped.to_ascii_lowercase();
+    !(lower.starts_with("todo") && !lower[4..].starts_with(|c: char| c.is_ascii_alphanumeric()))
+        && !(lower.starts_with("fixme")
+            && !lower[5..].starts_with(|c: char| c.is_ascii_alphanumeric()))
+}
+
+fn braces_contain_comment(raw: &str) -> bool {
+    let Some(open) = raw.find('{') else {
+        return false;
+    };
+    let Some(close) = raw.rfind('}') else {
+        return false;
+    };
+    if close <= open {
+        return false;
+    }
+    let inner = trim(&raw[open + 1..close]);
+    inner.starts_with("/*") && non_empty_comment(inner)
+}
+
+fn catch_body_documented(
+    lines: &[&str],
+    kinds: &[LineKind],
+    open_idx: usize,
+    close_idx: usize,
+    profile: &Profile,
+) -> bool {
+    for k in open_idx + 1..close_idx {
+        if matches!(kinds[k], LineKind::Comment | LineKind::Doc) && non_empty_comment(lines[k]) {
+            return true;
+        }
+    }
+    let inline = inline_comment(lines[open_idx], profile);
+    !inline.is_empty() && non_empty_comment(inline)
+}
+
+fn py_trailing_comment(raw: &str) -> bool {
+    match raw.find('#') {
+        Some(idx) => non_empty_comment(&raw[idx..]),
+        None => false,
+    }
+}
+
 fn empty_catch(
     lines: &[&str],
     kinds: &[LineKind],
@@ -350,7 +407,10 @@ fn empty_catch(
     let raw = lines[index];
     if python {
         if regex_match(py_except_pass(), raw) {
-            return Some(trim(raw).to_owned());
+            if !py_trailing_comment(raw) {
+                return Some(trim(raw).to_owned());
+            }
+            return None;
         }
         if regex_match(py_except(), raw) {
             let j = next_code_index(kinds, index + 1);
@@ -362,6 +422,9 @@ fn empty_catch(
                         let k = next_code_index(kinds, j + 1);
                         k >= lines.len() || indent(lines[k]) <= indent(raw)
                     }
+                    && !py_trailing_comment(raw)
+                    && !py_trailing_comment(next)
+                    && !catch_body_documented(lines, kinds, index, j, profile)
                 {
                     return Some("except: pass".into());
                 }
@@ -369,13 +432,17 @@ fn empty_catch(
         }
     } else if go {
         if regex_match(go_empty(), code) {
-            return Some("if err != nil {}".into());
+            if !braces_contain_comment(raw) {
+                return Some("if err != nil {}".into());
+            }
+            return None;
         }
         if regex_match(go_open(), code) {
             let j = next_code_index(kinds, index + 1);
             if j < lines.len()
                 && kinds[j] == LineKind::Code
                 && regex_match(go_close(), &bare_line(lines, kinds, j, profile))
+                && !catch_body_documented(lines, kinds, index, j, profile)
             {
                 return Some("empty if err != nil block".into());
             }
@@ -383,16 +450,23 @@ fn empty_catch(
     } else {
         let bare = cut_inline_comment(code, profile);
         if regex_match(catch_empty(), code) {
-            return Some("catch {}".into());
+            if !braces_contain_comment(raw) {
+                return Some("catch {}".into());
+            }
+            return None;
         }
         if regex_match(promise_catch(), code) {
-            return Some(".catch(() => {})".into());
+            if !braces_contain_comment(raw) {
+                return Some(".catch(() => {})".into());
+            }
+            return None;
         }
         if regex_match(catch_open(), bare) {
             let j = next_code_index(kinds, index + 1);
             if j < lines.len()
                 && kinds[j] == LineKind::Code
                 && regex_match(catch_close(), &bare_line(lines, kinds, j, profile))
+                && !catch_body_documented(lines, kinds, index, j, profile)
             {
                 return Some("empty catch block".into());
             }

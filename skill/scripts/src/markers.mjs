@@ -87,6 +87,7 @@ export const CJK_ADJACENT = new RegExp(CJK + LATIN + "|" + LATIN + CJK)
 export const ZERO_WIDTH = new RegExp("[" + CP(0x200b, 0x200c, 0x2060) + "]")
 export const FEFF_CHAR = CP(0xfeff)
 export const ZWJ_CHAR = CP(0x200d)
+export const ZWNJ_CHAR = CP(0x200c)
 export const EMOJI = new RegExp(
   "[" +
     [
@@ -103,9 +104,39 @@ export const EMOJI = new RegExp(
   "u",
 )
 export const BIDI = new RegExp(
-  "[" + CP(0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069) + "]|" + BS + BS + "u202[a-eA-E]|" + BS + BS + "u206[6-9]",
+  "[" + CP(0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069) + "]",
 )
-export const BIDI_MARK = new RegExp("[" + CP(0x200e, 0x200f) + "]|" + BS + BS + "u200[eEfF]")
+// escape forms count only inside string literals: in regexes/charclasses they are sanitizer patterns, not smuggling
+export const BIDI_ESCAPES = new RegExp(BS + BS + "u202[a-eA-E]|" + BS + BS + "u206[6-9]")
+export const BIDI_MARK = new RegExp("[" + CP(0x200e, 0x200f) + "]")
+export const BIDI_MARK_ESCAPES = new RegExp(BS + BS + "u200[eEfF]")
+export function stringSpanMask(line) {
+  const out = []
+  let quote = null
+  const chars = [...line]
+  for (let k = 0; k < chars.length; k++) {
+    const ch = chars[k]
+    if (quote !== null) {
+      out.push(ch)
+      if (ch === "\\") {
+        if (k + 1 < chars.length) {
+          out.push(chars[k + 1])
+          k++
+        }
+        continue
+      }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      out.push(" ")
+      continue
+    }
+    out.push(" ")
+  }
+  return out.join("")
+}
 export const hasBadZwj = (line) => {
   if (!line.includes(ZWJ_CHAR)) return false
   const chars = [...line]

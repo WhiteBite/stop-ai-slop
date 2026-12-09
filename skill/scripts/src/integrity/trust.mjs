@@ -29,10 +29,25 @@ export function secretTokenExempt(token) {
   return false
 }
 
+// PEM headers in string/regex literals are detector patterns, not keys; a real key carries base64 after the header
+const BASE64_PAYLOAD_RE = /[A-Za-z0-9+/]{32,}={0,2}/
+// line-context words that mark documentation/example material; token-shape exemptions stay in SECRET_EXEMPT_RE
+const SECRET_CONTEXT_EXEMPT_RE = /\b(?:examples?|samples?|dummy|fake|placeholders?|redacted|not[-_ ]?real|test[-_ ]?keys?|documentation|docs?)\b/i
+
+function pemIsPatternContext(raw, m) {
+  if (m.index === 0 || !m[0].startsWith("-----BEGIN")) return false
+  const before = raw.slice(0, m.index)
+  if (!/["'`/]/.test(before)) return false
+  return !BASE64_PAYLOAD_RE.test(raw.slice(m.index + m[0].length))
+}
+
 export function secretShapeInLine(raw) {
+  if (SECRET_CONTEXT_EXEMPT_RE.test(raw)) return null
   for (const [re, label] of SECRET_SHAPE_RES) {
     const m = re.exec(raw)
-    if (m !== null && !secretTokenExempt(m[0])) return label
+    if (m === null || secretTokenExempt(m[0])) continue
+    if (pemIsPatternContext(raw, m)) continue
+    return label
   }
   return null
 }

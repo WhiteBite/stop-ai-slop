@@ -1,4 +1,4 @@
-use crate::{json::quote, message_json, raw_message, rule, sarif_level, sorted};
+use crate::{cap_findings_volume, json::quote, message_json, raw_message, rule, sarif_level, sorted};
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;
 
@@ -44,7 +44,8 @@ fn result_fingerprint(f: &Finding) -> String {
 }
 
 pub fn to_sarif(findings: &[Finding]) -> String {
-    let sorted = sorted(findings);
+    let capped = cap_findings_volume(findings);
+    let sorted = sorted(&capped);
     let mut indices = HashMap::new();
     let mut entries = Vec::new();
     for r in RULES {

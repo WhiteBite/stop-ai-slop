@@ -9,6 +9,17 @@ function headerText(relPath, text) {
   return commentLines(text.split("\n", 10), profileFor(relPath) ?? undefined).join("\n")
 }
 
+// bundler output is machine-shaped: a few very long minified lines dominate; hand-written code stays short
+export function looksBundled(text) {
+  const head = text.split("\n", 100)
+  let longLines = 0
+  for (const line of head) {
+    if (line.length >= 4000) return true
+    if (line.length >= 800) longLines++
+  }
+  return longLines >= 3
+}
+
 export function isGeneratedFile(relPath, text, extra) {
   if (extra?.scanGenerated === true) return false
   const base = relPath.split(/[\\/]/).pop() ?? ""
@@ -17,7 +28,8 @@ export function isGeneratedFile(relPath, text, extra) {
   if (isExcludedPath(relPath, extra?.cfgPaths ?? [])) return true
   const head = headerText(relPath, text)
   if (GEN_HEADER_STRICT.test(head)) return true
-  return GEN_HEADER_LAX.every((re) => re.test(head))
+  if (GEN_HEADER_LAX.every((re) => re.test(head))) return true
+  return looksBundled(text)
 }
 function gitattrGlobTokens(p) {
   const tokens = []
@@ -60,12 +72,12 @@ export function loadGitattributesGenerated(root) {
     if (line === "" || line.startsWith("#")) continue
     const parts = line.split(/\s+/)
     if (parts[0].startsWith("!") || parts[0].startsWith("[attr]")) continue
-    const attrs = parts.slice(1).filter((a) => /^(?:[-!]?linguist-generated|linguist-generated=.*)$/.test(a))
+    const attrs = parts.slice(1).filter((a) => /^(?:[-!]?linguist-(?:generated|vendored)|linguist-(?:generated|vendored)=.*)$/.test(a))
     if (attrs.length === 0) continue
     if (parts[0].length > 512 || res.length >= 1024) throw new Error(".gitattributes generated patterns exceed limits")
     const last = attrs.at(-1)
     const pattern = parts[0].replace(/^\//, "")
-    res.push({ pattern, tokens: gitattrGlobTokens(pattern), generated: last === "linguist-generated" || last === "linguist-generated=true" })
+    res.push({ pattern, tokens: gitattrGlobTokens(pattern), generated: last === "linguist-generated" || last === "linguist-generated=true" || last === "linguist-vendored" || last === "linguist-vendored=true" })
   }
   if (res.length === 0) return null
   const nested = new Map()

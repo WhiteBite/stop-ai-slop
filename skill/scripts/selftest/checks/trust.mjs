@@ -8,7 +8,8 @@ const SHA = "a".repeat(40)
 
 export default async function ({ check }) {
   const awsHit = checkIntegrityFile("src/config.ts", [`export const k = "${AWS}"`])
-  const pemHit = checkIntegrityFile("src/tls.ts", [`const pem = "${PEM}"`])
+  const pemHit = checkIntegrityFile("src/tls.pem", [PEM, "MIIEpAIBAAKCAQEA7q8bnRw0vbnRw0vbnRw0vbnRw0vbnRw0vb"])
+  const pemPatternClean = checkIntegrityFile("src/scrub.ts", [`const re = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY/`])
   const ghpHit = checkIntegrityFile("src/ci.ts", [`const t = "${GHP}"`])
   const skHit = checkIntegrityFile(".env", [`OPENAI_API_KEY=${SK}`])
   const awsClean = checkIntegrityFile("src/config.ts", ['const k = "AKIAIOSFODNN7EXAMPLE"', 'const s = "sk-xxx"', 'const u = "your-key"'])
@@ -25,8 +26,9 @@ export default async function ({ check }) {
       skHit.some((f) => f.rule === "integrity/committed-env") &&
       awsClean.length === 0 &&
       exampleDirClean.length === 0 &&
-      mdClean.length === 0,
-    JSON.stringify({ aws: awsHit.length, pem: pemHit.length, ghp: ghpHit.length, sk: skHit.length, awsClean: awsClean.length, exampleDir: exampleDirClean.length, md: mdClean.length }),
+      mdClean.length === 0 &&
+      pemPatternClean.length === 0,
+    JSON.stringify({ aws: awsHit.length, pem: pemHit.length, ghp: ghpHit.length, sk: skHit.length, awsClean: awsClean.length, exampleDir: exampleDirClean.length, md: mdClean.length, pemPattern: pemPatternClean.length }),
   )
   check(
     "trust-committed-env: .env.production с секретом пойман, .env.example чист",

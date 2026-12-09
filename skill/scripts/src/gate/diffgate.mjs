@@ -51,6 +51,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     } else disk = readDisk(abs)
     if (typeof disk === "string" && disk.slice(0, 8192).includes("\u0000")) continue
     const profile = scanProfile(file)
+    const fileOptions = { ...(options ?? {}), filePath: file }
     const genText = typeof disk === "string" ? disk : lines.map((l) => l.text).join("\n")
     const generated = isGeneratedFile(file, genText, genCtx)
     // post-image directives use absolute line numbers, so pre-existing valid suppressions cover added lines
@@ -62,7 +63,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     const suppressed = []
     for (const run of consecutiveRuns(lines)) {
       const runLines = run.map((r) => r.text)
-      const detected = generated ? detectSecuritySlop(runLines, profile, true, fileIds) : detectCommentSlop(runLines, profile, true, fileIds, options)
+      const detected = generated ? detectSecuritySlop(runLines, profile, true, fileIds) : detectCommentSlop(runLines, profile, true, fileIds, fileOptions)
       const runVisible = []
       for (const v of detected) {
         const absNo = run[0].lineNo + v.lineNo - 1
@@ -74,7 +75,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
       }
       if (!generated) {
         // counterfactual: same lines with directives neutralized - what fires when nothing suppresses
-        const counterfactual = detectCommentSlop(neutralizeDirectives(runLines, profile), profile, true, null, options)
+        const counterfactual = detectCommentSlop(neutralizeDirectives(runLines, profile), profile, true, null, fileOptions)
         const visibleKeys = new Set(runVisible.map((v) => `${v.rule} ${v.lineNo}`))
         for (const cf of counterfactual) {
           if (cf.rule === "vend/self-suppression") continue

@@ -5,7 +5,9 @@ import {
   AI_VOCAB_TOKENS,
   ADVISORY_REF,
   BIDI,
+  BIDI_ESCAPES,
   BIDI_MARK,
+  BIDI_MARK_ESCAPES,
   CHANGELOG_STRONG,
   CJK_ADJACENT,
   GO_DECL_NAME,
@@ -26,8 +28,10 @@ import {
   isLicenseRun,
   isObviousComment,
   isResearchCitation,
+  stringSpanMask,
   weakMarkerHits,
   zeroWidthHit,
+  ZWNJ_CHAR,
 } from "./markers.mjs"
 import { directiveSuppresses, parseDirective, validateDirectivePositions } from "./layers/shared/suppression.mjs"
 import {
@@ -39,6 +43,7 @@ import {
   inlineComment,
   inlineMarkerAt,
   isCommentLine,
+  isLocalePath,
   makeClassify,
   profileFor,
   stripCommentMarker,
@@ -155,6 +160,7 @@ const scanContext = (addedLines, profile, diffMode, fileSuppress, options) => {
     directives,
     suppress,
     proseCjk: PROSE_PROFILES.has(profile),
+    localeFile: typeof options?.filePath === "string" && isLocalePath(options.filePath),
     violations: [],
     obvious: [],
     codeLines: 0,
@@ -273,13 +279,15 @@ const checkObviousComment = (ctx, i, line) => {
 }
 const scanSecurityLine = (ctx, cls, rawLine, i) => {
   if (rawLine === "") return
-  if (zeroWidthHit(rawLine, ctx.diffMode ? -1 : i)) ctx.push(finding("vend/zero-width-chars", i + 1, [rawLine]))
-  if (BIDI.test(rawLine)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
+  // locale files carry mandatory zero-width joiners (Persian ZWNJ) and CJK-latin adjacency by design
+  const zwLine = ctx.localeFile ? rawLine.replaceAll(ZWNJ_CHAR, "") : rawLine
+  if (zeroWidthHit(zwLine, ctx.diffMode ? -1 : i)) ctx.push(finding("vend/zero-width-chars", i + 1, [rawLine]))
+  if (BIDI.test(rawLine) || BIDI_ESCAPES.test(stringSpanMask(rawLine))) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
   if (!cls.comment && !cls.doc && cls.literal !== true && !ctx.proseCjk) {
     const m = inlineMarkerAt(rawLine, ctx.profile)
     const codePart = m === null ? rawLine : rawLine.slice(0, m.idx)
-    if (BIDI_MARK.test(codePart)) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
-    if (CJK_ADJACENT.test(codePart)) ctx.push(finding("vend/cjk-noise", i + 1, [rawLine]))
+    if (BIDI_MARK.test(codePart) || BIDI_MARK_ESCAPES.test(stringSpanMask(codePart))) ctx.push(finding("vend/bidi-controls", i + 1, [rawLine]))
+    if (!ctx.localeFile && CJK_ADJACENT.test(codePart)) ctx.push(finding("vend/cjk-noise", i + 1, [rawLine]))
   }
 }
 export function detectSecuritySlop(addedLines, profile = PROFILES.legacy, diffMode = false, fileSuppress = null) {
