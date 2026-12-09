@@ -5,6 +5,7 @@ import { VERIFY_RULES, VERIFY_RULES_EN } from "../layers/verify/rules.mjs"
 import { PROSE_RULES, PROSE_RULES_EN } from "../layers/prose/rules.mjs"
 import { EPISTEMIC_RULES, EPISTEMIC_RULES_EN } from "../layers/epistemic/rules.mjs"
 import { CONTEXT_RULES, CONTEXT_RULES_EN } from "../context/rules.mjs"
+import { META_RULES, META_RULES_EN } from "../layers/meta/rules.mjs"
 import { V34_RULES, V34_RULES_EN } from "../arch/v34-rules.mjs"
 import { MCP_LINT_RULES, MCP_LINT_RULES_EN } from "../gate/mcp-lint.mjs"
 
@@ -316,6 +317,7 @@ export const HARNESS_RULES = [
   ...PROSE_RULES,
   ...EPISTEMIC_RULES,
   ...CONTEXT_RULES,
+  ...META_RULES,
   ...V34_RULES,
   ...MCP_LINT_RULES,
 ]
@@ -328,6 +330,7 @@ export const HARNESS_RULE_EN = {
   ...PROSE_RULES_EN,
   ...EPISTEMIC_RULES_EN,
   ...CONTEXT_RULES_EN,
+  ...META_RULES_EN,
   ...V34_RULES_EN,
   ...MCP_LINT_RULES_EN,
 }

@@ -25,6 +25,8 @@ export const CONFIG_KEYS = [
   "proseRhythm",
   "contextTokenWarn",
   "contextTokenError",
+  "importReports",
+  "metaArtifactPaths",
 ]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -286,6 +288,8 @@ export function parseConfigText(text, path) {
     proseRhythm: false,
     contextTokenWarn: null,
     contextTokenError: null,
+    importReports: [],
+    metaArtifactPaths: [],
   }
   const st = { section: null, entry: null, entryIndent: 0, sub: null, layerEntry: null, layerIndent: 0, layerSub: null }
   const lines = (text.startsWith("\ufeff") ? text.slice(1) : text).split(/\r?\n/)
@@ -294,7 +298,7 @@ export function parseConfigText(text, path) {
     const t = raw.trim()
     if (t === "" || t.startsWith("#")) continue
     const section = st.section
-    if ((section === "excludePaths" || section === "generatedPaths") && t.startsWith("-")) {
+    if ((section === "excludePaths" || section === "generatedPaths" || section === "importReports" || section === "metaArtifactPaths") && t.startsWith("-")) {
       const item = unquoteConfigValue(t.slice(1).trim())
       if (item !== "") config[section].push(normalizePattern(item))
       continue
@@ -331,6 +335,9 @@ export function parseConfigText(text, path) {
     } else if (key === "generatedPaths") {
       st.section = "generatedPaths"
       if (value !== "") config.generatedPaths.push(normalizePattern(value))
+    } else if (key === "importReports") {
+      st.section = "importReports"
+      if (value !== "") config.importReports.push(normalizePattern(value))
     } else if (key === "archAllowCycles") {
       st.section = "archAllowCycles"
       if (value !== "") config.archAllowCycles.push(value)
@@ -340,6 +347,9 @@ export function parseConfigText(text, path) {
     } else if (key === "proseProtectTerms") {
       st.section = "proseProtectTerms"
       if (value !== "") config.proseProtectTerms.push(value)
+    } else if (key === "metaArtifactPaths") {
+      st.section = "metaArtifactPaths"
+      if (value !== "") config.metaArtifactPaths.push(normalizePattern(value))
     } else if (key === "archLayers" || key === "archForbiddenCapabilities") {
       st.section = key
       st.layerEntry = null

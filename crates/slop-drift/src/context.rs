@@ -163,7 +163,7 @@ fn is_negated_mention(line: &str, index: usize) -> bool {
     )
 }
 
-fn parse_allow_tokens(line: &str) -> Option<HashSet<String>> {
+pub(crate) fn parse_allow_tokens(line: &str) -> Option<HashSet<String>> {
     let m = matches(allow_re(), line, false).into_iter().next()?;
     let body = if !m.groups[1].is_empty() {
         m.groups[1].trim()
@@ -181,7 +181,7 @@ fn parse_allow_tokens(line: &str) -> Option<HashSet<String>> {
     )
 }
 
-fn is_allowed_line(
+pub(crate) fn is_allowed_line(
     lines: &[String],
     idx: usize,
     rule_id: &str,

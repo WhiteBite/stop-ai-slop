@@ -6,6 +6,7 @@ pub const KNOWN_FLAGS: &[&str] = &[
     "--strict",
     "--annotations",
     "--doctor",
+    "--ecosystem",
     "--install",
     "--install-hooks",
     "--install-rules",
@@ -91,7 +92,9 @@ pub const KNOWN_FLAGS: &[&str] = &[
     "--keyring-out",
     "--max-file-lines",
     "--max-dir-entries",
+    "--max-function-lines",
     "--arch-engine",
     "--layers",
     "--clone-min-lines",
+    "--import",
 ];

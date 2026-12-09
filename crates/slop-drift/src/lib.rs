@@ -4,4 +4,5 @@ pub mod docs;
 pub mod flags;
 pub mod imports;
 pub mod manifests;
+pub mod meta;
 mod stdlib;

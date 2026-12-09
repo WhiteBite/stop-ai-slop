@@ -169,6 +169,7 @@ export function cmdDrift(paths, opts = {}) {
       knownFlags: opts.knownFlags,
       contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
       contextTokenError: ctx.config?.contextTokenError ?? undefined,
+      metaArtifactPaths: ctx.config?.metaArtifactPaths ?? [],
     })
     return finishHarness(findings, ctx.config, opts)
   } catch (error) {
@@ -215,6 +216,7 @@ export function cmdTrend(paths, opts = {}) {
         genCtx: ctx.genCtx,
         contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
         contextTokenError: ctx.config?.contextTokenError ?? undefined,
+        metaArtifactPaths: ctx.config?.metaArtifactPaths ?? [],
       })
       appendTrendEntry(
         ctx.root,
@@ -553,6 +555,7 @@ export function cmdHarness(paths, opts = {}) {
         knownFlags: opts.knownFlags,
         contextTokenWarn: ctx.config?.contextTokenWarn ?? undefined,
         contextTokenError: ctx.config?.contextTokenError ?? undefined,
+        metaArtifactPaths: ctx.config?.metaArtifactPaths ?? [],
       }),
     )
     findings.push(

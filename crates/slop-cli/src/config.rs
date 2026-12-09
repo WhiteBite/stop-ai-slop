@@ -34,6 +34,7 @@ pub struct Config {
     pub prose_rhythm: bool,
     pub context_token_warn: Option<usize>,
     pub context_token_error: Option<usize>,
+    pub meta_artifact_paths: Vec<String>,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
     harness_rules: HashMap<String, Option<Severity>>,
@@ -241,47 +242,7 @@ fn assert_safe_regex_source(source: &str) -> Result<(), String> {
 }
 
 fn path_matches(rel: &str, pattern: &str) -> bool {
-    let rel = normalized(rel);
-    let pattern = normalized(pattern);
-    if rel.is_empty() || pattern.is_empty() {
-        return false;
-    }
-    if !pattern.contains('*') {
-        return rel == pattern
-            || rel
-                .strip_prefix(&pattern)
-                .is_some_and(|tail| tail.starts_with('/'));
-    }
-    let p: Vec<u16> = pattern.encode_utf16().collect();
-    let text: Vec<u16> = rel.encode_utf16().collect();
-    let mut prev = vec![false; text.len() + 1];
-    prev[0] = true;
-    let mut i = 0;
-    while i < p.len() {
-        let mut next = vec![false; text.len() + 1];
-        if p[i] == b'*' as u16 {
-            let recursive = p.get(i + 1) == Some(&(b'*' as u16));
-            if recursive {
-                i += 1;
-            }
-            next[0] = prev[0];
-            for j in 1..=text.len() {
-                let matches = if recursive {
-                    !matches!(text[j - 1], 10 | 13 | 0x2028 | 0x2029)
-                } else {
-                    text[j - 1] != b'/' as u16
-                };
-                next[j] = prev[j] || (matches && next[j - 1]);
-            }
-        } else {
-            for j in 1..=text.len() {
-                next[j] = prev[j - 1] && p[i] == text[j - 1];
-            }
-        }
-        prev = next;
-        i += 1;
-    }
-    prev[text.len()]
+    slop_core::pathmatch::path_matches(rel, pattern)
 }
 
 impl Config {
@@ -448,13 +409,17 @@ impl Config {
                 }
                 continue;
             }
-            if (section == "excludePaths" || section == "generatedPaths") && line.starts_with('-') {
+            if (section == "excludePaths" || section == "generatedPaths" || section == "metaArtifactPaths")
+                && line.starts_with('-')
+            {
                 let value = normalized(unquote(line[1..].trim()));
                 if !value.is_empty() {
                     if section == "excludePaths" {
                         config.exclude_paths.push(value);
-                    } else {
+                    } else if section == "generatedPaths" {
                         config.generated_paths.push(value);
+                    } else {
+                        config.meta_artifact_paths.push(value);
                     }
                 }
                 continue;
@@ -610,14 +575,16 @@ impl Config {
                             .map_err(|e| err(&format!("invalid ticketPattern: {e}")))?,
                     );
                 }
-                "excludePaths" | "generatedPaths" => {
+                "excludePaths" | "generatedPaths" | "metaArtifactPaths" => {
                     section = key;
                     if !value.is_empty() {
                         let value = normalized(value);
                         if key == "excludePaths" {
                             config.exclude_paths.push(value);
-                        } else {
+                        } else if key == "generatedPaths" {
                             config.generated_paths.push(value);
+                        } else {
+                            config.meta_artifact_paths.push(value);
                         }
                     }
                 }

@@ -1191,6 +1191,14 @@ fn drift_scan(
             .context_token_error
             .unwrap_or(slop_drift::context::CONTEXT_TOKEN_ERROR_DEFAULT),
     )?);
+    findings.extend(slop_drift::meta::check_meta_files(
+        root,
+        &options.paths,
+        changed.as_ref(),
+        &generated,
+        &|rel| config.excluded(rel),
+        &config.meta_artifact_paths,
+    )?);
     Ok(Some(config.apply(findings)))
 }
 

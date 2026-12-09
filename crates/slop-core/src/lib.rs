@@ -9,6 +9,7 @@ pub mod generated;
 pub mod git_diff;
 pub mod marker_scan;
 mod obvious;
+pub mod pathmatch;
 mod profile_data;
 pub mod profiles;
 mod rules;

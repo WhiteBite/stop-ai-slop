@@ -8,6 +8,7 @@ import { isGeneratedFile } from "../generated.mjs"
 import { assertScanCount, collectFiles, countScanBytes } from "../runtime/git.mjs"
 import { buildImportContext, extractRawImports, resolveLocalImport } from "../arch/imports.mjs"
 import { checkContextFiles } from "../context/checks.mjs"
+import { checkMetaArtifacts } from "../layers/meta/checks.mjs"
 
 const NODE_BUILTINS = new Set([
   ...builtinModules,
@@ -601,5 +602,6 @@ export function checkDrift(paths, root, opts = {}) {
   const importFindings = checkUnresolvedImports(paths, root, opts)
   const docFindings = opts.skipDocs === true ? [] : checkBrokenDocRefs(root, opts)
   const contextFindings = opts.skipContext === true ? [] : checkContextFiles(root, opts)
-  return [...importFindings, ...docFindings, ...contextFindings]
+  const metaFindings = opts.skipMeta === true ? [] : checkMetaArtifacts(paths, root, opts)
+  return [...importFindings, ...docFindings, ...contextFindings, ...metaFindings]
 }
