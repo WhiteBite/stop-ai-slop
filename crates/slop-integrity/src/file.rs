@@ -43,7 +43,6 @@ macro_rules! patterns {
 pattern!(test_file, TEST_FILE_RE);
 pattern!(ignore_directive, IGNORE_DIRECTIVE_RE);
 pattern!(promise_catch, PROMISE_EMPTY_CATCH_RE);
-pattern!(ts_ext, TS_EXT_RE);
 pattern!(py_ext, PY_EXT_RE);
 pattern!(go_ext, GO_EXT_RE);
 patterns!(test_skip, TEST_SKIP_RES);
@@ -88,7 +87,6 @@ local_pattern!(go_close, r"^\s*\}\s*$");
 local_pattern!(catch_empty, r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}");
 local_pattern!(catch_open, r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*$");
 local_pattern!(catch_close, r"^\s*\}\s*(?:finally\b.*)?$");
-local_pattern!(as_any, r"\bas\s+any\b");
 local_pattern!(throw_or_panic, r"\b(?:throw|panic)\b");
 
 fn find_expect_open(s: &str) -> Option<usize> {
@@ -399,7 +397,6 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
     let python = regex_match(py_ext(), &rel);
     let pyi = rel.len() >= 4 && rel[rel.len() - 4..].eq_ignore_ascii_case(".pyi");
     let go = regex_match(go_ext(), &rel);
-    let typescript = regex_match(ts_ext(), &rel);
     let js_ts = regex_match(js_ts_ext(), &rel);
     let mut findings = check_rules_backdoor(&rel, lines, options.only_lines);
     let suppressed =
@@ -517,8 +514,6 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
                 Some(snippet(comment))
             } else if code_line && any(lint_code(), &code) {
                 Some(snippet(raw))
-            } else if code_line && typescript && regex_match(as_any(), &code) {
-                Some("as any".into())
             } else {
                 None
             };

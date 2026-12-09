@@ -123,7 +123,7 @@ local!(
 );
 local!(px, r"^(\d+(?:\.\d+)?)px$", "i");
 local!(outline, r"\boutline\s*:\s*(?:none|0)\b", "i");
-local!(html, r"<html\b([^>]*)>", "i");
+local!(html_full, r#"<html\b((?:"[^"]*"|'[^']*'|[^>"'])*)>"#, "i");
 local!(lang, r"\blang\s*=");
 local!(style_inline, r#"\bstyle\s*=\s*"([^"]+)""#, "i");
 local!(
@@ -523,6 +523,38 @@ fn blank_script_style_blocks(text: &str) -> String {
         for i in m.range.clone() {
             if units[i] != 0x0A {
                 out[i] = 0x20;
+            }
+        }
+    }
+    String::from_utf16_lossy(&out)
+}
+
+fn blank_js_string_contents(text: &str) -> String {
+    let mut out: Vec<u16> = text.encode_utf16().collect();
+    let mut quote: Option<u16> = None;
+    let mut escaped = false;
+    for i in 0..out.len() {
+        let ch = out[i];
+        match quote {
+            None => {
+                if ch == b'"' as u16 || ch == b'\'' as u16 || ch == b'`' as u16 {
+                    quote = Some(ch);
+                }
+            }
+            Some(q) => {
+                if escaped {
+                    escaped = false;
+                    if ch != 0x0A {
+                        out[i] = 0x20;
+                    }
+                } else if ch == b'\\' as u16 {
+                    escaped = true;
+                    out[i] = 0x20;
+                } else if ch == q {
+                    quote = None;
+                } else if ch != 0x0A {
+                    out[i] = 0x20;
+                }
             }
         }
     }
@@ -946,6 +978,15 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
     } else {
         String::new()
     };
+    let jsx_like = {
+        let lower = rel.to_lowercase();
+        lower.ends_with(".jsx") || lower.ends_with(".tsx")
+    };
+    let tag_scan_text = if markup && jsx_like {
+        blank_js_string_contents(&taste_scan_text)
+    } else {
+        taste_scan_text.clone()
+    };
     let copy_segments = if markup {
         visible_copy_segments(&taste_scan_text)
     } else {
@@ -1023,7 +1064,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
         }
     }
     if markup {
-        for hit in all(images(), text) {
+        for hit in all(images(), &tag_scan_text) {
             let attrs = hit.groups[0].as_deref().unwrap_or("");
             if !test(alt(), attrs) && !test(spread(), attrs) && !test(aria_hidden(), attrs) {
                 scan.push(
@@ -1035,9 +1076,9 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 );
             }
         }
-        if let Some(doc) = first(html_doc(), text) {
+        if let Some(doc) = first(html_doc(), &tag_scan_text) {
             let mut viewport_seen = false;
-            for hit in all(meta_tag(), text) {
+            for hit in all(meta_tag(), &tag_scan_text) {
                 let Some(nm) = first(meta_name_attr(), &hit.whole) else {
                     continue;
                 };
@@ -1086,7 +1127,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 );
             }
         }
-        for hit in all(dead_link(), text) {
+        for hit in all(dead_link(), &tag_scan_text) {
             let href = first(href_value(), &hit.whole)
                 .and_then(|h| h.groups[0].clone())
                 .unwrap_or_default();
@@ -1100,23 +1141,23 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 None,
             );
         }
-        let label_fors: HashSet<String> = all(label_tag(), text)
+        let label_fors: HashSet<String> = all(label_tag(), &tag_scan_text)
             .iter()
             .filter_map(|lm| first(label_for(), &lm.whole))
             .flat_map(|fm| fm.groups.into_iter().flatten())
             .collect();
-        let label_opens: Vec<usize> = all(label_open(), text)
+        let label_opens: Vec<usize> = all(label_open(), &tag_scan_text)
             .into_iter()
             .map(|h| h.offset)
             .collect();
-        let label_closes: Vec<usize> = all(label_close(), text)
+        let label_closes: Vec<usize> = all(label_close(), &tag_scan_text)
             .into_iter()
             .map(|h| h.offset)
             .collect();
         let last_before = |v: &[usize], off: usize| -> i64 {
             v.partition_point(|o| *o < off) as i64 - 1
         };
-        for hit in all(input_tag(), text) {
+        for hit in all(input_tag(), &tag_scan_text) {
             let tag = &hit.whole;
             if !test(input_placeholder(), tag)
                 || test(input_type_hidden(), tag)
@@ -1146,6 +1187,17 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 None,
             );
         }
+        for hit in all(html_full(), &tag_scan_text) {
+            if !test(lang(), hit.groups[0].as_deref().unwrap_or("")) {
+                scan.push(
+                    "ui/a11y-basics",
+                    Severity::Error,
+                    line_at(&tag_scan_text, hit.offset),
+                    "<html> missing lang attribute".into(),
+                    None,
+                );
+            }
+        }
     }
     let mut fake = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
@@ -1165,7 +1217,12 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 );
             }
         }
-        if test(placeholder(), raw) {
+        let vraw_line = if markup {
+            visible_lines.get(i).map(String::as_str).unwrap_or("")
+        } else {
+            raw
+        };
+        if test(placeholder(), vraw_line) {
             scan.push(
                 "ui/placeholder-asset",
                 Severity::Error,
@@ -1201,17 +1258,6 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             );
         }
         if markup {
-            if let Some(h) = first(html(), raw) {
-                if !test(lang(), h.groups[0].as_deref().unwrap_or("")) {
-                    scan.push(
-                        "ui/a11y-basics",
-                        Severity::Error,
-                        i,
-                        "<html> missing lang attribute".into(),
-                        None,
-                    );
-                }
-            }
             if let Some(h) = first(style_inline(), raw) {
                 scan.contrast(
                     &declarations(h.groups[0].as_deref().unwrap_or("")),
@@ -1260,11 +1306,12 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             );
         }
         if markup {
-            let reason = if test(oops(), raw) {
+            let vraw = visible_lines.get(i).map(String::as_str).unwrap_or("");
+            let reason = if test(oops(), vraw) {
                 Some("generic 'Oops!' error copy")
-            } else if test(clock(), raw) {
+            } else if test(clock(), vraw) {
                 Some("fake 'LIVE 09:41' status badge")
-            } else if test(benefit(), raw) {
+            } else if test(benefit(), vraw) {
                 Some("generic AI benefit-speak copy")
             } else {
                 None
@@ -1272,10 +1319,9 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             if let Some(reason) = reason {
                 scan.push("ui/copy-slop", Severity::Warning, i, reason.into(), None);
             }
-            if test(fake_stat(), raw) {
+            if test(fake_stat(), vraw) {
                 fake.push(i);
             }
-            let vraw = visible_lines.get(i).map(String::as_str).unwrap_or("");
             if test(todo_word(), vraw) {
                 let text_todo = first(todo_text(), vraw).is_some_and(|tm| {
                     let prefix_units: Vec<u16> = match first(todo_word(), &tm.whole) {

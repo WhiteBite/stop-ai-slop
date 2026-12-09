@@ -81,6 +81,11 @@ const samples = [
   '<h1>Launch 🚀</h1>',
   '<p>Launch 🚀</p>',
   '<h2><span>Release</span> notes ✨</h2>',
+  '<html\n  dir="ltr">\n<body>x</body></html>',
+  'const s = "<img src=/x.png>"\nexport const c = 1',
+  'const t = `<input placeholder="x">`\nexport const c = 1',
+  '<!-- use placehold.co for images -->\n<div>x</div>',
+  '<!-- <a href="#">x</a> -->\n<p>ok</p>',
 ]
 const themeTokens = new Map([
   ["color.primary", { value: "#3b82f6", type: "color", group: "color", source: "tokens.json", kind: "dtcg" }],

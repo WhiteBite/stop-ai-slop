@@ -26,8 +26,6 @@ pub const STUB_THROW_RES: &[(&str, &str)] = &[("\\bthrow\\s+(?:new\\s+)?(?:Error
 #[rustfmt::skip]
 pub const PROMISE_EMPTY_CATCH_RE: (&str, &str) = ("\\.catch\\s*\\(\\s*(?:\\(\\s*[^)]*\\s*\\)\\s*=>\\s*\\{\\s*\\}|[A-Za-z_$][\\w$]*\\s*=>\\s*\\{\\s*\\}|function\\s*(?:[A-Za-z_$][\\w$]*)?\\s*\\([^)]*\\)\\s*\\{\\s*\\})\\s*\\)", "");
 #[rustfmt::skip]
-pub const TS_EXT_RE: (&str, &str) = ("\\.(?:ts|tsx|mts|cts)$", "i");
-#[rustfmt::skip]
 pub const PY_EXT_RE: (&str, &str) = ("\\.pyi?$", "i");
 #[rustfmt::skip]
 pub const GO_EXT_RE: (&str, &str) = ("\\.go$", "i");
@@ -56,7 +54,7 @@ pub const PY_STUB_DECORATOR_RE: (&str, &str) = ("^\\s*@\\s*(?:overload|abstractm
 #[rustfmt::skip]
 pub const JS_TS_EXT_RE: (&str, &str) = ("\\.(?:[cm]?[jt]sx?)$", "i");
 #[rustfmt::skip]
-pub const TEST_SLEEP_RES: &[(&str, &str)] = &[("\\bawait\\s+sleep\\s*\\(", ""), ("\\bawait\\s+new\\s+Promise\\b.*\\bsetTimeout\\s*\\(", ""), ("\\btime\\.sleep\\s*\\(", ""), ("\\bawait\\s+asyncio\\.sleep\\s*\\(", "")];
+pub const TEST_SLEEP_RES: &[(&str, &str)] = &[("\\bawait\\s+sleep\\s*\\(", ""), ("\\bawait\\s+new\\s+Promise\\b.*\\bsetTimeout\\s*\\(", ""), ("\\btime\\.[sS]leep\\s*\\(", ""), ("\\bawait\\s+asyncio\\.sleep\\s*\\(", "")];
 #[rustfmt::skip]
 pub const EXPECT_CALL_RE: (&str, &str) = ("\\bexpect\\s*\\(", "");
 #[rustfmt::skip]

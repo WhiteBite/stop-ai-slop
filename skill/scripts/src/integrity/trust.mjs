@@ -258,8 +258,9 @@ export function checkTrustFile(normRel, lines, opts = {}) {
   }
 
   const profile = profileFor(rel) ?? PROFILES.legacy
-  const scanSecrets = !PROSE_PROFILES.has(profile) && !ENV_EXAMPLE_RE.test(rel) && !PLACEHOLDER_SKIP_PATH_RE.test(rel)
-  const isEnv = ENV_FILE_RE.test(rel) && !ENV_EXAMPLE_RE.test(rel)
+  const isEnvFile = ENV_FILE_RE.test(rel)
+  const scanSecrets = !PROSE_PROFILES.has(profile) && !ENV_EXAMPLE_RE.test(rel) && !PLACEHOLDER_SKIP_PATH_RE.test(rel) && !isEnvFile
+  const isEnv = isEnvFile && !ENV_EXAMPLE_RE.test(rel)
   const isGha = GHA_WORKFLOW_RE.test(rel)
   const isDocker = DOCKERFILE_RE.test(base)
   const isCargo = CARGO_MANIFEST_RE.test(rel)

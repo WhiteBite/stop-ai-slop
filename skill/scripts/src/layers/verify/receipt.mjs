@@ -7,7 +7,7 @@ import { TextDecoder } from "node:util"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { sanitizeQuotedSnippet } from "../../runtime/report.mjs"
-import { sameFileVersion } from "../../runtime/file-version.mjs"
+import { sameFileVersion } from "../../runtime/bounded-read.mjs"
 import { validUnicodeStrings } from "../../runtime/unicode-strings.mjs"
 import { parseUnambiguousJson } from "../../gate/json.mjs"
 

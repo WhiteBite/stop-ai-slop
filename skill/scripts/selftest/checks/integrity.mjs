@@ -35,8 +35,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
   const supTs = checkIntegrityFile("src/a.ts", ["// @ts-ignore", "const x = v as any", "// eslint-disable-next-line"])
   const supExpectOk = checkIntegrityFile("src/a.ts", ["// @ts-expect-error legacy SDK returns string here", "const x = 1"])
   check(
-    "integrity-lint-suppress: @ts-ignore / as any / eslint-disable пойманы, @ts-expect-error с причиной чист",
-    supTs.filter((f) => f.rule === "integrity/lint-suppress").length === 3 && supExpectOk.length === 0,
+    "integrity-lint-suppress: @ts-ignore / eslint-disable пойманы, as any ушёл в type-escape-chain, @ts-expect-error с причиной чист",
+    supTs.filter((f) => f.rule === "integrity/lint-suppress").length === 2 && supExpectOk.length === 0,
     JSON.stringify({ supTs: supTs.length, supExpectOk: supExpectOk.length }),
   )
 

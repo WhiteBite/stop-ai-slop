@@ -19,6 +19,7 @@ const files={
   "src/fn.ts":"export function alpha() {\n  const a = 1\n  const b = 2\n  const c = a + b\n  return c\n}\nexport const ok = alpha()\n",
   "src/fn.py":"def beta():\n    x = 1\n    y = 2\n    z = x + y\n    return z\n",
   "src/control.ts":"export function outer() {\n  if (true) {\n    const a = 1\n    const b = 2\n    const c = a + b\n    return c\n  }\n  return 0\n}\n",
+  "src/nestedfn.ts":"export function outerLong() {\n  function innerLong() {\n    const a = 1\n    const b = 2\n    const c = 3\n    const d = 4\n    return a + b + c + d\n  }\n  const x = 1\n  const y = 2\n  const z = 3\n  return innerLong() + x + y + z\n}\n",
   "src/template.ts":"export function wrap() {\n  const t = `a {\nb }\n`\n  return t\n}\nexport function tail() {\n  const x0 = 0\n  const x1 = 1\n  const x2 = 2\n  const x3 = 3\n  const x4 = 4\n  const x5 = 5\n  const x6 = 6\n  return x0\n}\n",
 }
 const specs=[

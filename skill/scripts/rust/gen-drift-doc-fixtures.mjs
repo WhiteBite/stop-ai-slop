@@ -52,6 +52,27 @@ const cases = [
     "src/cfg.json": '{"name": 1}\n',
     "AGENTS.md": '`src/cfg.json#name` `src/cfg.json#absent`\n',
   } },
+  { name: "fence-shell", flags: ["--staged"], files: {
+    "package.json": '{"scripts":{"test":"node test"}}',
+    "AGENTS.md": [
+      "# Doc",
+      "```bash",
+      "npm run missing-script",
+      "```",
+      "```console",
+      "$ npm run also-missing",
+      "```",
+      "```python",
+      "npm run not-checked",
+      "```",
+      "```bash",
+      "npm run <placeholder>",
+      "# npm run commented",
+      "stop-ai-slop --staged --bogus-flag",
+      "```",
+      "",
+    ].join("\n"),
+  } },
 ]
 const root = mkdtempSync(join(tmpdir(), "slop-drift-docs-"))
 try {

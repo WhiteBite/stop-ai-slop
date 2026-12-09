@@ -624,7 +624,6 @@ fn analyze_context_file(
         body_index.push(i);
     }
     let body_text = body_lines.join("\n");
-    let body_light_text = body_light_lines.join("\n");
     let word_count = matches(word_re(), &body_text, true).len();
 
     let mut findings: Vec<Finding> = Vec::new();
@@ -760,9 +759,15 @@ fn analyze_context_file(
         }
     }
 
+    let full_light_text = lines
+        .iter()
+        .map(|l| mask_context_line_light(l))
+        .collect::<Vec<_>>()
+        .join("
+");
     if !verification_res()
         .iter()
-        .any(|re| test(re, &body_light_text, false))
+        .any(|re| test(re, &full_light_text, false))
     {
         push!(
             "context/missing-verification",

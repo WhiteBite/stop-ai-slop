@@ -189,9 +189,9 @@ export function findLongFunctions(text, profile, maxFunctionLines) {
       if (end === -1) continue
     }
     const sloc = countCodeSloc(kinds, i, end)
-    if (sloc > maxFunctionLines) hits.push({ lineNo: i + 1, sloc })
+    if (sloc > maxFunctionLines) hits.push({ lineNo: i + 1, sloc, endLineNo: end + 1 })
   }
-  return hits
+  return hits.filter((a) => !hits.some((b) => b.lineNo < a.lineNo && b.endLineNo >= a.endLineNo))
 }
 
 function matchLayer(rel, layers) {
@@ -382,21 +382,20 @@ export function checkArch(paths, root, opts = {}) {
   const paint = createPaint(Boolean(opts.color))
   const findings = []
 
-  const allFiles = collectFiles(paths, root, excludePaths)
+  const scan = opts.scanContext ?? null
+  const allFiles = scan?.codeFiles() ?? collectFiles(paths, root, excludePaths)
   const records = []
-  const textByRel = new Map()
   for (const abs of allFiles) {
-    const text = readScannable(abs)
+    const text = scan ? scan.text(abs) : readScannable(abs)
     if (text === null) continue
-    const rel = toRel(root, abs)
+    const rel = scan?.logicalRel(abs) ?? toRel(root, abs)
     if (isExcludedPath(rel, excludePaths)) continue
-    if (isGeneratedFile(rel, text, genCtx)) continue
+    if (scan ? scan.generated(abs, "logical") : isGeneratedFile(rel, text, genCtx)) continue
     records.push({ abs, rel, text })
-    textByRel.set(rel, text)
   }
 
   const relFiles = records.map((r) => r.rel)
-  const ctx = buildImportContext(root, relFiles)
+  const ctx = scan?.importContext("arch", relFiles) ?? buildImportContext(root, relFiles)
 
   const barrels = new Map()
   for (const r of records) {
@@ -422,12 +421,12 @@ export function checkArch(paths, root, opts = {}) {
   }
 
   for (const r of records) {
-    const { lang, imports } = extractRawImports(r.rel, r.text)
+    const { lang, imports } = scan?.imports(r.abs) ?? extractRawImports(r.rel, r.text)
     if (lang === null) continue
     const srcLayer = layers.length > 0 ? matchLayer(r.rel, layers) : null
 
     for (const imp of imports) {
-      if (imp.kind === "dynamic-import") continue
+      const dynamic = imp.kind === "dynamic-import"
       const target = resolveLocalImport(r.rel, lang, imp.spec, ctx)
       if (!target || target === r.rel) continue
 
@@ -436,7 +435,7 @@ export function checkArch(paths, root, opts = {}) {
       const finalTargets = resolvedTargets.length > 0 ? resolvedTargets : [target]
 
       for (const dst of finalTargets) {
-        addEdge(r.rel, dst, imp)
+        if (!dynamic) addEdge(r.rel, dst, imp)
         if (srcLayer !== null) {
           const dstLayer = matchLayer(dst, layers)
           if (dstLayer !== null && dstLayer.name !== srcLayer.name && !srcLayer.allow.has(dstLayer.name)) {
@@ -444,10 +443,10 @@ export function checkArch(paths, root, opts = {}) {
               findings.push({
                 rel: r.rel,
                 rule: "arch/layer-boundary",
-                severity: "error",
+                severity: dynamic ? "warning" : "error",
                 lineNo: imp.lineNo,
                 lines: [],
-                reason: `layer "${srcLayer.name}" cannot import "${dstLayer.name}" (${dst})`,
+                reason: `layer "${srcLayer.name}" cannot import "${dstLayer.name}" (${dst})${dynamic ? " (dynamic import)" : ""}`,
                 fixHint: `remove import of ${dst} or route through an allowed layer (${[...srcLayer.allow].join(", ") || "none"})`,
               })
             }

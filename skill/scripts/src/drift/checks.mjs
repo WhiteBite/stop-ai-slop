@@ -341,23 +341,24 @@ export function checkUnresolvedImports(paths, root, opts) {
   const excludePaths = opts.excludePaths ?? []
   const genCtx = opts.genCtx ?? null
   const changedFiles = opts.changedFiles instanceof Set ? opts.changedFiles : null
-  const allFiles = collectFiles(paths, root, excludePaths)
+  const scan = opts.scanContext ?? null
+  const allFiles = scan?.codeFiles() ?? collectFiles(paths, root, excludePaths)
   const records = []
   assertScanCount(allFiles)
   let totalBytes = 0
   for (const abs of allFiles) {
-    const input = readScannableSnapshot(abs)
+    const input = scan?.record(abs) ?? readScannableSnapshot(abs)
     totalBytes = countScanBytes(totalBytes, input.bytes)
     const text = input.text
     if (text === null) continue
-    const rel = toRel(root, abs)
+    const rel = scan?.logicalRel(abs) ?? toRel(root, abs)
     if (isExcludedPath(rel, excludePaths)) continue
-    if (isGeneratedFile(rel, text, genCtx)) continue
+    if (scan ? scan.generated(abs, "logical") : isGeneratedFile(rel, text, genCtx)) continue
     records.push({ abs, rel, text })
   }
 
-  const relFiles = allFiles.map((file) => toRel(root, file))
-  const ctx = buildImportContext(root, relFiles)
+  const relFiles = allFiles.map((file) => scan?.logicalRel(file) ?? toRel(root, file))
+  const ctx = scan?.importContext("drift", relFiles) ?? buildImportContext(root, relFiles)
   const pyManifest = loadPythonDeps(root)
   const cargoCache = new Map()
   const goManifest = loadGoRequires(root)
@@ -376,7 +377,7 @@ export function checkUnresolvedImports(paths, root, opts) {
   const env = { root, ctx, getDeclaredJs, pyManifest, cargoCache, goManifest }
   for (const r of records) {
     if (changedFiles !== null && !changedFiles.has(r.rel)) continue
-    const { lang, imports } = extractRawImports(r.rel, r.text)
+    const { lang, imports } = scan?.imports(r.abs) ?? extractRawImports(r.rel, r.text)
     if (lang === null) continue
 
     for (const imp of imports) {
@@ -582,30 +583,36 @@ function checkDocPathToken(env, doc, token, lineNo) {
   }
 }
 
-function checkDocToken(env, doc, token, lineNo) {
-  if (env.knownFlags !== null && /^(?:npx\s+)?(?:stop-ai-slop|node\s+skill\/scripts\/scan\.mjs)\s+--[a-z0-9-]+/.test(token)) {
+function checkDocCommand(env, doc, token, lineNo) {
+  if (env.knownFlags !== null && /(?:^|\s)(?:npx\s+)?(?:stop-ai-slop|node\s+skill\/scripts\/scan\.mjs)\s+--[a-z0-9-]+/.test(token)) {
     for (const fm of token.matchAll(/(?:^|\s)(--[a-z][a-z0-9-]*)(?==|\s|$)/g)) {
       if (!env.knownFlags.has(fm[1])) {
         env.pushDocRef(doc.rel, lineNo, token, `documented CLI flag "${fm[1]}" is not recognized by CLI`, `update or remove stale CLI flag "${fm[1]}" in ${doc.rel}`)
       }
     }
   }
-  if (token === "" || (token.includes(" ") && !token.startsWith("npm run "))) {
-    if (env.rootScripts !== null) {
-      const runM = /\bnpm\s+run\s+([A-Za-z0-9:_-]+)/.exec(token)
-      if (runM && !Object.prototype.hasOwnProperty.call(env.rootScripts, runM[1])) {
-        env.pushDocRef(doc.rel, lineNo, token, `script "npm run ${runM[1]}" does not exist in package.json`, `update or remove "npm run ${runM[1]}" in ${doc.rel}`)
-      }
+  if (env.rootScripts !== null) {
+    const runM = /\bnpm\s+run\s+([A-Za-z0-9:_-]+)/.exec(token)
+    if (runM && !Object.prototype.hasOwnProperty.call(env.rootScripts, runM[1])) {
+      env.pushDocRef(doc.rel, lineNo, token, `script "npm run ${runM[1]}" does not exist in package.json`, `update or remove "npm run ${runM[1]}" in ${doc.rel}`)
     }
-    return
   }
-  if (env.rootScripts !== null && token.startsWith("npm run ")) {
-    const scriptName = token.slice("npm run ".length).trim().split(/\s+/)[0]
-    if (scriptName && !Object.prototype.hasOwnProperty.call(env.rootScripts, scriptName)) {
-      env.pushDocRef(doc.rel, lineNo, token, `script "npm run ${scriptName}" does not exist in package.json`, `update or remove "npm run ${scriptName}" in ${doc.rel}`)
-    }
-    return
-  }
+}
+
+const SHELL_FENCE_LANG_RE = /^(?:bash|sh|shell|console|zsh)?$/i
+const FENCE_PROMPT_RE = /^\s*[$>]\s+/
+const FENCE_PLACEHOLDER_RE = /<|\.\.\.|YOUR_/
+
+function checkFenceLine(env, doc, raw, lineNo) {
+  const line = raw.replace(FENCE_PROMPT_RE, "").trim()
+  if (line === "" || line.startsWith("#")) return
+  if (FENCE_PLACEHOLDER_RE.test(line)) return
+  checkDocCommand(env, doc, line, lineNo)
+}
+
+function checkDocToken(env, doc, token, lineNo) {
+  checkDocCommand(env, doc, token, lineNo)
+  if (token === "" || token.includes(" ")) return
   checkDocPathToken(env, doc, token, lineNo)
 }
 
@@ -686,14 +693,20 @@ export function checkBrokenDocRefs(root, opts = {}) {
     if (text === null) continue
     const lines = text.replaceAll("\r\n", "\n").split("\n")
     let inFence = false
+    let fenceShell = false
 
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i]
-      if (/^\s*```/.test(raw)) {
+      const fenceM = /^\s*```([A-Za-z]*)/.exec(raw)
+      if (fenceM !== null) {
         inFence = !inFence
+        fenceShell = inFence && SHELL_FENCE_LANG_RE.test(fenceM[1])
         continue
       }
-      if (inFence) continue
+      if (inFence) {
+        if (fenceShell && !/stop-ai-slop-ignore-line/i.test(raw)) checkFenceLine(env, doc, raw, i + 1)
+        continue
+      }
       if (/stop-ai-slop-ignore-line/i.test(raw)) continue
 
       // Drift v2: verify Markdown [label](file.md#anchor) and [label](#anchor) links

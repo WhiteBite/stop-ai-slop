@@ -62,14 +62,18 @@ export default async function ({ check }) {
   const slPy = checkIntegrityFile("tests/test_a.py", ["import time", "def test_x():", "    time.sleep(0.1)", "    assert True"])
   const slProd = checkIntegrityFile("src/a.ts", ["export async function wait() {", "  await sleep(100)", "}"])
   const slStr = checkIntegrityFile("foo.test.ts", ['it("w", () => {', '  const s = "await sleep(1)"', "  expect(1).toBe(1)", "})"])
+  const slGo = checkIntegrityFile("foo_test.go", ["func TestX(t *testing.T) {", "  time.Sleep(100 * time.Millisecond)", "}"])
+  const slGoProd = checkIntegrityFile("src/a.go", ["func wait() {", "  time.Sleep(100 * time.Millisecond)", "}"])
   check(
     "integrity-test-sleep: await sleep/setTimeout-промис/time.sleep в тестах пойманы, прод и строка чисты",
     slJs.some((f) => f.rule === "integrity/test-sleep") &&
       slPromise.some((f) => f.rule === "integrity/test-sleep") &&
       slPy.some((f) => f.rule === "integrity/test-sleep") &&
+      slGo.some((f) => f.rule === "integrity/test-sleep") &&
+      !slGoProd.some((f) => f.rule === "integrity/test-sleep") &&
       !slProd.some((f) => f.rule === "integrity/test-sleep") &&
       !slStr.some((f) => f.rule === "integrity/test-sleep"),
-    JSON.stringify({ js: rules(slJs), promise: rules(slPromise), py: rules(slPy), prod: rules(slProd), str: rules(slStr) }),
+    JSON.stringify({ js: rules(slJs), promise: rules(slPromise), py: rules(slPy), go: rules(slGo), goProd: rules(slGoProd), prod: rules(slProd), str: rules(slStr) }),
   )
 
   const ueBare = checkIntegrityFile("foo.test.ts", ['it("x", () => {', "  expect(result)", "})"])

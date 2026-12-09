@@ -468,7 +468,8 @@ function analyzeContextFile(rel, text, opts, repo) {
     }
   }
 
-  if (!VERIFICATION_RES.some((re) => re.test(bodyLightText))) {
+  const fullLightText = lines.map((l) => maskContextLineLight(l ?? "")).join("\n")
+  if (!VERIFICATION_RES.some((re) => re.test(fullLightText))) {
     push("context/missing-verification", 0, "advisory", "no verification command (test/lint/typecheck/build) mentioned")
   }
 

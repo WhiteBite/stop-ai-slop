@@ -550,12 +550,6 @@
         {
           "rel": "src/api.ts",
           "line": 2,
-          "rule": "integrity/lint-suppress",
-          "severity": "warning"
-        },
-        {
-          "rel": "src/api.ts",
-          "line": 2,
           "rule": "integrity/type-escape-chain",
           "severity": "warning"
         }
@@ -983,12 +977,6 @@
           "line": 1,
           "rule": "integrity/committed-env",
           "severity": "error"
-        },
-        {
-          "rel": ".env",
-          "line": 1,
-          "rule": "integrity/secret-shape",
-          "severity": "error"
         }
       ]
     },
@@ -1273,6 +1261,33 @@
           "severity": "warning"
         }
       ]
+    },
+    {
+      "name": "l2-test-sleep-go",
+      "file": "foo_test.go",
+      "lines": [
+        "func TestX(t *testing.T) {",
+        "  time.Sleep(100 * time.Millisecond)",
+        "}"
+      ],
+      "expected": [
+        {
+          "rel": "foo_test.go",
+          "line": 2,
+          "rule": "integrity/test-sleep",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-sleep-go-prod-clean",
+      "file": "src/a.go",
+      "lines": [
+        "func wait() {",
+        "  time.Sleep(100 * time.Millisecond)",
+        "}"
+      ],
+      "expected": []
     },
     {
       "name": "l2-unterminated-expect",
@@ -1576,6 +1591,74 @@
       ]
     },
     {
+      "name": "l3-arch-long-function-nested",
+      "mode": "arch",
+      "files": {
+        "src/big.ts": "export function outer() {\n  function inner() {\n    const w0 = 0\n    const w1 = 1\n    const w2 = 2\n    const w3 = 3\n    const w4 = 4\n    const w5 = 5\n    const w6 = 6\n    const w7 = 7\n    const w8 = 8\n    const w9 = 9\n    const w10 = 10\n    const w11 = 11\n    const w12 = 12\n    const w13 = 13\n    const w14 = 14\n    const w15 = 15\n    const w16 = 16\n    const w17 = 17\n    const w18 = 18\n    const w19 = 19\n    const w20 = 20\n    const w21 = 21\n    const w22 = 22\n    const w23 = 23\n    const w24 = 24\n    const w25 = 25\n    const w26 = 26\n    const w27 = 27\n    const w28 = 28\n    const w29 = 29\n    const w30 = 30\n    const w31 = 31\n    const w32 = 32\n    const w33 = 33\n    const w34 = 34\n    const w35 = 35\n    const w36 = 36\n    const w37 = 37\n    const w38 = 38\n    const w39 = 39\n    const w40 = 40\n    const w41 = 41\n    const w42 = 42\n    const w43 = 43\n    const w44 = 44\n    const w45 = 45\n    const w46 = 46\n    const w47 = 47\n    const w48 = 48\n    const w49 = 49\n    const w50 = 50\n    const w51 = 51\n    const w52 = 52\n    const w53 = 53\n    const w54 = 54\n    const w55 = 55\n    const w56 = 56\n    const w57 = 57\n    const w58 = 58\n    const w59 = 59\n    const w60 = 60\n    const w61 = 61\n    const w62 = 62\n    const w63 = 63\n    const w64 = 64\n    const w65 = 65\n    const w66 = 66\n    const w67 = 67\n    const w68 = 68\n    const w69 = 69\n    const w70 = 70\n    const w71 = 71\n    const w72 = 72\n    const w73 = 73\n    const w74 = 74\n    const w75 = 75\n    const w76 = 76\n    const w77 = 77\n    const w78 = 78\n    const w79 = 79\n    const w80 = 80\n    const w81 = 81\n    const w82 = 82\n    const w83 = 83\n    const w84 = 84\n    const w85 = 85\n    const w86 = 86\n    const w87 = 87\n    const w88 = 88\n    const w89 = 89\n    const w90 = 90\n    const w91 = 91\n    const w92 = 92\n    const w93 = 93\n    const w94 = 94\n    const w95 = 95\n    const w96 = 96\n    const w97 = 97\n    const w98 = 98\n    const w99 = 99\n    const w100 = 100\n    const w101 = 101\n    const w102 = 102\n    const w103 = 103\n    const w104 = 104\n    const w105 = 105\n    const w106 = 106\n    const w107 = 107\n    const w108 = 108\n    const w109 = 109\n    const w110 = 110\n    const w111 = 111\n    const w112 = 112\n    const w113 = 113\n    const w114 = 114\n    const w115 = 115\n    const w116 = 116\n    const w117 = 117\n    const w118 = 118\n    const w119 = 119\n    const w120 = 120\n    const w121 = 121\n    const w122 = 122\n    const w123 = 123\n    const w124 = 124\n    const w125 = 125\n    const w126 = 126\n    const w127 = 127\n    const w128 = 128\n    const w129 = 129\n    const w130 = 130\n    const w131 = 131\n    const w132 = 132\n    const w133 = 133\n    const w134 = 134\n    const w135 = 135\n    const w136 = 136\n    const w137 = 137\n    const w138 = 138\n    const w139 = 139\n    const w140 = 140\n    const w141 = 141\n    const w142 = 142\n    const w143 = 143\n    const w144 = 144\n    const w145 = 145\n    const w146 = 146\n    const w147 = 147\n    const w148 = 148\n    const w149 = 149\n    const w150 = 150\n    const w151 = 151\n    const w152 = 152\n    const w153 = 153\n    const w154 = 154\n    return w0\n  }\n  const v0 = 0\n  const v1 = 1\n  const v2 = 2\n  const v3 = 3\n  const v4 = 4\n  const v5 = 5\n  const v6 = 6\n  const v7 = 7\n  const v8 = 8\n  const v9 = 9\n  return inner()\n}\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "src/big.ts",
+          "line": 1,
+          "rule": "arch/long-function",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l3-arch-long-function-siblings",
+      "mode": "arch",
+      "files": {
+        "src/big.ts": "export function first() {\n  const a0 = 0\n  const a1 = 1\n  const a2 = 2\n  const a3 = 3\n  const a4 = 4\n  const a5 = 5\n  const a6 = 6\n  const a7 = 7\n  const a8 = 8\n  const a9 = 9\n  const a10 = 10\n  const a11 = 11\n  const a12 = 12\n  const a13 = 13\n  const a14 = 14\n  const a15 = 15\n  const a16 = 16\n  const a17 = 17\n  const a18 = 18\n  const a19 = 19\n  const a20 = 20\n  const a21 = 21\n  const a22 = 22\n  const a23 = 23\n  const a24 = 24\n  const a25 = 25\n  const a26 = 26\n  const a27 = 27\n  const a28 = 28\n  const a29 = 29\n  const a30 = 30\n  const a31 = 31\n  const a32 = 32\n  const a33 = 33\n  const a34 = 34\n  const a35 = 35\n  const a36 = 36\n  const a37 = 37\n  const a38 = 38\n  const a39 = 39\n  const a40 = 40\n  const a41 = 41\n  const a42 = 42\n  const a43 = 43\n  const a44 = 44\n  const a45 = 45\n  const a46 = 46\n  const a47 = 47\n  const a48 = 48\n  const a49 = 49\n  const a50 = 50\n  const a51 = 51\n  const a52 = 52\n  const a53 = 53\n  const a54 = 54\n  const a55 = 55\n  const a56 = 56\n  const a57 = 57\n  const a58 = 58\n  const a59 = 59\n  const a60 = 60\n  const a61 = 61\n  const a62 = 62\n  const a63 = 63\n  const a64 = 64\n  const a65 = 65\n  const a66 = 66\n  const a67 = 67\n  const a68 = 68\n  const a69 = 69\n  const a70 = 70\n  const a71 = 71\n  const a72 = 72\n  const a73 = 73\n  const a74 = 74\n  const a75 = 75\n  const a76 = 76\n  const a77 = 77\n  const a78 = 78\n  const a79 = 79\n  const a80 = 80\n  const a81 = 81\n  const a82 = 82\n  const a83 = 83\n  const a84 = 84\n  const a85 = 85\n  const a86 = 86\n  const a87 = 87\n  const a88 = 88\n  const a89 = 89\n  const a90 = 90\n  const a91 = 91\n  const a92 = 92\n  const a93 = 93\n  const a94 = 94\n  const a95 = 95\n  const a96 = 96\n  const a97 = 97\n  const a98 = 98\n  const a99 = 99\n  const a100 = 100\n  const a101 = 101\n  const a102 = 102\n  const a103 = 103\n  const a104 = 104\n  const a105 = 105\n  const a106 = 106\n  const a107 = 107\n  const a108 = 108\n  const a109 = 109\n  const a110 = 110\n  const a111 = 111\n  const a112 = 112\n  const a113 = 113\n  const a114 = 114\n  const a115 = 115\n  const a116 = 116\n  const a117 = 117\n  const a118 = 118\n  const a119 = 119\n  const a120 = 120\n  const a121 = 121\n  const a122 = 122\n  const a123 = 123\n  const a124 = 124\n  const a125 = 125\n  const a126 = 126\n  const a127 = 127\n  const a128 = 128\n  const a129 = 129\n  const a130 = 130\n  const a131 = 131\n  const a132 = 132\n  const a133 = 133\n  const a134 = 134\n  const a135 = 135\n  const a136 = 136\n  const a137 = 137\n  const a138 = 138\n  const a139 = 139\n  const a140 = 140\n  const a141 = 141\n  const a142 = 142\n  const a143 = 143\n  const a144 = 144\n  const a145 = 145\n  const a146 = 146\n  const a147 = 147\n  const a148 = 148\n  const a149 = 149\n  const a150 = 150\n  const a151 = 151\n  const a152 = 152\n  const a153 = 153\n  const a154 = 154\n  return a0\n}\nexport function second() {\n  const b0 = 0\n  const b1 = 1\n  const b2 = 2\n  const b3 = 3\n  const b4 = 4\n  const b5 = 5\n  const b6 = 6\n  const b7 = 7\n  const b8 = 8\n  const b9 = 9\n  const b10 = 10\n  const b11 = 11\n  const b12 = 12\n  const b13 = 13\n  const b14 = 14\n  const b15 = 15\n  const b16 = 16\n  const b17 = 17\n  const b18 = 18\n  const b19 = 19\n  const b20 = 20\n  const b21 = 21\n  const b22 = 22\n  const b23 = 23\n  const b24 = 24\n  const b25 = 25\n  const b26 = 26\n  const b27 = 27\n  const b28 = 28\n  const b29 = 29\n  const b30 = 30\n  const b31 = 31\n  const b32 = 32\n  const b33 = 33\n  const b34 = 34\n  const b35 = 35\n  const b36 = 36\n  const b37 = 37\n  const b38 = 38\n  const b39 = 39\n  const b40 = 40\n  const b41 = 41\n  const b42 = 42\n  const b43 = 43\n  const b44 = 44\n  const b45 = 45\n  const b46 = 46\n  const b47 = 47\n  const b48 = 48\n  const b49 = 49\n  const b50 = 50\n  const b51 = 51\n  const b52 = 52\n  const b53 = 53\n  const b54 = 54\n  const b55 = 55\n  const b56 = 56\n  const b57 = 57\n  const b58 = 58\n  const b59 = 59\n  const b60 = 60\n  const b61 = 61\n  const b62 = 62\n  const b63 = 63\n  const b64 = 64\n  const b65 = 65\n  const b66 = 66\n  const b67 = 67\n  const b68 = 68\n  const b69 = 69\n  const b70 = 70\n  const b71 = 71\n  const b72 = 72\n  const b73 = 73\n  const b74 = 74\n  const b75 = 75\n  const b76 = 76\n  const b77 = 77\n  const b78 = 78\n  const b79 = 79\n  const b80 = 80\n  const b81 = 81\n  const b82 = 82\n  const b83 = 83\n  const b84 = 84\n  const b85 = 85\n  const b86 = 86\n  const b87 = 87\n  const b88 = 88\n  const b89 = 89\n  const b90 = 90\n  const b91 = 91\n  const b92 = 92\n  const b93 = 93\n  const b94 = 94\n  const b95 = 95\n  const b96 = 96\n  const b97 = 97\n  const b98 = 98\n  const b99 = 99\n  const b100 = 100\n  const b101 = 101\n  const b102 = 102\n  const b103 = 103\n  const b104 = 104\n  const b105 = 105\n  const b106 = 106\n  const b107 = 107\n  const b108 = 108\n  const b109 = 109\n  const b110 = 110\n  const b111 = 111\n  const b112 = 112\n  const b113 = 113\n  const b114 = 114\n  const b115 = 115\n  const b116 = 116\n  const b117 = 117\n  const b118 = 118\n  const b119 = 119\n  const b120 = 120\n  const b121 = 121\n  const b122 = 122\n  const b123 = 123\n  const b124 = 124\n  const b125 = 125\n  const b126 = 126\n  const b127 = 127\n  const b128 = 128\n  const b129 = 129\n  const b130 = 130\n  const b131 = 131\n  const b132 = 132\n  const b133 = 133\n  const b134 = 134\n  const b135 = 135\n  const b136 = 136\n  const b137 = 137\n  const b138 = 138\n  const b139 = 139\n  const b140 = 140\n  const b141 = 141\n  const b142 = 142\n  const b143 = 143\n  const b144 = 144\n  const b145 = 145\n  const b146 = 146\n  const b147 = 147\n  const b148 = 148\n  const b149 = 149\n  const b150 = 150\n  const b151 = 151\n  const b152 = 152\n  const b153 = 153\n  const b154 = 154\n  return b0\n}\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "src/big.ts",
+          "line": 1,
+          "rule": "arch/long-function",
+          "severity": "warning"
+        },
+        {
+          "rel": "src/big.ts",
+          "line": 159,
+          "rule": "arch/long-function",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l3-arch-layer-boundary-dynamic",
+      "mode": "arch",
+      "files": {
+        "src/domain/user.ts": "export const load = () => import(\"../infra/db.ts\")\n",
+        "src/infra/db.ts": "export const db = 1\n"
+      },
+      "layers": [
+        {
+          "name": "domain",
+          "match": "src/domain/**",
+          "allow": []
+        },
+        {
+          "name": "infra",
+          "match": "src/infra/**",
+          "allow": [
+            "domain"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "rel": "src/domain/user.ts",
+          "line": 1,
+          "rule": "arch/layer-boundary",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
       "name": "l4-drift-unresolved-pkg",
       "mode": "drift",
       "files": {
@@ -1704,6 +1787,43 @@
       ]
     },
     {
+      "name": "l6-ui-multiline-html-and-masking",
+      "mode": "ui",
+      "files": {
+        "page.html": "<html\n  dir=\"ltr\">\n<body><img src=\"/a.png\"></body></html>\n",
+        "commented.html": "<!-- use placehold.co for images -->\n<div>x</div>\n",
+        "fake.tsx": "const s = \"<img src=/x.png>\"\nexport const c = 1\n",
+        "real.tsx": "export const c = <img src=\"/x.png\" />\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "page.html",
+          "line": 1,
+          "rule": "ui/a11y-basics",
+          "severity": "error"
+        },
+        {
+          "rel": "page.html",
+          "line": 1,
+          "rule": "ui/viewport-meta",
+          "severity": "error"
+        },
+        {
+          "rel": "page.html",
+          "line": 3,
+          "rule": "ui/a11y-basics",
+          "severity": "error"
+        },
+        {
+          "rel": "real.tsx",
+          "line": 1,
+          "rule": "ui/a11y-basics",
+          "severity": "error"
+        }
+      ]
+    },
+    {
       "name": "l7-prose-en-ru",
       "mode": "prose",
       "files": {
@@ -1750,6 +1870,79 @@
         {
           "rel": "docs/SPEC.md",
           "line": 2,
+          "rule": "drift/broken-doc-ref",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-fence-npm-script",
+      "mode": "drift",
+      "files": {
+        "package.json": "{\"name\":\"demo\",\"scripts\":{\"test\":\"echo ok\"}}\n",
+        "AGENTS.md": "# Demo\n\n```bash\nnpm run nonexistent-cmd\n```\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "AGENTS.md",
+          "line": 1,
+          "rule": "context/missing-verification",
+          "severity": "advisory"
+        },
+        {
+          "rel": "AGENTS.md",
+          "line": 4,
+          "rule": "drift/broken-doc-ref",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-fence-placeholder-clean",
+      "mode": "drift",
+      "files": {
+        "package.json": "{\"name\":\"demo\",\"scripts\":{\"test\":\"echo ok\"}}\n",
+        "AGENTS.md": "# Demo\n\n```bash\nnpm run <your-script>\n```\n\n```python\nnpm run nonexistent-cmd\n```\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "AGENTS.md",
+          "line": 1,
+          "rule": "context/missing-verification",
+          "severity": "advisory"
+        }
+      ]
+    },
+    {
+      "name": "l4-drift-fence-verification-clean",
+      "mode": "drift",
+      "files": {
+        "package.json": "{\"name\":\"demo\",\"scripts\":{\"test\":\"echo ok\"}}\n",
+        "AGENTS.md": "# Demo\n\n```bash\nnpm run test\n```\n"
+      },
+      "layers": [],
+      "expected": []
+    },
+    {
+      "name": "l4-drift-fence-prompt-stripped",
+      "mode": "drift",
+      "files": {
+        "package.json": "{\"name\":\"demo\",\"scripts\":{\"test\":\"echo ok\"}}\n",
+        "AGENTS.md": "# Demo\n\n```console\n$ npm run nonexistent-cmd\n```\n"
+      },
+      "layers": [],
+      "expected": [
+        {
+          "rel": "AGENTS.md",
+          "line": 1,
+          "rule": "context/missing-verification",
+          "severity": "advisory"
+        },
+        {
+          "rel": "AGENTS.md",
+          "line": 4,
           "rule": "drift/broken-doc-ref",
           "severity": "warning"
         }

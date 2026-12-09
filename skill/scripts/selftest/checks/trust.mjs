@@ -21,7 +21,7 @@ export default async function ({ check }) {
     awsHit.some((f) => f.rule === "integrity/secret-shape" && f.severity === "error") &&
       pemHit.some((f) => f.rule === "integrity/secret-shape") &&
       ghpHit.some((f) => f.rule === "integrity/secret-shape") &&
-      skHit.some((f) => f.rule === "integrity/secret-shape") &&
+      !skHit.some((f) => f.rule === "integrity/secret-shape") &&
       skHit.some((f) => f.rule === "integrity/committed-env") &&
       awsClean.length === 0 &&
       exampleDirClean.length === 0 &&

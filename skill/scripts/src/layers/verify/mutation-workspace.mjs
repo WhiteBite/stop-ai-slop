@@ -2,8 +2,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, ope
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { TextDecoder } from "node:util"
-import { sameFileVersion } from "../../runtime/file-version.mjs"
-import { readWithGrowthProbe } from "../../runtime/bounded-read.mjs"
+import { readWithGrowthProbe, sameFileVersion } from "../../runtime/bounded-read.mjs"
 
 const SKIP_COPY = new Set([".git", "node_modules", ".stop-ai-slop", ".next", "dist", "build", "target", ".venv"])
 const MAX_FILE_BYTES = 4 * 1024 * 1024

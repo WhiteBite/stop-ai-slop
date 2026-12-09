@@ -30,20 +30,129 @@ function isSkippableCodeLine(line) {
   return false
 }
 
+// Length-preserving blanking of string/comment contents; template literals and block comments carry state across lines.
+export function blankStringsAndComments(lines, isPy) {
+  const out = []
+  let inBlockComment = false
+  let templateEnd = null
+  let exprDepth = 0
+  for (const line of lines) {
+    const masked = line.split("")
+    let k = 0
+    while (k < line.length) {
+      if (inBlockComment) {
+        if (line[k] === "*" && line[k + 1] === "/") {
+          masked[k] = " "
+          masked[k + 1] = " "
+          k += 2
+          inBlockComment = false
+        } else {
+          masked[k] = " "
+          k++
+        }
+        continue
+      }
+      if (templateEnd !== null && exprDepth === 0) {
+        if (line[k] === "\\") {
+          masked[k] = " "
+          if (k + 1 < line.length) masked[k + 1] = " "
+          k += 2
+          continue
+        }
+        if (templateEnd === "`" && line[k] === "$" && line[k + 1] === "{") {
+          masked[k] = " "
+          k += 2
+          exprDepth = 1
+          continue
+        }
+        if (line.startsWith(templateEnd, k)) {
+          for (let t = 0; t < templateEnd.length; t++) masked[k + t] = " "
+          k += templateEnd.length
+          templateEnd = null
+          continue
+        }
+        if (line[k] !== "\n") masked[k] = " "
+        k++
+        continue
+      }
+      const ch = line[k]
+      if (!isPy && ch === "/" && line[k + 1] === "/") {
+        for (; k < line.length; k++) masked[k] = " "
+        break
+      }
+      if (isPy && ch === "#") {
+        for (; k < line.length; k++) masked[k] = " "
+        break
+      }
+      if (!isPy && ch === "/" && line[k + 1] === "*") {
+        masked[k] = " "
+        masked[k + 1] = " "
+        k += 2
+        inBlockComment = true
+        continue
+      }
+      if (exprDepth > 0) {
+        if (ch === "{") exprDepth++
+        else if (ch === "}") {
+          exprDepth--
+          k++
+          continue
+        }
+      }
+      if (ch === '"' || ch === "'") {
+        const quote = ch
+        k++
+        while (k < line.length) {
+          if (line[k] === "\\") {
+            masked[k] = " "
+            if (k + 1 < line.length) masked[k + 1] = " "
+            k += 2
+            continue
+          }
+          if (line[k] === quote) {
+            k++
+            break
+          }
+          masked[k] = " "
+          k++
+        }
+        continue
+      }
+      if (isPy && (line.startsWith('"""', k) || line.startsWith("'''", k))) {
+        templateEnd = line.slice(k, k + 3)
+        for (let t = 0; t < 3; t++) masked[k + t] = " "
+        k += 3
+        continue
+      }
+      if (!isPy && ch === "`") {
+        templateEnd = "`"
+        k++
+        continue
+      }
+      k++
+    }
+    out.push(masked.join(""))
+  }
+  return out
+}
+
 export function generateLineMutants(rel, text, targetLines = null, maxCandidates = Infinity) {
   const lines = text.replaceAll("\r\n", "\n").split("\n")
-  const mutants = []
   const isPy = /\.py$/i.test(rel)
+  const maskedLines = blankStringsAndComments(lines, isPy)
+  const mutants = []
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1
     if (targetLines !== null && !targetLines.has(lineNo)) continue
     const line = lines[i] ?? ""
     if (isSkippableCodeLine(line)) continue
+    const masked = maskedLines[i] ?? ""
     for (const op of MUTATION_OPS) {
       if (op.name.startsWith("py-") && !isPy) continue
       if (!op.name.startsWith("py-") && isPy && (op.name === "strict-eq" || op.name === "strict-neq" || op.name === "and-to-or" || op.name === "or-to-and")) continue
-      if (!op.re.test(line)) continue
-      const mutated = line.replace(op.re, op.replace)
+      const m = op.re.exec(masked)
+      if (m === null) continue
+      const mutated = line.slice(0, m.index) + op.replace + line.slice(m.index + m[0].length)
       if (mutated === line) continue
       mutants.push({ rel, lineNo, op: op.name, before: line.trim(), after: mutated.trim(), idx: i, mutatedLine: mutated })
       if (mutants.length >= maxCandidates) return mutants
@@ -61,11 +170,12 @@ export async function runMutationTest(paths, root, opts = {}) {
   if (!Number.isInteger(maxMutants) || maxMutants < 1 || maxMutants > 1000) throw new Error("slop-gate: --max-mutants must be between 1 and 1000")
   const excludePaths = opts.excludePaths ?? []
 
-  const candidates = []
+  const perFile = new Map()
+  let candidatesTotal = 0
+  const COLLECT_CAP = 10000
   const sourceHashes = new Map()
   const scoped = opts.selection !== null && opts.selection !== undefined
   const scopedLines = scoped ? [...opts.selection.values()].reduce((sum, added) => sum + added.length, 0) : null
-  const collectCap = maxMutants + 1
   function addCandidates(rel, abs, added) {
     assertMutationPath(root, abs)
     const { bytes } = readMutationFile(abs)
@@ -83,11 +193,13 @@ export async function runMutationTest(paths, root, opts = {}) {
       }
     }
     sourceHashes.set(rel, createHash("sha256").update(bytes).digest("hex"))
-    candidates.push(...generateLineMutants(rel, text, added === null ? null : new Set(added.map((item) => item.lineNo)), collectCap - candidates.length))
+    const found = generateLineMutants(rel, text, added === null ? null : new Set(added.map((item) => item.lineNo)), COLLECT_CAP - candidatesTotal)
+    perFile.set(rel, found)
+    candidatesTotal += found.length
   }
   if (scoped) {
     for (const [rel, added] of opts.selection) {
-      if (candidates.length >= collectCap) break
+      if (candidatesTotal >= COLLECT_CAP) break
       const abs = resolve(root, rel)
       addCandidates(rel, abs, added)
     }
@@ -95,17 +207,29 @@ export async function runMutationTest(paths, root, opts = {}) {
     for (const path of paths) assertMutationPath(root, path, true)
     const files = collectFiles(paths, root, excludePaths)
     for (const abs of files) {
-      if (candidates.length >= collectCap) break
+      if (candidatesTotal >= COLLECT_CAP) break
       const rel = toRel(root, abs)
       if (!isMutationSource(rel)) continue
       addCandidates(rel, abs, null)
     }
   }
 
-  const truncated = candidates.length > maxMutants
-  const selected = candidates.slice(0, maxMutants)
+  // Round-robin across sorted files keeps the mutant mix representative instead of draining the first file.
+  const queues = [...perFile.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, found]) => [...found])
+  const selected = []
+  while (selected.length < maxMutants) {
+    let progress = false
+    for (const queue of queues) {
+      if (selected.length >= maxMutants) break
+      if (queue.length === 0) continue
+      selected.push(queue.shift())
+      progress = true
+    }
+    if (!progress) break
+  }
+  const truncated = candidatesTotal > selected.length
   if (selected.length === 0) {
-    if (scoped) return { total: 0, killed: 0, survived: 0, score: 0, findings: [], noop: true, truncated: false, scopedLines }
+    if (scoped) return { total: 0, killed: 0, survived: 0, score: 0, findings: [], noop: true, truncated: false, scopedLines, candidatesTotal: 0 }
     throw new Error("slop-gate: --mutate has no mutation candidates; test effectiveness not measured")
   }
 
@@ -167,7 +291,7 @@ export async function runMutationTest(paths, root, opts = {}) {
     const total = selected.length
     const survived = total - killed
     const score = Math.round((killed / total) * 100)
-    return { total, killed, survived, score, findings, noop: false, truncated, scopedLines }
+    return { total, killed, survived, score, findings, noop: false, truncated, scopedLines, candidatesTotal }
   } finally {
     workspace.dispose()
   }

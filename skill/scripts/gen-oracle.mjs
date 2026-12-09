@@ -97,6 +97,8 @@ export const INTEGRITY_FILE_CASES = [
   { name: "l2-test-sleep-js", file: "foo.test.ts", lines: ['it("waits", async () => {', "  await sleep(100)", "  expect(1).toBe(1)", "})"] },
   { name: "l2-test-sleep-promise", file: "foo.test.ts", lines: ['it("waits", async () => {', "  await new Promise((r) => setTimeout(r, 50))", "  expect(1).toBe(1)", "})"] },
   { name: "l2-test-sleep-py", file: "tests/test_a.py", lines: ["import time", "def test_x():", "    time.sleep(0.1)", "    assert True"] },
+  { name: "l2-test-sleep-go", file: "foo_test.go", lines: ["func TestX(t *testing.T) {", "  time.Sleep(100 * time.Millisecond)", "}"] },
+  { name: "l2-test-sleep-go-prod-clean", file: "src/a.go", lines: ["func wait() {", "  time.Sleep(100 * time.Millisecond)", "}"] },
   { name: "l2-unterminated-expect", file: "foo.test.ts", lines: ['it("x", () => {', "  expect(result)", "})"] },
   { name: "l2-unterminated-resolves", file: "foo.test.ts", lines: ['it("x", async () => {', "  await expect(p).resolves", "})"] },
   { name: "l2-unterminated-expect-ok", file: "foo.test.ts", lines: ['it("x", () => {', "  expect(result)", "    .toBe(1)", "})"] },
@@ -312,6 +314,44 @@ export const WORKSPACE_CASES = [
     },
   },
   {
+    name: "l3-arch-long-function-nested",
+    mode: "arch",
+    files: {
+      "src/big.ts":
+        "export function outer() {\n" +
+        "  function inner() {\n" +
+        Array.from({ length: 155 }, (_, i) => `    const w${i} = ${i}`).join("\n") +
+        "\n    return w0\n  }\n" +
+        Array.from({ length: 10 }, (_, i) => `  const v${i} = ${i}`).join("\n") +
+        "\n  return inner()\n}\n",
+    },
+  },
+  {
+    name: "l3-arch-long-function-siblings",
+    mode: "arch",
+    files: {
+      "src/big.ts":
+        "export function first() {\n" +
+        Array.from({ length: 155 }, (_, i) => `  const a${i} = ${i}`).join("\n") +
+        "\n  return a0\n}\n" +
+        "export function second() {\n" +
+        Array.from({ length: 155 }, (_, i) => `  const b${i} = ${i}`).join("\n") +
+        "\n  return b0\n}\n",
+    },
+  },
+  {
+    name: "l3-arch-layer-boundary-dynamic",
+    mode: "arch",
+    layers: [
+      { name: "domain", match: "src/domain/**", allow: [] },
+      { name: "infra", match: "src/infra/**", allow: ["domain"] },
+    ],
+    files: {
+      "src/domain/user.ts": 'export const load = () => import("../infra/db.ts")\n',
+      "src/infra/db.ts": "export const db = 1\n",
+    },
+  },
+  {
     name: "l4-drift-unresolved-pkg",
     mode: "drift",
     files: {
@@ -377,6 +417,16 @@ export const WORKSPACE_CASES = [
     },
   },
   {
+    name: "l6-ui-multiline-html-and-masking",
+    mode: "ui",
+    files: {
+      "page.html": "<html\n  dir=\"ltr\">\n<body><img src=\"/a.png\"></body></html>\n",
+      "commented.html": "<!-- use placehold.co for images -->\n<div>x</div>\n",
+      "fake.tsx": "const s = \"<img src=/x.png>\"\nexport const c = 1\n",
+      "real.tsx": "export const c = <img src=\"/x.png\" />\n",
+    },
+  },
+  {
     name: "l7-prose-en-ru",
     mode: "prose",
     files: {
@@ -390,6 +440,38 @@ export const WORKSPACE_CASES = [
     files: {
       "src/api.mjs": "export function realHelper() { return 1 }\n",
       "docs/SPEC.md": "# Real Heading\nSee [bad](#missing-anchor) and `src/api.mjs#missingHelper` and `src/api.mjs#realHelper`.\n",
+    },
+  },
+  {
+    name: "l4-drift-fence-npm-script",
+    mode: "drift",
+    files: {
+      "package.json": '{"name":"demo","scripts":{"test":"echo ok"}}\n',
+      "AGENTS.md": "# Demo\n\n```bash\nnpm run nonexistent-cmd\n```\n",
+    },
+  },
+  {
+    name: "l4-drift-fence-placeholder-clean",
+    mode: "drift",
+    files: {
+      "package.json": '{"name":"demo","scripts":{"test":"echo ok"}}\n',
+      "AGENTS.md": "# Demo\n\n```bash\nnpm run <your-script>\n```\n\n```python\nnpm run nonexistent-cmd\n```\n",
+    },
+  },
+  {
+    name: "l4-drift-fence-verification-clean",
+    mode: "drift",
+    files: {
+      "package.json": '{"name":"demo","scripts":{"test":"echo ok"}}\n',
+      "AGENTS.md": "# Demo\n\n```bash\nnpm run test\n```\n",
+    },
+  },
+  {
+    name: "l4-drift-fence-prompt-stripped",
+    mode: "drift",
+    files: {
+      "package.json": '{"name":"demo","scripts":{"test":"echo ok"}}\n',
+      "AGENTS.md": "# Demo\n\n```console\n$ npm run nonexistent-cmd\n```\n",
     },
   },
 ]

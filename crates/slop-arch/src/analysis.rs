@@ -136,9 +136,7 @@ pub fn analyze_graph(
         let Some(lang) = raw.lang else { continue };
         let src_layer = match_layer(record.rel, &layers);
         for imp in raw.imports {
-            if imp.kind == "dynamic-import" {
-                continue;
-            }
+            let dynamic = imp.kind == "dynamic-import";
             let Some(target) = resolve_local_import(record.rel, lang, &imp.spec, ctx) else {
                 continue;
             };
@@ -160,21 +158,23 @@ pub fn analyze_graph(
                 candidates
             };
             for dst in final_targets {
-                let neighbors = adjacency.entry(record.rel.into()).or_default();
-                if !neighbors.contains(&dst) {
-                    neighbors.push(dst.clone());
+                if !dynamic {
+                    let neighbors = adjacency.entry(record.rel.into()).or_default();
+                    if !neighbors.contains(&dst) {
+                        neighbors.push(dst.clone());
+                    }
+                    let edge = edges
+                        .entry(record.rel.into())
+                        .or_default()
+                        .entry(dst.clone())
+                        .or_insert_with(|| Edge {
+                            weight: 0,
+                            line_no: imp.line_no,
+                            symbols: Vec::new(),
+                        });
+                    edge.weight += imp.weight;
+                    edge.symbols.extend(imp.symbols.iter().cloned());
                 }
-                let edge = edges
-                    .entry(record.rel.into())
-                    .or_default()
-                    .entry(dst.clone())
-                    .or_insert_with(|| Edge {
-                        weight: 0,
-                        line_no: imp.line_no,
-                        symbols: Vec::new(),
-                    });
-                edge.weight += imp.weight;
-                edge.symbols.extend(imp.symbols.iter().cloned());
                 if let (Some(src), Some(dst_layer)) = (src_layer, match_layer(&dst, &layers)) {
                     if src.name != dst_layer.name
                         && !src.allow.contains(&dst_layer.name)
@@ -183,13 +183,15 @@ pub fn analyze_graph(
                         let mut finding = Finding::new(
                             record.rel,
                             "arch/layer-boundary",
-                            Severity::Error,
+                            if dynamic { Severity::Warning } else { Severity::Error },
                             imp.line_no,
                             vec![],
                         )
                         .with_reason(format!(
-                            "layer \"{}\" cannot import \"{}\" ({dst})",
-                            src.name, dst_layer.name
+                            "layer \"{}\" cannot import \"{}\" ({dst}){}",
+                            src.name,
+                            dst_layer.name,
+                            if dynamic { " (dynamic import)" } else { "" }
                         ));
                         let mut seen = HashSet::new();
                         let allowed: Vec<_> = src

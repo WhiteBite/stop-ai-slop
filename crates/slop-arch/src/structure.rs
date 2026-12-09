@@ -466,10 +466,12 @@ fn find_long_functions(text: &str, rel: &str, max_function_lines: usize) -> Vec<
         };
         let sloc = count_code_sloc(&kinds, i, end);
         if sloc > max_function_lines {
-            hits.push((i + 1, sloc));
+            hits.push((i + 1, sloc, end + 1));
         }
     }
-    hits
+    let orig = hits.clone();
+    hits.retain(|a| !orig.iter().any(|b| b.0 < a.0 && b.2 >= a.2));
+    hits.into_iter().map(|(line, sloc, _)| (line, sloc)).collect()
 }
 
 fn bar(label: &str, value: usize, limit: usize) -> String {

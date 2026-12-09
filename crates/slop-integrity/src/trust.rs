@@ -441,10 +441,12 @@ pub fn check_trust_file(
     };
 
     let profile = profile_for(&rel);
+    let is_env_file = regex_match(env_file(), &rel);
     let scan_secrets = profile.map_or(true, |p| !p.prose)
         && !is_env_example(&rel)
-        && !regex_match(placeholder_skip_path(), &rel);
-    let is_env = regex_match(env_file(), &rel) && !is_env_example(&rel);
+        && !regex_match(placeholder_skip_path(), &rel)
+        && !is_env_file;
+    let is_env = is_env_file && !is_env_example(&rel);
     let is_gha = regex_match(gha_workflow(), &rel);
     let is_docker = regex_match(dockerfile_name(), base);
     let is_cargo = regex_match(cargo_manifest(), &rel);

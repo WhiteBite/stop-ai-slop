@@ -93,7 +93,7 @@ export const JS_TS_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i
 export const TEST_SLEEP_RES = [
   /\bawait\s+sleep\s*\(/,
   /\bawait\s+new\s+Promise\b.*\bsetTimeout\s*\(/,
-  /\btime\.sleep\s*\(/,
+  /\btime\.[sS]leep\s*\(/,
   /\bawait\s+asyncio\.sleep\s*\(/,
 ]
 
@@ -130,7 +130,6 @@ export const VACUOUS_ASSERT_RE =
 export const PROMISE_EMPTY_CATCH_RE =
   /\.catch\s*\(\s*(?:\(\s*[^)]*\s*\)\s*=>\s*\{\s*\}|[A-Za-z_$][\w$]*\s*=>\s*\{\s*\}|function\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)\s*\{\s*\})\s*\)/
 
-export const TS_EXT_RE = /\.(?:ts|tsx|mts|cts)$/i
 export const PY_EXT_RE = /\.pyi?$/i
 export const GO_EXT_RE = /\.go$/i
 
@@ -267,7 +266,6 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
   const pyFile = PY_EXT_RE.test(normRel)
   const pyiFile = /\.pyi$/i.test(normRel)
   const goFile = GO_EXT_RE.test(normRel)
-  const tsFile = TS_EXT_RE.test(normRel)
   const jsTsFile = JS_TS_EXT_RE.test(normRel)
   const allowedLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
   const ignoreDirectives = opts.ignoreDirectives === true
@@ -451,8 +449,6 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         hit = commentPart.trim().slice(0, 80)
       } else if (isCode && LINT_SUPPRESS_CODE_RES.some((re) => re.test(codeNoStrings))) {
         hit = raw.trim().slice(0, 80)
-      } else if (isCode && tsFile && /\bas\s+any\b/.test(codeNoStrings)) {
-        hit = "as any"
       }
       if (hit !== null) {
         findings.push({

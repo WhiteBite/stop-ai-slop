@@ -26,8 +26,12 @@ pattern!(slug_invalid, r"[^\p{L}\p{N}\s-]", "u");
 pattern!(spaces, r"\s+");
 pattern!(
     cli,
-    r"^(?:npx\s+)?(?:stop-ai-slop|node\s+skill/scripts/scan\.mjs)\s+--[a-z0-9-]+"
+    r"(?:^|\s)(?:npx\s+)?(?:stop-ai-slop|node\s+skill/scripts/scan\.mjs)\s+--[a-z0-9-]+"
 );
+pattern!(shell_lang, r"^(?:bash|sh|shell|console|zsh)?$", "i");
+pattern!(prompt, r"^\s*[$>]\s+");
+pattern!(placeholder, r"<|\.\.\.|YOUR_");
+pattern!(fence_lang, r"^\s*```([A-Za-z]*)");
 pattern!(flag, r"(?:^|\s)(--[a-z][a-z0-9-]*)(?==|\s|$)");
 pattern!(npm, r"\bnpm\s+run\s+([A-Za-z0-9:_-]+)");
 pattern!(invalid_path, r"[*?{}<>\[\]$~]|\.\.\.|://");
@@ -287,6 +291,58 @@ fn defined_symbols(body: &str, kind: &str) -> HashSet<String> {
     }
     names
 }
+fn check_command(
+    out: &mut Vec<Finding>,
+    rel: &str,
+    line_no: usize,
+    token: &str,
+    scripts: &Option<HashSet<String>>,
+    known_flags: Option<&HashSet<String>>,
+) {
+    if let Some(known) = known_flags.filter(|_| test(cli(), token)) {
+        for flag_match in matches(flag(), token, false) {
+            let f = &flag_match.groups[0];
+            if !known.contains(f) {
+                out.push(finding(
+                    rel,
+                    line_no,
+                    token,
+                    format!("documented CLI flag \"{f}\" is not recognized by CLI"),
+                    format!("update or remove stale CLI flag \"{f}\" in {rel}"),
+                ));
+            }
+        }
+    }
+    if let (Some(scripts), Some(run)) = (scripts, matches(npm(), token, false).first()) {
+        let name = &run.groups[0];
+        if !scripts.contains(name) {
+            out.push(finding(
+                rel,
+                line_no,
+                token,
+                format!("script \"npm run {name}\" does not exist in package.json"),
+                format!("update or remove \"npm run {name}\" in {rel}"),
+            ));
+        }
+    }
+}
+
+fn check_fence_line(
+    out: &mut Vec<Finding>,
+    rel: &str,
+    line_no: usize,
+    raw: &str,
+    scripts: &Option<HashSet<String>>,
+    known_flags: Option<&HashSet<String>>,
+) {
+    let stripped = replace(prompt(), raw, false, |_| String::new());
+    let line = js_trim(&stripped);
+    if line.is_empty() || line.starts_with('#') || test(placeholder(), line) {
+        return;
+    }
+    check_command(out, rel, line_no, line, scripts, known_flags);
+}
+
 /// `known_flags=None` disables CLI flag checking just as in the Node API.
 pub fn check_doc_refs(
     root: &Path,
@@ -317,12 +373,21 @@ pub fn check_doc_refs(
         };
         let text = text.replace("\r\n", "\n");
         let mut in_fence = false;
+        let mut fence_shell = false;
         for (i, raw) in text.split('\n').enumerate() {
-            if test(fence(), raw) {
+            let fence_match = matches(fence_lang(), raw, false);
+            if let Some(fm) = fence_match.first() {
                 in_fence = !in_fence;
+                fence_shell = in_fence && test(shell_lang(), &fm.groups[0]);
                 continue;
             }
-            if in_fence || raw.to_lowercase().contains("stop-ai-slop-ignore-line") {
+            if in_fence {
+                if fence_shell && !raw.to_lowercase().contains("stop-ai-slop-ignore-line") {
+                    check_fence_line(&mut out, &rel, i + 1, raw, &scripts, known_flags);
+                }
+                continue;
+            }
+            if raw.to_lowercase().contains("stop-ai-slop-ignore-line") {
                 continue;
             }
             for m in matches(link(), raw, false) {
@@ -365,48 +430,8 @@ pub fn check_doc_refs(
                 .collect();
             for token in &tokens {
                 let token = token.as_str();
-                if let Some(known) = known_flags.filter(|_| test(cli(), token)) {
-                    for flag_match in matches(flag(), token, false) {
-                        let f = &flag_match.groups[0];
-                        if !known.contains(f) {
-                            out.push(finding(
-                                &rel,
-                                i + 1,
-                                token,
-                                format!("documented CLI flag \"{f}\" is not recognized by CLI"),
-                                format!("update or remove stale CLI flag \"{f}\" in {rel}"),
-                            ));
-                        }
-                    }
-                }
-                if token.is_empty() || (token.contains(' ') && !token.starts_with("npm run ")) {
-                    if let (Some(scripts), Some(run)) =
-                        (&scripts, matches(npm(), token, false).first())
-                    {
-                        let name = &run.groups[0];
-                        if !scripts.contains(name) {
-                            out.push(finding(
-                                &rel,
-                                i + 1,
-                                token,
-                                format!("script \"npm run {name}\" does not exist in package.json"),
-                                format!("update or remove \"npm run {name}\" in {rel}"),
-                            ));
-                        }
-                    }
-                    continue;
-                }
-                if let (Some(scripts), Some(rest)) = (&scripts, token.strip_prefix("npm run ")) {
-                    let name = js_trim(rest).split_whitespace().next().unwrap_or("");
-                    if !name.is_empty() && !scripts.contains(name) {
-                        out.push(finding(
-                            &rel,
-                            i + 1,
-                            token,
-                            format!("script \"npm run {name}\" does not exist in package.json"),
-                            format!("update or remove \"npm run {name}\" in {rel}"),
-                        ));
-                    }
+                check_command(&mut out, &rel, i + 1, token, &scripts, known_flags);
+                if token.is_empty() || token.contains(' ') {
                     continue;
                 }
                 if !token.contains('/')

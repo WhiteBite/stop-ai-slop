@@ -17,6 +17,7 @@ export const TODO_LINE_COMMENT_RE = /\/\//
 export const TODO_TEXT_RE = />[^<>\n]*\b(?:TODO|FIXME)\b[^<>\n]*</
 export const LINE_TODO_RE = /^\s*(?:TODO|FIXME)\b/
 export const HTML_DOC_RE = /<html\b/i
+export const HTML_TAG_FULL_RE = /<html\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi
 export const META_TAG_RE = /<meta\b[^>]*>/gi
 export const META_NAME_ATTR_RE = /(?:^|\s)name\s*=\s*["']?([A-Za-z-]+)["']?/i
 export const META_CONTENT_ATTR_RE = /(?:^|\s)content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
@@ -392,6 +393,36 @@ function blankScriptStyleBlocks(text) {
   return String(text).replace(SCRIPT_STYLE_BLOCK_RE, (m) => m.replace(/[^\n]/g, " "))
 }
 
+// Length-preserving string blanking: fake markup inside quoted text must stay invisible to tag scans.
+function blankJsStringContents(text) {
+  const chars = String(text).split("")
+  let quote = null
+  let escaped = false
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]
+    if (quote === null) {
+      if (ch === '"' || ch === "'" || ch === "`") quote = ch
+      continue
+    }
+    if (escaped) {
+      escaped = false
+      if (ch !== "\n") chars[i] = " "
+      continue
+    }
+    if (ch === "\\") {
+      escaped = true
+      if (ch !== "\n") chars[i] = " "
+      continue
+    }
+    if (ch === quote) {
+      quote = null
+      continue
+    }
+    if (ch !== "\n") chars[i] = " "
+  }
+  return chars.join("")
+}
+
 function normalizeVisibleCopy(value) {
   return String(value).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()
 }
@@ -480,6 +511,7 @@ export function checkUiFile(rel, text, opts = {}) {
   let firstFakeStatLine = -1
   const visibleLines = isMarkupLike ? blankMarkupComments(lines) : lines
   const tasteScanText = isMarkupLike ? blankScriptStyleBlocks(visibleLines.join("\n")) : ""
+  const tagScanText = isMarkupLike && /\.(?:jsx|tsx)$/i.test(normRel) ? blankJsStringContents(tasteScanText) : tasteScanText
   const copySegments = isMarkupLike ? visibleCopySegments(tasteScanText) : []
   const stockScanLines = isCssLike ? blankCssComments(text).split("\n") : visibleLines
 
@@ -511,24 +543,24 @@ export function checkUiFile(rel, text, opts = {}) {
   }
 
   if (isMarkupLike) {
-    for (const m of text.matchAll(/<img\b([^>]*)>/gi)) {
+    for (const m of tagScanText.matchAll(/<img\b([^>]*)>/gi)) {
       const attrs = m[1]
       if (!/\balt\s*=/.test(attrs) && !/\{\s*\.\.\./.test(attrs) && !/\baria-hidden\s*=\s*["']true["']/i.test(attrs)) {
-        const idx = text.slice(0, m.index).split("\n").length - 1
+        const idx = line_at_offset(tagScanText, m.index)
         push("ui/a11y-basics", "error", idx, "<img> missing alt attribute")
       }
     }
 
-    const htmlDoc = HTML_DOC_RE.exec(text)
+    const htmlDoc = HTML_DOC_RE.exec(tagScanText)
     if (htmlDoc !== null) {
       let viewportSeen = false
-      for (const m of text.matchAll(META_TAG_RE)) {
+      for (const m of tagScanText.matchAll(META_TAG_RE)) {
         const nm = META_NAME_ATTR_RE.exec(m[0])
         if (nm === null || nm[1].toLowerCase() !== "viewport") continue
         viewportSeen = true
         const cm = META_CONTENT_ATTR_RE.exec(m[0])
         const content = cm === null ? "" : (cm[1] ?? cm[2] ?? cm[3] ?? "")
-        const idx = text.slice(0, m.index).split("\n").length - 1
+        const idx = line_at_offset(tagScanText, m.index)
         if (VP_USER_SCALABLE_RE.test(content)) {
           push("ui/viewport-meta", "error", idx, "viewport meta disables pinch zoom (user-scalable=no)")
         } else {
@@ -539,40 +571,47 @@ export function checkUiFile(rel, text, opts = {}) {
         }
       }
       if (!viewportSeen) {
-        const idx = text.slice(0, htmlDoc.index).split("\n").length - 1
+        const idx = line_at_offset(tagScanText, htmlDoc.index)
         push("ui/viewport-meta", "error", idx, 'full HTML document missing <meta name="viewport">')
       }
     }
 
-    for (const m of text.matchAll(DEAD_LINK_RE)) {
+    for (const m of tagScanText.matchAll(DEAD_LINK_RE)) {
       const hm = HREF_VALUE_RE.exec(m[0])
-      const idx = text.slice(0, m.index).split("\n").length - 1
+      const idx = line_at_offset(tagScanText, m.index)
       push("ui/dead-link", "warning", idx, `dead link href="${(hm?.[1] ?? "").trim().slice(0, 60)}"`)
     }
 
     const labelFor = new Set()
-    for (const lm of text.matchAll(LABEL_TAG_RE)) {
+    for (const lm of tagScanText.matchAll(LABEL_TAG_RE)) {
       const fm = LABEL_FOR_RE.exec(lm[0])
       if (fm !== null) {
         const v = fm[1] ?? fm[2]
         if (v !== undefined) labelFor.add(v)
       }
     }
-    for (const m of text.matchAll(INPUT_TAG_RE)) {
+    for (const m of tagScanText.matchAll(INPUT_TAG_RE)) {
       const tag = m[0]
       if (!INPUT_PLACEHOLDER_RE.test(tag) || INPUT_TYPE_HIDDEN_RE.test(tag) || INPUT_NAME_RE.test(tag)) continue
       const idm = INPUT_ID_RE.exec(tag)
       const inputId = idm === null ? null : (idm[1] ?? idm[2])
       if (inputId !== null && labelFor.has(inputId)) continue
-      const before = text.slice(0, m.index).toLowerCase()
+      const before = tagScanText.slice(0, m.index).toLowerCase()
       if (before.lastIndexOf("<label") > before.lastIndexOf("</label")) continue
-      const idx = text.slice(0, m.index).split("\n").length - 1
+      const idx = line_at_offset(tagScanText, m.index)
       push("ui/placeholder-as-label", "error", idx, "<input> relies on placeholder as its only label")
+    }
+
+    for (const m of tagScanText.matchAll(HTML_TAG_FULL_RE)) {
+      if (!/\blang\s*=/.test(m[1])) {
+        push("ui/a11y-basics", "error", line_at_offset(tagScanText, m.index), "<html> missing lang attribute")
+      }
     }
   }
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
+    const vraw = visibleLines[i] ?? ""
 
     const stockLine = stockScanLines[i] ?? ""
     const stockHit = STOCK_IMAGE_RE.exec(stockLine)
@@ -580,7 +619,7 @@ export function checkUiFile(rel, text, opts = {}) {
       push("ui/generic-imagery", "advisory", i, `stock imagery CDN reference ${stockHit[1] ?? stockHit[0]}`)
     }
 
-    if (PLACEHOLDER_RE.test(raw)) {
+    if (PLACEHOLDER_RE.test(vraw)) {
       push("ui/placeholder-asset", "error", i, raw.trim().slice(0, 80))
     }
 
@@ -595,12 +634,6 @@ export function checkUiFile(rel, text, opts = {}) {
     }
 
     if (isMarkupLike) {
-      if (/<html\b([^>]*)>/i.test(raw)) {
-        const hm = /<html\b([^>]*)>/i.exec(raw)
-        if (hm !== null && !/\blang\s*=/.test(hm[1])) {
-          push("ui/a11y-basics", "error", i, "<html> missing lang attribute")
-        }
-      }
       const inlineStyle = /\bstyle\s*=\s*"([^"]+)"/i.exec(raw)
       if (inlineStyle !== null) {
         const props = parseDeclarations(inlineStyle[1])
@@ -639,14 +672,13 @@ export function checkUiFile(rel, text, opts = {}) {
 
     // Reflex: Copy slop
     if (isMarkupLike) {
-      if (COPY_OOPS_RE.test(raw)) push("ui/copy-slop", "warning", i, "generic 'Oops!' error copy")
-      else if (COPY_LIVE_CLOCK_RE.test(raw)) push("ui/copy-slop", "warning", i, "fake 'LIVE 09:41' status badge")
-      else if (COPY_BENEFIT_RE.test(raw)) push("ui/copy-slop", "warning", i, "generic AI benefit-speak copy")
-      if (COPY_FAKE_STAT_RE.test(raw)) {
+      if (COPY_OOPS_RE.test(vraw)) push("ui/copy-slop", "warning", i, "generic 'Oops!' error copy")
+      else if (COPY_LIVE_CLOCK_RE.test(vraw)) push("ui/copy-slop", "warning", i, "fake 'LIVE 09:41' status badge")
+      else if (COPY_BENEFIT_RE.test(vraw)) push("ui/copy-slop", "warning", i, "generic AI benefit-speak copy")
+      if (COPY_FAKE_STAT_RE.test(vraw)) {
         fakeStatHits++
         if (firstFakeStatLine === -1) firstFakeStatLine = i
       }
-      const vraw = visibleLines[i] ?? ""
       if (TODO_WORD_RE.test(vraw)) {
         const tm = TODO_TEXT_RE.exec(vraw)
         const lineTodo = LINE_TODO_RE.test(vraw)

@@ -70,6 +70,129 @@ fn eligible(rel: &str) -> bool {
     ]
     .contains(&ext)
 }
+// Length-preserving blanking of string/comment contents; template literals and block comments carry state across lines.
+fn blank_strings_and_comments(lines: &[&str], py: bool) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut in_block_comment = false;
+    let mut template_end: Option<&'static [u8]> = None;
+    let mut expr_depth = 0usize;
+    for line in lines {
+        let bytes = line.as_bytes();
+        let mut masked = bytes.to_vec();
+        let mut k = 0;
+        while k < bytes.len() {
+            if in_block_comment {
+                if bytes[k] == b'*' && bytes.get(k + 1) == Some(&b'/') {
+                    masked[k] = b' ';
+                    masked[k + 1] = b' ';
+                    k += 2;
+                    in_block_comment = false;
+                } else {
+                    masked[k] = b' ';
+                    k += 1;
+                }
+                continue;
+            }
+            if template_end.is_some() && expr_depth == 0 {
+                let end = template_end.unwrap();
+                if bytes[k] == b'\\' {
+                    masked[k] = b' ';
+                    if k + 1 < bytes.len() {
+                        masked[k + 1] = b' ';
+                    }
+                    k += 2;
+                    continue;
+                }
+                if end == b"`" && bytes[k] == b'$' && bytes.get(k + 1) == Some(&b'{') {
+                    masked[k] = b' ';
+                    k += 2;
+                    expr_depth = 1;
+                    continue;
+                }
+                if bytes[k..].starts_with(end) {
+                    for t in 0..end.len() {
+                        masked[k + t] = b' ';
+                    }
+                    k += end.len();
+                    template_end = None;
+                    continue;
+                }
+                masked[k] = b' ';
+                k += 1;
+                continue;
+            }
+            let ch = bytes[k];
+            if !py && ch == b'/' && bytes.get(k + 1) == Some(&b'/') {
+                while k < bytes.len() {
+                    masked[k] = b' ';
+                    k += 1;
+                }
+                break;
+            }
+            if py && ch == b'#' {
+                while k < bytes.len() {
+                    masked[k] = b' ';
+                    k += 1;
+                }
+                break;
+            }
+            if !py && ch == b'/' && bytes.get(k + 1) == Some(&b'*') {
+                masked[k] = b' ';
+                masked[k + 1] = b' ';
+                k += 2;
+                in_block_comment = true;
+                continue;
+            }
+            if expr_depth > 0 {
+                if ch == b'{' {
+                    expr_depth += 1;
+                } else if ch == b'}' {
+                    expr_depth -= 1;
+                    k += 1;
+                    continue;
+                }
+            }
+            if ch == b'"' || ch == b'\'' {
+                let quote = ch;
+                k += 1;
+                while k < bytes.len() {
+                    if bytes[k] == b'\\' {
+                        masked[k] = b' ';
+                        if k + 1 < bytes.len() {
+                            masked[k + 1] = b' ';
+                        }
+                        k += 2;
+                        continue;
+                    }
+                    if bytes[k] == quote {
+                        k += 1;
+                        break;
+                    }
+                    masked[k] = b' ';
+                    k += 1;
+                }
+                continue;
+            }
+            if py && (bytes[k..].starts_with(b"\"\"\"") || bytes[k..].starts_with(b"'''")) {
+                template_end = Some(if bytes[k] == b'"' { &b"\"\"\""[..] } else { &b"'''"[..] });
+                for t in 0..3 {
+                    masked[k + t] = b' ';
+                }
+                k += 3;
+                continue;
+            }
+            if !py && ch == b'`' {
+                template_end = Some(&b"`"[..]);
+                k += 1;
+                continue;
+            }
+            k += 1;
+        }
+        out.push(masked);
+    }
+    out
+}
+
 fn skippable(line: &str, imports: &Regex) -> bool {
     let t = js_trim(line);
     t.is_empty()
@@ -89,12 +212,16 @@ fn generate(
     let mut result = Vec::new();
     let imports = Regex::new(r"^(?:import|export\s+\{|from\s+\S+\s+import)\b")
         .expect("static mutation regex");
-    for (index, line) in normalized.split('\n').enumerate() {
+    let lines: Vec<&str> = normalized.split('\n').collect();
+    let masked_lines = blank_strings_and_comments(&lines, py);
+    for (index, line) in lines.iter().enumerate() {
+        let line = *line;
         if selected.is_some_and(|numbers| !numbers.contains(&(index + 1)))
             || skippable(line, &imports)
         {
             continue;
         }
+        let masked = std::str::from_utf8(&masked_lines[index]).unwrap_or(line);
         for op in ops {
             if op.name.starts_with("py-") && !py
                 || py
@@ -103,7 +230,7 @@ fn generate(
             {
                 continue;
             }
-            let Some(m) = op.regex.find(line) else {
+            let Some(m) = op.regex.find(masked) else {
                 continue;
             };
             if !line.is_char_boundary(m.start()) || !line.is_char_boundary(m.end()) {
@@ -176,8 +303,9 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<(Vec<Mutant>,
     };
     let ops = operators()?;
     let max = options.max_mutants.unwrap_or(25);
-    let cap = max.saturating_add(1);
-    let mut result = Vec::new();
+    let cap = 10000usize;
+    let mut per_file: Vec<(String, Vec<Mutant>)> = Vec::new();
+    let mut total = 0usize;
     for path in files {
         let rel = relative(root, &path);
         if config.excluded(&rel) || !eligible(&rel) {
@@ -224,15 +352,39 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<(Vec<Mutant>,
             None
         };
         let hash = slop_core::sha256::hex(&slop_core::sha256::digest(&bytes));
-        result.extend(generate(
+        let found = generate(
             &rel,
             text,
             &hash,
             &ops,
-            cap.saturating_sub(result.len()),
+            cap.saturating_sub(total),
             selected.as_ref(),
-        ));
-        if result.len() == cap {
+        );
+        total += found.len();
+        per_file.push((rel, found));
+        if total >= cap {
+            break;
+        }
+    }
+    // Round-robin across sorted files keeps the mutant mix representative instead of draining the first file.
+    per_file.sort_by(|a, b| slop_core::cmp_js_strings(&a.0, &b.0));
+    let mut queues: Vec<std::collections::VecDeque<Mutant>> =
+        per_file.into_iter().map(|(_, v)| v.into_iter().collect()).collect();
+    // Budget is max+1 so truncation stays detectable by the caller.
+    let budget = max.saturating_add(1);
+    let mut result = Vec::new();
+    while result.len() < budget {
+        let mut progress = false;
+        for queue in queues.iter_mut() {
+            if result.len() >= budget {
+                break;
+            }
+            if let Some(m) = queue.pop_front() {
+                result.push(m);
+                progress = true;
+            }
+        }
+        if !progress {
             break;
         }
     }
