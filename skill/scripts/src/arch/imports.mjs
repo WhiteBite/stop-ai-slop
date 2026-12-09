@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs"
 import { readAuxText } from "../ops/file-state/aux-text.mjs"
 import { dirname, extname, join, posix, resolve } from "node:path"
 import { toRel } from "../runtime/paths.mjs"
@@ -40,33 +39,64 @@ function stripJsonComments(text) {
   return out.replace(/,\s*([}\]])/g, "$1")
 }
 
+export function parseTsConfigText(text) {
+  try {
+    const parsed = JSON.parse(stripJsonComments(text))
+    const opts = parsed?.compilerOptions ?? {}
+    const baseUrl = typeof opts.baseUrl === "string" ? opts.baseUrl : "."
+    const paths = typeof opts.paths === "object" && opts.paths !== null ? opts.paths : {}
+    const entries = []
+    for (const [pattern, targets] of Object.entries(paths)) {
+      if (!Array.isArray(targets) || targets.length === 0) continue
+      const star = pattern.indexOf("*")
+      entries.push({
+        prefix: star === -1 ? pattern : pattern.slice(0, star),
+        suffix: star === -1 ? "" : pattern.slice(star + 1),
+        hasWildcard: star !== -1,
+        targets: targets.filter((t) => typeof t === "string"),
+      })
+    }
+    return { baseUrl, entries }
+  } catch {
+    return { baseUrl: ".", entries: [] }
+  }
+}
+
 export function loadTsConfigPaths(root) {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
     const p = join(root, name)
     const input = readAuxText(p, `architecture metadata ${name}`)
     if (input === null) continue
-    try {
-      const parsed = JSON.parse(stripJsonComments(input.text))
-      const opts = parsed?.compilerOptions ?? {}
-      const baseUrl = typeof opts.baseUrl === "string" ? opts.baseUrl : "."
-      const paths = typeof opts.paths === "object" && opts.paths !== null ? opts.paths : {}
-      const entries = []
-      for (const [pattern, targets] of Object.entries(paths)) {
-        if (!Array.isArray(targets) || targets.length === 0) continue
-        const star = pattern.indexOf("*")
-        entries.push({
-          prefix: star === -1 ? pattern : pattern.slice(0, star),
-          suffix: star === -1 ? "" : pattern.slice(star + 1),
-          hasWildcard: star !== -1,
-          targets: targets.filter((t) => typeof t === "string"),
-        })
-      }
-      return { baseUrl, entries }
-    } catch {
-      return { baseUrl: ".", entries: [] }
-    }
+    return parseTsConfigText(input.text)
   }
   return { baseUrl: ".", entries: [] }
+}
+
+function probeTsConfigDir(root, dir) {
+  for (const name of ["tsconfig.json", "jsconfig.json"]) {
+    const p = dir === "." ? join(root, name) : join(root, dir, name)
+    const input = readAuxText(p, `architecture metadata ${dir}/${name}`)
+    if (input === null) continue
+    return parseTsConfigText(input.text)
+  }
+  return null
+}
+
+// nearest tsconfig wins per file: probe each ancestor chain once, monorepo packages shadow the root config
+export function discoverTsScopes(root, relFiles) {
+  const scopes = new Map()
+  const probed = new Set()
+  for (const rel of relFiles) {
+    let dir = posix.dirname(rel)
+    while (!probed.has(dir)) {
+      probed.add(dir)
+      const config = probeTsConfigDir(root, dir)
+      if (config !== null) scopes.set(dir, config)
+      if (dir === ".") break
+      dir = posix.dirname(dir)
+    }
+  }
+  return scopes
 }
 
 export function loadGoModule(root) {
@@ -272,7 +302,8 @@ function extractJsImports(text) {
       }
       let isType = false
       let cursor = t + 1
-      if (tokens[cursor]?.type === "id" && tokens[cursor].value === "type") {
+      // `import type from`/`import type ,` are value imports of a default binding named `type` per TS grammar lookahead
+      if (tokens[cursor]?.type === "id" && tokens[cursor].value === "type" && tokens[cursor + 1]?.value !== "from" && tokens[cursor + 1]?.value !== ",") {
         isType = true
         cursor++
       }
@@ -454,27 +485,44 @@ function tryResolveJsPath(absBase, fileSet, root) {
   return null
 }
 
+function tsScopeForFile(fromRel, ctx) {
+  const scopes = ctx.tsScopes
+  if (scopes instanceof Map && scopes.size > 0) {
+    let dir = posix.dirname(fromRel)
+    while (true) {
+      const scope = scopes.get(dir)
+      if (scope !== undefined) return { dir, ...scope }
+      if (dir === ".") break
+      dir = posix.dirname(dir)
+    }
+  }
+  if (ctx.tsPaths) return { dir: ".", ...ctx.tsPaths }
+  return null
+}
+
 function resolveJsImport(fromRel, spec, ctx) {
-  const { root, fileSet, tsPaths } = ctx
+  const { root, fileSet } = ctx
   if (spec.startsWith("./") || spec.startsWith("../") || spec === "." || spec === "..") {
     const absTarget = resolve(root, dirname(fromRel), spec)
     return tryResolveJsPath(absTarget, fileSet, root)
   }
-  if (tsPaths && tsPaths.entries.length > 0) {
-    for (const entry of tsPaths.entries) {
+  const scope = tsScopeForFile(fromRel, ctx)
+  if (scope && scope.entries.length > 0) {
+    const base = scope.dir === "." ? scope.baseUrl : posix.join(scope.dir, scope.baseUrl)
+    for (const entry of scope.entries) {
       if (entry.hasWildcard) {
         if (spec.startsWith(entry.prefix) && spec.endsWith(entry.suffix)) {
           const mid = spec.slice(entry.prefix.length, spec.length - entry.suffix.length)
           for (const target of entry.targets) {
             const replaced = target.replace("*", mid)
-            const absTarget = resolve(root, tsPaths.baseUrl, replaced)
+            const absTarget = resolve(root, base, replaced)
             const hit = tryResolveJsPath(absTarget, fileSet, root)
             if (hit) return hit
           }
         }
       } else if (spec === entry.prefix) {
         for (const target of entry.targets) {
-          const absTarget = resolve(root, tsPaths.baseUrl, target)
+          const absTarget = resolve(root, base, target)
           const hit = tryResolveJsPath(absTarget, fileSet, root)
           if (hit) return hit
         }
@@ -551,6 +599,7 @@ function resolveRustImport(fromRel, spec, ctx) {
 export function buildImportContext(root, relFiles) {
   const fileSet = new Set(relFiles)
   const tsPaths = loadTsConfigPaths(root)
+  const tsScopes = discoverTsScopes(root, relFiles)
   const goModule = loadGoModule(root)
   const goPkgEntry = new Map()
   for (const rel of relFiles) {
@@ -559,7 +608,7 @@ export function buildImportContext(root, relFiles) {
       if (!goPkgEntry.has(dir)) goPkgEntry.set(dir, rel)
     }
   }
-  return { root, fileSet, tsPaths, goModule, goPkgEntry }
+  return { root, fileSet, tsPaths, tsScopes, goModule, goPkgEntry }
 }
 
 export function resolveLocalImport(fromRel, lang, spec, ctx) {

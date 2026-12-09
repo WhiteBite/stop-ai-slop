@@ -429,7 +429,12 @@ fn js_imports(text: &str) -> Vec<Import> {
                 }
                 continue;
             }
-            let is_type = next.kind == "id" && next.value == "type";
+            // `import type from`/comma are value imports of a default binding literally named `type` (TS lookahead)
+            let is_type = next.kind == "id"
+                && next.value == "type"
+                && !tokens
+                    .get(t + 2)
+                    .is_some_and(|v| v.value == "from" || v.value == ",");
             let cursor = t + 1 + usize::from(is_type);
             if tok.value == "export"
                 && !tokens

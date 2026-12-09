@@ -9,12 +9,19 @@ pub struct Alias {
     pub wildcard: bool,
     pub targets: Vec<String>,
 }
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TsScope {
+    pub dir: String,
+    pub base_url: String,
+    pub entries: Vec<Alias>,
+}
 #[derive(Debug, Default)]
 pub struct Context {
     pub root: String,
     pub files: HashSet<String>,
     pub base_url: String,
     pub aliases: Vec<Alias>,
+    pub scopes: Vec<TsScope>,
     pub go_module: Option<String>,
     go_entries: HashMap<String, String>,
 }
@@ -38,10 +45,31 @@ impl Context {
             root: normalize(root),
             files: files.iter().cloned().collect(),
             base_url: base_url.into(),
+            scopes: vec![TsScope {
+                dir: ".".into(),
+                base_url: base_url.into(),
+                entries: aliases.clone(),
+            }],
             aliases,
             go_module,
             go_entries,
         }
+    }
+    // nearest tsconfig wins per file; a package config shadows the root one even when empty
+    fn scope_for(&self, from: &str) -> (String, String, &[Alias]) {
+        let mut dir = dirname(from);
+        if !self.scopes.is_empty() {
+            loop {
+                if let Some(scope) = self.scopes.iter().find(|s| s.dir == dir) {
+                    return (scope.dir.clone(), scope.base_url.clone(), &scope.entries);
+                }
+                if dir == "." {
+                    break;
+                }
+                dir = dirname(&dir);
+            }
+        }
+        (".".into(), self.base_url.clone(), &self.aliases)
     }
 }
 fn dirname(s: &str) -> String {
@@ -155,7 +183,13 @@ fn js_import(from: &str, spec: &str, ctx: &Context) -> Option<String> {
     if spec.starts_with("./") || spec.starts_with("../") || spec == "." || spec == ".." {
         return check_js(&js_path(&[&ctx.root, &dirname(from), spec], ctx), ctx);
     }
-    for entry in &ctx.aliases {
+    let (scope_dir, base_url, entries) = ctx.scope_for(from);
+    let base = if scope_dir == "." {
+        base_url
+    } else {
+        normalize(&format!("{scope_dir}/{base_url}"))
+    };
+    for entry in entries {
         let middle = if entry.wildcard {
             if !spec.starts_with(&entry.prefix) || !spec.ends_with(&entry.suffix) {
                 continue;
@@ -173,8 +207,7 @@ fn js_import(from: &str, spec: &str, ctx: &Context) -> Option<String> {
             } else {
                 target.clone()
             };
-            if let Some(hit) = check_js(&js_path(&[&ctx.root, &ctx.base_url, &replaced], ctx), ctx)
-            {
+            if let Some(hit) = check_js(&js_path(&[&ctx.root, &base, &replaced], ctx), ctx) {
                 return Some(hit);
             }
         }

@@ -30,6 +30,22 @@ const specs = [
   {name:"polyglot-filter", files:poly, goModule:"example.org/app", changed:["src/a.rs"]},
   {name:"duplicate-allowed-layers",files:js,layers:[{name:"domain",match:"src/domain/**",allow:["other","other","third"]},{name:"api",match:"src/api/**",allow:[]}]},
   {name:"empty",files:{"src/a.ts":"export const a = 1\n"}},
+  {name:"type-only-no-cycle",files:{
+    "src/ta.ts":'import type {TB} from "./tb"\nexport type TA={b?:TB}\nexport const ta=1\n',
+    "src/tb.ts":'import {ta} from "./ta"\nexport type TB={n:number}\nexport const tb=ta\n',
+    "src/tc.ts":'import {type TD} from "./td"\nexport const tc=1\n',
+    "src/td.ts":'import {tc} from "./tc"\nexport type TD={s:string}\nexport const td=tc\n',
+    "src/te.ts":'export type {TF} from "./tf"\nexport const te=1\n',
+    "src/tf.ts":'import {te} from "./te"\nexport type TF={z:number}\nexport const tf=te\n',
+  }},
+  {name:"mixed-type-value-cycle",files:{
+    "src/ma.ts":'import {type MBType,mbv} from "./mb"\nexport const mav=mbv\n',
+    "src/mb.ts":'import {mav} from "./ma"\nexport type MBType={q:number}\nexport const mbv=mav\n',
+  }},
+  {name:"type-default-binding-cycle",files:{
+    "src/da.ts":'import type from "./db"\nexport const dav=1\n',
+    "src/db.ts":'import {dav} from "./da"\nexport default dav\n',
+  }},
 ]
 for (let bits=0; bits<64; bits++) {
   const names=["a","b","c"]

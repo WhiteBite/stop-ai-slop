@@ -6,6 +6,9 @@ const target = fileURLToPath(new URL("../../../tests/oracle/v2-arch-imports.json
 const snippets = [
   'import foo from "./foo"', 'import { foo, bar as baz, type Bee } from "./module"',
   'import type { Foo } from "./types"', 'import { type Foo, type Bar } from "./types"',
+  'import type FooBar from "./types"', 'import type * as TypesNs from "./types"', 'import type from "./type-default"',
+  'import def, { type T } from "./mixed-default"', 'export type { Foo } from "./types"', 'export { type X, real } from "./mixed-reexport"',
+  'export type * from "./types"', 'export type * as ns from "./types"',
   'import "side-effect"', 'export * from "./module"', 'export { a as b, c } from "./module"',
   'export const x = { from: "x" };', 'const x = import("./dynamic")', 'const x = require("./module")',
   'thing.require("./not")', 'thing.import("./not")', 'const x = "import foo from \\"fake\\""',

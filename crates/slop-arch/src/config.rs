@@ -1,6 +1,6 @@
 //! Node-compatible tsconfig/jsconfig aliases and Go module discovery.
 use crate::imports::capture;
-use crate::resolve::{Alias, Context};
+use crate::resolve::{Alias, Context, TsScope};
 use regress::Regex;
 use serde_json::Value;
 use slop_core::baseline::js_whitespace;
@@ -123,22 +123,71 @@ pub fn parse_go_module(text: &str) -> Option<String> {
     let re = RE.get_or_init(|| Regex::with_flags(r"^module\s+(\S+)", "m").unwrap());
     capture(re, text).map(|c| c[0].clone())
 }
-pub fn build_context(root: &Path, files: &[String]) -> Context {
-    let mut paths = TsPaths {
+fn rel_dirname(s: &str) -> String {
+    let s = s.trim_end_matches('/');
+    match s.rfind('/') {
+        Some(0) => "/".into(),
+        Some(i) => s[..i].into(),
+        None => ".".into(),
+    }
+}
+fn empty_paths() -> TsPaths {
+    TsPaths {
         base_url: ".".into(),
         entries: Vec::new(),
-    };
+    }
+}
+fn probe_config_dir(root: &Path, dir: &str) -> Option<TsPaths> {
     for name in ["tsconfig.json", "jsconfig.json"] {
-        let file = root.join(name);
+        let file = if dir == "." {
+            root.join(name)
+        } else {
+            root.join(dir).join(name)
+        };
         if file.exists() {
-            paths = fs::read(file)
-                .ok()
-                .map(|bytes| parse_ts_paths(&String::from_utf8_lossy(&bytes)))
-                .unwrap_or(paths);
-            break;
+            return Some(
+                fs::read(file)
+                    .ok()
+                    .map(|bytes| parse_ts_paths(&String::from_utf8_lossy(&bytes)))
+                    .unwrap_or_else(empty_paths),
+            );
         }
     }
-    context_with_paths(root, files, paths)
+    None
+}
+// nearest tsconfig wins per file: probe each ancestor chain once, monorepo packages shadow the root config
+fn discover_scopes(root: &Path, files: &[String]) -> Vec<TsScope> {
+    let mut scopes = Vec::new();
+    let mut probed = std::collections::HashSet::new();
+    for rel in files {
+        let mut dir = rel_dirname(rel);
+        while probed.insert(dir.clone()) {
+            if let Some(paths) = probe_config_dir(root, &dir) {
+                scopes.push(TsScope {
+                    dir: dir.clone(),
+                    base_url: paths.base_url,
+                    entries: paths.entries,
+                });
+            }
+            if dir == "." {
+                break;
+            }
+            dir = rel_dirname(&dir);
+        }
+    }
+    scopes
+}
+pub fn build_context(root: &Path, files: &[String]) -> Context {
+    let mut ctx = context_with_paths(
+        root,
+        files,
+        probe_config_dir(root, ".").unwrap_or_else(empty_paths),
+    );
+    let scopes = discover_scopes(root, files);
+    if !scopes.is_empty() {
+        ctx.scopes = scopes;
+    }
+    ctx
 }
 
 fn context_with_paths(root: &Path, files: &[String], paths: TsPaths) -> Context {
@@ -157,6 +206,7 @@ fn context_with_paths(root: &Path, files: &[String], paths: TsPaths) -> Context 
 /// Reject JSON that Rust cannot decode rather than silently dropping aliases.
 /// Node ignores malformed config files, but also accepts some JSON strings Rust cannot represent.
 pub fn build_context_checked(root: &Path, files: &[String]) -> Result<Context, String> {
+    let mut paths = empty_paths();
     for name in ["tsconfig.json", "jsconfig.json"] {
         let file = root.join(name);
         if file.exists() {
@@ -168,15 +218,14 @@ pub fn build_context_checked(root: &Path, files: &[String]) -> Result<Context, S
                     file.display()
                 )
             })?;
-            return Ok(context_with_paths(root, files, parse_ts_paths(&text)));
+            paths = parse_ts_paths(&text);
+            break;
         }
     }
-    Ok(context_with_paths(
-        root,
-        files,
-        TsPaths {
-            base_url: ".".into(),
-            entries: Vec::new(),
-        },
-    ))
+    let mut ctx = context_with_paths(root, files, paths);
+    let scopes = discover_scopes(root, files);
+    if !scopes.is_empty() {
+        ctx.scopes = scopes;
+    }
+    Ok(ctx)
 }

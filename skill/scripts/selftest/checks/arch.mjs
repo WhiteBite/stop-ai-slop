@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { checkArch } from "../../src/arch/checks.mjs"
 import { coversCycleKey } from "../../src/arch/graph.mjs"
+import { buildImportContext, resolveLocalImport } from "../../src/arch/imports.mjs"
 
 function writeTree(base, files) {
   for (const [rel, content] of Object.entries(files)) {
@@ -42,16 +43,67 @@ export default async function ({ check, runCli, dir }) {
   writeTree(typeOnlyDir, {
     "a.ts": 'import type { B } from "./b"\nexport type A = { b?: B }\nexport const x = 1\n',
     "b.ts": 'import { x } from "./a"\nexport type B = { n: number }\nexport const y = x\n',
+    "c.ts": 'import { type D } from "./d"\nexport const cx = 1\n',
+    "d.ts": 'import { cx } from "./c"\nexport type D = { s: string }\nexport const dx = cx\n',
+    "e.ts": 'export type { F } from "./f"\nexport const ex = 1\n',
+    "f.ts": 'import { ex } from "./e"\nexport type F = { z: number }\nexport const fx = ex\n',
     "p1.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from p2 import Y\nX = 1\n",
     "p2.py": "from p1 import X\nY = X + 1\n",
   })
   const typeOnlyFindings = checkArch(["."], typeOnlyDir, {})
   check(
-    "arch-type-only-exempt: TS import type и Python TYPE_CHECKING не создают ложных циклов",
+    "arch-type-only-exempt: TS import type, inline type specifier, export type re-export и Python TYPE_CHECKING не создают ложных циклов",
     typeOnlyFindings.filter((f) => f.rule === "arch/module-cycle").length === 0,
     JSON.stringify(typeOnlyFindings),
   )
   rmSync(typeOnlyDir, { recursive: true, force: true })
+
+  const mixedDir = join(dir, "arch-mixed-type-value")
+  writeTree(mixedDir, {
+    "m.ts": 'import { type NType, nv } from "./n"\nexport const mv = nv\n',
+    "n.ts": 'import { mv } from "./m"\nexport type NType = { q: number }\nexport const nv = mv\n',
+  })
+  const mixedFindings = checkArch(["."], mixedDir, {})
+  check(
+    "arch-mixed-type-value-cycle: value-спецификатор в mixed import сохраняет ребро и цикл ловится",
+    mixedFindings.filter((f) => f.rule === "arch/module-cycle").length === 1,
+    JSON.stringify(mixedFindings.map((f) => f.reason)),
+  )
+  rmSync(mixedDir, { recursive: true, force: true })
+
+  const monoDir = join(dir, "arch-nested-tsconfig")
+  writeTree(monoDir, {
+    "tsconfig.json": '{ "compilerOptions": { "baseUrl": ".", "paths": { "@root/*": ["src/*"] } } }\n',
+    "src/util.ts": "export const util = 1\n",
+    "packages/app/tsconfig.json": '{ "compilerOptions": { "baseUrl": ".", "paths": { "@app/*": ["src/*"] } } }\n',
+    "packages/app/src/one.ts": 'import { two } from "@app/two"\nexport const one = two\n',
+    "packages/app/src/two.ts": 'import { one } from "@app/one"\nexport const two = one\n',
+  })
+  const monoFindings = checkArch(["."], monoDir, {})
+  const monoCycles = monoFindings.filter((f) => f.rule === "arch/module-cycle")
+  check(
+    "arch-nested-tsconfig: path aliases резолвятся по ближайшему tsconfig в монорепе, цикл внутри пакета ловится",
+    monoCycles.length === 1 && monoCycles[0].members.every((m) => m.startsWith("packages/app/")),
+    JSON.stringify(monoFindings.map((f) => ({ rule: f.rule, reason: f.reason }))),
+  )
+  rmSync(monoDir, { recursive: true, force: true })
+
+  const monoShadowDir = join(dir, "arch-nested-shadow")
+  writeTree(monoShadowDir, {
+    "tsconfig.json": '{ "compilerOptions": { "baseUrl": ".", "paths": { "@root/*": ["src/*"] } } }\n',
+    "src/util.ts": "export const util = 1\n",
+    "packages/pkg/tsconfig.json": '{ "compilerOptions": { "baseUrl": "." } }\n',
+    "packages/pkg/src/a.ts": 'import { util } from "@root/util"\nexport const a = util\n',
+  })
+  const shadowCtx = buildImportContext(monoShadowDir, ["src/util.ts", "packages/pkg/src/a.ts"])
+  const shadowed = resolveLocalImport("packages/pkg/src/a.ts", "js", "@root/util", shadowCtx)
+  const rootVisible = resolveLocalImport("src/util.ts", "js", "@root/util", shadowCtx)
+  check(
+    "arch-nested-shadow: пустой nested tsconfig затеняет root aliases, root-файлы продолжают резолвиться",
+    shadowed === null && rootVisible === "src/util.ts",
+    `shadowed=${shadowed} rootVisible=${rootVisible}`,
+  )
+  rmSync(monoShadowDir, { recursive: true, force: true })
 
   const polyDir = join(dir, "arch-polyglot")
   writeTree(polyDir, {
