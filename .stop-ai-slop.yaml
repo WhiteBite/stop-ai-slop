@@ -1,3 +1,5 @@
 # Third-party source is verified by skill/scripts/rust/check-node-zlib.mjs.
 excludePaths:
   - crates/slop-prose/vendor/node-zlib
+  - tests/quality-corpus
+  - tests/native-fix

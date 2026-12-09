@@ -1,5 +1,4 @@
-//! Read-only validation of the Node v1 receipt. Its digest is not a signature.
-//! The signed v2 trusted-receipt protocol is Node-only for now (docs/RECEIPT_TRUST.md).
+//! Read-only validation of the Node v1 receipt; the digest is not a signature (docs/RECEIPT_TRUST.md).
 use crate::{baseline_edit::safe_root, config::Config, normalize, relative, Options};
 use serde_json::{Map, Value};
 use slop_core::{cmp_js_strings, sha256, Finding, Severity};
@@ -106,8 +105,7 @@ pub(crate) fn tree(root: &Path, config: &Config) -> Result<(String, usize), Stri
     Ok((sha256::hex(&sha256::digest(&data)), files.len()))
 }
 
-// Best-effort detection of path replacement and changes during a read; not a snapshot lock.
-// detbench still uses this on non-Unix targets; the receipt walk itself uses stable_file there.
+// Best-effort read-stability check, not a snapshot lock; non-Unix detbench only, the receipt walk uses stable_file.
 #[cfg(any(test, not(unix)))]
 pub(crate) fn same_version(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     if !a.is_file() || !b.is_file() || a.len() != b.len() || a.modified().ok() != b.modified().ok()

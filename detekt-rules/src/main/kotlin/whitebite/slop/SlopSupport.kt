@@ -22,8 +22,7 @@ internal val KNOWN_RULE_IDS = setOf(
     "vend/suppression-added", "vend/suppression-used",
 )
 
-// (?U) — \s в JS юникодный (U+00A0), в Java по умолчанию ASCII
-// грамматика: 1-3 известных id, blanket инертен, неизвестный id инвалидирует; full-scan — причина не нужна (legacy)
+// 1-3 известных id, blanket/unknown инертны; (?U) ниже — \s в JS юникодный, в Java ASCII
 internal fun rulesOfTail(tail: String): Set<String> {
     val tokens = tail.substringBefore("--").trim().split(Regex("""(?U)[\s,]+""")).filter { it.isNotEmpty() }
     if (tokens.isEmpty() || tokens.size > 3) return emptySet()
