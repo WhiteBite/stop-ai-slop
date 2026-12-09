@@ -32,11 +32,12 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
   const findings = []
   let hits = 0, misses = 0, total = 0
   const policy = JSON.stringify([options?.maxLength ?? null, options?.ticketPattern ?? null, RULES.map((r) => [r.id, r.severity]), [...SECURITY_RULES].sort()])
-  let skippedOversize = 0
+  let skippedOversize = 0, skippedNul = 0
   for (const file of files) {
     const input = readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
     if (input.skipped === "oversize") skippedOversize++
+    if (input.skipped === "nul") skippedNul++
     if (input.text === null) continue
     const text = input.text, rel = scanRel(root, file)
     // Generated status is recomputed on every call; it may depend on changed metadata.
@@ -60,6 +61,7 @@ export function scanFilesCached(files, root, options = null, genCtx = null) {
     // Returned findings cannot mutate the private cached result.
     for (const finding of JSON.parse(serialized)) findings.push(finding)
   }
-  if (skippedOversize > 0) scanWarnOnce("oversize", T("scanOversizeSkipped", skippedOversize))
+  if (skippedOversize > 0) scanWarnOnce("file-oversize-skipped", T("scanOversizeSkipped", skippedOversize))
+  if (skippedNul > 0) scanWarnOnce("file-nul-skipped", T("scanNulSkipped", skippedNul))
   return { findings, hits, misses }
 }

@@ -4,6 +4,7 @@ import { parseUnambiguousJson } from "./json.mjs"
 import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { gitToplevel, collectFiles, scanFiles } from "../runtime/git.mjs"
+import { resetScanWarnings, scanWarnings } from "../runtime/diskio.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "../runtime/report.mjs"
@@ -95,6 +96,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     }
   }
   if (name === "slop_scan") {
+    resetScanWarnings()
     const { abs, root, error } = scanPathRoot(args, protocolVersion)
     if (error) return error
     let config
@@ -109,7 +111,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     try { baseline = loadBaseline(root) } catch (error) {
       return mcpToolResult(T("mcpBaselineReadFailed", error instanceof Error ? error.message : String(error)), true, protocolVersion)
     }
-    return mcpToolResult(findingsToText(maskBaselined(baseline, findings)), false, protocolVersion)
+    return mcpToolResult(findingsToText(maskBaselined(baseline, findings), false, undefined, scanWarnings()), false, protocolVersion)
   }
   if (name === "slop_explain") {
     const text = explainText(String(args?.ruleId ?? ""))
@@ -124,6 +126,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     return mcpToolResult(entries.length === 0 ? T("mcpBaselineEmptyRu") : entries.join("\n"), false, protocolVersion)
   }
   if (name === "slop_harness") {
+    resetScanWarnings()
     const layer = typeof args?.layer === "string" ? args.layer : "all"
     const format = typeof args?.format === "string" ? args.format : "agent"
     const { abs, root, error } = scanPathRoot(args, protocolVersion)
@@ -153,7 +156,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     if (layer === "all" || layer === "drift") findings.push(...checkDrift([abs], root, opts))
     if (layer === "all" || layer === "clones") findings.push(...checkClones([abs], root, opts))
     const configured = applyRuleConfig(findings, config)
-    const text = format === "json" ? toRdjson(configured) : format === "text" ? findingsToText(configured, false, false) : toAgentFormat(configured)
+    const text = format === "json" ? toRdjson(configured, scanWarnings()) : format === "text" ? findingsToText(configured, false, false, scanWarnings()) : toAgentFormat(configured, { warnings: scanWarnings() })
     return mcpToolResult(text, false, protocolVersion)
   }
   return mcpToolResult(T("mcpUnknownTool", name), true, protocolVersion)

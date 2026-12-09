@@ -84,5 +84,31 @@ pub fn to_sarif(findings: &[Finding]) -> String {
             quote(&f.rule), indices[&f.rule], quote(sarif_level(f.severity.as_str())), message_json(f, raw_message(&f.rule)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
         ));
     }
-    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rules\":[{}]}}}},\"results\":[{}]}}]}}", quote(env!("CARGO_PKG_VERSION")), entries.join(","), results.join(","))
+    let invocations = sarif_invocations();
+    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rules\":[{}]}}}},\"results\":[{}]{invocations}}}]}}", quote(env!("CARGO_PKG_VERSION")), entries.join(","), results.join(","))
+}
+
+/// Scan-degradation warnings as SARIF tool execution notifications; same shape as the Node emitter.
+fn sarif_invocations() -> String {
+    let warnings = slop_core::warn::scan_warnings();
+    if warnings.is_empty() {
+        return String::new();
+    }
+    let entries = warnings
+        .iter()
+        .map(|w| {
+            let detail = match &w.detail {
+                Some(detail) => format!(",\"detail\":{}", quote(detail)),
+                None => String::new(),
+            };
+            format!(
+                "{{\"level\":\"warning\",\"message\":{{\"text\":{}}},\"properties\":{{\"code\":{}{}}}}}",
+                quote(&w.message),
+                quote(&w.code),
+                detail
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(",\"invocations\":[{{\"executionSuccessful\":true,\"toolExecutionNotifications\":[{entries}]}}]")
 }

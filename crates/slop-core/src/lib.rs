@@ -20,6 +20,7 @@ pub mod slop_classify;
 pub mod stable_file;
 pub mod suppression;
 pub mod unicode;
+pub mod warn;
 pub mod why;
 pub use crate::rules::RULES;
 

@@ -11,29 +11,20 @@ import { detectCommentSlop, detectSecuritySlop, isCodePath } from "../detect.mjs
 import { readScannableSnapshot } from "./diskio.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
 import { classifyGitSpawnError, ERROR_CODES, infraError, T } from "./i18n.mjs"
-
 const GIT_TIMEOUT_MS = 10000
 export const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
 export function isProcessLimitError(error) {
   return error?.code === "ETIMEDOUT" || error?.code === "ENOBUFS" || error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || error?.signal != null
 }
-
 export const MAX_SCAN_FILES = 10000
 // Collection may exceed the scan cap so truncation can pick the first sorted slice deterministically.
 const SCAN_COLLECT_HARD_CAP = 100000
-
-// Scan-scope degradation warnings go to stderr once per process; stdout stays machine-parseable.
-const emittedScanWarnings = new Set()
-export function scanWarnOnce(key, message) {
-  if (emittedScanWarnings.has(key)) return
-  emittedScanWarnings.add(key)
-  console.error(message)
+// Scan-scope degradation warnings: stderr once per process plus the machine-readable channel.
+import { emitScanWarning, resetScanWarnings } from "./diskio.mjs"
+export { resetScanWarnings }
+export function scanWarnOnce(code, message) {
+  emitScanWarning(code, message)
 }
-// Test hook: long-lived self-test processes scan many fixtures per key.
-export function resetScanWarnings() {
-  emittedScanWarnings.clear()
-}
-
 function runGitLsFiles(root, env, extraArgs) {
   return execFileSync("git", ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard", ...extraArgs], {
     ...GIT_OPTIONS,
@@ -43,7 +34,6 @@ function runGitLsFiles(root, env, extraArgs) {
     stdio: ["ignore", "pipe", "pipe"],
   })
 }
-
 function parseGitLsFiles(out) {
   let text
   try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-files emitted non-UTF-8 paths") }
@@ -56,7 +46,6 @@ function parseGitLsFiles(out) {
   }
   return names
 }
-
 export function gitListedFiles(root, env = undefined) {
   try {
     return parseGitLsFiles(runGitLsFiles(root, env, []))
@@ -65,7 +54,6 @@ export function gitListedFiles(root, env = undefined) {
     throw gitFail("git ls-files failed", error)
   }
 }
-
 // Positive-only cache: a missing or moved worktree must not pin a stale negative answer.
 const externalToplevels = new Map()
 export function gitToplevelOf(dir, env = undefined) {
@@ -79,16 +67,16 @@ export function gitToplevelOf(dir, env = undefined) {
   if (top !== null && externalToplevels.size < 256) externalToplevels.set(key, top)
   return top
 }
-
 // Pathspec-scoped ls-files against the external worktree so its .gitignore applies; null means the caller walks.
 function gitListedFilesUnder(toplevel, pathspec, env = undefined) {
   try {
     return parseGitLsFiles(runGitLsFiles(toplevel, env, ["--", pathspec]))
-  } catch {
+  } catch (error) {
+    // Genuine not-a-repo falls back to walking silently; timeouts, missing git and unsafe output are loud.
+    if (!isNotARepoError(error)) scanWarnOnce("walk-fallback", T("scanWalkFallback", gitErrorText(error)))
     return null
   }
 }
-
 export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
   if (paths.length > 10000) throw new Error("selection exceeds 10000 paths")
   const out = new Set(), insideDirs = [], outsideDirs = []
@@ -146,18 +134,16 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
   walkMatchingFiles(walkDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out, () => true, SCAN_COLLECT_HARD_CAP)
   return truncateScanScope([...out].sort())
 }
-
 // Degrades oversized scopes to the deterministic first slice instead of aborting the scan.
 export function truncateScanScope(files) {
   if (files.length <= MAX_SCAN_FILES) return files
-  scanWarnOnce("truncated", T("scanScopeTruncated", MAX_SCAN_FILES, files.length))
+  scanWarnOnce("scan-scope-truncated", T("scanScopeTruncated", MAX_SCAN_FILES, files.length))
   return files.slice(0, MAX_SCAN_FILES)
 }
-
 // Kept under the old name for existing callers; now truncates in place with a warning instead of throwing.
 export function assertScanCount(files) {
   if (files.length > MAX_SCAN_FILES) {
-    scanWarnOnce("truncated", T("scanScopeTruncated", MAX_SCAN_FILES, files.length))
+    scanWarnOnce("scan-scope-truncated", T("scanScopeTruncated", MAX_SCAN_FILES, files.length))
     files.sort()
     files.length = MAX_SCAN_FILES
   }
@@ -167,25 +153,20 @@ export function countScanBytes(total, bytes) {
   if (next > 256 * 1024 * 1024) throw infraError(ERROR_CODES.scanScopeExceeded, "scan scope exceeds 256 MiB")
   return next
 }
-
 // Unknown extensions scan as legacy comments in every pipeline.
 export function scanProfile(path) {
   return profileFor(path) ?? PROFILES.legacy
 }
-
 // Baseline keys are git-visible paths; toRelPhysical keeps Windows aliases on the same key.
 export function scanRel(root, path) {
   return toRelPhysical(root, path)
 }
-
 export function applyGeneratedFilter(visible, generated) {
   return generated ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible
 }
-
 export function generatedVisible(visible, rel, text, genCtx) {
   return applyGeneratedFilter(visible, isGeneratedFile(rel, text, genCtx))
 }
-
 export function scanFileText(root, file, text, options = null, genCtx = null, scan = null, relFor = null) {
   const rel = scan?.scanRel(file) ?? relFor?.(file) ?? scanRel(root, file)
   const profile = scan?.profile(file) ?? scanProfile(file)
@@ -198,7 +179,6 @@ export function scanFileText(root, file, text, options = null, genCtx = null, sc
     : detectCommentSlop(lines, profile, false, null, detectOpts)
   return visible.map((v) => ({ rel, ...v }))
 }
-
 export function scanFiles(files, root, options = null, genCtx = null, scan = null) {
   const findings = []
   assertScanCount(files)
@@ -208,15 +188,17 @@ export function scanFiles(files, root, options = null, genCtx = null, scan = nul
     if (physicalRoot === undefined) physicalRoot = windowsPhysicalPath(root)
     return toRel(physicalRoot, windowsPhysicalPath(file))
   }
-  let skippedOversize = 0
+  let skippedOversize = 0, skippedNul = 0
   for (const file of files) {
     const input = scan?.record(file) ?? readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
     if (input.skipped === "oversize") skippedOversize++
+    if (input.skipped === "nul") skippedNul++
     if (input.text === null) continue
     findings.push(...scanFileText(root, file, input.text, scanOptions, genCtx, scan, relFor))
   }
-  if (skippedOversize > 0) scanWarnOnce("oversize", T("scanOversizeSkipped", skippedOversize))
+  if (skippedOversize > 0) scanWarnOnce("file-oversize-skipped", T("scanOversizeSkipped", skippedOversize))
+  if (skippedNul > 0) scanWarnOnce("file-nul-skipped", T("scanNulSkipped", skippedNul))
   return findings
 }
 export function gitToplevel(root) {
@@ -230,28 +212,23 @@ export function gitToplevel(root) {
 export function isNotARepoError(error) {
   return error?.code !== "ENOENT" && /not a git repository/i.test(String(error?.stderr ?? ""))
 }
-
 export function gitErrorText(error) {
   const stderr = String(error.stderr ?? "").trim()
   return stderr === "" ? String(error.message ?? error) : stderr
 }
-
 // Spawn-level failures (git absent, timeout) get taxonomy codes; parse/validation errors stay untagged.
 function gitFail(prefix, error) {
   const message = `${prefix}: ${gitErrorText(error)}`
   const code = classifyGitSpawnError(error)
   return code === null ? new Error(message) : infraError(code, message)
 }
-
 function decodeGitDiff(bytes) {
   try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) }
   catch { throw new Error("Git diff contains invalid UTF-8") }
 }
-
 function diffRelevantBinary(name) {
   return profileFor(name) !== null || isHarnessConfig(name) || isBaselineFile(name) || isSupplyChainTarget(name)
 }
-
 function runGitDiff(root, diffArgs) {
   loadGitattributesGenerated(root)
   try {
@@ -289,16 +266,13 @@ function runGitDiff(root, diffArgs) {
     if (isNotARepoError(error)) return null
     const code = classifyGitSpawnError(error)
     if (code !== null) throw infraError(code, `git diff failed: ${gitErrorText(error)}`)
-    throw new Error(gitErrorText(error))
+    throw error
   }
 }
-
 export function gitStagedDiff(root) {
   return runGitDiff(root, ["--cached"])
 }
-
 const C_ESCAPES = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", '"': '"', "\\": "\\" }
-
 function cUnquote(quoted) {
   let text = ""
   const bytes = []
@@ -330,7 +304,6 @@ function cUnquote(quoted) {
   flush()
   return text
 }
-
 // Git quotes tabs, newlines and other unusual path bytes using C-style escapes.
 export function diffHeaderPath(header, side) {
   let path
@@ -352,7 +325,6 @@ export function diffHeaderPath(header, side) {
       path.split("/").some((part) => part === "" || part === "." || part === "..") || (process.platform === "win32" && path.includes("\\"))) throw new Error("unsafe diff path")
   return path
 }
-
 export function parseUnifiedDiff(diff) {
   const byFile = new Map()
   let file = null
@@ -387,7 +359,6 @@ export function parseUnifiedDiff(diff) {
   }
   return byFile
 }
-
 export function consecutiveRuns(lines) {
   const runs = []
   let current = []
@@ -401,7 +372,6 @@ export function consecutiveRuns(lines) {
   if (current.length > 0) runs.push(current)
   return runs
 }
-
 export function gitDiffRef(ref, root) {
   if (typeof ref !== "string" || ref === "" || ref.length > 1024 || ref.startsWith("-") || ref.includes("..") || ref.includes("\0")) throw new Error("--diff requires a single commit reference")
   let resolved

@@ -4,7 +4,7 @@ import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 import { readOptionalUtf8File } from "../ops/file-state/text-snapshot.mjs"
 import { compileGlob } from "./paths.mjs"
 import { ERROR_CODES, infraError, T } from "./i18n.mjs"
-
+import { emitScanWarning } from "./diskio.mjs"
 export const CONFIG_KEYS = [
   "maxCommentLength",
   "excludePaths",
@@ -31,9 +31,7 @@ export const CONFIG_KEYS = [
   "suppressionModel",
   "configVersion",
 ]
-
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
-
 const MAX_REGEX_SOURCE = 512
 // ticketPattern comes from a scanned repo's config; nested quantifiers and stacked wildcards backtrack exponentially.
 export function assertSafeRegexSource(source, name = "pattern") {
@@ -89,7 +87,6 @@ export function assertSafeRegexSource(source, name = "pattern") {
   if (stack.length !== 0) throw new Error(`${name}: unbalanced parentheses`)
   if (dotWild > 1) throw new Error(`${name}: more than one unbounded wildcard can backtrack exponentially`)
 }
-
 const GLOB_CACHE_MAX = 1024
 const globCache = new Map()
 function cachedGlob(pattern) {
@@ -102,7 +99,6 @@ function cachedGlob(pattern) {
   }
   return compiled
 }
-
 export function pathMatches(rel, pattern) {
   if (typeof rel !== "string" || rel === "" || pattern === "") return false
   const p = normalizePattern(pattern)
@@ -110,18 +106,15 @@ export function pathMatches(rel, pattern) {
   if (!p.includes("*")) return r === p || r.startsWith(p + "/")
   return cachedGlob(p).test(r)
 }
-
 export function loadConfig(root) {
   const path = join(root, ".stop-ai-slop.yaml")
   const input = readOptionalUtf8File(path, ".stop-ai-slop.yaml")
   return input === null ? null : parseConfigText(input.text, path)
 }
-
 function unquoteConfigValue(v) {
   if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) return v.slice(1, -1)
   return v
 }
-
 function parseInlineConfigList(v) {
   const trimmed = v.trim()
   if (trimmed === "" || trimmed === "[]") return []
@@ -131,8 +124,6 @@ function parseInlineConfigList(v) {
     .map((s) => unquoteConfigValue(s.trim()))
     .filter((s) => s !== "")
 }
-
-
 function damerauLevenshtein(a, b) {
   const rows = a.length + 1
   const cols = b.length + 1
@@ -147,7 +138,6 @@ function damerauLevenshtein(a, b) {
   }
   return d[a.length][b.length]
 }
-
 function configKeyHint(key) {
   let best = null
   let bestDistance = 3
@@ -160,32 +150,26 @@ function configKeyHint(key) {
   }
   return bestDistance <= 2 ? best : null
 }
-
 function malformedConfig(path, lineNo) {
   throw infraError(ERROR_CODES.configInvalid, T("configMalformedLine", path, lineNo))
 }
-
 function handleUnknownConfigKey(key, path, lineNo, legacy) {
   if (key.startsWith("x-")) return
   if (legacy) {
-    console.error(T("configLegacyUnknownKey", path, lineNo, key))
+    emitScanWarning("config-key-unknown", T("configLegacyUnknownKey", path, lineNo, key), key)
     return
   }
   throw infraError(ERROR_CODES.configKeyUnknown, T("configUnknownKey", path, lineNo, key, configKeyHint(key)))
 }
-
 function inlineListValues(rawValue) {
   return parseInlineConfigList(rawValue)
 }
-
 const CONFIG_SEVERITIES = new Set(["off", "warning", "error", "advisory"])
-
 function assertConfigSeverity(value, path, lineNo) {
   if (!CONFIG_SEVERITIES.has(value)) {
     throw infraError(ERROR_CODES.configInvalid, T("configInvalidSeverity", path, lineNo, value))
   }
 }
-
 function consumeArchSectionLine(config, section, raw, t, st, path, i) {
   const isCap = section === "archForbiddenCapabilities"
   const listKey = isCap ? "forbid" : "allow"
@@ -219,7 +203,6 @@ function consumeArchSectionLine(config, section, raw, t, st, path, i) {
     }
   }
 }
-
 function consumeRuleSeverityLine(config, section, t, path, i) {
   const m = /^([^:]+):\s*(.*)$/.exec(t)
   if (m === null) return
@@ -234,7 +217,6 @@ function consumeRuleSeverityLine(config, section, t, path, i) {
   }
   ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
 }
-
 function consumeOverrideSectionLine(config, raw, t, st, path, i) {
   const indent = raw.length - raw.trimStart().length
   let body = t
@@ -273,7 +255,6 @@ function consumeOverrideSectionLine(config, raw, t, st, path, i) {
     }
   }
 }
-
 function applyScalarConfigKey(config, key, value, path, i) {
   const lineNo = i + 1
   if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines" || key === "contextTokenWarn" || key === "contextTokenError") {
@@ -320,7 +301,6 @@ function applyScalarConfigKey(config, key, value, path, i) {
   }
   return false
 }
-
 function emptyConfig(legacy) {
   return {
     maxCommentLength: null,
@@ -349,7 +329,6 @@ function emptyConfig(legacy) {
     configVersion: legacy ? 2 : null,
   }
 }
-
 export function parseConfigText(text, path) {
   if (text.includes("\0")) throw infraError(ERROR_CODES.configInvalid, `${path}: config contains NUL`)
   const legacy = /^configVersion:\s*2\s*(?:#.*)?$/m.test(text)
@@ -359,7 +338,7 @@ export function parseConfigText(text, path) {
   const simpleLists = new Set(["excludePaths", "generatedPaths", "importReports", "metaArtifactPaths"])
   const rawLists = new Set(["archAllowCycles", "uiAllowTokens", "proseProtectTerms"])
   const malformed = (lineNo) => {
-    if (legacy) console.error(T("configLegacyMalformed", path, lineNo))
+    if (legacy) emitScanWarning("config-line-malformed", T("configLegacyMalformed", path, lineNo))
     else malformedConfig(path, lineNo)
   }
   const listValues = (rawValue, lineNo) => {
@@ -481,7 +460,6 @@ export function parseConfigText(text, path) {
   }
   return config
 }
-
 export function configOptions(config) {
   if (config === null) return null
   const opts = {}

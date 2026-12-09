@@ -41,6 +41,67 @@ pub struct Config {
     overrides: Vec<Override>,
 }
 
+/// Keys accepted by the Node parser; the source of truth for did-you-mean hints.
+const CONFIG_KEYS: &[&str] = &[
+    "maxCommentLength",
+    "excludePaths",
+    "generatedPaths",
+    "scanGenerated",
+    "rules",
+    "overrides",
+    "ticketPattern",
+    "archMaxFileLines",
+    "archMaxDirEntries",
+    "archMaxFunctionLines",
+    "archAllowCycles",
+    "archLayers",
+    "archForbiddenCapabilities",
+    "cloneMinLines",
+    "harnessRules",
+    "uiAllowTokens",
+    "proseProtectTerms",
+    "proseRhythm",
+    "contextTokenWarn",
+    "contextTokenError",
+    "importReports",
+    "metaArtifactPaths",
+    "suppressionModel",
+    "configVersion",
+];
+
+// Optimal string alignment distance; Node configKeyHint accepts a distance of at most 2.
+fn damerau(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut prev2: Vec<usize> = Vec::new();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut row = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            row[j] = (prev[j] + 1).min(row[j - 1] + 1).min(prev[j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] && !prev2.is_empty() {
+                row[j] = row[j].min(prev2[j - 2] + cost);
+            }
+        }
+        prev2 = std::mem::replace(&mut prev, row);
+    }
+    prev[b.len()]
+}
+
+fn config_key_hint(key: &str) -> Option<&'static str> {
+    let mut best = None;
+    let mut best_distance = 3usize;
+    for candidate in CONFIG_KEYS {
+        let distance = damerau(key, candidate);
+        if distance < best_distance {
+            best = Some(*candidate);
+            best_distance = distance;
+        }
+    }
+    if best_distance <= 2 { best } else { None }
+}
+
 fn unquote(value: &str) -> &str {
     let value = js_trim(value);
     if value.len() >= 2
@@ -623,10 +684,17 @@ impl Config {
                     }
                     ignore_block = true;
                     if warned_keys.insert(key.to_owned()) {
-                        eprintln!(
-                            "slop-gate: warning: {}:{}: ignoring unknown config key \"{key}\"",
-                            path.display(),
-                            index + 1
+                        let hint = config_key_hint(key).map_or_else(String::new, |h| {
+                            format!("; did you mean \"{h}\"?")
+                        });
+                        slop_core::warn::emit_warning(
+                            "config-key-unknown",
+                            &format!(
+                                "slop-gate: warning: {}:{}: ignoring unknown config key \"{key}\"{hint}",
+                                path.display(),
+                                index + 1
+                            ),
+                            Some(key.to_owned()),
                         );
                     }
                 }

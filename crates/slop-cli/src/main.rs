@@ -667,7 +667,27 @@ fn root_dir_at(start: &Path) -> io::Result<PathBuf> {
             }
             Ok(path)
         }
-        _ => Ok(start.to_path_buf()),
+        failure => {
+            // Fall back silently only for a verified non-repo: no .git marker in any ancestor.
+            // A repo whose git binary is missing, timed out or failed must not scan unscoped.
+            let mut verified_non_repo = true;
+            for ancestor in start.ancestors() {
+                if ancestor.join(".git").exists() {
+                    verified_non_repo = false;
+                    break;
+                }
+            }
+            if verified_non_repo {
+                return Ok(start.to_path_buf());
+            }
+            let reason = match failure {
+                Some(out) => format!("git rev-parse exited with code {:?}", out.code),
+                None => "git binary not found".to_owned(),
+            };
+            Err(io::Error::other(format!(
+                "root discovery failed inside a git worktree: {reason}"
+            )))
+        }
     }
 }
 
@@ -789,7 +809,20 @@ fn collect_external_git(root: &Path, dir: &Path, files: &mut BTreeSet<PathBuf>) 
         MAX_GIT_OUTPUT,
     ) {
         Ok(Some(out)) if out.success => out,
-        _ => return false,
+        failure => {
+            // The directory is a verified worktree, so ls-files failing is git breakage, not a non-repo.
+            let reason = match failure {
+                Ok(Some(out)) => format!("git ls-files exited with code {:?}", out.code),
+                Ok(None) => "git binary not found".to_owned(),
+                Err(error) => error,
+            };
+            slop_core::warn::emit_warning(
+                "walk-fallback",
+                &format!("slop-gate: git ls-files unavailable ({reason}) — falling back to directory walk without .gitignore"),
+                None,
+            );
+            return false;
+        }
     };
     if out.stdout.len() > MAX_GIT_OUTPUT || (!out.stdout.is_empty() && !out.stdout.ends_with(&[0]))
     {
@@ -918,8 +951,17 @@ fn collect_with_policy(
             }
         }
     } else {
-        if strict && (root.join(".git").exists() || env::var_os("GIT_DIR").is_some()) {
+        let in_repo = root.join(".git").exists() || env::var_os("GIT_DIR").is_some();
+        if strict && in_repo {
             return Err("git file listing failed; refusing to replace baseline".into());
+        }
+        // Inside a worktree a failed listing means git breakage, not a non-repo: the walk ignores .gitignore.
+        if in_repo {
+            slop_core::warn::emit_warning(
+                "walk-fallback",
+                "slop-gate: git ls-files unavailable — falling back to directory walk without .gitignore",
+                None,
+            );
         }
         for dir in &dirs {
             if !collect_external_git(root, dir, &mut files) {
@@ -930,14 +972,42 @@ fn collect_with_policy(
     let mut files: Vec<_> = files.into_iter().collect();
     files.sort_by(|a, b| slop_core::cmp_js_strings(&a.to_string_lossy(), &b.to_string_lossy()));
     if files.len() > MAX_SCAN_FILES {
-        eprintln!(
-            "slop-gate: scan scope truncated to the first {} of {} files (sorted order)",
-            MAX_SCAN_FILES,
-            files.len()
+        slop_core::warn::emit_warning(
+            "scan-scope-truncated",
+            &format!(
+                "slop-gate: scan scope truncated to the first {} of {} files (sorted order)",
+                MAX_SCAN_FILES,
+                files.len()
+            ),
+            None,
         );
         files.truncate(MAX_SCAN_FILES);
     }
     Ok(files)
+}
+
+
+/// Layer scans degrade per-file: unreadable or binary inputs are skipped with a warnings-channel entry.
+fn read_layer_scannable(path: &Path, rel: &str) -> Option<String> {
+    match read_scannable(path) {
+        Ok(Some(text)) => Some(text),
+        Ok(None) => {
+            slop_core::warn::emit_warning(
+                "file-nul-skipped",
+                &format!("slop-gate: skipped binary file (NUL byte in first 8192 chars)"),
+                Some(rel.to_owned()),
+            );
+            None
+        }
+        Err(error) => {
+            slop_core::warn::emit_warning(
+                "file-unreadable-skipped",
+                &format!("slop-gate: skipped unreadable file: {error}"),
+                Some(rel.to_owned()),
+            );
+            None
+        }
+    }
 }
 
 fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
@@ -1022,6 +1092,7 @@ fn scan_l1_unmasked(
     );
     let mut total = 0usize;
     let mut oversize = 0usize;
+    let mut nul_binary = 0usize;
     for path in collect_with_policy(&root, &options.paths, strict)? {
         let rel = relative(&root, &path);
         if config.excluded(&rel) {
@@ -1031,6 +1102,8 @@ fn scan_l1_unmasked(
             read_scannable_snapshot(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if skipped_oversize {
             oversize += 1;
+        } else if text.is_none() {
+            nul_binary += 1;
         }
         total = total.checked_add(size).ok_or("scan size overflow")?;
         if total > MAX_SCAN_BYTES {
@@ -1059,7 +1132,18 @@ fn scan_l1_unmasked(
         findings.extend(found);
     }
     if oversize > 0 {
-        eprintln!("slop-gate: skipped {oversize} file(s) exceeding 4 MiB");
+        slop_core::warn::emit_warning(
+            "file-oversize-skipped",
+            &format!("slop-gate: skipped {oversize} file(s) exceeding 4 MiB"),
+            None,
+        );
+    }
+    if nul_binary > 0 {
+        slop_core::warn::emit_warning(
+            "file-nul-skipped",
+            &format!("slop-gate: skipped {nul_binary} binary file(s) (NUL byte in first 8192 chars)"),
+            None,
+        );
     }
     Ok(config.apply(findings))
 }
@@ -1259,7 +1343,7 @@ fn drift_scan(
             continue;
         }
         paths.push(rel.clone());
-        let Ok(Some(text)) = read_scannable(&path) else {
+        let Some(text) = read_layer_scannable(&path, &rel) else {
             continue;
         };
         if !is_generated_file(&rel, &text, &generated)? {
@@ -1376,7 +1460,7 @@ fn arch_scan(
         if config.excluded(&rel) {
             continue;
         }
-        let Ok(Some(text)) = read_scannable(&path) else {
+        let Some(text) = read_layer_scannable(&path, &rel) else {
             continue;
         };
         if is_generated_file(&rel, &text, &generated)? {
@@ -1501,7 +1585,7 @@ fn clone_scan(
         if !slop_clone::eligible_profile(profile) {
             continue;
         }
-        let Ok(Some(text)) = read_scannable(&path) else {
+        let Some(text) = read_layer_scannable(&path, &rel) else {
             continue;
         };
         if is_generated_file(&rel, &text, &generated)? {
@@ -1577,7 +1661,7 @@ fn ui_scan(
         if changed.as_ref().is_some_and(|paths| !paths.contains(&rel)) {
             continue;
         }
-        let Ok(Some(text)) = read_scannable(&path) else {
+        let Some(text) = read_layer_scannable(&path, &rel) else {
             continue;
         };
         if is_generated_file(&rel, &text, &generated)? {
@@ -1679,7 +1763,7 @@ fn prose_scan(
         if changed.as_ref().is_some_and(|paths| !paths.contains(&rel)) {
             continue;
         }
-        let Ok(Some(text)) = read_scannable(&path) else {
+        let Some(text) = read_layer_scannable(&path, &rel) else {
             continue;
         };
         if is_generated_file(&rel, &text, &generated)? {

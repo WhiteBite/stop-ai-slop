@@ -260,6 +260,31 @@ pub(crate) fn sarif_level(severity: &str) -> &str {
     }
 }
 
+/// Scan-degradation warnings as a JSON array; identical object shape in both engines.
+pub fn warnings_json() -> String {
+    let warnings = slop_core::warn::scan_warnings();
+    if warnings.is_empty() {
+        return String::new();
+    }
+    let entries = warnings
+        .iter()
+        .map(|w| {
+            let detail = match &w.detail {
+                Some(detail) => format!(",\"detail\":{}", json::quote(detail)),
+                None => String::new(),
+            };
+            format!(
+                "{{\"code\":{},\"message\":{}{}}}",
+                json::quote(&w.code),
+                json::quote(&w.message),
+                detail
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(",\"warnings\":[{entries}]")
+}
+
 /// RDJSON, with Node's rule messages and ordering.
 pub fn to_rdjson(findings: &[Finding]) -> String {
     let capped = cap_findings_volume(findings);
@@ -277,7 +302,8 @@ pub fn to_rdjson(findings: &[Finding]) -> String {
     } else {
         ",\"severity\":\"INFO\"".to_owned()
     };
-    format!("{{\"source\":{{\"name\":\"stop-ai-slop\",\"url\":\"https://github.com/WhiteBite/stop-ai-slop\"}},\"diagnostics\":[{diagnostics}]{severity}}}")
+    let warnings = warnings_json();
+    format!("{{\"source\":{{\"name\":\"stop-ai-slop\",\"url\":\"https://github.com/WhiteBite/stop-ai-slop\"}},\"diagnostics\":[{diagnostics}]{severity}{warnings}}}")
 }
 
 fn agent_order(a: &&Finding, b: &&Finding) -> Ordering {
@@ -311,15 +337,59 @@ impl Default for AgentOptions {
     }
 }
 
+/// Visible scan-degradation block shared by agent and text output; machine consumers read rdjson/sarif.
+fn warnings_block(lang: Language) -> String {
+    let warnings = slop_core::warn::scan_warnings();
+    if warnings.is_empty() {
+        return String::new();
+    }
+    let header = match lang {
+        Language::En => format!("SCAN WARNINGS ({}):", warnings.len()),
+        Language::Ru => format!("ПРЕДУПРЕЖДЕНИЯ СКАНИРОВАНИЯ ({}):", warnings.len()),
+    };
+    let mut lines = vec![header];
+    for w in &warnings {
+        let detail = w
+            .detail
+            .as_ref()
+            .map_or_else(String::new, |d| format!(" — {d}"));
+        lines.push(format!("! [{}] {}{detail}", w.code, w.message));
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+fn warnings_text_lines(lang: Language) -> Vec<String> {
+    let warnings = slop_core::warn::scan_warnings();
+    if warnings.is_empty() {
+        return Vec::new();
+    }
+    let header = match lang {
+        Language::En => format!("SCAN WARNINGS ({}):", warnings.len()),
+        Language::Ru => format!("ПРЕДУПРЕЖДЕНИЯ СКАНИРОВАНИЯ ({}):", warnings.len()),
+    };
+    let mut lines = vec![header];
+    for w in &warnings {
+        let detail = w
+            .detail
+            .as_ref()
+            .map_or_else(String::new, |d| format!(" — {d}"));
+        lines.push(format!("  [{}] {}{detail}", w.code, w.message));
+    }
+    lines
+}
+
 pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
     let findings = &cap_findings_volume(findings);
     if findings.is_empty() {
-        return if opts.terse {
+        let pass = if opts.terse {
             "PASS 0"
         } else {
             "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
         }
         .to_owned();
+        return format!("{}{pass}", warnings_block(opts.language));
     }
     let mut ordered: Vec<_> = findings.iter().collect();
     ordered.sort_by(agent_order);
@@ -440,11 +510,11 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             });
         }
     }
-    out.join("\n")
+    format!("{}{}", warnings_block(opts.language), out.join("\n"))
 }
 
 pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> String {
-    let mut lines = Vec::new();
+    let mut lines = warnings_text_lines(lang);
     let capped = cap_findings_volume(findings);
     for f in sorted(&capped) {
         let meta = fields(&f.rule, lang);

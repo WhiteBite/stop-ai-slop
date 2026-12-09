@@ -57,6 +57,8 @@ fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
 }
 
 fn scanned(args: Option<&Value>, harness: bool, lang: Language) -> Result<String, String> {
+    // Per-request warnings channel: one scan's degradation must not leak into the next response.
+    slop_core::warn::reset_warnings();
     let (path, root) = path_and_root(args)?;
     let mut options = default_options();
     options.paths = vec![path];

@@ -4,6 +4,7 @@ import { HARNESS_RULES, findHarnessRule, harnessRuleField } from "./harness-rule
 import { fingerprint } from "../baseline.mjs"
 import { createPaint, supportsColor } from "./picture.mjs"
 import { T, rt } from "./i18n.mjs"
+import { scanWarnings } from "./diskio.mjs"
 import { packageVersion } from "./version.mjs"
 
 export function sanitizeQuotedSnippet(text, maxLen = 80) {
@@ -121,7 +122,7 @@ export function toolVersion() {
 // RDJSON severity vocabulary has no advisory tier; review notes map to INFO.
 const rdjsonSeverity = (sev) => (sev === "error" ? "ERROR" : sev === "warning" ? "WARNING" : "INFO")
 
-export function toRdjson(findings) {
+export function toRdjson(findings, warnings = []) {
   const sorted = sortedFindings(capFindingsVolume(findings))
   const out = {
     source: { name: "stop-ai-slop", url: "https://github.com/WhiteBite/stop-ai-slop" },
@@ -140,13 +141,14 @@ export function toRdjson(findings) {
         ? "WARNING"
         : "INFO"
   }
+  if (warnings.length > 0) out.warnings = warnings.map((w) => ({ ...w }))
   return JSON.stringify(out)
 }
 
 // SARIF result levels are error/warning/note; advisory maps to note.
 const sarifLevel = (sev) => (sev === "advisory" ? "note" : sev)
 
-export function toSarif(findings) {
+export function toSarif(findings, warnings = []) {
   const sorted = sortedFindings(capFindingsVolume(findings))
   const driverRules = RULES.map((r) => ({
     id: r.id,
@@ -208,6 +210,20 @@ export function toSarif(findings) {
             }
             return res
           }),
+          ...(warnings.length > 0
+            ? {
+                invocations: [
+                  {
+                    executionSuccessful: true,
+                    toolExecutionNotifications: warnings.map((w) => ({
+                      level: "warning",
+                      message: { text: w.message },
+                      properties: w.detail === undefined ? { code: w.code } : { code: w.code, detail: w.detail },
+                    })),
+                  },
+                ],
+              }
+            : {}),
         },
       ],
     },
@@ -216,7 +232,16 @@ export function toSarif(findings) {
   )
 }
 
+// Visible scan-degradation block shared by the agent formats; machine consumers read rdjson/sarif.
+function warningsBlock(warnings) {
+  if (warnings.length === 0) return ""
+  const lines = [T("scanWarningsHeader", warnings.length)]
+  for (const w of warnings) lines.push(`! [${w.code}] ${w.message}${w.detail === undefined ? "" : ` — ${w.detail}`}`)
+  return lines.join("\n") + "\n"
+}
+
 export function toAgentFormat(findings, opts = {}) {
+  const warnPrefix = warningsBlock(opts.warnings ?? [])
   findings = capFindingsVolume(findings)
   const maxItems = opts.maxItems ?? 5
   const strict = opts.strict === true
@@ -235,7 +260,7 @@ export function toAgentFormat(findings, opts = {}) {
   const advisories = ordered.length - errors - warnings
   const failed = strict ? ordered.some((f) => f.severity !== "advisory") : errors > 0
   if (ordered.length === 0) {
-    return terse ? T("agentPassTerse") : T("agentPassClean")
+    return warnPrefix + (terse ? T("agentPassTerse") : T("agentPassClean"))
   }
   const status = failed ? "FAIL" : "WARN"
   if (terse) {
@@ -252,7 +277,7 @@ export function toAgentFormat(findings, opts = {}) {
     }
     const hidden = ordered.length - shown.length
     if (hidden > 0) lines.push(`+${hidden} more`)
-    return lines.join("\n")
+    return warnPrefix + lines.join("\n")
   }
   const counts = T("agentCounts", errors, warnings, advisories)
   const out = [T("agentHarnessHeader", status, counts)]
@@ -286,13 +311,17 @@ T("agentDefaultIfBlocked")
     out.push("")
     out.push(T("agentHiddenMore", hidden))
   }
-  return out.join("\n")
+  return warnPrefix + out.join("\n")
 }
 
-export function findingsToText(findings, strict = false, color = supportsColor()) {
+export function findingsToText(findings, strict = false, color = supportsColor(), warnings = []) {
   findings = capFindingsVolume(findings)
   const paint = createPaint(color)
   const lines = []
+  if (warnings.length > 0) {
+    lines.push(paint.yellow(T("scanWarningsHeader", warnings.length)))
+    for (const w of warnings) lines.push(paint.yellow(`  [${w.code}] ${w.message}${w.detail === undefined ? "" : ` — ${w.detail}`}`))
+  }
   for (const f of sortedFindings(findings)) {
     const sevTag =
       f.severity === "error" ? paint.red(`[${f.severity}]`) : f.severity === "warning" ? paint.yellow(`[${f.severity}]`) : paint.dim(`[${f.severity}]`)
@@ -324,20 +353,22 @@ export function annotationsToText(findings) {
 }
 
 export function printFindings(findings, format = "text", strict = false, annotations = false, opts = {}) {
+  // Scan-degradation warnings join the stdout payload so machine consumers see them.
+  const warnings = opts.warnings ?? scanWarnings()
   if (format === "json") {
-    console.log(toRdjson(findings))
+    console.log(toRdjson(findings, warnings))
     return
   }
   if (format === "sarif") {
-    console.log(toSarif(findings))
+    console.log(toSarif(findings, warnings))
     return
   }
   if (format === "agent") {
-    console.log(toAgentFormat(findings, { strict, terse: opts.terse === true }))
+    console.log(toAgentFormat(findings, { strict, terse: opts.terse === true, warnings }))
     return
   }
   if (annotations && findings.length > 0) console.log(annotationsToText(findings))
-  console.log(findingsToText(findings, strict))
+  console.log(findingsToText(findings, strict, undefined, warnings))
 }
 
 // Advisory findings are review notes: they never fail the gate, not even under --strict.
