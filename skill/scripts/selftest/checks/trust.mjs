@@ -52,11 +52,18 @@ export default async function ({ check }) {
     "    steps:",
     `      - uses: actions/checkout@${SHA}`,
   ])
+  const ghaWriteAll = ghaHit.find((f) => f.rule === "integrity/gha-unpinned" && f.lineNo === 1)
+  const ghaUnpinnedRef = ghaHit.find((f) => f.rule === "integrity/gha-unpinned" && f.lineNo === 5)
   check(
     "trust-gha-unpinned: @v4 и write-all пойманы; SHA-pin, local, docker чисты",
     ghaHit.filter((f) => f.rule === "integrity/gha-unpinned").length === 2 &&
       ghaClean.length === 0,
     JSON.stringify({ hit: ghaHit.length, clean: ghaClean.length }),
+  )
+  check(
+    "trust-gha-unpinned-severity: write-all → error, unpinned ref → warning",
+    ghaWriteAll?.severity === "error" && ghaUnpinnedRef?.severity === "warning",
+    JSON.stringify({ writeAll: ghaWriteAll?.severity, ref: ghaUnpinnedRef?.severity }),
   )
 
   const dockerHit = checkIntegrityFile("Dockerfile", ["FROM node:latest", "RUN echo build"])
@@ -68,6 +75,12 @@ export default async function ({ check }) {
       dockerUser.length === 0 &&
       dockerPipe.some((f) => f.rule === "integrity/dockerfile-root"),
     JSON.stringify({ hit: dockerHit.length, user: dockerUser.length, pipe: dockerPipe.length }),
+  )
+  check(
+    "trust-dockerfile-root-severity: pipe-to-shell → error, root/mutable-tag → warning",
+    dockerPipe.some((f) => f.rule === "integrity/dockerfile-root" && f.severity === "error") &&
+      dockerHit.filter((f) => f.rule === "integrity/dockerfile-root").every((f) => f.severity === "warning"),
+    JSON.stringify({ pipe: dockerPipe.map((f) => f.severity), hit: dockerHit.map((f) => f.severity) }),
   )
 
   const k8sHit = checkIntegrityFile("deploy/pod.yaml", [
@@ -86,6 +99,13 @@ export default async function ({ check }) {
     k8sHit.filter((f) => f.rule === "integrity/k8s-privileged").length === 2 &&
       k8sNonManifest.length === 0,
     JSON.stringify({ hit: k8sHit.length, non: k8sNonManifest.length }),
+  )
+  const k8sRootUser = checkIntegrityFile("deploy/pod.yaml", ["apiVersion: v1", "kind: Pod", "spec:", "  containers:", "  - name: app", "    securityContext:", "      runAsUser: 0"])
+  check(
+    "trust-k8s-privileged-severity: privileged/hostNetwork → error, runAsUser 0 → warning",
+    k8sHit.filter((f) => f.rule === "integrity/k8s-privileged").every((f) => f.severity === "error") &&
+      k8sRootUser.some((f) => f.rule === "integrity/k8s-privileged" && f.severity === "warning"),
+    JSON.stringify({ hit: k8sHit.map((f) => f.severity), rootUser: k8sRootUser.map((f) => f.severity) }),
   )
 
   const npmHit = checkIntegrityFile("package.json", [

@@ -532,7 +532,7 @@ pub fn check_trust_file(
             } else if regex_match(gha_perms(), raw) {
                 push(
                     "integrity/gha-unpinned",
-                    Severity::Warning,
+                    Severity::Error,
                     i,
                     "workflow grants write-all permissions".into(),
                 );
@@ -542,7 +542,7 @@ pub fn check_trust_file(
             if regex_match(docker_shell_pipe(), raw) {
                 push(
                     "integrity/dockerfile-root",
-                    Severity::Warning,
+                    Severity::Error,
                     i,
                     "curl/wget piped to shell in Dockerfile".into(),
                 );
@@ -568,7 +568,11 @@ pub fn check_trust_file(
                 if regex_match(re, t) {
                     push(
                         "integrity/k8s-privileged",
-                        Severity::Warning,
+                        if *label == "runAsUser: 0" {
+                            Severity::Warning
+                        } else {
+                            Severity::Error
+                        },
                         i,
                         format!("Kubernetes manifest sets {label}"),
                     );

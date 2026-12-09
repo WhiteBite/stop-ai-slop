@@ -322,13 +322,13 @@ export function checkTrustFile(normRel, lines, opts = {}) {
           if (!pinned) push("integrity/gha-unpinned", "warning", i, `action ref "${ref}" is not pinned to a 40-char commit SHA`)
         }
       } else if (GHA_PERMS_RE.test(raw)) {
-        push("integrity/gha-unpinned", "warning", i, "workflow grants write-all permissions")
+        push("integrity/gha-unpinned", "error", i, "workflow grants write-all permissions")
       }
     }
 
     if (isDocker) {
       if (DOCKER_SHELL_PIPE_RE.test(raw)) {
-        push("integrity/dockerfile-root", "warning", i, "curl/wget piped to shell in Dockerfile")
+        push("integrity/dockerfile-root", "error", i, "curl/wget piped to shell in Dockerfile")
       }
       const f = DOCKER_FROM_RE.exec(raw)
       if (f !== null) {
@@ -344,7 +344,7 @@ export function checkTrustFile(normRel, lines, opts = {}) {
     if (looksK8s) {
       for (const [re, label] of K8S_KEY_RES) {
         if (re.test(t)) {
-          push("integrity/k8s-privileged", "warning", i, `Kubernetes manifest sets ${label}`)
+          push("integrity/k8s-privileged", label === "runAsUser: 0" ? "warning" : "error", i, `Kubernetes manifest sets ${label}`)
           break
         }
       }

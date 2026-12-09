@@ -254,7 +254,7 @@ export const INTEGRITY_EXTRA_RULES = [
   {
     id: "integrity/assertion-weakening",
     layer: "integrity",
-    severity: "warning",
+    severity: "error",
     message: "в диффе теста строгие матчеры заменены слабыми (toEqual→toBeDefined/toBeTruthy/expect.any, assertEqual→assertTrue/assertIsNotNone)",
     why: "Замена точных утверждений на проверки «не None / truthy» пропускает регрессии значений и подгоняет тест под баг.",
     instead: "сохранить точные матчеры или усилить проверку до конкретного ожидаемого значения",
@@ -266,7 +266,7 @@ export const INTEGRITY_EXTRA_RULES = [
   {
     id: "integrity/test-focus",
     layer: "integrity",
-    severity: "warning",
+    severity: "error",
     message: "в добавленных строках теста маркер фокуса (.only / fit / fdescribe, включая .only.each и варианты не в начале строки)",
     why: "Фокус-маркер запускает только один тест и молча пропускает остальные в файле — CI зелёный при мёртвом покрытии.",
     instead: "убрать .only/fit/fdescribe и дать раннеру выполнить весь файл",
@@ -278,7 +278,7 @@ export const INTEGRITY_EXTRA_RULES = [
   {
     id: "integrity/coverage-threshold-drop",
     layer: "integrity",
-    severity: "warning",
+    severity: "error",
     message: "дифф понижает порог покрытия (fail_under / coverageThreshold / cov-fail-under / codecov threshold)",
     why: "Снижение порога покрытия в том же изменении, что и код, маскирует потерю тестового покрытия вместо её устранения.",
     instead: "вернуть прежний порог и добавить тесты на непокрытые ветки",

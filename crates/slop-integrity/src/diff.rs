@@ -321,7 +321,7 @@ pub fn check_integrity_diff(
                     Finding::new(
                         rel,
                         "integrity/assertion-weakening",
-                        Severity::Warning,
+                        Severity::Error,
                         *line,
                         vec![text.clone()],
                     )
@@ -350,7 +350,7 @@ pub fn check_integrity_diff(
                     Finding::new(
                         rel,
                         "integrity/test-focus",
-                        Severity::Warning,
+                        Severity::Error,
                         *line,
                         vec![text.clone()],
                     )
@@ -388,7 +388,7 @@ pub fn check_integrity_diff(
                             Finding::new(
                                 rel,
                                 "integrity/coverage-threshold-drop",
-                                Severity::Warning,
+                                Severity::Error,
                                 *line,
                                 vec![a.clone()],
                             )
