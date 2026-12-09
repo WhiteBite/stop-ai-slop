@@ -1,12 +1,11 @@
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, relative, resolve, sep } from "node:path"
+import { join, relative, resolve } from "node:path"
 
-export default async function ({ check, runCli, selfPath }) {
-  const abs = selfPath.split(sep).join("/")
-  const staged = `node "${abs}" --staged`
-  const all = `node "${abs}" scan`
+export default async function ({ check, runCli }) {
+  const staged = "stop-ai-slop --staged"
+  const all = "stop-ai-slop scan"
   const scriptsOk = (pkg) => pkg.scripts["stop-ai-slop"] === staged && pkg.scripts["stop-ai-slop:all"] === all
 
   const dWt = mkdtempSync(join(tmpdir(), "slop-gate-worktree-"))

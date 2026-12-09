@@ -3,7 +3,7 @@ import { existsSync, lstatSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { T } from "../runtime/i18n.mjs"
-import { GIT_OPTIONS } from "../runtime/git.mjs"
+import { GIT_OPTIONS, gitToplevel } from "../runtime/git.mjs"
 import { parseUnambiguousJson } from "../gate/json.mjs"
 import { RULES } from "../rules.mjs"
 import { AGENT_HOOK_ADAPTERS, PRINTED_HOOK_SPECS, RULE_ADAPTER_SPECS, validateHarnessSurfaces } from "./harness-surfaces.mjs"
@@ -27,8 +27,67 @@ export function scannerPath() {
   return join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scan.mjs").split(sep).join("/")
 }
 
+export function installRoot() {
+  return gitToplevel(process.cwd())
+}
+
+function quoteShellWord(word) {
+  return /^[A-Za-z0-9_./:@%+=,-]+$/.test(word) ? word : `"${word.replaceAll('"', '\\"')}"`
+}
+
+function trackedScannerCommand(root) {
+  const gitRel = "skill/scripts/scan.mjs"
+  try {
+    execFileSync("git", ["ls-files", "--error-unmatch", "--", gitRel], { ...GIT_OPTIONS, cwd: root, stdio: ["ignore", "pipe", "pipe"] })
+    return `node ${quoteShellWord(`./${gitRel}`)}`
+  } catch {
+    return null
+  }
+}
+
+function packageManagerCommand(root) {
+  let packageManager = null
+  try {
+    const match = /"packageManager"\s*:\s*"([^"\r\n]+)"/.exec(readPackageFile(join(root, "package.json")).bytes.toString("utf8"))
+    packageManager = match?.[1] ?? null
+  } catch {}
+  const family = packageManager?.split("@")[0]
+  if (family === "pnpm") return "pnpm exec stop-ai-slop"
+  if (family === "yarn") return "yarn stop-ai-slop"
+  if (family === "npm") return "npx --no-install stop-ai-slop"
+  if (existsSync(join(root, "package-lock.json")) || existsSync(join(root, "npm-shrinkwrap.json"))) return "npx --no-install stop-ai-slop"
+  if (existsSync(join(root, "pnpm-lock.yaml"))) return "pnpm exec stop-ai-slop"
+  if (existsSync(join(root, "yarn.lock"))) return "yarn stop-ai-slop"
+  if (existsSync(join(root, "package.json"))) return "npx --no-install stop-ai-slop"
+  return null
+}
+
+export function portableScannerCommand(root, { allowLocalPaths = false } = {}) {
+  const tracked = trackedScannerCommand(root)
+  if (tracked !== null) return tracked
+  const managed = packageManagerCommand(root)
+  if (managed !== null) return managed
+  if (allowLocalPaths) return legacyScannerCommand()
+  throw new Error(T("installNoPortableCommand"))
+}
+
+export function npmScriptCommands() {
+  return { staged: "stop-ai-slop --staged", all: "stop-ai-slop scan" }
+}
+
+export function legacyNpmScriptValue(value) {
+  const match = /^node\s+"([^"\r\n]+)"\s+(--staged(?:\s+--strict)?|scan)\s*$/.exec(value)
+  if (!match) return false
+  const path = match[1].replaceAll("\\", "/")
+  return path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)
+}
+
 export function agentHookPath(command, modes = ["--pre-tool", "--stop-check", "--prompt-guard"]) {
   if (typeof command !== "string") return null
+  const portable = /^(npx --no-install stop-ai-slop|pnpm exec stop-ai-slop|yarn stop-ai-slop)\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
+  if (portable && modes.includes(portable[2])) return scannerPath()
+  const tracked = /^node\s+("?)(\.\/[^"\r\n]+scan\.mjs)\1\s+(--pre-tool|--stop-check|--prompt-guard)\s*$/.exec(command)
+  if (tracked && modes.includes(tracked[3])) return tracked[2]
   const launcher = /^sh\s+"([^"\r\n]+\/pre-tool-native\.sh)"(?:\s+(--prompt-guard|--stop-check))?\s*$/.exec(command)
   if (launcher && modes.includes(launcher[2] ?? "--pre-tool")) {
     const path = launcher[1].replaceAll("\\", "/")
@@ -119,15 +178,54 @@ export { ambiguousMarkers }
 export const PRECOMMIT_OPEN = `# >>> ${SLOP_GATE_ID} >>>`
 export const PRECOMMIT_CLOSE = `# <<< ${SLOP_GATE_ID} <<<`
 
-export function precommitBlockFor(strict = false) {
+function legacyScannerCommand() {
+  return `node "${scannerPath()}"`
+}
+
+function hookExecutionLines(command, args, hookFailure) {
+  if (hookFailure !== "open") return `${command} ${args}\nstatus=$?\nif [ "$status" -ne 0 ]; then\n  exit "$status"\nfi\nexit 0\n`
+  return `out=$(${command} ${args} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\nif [ "$status" -eq 2 ]; then\n  exit 2\nfi\nexit 0\n`
+}
+
+export function precommitBlockFor(strict = false, command = legacyScannerCommand(), hookFailure = "closed") {
+  return `${PRECOMMIT_OPEN}\n${hookExecutionLines(command, `--staged${strict ? " --strict" : ""}`, hookFailure)}${PRECOMMIT_CLOSE}\n`
+}
+
+export function commitMsgBlockFor(strict = false, command = legacyScannerCommand(), hookFailure = "closed") {
+  return `${PRECOMMIT_OPEN}\n${hookExecutionLines(command, `--prose --commit-msg --input "$1"${strict ? " --strict" : ""}`, hookFailure)}${PRECOMMIT_CLOSE}\n`
+}
+
+function legacyPrecommitBlockFor(strict = false) {
   const abs = scannerPath()
   return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\nnode "${abs}" --staged${strict ? " --strict" : ""}\n${PRECOMMIT_CLOSE}\n`
 }
 
-export function commitMsgBlockFor(strict = false) {
+function legacyCommitMsgBlockFor(strict = false) {
   const abs = scannerPath()
   return `${PRECOMMIT_OPEN}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — commit-msg проверка пропущена" >&2\n  exit 0\nfi\nif ! command -v node >/dev/null 2>&1; then\n  echo "slop-gate: node не найден — commit-msg проверка пропущена" >&2\n  exit 0\nfi\nout=$(node "${abs}" --prose --commit-msg --input "$1"${strict ? " --strict" : ""} 2>&1)\nstatus=$?\nif [ -n "$out" ]; then\n  printf '%s\\n' "$out"\nfi\nif [ "$status" -eq 0 ]; then\n  exit 0\nfi\nif [ "$status" -eq 1 ]; then\n  case "$out" in\n    *"slop-gate:"*) exit 1 ;;\n  esac\nfi\necho "slop-gate: commit-msg проверка недоступна — коммит разрешён" >&2\nexit 0\n${PRECOMMIT_CLOSE}\n`
 }
+
+export function gitHookBlockAlternatives(root, label) {
+  const blocks = []
+  for (const strict of [false, true]) {
+    blocks.push((label === "commit-msg" ? legacyCommitMsgBlockFor(strict) : legacyPrecommitBlockFor(strict)).trimEnd())
+    for (const failure of ["closed", "open"]) {
+      blocks.push((label === "commit-msg" ? commitMsgBlockFor(strict, legacyScannerCommand(), failure) : precommitBlockFor(strict, legacyScannerCommand(), failure)).trimEnd())
+    }
+  }
+  const portableCommands = new Set(["node ./skill/scripts/scan.mjs", "npx --no-install stop-ai-slop", "pnpm exec stop-ai-slop", "yarn stop-ai-slop"])
+  try {
+    const portable = portableScannerCommand(root)
+    if (portable !== legacyScannerCommand()) portableCommands.add(portable)
+  } catch {}
+  for (const portable of portableCommands) {
+    for (const strict of [false, true]) for (const failure of ["closed", "open"]) {
+      blocks.push((label === "commit-msg" ? commitMsgBlockFor(strict, portable, failure) : precommitBlockFor(strict, portable, failure)).trimEnd())
+    }
+  }
+  return [...new Set(blocks)]
+}
+
 
 // Round-trips package.json byte layout (BOM, EOL, indent); callers must pass the raw text the snapshot was decoded from.
 export function serializeInstallerJson(raw, value) {
@@ -177,15 +275,20 @@ export function hooksDirFor(root) {
   return result
 }
 
-export function cmdInstall(strict = false) {
-  const root = process.cwd()
+export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailure = "closed" } = {}) {
+  const root = installRoot()
   const abs = scannerPath()
-  const stagedCmd = `node "${abs}" --staged${strict ? " --strict" : ""}`
-  const allCmd = `node "${abs}" scan`
+  let scannerCommand
+  try { scannerCommand = portableScannerCommand(root, { allowLocalPaths }) } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
+  const { staged: stagedBase, all: allCmd } = npmScriptCommands()
+  const stagedCmd = `${stagedBase}${strict ? " --strict" : ""}`
   const MARK = PRECOMMIT_OPEN
   const CLOSE = PRECOMMIT_CLOSE
-  const block = precommitBlockFor(strict)
-  const commitMsgBlock = commitMsgBlockFor(strict)
+  const block = precommitBlockFor(strict, scannerCommand, hookFailure)
+  const commitMsgBlock = commitMsgBlockFor(strict, scannerCommand, hookFailure)
   const pkgPath = join(root, "package.json")
   let hooksDir = null
   try { hooksDir = hooksDirFor(root) } catch (error) {
@@ -194,7 +297,7 @@ export function cmdInstall(strict = false) {
   }
   sweepStaleTemps(root)
   if (hooksDir !== null) sweepStaleTemps(hooksDir)
-  if (!shellPathIsSafe(abs)) {
+  if (scannerCommand.includes(abs) && !shellPathIsSafe(abs)) {
     console.error("slop-gate: scanner path cannot be quoted safely")
     return 2
   }
@@ -209,8 +312,8 @@ export function cmdInstall(strict = false) {
       assertRegularOrAbsent(hook)
       assertNoSymlinkComponents(commitMsgHook)
       assertRegularOrAbsent(commitMsgHook)
-      hookPlan = preparePrecommit(hook, block, [precommitBlockFor(false).trimEnd(), precommitBlockFor(true).trimEnd()], MARK, CLOSE)
-      commitMsgPlan = prepareGitHook(commitMsgHook, commitMsgBlock, [commitMsgBlockFor(false).trimEnd(), commitMsgBlockFor(true).trimEnd()], MARK, CLOSE, "commit-msg")
+      hookPlan = preparePrecommit(hook, block, gitHookBlockAlternatives(root, "pre-commit"), MARK, CLOSE)
+      commitMsgPlan = prepareGitHook(commitMsgHook, commitMsgBlock, gitHookBlockAlternatives(root, "commit-msg"), MARK, CLOSE, "commit-msg")
     }
   } catch (error) {
     console.error(`slop-gate: не удалось безопасно установить гейт: ${error instanceof Error ? error.message : String(error)}`)
@@ -242,12 +345,12 @@ export function cmdInstall(strict = false) {
     const before = JSON.stringify(pkg.scripts)
     const had = Object.prototype.hasOwnProperty.call(pkg.scripts, "stop-ai-slop")
     const desired = [["stop-ai-slop", stagedCmd], ["stop-ai-slop:all", allCmd]]
-    const conflicts = desired.filter(([key, value]) => Object.prototype.hasOwnProperty.call(pkg.scripts, key) && pkg.scripts[key] !== value)
+    const conflicts = desired.filter(([key, value]) => Object.prototype.hasOwnProperty.call(pkg.scripts, key) && pkg.scripts[key] !== value && !(typeof pkg.scripts[key] === "string" && legacyNpmScriptValue(pkg.scripts[key])))
     if (conflicts.length > 0) {
       console.error(`slop-gate: package.json — конфликт scripts: ${conflicts.map(([key]) => key).join(", ")}; проверьте и измените вручную, установка отменена`)
       return 2
     }
-    for (const [key, value] of desired) if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key)) pkg.scripts[key] = value
+    for (const [key, value] of desired) if (!Object.prototype.hasOwnProperty.call(pkg.scripts, key) || (typeof pkg.scripts[key] === "string" && legacyNpmScriptValue(pkg.scripts[key]))) pkg.scripts[key] = value
     if (JSON.stringify(pkg.scripts) === before) console.log("slop-gate: package.json — scripts уже на месте")
     else {
       const updated = serializeInstallerJson(raw, pkg)
@@ -289,8 +392,8 @@ export function cmdInstall(strict = false) {
   return 0
 }
 
-export function cmdInstallHooks(epistemic = false) {
-  const root = process.cwd()
+export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } = {}) {
+  const root = installRoot()
   const adapters = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic)
   const abs = scannerPath()
   const useNative = process.env.STOP_AI_SLOP_EXPERIMENTAL_NATIVE === "1" && process.platform !== "win32"
@@ -299,9 +402,16 @@ export function cmdInstallHooks(epistemic = false) {
     console.error("slop-gate: hook path cannot be quoted safely")
     return 2
   }
-  const command = useNative ? `sh "${launcher}"` : `node "${abs}" --pre-tool`
-  const stopCmd = useNative ? `sh "${launcher}" --stop-check` : `node "${abs}" --stop-check`
-  const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `node "${abs}" --prompt-guard`
+  let portable = null
+  if (!useNative) {
+    try { portable = portableScannerCommand(root, { allowLocalPaths }) } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      return 2
+    }
+  }
+  const command = useNative ? `sh "${launcher}"` : `${portable} --pre-tool`
+  const stopCmd = useNative ? `sh "${launcher}" --stop-check` : `${portable} --stop-check`
+  const promptCmd = useNative ? `sh "${launcher}" --prompt-guard` : `${portable} --prompt-guard`
   const matcher = "Write|Edit|MultiEdit|write_file|replace|apply_patch"
   const commands = { "--pre-tool": command, "--stop-check": stopCmd, "--prompt-guard": promptCmd }
   const isRecognized = (cmd) => agentHookPath(cmd) !== null
@@ -510,7 +620,7 @@ export function runRuleSurface(root, action, planFor) {
 }
 
 export function cmdInstallRules() {
-  const root = process.cwd()
+  const root = installRoot()
   return runRuleSurface(root, "установить правила", (spec, { rel, content, snapshot, raw }, plans) => {
     if (content.shape === "file") {
       if (snapshot) {

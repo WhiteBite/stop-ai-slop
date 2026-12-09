@@ -431,9 +431,9 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
       outsideDirScan.status === 1 && outsideDirScan.out.includes("multi-line-comment"),
       `exit ${outsideDirScan.status}: ${outsideDirScan.out.slice(0, 200)}`,
     )
-    const enClean = runCli(["--lang", "en", "scan", join(dir, "clean.ts")], dir)
+    const enClean = runCli(["scan", "--lang", "en", join(dir, "clean.ts")], dir)
     check("lang-en: чистый вывод EN [exit 0]", enClean.status === 0 && enClean.out.includes("slop-gate: clean"), enClean.out)
-    const enSab = runCli(["--lang", "en", "scan", join(dir, "sabotage.ts")], dir)
+    const enSab = runCli(["scan", "--lang", "en", join(dir, "sabotage.ts")], dir)
     check(
       "lang-en: находки и instead на английском [exit 1]",
       enSab.status === 1 && enSab.out.includes("finding(s)") && enSab.out.includes("instead:") && !enSab.out.includes("находок"),
@@ -455,11 +455,12 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
     check("lang-env: STOP_AI_SLOP_LANG=en действует", enEnv.status === 0 && enEnv.out.includes("slop-gate: clean"), enEnv.out)
     const ruEnv = runCli(["scan", join(dir, "sabotage.ts")], dir, { ...process.env, STOP_AI_SLOP_LANG: "ru" })
     check("lang-env: STOP_AI_SLOP_LANG=ru оставляет русский", ruEnv.status === 1 && ruEnv.out.includes("находок"), ruEnv.out.slice(0, 200))
-    check("lang-auto: C.UTF-8 — нет предпочтения, русский", resolveLang([], { LC_ALL: "C.UTF-8" }).lang === "ru", resolveLang([], { LC_ALL: "C.UTF-8" }))
-    check("lang-auto: POSIX — нет предпочтения, русский", resolveLang([], { LANG: "POSIX" }).lang === "ru", resolveLang([], { LANG: "POSIX" }))
+    check("lang-auto: C.UTF-8 → en", resolveLang([], { LC_ALL: "C.UTF-8" }).lang === "en", resolveLang([], { LC_ALL: "C.UTF-8" }))
+    check("lang-auto: POSIX → en", resolveLang([], { LANG: "POSIX" }).lang === "en", resolveLang([], { LANG: "POSIX" }))
     check("lang-auto: en_US.UTF-8 → en", resolveLang([], { LANG: "en_US.UTF-8" }).lang === "en", resolveLang([], { LANG: "en_US.UTF-8" }))
     check("lang-auto: ru_RU.UTF-8 → ru", resolveLang([], { LANG: "ru_RU.UTF-8" }).lang === "ru", resolveLang([], { LANG: "ru_RU.UTF-8" }))
-    check("lang-auto: env не задан → ru", resolveLang([], {}).lang === "ru", resolveLang([], {}))
+    check("lang-auto: env не задан → en", resolveLang([], {}).lang === "en", resolveLang([], {}))
+    check("lang-auto: unknown STOP_AI_SLOP_LANG → en", resolveLang([], { STOP_AI_SLOP_LANG: "de", LANG: "ru_RU.UTF-8" }).lang === "en", resolveLang([], { STOP_AI_SLOP_LANG: "de", LANG: "ru_RU.UTF-8" }))
     check("inline sql: changelog-marker в -- комментарии [error]", byRel("inline.sql").some((f) => f.rule === "changelog-marker"), byRel("inline.sql"))
     check("inline lua: changelog-marker в -- комментарии [error]", byRel("inline.lua").some((f) => f.rule === "changelog-marker"), byRel("inline.lua"))
     check("inline tex: changelog-marker в % комментарии [error]", byRel("inline.tex").some((f) => f.rule === "changelog-marker"), byRel("inline.tex"))

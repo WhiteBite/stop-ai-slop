@@ -34,10 +34,12 @@ export async function cmdSelfTest() {
   const runCli = (args, cwd, env) => {
     const mergedEnv = { ...(env ?? process.env) }
     if (mergedEnv.STOP_AI_SLOP_LANG === undefined) mergedEnv.STOP_AI_SLOP_LANG = "ru"
+    const needsLocalFallback = (args.includes("--install") || args.includes("--install-hooks")) && !args.includes("--allow-local-paths")
+    const cliArgs = needsLocalFallback ? [...args, "--allow-local-paths"] : args
     try {
       return {
         status: 0,
-        out: execFileSync(process.execPath, [selfPath, ...args], { cwd, encoding: "utf8", stdio: "pipe", env: mergedEnv }),
+        out: execFileSync(process.execPath, [selfPath, ...cliArgs], { cwd, encoding: "utf8", stdio: "pipe", env: mergedEnv }),
       }
     } catch (error) {
       return { status: error.status ?? 1, out: `${error.stdout ?? ""}${error.stderr ?? ""}` }

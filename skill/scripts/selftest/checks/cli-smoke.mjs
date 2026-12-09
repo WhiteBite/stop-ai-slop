@@ -30,7 +30,7 @@ const MODES = [
   { name: "scan-format-sarif", args: ["scan", ".", "--format", "sarif"], input: null, expect: [0, 1] },
   { name: "scan-format-agent", args: ["scan", ".", "--format", "agent"], input: null, expect: [0, 1] },
   { name: "scan-cache", args: ["scan", ".", "--cache"], input: null, expect: [0, 1] },
-  { name: "scan-lang-en", args: ["--lang", "en", "scan", "."], input: null, expect: [0, 1] },
+  { name: "scan-lang-en", args: ["scan", "--lang", "en", "."], input: null, expect: [0, 1] },
   { name: "version", args: ["--version"], input: null, expect: 0 },
   { name: "arch", args: ["--arch", "."], input: null, expect: [0, 1] },
   { name: "integrity", args: ["--integrity", "."], input: null, expect: [0, 1] },
@@ -40,7 +40,7 @@ const MODES = [
   { name: "staged", args: ["--staged"], input: null, expect: 0 },
   { name: "diff", args: ["--diff", "HEAD"], input: null, expect: 0 },
   { name: "fix-dry-run", args: ["--fix", "--dry-run"], input: null, expect: 0 },
-  { name: "baseline-write", args: ["--baseline-write"], input: null, expect: 0 },
+  { name: "baseline-write", args: ["--baseline-write"], input: null, expect: 0, expectV1: 2 },
   { name: "baseline-prune", args: ["--baseline-prune"], input: null, expect: 0 },
   { name: "explain", args: ["--explain", "changelog-marker"], input: null, expect: 0 },
   { name: "explain-bare-id", args: ["--explain", "step-numbered"], input: null, expect: 0 },
@@ -84,13 +84,15 @@ export default async function ({ check, selfPath }) {
       git(dir, ["init", "-q", "-b", "main"])
       writeFileSync(join(dir, "a.ts"), "// this fixes the cache miss\nconst x = 1\n")
       writeFileSync(join(dir, ".gitignore"), "node_modules/\n")
+      writeFileSync(join(dir, "package.json"), "{}\n")
       if (variant === "v1-baseline") writeFileSync(join(dir, "stop-ai-slop.baseline.txt"), V1_BASELINE)
       git(dir, ["add", "-A"])
       git(dir, ["commit", "-q", "-m", "init"])
       for (const mode of MODES) {
         const res = run(selfPath, mode.args, dir, mode.input === null ? undefined : mode.input(dir))
         const crashed = CRASH.test(res.out)
-        const badStatus = mode.expect === undefined ? res.status !== 0 : Array.isArray(mode.expect) ? !mode.expect.includes(res.status) : res.status !== mode.expect
+        const expected = variant === "v1-baseline" && mode.expectV1 !== undefined ? mode.expectV1 : mode.expect
+        const badStatus = expected === undefined ? res.status !== 0 : Array.isArray(expected) ? !expected.includes(res.status) : res.status !== expected
         const badShape = mode.extra !== undefined && !mode.extra(res)
         check(
           `cli-smoke[${variant}]: ${mode.name} не падает`,

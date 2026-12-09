@@ -43,7 +43,7 @@ export default async function ({ check, runCli, selfPath }) {
   const stagedCmd = `node "${abs}" --staged`
   const MARK = "# >>> slop-gate >>>"
   const CLOSE = "# <<< slop-gate <<<"
-  const block = `${MARK}\nif [ ! -f "${abs}" ]; then\n  echo "slop-gate: сканер не найден: ${abs} — запустите --install заново" >&2\n  exit 2\nfi\n${stagedCmd}\n${CLOSE}\n`
+  const block = `${MARK}\n${stagedCmd}\nstatus=$?\nif [ "$status" -ne 0 ]; then\n  exit "$status"\nfi\nexit 0\n${CLOSE}\n`
   const gitInit = (d) =>
     execFileSync("git", ["-c", "user.email=slop@test", "-c", "user.name=slop", "init", "-q", "-b", "main"], {
       cwd: d,
@@ -56,7 +56,7 @@ export default async function ({ check, runCli, selfPath }) {
     runCli(["--install"], gc)
     const hook = readFileSync(join(gc, ".git", "hooks", "pre-commit"), "utf8")
     check(
-      "golden: pre-commit create — блок байт-в-байт (shebang, guard, stagedCmd)",
+      "golden: pre-commit create — блок байт-в-байт (shebang, fail-closed status propagation)",
       hook === `#!/bin/sh\n${block}`,
       JSON.stringify(hook),
     )

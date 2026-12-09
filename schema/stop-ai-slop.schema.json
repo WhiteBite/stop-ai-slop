@@ -13,12 +13,16 @@
     },
     "excludePaths": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Относительные префиксы путей, исключаемые из сканирования: путь исключается, если равен записи или начинается с неё."
     },
     "generatedPaths": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Относительные префиксы путей, считающиеся сгенерированными (семантика префиксов как у excludePaths)."
     },
     "scanGenerated": {
@@ -36,7 +40,12 @@
       "patternProperties": {
         "^(multi-line-comment|changelog-marker|long-comment|vend/step-numbered|vend/section-divider|vend/markdown-in-comment|vend/this-function-opener|vend/file-summary-header|vend/generic-todo|vend/ticket-ref|vend/cross-file-ref|vend/obvious-comment|vend/ai-plan-narration|vend/ai-vocab-density|vend/research-citation|vend/self-suppression|vend/cjk-noise|vend/zero-width-chars|vend/bidi-controls)$": {
           "type": "string",
-          "enum": ["error", "warning", "advisory", "off"]
+          "enum": [
+            "error",
+            "warning",
+            "advisory",
+            "off"
+          ]
         }
       },
       "description": "Переопределение severity по id правила: error, warning, advisory (находка только репортится и никогда не валит гейт) или off (правило отключено)."
@@ -50,10 +59,14 @@
         "properties": {
           "paths": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": {
+              "type": "string"
+            },
             "description": "Шаблоны путей: без * — префикс (семантика excludePaths), с * / ** — глоб (* не пересекает /, ** пересекает)."
           },
-          "rules": { "$ref": "#/properties/rules" }
+          "rules": {
+            "$ref": "#/properties/rules"
+          }
         }
       }
     },
@@ -74,7 +87,9 @@
     },
     "archAllowCycles": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Монотонный allowlist циклов импортов в формате \"a.ts <-> b.ts\": сжатие цикла разрешено, расширение — ошибка."
     },
     "archLayers": {
@@ -83,16 +98,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "match"],
+        "required": [
+          "name",
+          "match"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
           "match": {
             "oneOf": [
-              { "type": "string", "minLength": 1 },
-              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             ]
           },
-          "allow": { "type": "array", "items": { "type": "string" } }
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -102,16 +137,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["match", "forbid"],
+        "required": [
+          "match",
+          "forbid"
+        ],
         "properties": {
-          "name": { "type": "string" },
+          "name": {
+            "type": "string"
+          },
           "match": {
             "oneOf": [
-              { "type": "string", "minLength": 1 },
-              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             ]
           },
-          "forbid": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          "forbid": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       }
     },
@@ -126,19 +181,28 @@
       "patternProperties": {
         "^(integrity/test-skip|integrity/empty-catch|integrity/lint-suppress|integrity/stub-todo|integrity/assert-drop|integrity/harness-tamper|integrity/rules-backdoor|integrity/tautology-assert|integrity/mock-only-test|integrity/snapshot-blind-update|integrity/unreachable-test|integrity/hardcoded-return|integrity/silent-fallback|integrity/type-escape|integrity/debug-leftover|integrity/hardcoded-secret|integrity/eval-exec-injection|integrity/unused-ignore|integrity/type-escape-chain|integrity/debug-residue|integrity/empty-test|integrity/py-pass-body|integrity/secret-shape|integrity/committed-env|integrity/gha-unpinned|integrity/dockerfile-root|integrity/k8s-privileged|integrity/dep-mutable|integrity/assertion-weakening|integrity/test-focus|integrity/coverage-threshold-drop|integrity/unterminated-expect|integrity/test-sleep|integrity/snapshot-only-test|arch/module-cycle|arch/layer-boundary|arch/long-file|arch/long-function|arch/wide-directory|arch/forbidden-capability|arch/copy-paste-drift|arch/hotspot-rot|drift/unresolved-import|drift/broken-doc-ref|clone/block-dup|ui/wcag-contrast|ui/motion-perf|ui/a11y-basics|ui/placeholder-asset|ui/viewport-meta|ui/dead-link|ui/placeholder-as-label|ui/wiring-lost|ui/ai-visual-tells|ui/copy-slop|ui/vague-cta|ui/exclamation-density|ui/filler-words|ui/testimonial-template|ui/generic-imagery|ui/emoji-heading|ui/boolean-prop-hell|ui/token-undeclared|ui/token-hardcoded|ui/token-broken-ref|ui/token-scale-drift|ui/render-craft|ui/broken-media|ui/icon-only-no-name|ui/heading-order|verify/receipt-invalid|verify/mutant-survived|verify/diff-divergence|prose/diff-anchored-doc|prose/ai-rhetoric|prose/rhythm-monotony|prose/pr-slop|epistemic/unverified-claim|epistemic/sycophancy|epistemic/shell-tamper|context/vague-instruction|context/token-budget|context/emphasis-inflation|context/contradiction|context/dead-rule|context/missing-verification|meta/commit-opener|meta/ai-signature|meta/generic-entry|meta/template-placeholder|meta/emoji-bullet)$": {
           "type": "string",
-          "enum": ["error", "warning", "advisory", "off"]
+          "enum": [
+            "error",
+            "warning",
+            "advisory",
+            "off"
+          ]
         }
       },
       "description": "Переопределение severity по id v3 harness-правила: error, warning, advisory или off."
     },
     "uiAllowTokens": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Явно разрешённые бренд-токены для Layer 6 --ui (например purple, indigo, gradient-text, dark-glow, #6366f1)."
     },
     "proseProtectTerms": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Защищённые термины домена (protect-list) для Layer 7 --prose, не подлежащие проверке на риторику."
     },
     "proseRhythm": {
@@ -157,13 +221,27 @@
     },
     "importReports": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Пути (относительно корня репозитория) к JSON-отчётам внешних сканеров (SARIF 2.1.0, gitleaks, checkov, trivy, zizmor); находки сливаются в вывод scan/--staged/--diff с префиксом правила ext/<tool>/. Только офлайн-ingest файлов, сканеры не запускаются."
     },
     "metaArtifactPaths": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Дополнительные glob-паттерны (семантика excludePaths: без * — префикс, * — любые символы кроме /, ** — включая /) файлов, которые считаются артефактами агента и проверяются meta/* правилами (commit message, PR template, changelog)."
+    },
+    "configVersion": {
+      "type": "integer",
+      "enum": [
+        2
+      ],
+      "description": "2 enables the legacy warn-and-ignore configuration mode; omitting the key selects strict unknown-key and malformed-line errors."
     }
+  },
+  "patternProperties": {
+    "^x-": {}
   }
 }

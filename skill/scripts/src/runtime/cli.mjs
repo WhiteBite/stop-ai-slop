@@ -6,7 +6,7 @@ import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from 
 import { runDiffGate } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
-import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile } from "../baseline.mjs"
+import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile, renderMergedBaselineFile } from "../baseline.mjs"
 import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, resolveLang, setLang, T } from "./i18n.mjs"
@@ -38,80 +38,11 @@ import {
   cmdUnusedIgnores,
   cmdVerify,
 } from "./harness.mjs"
-import { scanFilesCached } from "../ops/cache.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
 import { generateDevKeypair, issueChallenge, keyringEntry, keyringJson, trustedKeyFileJson } from "../layers/verify/trusted.mjs"
 import { writeFileSync } from "node:fs"
-
-const VALUE_FLAGS = new Set([
-  "--format",
-  "--lang",
-  "--diff",
-  "--explain",
-  "--audit",
-  "--max-file-lines",
-  "--max-dir-entries",
-  "--max-function-lines",
-  "--arch-engine",
-  "--layers",
-  "--clone-min-lines",
-  "--before",
-  "--kept",
-  "--render",
-  "--cdp",
-  "--cmd",
-  "--verify-timeout-ms",
-  "--receipt",
-  "--max-age",
-  "--test-cmd",
-  "--max-mutants",
-  "--mutation-timeout-ms",
-  "--old",
-  "--new",
-  "--cases",
-  "--input",
-  "--trend-file",
-  "--attest-key",
-  "--attest-key-id",
-  "--attest-verifier",
-  "--attest-policy",
-  "--challenge",
-  "--challenge-ttl-ms",
-  "--challenge-store",
-  "--trusted-keyring",
-  "--expect-cmd",
-  "--expect-policy",
-  "--expect-challenge",
-  "--expect-verifier",
-  "--expect-key-id",
-  "--key-out",
-  "--keyring-out",
-  "--import",
-])
-
-export function normalizeArgv(argv) {
-  const out = []
-  for (const arg of argv) {
-    if (arg === "-V") {
-      out.push("--version")
-      continue
-    }
-    if (arg === "-h") {
-      out.push("--help")
-      continue
-    }
-    const eq = arg.indexOf("=")
-    if (eq > 2 && arg.startsWith("--")) {
-      const flag = arg.slice(0, eq)
-      if (VALUE_FLAGS.has(flag)) {
-        out.push(flag, arg.slice(eq + 1))
-        continue
-      }
-    }
-    out.push(arg)
-  }
-  return out
-}
+import { adaptTokensForPathBase, argvFromTokens, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
+export { CLI_SPEC, normalizeArgv, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 
 function countStaleBaseline(baseline, findings) {
   if (baseline.fp.size > 0) {
@@ -129,7 +60,7 @@ function countStaleBaseline(baseline, findings) {
   return 0
 }
 
-export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false, terse = false, importPaths = [] } = {}) {
+export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false, terse = false, importPaths = [], baselineForce = false, baselineMerge = false, baselineReset = false, baselineDryRun = false, explicitPaths = false } = {}) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -138,10 +69,19 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(error.message)
     return 2
   }
+  if (writeBaseline && explicitPaths && !baselineMerge) {
+    console.error(T("baselineScopedNeedsMerge"))
+    return 2
+  }
   let baselineWrite
   if (writeBaseline || prune) {
-    try { baselineWrite = readBaselineForWrite(root) } catch (error) {
+    try { baselineWrite = readBaselineForWrite(root, { resetMalformed: baselineForce && baselineReset }) } catch (error) {
       console.error(`slop-gate: baseline preflight failed: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
+    }
+    if (writeBaseline && baselineWrite.snapshot !== null && !baselineForce && !baselineDryRun) {
+      const entries = baselineWrite.baseline.fp.size > 0 ? baselineWrite.baseline.fp.size : baselineWrite.baseline.legacy.size
+      console.error(T("baselineExists", entries))
       return 2
     }
   }
@@ -152,16 +92,21 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-  const rawFindings = cache
-    ? scanFilesCached(files, root, configOptions(config), genContext(root, config)).findings
-    : scanFiles(files, root, configOptions(config), genContext(root, config))
+  const rawFindings = scanFiles(files, root, configOptions(config), genContext(root, config))
   const findings = applyRuleConfig(rawFindings, config)
   if (writeBaseline || prune) {
     try {
       const baseline = baselineWrite.baseline
       if (writeBaseline || baseline.fp.size > 0) {
         const selected = writeBaseline ? findings : findings.filter((f) => baseline.fp.has(fingerprint(f)))
-        const { body, count } = renderBaselineFile(selected)
+        const rendered = writeBaseline && baselineMerge && !baselineReset && baselineWrite.snapshot !== null
+          ? renderMergedBaselineFile(baselineWrite.text, selected, paths)
+          : renderBaselineFile(selected)
+        const { body, count } = rendered
+        if (writeBaseline && baselineDryRun) {
+          console.log(T("baselineDryRun", count, "write"))
+          return 0
+        }
         commitBaseline(root, baselineWrite.snapshot, body)
         console.log(writeBaseline ? T("baselineWritten", count) : T("baselinePruned", baseline.fp.size - count))
       } else {
@@ -269,6 +214,10 @@ export const KNOWN_FLAGS = new Set([
   "--dry-run",
   "--baseline-write",
   "--baseline-prune",
+  "--force",
+  "--merge",
+  "--reset",
+  "--allow-local-paths",
   "--bench",
   "--bench-write",
   "--detbench",
@@ -346,28 +295,9 @@ export const KNOWN_FLAGS = new Set([
   "--layers",
   "--clone-min-lines",
   "--import",
+  "--path-base",
+  "--hook-failure",
 ])
-
-export const FORMATS = new Set(["text", "json", "sarif", "agent"])
-
-export function parseFormat(argv) {
-  const idx = argv.indexOf("--format")
-  if (idx === -1) return { format: "text", rest: argv }
-  const value = argv[idx + 1]
-  if (value === undefined || value.startsWith("--") || !FORMATS.has(value)) {
-    console.error("slop-gate: --format требует значение text, json, sarif или agent")
-    return null
-  }
-  return { format: value, rest: [...argv.slice(0, idx), ...argv.slice(idx + 2)] }
-}
-
-function consumeFlagValue(argv, flag) {
-  const idx = argv.indexOf(flag)
-  if (idx === -1) return { found: false, value: null, rest: argv }
-  const value = argv[idx + 1]
-  if (value === undefined || value.startsWith("--")) return { found: true, value: undefined, rest: argv }
-  return { found: true, value, rest: [...argv.slice(0, idx), ...argv.slice(idx + 2)] }
-}
 
 const HARNESS_FLAG_SPECS = [
   { flag: "--diff", key: "diffRef", fallback: null, msg: () => T("diffNeedsRef") },
@@ -571,10 +501,15 @@ function mutationMode(argv, base) {
   return cmdMutate(paths.length ? paths : ["."], opts)
 }
 
+function installOptions(argv) {
+  const idx = argv.indexOf("--hook-failure")
+  return { allowLocalPaths: argv.includes("--allow-local-paths"), hookFailure: idx === -1 ? "closed" : argv[idx + 1] }
+}
+
 export const MODES = [
   ["--version", () => (console.log(toolVersion()), 0)],
-  ["--install", (argv, { strict }) => cmdInstall(strict)],
-  ["--install-hooks", (argv) => cmdInstallHooks(argv.includes("--epistemic"))],
+  ["--install", (argv, { strict }) => cmdInstall(strict, installOptions(argv))],
+  ["--install-hooks", (argv) => cmdInstallHooks(argv.includes("--epistemic"), installOptions(argv))],
   ["--install-rules", () => cmdInstallRules()],
   ["--uninstall", () => cmdUninstall()],
   ["--uninstall-hooks", (argv) => cmdUninstallHooks(argv.includes("--epistemic"))],
@@ -682,8 +617,37 @@ export const MODES = [
   ["--pre-tool", () => cmdPreTool()],
 ]
 
+function prepareImportPaths(argv) {
+  const importPaths = []
+  const rest = [...argv]
+  for (let i = rest.length - 1; i >= 0; i--) {
+    if (rest[i] !== "--import") continue
+    const value = rest[i + 1]
+    if (value === undefined || value.startsWith("--")) {
+      console.error("slop-gate: --import требует путь к JSON-отчёту сканера")
+      return null
+    }
+    importPaths.unshift(value)
+    rest.splice(i, 2)
+  }
+  if (importPaths.length > 0) {
+    const importModes = new Set(["--staged", "--diff", "--baseline-prune"])
+    const clash = MODES.find(([flag]) => rest.includes(flag) && !importModes.has(flag))
+    if (clash !== undefined) {
+      console.error(`slop-gate: --import работает только со scan, --staged и --diff (конфликт с ${clash[0]})`)
+      return null
+    }
+  }
+  return { argv: rest, importPaths }
+}
+
 export function main(argv) {
-  argv = normalizeArgv(argv)
+  const lexed = tokenizeArgv(argv)
+  if (lexed.error) {
+    console.error(lexed.error)
+    return 2
+  }
+  argv = argvFromTokens(lexed.tokens)
   if (argv.includes("--self-test")) return import("../../selftest.mjs").then((m) => m.cmdSelfTest())
   const lang = resolveLang(argv)
   if (lang.error) {
@@ -693,6 +657,30 @@ export function main(argv) {
   setLang(lang.lang)
   const langIdx = argv.indexOf("--lang")
   if (langIdx !== -1) argv = [...argv.slice(0, langIdx), ...argv.slice(langIdx + 2)]
+  if (argv.includes("--help")) return cmdUsage()
+  if (argv.includes("--version")) {
+    console.log(toolVersion())
+    return 0
+  }
+  const pathBaseFlag = removeValueFlag(argv, "--path-base")
+  const envPathBase = process.env.STOP_AI_SLOP_PATH_BASE
+  const pathBase = pathBaseFlag.value ?? (envPathBase === undefined || envPathBase === "" ? "cwd" : envPathBase)
+  if (pathBase !== "cwd" && pathBase !== "repo") {
+    console.error("slop-gate: STOP_AI_SLOP_PATH_BASE requires cwd or repo")
+    return 2
+  }
+  const semantic = validateCommandSemantics(lexed.tokens)
+  if (semantic.error) {
+    console.error(semantic.error)
+    return 2
+  }
+  const cwd = process.cwd()
+  const root = gitToplevel(cwd)
+  if (pathBase === "cwd" && resolve(cwd) !== resolve(root)) console.error(T("pathBaseCwd", cwd, root))
+  argv = argvFromTokens(adaptTokensForPathBase(lexed.tokens, semantic.mode, pathBase, cwd, root))
+  const langIdxAfterAdapt = argv.indexOf("--lang")
+  if (langIdxAfterAdapt !== -1) argv = [...argv.slice(0, langIdxAfterAdapt), ...argv.slice(langIdxAfterAdapt + 2)]
+  argv = removeValueFlag(argv, "--path-base").rest
   const explainIdx = argv.indexOf("--explain")
   if (explainIdx !== -1) {
     const ruleId = argv[explainIdx + 1]
@@ -710,28 +698,13 @@ export function main(argv) {
   if (parsed === null) return 2
   const { format } = parsed
   argv = parsed.rest
-  const importPaths = []
-  for (let i = argv.length - 1; i >= 0; i--) {
-    if (argv[i] !== "--import") continue
-    const value = argv[i + 1]
-    if (value === undefined || value.startsWith("--")) {
-      console.error("slop-gate: --import требует путь к JSON-отчёту сканера")
-      return 2
-    }
-    importPaths.unshift(value)
-    argv.splice(i, 2)
-  }
-  if (importPaths.length > 0) {
-    const importModes = new Set(["--staged", "--diff", "--baseline-prune"])
-    const clash = MODES.find(([flag]) => argv.includes(flag) && !importModes.has(flag))
-    if (clash !== undefined) {
-      console.error(`slop-gate: --import работает только со scan, --staged и --diff (конфликт с ${clash[0]})`)
-      return 2
-    }
-  }
+  const imports = prepareImportPaths(argv)
+  if (imports === null) return 2
+  argv = imports.argv
+  const { importPaths } = imports
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (VALUE_FLAGS.has(a)) {
+    if (CLI_SPEC.valueFlags.has(a)) {
       i++
       continue
     }
@@ -798,5 +771,10 @@ export function main(argv) {
     cache: argv.includes("--cache"),
     terse,
     importPaths,
+    baselineForce: argv.includes("--force"),
+    baselineMerge: argv.includes("--merge"),
+    baselineReset: argv.includes("--reset"),
+    baselineDryRun: argv.includes("--dry-run"),
+    explicitPaths: semantic.positionals.length > 0,
   })
 }

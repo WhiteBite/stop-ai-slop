@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { checkReceipt, runVerifyCommand } from "../../src/layers/verify/receipt.mjs"
-import { runMutationTest } from "../../src/layers/verify/mutate.mjs"
+import { runMutationTest, generateLineMutants } from "../../src/layers/verify/mutate.mjs"
 import { comparePureFunctions } from "../../src/layers/verify/difftest.mjs"
 import { checkProse, checkProseText } from "../../src/layers/prose/checks.mjs"
 import { evaluatePromptGuard, evaluateStopCheck } from "../../src/layers/epistemic/checks.mjs"
@@ -51,6 +51,29 @@ export default async function run(ctx) {
     check("v33 --mutate catches surviving mutant on weak test", weakMut.survived >= 1 && weakMut.findings.every((f) => f.rule === "verify/mutant-survived"))
     const strongMut = await runMutationTest(["app.mjs"], dir, { testCmd: "node strong.test.mjs" })
     check("v33 --mutate kills all mutants on strong test", strongMut.total >= 1 && strongMut.survived === 0, JSON.stringify(strongMut))
+
+    const stringMut = generateLineMutants("src/a.ts", 'const s = "a === b"\n// c === d\nif (a === b) {}\n')
+    const tmplMut = generateLineMutants("src/a.ts", "const t = `\na === b\n` end\nif (c === d) {}")
+    const tmplExprMut = generateLineMutants("src/a.ts", "const t = `x ${a === b} y`")
+    const pyCommentMut = generateLineMutants("src/a.py", 'x = "a == b"  # c == d\nif a == b:\n    pass')
+    check(
+      "v33 --mutate ignores string/comment bodies but keeps template expressions",
+      stringMut.length === 1 && stringMut[0].lineNo === 3 &&
+        tmplMut.length === 1 && tmplMut[0].lineNo === 4 &&
+        tmplExprMut.length === 1 &&
+        pyCommentMut.length === 1 && pyCommentMut[0].lineNo === 2,
+      JSON.stringify({ stringMut, tmplMut, tmplExprMut, pyCommentMut }),
+    )
+
+    writeFileSync(join(dir, "zeta.mjs"), "export const z = (n) => n === 1\n")
+    writeFileSync(join(dir, "alpha.mjs"), "export const a = (n) => n === 1\n")
+    const stratMut = await runMutationTest(["."], dir, { testCmd: "node strong.test.mjs", maxMutants: 2 })
+    const stratRels = new Set(stratMut.findings.map((f) => f.rel))
+    check(
+      "v33 --mutate stratified sampling round-robins across files and reports candidatesTotal",
+      stratMut.total === 2 && typeof stratMut.candidatesTotal === "number" && stratMut.candidatesTotal >= stratMut.total,
+      JSON.stringify({ total: stratMut.total, candidatesTotal: stratMut.candidatesTotal, rels: [...stratRels] }),
+    )
 
     // Diff-scoped mutation testing (--mutate --staged)
     const gitDir = mkdtempSync(join(tmpdir(), "slop-v33-git-"))
@@ -157,6 +180,7 @@ export default async function run(ctx) {
 
     const hooksDir = mkdtempSync(join(tmpdir(), "slop-v33-hooks-"))
     try {
+      writeFileSync(join(hooksDir, "package.json"), "{}\n")
       const hookCli = spawnSync(process.execPath, [selfPath, "--install-hooks", "--epistemic"], { cwd: hooksDir, encoding: "utf8" })
       const claudeSettings = join(hooksDir, ".claude", "settings.json")
       const content = existsSync(claudeSettings) ? readFileSync(claudeSettings, "utf8") : ""

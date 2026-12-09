@@ -6,32 +6,31 @@ import {
   PRECOMMIT_OPEN,
   agentHookPath,
   ambiguousMarkers,
-  commitMsgBlockFor,
   hookConfigSkipMessage,
   hookTargetInput,
   hooksDirFor,
   parseHookConfigDoc,
   parsePackageJsonDoc,
-  precommitBlockFor,
   ruleBlockState,
   runHookPlans,
   runRuleSurface,
-  scannerPath,
   serializeInstallerJson,
+  gitHookBlockAlternatives,
+  installRoot,
+  legacyNpmScriptValue,
+  npmScriptCommands,
 } from "./install.mjs"
 import { planInstallDelete, planInstallWrite } from "./file-state/install-files.mjs"
 import { readPackageFile, replacePackageFile } from "./file-state/package-file.mjs"
 import { decodeUtf8Strict } from "./file-state/text-snapshot.mjs"
 import { modeOf, readOptionalStableFile, readStableFile, sweepStaleTemps, writeStableFile } from "./file-state/stable-file.mjs"
 
-const NPM_SCRIPT_RE = /^node\s+"([^"\r\n]+)"\s+(--staged(?:\s+--strict)?|scan)\s*$/
 
 // Only values shaped like our own install commands count as ours; anything else under the same key is foreign.
 function isOurNpmScript(value) {
-  const match = NPM_SCRIPT_RE.exec(value)
-  if (!match) return false
-  const path = match[1].replaceAll("\\", "/")
-  return path === scannerPath() || /(?:^|\/)stop-ai-slop\/(?:skill\/)?scripts\/scan\.mjs$/.test(path)
+  const portable = npmScriptCommands()
+  if (value === portable.staged || value === `${portable.staged} --strict` || value === portable.all) return true
+  return legacyNpmScriptValue(value)
 }
 
 function uninstallGitHook(path, label, alternatives) {
@@ -94,16 +93,16 @@ function uninstallGitHook(path, label, alternatives) {
   return 0
 }
 
-function uninstallPrecommit(path) {
-  return uninstallGitHook(path, "pre-commit", [precommitBlockFor(false).trimEnd(), precommitBlockFor(true).trimEnd()])
+function uninstallPrecommit(path, root) {
+  return uninstallGitHook(path, "pre-commit", gitHookBlockAlternatives(root, "pre-commit"))
 }
 
-function uninstallCommitMsg(path) {
-  return uninstallGitHook(path, "commit-msg", [commitMsgBlockFor(false).trimEnd(), commitMsgBlockFor(true).trimEnd()])
+function uninstallCommitMsg(path, root) {
+  return uninstallGitHook(path, "commit-msg", gitHookBlockAlternatives(root, "commit-msg"))
 }
 
 export function cmdUninstall() {
-  const root = process.cwd()
+  const root = installRoot()
   const pkgPath = join(root, "package.json")
   let hooksDir = null
   try { hooksDir = hooksDirFor(root) } catch (error) {
@@ -166,8 +165,8 @@ export function cmdUninstall() {
     console.log("slop-gate: .git не найден — git hooks пропущены")
     return 0
   }
-  const precommit = uninstallPrecommit(join(hooksDir, "pre-commit"))
-  const commitMsg = uninstallCommitMsg(join(hooksDir, "commit-msg"))
+  const precommit = uninstallPrecommit(join(hooksDir, "pre-commit"), root)
+  const commitMsg = uninstallCommitMsg(join(hooksDir, "commit-msg"), root)
   return precommit !== 0 ? precommit : commitMsg
 }
 
@@ -238,7 +237,7 @@ function hookDocIsOnlyOurs(doc, kind) {
 }
 
 export function cmdUninstallHooks(epistemic = false) {
-  const root = process.cwd()
+  const root = installRoot()
   const adapters = AGENT_HOOK_ADAPTERS.filter(({ optional }) => !optional || epistemic)
   return runHookPlans(root, adapters, { action: "удалить хуки" }, (adapter, plans) => {
     const { rel, snapshot, raw } = hookTargetInput(root, adapter)
@@ -257,7 +256,7 @@ export function cmdUninstallHooks(epistemic = false) {
 }
 
 export function cmdUninstallRules() {
-  const root = process.cwd()
+  const root = installRoot()
   return runRuleSurface(root, "удалить правила", (spec, { rel, content, snapshot, raw }, plans) => {
     if (snapshot === null) { plans.push({ rel, message: "файл отсутствует" }); return }
     if (raw === null) { plans.push({ rel, message: "не UTF-8, пропущен" }); return }

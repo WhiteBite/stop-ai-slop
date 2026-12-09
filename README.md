@@ -19,10 +19,10 @@ AI coding agents over-comment: multi-line narrative blocks, `// was X, now Y` ch
 
 ```
 npm i -D stop-ai-slop
-npx stop-ai-slop --install        # writes git hooks + npm scripts into the current repo
+npx stop-ai-slop --install        # writes git hooks + npm scripts into the git repository root
 ```
 
-`--install` is the only command that modifies your repo: it appends marked blocks to `.git/hooks/pre-commit` and `.git/hooks/commit-msg` (idempotent, never clobbers an existing hook) and adds the `stop-ai-slop` / `stop-ai-slop:all` npm scripts. The commit-msg hook scans the typed message as `node .../scan.mjs --prose --commit-msg --input "$1"` (git `#` comments and the scissors tail are ignored); `meta/*` findings are advisory — printed but never blocking, even under `--strict` — while prose warnings block only under `--strict` or a `harnessRules` error remap. A missing scanner or Node runtime skips the commit-msg check instead of breaking the commit. Hooks embed the absolute path to the scanner as of install time — after moving or re-cloning the scanner, run `--install` again.
+`--install` is the only command that modifies your repo: it targets the git root, appends marked blocks to `.git/hooks/pre-commit` and `.git/hooks/commit-msg` (idempotent, never clobbers an existing hook) and adds the `stop-ai-slop` / `stop-ai-slop:all` npm scripts. Hooks use a portable package or repo-tracked scanner command and fail closed by default; `--hook-failure open` opts into local degradation, while `--allow-local-paths` explicitly permits the legacy absolute-path fallback.
 
 ### Homebrew
 
@@ -89,9 +89,9 @@ Error rules block (exit 1; the write-time gate throws). Warning rules teach: the
 ## Enforcement points
 
 1. **OpenCode write-time plugin** — `plugin/comment-gate.ts` intercepts `write`/`edit`/`multiedit` and rejects an edit that has error findings at the moment of the write; unknown or capitalized tool names whose payload is write-shaped (`file_path`+`content`, `file_path`+`old_string`+`new_string`, `file_path`+`edits[]`, or patch text with `*** Begin Patch`) are evaluated by shape too, and a mutating-shaped call against a lintable file that cannot be evaluated is recorded in the audit log with verdict `unevaluated` — a target with no comment syntax (`.json`, `.txt`) is not logged. It applies the `.stop-ai-slop.yaml` of the edited file's repository root (resolved from the file, not `process.cwd()`, so a file in repo B is judged by repo B's policy even when OpenCode runs from repo A). Mounted into `~/.config/opencode/plugins/` via a re-export stub. The default export `{ id: "stop-ai-slop", server: CommentGate, setup }` serves both APIs: OpenCode 1.18.29+ calls `server()` (v1 hook `tool.execute.before`), OpenCode 2.x calls `setup()` (registers `ctx.tool.hook("execute.before")`, the only V2 hook that may reject a call); the legacy named export `CommentGate` keeps old stubs on older 1.x working. OpenCode displays local plugins by their stub file name — name the stub `stop-ai-slop.ts` instead of `comment-gate.ts` if you want that label.
-2. **Git hooks via `--install`** — one command weaves `node .../scan.mjs --staged` into `.git/hooks/pre-commit` and `node .../scan.mjs --prose --commit-msg --input "$1"` into `.git/hooks/commit-msg` (idempotent: appends marked blocks without clobbering existing hooks) and adds the `stop-ai-slop` / `stop-ai-slop:all` npm scripts to package.json. The commit-msg hook applies the prose commit checks plus `meta/*` artifact rules to the real message rather than to a template path, ignoring git `#` comments and the scissors tail; advisory findings are printed without failing the commit, missing scanner/Node skips the check, and scanner operational errors do not break the commit. Hooks and npm scripts embed the absolute path to the scanner as of install time — after moving or re-cloning the scanner, run `--install` again.
+2. **Git hooks via `--install`** — one command installs at the git repository root (even when run from a subdirectory), weaves a portable scanner invocation into `.git/hooks/pre-commit` (`--staged`) and `.git/hooks/commit-msg` (`--prose --commit-msg --input "$1"`), and adds bare `stop-ai-slop --staged` / `stop-ai-slop scan` npm scripts to package.json. The command is a repo-tracked scanner when available, otherwise the package-manager form (`npx --no-install stop-ai-slop`, `pnpm exec`, or `yarn`); if neither exists install exits 2 unless `--allow-local-paths` explicitly permits the legacy absolute scanner path. Hooks are fail-closed by default: every nonzero scanner status blocks. `--hook-failure open` opts into degraded local operation: scanner exit 1 blocks only when the output contains a `slop-gate:` finding, exit 2 still propagates, and other execution failures allow the commit. Legacy absolute-path hook blocks are recognized for upgrade/uninstall, and `--doctor` warns about them.
 3. **Agent skill** — `skill/SKILL.md` (name: `stop-ai-slop`): the policy, the rule table, the run modes. Mounts into OpenCode and Claude Code.
-4. **Baseline for legacy** — 1) `--install`, 2) `--baseline-write` (records current findings), 3) commit the baseline, 4) from then on the gate sees only new findings. Baseline v2 stores each finding as a pair of lines — `relpath:line` plus `fp:<hash>`, the fingerprint being a SHA-256 hash (first 16 hex chars) of the rule id and the trimmed comment text — and matches by fingerprint, not by position: edits above a baselined line no longer resurrect legacy, while changed comment text surfaces as new slop. Duplicate fingerprints collapse to one entry, so at most one matching finding is masked even if multiple occurrences were originally baselined. For `--staged` and `--diff` (including `--harness`), added-line findings are never suppressed by a baseline: otherwise a new duplicate could consume an old entry. Moving existing flagged text into added lines can therefore report it again. Old v1 baselines (`relpath:line` lines only) keep masking full scans by position until the next `--baseline-write`. `--baseline-prune` removes entries that have no live finding (in v2 the pair dies together); a repeated `--baseline-write` would also amnesty new slop — do not do that.
+4. **Baseline for legacy** — 1) `--install`, 2) `--baseline-write` (records current findings), 3) commit the baseline, 4) from then on the gate sees only new findings. Baseline v2 stores each finding as a pair of lines — `relpath:line` plus `fp:<hash>`, the fingerprint being a SHA-256 hash (first 16 hex chars) of the rule id and the trimmed comment text — and matches by fingerprint, not by position: edits above a baselined line no longer resurrect legacy, while changed comment text surfaces as new slop. Duplicate fingerprints collapse to one entry, so at most one matching finding is masked even if multiple occurrences were originally baselined. For `--staged` and `--diff` (including `--harness`), added-line findings are never suppressed by a baseline. Old v1 baselines keep masking full scans by position until rewritten. A malformed baseline line is a hard exit-2 error naming file and line. Re-running `--baseline-write` over an existing baseline requires `--force`; `--baseline-write --dry-run` previews the count without writing, scoped writes with explicit paths require `--merge`, and `--force --reset` is the escape hatch that discards a malformed baseline before rewriting. `--baseline-prune` removes entries that have no live finding.
 
 ## Quick start
 
@@ -119,6 +119,10 @@ Installed via npm (`npm i -D stop-ai-slop`), every `node skill/scripts/scan.mjs 
 Suppression directives: `// stop-ai-slop-ignore-next-line [rule-id]` (next line), `// stop-ai-slop-ignore-line [rule-id]` (current line), `// stop-ai-slop-ignore-file` (whole file); after `--` give a reason. Directives are honored only in real comment segments — the same text inside a string literal does not suppress anything.
 
 Exit 1 — there are error findings outside the baseline; otherwise 0. Exit 2 — a usage, git, or safety/read error (for example a bad flag, nonexistent ref, or unsafe baseline).
+
+## Path resolution
+
+Positional scan paths resolve from the process working directory by default (`--path-base cwd`). When the CLI is run from a repository subdirectory, `scan .` therefore means that subdirectory; the scanner prints an informational `path base=cwd` line naming both bases. Use `--path-base repo` or `STOP_AI_SLOP_PATH_BASE=repo` for the pre-v3 behavior in which relative paths are interpreted from the git root. Configuration and the baseline are always read from the repository root regardless of this setting.
 
 ## Output formats
 
@@ -165,7 +169,7 @@ npx stop-ai-slop --integrity --staged        # anti-reward-hacking (test-skip, e
 npx stop-ai-slop --arch --diff main          # Tarjan SCC import cycles (+ Unicode diagram), layer boundaries, SLOC file limit, wide directories
 npx stop-ai-slop --drift                     # hallucinated/unresolved imports (JS/TS/Py/Go/Rust) + broken paths/scripts in AGENTS.md/docs/*.md
 npx stop-ai-slop --clones --diff main        # structural copy-paste block detector (Type-2 identifier-normalized, clone/block-dup)
-npx stop-ai-slop --harness --format agent    # all layers together in one agent-budgeted pass
+npx stop-ai-slop --harness --format agent    # core layers together in one agent-budgeted pass
 npx stop-ai-slop scan . --cache              # process-local scan memoization (no reuse across CLI invocations)
 ```
 
@@ -185,7 +189,7 @@ The snippet above shows the common entry points; the full surface is larger. Gro
 
 ## Output language
 
-Messages are Russian by default; `--lang en` switches findings, `--explain`, `--help`, error messages, `--fix`, bench and audit output to English. Without the flag, the language is auto-detected: `STOP_AI_SLOP_LANG` > `LC_ALL`/`LANG` (anything not starting with `ru` selects English; unset — Russian). Rule ids and the `instead:` labels are English in both languages. The `--install`/`--install-hooks`/`--install-rules` output and the generated hook text remain Russian in this version.
+Messages are English by default; `--lang ru` switches findings, `--explain`, `--help`, error messages, `--fix`, bench and audit output to Russian. Without the flag, the language is auto-detected: `STOP_AI_SLOP_LANG` > `LC_ALL`/`LANG`; only locales starting with `ru` select Russian, while unset, unknown, `C` and `POSIX` locales select English. Rule ids and the `instead:` labels are English in both languages. The `--install`/`--install-hooks`/`--install-rules` output and the generated rules text remain Russian in this version.
 
 Node reads the baseline as a UTF-8 regular single-link file of at most 4 MiB;
 NUL, symlink components and special files are refused. Scan, staged/diff,
@@ -235,7 +239,7 @@ For bulk semantic cleanup (the not-auto-fixed rules), the intended flow is: `--f
 
 ## Configuration
 
-An optional `.stop-ai-slop.yaml` in the repository root (same place as the baseline: the git root, or the scan directory outside a repo). Read by the `scan`, `--staged`, `--diff` and `--pre-tool` modes and by the OpenCode write-time plugin, which resolves it from the edited file's git root (falling back to the file's directory outside a repo). The parser is a zero-dep YAML subset: `key: value` scalars, lists via `- `, a `rules:` section with two-space indent, an `overrides:` list of `{paths, rules}` entries, `#` comments and blank lines skipped, values may be quoted. Unknown keys are ignored; an invalid severity or an unknown rule id in `rules`/`overrides` is exit 2 with the file name and line number.
+An optional `.stop-ai-slop.yaml` in the repository root (same place as the baseline: the git root, or the scan directory outside a repo). Read by the `scan`, `--staged`, `--diff` and `--pre-tool` modes and by the OpenCode write-time plugin, which resolves it from the edited file's git root (falling back to the file's directory outside a repo). The parser is a zero-dep YAML subset: `key: value` scalars, lists via `- ` or inline `[a, b]`, a `rules:` section with two-space indent, an `overrides:` list of `{paths, rules}` entries, `#` comments and blank lines skipped, values may be quoted. Unknown keys are exit 2 with file and line, plus a did-you-mean hint for near misses; `x-` keys are reserved for local extensions and ignored. Malformed lines are hard errors. `configVersion: 2` selects the legacy compatibility mode: unknown keys and malformed lines warn and are ignored.
 
 | Key | Meaning |
 | --- | --- |
@@ -587,7 +591,7 @@ node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
 
-`node skill/scripts/scan.mjs --doctor` diagnoses the environment in one pass — node version, git on PATH, the pre-commit hook and its embedded scanner path (the moved-scanner case above), the npm scripts, `.stop-ai-slop.yaml` validity, the baseline and the OpenCode plugin stub — and exits 1 naming the broken piece; `!` lines are informational and never fail.
+`node skill/scripts/scan.mjs --doctor` diagnoses the environment in one pass — node version, git on PATH, both git hooks and their scanner invocations (including portable commands and legacy absolute-path warnings), the npm scripts, `.stop-ai-slop.yaml` validity, the baseline and the OpenCode plugin stub — and exits 1 naming the broken piece; `!` lines are informational and never fail.
 
 The plugin is loaded by the OpenCode process at session start: after editing `plugin/comment-gate.ts`, restart OpenCode, otherwise the old version runs (the audit log shows this immediately by the absence of new entries).
 

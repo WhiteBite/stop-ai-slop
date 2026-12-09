@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { accessSync, constants, existsSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 import { T } from "../runtime/i18n.mjs"
 import { GIT_OPTIONS, isNotARepoError } from "../runtime/git.mjs"
 import { parseConfigText } from "../runtime/config.mjs"
@@ -14,9 +14,37 @@ import { doctorGitHook, doctorHookConfig, doctorPackage, readDoctorText } from "
 import { findDoctorPlugin } from "./doctor-plugins.mjs"
 
 const GIT_HOOK_CHECKS = [
-  { label: "pre-commit", invocation: /node\s+"([^"]+)"\s+--staged/ },
-  { label: "commit-msg", invocation: /node\s+"([^"]+)"\s+--prose\s+--commit-msg\s+--input/ },
+  { label: "pre-commit", invocation: /node\s+"([^"]+)"\s+--staged/, suffix: "\s+--staged" },
+  { label: "commit-msg", invocation: /node\s+"([^"]+)"\s+--prose\s+--commit-msg\s+--input/, suffix: "\s+--prose\s+--commit-msg\s+--input" },
 ]
+
+function extractGitHookScanner(text, invocation, suffix) {
+  const direct = extractCliPath(text, invocation)
+  if (direct !== null) return direct
+  const precommit = suffix.includes("--staged")
+  const tracked = text.match(precommit ? /node\s+(\.?\/[^\s"]+scan\.mjs)\s+--staged/ : /node\s+(\.?\/[^\s"]+scan\.mjs)\s+--prose\s+--commit-msg\s+--input/)
+  if (tracked !== null) return tracked[1]
+  const portable = text.match(precommit ? /(npx --no-install stop-ai-slop|pnpm exec stop-ai-slop|yarn stop-ai-slop)\s+--staged/ : /(npx --no-install stop-ai-slop|pnpm exec stop-ai-slop|yarn stop-ai-slop)\s+--prose\s+--commit-msg\s+--input/)
+  return portable === null ? null : "<portable>"
+}
+
+function doctorOpencodePlugin(info, bad) {
+  const opencodeDir = join(homedir(), ".config", "opencode")
+  let stub = null
+  let pluginDirSeen = false
+  for (const name of ["plugins", "plugin"]) {
+    const dir = join(opencodeDir, name)
+    try {
+      const found = findDoctorPlugin(dir)
+      if (found !== null) { stub = found; break }
+      if (existsSync(dir)) pluginDirSeen = true
+    } catch (error) {
+      bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
+    }
+  }
+  if (stub !== null) info(T("doctorPluginFound", sanitizeQuotedSnippet(stub, 200)))
+  else if (pluginDirSeen) info(T("doctorPluginNone"))
+}
 
 export function cmdDoctor() {
   let failed = false
@@ -68,9 +96,12 @@ export function cmdDoctor() {
       for (const hookCheck of GIT_HOOK_CHECKS) {
         const hookPath = join(hooksDir, hookCheck.label)
         try {
-          const finding = doctorGitHook(hookPath, hookCheck.label, SLOP_GATE_ID, (text) => extractCliPath(text, hookCheck.invocation))
+          const finding = doctorGitHook(hookPath, hookCheck.label, SLOP_GATE_ID, (text) => extractGitHookScanner(text, hookCheck.invocation, hookCheck.suffix), (scanner) => scanner.startsWith("./") || scanner.startsWith("../") ? join(root, scanner) : scanner)
           if (finding.status === "missing") info(T("doctorHookAbsent", hookCheck.label))
-          else if (finding.status === "ok") ok(T("doctorHookOk", hookCheck.label, sanitizeQuotedSnippet(finding.detail, 200)))
+          else if (finding.status === "ok") {
+            ok(T("doctorHookOk", hookCheck.label, sanitizeQuotedSnippet(finding.detail, 200)))
+            if (finding.detail !== "<portable>" && finding.detail !== null && (isAbsolute(finding.detail) || /^[A-Za-z]:[\/]/.test(finding.detail))) info(T("doctorLegacyCommand", `${hookCheck.label} hook`))
+          }
           else if (finding.status === "stale" && finding.detail !== null) bad(T("doctorHookBroken", hookCheck.label, sanitizeQuotedSnippet(finding.detail, 200)))
           else bad(T("doctorHookUnparsed", hookCheck.label, sanitizeQuotedSnippet(hookPath, 200)))
         } catch {
@@ -100,7 +131,7 @@ export function cmdDoctor() {
               return existsSync(supervisor) ? path.replace(/pre-tool-native\.sh$/, "scan.mjs") : supervisor
             }
           }
-          return path
+          return typeof path === "string" && (path.startsWith("./") || path.startsWith("../")) ? join(root, path) : path
         },
       })
     } catch (error) {
@@ -156,21 +187,7 @@ export function cmdDoctor() {
     bad(T("doctorBaselineBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
   }
 
-  const opencodeDir = join(homedir(), ".config", "opencode")
-  let stub = null
-  let pluginDirSeen = false
-  for (const name of ["plugins", "plugin"]) {
-    const dir = join(opencodeDir, name)
-    try {
-      const found = findDoctorPlugin(dir)
-      if (found !== null) { stub = found; break }
-      if (existsSync(dir)) pluginDirSeen = true
-    } catch (error) {
-      bad(T("doctorPluginBad", sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 200)))
-    }
-  }
-  if (stub !== null) info(T("doctorPluginFound", sanitizeQuotedSnippet(stub, 200)))
-  else if (pluginDirSeen) info(T("doctorPluginNone"))
+  doctorOpencodePlugin(info, bad)
 
   try {
     if (isDeslopPleaseAvailable()) info(T("doctorDeslopOk"))

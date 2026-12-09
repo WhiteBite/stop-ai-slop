@@ -4,8 +4,8 @@ import { assertSnapshot, modeOf, writeStableFile } from "./stable-file.mjs"
 
 const LABEL = "stop-ai-slop.baseline.txt"
 
-export function readBaselineForWrite(root) {
-  return readBaselineSnapshot(root)
+export function readBaselineForWrite(root, { resetMalformed = false } = {}) {
+  return readBaselineSnapshot(root, { allowMalformed: resetMalformed })
 }
 
 export function commitBaseline(root, snapshot, text) {

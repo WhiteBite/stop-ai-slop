@@ -23,7 +23,7 @@ export default async function ({ check, runCli }) {
     const hookFile = join(dir, ".git", "hooks", "pre-commit")
     const hook = readFileSync(hookFile, "utf8")
     const brokenPath = join(dir, "no-such-scan.mjs").split("\\").join("/")
-    writeFileSync(hookFile, hook.replace(/node\s+"([^"]+)"\s+--staged/, `node "${brokenPath}" --staged`))
+    writeFileSync(hookFile, hook.replace(/^.*--staged$/m, `node "${brokenPath}" --staged`))
     const broken = runCli(["--doctor"], dir)
     check(
       "doctor: битый путь сканера в hook → ✗ с путём [exit 1]",

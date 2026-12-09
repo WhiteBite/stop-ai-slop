@@ -23,7 +23,7 @@ export function doctorHookConfig(path, surface) {
   return checkDrift({ config }, { shape: surface.shape, identify: surface.identify, extract: surface.extract, pathExists: existsSync })
 }
 
-export function doctorGitHook(path, label, markerId, extract) {
+export function doctorGitHook(path, label, markerId, extract, resolveScanner = (scanner) => scanner) {
   const text = readDoctorText(path, label)
   if (text === null) return { status: "missing", detail: null }
   if (text.includes("\0") || ambiguousMarkers(text, `# >>> ${markerId} >>>`, `# <<< ${markerId} <<<`)) return { status: "broken", detail: null }
@@ -31,7 +31,8 @@ export function doctorGitHook(path, label, markerId, extract) {
   if (!block.present) return { status: "missing", detail: null }
   const scanner = extract(block.text)
   if (typeof scanner !== "string" || scanner === "") return { status: "stale", detail: null }
-  return { status: existsSync(scanner) ? "ok" : "stale", detail: scanner }
+  if (scanner === "<portable>") return { status: "ok", detail: scanner }
+  return { status: existsSync(resolveScanner(scanner)) ? "ok" : "stale", detail: scanner }
 }
 
 export function doctorPrecommit(path, markerId, extract) {

@@ -75,12 +75,12 @@ export default async function ({ check, runCli, selfPath }) {
     const hookPath = join(dir, ".git", "hooks", "commit-msg")
     const hook = existsSync(hookPath) ? readFileSync(hookPath, "utf8") : ""
     check(
-      "install-commit-msg: --install пишет commit-msg hook с raw commit scan и graceful missing-scanner path",
+      "install-commit-msg: --install пишет commit-msg hook с raw commit scan и fail-closed propagation",
       installed.status === 0 &&
         existsSync(join(dir, ".git", "hooks", "pre-commit")) &&
         hook.includes('--prose --commit-msg --input "$1"') &&
-        hook.includes("exit 0") &&
-        hook.includes("сканер не найден"),
+        hook.includes("status=$?") &&
+        hook.includes('exit "$status"'),
       `exit ${installed.status}: ${hook.slice(0, 500)}`,
     )
 
@@ -101,8 +101,8 @@ export default async function ({ check, runCli, selfPath }) {
     git(dir, ["add", "a.ts"])
     const missingScanner = git(dir, ["commit", "-m", CLEAN_MESSAGE])
     check(
-      "commit-msg-hook: отсутствующий сканер не ломает коммит [exit 0]",
-      missingScanner.status === 0 && missingScanner.out.includes("commit-msg"),
+      "commit-msg-hook: отсутствующий сканер блокирует коммит в closed mode [nonzero]",
+      missingScanner.status !== 0,
       `exit ${missingScanner.status}: ${missingScanner.out.slice(0, 500)}`,
     )
 
@@ -113,8 +113,8 @@ export default async function ({ check, runCli, selfPath }) {
     git(dir, ["add", "a.ts"])
     const operationalError = git(dir, ["commit", "-m", CLEAN_MESSAGE])
     check(
-      "commit-msg-hook: exit 2 сканера деградирует без блокировки коммита [exit 0]",
-      operationalError.status === 0 && operationalError.out.includes("проверка недоступна"),
+      "commit-msg-hook: exit 2 сканера блокирует коммит в closed mode [nonzero]",
+      operationalError.status !== 0,
       `exit ${operationalError.status}: ${operationalError.out.slice(0, 500)}`,
     )
 
@@ -127,6 +127,40 @@ export default async function ({ check, runCli, selfPath }) {
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+
+  const openDir = initRepo("slop-gate-commit-open-")
+  try {
+    writeFileSync(join(openDir, "a.ts"), "const x = 1\n")
+    git(openDir, ["add", "a.ts"])
+    git(openDir, ["commit", "-q", "-m", "init"])
+    const installed = runCli(["--install", "--hook-failure", "open"], openDir)
+    const hookPath = join(openDir, ".git", "hooks", "commit-msg")
+    const originalHook = existsSync(hookPath) ? readFileSync(hookPath, "utf8") : ""
+    const abs = selfPath.split(sep).join("/")
+    const missing = join(openDir, "missing-scan.mjs").split(sep).join("/")
+    writeFileSync(hookPath, originalHook.split(abs).join(missing))
+    writeFileSync(join(openDir, "a.ts"), "const x = 1\nconst y = 2\n")
+    git(openDir, ["add", "a.ts"])
+    const missingScanner = git(openDir, ["commit", "-m", CLEAN_MESSAGE])
+    check(
+      "commit-msg-hook: open mode пропускает missing-scanner exit 1 без slop-gate output",
+      installed.status === 0 && missingScanner.status === 0,
+      `install ${installed.status}, commit ${missingScanner.status}: ${missingScanner.out.slice(0, 500)}`,
+    )
+    const operational = join(openDir, "operational-scan.mjs").split(sep).join("/")
+    writeFileSync(join(openDir, "operational-scan.mjs"), "process.exit(2)\n")
+    writeFileSync(hookPath, originalHook.split(abs).join(operational))
+    writeFileSync(join(openDir, "a.ts"), "const x = 1\nconst y = 2\nconst z = 3\n")
+    git(openDir, ["add", "a.ts"])
+    const operationalError = git(openDir, ["commit", "-m", CLEAN_MESSAGE])
+    check(
+      "commit-msg-hook: open mode propagates scanner exit 2",
+      operationalError.status !== 0,
+      `commit ${operationalError.status}: ${operationalError.out.slice(0, 500)}`,
+    )
+  } finally {
+    rmSync(openDir, { recursive: true, force: true })
   }
 
   const strictDir = initRepo("slop-gate-commit-strict-")

@@ -1,7 +1,7 @@
 import { MESSAGES, RULE_TEXT_EN } from "../../messages.mjs"
 import { RULE_BY_ID } from "../rules.mjs"
 
-export let LANG = "ru"
+export let LANG = "en"
 export function resolveLang(argv, env = process.env) {
   const flagIdx = argv.indexOf("--lang")
   if (flagIdx !== -1) {
@@ -11,13 +11,14 @@ export function resolveLang(argv, env = process.env) {
   }
   const explicit = env.STOP_AI_SLOP_LANG
   if (explicit === "ru" || explicit === "en") return { lang: explicit, error: false }
-  const locale = env.LC_ALL ?? env.LANG
+  if (explicit !== undefined && explicit !== "") return { lang: "en", error: false }
+  const locale = typeof env.LC_ALL === "string" && env.LC_ALL !== "" ? env.LC_ALL : env.LANG
   if (typeof locale === "string" && locale !== "") {
     const norm = locale.toLowerCase()
-    if (norm === "c" || norm === "posix" || norm.startsWith("c.")) return { lang: "ru", error: false }
+    if (norm === "c" || norm === "posix" || norm.startsWith("c.")) return { lang: "en", error: false }
     return { lang: norm.startsWith("ru") ? "ru" : "en", error: false }
   }
-  return { lang: "ru", error: false }
+  return { lang: "en", error: false }
 }
 export function setLang(lang) {
   LANG = lang

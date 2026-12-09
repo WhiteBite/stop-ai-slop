@@ -2,23 +2,30 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { readOptionalUtf8File } from "./ops/file-state/text-snapshot.mjs"
 
-export function readBaselineSnapshot(root) {
+export function readBaselineSnapshot(root, { allowMalformed = false } = {}) {
   const label = "stop-ai-slop.baseline.txt"
   const input = readOptionalUtf8File(join(root, label), label)
-  if (!input) return { snapshot: null, baseline: parseBaselineText("") }
+  if (!input) return { snapshot: null, text: "", baseline: parseBaselineText("") }
   const { snapshot, text } = input
   if (text.includes("\0")) throw new Error(`${label} contains NUL`)
-  return { snapshot, baseline: parseBaselineText(text) }
+  try {
+    return { snapshot, text, baseline: parseBaselineText(text, label) }
+  } catch (error) {
+    if (!allowMalformed || !/malformed baseline line/.test(error instanceof Error ? error.message : String(error))) throw error
+    return { snapshot, text, baseline: parseBaselineText("") }
+  }
 }
 
 export function loadBaseline(root) {
   return readBaselineSnapshot(root).baseline
 }
 
-export function parseBaselineText(text) {
+export function parseBaselineText(text, label = "stop-ai-slop.baseline.txt") {
   const baseline = { legacy: new Set(), fp: new Set(), fpRel: new Map() }
   let pendingKey = null
-  for (const line of text.split(/\r?\n/)) {
+  const lines = text.split(/\r?\n/)
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const line = lines[lineIndex]
     const t = line.trim()
     if (t === "" || t.startsWith("#")) {
       pendingKey = null
@@ -26,6 +33,7 @@ export function parseBaselineText(text) {
     }
     if (t.startsWith("fp:")) {
       const fp = t.slice(3)
+      if (fp === "") throw new Error(`slop-gate: ${label}:${lineIndex + 1}: malformed baseline line`)
       baseline.fp.add(fp)
       // renderBaselineFile emits each rel:line key on the line before its fp:
       if (pendingKey !== null) {
@@ -41,7 +49,7 @@ export function parseBaselineText(text) {
       baseline.legacy.add(t)
       pendingKey = t
     } else {
-      pendingKey = null
+      throw new Error(`slop-gate: ${label}:${lineIndex + 1}: malformed baseline line`)
     }
   }
   return baseline
@@ -76,6 +84,39 @@ export function maskBaselined(baseline, findings, fileScope = false) {
     pool.set(p, left - 1)
     return false
   })
+}
+
+function baselinePairsFromBody(body) {
+  const lines = body.split(/\r?\n/)
+  const pairs = []
+  for (let i = 0; i < lines.length; i++) {
+    const key = lines[i].trim()
+    if (!/^.+:\d+$/.test(key)) continue
+    const fp = lines[i + 1]?.trim().startsWith("fp:") ? lines[i + 1].trim().slice(3) : null
+    if (fp !== null && fp !== "") pairs.push([key, fp])
+  }
+  return pairs
+}
+
+function relInScope(rel, scopePaths) {
+  return scopePaths.some((scope) => {
+    const normalized = scope.replace(/^\.\//, "").replace(/\/+$/, "")
+    return normalized === "" || normalized === "." || rel === normalized || rel.startsWith(normalized + "/")
+  })
+}
+
+export function renderMergedBaselineFile(existingBody, findings, scopePaths) {
+  const selected = baselinePairsFromBody(renderBaselineFile(findings).body)
+  const merged = new Map()
+  for (const [key, fp] of baselinePairsFromBody(existingBody)) {
+    const rel = key.slice(0, key.lastIndexOf(":"))
+    if (!relInScope(rel, scopePaths)) merged.set(`${key} ${fp}`, [key, fp])
+  }
+  for (const pair of selected) merged.set(`${pair[0]} ${pair[1]}`, pair)
+  const pairs = [...merged.values()].sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1))
+  const lines = ["# slop-gate baseline v2: relpath:line + fp:<hash>"]
+  for (const [key, fp] of pairs) lines.push(key, `fp:${fp}`)
+  return { body: lines.join("\n") + "\n", count: pairs.length }
 }
 
 export function renderBaselineFile(findings) {

@@ -4,7 +4,7 @@
 
 ## 1. Design Principles
 
-1. **Same repository, zero breaking changes.** v3 evolves `WhiteBite/stop-ai-slop` in place. Every v2 CLI flag, `.stop-ai-slop.yaml` key, `stop-ai-slop.baseline.txt` v2 fingerprint, MCP tool, hook, and exit code (`0` clean, `1` gate fail, `2` usage/pre-tool block) remains valid.
+1. **Same repository, explicit coherence breaks only.** v3 evolves `WhiteBite/stop-ai-slop` in place. Detector finding identity, baseline v2 fingerprints, MCP tools, hook payloads, and exit-code classes stay stable; the v3 CLI coherence overhaul deliberately breaks a small set of inconsistent invocation behaviors documented below (English default locale, cwd-relative positional paths, strict config keys, protected baseline rewrites, fail-closed hooks).
 2. **Evidence-backed layers over linter bloat.** Every rule targets a failure mode empirically documented in autonomous AI coding sessions (reward hacking, hallucinated deps, spec/doc drift, dependency cycles, monolithic files, comment slop, invisible-char supply-chain attacks).
 3. **Agent-first diagnostics (`--format agent`).** Default human output stays readable; `--format agent` emits strictly bounded diagnostics (top 5 findings, errors first) with:
    - `ERROR` / `WARN` location + rule ID
@@ -35,6 +35,17 @@ The canonical 19 comment & security rules (`RULES` in `src/rules.mjs`) remain un
 Within `--drift`, the `meta/*` namespace (`meta/commit-opener`, `meta/ai-signature`, `meta/generic-entry`, `meta/template-placeholder`, `meta/emoji-bullet`) audits agent-written prose artifacts — commit-message templates, `.git/COMMIT_EDITMSG`, `CHANGELOG*`/`HISTORY*`/`RELEASES*`, GitHub/GitLab PR/MR templates — for AI-typical filler. All five rules are `advisory` (reported, never block). Target paths are a fixed routing table plus the `metaArtifactPaths` globs in `.stop-ai-slop.yaml`; arbitrary markdown is not scanned.
 
 Combined entry point: `stop-ai-slop --harness [--diff <ref> | --staged] [--format agent|text|json|sarif]`. All harness thresholds, layer matrices, monotone cycle allowlists, and per-rule severities live in `.stop-ai-slop.yaml` (`harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archMaxFunctionLines`, `archAllowCycles`, `archLayers`, `cloneMinLines`).
+
+### CLI coherence contract
+
+- `scan` is a legacy positional command and is valid only as argv[0]; every other token is a flag or a positional path. Meta flags (`--help`, `--version`, `--lang`, `--path-base`) never select a mode, and `--help` wins over semantic conflicts after lexical validation.
+- Mutually exclusive modes fail with `conflicting modes: <first> and <second>` in canonical order; flags are validated against a per-mode matrix and exit 2 when used outside their mode.
+- Positional paths default to `--path-base cwd` (also `STOP_AI_SLOP_PATH_BASE`): running from a repository subdirectory scopes `.` to that subdirectory and prints the base diagnostic. `--path-base repo` restores root-relative v2 behavior.
+- Configuration is strict by default: unknown keys and malformed lines are exit-2 errors with file/line; near misses receive a Damerau-Levenshtein did-you-mean hint, `x-*` keys are extension points, inline `[a, b]` lists are accepted, and `configVersion: 2` selects legacy warn-and-ignore parsing.
+- Baseline lines are validated on read. Rewriting an existing baseline requires `--force`; `--dry-run` previews, scoped rewrites require `--merge`, and `--force --reset` is the explicit malformed-file escape hatch.
+- Git hooks installed by `--install` fail closed by default. `--hook-failure open` preserves local-development degradation for exit 1 without slop findings and other execution failures, but operational exit 2 always propagates.
+
+`--harness` means the core deterministic layers (comments + integrity + arch + drift + clones), not every optional specialized layer such as UI, prose, receipt, mutation, trend, or epistemic hooks.
 
 ## 3. Agent Output Protocol (`--format agent`)
 

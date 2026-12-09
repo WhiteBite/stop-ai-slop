@@ -3,6 +3,7 @@ import { RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 import { readOptionalUtf8File } from "../ops/file-state/text-snapshot.mjs"
 import { compileGlob } from "./paths.mjs"
+import { T } from "./i18n.mjs"
 
 export const CONFIG_KEYS = [
   "maxCommentLength",
@@ -27,6 +28,7 @@ export const CONFIG_KEYS = [
   "contextTokenError",
   "importReports",
   "metaArtifactPaths",
+  "configVersion",
 ]
 
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -129,11 +131,57 @@ function parseInlineConfigList(v) {
     .filter((s) => s !== "")
 }
 
+
+function damerauLevenshtein(a, b) {
+  const rows = a.length + 1
+  const cols = b.length + 1
+  const d = Array.from({ length: rows }, (_, i) => [i, ...Array(cols - 1).fill(0)])
+  for (let j = 0; j < cols; j++) d[0][j] = j
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + cost)
+    }
+  }
+  return d[a.length][b.length]
+}
+
+function configKeyHint(key) {
+  let best = null
+  let bestDistance = 3
+  for (const candidate of CONFIG_KEYS) {
+    const distance = damerauLevenshtein(key, candidate)
+    if (distance < bestDistance) {
+      best = candidate
+      bestDistance = distance
+    }
+  }
+  return bestDistance <= 2 ? best : null
+}
+
+function malformedConfig(path, lineNo) {
+  throw new Error(T("configMalformedLine", path, lineNo))
+}
+
+function handleUnknownConfigKey(key, path, lineNo, legacy) {
+  if (key.startsWith("x-")) return
+  if (legacy) {
+    console.error(T("configLegacyUnknownKey", path, lineNo, key))
+    return
+  }
+  throw new Error(T("configUnknownKey", path, lineNo, key, configKeyHint(key)))
+}
+
+function inlineListValues(rawValue) {
+  return parseInlineConfigList(rawValue)
+}
+
 const CONFIG_SEVERITIES = new Set(["off", "warning", "error", "advisory"])
 
 function assertConfigSeverity(value, path, lineNo) {
   if (!CONFIG_SEVERITIES.has(value)) {
-    throw new Error(`slop-gate: ${path}:${lineNo}: недопустимое severity "${value}" (ожидается off, warning, error или advisory)`)
+    throw new Error(T("configInvalidSeverity", path, lineNo, value))
   }
 }
 
@@ -180,8 +228,8 @@ function consumeRuleSeverityLine(config, section, t, path, i) {
   const isHarness = section === "harnessRules"
   const known = isHarness ? HARNESS_RULE_MAP.has(id) : RULE_BY_ID.has(id)
   if (!known) {
-    const kind = isHarness ? "harness-правило" : "правило"
-    throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное ${kind} "${id}"`)
+    const kind = T(isHarness ? "configHarnessRuleKind" : "configRuleKind")
+    throw new Error(T("configUnknownRuleId", path, i + 1, kind, id))
   }
   ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
 }
@@ -217,7 +265,7 @@ function consumeOverrideSectionLine(config, raw, t, st, path, i) {
       } else {
         assertConfigSeverity(value, path, i + 1)
         if (!RULE_BY_ID.has(key)) {
-          throw new Error(`slop-gate: ${path}:${i + 1}: неизвестное правило "${key}"`)
+          throw new Error(T("configUnknownRuleId", path, i + 1, T("configRuleKind"), key))
         }
         st.entry.rules.set(key, value)
       }
@@ -230,7 +278,7 @@ function applyScalarConfigKey(config, key, value, path, i) {
   if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines" || key === "contextTokenWarn" || key === "contextTokenError") {
     const n = Number(value)
     if (!Number.isInteger(n) || n <= 0) {
-      throw new Error(`slop-gate: ${path}:${lineNo}: ${key} должен быть положительным целым`)
+      throw new Error(T("configPositiveInteger", path, lineNo, key))
     }
     config[key] = n
     return true
@@ -238,36 +286,35 @@ function applyScalarConfigKey(config, key, value, path, i) {
   if (key === "cloneMinLines") {
     const n = Number(value)
     if (!Number.isInteger(n) || n < 4) {
-      throw new Error(`slop-gate: ${path}:${lineNo}: cloneMinLines должен быть целым >= 4`)
+      throw new Error(T("configIntegerAtLeast", path, lineNo, "cloneMinLines", 4))
     }
     config.cloneMinLines = n
     return true
   }
   if (key === "scanGenerated" || key === "proseRhythm") {
     if (value !== "true" && value !== "false") {
-      throw new Error(`slop-gate: ${path}:${lineNo}: ${key} должен быть true или false`)
+      throw new Error(T("configBoolean", path, lineNo, key))
     }
     config[key] = value === "true"
     return true
   }
   if (key === "ticketPattern") {
     if (value === "") {
-      throw new Error(`slop-gate: ${path}:${lineNo}: ticketPattern должен быть непустым регулярным выражением`)
+      throw new Error(T("configTicketEmpty", path, lineNo))
     }
     try {
       assertSafeRegexSource(value, "ticketPattern")
       config.ticketPattern = new RegExp(value).source
     } catch (error) {
-      throw new Error(`slop-gate: ${path}:${lineNo}: ticketPattern небезопасен или не компилируется как RegExp: ${String(error.message ?? error)}`)
+      throw new Error(T("configTicketUnsafe", path, lineNo, String(error.message ?? error)))
     }
     return true
   }
   return false
 }
 
-export function parseConfigText(text, path) {
-  if (text.includes("\0")) throw new Error(`${path}: config contains NUL`)
-  const config = {
+function emptyConfig(legacy) {
+  return {
     maxCommentLength: null,
     excludePaths: [],
     rules: new Map(),
@@ -290,86 +337,142 @@ export function parseConfigText(text, path) {
     contextTokenError: null,
     importReports: [],
     metaArtifactPaths: [],
+    configVersion: legacy ? 2 : null,
   }
+}
+
+export function parseConfigText(text, path) {
+  if (text.includes("\0")) throw new Error(`${path}: config contains NUL`)
+  const legacy = /^configVersion:\s*2\s*(?:#.*)?$/m.test(text)
+  const config = emptyConfig(legacy)
   const st = { section: null, entry: null, entryIndent: 0, sub: null, layerEntry: null, layerIndent: 0, layerSub: null }
   const lines = (text.startsWith("\ufeff") ? text.slice(1) : text).split(/\r?\n/)
+  const simpleLists = new Set(["excludePaths", "generatedPaths", "importReports", "metaArtifactPaths"])
+  const rawLists = new Set(["archAllowCycles", "uiAllowTokens", "proseProtectTerms"])
+  const malformed = (lineNo) => {
+    if (legacy) console.error(T("configLegacyMalformed", path, lineNo))
+    else malformedConfig(path, lineNo)
+  }
+  const listValues = (rawValue, lineNo) => {
+    const trimmed = rawValue.trim()
+    if (trimmed.startsWith("[") || trimmed.endsWith("]")) {
+      if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+        malformed(lineNo)
+        return []
+      }
+      return inlineListValues(trimmed)
+    }
+    const value = unquoteConfigValue(trimmed)
+    return value === "" ? [] : [value]
+  }
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     const t = raw.trim()
     if (t === "" || t.startsWith("#")) continue
-    const section = st.section
-    if ((section === "excludePaths" || section === "generatedPaths" || section === "importReports" || section === "metaArtifactPaths") && t.startsWith("-")) {
-      const item = unquoteConfigValue(t.slice(1).trim())
-      if (item !== "") config[section].push(normalizePattern(item))
-      continue
+    const indented = /^\s/.test(raw)
+    let section = st.section
+    if (simpleLists.has(section)) {
+      if (t.startsWith("-")) {
+        const item = unquoteConfigValue(t.slice(1).trim())
+        if (item !== "") config[section].push(normalizePattern(item))
+        continue
+      }
+      if (indented) {
+        malformed(i + 1)
+        continue
+      }
+      st.section = null
+      section = null
     }
-    if ((section === "archAllowCycles" || section === "uiAllowTokens" || section === "proseProtectTerms") && t.startsWith("-")) {
-      const item = unquoteConfigValue(t.slice(1).trim())
-      if (item !== "") config[section].push(item)
-      continue
+    if (rawLists.has(section)) {
+      if (t.startsWith("-")) {
+        const item = unquoteConfigValue(t.slice(1).trim())
+        if (item !== "") config[section].push(item)
+        continue
+      }
+      if (indented) {
+        malformed(i + 1)
+        continue
+      }
+      st.section = null
+      section = null
     }
-    if ((section === "archLayers" || section === "archForbiddenCapabilities") && (t.startsWith("-") || /^\s/.test(raw))) {
+    if ((section === "archLayers" || section === "archForbiddenCapabilities") && (t.startsWith("-") || indented)) {
       consumeArchSectionLine(config, section, raw, t, st, path, i)
       continue
     }
-    if ((section === "rules" || section === "harnessRules") && /^\s/.test(raw)) {
+    if ((section === "rules" || section === "harnessRules") && indented) {
+      if (!/^([^:]+):\s*(.*)$/.test(t)) {
+        malformed(i + 1)
+        continue
+      }
       consumeRuleSeverityLine(config, section, t, path, i)
       continue
     }
-    if (section === "overrides" && (t.startsWith("-") || /^\s/.test(raw))) {
+    if (section === "overrides" && (t.startsWith("-") || indented)) {
       consumeOverrideSectionLine(config, raw, t, st, path, i)
       continue
     }
     const top = /^(\S[^:]*):\s*(.*)$/.exec(raw)
     if (top === null) {
+      malformed(i + 1)
       st.section = null
       continue
     }
     const key = top[1].trim()
-    const value = unquoteConfigValue(top[2].trim())
+    const rawValue = top[2].trim()
+    const value = unquoteConfigValue(rawValue)
+    if (key === "configVersion") {
+      if (!/^2(?:\s*#.*)?$/.test(rawValue)) malformed(i + 1)
+      st.section = null
+      continue
+    }
     if (applyScalarConfigKey(config, key, value, path, i)) {
       st.section = null
-    } else if (key === "excludePaths") {
-      st.section = "excludePaths"
-      if (value !== "") config.excludePaths.push(normalizePattern(value))
-    } else if (key === "generatedPaths") {
-      st.section = "generatedPaths"
-      if (value !== "") config.generatedPaths.push(normalizePattern(value))
-    } else if (key === "importReports") {
-      st.section = "importReports"
-      if (value !== "") config.importReports.push(normalizePattern(value))
-    } else if (key === "archAllowCycles") {
-      st.section = "archAllowCycles"
-      if (value !== "") config.archAllowCycles.push(value)
-    } else if (key === "uiAllowTokens") {
-      st.section = "uiAllowTokens"
-      if (value !== "") config.uiAllowTokens.push(value)
-    } else if (key === "proseProtectTerms") {
-      st.section = "proseProtectTerms"
-      if (value !== "") config.proseProtectTerms.push(value)
-    } else if (key === "metaArtifactPaths") {
-      st.section = "metaArtifactPaths"
-      if (value !== "") config.metaArtifactPaths.push(normalizePattern(value))
+    } else if (simpleLists.has(key)) {
+      st.section = key
+      for (const item of listValues(rawValue, i + 1)) config[key].push(normalizePattern(item))
+    } else if (rawLists.has(key)) {
+      st.section = key
+      config[key].push(...listValues(rawValue, i + 1))
     } else if (key === "archLayers" || key === "archForbiddenCapabilities") {
+      if (value !== "" && value !== "[]") {
+        malformed(i + 1)
+        continue
+      }
       st.section = key
       st.layerEntry = null
       st.layerSub = null
     } else if (key === "harnessRules") {
+      if (value !== "" && value !== "{}") {
+        malformed(i + 1)
+        continue
+      }
       st.section = "harnessRules"
     } else if (key === "rules") {
+      if (value !== "" && value !== "{}") {
+        malformed(i + 1)
+        continue
+      }
       st.section = "rules"
     } else if (key === "overrides") {
+      if (value !== "" && value !== "[]") {
+        malformed(i + 1)
+        continue
+      }
       st.section = "overrides"
       st.entry = null
       st.sub = null
     } else if (RULE_BY_ID.has(key)) {
-      throw new Error(`slop-gate: ${path}:${i + 1}: "${key}" — id правила; override severity пишется внутри секции rules: с отступом в два пробела`)
+      throw new Error(T("configRuleAtTop", path, i + 1, key))
     } else {
+      handleUnknownConfigKey(key, path, i + 1, legacy)
       st.section = null
     }
   }
   return config
 }
+
 export function configOptions(config) {
   if (config === null) return null
   const opts = {}
