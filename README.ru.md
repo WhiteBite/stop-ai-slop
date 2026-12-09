@@ -652,6 +652,8 @@ JSON хуков отклоняет битые пейлоады, дублирую
 | `vend/ai-vocab-density` | warning | 3+ разных слов из ИИ-канона (delve, pivotal, tapestry...) в комментариях файла |
 | `vend/research-citation` | warning | научная ссылка в комментарии — код не место для библиографии |
 | `vend/self-suppression` | warning | директива подавления без списка правил пришла вместе с подавляемым кодом |
+| `vend/suppression-added` | advisory | в диффе появилась новая директива подавления |
+| `vend/suppression-used` | advisory | директива подавления скрыла находку на добавленной строке |
 | `vend/cjk-noise` | warning | CJK-иероглифы склеены с латиницей или цифрами в коде (артефакт генерации) |
 | `vend/zero-width-chars` | error | невидимый символ нулевой ширины (U+200B, U+200C, U+200D, U+2060, U+FEFF) |
 | `vend/bidi-controls` | error | BiDi-контролы (U+202A-U+202E, U+2066-U+2069) в любой строке и направленные марки (U+200E, U+200F) в коде |

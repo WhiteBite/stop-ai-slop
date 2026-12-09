@@ -1,3 +1,4 @@
+import { parseAllowTokens as parseAllowTokensShared } from "../shared/allow.mjs"
 import { collectMatchingFiles, toRel } from "../../runtime/paths.mjs"
 import { CLI_SKIPPED_SEGMENTS } from "../../profiles.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
@@ -106,11 +107,7 @@ export function collectUiFiles(paths, root, excludePaths = []) {
 }
 
 function parseAllowTokens(line) {
-  const m = ALLOW_DIRECTIVE_RE.exec(line ?? "")
-  if (m === null) return null
-  const body = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? "").trim()
-  if (body === "") return new Set(["*"])
-  return new Set(body.split(/[\s,]+/).filter(Boolean))
+  return parseAllowTokensShared(line, ALLOW_DIRECTIVE_RE)
 }
 
 const REFLEX_RULE_IDS = new Set(["ui/ai-visual-tells", "ui/copy-slop", "ui/boolean-prop-hell"])

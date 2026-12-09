@@ -318,15 +318,36 @@ export async function runCorePart2({ check, skip, runCli, selfPath, dir, narrati
       )
       check("supp-diff: vend/self-suppression [warning]", staged.out.includes("vend/self-suppression"), staged.out)
       gitS(["commit", "-q", "-m", "slop"])
+      writeFileSync(join(suppDiffDir, "clean.ts"), "const x = 1\n// stop-ai-slop-ignore-file changelog-marker\n// было иначе, стало так\n")
       const full = runCli(["scan", "."], suppDiffDir)
-      check("supp-diff: в full-scan директива по-прежнему глушит [exit 0]", full.status === 0, full.out)
+      check("supp-diff: в full-scan легаси-директива без причины глушит [exit 0]", full.status === 0, full.out)
+      check("supp-diff: suppression-added молчит в full-scan", !full.out.includes("vend/suppression-added"), full.out)
+      writeFileSync(join(suppDiffDir, "clean.ts"), "const x = 1\n// stop-ai-slop-ignore-file\n// было иначе, стало так\n")
+      const blanket = runCli(["scan", "."], suppDiffDir)
+      check("supp-diff: blanket-директива инертна и в full-scan [exit 1]", blanket.status === 1 && blanket.out.includes("changelog-marker"), blanket.out)
+      writeFileSync(
+        join(suppDiffDir, "clean.ts"),
+        "const x = 1\n// stop-ai-slop-ignore-file multi-line-comment,changelog-marker -- grandfathered slop comment cleanup pending\n// стало иначе\n// и ещё было\n",
+      )
+      gitS(["add", "clean.ts"])
+      const explicit = runCli(["--staged"], suppDiffDir)
+      check("supp-diff: явный список правил в новой директиве подавляет [exit 0]", explicit.status === 0, explicit.out)
+      check("supp-diff: vend/suppression-added [advisory] в диффе", explicit.out.includes("vend/suppression-added"), explicit.out)
+      check("supp-diff: vend/suppression-used [advisory] в диффе", explicit.out.includes("vend/suppression-used"), explicit.out)
       writeFileSync(
         join(suppDiffDir, "clean.ts"),
         "const x = 1\n// stop-ai-slop-ignore-file multi-line-comment changelog-marker\n// стало иначе\n// и ещё было\n",
       )
       gitS(["add", "clean.ts"])
-      const explicit = runCli(["--staged"], suppDiffDir)
-      check("supp-diff: явный список правил в новой директиве подавляет [exit 0]", explicit.status === 0, explicit.out)
+      const noReason = runCli(["--staged"], suppDiffDir)
+      check("supp-diff: директива без причины в диффе инертна", noReason.out.includes("vend/self-suppression") && noReason.out.includes("changelog-marker"), noReason.out)
+      writeFileSync(
+        join(suppDiffDir, "clean.ts"),
+        "const x = 1\n// stop-ai-slop-ignore-file vend/bogus-rule,changelog-marker -- unknown ids invalidate the directive\n// стало иначе\n// и ещё было\n",
+      )
+      gitS(["add", "clean.ts"])
+      const unknownId = runCli(["--staged"], suppDiffDir)
+      check("supp-diff: unknown-id инвалидирует директиву в диффе", unknownId.out.includes("vend/self-suppression") && unknownId.out.includes("changelog-marker"), unknownId.out)
     } finally {
       rmSync(suppDiffDir, { recursive: true, force: true })
     }

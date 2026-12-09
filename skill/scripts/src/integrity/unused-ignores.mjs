@@ -2,7 +2,11 @@ import { toRel } from "../runtime/paths.mjs"
 import { UNSUPPRESSIBLE_RULES } from "../rules.mjs"
 import { PROFILES, inlineMarkerAt, isCommentLine, profileFor, stripCommentMarker } from "../profiles.mjs"
 import { makeLineClassifier } from "../runtime/classify.mjs"
-import { directiveHead, rulesOfTail } from "../markers.mjs"
+import { directiveHead } from "../markers.mjs"
+import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
+import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
+
+
 import { detectCommentSlop } from "../detect.mjs"
 import { checkForbiddenCapabilities } from "../arch/advanced.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
@@ -24,10 +28,12 @@ function extractDirectives(lines, profile) {
       if (m !== null) body = raw.slice(m.idx + m.marker.length)
     }
     if (body === null) continue
-    const d = directiveHead(body)
-    if (d === null) continue
-    const ids = rulesOfTail(d.tail)
-    out.push({ lineIdx: i, lineNo: i + 1, kind: d.kind, ids, raw })
+    const head = directiveHead(body)
+    if (head === null) continue
+    const parsed = parseDirective((head.kind === "next" ? "stop-ai-slop-ignore-next-line" : head.kind === "file" ? "stop-ai-slop-ignore-file" : "stop-ai-slop-ignore-line") + head.tail, layeredKnownRule)
+    // dead directives (blanket, unknown ids) suppress nothing, so they are always unused
+    const ids = parsed === null || !(parsed.valid || parsed.legacyOk) ? new Set() : parsed.ids
+    out.push({ lineIdx: i, lineNo: i + 1, kind: head.kind, ids, raw })
   }
   return out
 }
@@ -58,14 +64,14 @@ export function checkUnusedIgnoresFile(rel, lines, opts = {}) {
   for (const d of directives) {
     const matchesTarget = (f) => {
       if (UNSUPPRESSIBLE_RULES.has(f.rule)) return false
-      if (d.ids !== null && !d.ids.has(f.rule)) return false
+      if (!d.ids.has(f.rule)) return false
       if (d.kind === "file") return true
       if (d.kind === "line") return f.lineNo === d.lineNo
       if (d.kind === "next") return f.lineNo === d.lineNo + 1
       return false
     }
     if (!allFindings.some(matchesTarget)) {
-      const scope = d.ids === null ? "all rules" : [...d.ids].join(", ")
+      const scope = d.ids.size === 0 ? "no live rules" : [...d.ids].join(", ")
       findings.push({
         rel: normRel,
         rule: "integrity/unused-ignore",

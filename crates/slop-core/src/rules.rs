@@ -131,6 +131,22 @@ pub const RULES: &[RuleMeta] = &[
         instead_en: "list the rules explicitly or land the directive as a separate edit",
     },
     RuleMeta {
+        id: "vend/suppression-added",
+        severity: Severity::Advisory,
+        message: "в диффе появилась новая директива подавления",
+        message_en: "a new suppression directive appeared in the diff",
+        why_en: "Every new directive is a spot where the detector stops seeing the code. A valid directive is legitimate, but a reviewer should see the fact of its appearance and its justification.",
+        instead_en: "nothing — this is an audit note; if the suppression is unneeded, delete the directive",
+    },
+    RuleMeta {
+        id: "vend/suppression-used",
+        severity: Severity::Advisory,
+        message: "директива подавления скрыла находку на добавленной строке",
+        message_en: "a suppression directive hid a finding on an added line",
+        why_en: "A suppression fired on new code: the finding would exist without the directive. A reviewer should see what exactly is hidden, regardless of the directive's age.",
+        instead_en: "nothing — this is an audit note; if the hidden finding matters, remove the directive or fix the code",
+    },
+    RuleMeta {
         id: "vend/cjk-noise",
         severity: Severity::Warning,
         message: "CJK-иероглифы склеены с латиницей или цифрами в коде (артефакт генерации)",

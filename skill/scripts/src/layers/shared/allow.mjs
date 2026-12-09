@@ -1,10 +1,14 @@
-/** Shared slop-allow directive parsing; callers pass their directive regex. */
-export function parseAllowTokens(line, re) {
+import { layeredKnownRule, validateAliasIds } from "./suppression.mjs"
+
+/** Shared slop-allow directive parsing; callers pass their directive regex. Blank lists and junk ids are inert. */
+export function parseAllowTokens(line, re, knownRule = layeredKnownRule) {
   const m = re.exec(line ?? "")
   if (m === null) return null
-  const body = (m[1] ?? m[2] ?? "").trim()
-  if (body === "") return new Set(["*"])
-  return new Set(body.split(/[\s,]+/).filter(Boolean))
+  // the ignore-form capture class swallows the reason tail; the rule list ends at the `--` separator
+  const body = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? "").split("--")[0].trim()
+  if (body === "") return null
+  const v = validateAliasIds(body.split(/[\s,]+/).filter(Boolean), knownRule)
+  return v.valid ? v.ids : null
 }
 
 export function isAllowedLine(lines, idx, ruleId, fileAllows, re) {

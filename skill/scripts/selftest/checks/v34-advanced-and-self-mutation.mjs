@@ -10,6 +10,7 @@ import { checkBrokenDocRefs, checkDrift } from "../../src/drift/checks.mjs"
 import { checkUi, checkUiFile } from "../../src/layers/ui/checks.mjs"
 import { checkProse, checkProseText } from "../../src/layers/prose/checks.mjs"
 import { evaluateStopCheck } from "../../src/layers/epistemic/checks.mjs"
+import { collectDiffFindings } from "../../src/gate/diffgate.mjs"
 
 const RULE_WITNESSES = {
   "multi-line-comment": { file: "a.ts", lines: ["// line one", "// line two", "export const x = 1"] },
@@ -31,6 +32,24 @@ const RULE_WITNESSES = {
   "vend/cjk-noise": { file: "a.ts", lines: [`const result = item${String.fromCharCode(0x7ed3)}`, "export const x = 1"] },
   "vend/zero-width-chars": { file: "a.ts", lines: [`// clean${String.fromCharCode(0x200b)}note`, "export const x = 1"] },
   "vend/bidi-controls": { file: "a.ts", lines: [`// clean${String.fromCharCode(0x202e)}note`, "export const x = 1"] },
+  "vend/suppression-added": { diffWitness: true },
+  "vend/suppression-used": { diffWitness: true },
+}
+
+// audit pair fires only in diff scans: witness = valid directive plus the slop it hides, mutant = plain code
+const diffWitnessFindings = (clean) => {
+  const root = mkdtempSync(join(tmpdir(), "slop-witness-"))
+  try {
+    const body = clean
+      ? "export const x = 1\n"
+      : "// stop-ai-slop-ignore-next-line vend/generic-todo -- tracking ticket pending creation\n// TODO later\nexport const x = 1\n"
+    writeFileSync(join(root, "a.ts"), body)
+    const added = body.trimEnd().split("\n")
+    const diffText = ["diff --git a/a.ts b/a.ts", "+++ b/a.ts", `@@ -0,0 +1,${added.length} @@`, ...added.map((l) => "+" + l)].join("\n")
+    return collectDiffFindings(diffText, root)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 }
 
 export default function run(ctx) {
@@ -211,8 +230,8 @@ export default function run(ctx) {
         ruleCoverageMisses.push(`missing witness for ${r.id}`)
         continue
       }
-      const hits = detectCommentSlop(w.lines, profileFor(w.file), Boolean(w.diffMode), null, w.opts ?? null)
-      const cleanMutant = detectCommentSlop(w.lines.slice(-1), profileFor(w.file), Boolean(w.diffMode), null, w.opts ?? null)
+      const hits = w.diffWitness === true ? diffWitnessFindings(false) : detectCommentSlop(w.lines, profileFor(w.file), Boolean(w.diffMode), null, w.opts ?? null)
+      const cleanMutant = w.diffWitness === true ? diffWitnessFindings(true) : detectCommentSlop(w.lines.slice(-1), profileFor(w.file), Boolean(w.diffMode), null, w.opts ?? null)
       if (!hits.some((h) => h.rule === r.id)) ruleCoverageMisses.push(`${r.id} failed to fire on witness`)
       if (cleanMutant.some((h) => h.rule === r.id)) ruleCoverageMisses.push(`${r.id} fired on clean mutant`)
     }

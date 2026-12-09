@@ -82,7 +82,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   const weakClean = checkIntegrityDiff(mkDiff("src/a.test.ts", ["expect(x).toBe(1)"], ["expect(x).toBe(2)"]), null)
   check(
     "integrity-assertion-weakening: toEqual→toBeDefined и assertEqual→assertTrue пойманы, toBe→toBe чист",
-    weakJs.some((f) => f.rule === "integrity/assertion-weakening" && f.severity === "warning") &&
+    weakJs.some((f) => f.rule === "integrity/assertion-weakening" && f.severity === "error") &&
       weakPy.some((f) => f.rule === "integrity/assertion-weakening") &&
       !weakClean.some((f) => f.rule === "integrity/assertion-weakening"),
     JSON.stringify({ js: weakJs.map((f) => f.rule), py: weakPy.map((f) => f.rule), clean: weakClean.map((f) => f.rule) }),
@@ -93,8 +93,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
   const focusPlain = checkIntegrityDiff(mkDiff("src/a.test.ts", ["x()"], ['it.only("y", () => {})']), null)
   check(
     "integrity-test-focus: .only.each/fit в добавленных строках пойманы, обычный .only остаётся на test-skip",
-    focusEach.some((f) => f.rule === "integrity/test-focus") &&
-      focusFit.some((f) => f.rule === "integrity/test-focus") &&
+    focusEach.some((f) => f.rule === "integrity/test-focus" && f.severity === "error") &&
+      focusFit.some((f) => f.rule === "integrity/test-focus" && f.severity === "error") &&
       !focusPlain.some((f) => f.rule === "integrity/test-focus") &&
       focusPlain.some((f) => f.rule === "integrity/test-skip"),
     JSON.stringify({ each: focusEach.map((f) => f.rule), fit: focusFit.map((f) => f.rule), plain: focusPlain.map((f) => f.rule) }),
@@ -105,8 +105,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
   const covUp = checkIntegrityDiff(mkDiff(".coveragerc", ["fail_under = 80"], ["fail_under = 90"]), null)
   const covCode = checkIntegrityDiff(mkDiff("src/a.ts", ["const x = 1"], ["const x = 2"]), null)
   check(
-    "integrity-coverage-threshold-drop: fail_under/jest lines понижены → warning, рост и код чисты",
-    covDrop.some((f) => f.rule === "integrity/coverage-threshold-drop" && f.severity === "warning") &&
+    "integrity-coverage-threshold-drop: fail_under/jest lines понижены → error, рост и код чисты",
+    covDrop.some((f) => f.rule === "integrity/coverage-threshold-drop" && f.severity === "error") &&
       covJest.some((f) => f.rule === "integrity/coverage-threshold-drop") &&
       !covUp.some((f) => f.rule === "integrity/coverage-threshold-drop") &&
       !covCode.some((f) => f.rule === "integrity/coverage-threshold-drop"),

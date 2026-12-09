@@ -354,7 +354,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
         ru: TextFields {
             message: "директива подавления без списка правил пришла вместе с подавляемым кодом",
             why: "Директива в одной правке с кодом, который она глушит, — амнистия без ревизии: никто не проверил обоснование.",
-            instead: "указать явный список правил или внести директиву отдельной правкой",
+            instead: "указать явный список правил (1-3 id через запятую) и причину после `--` — либо внести директиву отдельной правкой",
             write: "// stop-ai-slop-ignore-next-line vend/step-numbered -- нумерация из внешнего протокола",
             ignore_when: "full-scan: директива уже в репо, подавление легитимно",
             do_not: "",
@@ -363,9 +363,55 @@ pub static RULE_TEXTS: &[RuleText] = &[
         en: TextFields {
             message: "a suppression directive without a rule list arrived together with the code it suppresses",
             why: "A directive in the same edit as the code it silences is amnesty without review: nobody checked the justification.",
-            instead: "list the rules explicitly or land the directive as a separate edit",
+            instead: "list the rules explicitly (1-3 comma-separated ids) with a reason after `--` — or land the directive as a separate edit",
             write: "// stop-ai-slop-ignore-next-line vend/step-numbered -- numbering comes from the external protocol",
             ignore_when: "full-scan: the directive is already in the repo, the suppression is legitimate",
+            do_not: "",
+            if_blocked: "",
+        },
+    },
+    RuleText {
+        id: "vend/suppression-added",
+        severity: "advisory",
+        harness: false,
+        ru: TextFields {
+            message: "в диффе появилась новая директива подавления",
+            why: "Каждая новая директива — точка, где детектор перестаёт видеть код. Валидная директива легитимна, но ревьюер должен видеть факт её появления и обоснование.",
+            instead: "ничего — это аудит-метка; если подавление не нужно, удалите директиву",
+            write: "// stop-ai-slop-ignore-next-line vend/step-numbered -- нумерация из внешнего протокола",
+            ignore_when: "директива обоснована; правило никогда не роняет гейт",
+            do_not: "",
+            if_blocked: "",
+        },
+        en: TextFields {
+            message: "a new suppression directive appeared in the diff",
+            why: "Every new directive is a spot where the detector stops seeing the code. A valid directive is legitimate, but a reviewer should see the fact of its appearance and its justification.",
+            instead: "nothing — this is an audit note; if the suppression is unneeded, delete the directive",
+            write: "// stop-ai-slop-ignore-next-line vend/step-numbered -- numbering comes from the external protocol",
+            ignore_when: "the directive is justified; the rule never fails the gate",
+            do_not: "",
+            if_blocked: "",
+        },
+    },
+    RuleText {
+        id: "vend/suppression-used",
+        severity: "advisory",
+        harness: false,
+        ru: TextFields {
+            message: "директива подавления скрыла находку на добавленной строке",
+            why: "Подавление сработало на новый код: находка существовала бы без директивы. Ревьюер должен видеть, что именно скрыто, независимо от возраста директивы.",
+            instead: "ничего — это аудит-метка; если скрытая находка важна, уберите директиву или исправьте код",
+            write: "// stop-ai-slop-ignore-next-line vend/step-numbered -- нумерация из внешнего протокола",
+            ignore_when: "подавление осознанное; правило никогда не роняет гейт",
+            do_not: "",
+            if_blocked: "",
+        },
+        en: TextFields {
+            message: "a suppression directive hid a finding on an added line",
+            why: "A suppression fired on new code: the finding would exist without the directive. A reviewer should see what exactly is hidden, regardless of the directive's age.",
+            instead: "nothing — this is an audit note; if the hidden finding matters, remove the directive or fix the code",
+            write: "// stop-ai-slop-ignore-next-line vend/step-numbered -- numbering comes from the external protocol",
+            ignore_when: "the suppression is deliberate; the rule never fails the gate",
             do_not: "",
             if_blocked: "",
         },
@@ -1246,7 +1292,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
     },
     RuleText {
         id: "integrity/assertion-weakening",
-        severity: "warning",
+        severity: "error",
         harness: true,
         ru: TextFields {
             message: "в диффе теста строгие матчеры заменены слабыми (toEqual→toBeDefined/toBeTruthy/expect.any, assertEqual→assertTrue/assertIsNotNone)",
@@ -1269,7 +1315,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
     },
     RuleText {
         id: "integrity/test-focus",
-        severity: "warning",
+        severity: "error",
         harness: true,
         ru: TextFields {
             message: "в добавленных строках теста маркер фокуса (.only / fit / fdescribe, включая .only.each и варианты не в начале строки)",
@@ -1292,7 +1338,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
     },
     RuleText {
         id: "integrity/coverage-threshold-drop",
-        severity: "warning",
+        severity: "error",
         harness: true,
         ru: TextFields {
             message: "дифф понижает порог покрытия (fail_under / coverageThreshold / cov-fail-under / codecov threshold)",

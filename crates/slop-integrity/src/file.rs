@@ -268,15 +268,32 @@ pub fn is_test_file(rel: &str) -> bool {
     regex_match(test_file(), &rel.replace('\\', "/"))
 }
 
+// canonical grammar: 1-3 known ids, blanket inert, unknown ids invalidate; full-scans skip the `--` reason (legacy)
+fn directive_known_id(id: &str) -> bool {
+    slop_core::find_core_rule(id).is_some()
+        || id == "arch/forbidden-capability"
+        || id.starts_with("integrity/")
+        || id.starts_with("arch/")
+}
+
 fn directive_matches(raw: &str, rule: &str) -> bool {
     let Some(groups) = captures(ignore_directive(), raw) else {
         return false;
     };
+    // the capture class swallows the `-- reason` tail; the rule list ends at the separator
     let list = trim(&groups[0]);
-    list.is_empty()
-        || list
-            .split(|c: char| js_whitespace(c) || c == ',')
-            .any(|id| id == rule)
+    let list = list.split("--").next().unwrap_or("");
+    let tokens: Vec<_> = list
+        .split(|c: char| js_whitespace(c) || c == ',')
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens.is_empty() || tokens.len() > 3 {
+        return false;
+    }
+    if tokens.iter().any(|t| !directive_known_id(t)) {
+        return false;
+    }
+    tokens.iter().any(|id| *id == rule)
 }
 fn is_suppressed(lines: &[&str], index: usize, rule: &str) -> bool {
     lines.iter().take(25).any(|line| {

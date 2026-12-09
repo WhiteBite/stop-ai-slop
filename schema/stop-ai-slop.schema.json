@@ -29,6 +29,11 @@
       "type": "boolean",
       "description": "true отключает эксемпт сгенерированных файлов: сгенерированный код линтуется как обычный."
     },
+    "suppressionModel": {
+      "type": "string",
+      "enum": ["legacy", "strict"],
+      "description": "legacy (default in v2): pre-existing directives with a rule list but no reason still suppress in full scans; strict: only fully valid directives suppress, invalid ones are flagged."
+    },
     "ticketPattern": {
       "type": "string",
       "minLength": 1,
@@ -38,7 +43,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(multi-line-comment|changelog-marker|long-comment|vend/step-numbered|vend/section-divider|vend/markdown-in-comment|vend/this-function-opener|vend/file-summary-header|vend/generic-todo|vend/ticket-ref|vend/cross-file-ref|vend/obvious-comment|vend/ai-plan-narration|vend/ai-vocab-density|vend/research-citation|vend/self-suppression|vend/cjk-noise|vend/zero-width-chars|vend/bidi-controls)$": {
+        "^(multi-line-comment|changelog-marker|long-comment|vend/step-numbered|vend/section-divider|vend/markdown-in-comment|vend/this-function-opener|vend/file-summary-header|vend/generic-todo|vend/ticket-ref|vend/cross-file-ref|vend/obvious-comment|vend/ai-plan-narration|vend/ai-vocab-density|vend/research-citation|vend/self-suppression|vend/suppression-added|vend/suppression-used|vend/cjk-noise|vend/zero-width-chars|vend/bidi-controls)$": {
           "type": "string",
           "enum": [
             "error",

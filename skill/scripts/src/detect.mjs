@@ -26,10 +26,10 @@ import {
   isLicenseRun,
   isObviousComment,
   isResearchCitation,
-  rulesOfTail,
   weakMarkerHits,
   zeroWidthHit,
 } from "./markers.mjs"
+import { directiveSuppresses, parseDirective, validateDirectivePositions } from "./layers/shared/suppression.mjs"
 import {
   MAX_COMMENT_LENGTH,
   PROFILES,
@@ -70,16 +70,21 @@ const directiveOf = (line, profile, cls) => {
   }
   return body === null ? null : directiveHead(body)
 }
-export function fileSuppressIds(lines, profile = PROFILES.legacy) {
+export function fileSuppressIds(lines, profile = PROFILES.legacy, model = "legacy", diffMode = false) {
   const classify = makeClassify(profile)
   const clss = lines.map((l) => classify(l ?? ""))
-  let scoped = null
+  const parsed = []
   for (let i = 0; i < lines.length; i++) {
     const d = directiveOf(lines[i] ?? "", profile, clss[i])
     if (d === null || d.kind !== "file") continue
-    const ids = rulesOfTail(d.tail)
-    if (ids === null) return null
-    scoped = scoped === null ? new Set(ids) : new Set([...scoped, ...ids])
+    const p = parseDirective("stop-ai-slop-ignore-file" + d.tail)
+    if (p !== null) parsed.push({ ...p, lineNo: i + 1 })
+  }
+  validateDirectivePositions(parsed)
+  let scoped = null
+  for (const p of parsed) {
+    if (!directiveSuppresses(p, model, diffMode)) continue
+    scoped = scoped === null ? new Set(p.ids) : new Set([...scoped, ...p.ids])
   }
   return scoped
 }
@@ -88,28 +93,46 @@ export function fileSuppressions(lines, profile = PROFILES.legacy) {
   const clss = lines.map((l) => classify(l ?? ""))
   return collectSuppressions(lines, clss, profile, false)
 }
-export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diffMode = false, directives = null) {
+// post-image directives of a diff scan: strict validation, perLine keys are absolute line numbers
+export function postImageSuppressions(lines, profile = PROFILES.legacy) {
+  const classify = makeClassify(profile)
+  const clss = lines.map((l) => classify(l ?? ""))
+  return collectSuppressions(lines, clss, profile, true)
+}
+export function suppressedByPostImage(suppress, rule, lineNo) {
+  if (UNSUPPRESSIBLE_RULES.has(rule)) return false
+  if (suppress.fileScoped !== null && suppress.fileScoped.has(rule)) return true
+  const s = suppress.perLine.get(lineNo)
+  return s !== undefined && s !== null && s.has(rule)
+}
+export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diffMode = false, directives = null, model = "legacy") {
   const dirs = directives ?? lines.map((l, i) => directiveOf(l ?? "", profile, clss[i]))
+  const parsed = []
+  for (let i = 0; i < lines.length; i++) {
+    const d = dirs[i]
+    if (d === null || d === undefined) continue
+    const p = parseDirective((d.kind === "next" ? "stop-ai-slop-ignore-next-line" : d.kind === "file" ? "stop-ai-slop-ignore-file" : "stop-ai-slop-ignore-line") + d.tail)
+    if (p !== null) parsed.push({ ...p, lineNo: i + 1 })
+  }
+  validateDirectivePositions(parsed)
   const perLine = new Map()
   let fileAll = false
   let fileScoped = null
   const selfSuppress = []
-  for (let i = 0; i < lines.length; i++) {
-    const d = dirs[i]
-    if (d === null || d === undefined) continue
-    const ids = rulesOfTail(d.tail)
-    if (diffMode && (ids === null || ids.size === 0)) {
-      selfSuppress.push(i + 1)
+  for (const d of parsed) {
+    const i = d.lineNo - 1
+    if (!directiveSuppresses(d, model, diffMode)) {
+      // diff scans and strict model surface invalid directives; legacy full-scan keeps them silently inert
+      if (diffMode || model === "strict") selfSuppress.push(i + 1)
       continue
     }
     if (d.kind === "file") {
-      if (ids === null) fileAll = true
-      else fileScoped = fileScoped === null ? new Set(ids) : new Set([...fileScoped, ...ids])
+      fileScoped = fileScoped === null ? new Set(d.ids) : new Set([...fileScoped, ...d.ids])
     } else {
-      perLine.set(d.kind === "next" ? i + 2 : i + 1, ids)
+      perLine.set(d.kind === "next" ? i + 2 : i + 1, d.ids)
     }
   }
-  return { fileAll, fileScoped, perLine, selfSuppress }
+  return { fileAll, fileScoped, perLine, selfSuppress, parsed }
 }
 const scanContext = (addedLines, profile, diffMode, fileSuppress, options) => {
   const maxCommentLength = options?.maxLength ?? MAX_COMMENT_LENGTH
@@ -119,7 +142,7 @@ const scanContext = (addedLines, profile, diffMode, fileSuppress, options) => {
   const classify = makeClassify(profile)
   const clss = lines.map((l) => classify(l))
   const directives = lines.map((l, i) => directiveOf(l, profile, clss[i]))
-  const suppress = collectSuppressions(lines, clss, profile, diffMode, directives)
+  const suppress = collectSuppressions(lines, clss, profile, diffMode, directives, options?.suppressionModel ?? "legacy")
   const ctx = {
     profile,
     diffMode,

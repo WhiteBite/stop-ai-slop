@@ -116,7 +116,7 @@ node skill/scripts/scan.mjs --help              # help for all flags
 
 Installed via npm (`npm i -D stop-ai-slop`), every `node skill/scripts/scan.mjs …` command above is also available as `npx stop-ai-slop …`.
 
-Suppression directives: `// stop-ai-slop-ignore-next-line [rule-id]` (next line), `// stop-ai-slop-ignore-line [rule-id]` (current line), `// stop-ai-slop-ignore-file` (whole file); after `--` give a reason. Directives are honored only in real comment segments — the same text inside a string literal does not suppress anything.
+Suppression directives follow a strict grammar: `// stop-ai-slop-ignore-next-line <rule-id>[,<rule-id>...] -- <reason>` (also `-line` for the current line, `-file` for the whole file). The rule list is mandatory (1-3 ids, comma-separated; a blanket suppress-all is inert), an unknown id invalidates the whole directive, and `--` must be followed by a reason of at least 12 characters and two words. `ignore-file` is honored only within the first 25 lines of a file, at most once. In diff scans (`--staged`/`--diff`) only fully valid directives suppress; invalid ones are flagged as `vend/self-suppression`, while valid new directives raise the advisory `vend/suppression-added` and any finding they hide on an added line raises `vend/suppression-used`. In full scans the legacy migration model applies: pre-existing directives with a correct rule list but no reason still suppress (`suppressionModel: legacy`, the v2 default); `suppressionModel: strict` honors only valid directives and flags the invalid ones. Directives are honored only in real comment segments — the same text inside a string literal does not suppress anything.
 
 Exit 1 — there are error findings outside the baseline; otherwise 0. Exit 2 — a usage, git, or safety/read error (for example a bad flag, nonexistent ref, or unsafe baseline).
 
@@ -693,6 +693,8 @@ Comment syntax comes from a language profile, not a single shared list: `#` is a
 | `vend/ai-vocab-density` | warning | 3+ distinct AI-vocabulary words (delve, pivotal, tapestry...) in the file's comments |
 | `vend/research-citation` | warning | a research citation in a comment — code is not a bibliography |
 | `vend/self-suppression` | warning | a suppression directive without a rule list arrived together with the code it suppresses |
+| `vend/suppression-added` | advisory | a new suppression directive appeared in the diff |
+| `vend/suppression-used` | advisory | a suppression directive hid a finding on an added line |
 | `vend/cjk-noise` | warning | CJK characters glued to Latin letters or digits in the code part of a line (a generation artifact) |
 | `vend/zero-width-chars` | error | an invisible zero-width character (U+200B, U+200C, U+200D, U+2060, U+FEFF) |
 | `vend/bidi-controls` | error | BiDi controls (U+202A-U+202E, U+2066-U+2069) on any line, and directional marks (U+200E, U+200F) in code |

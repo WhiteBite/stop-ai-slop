@@ -77,7 +77,8 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
       Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from("// было так, стало иначе\nconst x = 1\n", "utf16le").swap16()]),
     )
     writeFileSync(join(dir, "supp.ts"), "// stop-ai-slop-ignore-next-line changelog-marker\n// стало иначе\nconst x = 1\n")
-    writeFileSync(join(dir, "suppfile.ts"), "// stop-ai-slop-ignore-file\n// стало иначе\n// и ещё было\nconst x = 1\n")
+    writeFileSync(join(dir, "suppfile.ts"), "// stop-ai-slop-ignore-file changelog-marker,multi-line-comment\n// стало иначе\n// и ещё было\nconst x = 1\n")
+    writeFileSync(join(dir, "suppblanket.ts"), "const y = 2\n// stop-ai-slop-ignore-file\n// было так, стало иначе\nconst x = 1\n")
     writeFileSync(join(dir, "supp2.ts"), "// stop-ai-slop-ignore-next-line -- было легаси\n// стало иначе\nconst x = 1\n")
     writeFileSync(
       join(dir, "jsdoc-doc.ts"),
@@ -393,7 +394,8 @@ export async function runCorePart1({ check, runCli, selfPath, dir }) {
     check("utf16: changelog-marker в UTF-16 файле [error]", byRel("utf16.ts").some((f) => f.rule === "changelog-marker"), byRel("utf16.ts"))
     check("utf16be: changelog-marker в UTF-16BE файле [error]", byRel("utf16be.ts").some((f) => f.rule === "changelog-marker"), byRel("utf16be.ts"))
     check("supp: ignore-next-line гасит changelog-marker", !byRel("supp.ts").some((f) => f.rule === "changelog-marker"), byRel("supp.ts"))
-    check("supp: ignore-file гасит всё", byRel("suppfile.ts").length === 0, byRel("suppfile.ts"))
+    check("supp: ignore-file гасит перечисленные правила", byRel("suppfile.ts").length === 0, byRel("suppfile.ts"))
+    check("supp: blanket ignore-file инертен", byRel("suppblanket.ts").some((f) => f.rule === "changelog-marker"), byRel("suppblanket.ts"))
     check("supp: директива с причиной не флагает сама себя", byRel("supp2.ts").length === 0, byRel("supp2.ts"))
     check("jsdoc: контрактный JSDoc не блокируется", !byRel("jsdoc-doc.ts").some((f) => f.severity === "error"), byRel("jsdoc-doc.ts"))
     check("doclong: длинная строка docstring не блокируется", !byRel("doclong.py").some((f) => f.rule === "long-comment"), byRel("doclong.py"))

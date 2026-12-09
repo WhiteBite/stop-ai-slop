@@ -28,6 +28,7 @@ export const CONFIG_KEYS = [
   "contextTokenError",
   "importReports",
   "metaArtifactPaths",
+  "suppressionModel",
   "configVersion",
 ]
 
@@ -298,6 +299,13 @@ function applyScalarConfigKey(config, key, value, path, i) {
     config[key] = value === "true"
     return true
   }
+  if (key === "suppressionModel") {
+    if (value !== "legacy" && value !== "strict") {
+      throw new Error(T("configSuppressionModel", path, lineNo, value))
+    }
+    config.suppressionModel = value
+    return true
+  }
   if (key === "ticketPattern") {
     if (value === "") {
       throw new Error(T("configTicketEmpty", path, lineNo))
@@ -337,6 +345,7 @@ function emptyConfig(legacy) {
     contextTokenError: null,
     importReports: [],
     metaArtifactPaths: [],
+    suppressionModel: "legacy",
     configVersion: legacy ? 2 : null,
   }
 }
@@ -478,6 +487,7 @@ export function configOptions(config) {
   const opts = {}
   if (config.maxCommentLength !== null) opts.maxLength = config.maxCommentLength
   if (config.ticketPattern !== null) opts.ticketPattern = config.ticketPattern
+  if (config.suppressionModel !== null && config.suppressionModel !== undefined) opts.suppressionModel = config.suppressionModel
   return Object.keys(opts).length === 0 ? null : opts
 }
 export function applyRuleConfig(findings, config) {

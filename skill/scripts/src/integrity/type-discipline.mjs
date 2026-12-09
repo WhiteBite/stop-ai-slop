@@ -1,3 +1,4 @@
+import { isDirectiveText } from "../layers/shared/suppression.mjs"
 export const TS_EXT_RE = /\.(?:[cm]?ts|tsx)$/i
 export const PY_EXT_RE = /\.py$/i
 export const SAFETY_RE = /(?:\/\/|#)\s*SAFETY\s*:\s*\S/i
@@ -33,7 +34,7 @@ export function checkTypeDisciplineLines(rel, lines, opts = {}) {
     const raw = lines[i] ?? ""
     const trimmed = raw.trim()
     if (trimmed === "" || trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*") || trimmed.startsWith("#")) continue
-    if (/stop-ai-slop-ignore-line/i.test(raw)) continue
+    if (isDirectiveText(raw)) continue
     if (hasSafetyComment(lines, i)) continue
 
     const code = stripStringsForTypes(raw).replace(/\/\/.*$/, "").replace(/#.*$/, "")

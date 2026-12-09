@@ -12,6 +12,10 @@ import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isS
 import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
+import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
+import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
+
+
 
 export const TEST_FILE_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)test_[^/]+\.py$/i
@@ -138,29 +142,32 @@ export function isTestFile(rel) {
 }
 
 
+// integrity full-scans honor legacy directives: valid or list-correct without a reason; blanket is dead everywhere
+const directiveCoverage = (raw, ruleId) => {
+  const start = raw.indexOf("stop-ai-slop-ignore-")
+  if (start === -1) return null
+  const d = parseDirective(raw.slice(start), layeredKnownRule)
+  if (d === null || !(d.valid || d.legacyOk)) return null
+  return d
+}
+
 function isRuleSuppressed(lines, idx, ruleId) {
-  const check = (raw) => {
+  const check = (raw, kinds) => {
     if (!raw) return false
-    const m = IGNORE_DIRECTIVE_RE.exec(raw)
-    if (m === null) return false
-    const list = (m[1] ?? "").trim()
-    if (list === "") return true
-    return list.split(/[\s,]+/).includes(ruleId)
+    const d = directiveCoverage(raw, ruleId)
+    if (d === null || !kinds.includes(d.kind)) return false
+    return d.ids.has(ruleId)
   }
-  if (check(lines[idx])) return true
-  if (idx > 0 && /stop-ai-slop-ignore-next-line/i.test(lines[idx - 1] ?? "") && check(lines[idx - 1])) return true
+  if (check(lines[idx], ["line", "file"])) return true
+  if (idx > 0 && check(lines[idx - 1], ["next", "file"])) return true
   return false
 }
 
 function hasFileSuppress(lines, ruleId) {
   const limit = Math.min(lines.length, 25)
   for (let i = 0; i < limit; i++) {
-    const raw = lines[i] ?? ""
-    if (!/stop-ai-slop-ignore-file/i.test(raw)) continue
-    const m = IGNORE_DIRECTIVE_RE.exec(raw)
-    if (m === null) continue
-    const list = (m[1] ?? "").trim()
-    if (list === "" || list.split(/[\s,]+/).includes(ruleId)) return true
+    const d = directiveCoverage(lines[i] ?? "", ruleId)
+    if (d !== null && d.kind === "file" && d.ids.has(ruleId)) return true
   }
   return false
 }
@@ -623,7 +630,7 @@ function testFileDiffFindings(rel, entry) {
       findings.push({
         rel,
         rule: "integrity/assertion-weakening",
-        severity: "warning",
+        severity: "error",
         lineNo: weakAdded[0].lineNo,
         lines: [weakAdded[0].text],
         reason: `strict matcher(s) ${removedStrict}→${addedStrict}, loose matcher(s) added: ${weakAdded.length}`,
@@ -636,7 +643,7 @@ function testFileDiffFindings(rel, entry) {
     findings.push({
       rel,
       rule: "integrity/test-focus",
-      severity: "warning",
+      severity: "error",
       lineNo: a.lineNo,
       lines: [a.text],
       reason: `focused test marker (.only/fit/fdescribe): ${a.text.trim().slice(0, 60)}`,
@@ -697,7 +704,7 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
             findings.push({
               rel,
               rule: "integrity/coverage-threshold-drop",
-              severity: "warning",
+              severity: "error",
               lineNo: a.lineNo,
               lines: [a.text],
               reason: `coverage threshold lowered (${r.text.trim().slice(0, 40)} → ${a.text.trim().slice(0, 40)})`,

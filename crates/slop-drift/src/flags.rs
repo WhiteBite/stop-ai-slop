@@ -20,6 +20,10 @@ pub const KNOWN_FLAGS: &[&str] = &[
     "--dry-run",
     "--baseline-write",
     "--baseline-prune",
+    "--force",
+    "--merge",
+    "--reset",
+    "--allow-local-paths",
     "--bench",
     "--bench-write",
     "--detbench",
@@ -97,4 +101,6 @@ pub const KNOWN_FLAGS: &[&str] = &[
     "--layers",
     "--clone-min-lines",
     "--import",
+    "--path-base",
+    "--hook-failure",
 ];

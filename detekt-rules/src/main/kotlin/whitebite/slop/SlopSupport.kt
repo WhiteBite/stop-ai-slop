@@ -19,14 +19,16 @@ internal val KNOWN_RULE_IDS = setOf(
     "vend/cross-file-ref", "vend/file-summary-header", "vend/generic-todo", "vend/markdown-in-comment",
     "vend/obvious-comment", "vend/research-citation", "vend/section-divider", "vend/step-numbered",
     "vend/this-function-opener", "vend/zero-width-chars", "vend/self-suppression", "vend/ticket-ref",
+    "vend/suppression-added", "vend/suppression-used",
 )
 
 // (?U) — \s в JS юникодный (U+00A0), в Java по умолчанию ASCII
-internal fun rulesOfTail(tail: String): Set<String>? {
-    val tokens = tail.substringBefore("--").trim().split(Regex("""(?U)\s+""")).filter { it.isNotEmpty() }
-    // null = токенов нет (глушить всё на цели); пустой Set = токены есть, но ни один не валиден (инертно)
-    if (tokens.isEmpty()) return null
-    return tokens.filter { it in KNOWN_RULE_IDS }.toSet()
+// грамматика: 1-3 известных id, blanket инертен, неизвестный id инвалидирует; full-scan — причина не нужна (legacy)
+internal fun rulesOfTail(tail: String): Set<String> {
+    val tokens = tail.substringBefore("--").trim().split(Regex("""(?U)[\s,]+""")).filter { it.isNotEmpty() }
+    if (tokens.isEmpty() || tokens.size > 3) return emptySet()
+    if (tokens.any { it !in KNOWN_RULE_IDS }) return emptySet()
+    return tokens.toSet()
 }
 
 internal fun directiveHead(text: String): Directive? {
@@ -97,14 +99,15 @@ internal fun collectSuppressions(lines: List<String>, clss: List<LineCls>): Supp
     val perLine = HashMap<Int, Set<String>?>()
     var fileAll = false
     var fileScoped: LinkedHashSet<String>? = null
+    var fileSeen = false
     lines.forEachIndexed { i, line ->
         val d = directiveOf(line, clss[i]) ?: return@forEachIndexed
         val ids = rulesOfTail(d.tail)
+        if (ids.isEmpty()) return@forEachIndexed
         when (d.kind) {
             DirectiveKind.FILE ->
-                if (ids == null) {
-                    fileAll = true
-                } else {
+                if (i + 1 <= 25 && !fileSeen) {
+                    fileSeen = true
                     fileScoped = (fileScoped ?: LinkedHashSet<String>().also { fileScoped = it }).apply { addAll(ids) }
                 }
             DirectiveKind.NEXT -> perLine[i + 2] = ids

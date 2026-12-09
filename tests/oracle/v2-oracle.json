@@ -1007,7 +1007,7 @@
           "rel": ".github/workflows/ci.yml",
           "line": 1,
           "rule": "integrity/gha-unpinned",
-          "severity": "warning"
+          "severity": "error"
         },
         {
           "rel": ".github/workflows/ci.yml",
@@ -1074,7 +1074,7 @@
           "rel": "Dockerfile",
           "line": 3,
           "rule": "integrity/dockerfile-root",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1097,13 +1097,13 @@
           "rel": "deploy/pod.yaml",
           "line": 4,
           "rule": "integrity/k8s-privileged",
-          "severity": "warning"
+          "severity": "error"
         },
         {
           "rel": "deploy/pod.yaml",
           "line": 8,
           "rule": "integrity/k8s-privileged",
-          "severity": "warning"
+          "severity": "error"
         },
         {
           "rel": "deploy/pod.yaml",
@@ -1446,7 +1446,7 @@
           "rel": "src/auth.test.ts",
           "line": 1,
           "rule": "integrity/assertion-weakening",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1458,7 +1458,7 @@
           "rel": "tests/test_auth.py",
           "line": 1,
           "rule": "integrity/assertion-weakening",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1470,7 +1470,7 @@
           "rel": "src/auth.test.ts",
           "line": 2,
           "rule": "integrity/test-focus",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1482,7 +1482,7 @@
           "rel": "src/auth.test.ts",
           "line": 2,
           "rule": "integrity/test-focus",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1494,7 +1494,7 @@
           "rel": ".coveragerc",
           "line": 2,
           "rule": "integrity/coverage-threshold-drop",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },
@@ -1506,7 +1506,7 @@
           "rel": "jest.config.js",
           "line": 2,
           "rule": "integrity/coverage-threshold-drop",
-          "severity": "warning"
+          "severity": "error"
         }
       ]
     },

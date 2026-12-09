@@ -133,9 +133,9 @@ export const directiveHead = (text) => {
   if (m === null) return null
   return { kind: m[1] === "next-line" ? "next" : m[1], tail: m[2] }
 }
-// null = list-less tail (suppress-all on target); empty Set = tokens present but none valid (inert)
+// legacy tail shape kept for old callers; canonical validation lives in suppression.mjs
 export const rulesOfTail = (tail) => {
-  const tokens = tail.split("--")[0].trim().split(/\s+/).filter((w) => w !== "")
+  const tokens = tail.split("--")[0].trim().split(/[\s,]+/).filter((w) => w !== "")
   return tokens.length === 0 ? null : new Set(tokens.filter((w) => RULE_BY_ID.has(w) || DIRECTIVE_ONLY_RULE_IDS.has(w)))
 }
 export const LICENSE_HEAD = /^(?:\/\/+|\/\*+|\*+|\(\*+|<!--+|#+|;+|--+)\s*(?:copyright|licensed?|SPDX|all rights reserved|permission is hereby granted|public domain|MIT License)/i

@@ -134,23 +134,73 @@ pub(crate) fn is_directive(line: &str, class: LineClass, profile: &Profile) -> b
     directive(line, class, profile).is_some()
 }
 
-fn ids(tail: &str) -> Option<HashSet<String>> {
-    let list = tail.split("--").next().unwrap_or("");
-    let tokens: Vec<_> = list
-        .split(js_whitespace)
-        .filter(|s| !s.is_empty())
-        .collect();
-    if tokens.is_empty() {
-        None
-    } else {
-        Some(
-            tokens
-                .into_iter()
-                .filter(|s| find_core_rule(s).is_some() || *s == "arch/forbidden-capability")
-                .map(str::to_owned)
-                .collect(),
-        )
+pub(crate) struct Parsed {
+    kind: Kind,
+    ids: HashSet<String>,
+    valid: bool,
+    legacy_ok: bool,
+}
+
+const MAX_DIRECTIVE_RULE_IDS: usize = 3;
+const IGNORE_FILE_HEAD_LINES: usize = 25;
+const MIN_REASON_CODEPOINTS: usize = 12;
+
+fn reason_is_weak(reason: &str) -> bool {
+    let trimmed = reason.trim_matches(js_whitespace);
+    if trimmed.chars().count() < MIN_REASON_CODEPOINTS {
+        return true;
     }
+    let tokens = trimmed
+        .split(js_whitespace)
+        .filter(|t| t.chars().any(|c| c.is_alphanumeric()))
+        .count();
+    tokens < 2
+}
+
+fn is_rule_id(token: &str) -> bool {
+    let mut chars = token.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit())
+        && token
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '/' | '-'))
+}
+
+// canonical grammar: 1-3 known ids + `--` reason mandatory; legacy relaxes the reason, blanket/unknown ids dead
+fn parse(kind: Kind, raw_tail: &str) -> Parsed {
+    let mut tail = raw_tail.trim_end_matches(js_whitespace);
+    for closer in ["*/", "-->", "--}}"] {
+        if let Some(rest) = tail.strip_suffix(closer) {
+            tail = rest.trim_end_matches(js_whitespace);
+            break;
+        }
+    }
+    let (list_part, reason) = match tail.find("--") {
+        Some(idx) => (&tail[..idx], Some(tail[idx + 2..].trim_matches(js_whitespace).to_owned())),
+        None => (tail, None),
+    };
+    let tokens: Vec<_> = list_part
+        .split(|c: char| js_whitespace(c) || c == ',')
+        .filter(|t| !t.is_empty())
+        .collect();
+    let mut ids = HashSet::new();
+    let mut unknown = 0usize;
+    for t in &tokens {
+        if is_rule_id(t) && (find_core_rule(t).is_some() || *t == "arch/forbidden-capability") {
+            ids.insert((*t).to_owned());
+        } else {
+            unknown += 1;
+        }
+    }
+    let mut valid = !tokens.is_empty()
+        && tokens.len() <= MAX_DIRECTIVE_RULE_IDS
+        && unknown == 0;
+    match &reason {
+        None => valid = false,
+        Some(r) if reason_is_weak(r) => valid = false,
+        _ => {}
+    }
+    let legacy_ok = !tokens.is_empty() && tokens.len() <= MAX_DIRECTIVE_RULE_IDS && unknown == 0 && !ids.is_empty();
+    Parsed { kind, ids, valid, legacy_ok }
 }
 
 pub fn collect_suppressions(
@@ -170,23 +220,34 @@ pub fn collect_suppressions(
         per_line: HashMap::new(),
         self_suppress: Vec::new(),
     };
+    let mut file_seen = false;
     for (i, &line) in lines.iter().enumerate() {
         let Some((kind, tail)) = directive(line, classes[i], profile) else {
             continue;
         };
-        let ids = ids(tail);
-        if diff_mode && ids.as_ref().is_none_or(HashSet::is_empty) {
-            result.self_suppress.push(i + 1);
+        let mut parsed = parse(kind, tail);
+        if parsed.kind == Kind::File {
+            if i + 1 > IGNORE_FILE_HEAD_LINES || file_seen {
+                parsed.valid = false;
+                parsed.legacy_ok = false;
+            } else {
+                file_seen = true;
+            }
+        }
+        // diff scans validate strictly; legacy full-scan keeps invalid directives silently inert
+        let honored = if diff_mode { parsed.valid } else { parsed.valid || parsed.legacy_ok };
+        if !honored {
+            if diff_mode {
+                result.self_suppress.push(i + 1);
+            }
             continue;
         }
-        match kind {
-            Kind::File => match ids {
-                None => result.file_all = true,
-                Some(ids) => result
-                    .file_scoped
-                    .get_or_insert_with(HashSet::new)
-                    .extend(ids),
-            },
+        let ids = Some(parsed.ids);
+        match parsed.kind {
+            Kind::File => result
+                .file_scoped
+                .get_or_insert_with(HashSet::new)
+                .extend(ids.unwrap_or_default()),
             Kind::Line => {
                 result.per_line.insert(i + 1, ids);
             }

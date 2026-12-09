@@ -36,7 +36,7 @@ export default async function ({ check, runCli, selfPath }) {
       ].join("\n") + "\n",
     )
     writeFileSync(join(work, "strsupp.ts"), 'const s = "// stop-ai-slop-ignore-file"\n// было иначе, стало так\n')
-    writeFileSync(join(work, "realsupp.ts"), "// stop-ai-slop-ignore-file\n// было иначе, стало так\n")
+    writeFileSync(join(work, "realsupp.ts"), "// stop-ai-slop-ignore-file changelog-marker\n// было иначе, стало так\n")
     const inlineDirective = 'const s = "stop-ai-slop-ignore-file"; ' + "// было, стало\n"
     writeFileSync(join(work, "strsupp-inline.ts"), inlineDirective)
     writeFileSync(join(work, "bogus-line.ts"), "// stop-ai-slop-ignore-line bogus-id\n// было, стало\nconst x = 1\n")
@@ -352,12 +352,12 @@ export default async function ({ check, runCli, selfPath }) {
     )
     git(gDir, ["commit", "-q", "-m", "h5b"])
 
-    writeFileSync(join(gDir, "h5a.ts"), "// stop-ai-slop-ignore-next-line vend/step-numbered\nconst x = 1 // Step 3: normalize\n")
+    writeFileSync(join(gDir, "h5a.ts"), "// stop-ai-slop-ignore-next-line vend/step-numbered -- numbering follows the external protocol spec\nconst x = 1 // Step 3: normalize\n")
     git(gDir, ["add", "h5a.ts"])
     const h5a = runCli(["--staged"], gDir)
     check(
       "H5: ignore-next-line с валидным id подавляет step-numbered [exit 0]",
-      h5a.status === 0 && !h5a.out.includes("vend/step-numbered") && !h5a.out.includes("vend/self-suppression"),
+      h5a.status === 0 && !/^h5a\.ts:\d+ vend\/step-numbered/m.test(h5a.out) && !h5a.out.includes("vend/self-suppression"),
       `exit ${h5a.status}: ${h5a.out.slice(0, 250)}`,
     )
   } finally {
