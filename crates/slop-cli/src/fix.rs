@@ -6,7 +6,7 @@ use slop_core::{
     baseline::{js_trim, js_whitespace, Baseline},
     diskio::is_scannable,
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
-    marker_scan::{detect_selected, MarkerOptions},
+    marker_scan::{detect_selected_with_model, MarkerOptions},
     profiles::{inline_marker_at, is_comment_line, profile_for, Profile},
     suppression::strip_marker,
     unicode::strip_bad_invisibles,
@@ -426,7 +426,7 @@ fn detect(
 ) -> Result<Vec<Finding>, String> {
     let normalized = text.replace("\r\n", "\n");
     let lines: Vec<_> = normalized.split('\n').collect();
-    let mut findings = detect_selected(
+    let mut findings = detect_selected_with_model(
         rel,
         &lines,
         profile,
@@ -435,6 +435,7 @@ fn detect(
             ticket_pattern: config.ticket_pattern.as_ref(),
             ..Default::default()
         },
+        config.suppression_model,
     );
     if is_generated_file(rel, text, generated)? {
         findings.retain(|f| slop_core::is_security_rule(&f.rule));

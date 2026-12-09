@@ -17,7 +17,7 @@ pub fn remediation(code: &str) -> Option<&'static str> {
         GIT_MISSING => "git executable not found on PATH. Install git (https://git-scm.com/downloads) or add it to PATH and re-run; without git, --staged, --diff and repository file collection are unavailable",
         GIT_TIMEOUT => "a git command exceeded its time or output budget. Check for a hung git (fsmonitor, antivirus, large binaries) and retry; if it persists, narrow the scan scope",
         CONFIG_INVALID => "fix the value at the reported file and line; valid keys and shapes are in schema/stop-ai-slop.schema.json",
-        CONFIG_KEY_UNKNOWN => "remove or rename the key at the reported line; the full list of valid keys is in schema/stop-ai-slop.schema.json",
+        CONFIG_KEY_UNKNOWN => "remove or rename the key at the reported line; the full list of valid keys is in schema/stop-ai-slop.schema.json and --help output",
         SCAN_SCOPE_EXCEEDED => "narrow the scan scope: add directories to excludePaths in .stop-ai-slop.yaml, or scan a subdirectory by passing it as a positional path",
         BASELINE_INVALID => "the baseline file is corrupt or written by another version; regenerate it with scan --baseline-write --force --reset",
         BASELINE_UNREADABLE => "stop-ai-slop.baseline.txt could not be read; check file permissions or recreate it with scan --baseline-write --force --reset",

@@ -1,7 +1,7 @@
 use slop_core::{
     classify::{LineClassifier, LineKind},
     profiles::profile_for,
-    suppression::{collect_suppressions, LineClass},
+    suppression::{collect_suppressions, collect_suppressions_with_model, LineClass, SuppressionModel},
 };
 use std::collections::HashSet;
 
@@ -92,6 +92,37 @@ fn literal_lines_and_diff_blanket_ignores_do_not_hide_findings() {
     assert!(!s.file_all);
     assert_eq!(s.self_suppress, [2]);
     assert!(!s.suppresses("changelog-marker", 3));
+}
+
+#[test]
+fn strict_model_requires_canonical_reason_and_rule_ids() {
+    let profile = profile_for("a.ts").unwrap();
+    let lines = [
+        "// stop-ai-slop-ignore-next-line vend/step-numbered",
+        "// Step 1: explain the migration",
+        "// stop-ai-slop-ignore-next-line vend/step-numbered -- reviewed grandfathered migration marker",
+        "// Step 2: explain the migration",
+    ];
+    let classes = [LineClass::default(); 4];
+    let legacy = collect_suppressions_with_model(
+        &lines,
+        &classes,
+        profile,
+        false,
+        SuppressionModel::Legacy,
+    );
+    assert!(legacy.suppresses("vend/step-numbered", 2));
+    assert!(legacy.self_suppress.is_empty());
+    let strict = collect_suppressions_with_model(
+        &lines,
+        &classes,
+        profile,
+        false,
+        SuppressionModel::Strict,
+    );
+    assert!(!strict.suppresses("vend/step-numbered", 2));
+    assert!(strict.suppresses("vend/step-numbered", 4));
+    assert_eq!(strict.self_suppress, [1]);
 }
 
 #[test]

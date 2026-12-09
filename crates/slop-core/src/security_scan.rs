@@ -4,7 +4,7 @@ use crate::{
     is_never_suppressible,
     profiles::{inline_marker_at, is_locale_path, Profile},
     slop_classify::SlopClassifier,
-    suppression::{collect_suppressions, LineClass},
+    suppression::{collect_suppressions_with_model, LineClass, SuppressionModel},
     unicode::{bidi_hit, bidi_mark_hit, cjk_adjacent, zero_width_hit},
     Finding, Severity,
 };
@@ -22,6 +22,16 @@ pub fn detect_security(
     lines: &[&str],
     profile: &Profile,
     options: &SecurityOptions<'_>,
+) -> Vec<Finding> {
+    detect_security_with_model(rel, lines, profile, options, SuppressionModel::Legacy)
+}
+
+pub(crate) fn detect_security_with_model(
+    rel: &str,
+    lines: &[&str],
+    profile: &Profile,
+    options: &SecurityOptions<'_>,
+    suppression_model: SuppressionModel,
 ) -> Vec<Finding> {
     let clean: Vec<String> = lines
         .iter()
@@ -41,7 +51,13 @@ pub fn detect_security(
         })
         .collect();
     let clean_refs: Vec<_> = clean.iter().map(String::as_str).collect();
-    let suppression = collect_suppressions(&clean_refs, &supp_classes, profile, options.diff_mode);
+    let suppression = collect_suppressions_with_model(
+        &clean_refs,
+        &supp_classes,
+        profile,
+        options.diff_mode,
+        suppression_model,
+    );
     let locale = is_locale_path(rel);
     let mut findings = Vec::new();
     for (i, raw) in lines.iter().enumerate() {

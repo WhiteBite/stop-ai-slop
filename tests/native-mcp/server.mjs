@@ -83,8 +83,8 @@ try {
     assert.equal((await call(name, args)).isError, true, name)
   }
   assert.equal((await request("tools/call", { name: "bad_tool", arguments: {} })).error.code, -32602)
-  // Unknown top-level keys warn and are ignored (Node parity); known rule ids still fail.
-  writeFileSync(join(plain, ".stop-ai-slop.yaml"), "unknownOption: true\n  nested: ignored\n")
+  // Legacy configVersion 2 keeps unknown-key tolerance; modern configs and rule ids fail.
+  writeFileSync(join(plain, ".stop-ai-slop.yaml"), "configVersion: 2\nunknownOption: true\n  nested: ignored\n")
   const tolerant = await call("slop_scan", { path: plain })
   assert.notEqual(tolerant.isError, true)
   assert.match(text(tolerant), /multi-line-comment/)
@@ -115,7 +115,7 @@ try {
   child.stdin.end()
   assert.equal((await receive()).id, 999)
   const [code] = await once(child, "exit"); assert.equal(code, 0, stderr)
-  assert.ok(stderr.split("\n").every((line) => line === "" || line.includes("unknown config key")), stderr)
+  assert.ok(stderr.split("\n").every((line) => line === "" || line.includes("unknown config key") || line.includes("malformed config line")), stderr)
   const slow = spawn(native, ["--mcp"], { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] })
   const slowExit = once(slow, "exit")
   slow.stdout.pause()

@@ -28,7 +28,7 @@ use slop_core::{
     baseline::Baseline,
     diskio::{read_scannable, read_scannable_snapshot},
     generated::{is_generated_file, load_gitattributes, GeneratedOptions},
-    marker_scan::{detect_selected, MarkerOptions},
+    marker_scan::{detect_selected_with_model, MarkerOptions},
     profiles::{is_code_path, profile_for},
     security_scan::{detect_security, SecurityOptions},
     Finding,
@@ -1015,10 +1015,22 @@ fn scan(options: &Options) -> Result<Option<Vec<Finding>>, String> {
     scan_in(&root, options)
 }
 
+fn config_load_error(error: config::ConfigError) -> String {
+    let code = match error.kind {
+        config::ConfigErrorKind::UnknownKey => errors::CONFIG_KEY_UNKNOWN,
+        config::ConfigErrorKind::Invalid => errors::CONFIG_INVALID,
+    };
+    let message = error.to_string();
+    if message.starts_with("slop-gate:") {
+        format!("{message} [{code}]")
+    } else {
+        errors::tagged(code, &message)
+    }
+}
+
 fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, String> {
     let root = root.to_path_buf();
-    let config = config::Config::load(&root)
-        .map_err(|e| errors::tagged(errors::CONFIG_INVALID, &e))?;
+    let config = config::Config::load(&root).map_err(config_load_error)?;
     if matches!(options.mode, ScanMode::Staged) {
         staged_consistency::check(&root).map_err(|e| format!("slop-gate: git error: {e}"))?;
     }
@@ -1118,7 +1130,7 @@ fn scan_l1_unmasked(
         let found = if is_generated_file(&rel, &text, &gen)? {
             detect_security(&rel, &lines, profile, &SecurityOptions::default())
         } else {
-            detect_selected(
+            detect_selected_with_model(
                 &rel,
                 &lines,
                 profile,
@@ -1127,6 +1139,7 @@ fn scan_l1_unmasked(
                     ticket_pattern: config.ticket_pattern.as_ref(),
                     ..Default::default()
                 },
+                config.suppression_model,
             )
         };
         findings.extend(found);

@@ -1,12 +1,14 @@
-//! Supported native scan configuration; unported sections fail closed, unknown keys warn and are ignored.
+//! Native scan configuration; unported sections fail closed.
 
 use slop_arch::{advanced::CapabilityRule, analysis::Layer};
 use slop_core::{
     baseline::{js_trim, js_whitespace},
-    find_core_rule, Finding, Severity,
+    find_core_rule,
+    suppression::SuppressionModel,
+    Finding, Severity,
 };
 use slop_format::is_harness_rule;
-use std::{collections::HashMap, path::Path};
+use std::{collections::HashMap, fmt, path::Path};
 #[cfg(not(any(unix, windows)))]
 use std::{fs, io};
 
@@ -14,6 +16,48 @@ use std::{fs, io};
 struct Override {
     paths: Vec<String>,
     rules: HashMap<String, Option<Severity>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigErrorKind {
+    Invalid,
+    UnknownKey,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigError {
+    pub kind: ConfigErrorKind,
+    message: String,
+}
+
+impl ConfigError {
+    fn invalid(message: String) -> Self {
+        Self {
+            kind: ConfigErrorKind::Invalid,
+            message,
+        }
+    }
+
+    fn unknown_key(message: String) -> Self {
+        Self {
+            kind: ConfigErrorKind::UnknownKey,
+            message,
+        }
+    }
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+impl From<ConfigError> for String {
+    fn from(error: ConfigError) -> Self {
+        error.message
+    }
 }
 
 #[derive(Default)]
@@ -35,6 +79,8 @@ pub struct Config {
     pub context_token_warn: Option<usize>,
     pub context_token_error: Option<usize>,
     pub meta_artifact_paths: Vec<String>,
+    pub import_reports: Vec<String>,
+    pub suppression_model: SuppressionModel,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
     harness_rules: HashMap<String, Option<Severity>>,
@@ -153,14 +199,17 @@ fn severity(id: &str, value: &str, harness: bool) -> Result<Option<Severity>, St
     } else {
         find_core_rule(id).is_some()
     }) {
-        return Err(format!("unknown rule: {id}"));
+        return Err(format!("unknown rule \"{id}\""));
     }
     match unquote(value) {
         "off" => Ok(None),
         "warning" => Ok(Some(Severity::Warning)),
         "error" => Ok(Some(Severity::Error)),
         "advisory" => Ok(Some(Severity::Advisory)),
-        _ => Err("invalid rule severity".into()),
+        _ => Err(format!(
+            "invalid severity \"{}\" (expected off, warning, error or advisory)",
+            unquote(value)
+        )),
     }
 }
 
@@ -306,32 +355,141 @@ fn path_matches(rel: &str, pattern: &str) -> bool {
     slop_core::pathmatch::path_matches(rel, pattern)
 }
 
+fn valid_config_version_raw(raw: &str) -> bool {
+    let Some(rest) = raw.strip_prefix('2') else {
+        return false;
+    };
+    let rest = rest.trim_start_matches(js_whitespace);
+    rest.is_empty() || rest.starts_with('#')
+}
+
+fn has_legacy_config_version(text: &str) -> bool {
+    text.split('\n').any(|raw| {
+        let line = raw.strip_suffix('\r').unwrap_or(raw);
+        let Some(rest) = line.strip_prefix("configVersion:") else {
+            return false;
+        };
+        valid_config_version_raw(js_trim(rest))
+    })
+}
+
+fn display_config_path(path: impl AsRef<Path>) -> String {
+    let text = path.as_ref().to_string_lossy();
+    #[cfg(windows)]
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    #[cfg(windows)]
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        return rest.to_owned();
+    }
+    text.into_owned()
+}
+
+fn malformed_config(path: &Path, line: usize, legacy: bool) -> Result<(), ConfigError> {
+    let message = if legacy {
+        format!(
+            "slop-gate: {}:{line}: malformed config line ignored (configVersion: 2)",
+            display_config_path(&path)
+        )
+    } else {
+        format!("slop-gate: {}:{line}: malformed config line", display_config_path(&path))
+    };
+    if legacy {
+        slop_core::warn::emit_warning("config-line-malformed", &message, None);
+        Ok(())
+    } else {
+        Err(ConfigError::invalid(message))
+    }
+}
+
+fn list_values(
+    raw_value: &str,
+    path: &Path,
+    line: usize,
+    legacy: bool,
+) -> Result<Vec<String>, ConfigError> {
+    let trimmed = js_trim(raw_value);
+    if trimmed.starts_with('[') || trimmed.ends_with(']') {
+        if !trimmed.starts_with('[') || !trimmed.ends_with(']') {
+            malformed_config(path, line, legacy)?;
+            return Ok(Vec::new());
+        }
+        return Ok(inline_list(trimmed));
+    }
+    let value = unquote(trimmed);
+    Ok(if value.is_empty() {
+        Vec::new()
+    } else {
+        vec![value.to_owned()]
+    })
+}
+
+fn simple_list_key(key: &str) -> bool {
+    matches!(
+        key,
+        "excludePaths" | "generatedPaths" | "importReports" | "metaArtifactPaths"
+    )
+}
+
+fn raw_list_key(key: &str) -> bool {
+    matches!(key, "archAllowCycles" | "uiAllowTokens" | "proseProtectTerms")
+}
+
+fn push_simple_list(config: &mut Config, key: &str, value: String) {
+    if key == "excludePaths" {
+        config.exclude_paths.push(value);
+    } else if key == "generatedPaths" {
+        config.generated_paths.push(value);
+    } else if key == "importReports" {
+        config.import_reports.push(value);
+    } else {
+        config.meta_artifact_paths.push(value);
+    }
+}
+
+fn push_raw_list(config: &mut Config, key: &str, value: &str) {
+    if key == "archAllowCycles" {
+        let cycle = cycle_members(value);
+        if cycle.len() >= 2 {
+            config.arch_allow_cycles.push(cycle);
+        }
+    } else if key == "uiAllowTokens" {
+        config.ui_allow_tokens.push(value.to_owned());
+    } else {
+        config.prose_protect_terms.push(value.to_owned());
+    }
+}
+
 impl Config {
-    pub fn load(root: &Path) -> Result<Self, String> {
+    pub fn load(root: &Path) -> Result<Self, ConfigError> {
         let path = root.join(".stop-ai-slop.yaml");
         #[cfg(any(unix, windows))]
         let text = match slop_core::stable_file::read_optional(&path)
-            .map_err(|e| format!("{}: {e}", path.display()))?
+            .map_err(|e| ConfigError::invalid(format!("{}: {e}", display_config_path(&path))))?
         {
-            Some(input) => {
-                String::from_utf8(input.bytes).map_err(|e| format!("{}: {e}", path.display()))?
-            }
+            Some(input) => String::from_utf8(input.bytes)
+                .map_err(|e| ConfigError::invalid(format!("{}: {e}", display_config_path(&path))))?,
             None => return Ok(Self::default()),
         };
         #[cfg(not(any(unix, windows)))]
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(e) => return Err(ConfigError::invalid(format!("{}: {e}", display_config_path(&path)))),
         };
         if text.contains('\0') {
-            return Err(format!("{}: config contains NUL", path.display()));
+            return Err(ConfigError::invalid(format!(
+                "{}: config contains NUL",
+                display_config_path(&path)
+            )));
         }
         Self::parse(root, &text)
     }
 
-    pub(crate) fn parse(root: &Path, text: &str) -> Result<Self, String> {
+    pub(crate) fn parse(root: &Path, text: &str) -> Result<Self, ConfigError> {
         let path = root.join(".stop-ai-slop.yaml");
+        let legacy = has_legacy_config_version(text);
         // Node parseConfigText strips a leading BOM before splitting lines.
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut config = Self::default();
@@ -341,26 +499,48 @@ impl Config {
         let mut layer_indent = 0;
         let mut layer_sub = "";
         let mut layer_entry = false;
-        let mut ignore_block = false;
-        let mut warned_keys = std::collections::HashSet::new();
-        for (index, raw) in text.split('\n').enumerate() {
+        let mut import_reports_line = None;
+        for (index, raw_crlf) in text.split('\n').enumerate() {
+            let raw = raw_crlf.strip_suffix('\r').unwrap_or(raw_crlf);
             let line = js_trim(raw);
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let err = |message: &str| format!("{}:{}: {message}", path.display(), index + 1);
-            if section == "archAllowCycles" && line.starts_with('-') {
-                let value = unquote(line[1..].trim());
-                if !value.is_empty() {
-                    let cycle = cycle_members(value);
-                    if cycle.len() >= 2 {
-                        config.arch_allow_cycles.push(cycle);
+            let line_no = index + 1;
+            let err = |message: &str| {
+                ConfigError::invalid(format!("{}:{}: {message}", display_config_path(&path), line_no))
+            };
+            let indented = raw.chars().next().is_some_and(js_whitespace);
+            if simple_list_key(section) {
+                if let Some(rest) = line.strip_prefix('-') {
+                    let item = normalized(unquote(rest.trim()));
+                    if !item.is_empty() {
+                        push_simple_list(&mut config, section, item);
                     }
+                    continue;
                 }
-                continue;
+                if indented {
+                    malformed_config(&path, line_no, legacy)?;
+                    continue;
+                }
+                section = "";
+            }
+            if raw_list_key(section) {
+                if let Some(rest) = line.strip_prefix('-') {
+                    let item = unquote(rest.trim());
+                    if !item.is_empty() {
+                        push_raw_list(&mut config, section, item);
+                    }
+                    continue;
+                }
+                if indented {
+                    malformed_config(&path, line_no, legacy)?;
+                    continue;
+                }
+                section = "";
             }
             if (section == "archLayers" || section == "archForbiddenCapabilities")
-                && (line.starts_with('-') || raw.starts_with(js_whitespace))
+                && (line.starts_with('-') || indented)
             {
                 let cap = section == "archForbiddenCapabilities";
                 let indent = raw
@@ -457,48 +637,22 @@ impl Config {
                 }
                 continue;
             }
-            if (section == "proseProtectTerms" || section == "uiAllowTokens")
-                && line.starts_with('-')
-            {
-                let value = unquote(line[1..].trim());
-                if !value.is_empty() {
-                    if section == "proseProtectTerms" {
-                        config.prose_protect_terms.push(value.to_owned());
-                    } else {
-                        config.ui_allow_tokens.push(value.to_owned());
-                    }
+            if (section == "rules" || section == "harnessRules") && indented {
+                let Some((key, val)) = line.split_once(':') else {
+                    malformed_config(&path, line_no, legacy)?;
+                    continue;
+                };
+                let id = key.trim();
+                let is_harness = section == "harnessRules";
+                let value = severity(id, val, is_harness).map_err(|e| err(&e))?;
+                if is_harness {
+                    config.harness_rules.insert(id.to_owned(), value);
+                } else {
+                    config.rules.insert(id.to_owned(), value);
                 }
                 continue;
             }
-            if (section == "excludePaths" || section == "generatedPaths" || section == "metaArtifactPaths")
-                && line.starts_with('-')
-            {
-                let value = normalized(unquote(line[1..].trim()));
-                if !value.is_empty() {
-                    if section == "excludePaths" {
-                        config.exclude_paths.push(value);
-                    } else if section == "generatedPaths" {
-                        config.generated_paths.push(value);
-                    } else {
-                        config.meta_artifact_paths.push(value);
-                    }
-                }
-                continue;
-            }
-            if (section == "rules" || section == "harnessRules") && raw.starts_with(js_whitespace) {
-                if let Some((key, val)) = line.split_once(':') {
-                    let id = key.trim();
-                    let is_harness = section == "harnessRules";
-                    let value = severity(id, val, is_harness).map_err(|e| err(&e))?;
-                    if is_harness {
-                        config.harness_rules.insert(id.to_owned(), value);
-                    } else {
-                        config.rules.insert(id.to_owned(), value);
-                    }
-                }
-                continue;
-            }
-            if section == "overrides" && (line.starts_with('-') || raw.starts_with(js_whitespace)) {
+            if section == "overrides" && (line.starts_with('-') || indented) {
                 let indent = raw
                     .chars()
                     .take_while(|ch| js_whitespace(*ch))
@@ -545,21 +699,26 @@ impl Config {
                 }
                 continue;
             }
-            if raw.starts_with(js_whitespace) {
-                if ignore_block {
-                    continue;
-                }
-                return Err(err("unsupported configuration structure: indentation is only valid inside rules:, harnessRules:, overrides: and list sections; flatten the key or move it into its section"));
+            if indented {
+                malformed_config(&path, line_no, legacy)?;
+                section = "";
+                continue;
             }
-            let Some((key, value)) = raw.split_once(':') else {
+            let Some((key, raw_value)) = raw.split_once(':') else {
+                malformed_config(&path, line_no, legacy)?;
                 section = "";
                 continue;
             };
             let key = key.trim();
-            let value = unquote(value);
+            let raw_value = js_trim(raw_value);
+            let value = unquote(raw_value);
             section = "";
-            ignore_block = false;
             match key {
+                "configVersion" => {
+                    if !valid_config_version_raw(raw_value) {
+                        malformed_config(&path, line_no, legacy)?;
+                    }
+                }
                 "maxCommentLength" => {
                     config.max_length = Some(
                         value
@@ -571,14 +730,15 @@ impl Config {
                 }
                 "archAllowCycles" => {
                     section = key;
-                    if !value.is_empty() {
-                        let members = cycle_members(value);
-                        if members.len() >= 2 {
-                            config.arch_allow_cycles.push(members);
-                        }
+                    for item in list_values(raw_value, &path, line_no, legacy)? {
+                        push_raw_list(&mut config, key, &item);
                     }
                 }
                 "archLayers" | "archForbiddenCapabilities" => {
+                    if !value.is_empty() && value != "[]" {
+                        malformed_config(&path, line_no, legacy)?;
+                        continue;
+                    }
                     section = key;
                     layer_entry = false;
                     layer_sub = "";
@@ -625,6 +785,19 @@ impl Config {
                         _ => return Err(err("scanGenerated must be true or false")),
                     }
                 }
+                "suppressionModel" => {
+                    config.suppression_model = match value {
+                        "legacy" => SuppressionModel::Legacy,
+                        "strict" => SuppressionModel::Strict,
+                        _ => {
+                            return Err(ConfigError::invalid(format!(
+                                "slop-gate: {}:{}: suppressionModel must be legacy or strict, got \"{value}\"",
+                                display_config_path(&path),
+                                line_no
+                            )));
+                        }
+                    };
+                }
                 "ticketPattern" => {
                     if value.is_empty() {
                         return Err(err("ticketPattern must not be empty"));
@@ -636,27 +809,22 @@ impl Config {
                             .map_err(|e| err(&format!("invalid ticketPattern: {e}")))?,
                     );
                 }
-                "excludePaths" | "generatedPaths" | "metaArtifactPaths" => {
+                "excludePaths" | "generatedPaths" | "importReports" | "metaArtifactPaths" => {
                     section = key;
-                    if !value.is_empty() {
-                        let value = normalized(value);
-                        if key == "excludePaths" {
-                            config.exclude_paths.push(value);
-                        } else if key == "generatedPaths" {
-                            config.generated_paths.push(value);
-                        } else {
-                            config.meta_artifact_paths.push(value);
+                    if key == "importReports" && import_reports_line.is_none() {
+                        import_reports_line = Some(line_no);
+                    }
+                    for item in list_values(raw_value, &path, line_no, legacy)? {
+                        let item = normalized(&item);
+                        if !item.is_empty() {
+                            push_simple_list(&mut config, key, item);
                         }
                     }
                 }
                 "proseProtectTerms" | "uiAllowTokens" => {
                     section = key;
-                    if !value.is_empty() {
-                        if key == "proseProtectTerms" {
-                            config.prose_protect_terms.push(value.to_owned());
-                        } else {
-                            config.ui_allow_tokens.push(value.to_owned());
-                        }
+                    for item in list_values(raw_value, &path, line_no, legacy)? {
+                        push_raw_list(&mut config, key, &item);
                     }
                 }
                 "proseRhythm" => {
@@ -670,35 +838,63 @@ impl Config {
                     }
                     config.prose_rhythm = value == "true";
                 }
-                "rules" | "harnessRules" => section = key,
+                "rules" | "harnessRules" => {
+                    if !value.is_empty() && value != "{}" {
+                        malformed_config(&path, line_no, legacy)?;
+                        continue;
+                    }
+                    section = key;
+                }
                 "overrides" => {
+                    if !value.is_empty() && value != "[]" {
+                        malformed_config(&path, line_no, legacy)?;
+                        continue;
+                    }
                     section = "overrides";
                     sub = "";
                 }
                 _ => {
                     // Node rejects a core rule id at top level; it is a mistake, not a new key.
                     if find_core_rule(key).is_some() {
-                        return Err(err(&format!(
-                            "\"{key}\" — id правила; override severity пишется внутри секции rules: с отступом в два пробела"
+                        return Err(ConfigError::invalid(format!(
+                            "slop-gate: {}:{}: \"{key}\" is a rule id; severity overrides belong inside the rules: section with two-space indentation",
+                            display_config_path(&path),
+                            line_no
                         )));
                     }
-                    ignore_block = true;
-                    if warned_keys.insert(key.to_owned()) {
-                        let hint = config_key_hint(key).map_or_else(String::new, |h| {
-                            format!("; did you mean \"{h}\"?")
-                        });
+                    if key.starts_with("x-") {
+                        continue;
+                    }
+                    if legacy {
                         slop_core::warn::emit_warning(
                             "config-key-unknown",
                             &format!(
-                                "slop-gate: warning: {}:{}: ignoring unknown config key \"{key}\"{hint}",
-                                path.display(),
-                                index + 1
+                                "slop-gate: {}:{}: unknown config key \"{key}\" ignored (configVersion: 2)",
+                                display_config_path(&path),
+                                line_no
                             ),
                             Some(key.to_owned()),
                         );
+                    } else {
+                        let hint = config_key_hint(key).map_or_else(String::new, |h| {
+                            format!("; did you mean \"{h}\"?")
+                        });
+                        return Err(ConfigError::unknown_key(format!(
+                            "slop-gate: {}:{}: unknown config key \"{key}\"{hint}",
+                            display_config_path(&path),
+                            line_no
+                        )));
                     }
                 }
             }
+        }
+        if !config.import_reports.is_empty() {
+            let line_no = import_reports_line.unwrap_or(1);
+            return Err(ConfigError::invalid(format!(
+                "slop-gate: {}:{}: importReports is recognized but unsupported by this native binary; remove it or use the Node scanner",
+                display_config_path(&path),
+                line_no
+            )));
         }
         Ok(config)
     }
@@ -795,16 +991,46 @@ mod tests {
     }
 
     #[test]
-    fn unknown_top_level_keys_warn_and_ignore() {
-        // Node parity: forward-compatible keys must not break the native scan.
-        let text =
-            "unknownOption: true\nfutureSection:\n  nested: value\n- stray\nmaxCommentLength: 5\n";
+    fn modern_unknown_top_level_keys_fail_with_hint() {
+        let error = Config::parse(Path::new("/"), "maxCommentLengt: 5\ncloneMinLines: 6\n")
+            .err().unwrap();
+        assert_eq!(error.kind, ConfigErrorKind::UnknownKey);
+        let message = error.to_string();
+        assert!(message.contains("unknown config key \"maxCommentLengt\""), "{message}");
+        assert!(message.contains("did you mean \"maxCommentLength\"?"), "{message}");
+        assert!(Config::parse(Path::new("/"), "unknownOption: true\n").is_err());
+        assert!(Config::parse(Path::new("/"), "x-local: true\nmaxCommentLength: 5\n").is_ok());
+    }
+
+    #[test]
+    fn legacy_unknown_top_level_keys_warn_and_ignore() {
+        let text = "configVersion: 2\nunknownOption: true\nfutureSection:\n  nested: value\n- stray\nmaxCommentLength: 5\n";
         let config = Config::parse(Path::new("/"), text).unwrap();
         assert_eq!(config.max_length, Some(5));
-        let typo = "maxCommentLengt: 5\ncloneMinLines: 6\n";
-        let config = Config::parse(Path::new("/"), typo).unwrap();
-        assert_eq!(config.max_length, None);
-        assert_eq!(config.clone_min_lines, Some(6));
+        let error = Config::parse(Path::new("/"), "configVersion: 3\n").err().unwrap();
+        assert_eq!(error.kind, ConfigErrorKind::Invalid);
+        assert!(error.to_string().contains("malformed config line"));
+    }
+
+    #[test]
+    fn config_key_hint_uses_node_distance_threshold() {
+        assert_eq!(config_key_hint("maxCommentLengt"), Some("maxCommentLength"));
+        assert_eq!(config_key_hint("maxCommentLeng"), Some("maxCommentLength"));
+        assert_eq!(config_key_hint("maxCommentLen"), None);
+        assert_eq!(config_key_hint("completelyDifferent"), None);
+    }
+
+    #[test]
+    fn suppression_model_and_import_reports_are_recognized() {
+        let strict = Config::parse(Path::new("/"), "suppressionModel: strict\n").unwrap();
+        assert_eq!(strict.suppression_model, SuppressionModel::Strict);
+        let legacy = Config::parse(Path::new("/"), "suppressionModel: legacy\n").unwrap();
+        assert_eq!(legacy.suppression_model, SuppressionModel::Legacy);
+        assert!(Config::parse(Path::new("/"), "suppressionModel: loose\n").is_err());
+        Config::parse(Path::new("/"), "importReports: []\n").unwrap();
+        let error = Config::parse(Path::new("/"), "importReports:\n  - reports/checkov.json\n")
+            .err().unwrap();
+        assert!(error.to_string().contains("importReports is recognized but unsupported"));
     }
 
     #[test]
@@ -813,7 +1039,8 @@ mod tests {
             let text = format!("{key}: off\n");
             assert!(Config::parse(Path::new("/"), &text).is_err(), "{key}");
         }
-        // Harness rule ids are not core rules; Node ignores them at top level too.
-        Config::parse(Path::new("/"), "integrity/empty-catch: off\n").unwrap();
+        // Harness rule ids are unknown top-level keys in modern configs and legacy warnings in v2.
+        assert!(Config::parse(Path::new("/"), "integrity/empty-catch: off\n").is_err());
+        Config::parse(Path::new("/"), "configVersion: 2\nintegrity/empty-catch: off\n").unwrap();
     }
 }

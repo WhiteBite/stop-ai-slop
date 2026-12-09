@@ -10,9 +10,9 @@ use crate::{
     obvious::is_obvious_comment,
     profiles::{inline_comment, Profile},
     runs::{check_runs, RunOptions},
-    security_scan::{detect_security, SecurityOptions},
+    security_scan::{detect_security_with_model, SecurityOptions},
     slop_classify::SlopClassifier,
-    suppression::{collect_suppressions, is_directive, strip_marker, LineClass},
+    suppression::{collect_suppressions_with_model, is_directive, strip_marker, LineClass, SuppressionModel},
     why::has_why_marker,
     Finding, Severity,
 };
@@ -301,7 +301,7 @@ pub fn detect_markers(
     profile: &Profile,
     options: &MarkerOptions<'_>,
 ) -> Vec<Finding> {
-    detect_selected_impl(rel, raw, profile, options, false)
+    detect_selected_impl(rel, raw, profile, options, false, SuppressionModel::Legacy)
 }
 
 /// Combines comment and security findings in Node detector order.
@@ -312,7 +312,17 @@ pub fn detect_selected(
     profile: &Profile,
     options: &MarkerOptions<'_>,
 ) -> Vec<Finding> {
-    detect_selected_impl(rel, raw, profile, options, true)
+    detect_selected_with_model(rel, raw, profile, options, SuppressionModel::Legacy)
+}
+
+pub fn detect_selected_with_model(
+    rel: &str,
+    raw: &[&str],
+    profile: &Profile,
+    options: &MarkerOptions<'_>,
+    suppression_model: SuppressionModel,
+) -> Vec<Finding> {
+    detect_selected_impl(rel, raw, profile, options, true, suppression_model)
 }
 
 fn detect_selected_impl(
@@ -321,6 +331,7 @@ fn detect_selected_impl(
     profile: &Profile,
     options: &MarkerOptions<'_>,
     include_security: bool,
+    suppression_model: SuppressionModel,
 ) -> Vec<Finding> {
     let lines: Vec<String> = raw
         .iter()
@@ -340,8 +351,13 @@ fn detect_selected_impl(
         })
         .collect();
     let line_refs: Vec<_> = lines.iter().map(String::as_str).collect();
-    let suppression =
-        collect_suppressions(&line_refs, &suppress_classes, profile, options.diff_mode);
+    let suppression = collect_suppressions_with_model(
+        &line_refs,
+        &suppress_classes,
+        profile,
+        options.diff_mode,
+        suppression_model,
+    );
     let mut findings: Vec<_> = suppression
         .self_suppress
         .iter()
@@ -369,7 +385,7 @@ fn detect_selected_impl(
     );
     findings.extend(run_findings);
     let security = if include_security {
-        detect_security(
+        detect_security_with_model(
             rel,
             raw,
             profile,
@@ -377,6 +393,7 @@ fn detect_selected_impl(
                 diff_mode: options.diff_mode,
                 file_suppressed: options.file_suppressed,
             },
+            suppression_model,
         )
     } else {
         Vec::new()

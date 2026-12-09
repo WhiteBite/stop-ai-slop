@@ -91,7 +91,7 @@ if (runLive) {
     writeFileSync(join(dir, "slop.ts"), "const x = 1\n// alpha beta\n// gamma delta\nconst y = 2\ntry { fetchData() } catch (e) {}\n")
     for (const [name, config] of [
       ["badconfig", "rules:\n  multi-line-comment: bogus\n"],
-      ["unknowncfg", "unknownOption: true\n  nested: ignored\nmaxCommentLength: 5\n"],
+      ["unknowncfg", "configVersion: 2\nunknownOption: true\n  nested: ignored\nmaxCommentLength: 5\n"],
     ]) {
       const sub = join(dir, name)
       mkdirSync(sub, { recursive: true })

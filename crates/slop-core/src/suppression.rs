@@ -7,6 +7,13 @@ use crate::{
 };
 use std::collections::{HashMap, HashSet};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SuppressionModel {
+    #[default]
+    Legacy,
+    Strict,
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LineClass {
     pub doc: bool,
@@ -209,6 +216,16 @@ pub fn collect_suppressions(
     profile: &Profile,
     diff_mode: bool,
 ) -> Suppressions {
+    collect_suppressions_with_model(lines, classes, profile, diff_mode, SuppressionModel::Legacy)
+}
+
+pub fn collect_suppressions_with_model(
+    lines: &[&str],
+    classes: &[LineClass],
+    profile: &Profile,
+    diff_mode: bool,
+    model: SuppressionModel,
+) -> Suppressions {
     assert_eq!(
         lines.len(),
         classes.len(),
@@ -234,10 +251,11 @@ pub fn collect_suppressions(
                 file_seen = true;
             }
         }
-        // diff scans validate strictly; legacy full-scan keeps invalid directives silently inert
-        let honored = if diff_mode { parsed.valid } else { parsed.valid || parsed.legacy_ok };
+        // diff scans and the strict model validate strictly; legacy full-scan keeps invalid directives silently inert
+        let strict = diff_mode || model == SuppressionModel::Strict;
+        let honored = if strict { parsed.valid } else { parsed.valid || parsed.legacy_ok };
         if !honored {
-            if diff_mode {
+            if strict {
                 result.self_suppress.push(i + 1);
             }
             continue;
