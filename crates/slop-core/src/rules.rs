@@ -128,7 +128,7 @@ pub const RULES: &[RuleMeta] = &[
         message: "директива подавления без списка правил пришла вместе с подавляемым кодом",
         message_en: "a suppression directive without a rule list arrived together with the code it suppresses",
         why_en: "A directive in the same edit as the code it silences is amnesty without review: nobody checked the justification.",
-        instead_en: "list the rules explicitly or land the directive as a separate edit",
+        instead_en: "list the rules explicitly (1-3 comma-separated ids) with a reason after `--` — or land the directive as a separate edit",
     },
     RuleMeta {
         id: "vend/suppression-added",
