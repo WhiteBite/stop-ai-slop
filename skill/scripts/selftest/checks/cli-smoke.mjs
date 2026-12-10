@@ -29,7 +29,7 @@ const MODES = [
   { name: "scan-format-json", args: ["scan", ".", "--format", "json"], input: null, expect: [0, 1] },
   { name: "scan-format-sarif", args: ["scan", ".", "--format", "sarif"], input: null, expect: [0, 1] },
   { name: "scan-format-agent", args: ["scan", ".", "--format", "agent"], input: null, expect: [0, 1] },
-  { name: "scan-cache", args: ["scan", ".", "--cache"], input: null, expect: [0, 1] },
+  { name: "scan-cache-removed", args: ["scan", ".", "--cache"], input: null, expect: 2 },
   { name: "scan-lang-en", args: ["scan", "--lang", "en", "."], input: null, expect: [0, 1] },
   { name: "version", args: ["--version"], input: null, expect: 0 },
   { name: "arch", args: ["--arch", "."], input: null, expect: [0, 1] },

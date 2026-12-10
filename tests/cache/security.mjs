@@ -12,7 +12,7 @@ import { genContext } from "../../skill/scripts/src/generated.mjs"
 const root = mkdtempSync(join(tmpdir(), "slop-cache-sec-")), cli = resolve("skill/scripts/scan.mjs")
 const file = join(root, "a.ts"), cache = join(root, "cache.json"), outside = join(root, "outside.txt")
 const env = { ...process.env, STOP_AI_SLOP_CACHE: "1", STOP_AI_SLOP_CACHE_PATH: cache, STOP_AI_SLOP_LANG: "en" }
-const scan = (args = ["scan", ".", "--cache"]) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: "utf8", timeout: 15000 })
+const scan = (args = ["scan", "."]) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: "utf8", timeout: 15000 })
 try {
   const clean = "// alpha\nconst x = 1\n", slop = "// alpha\n// beta    \n"
   assert.equal(Buffer.byteLength(clean), Buffer.byteLength(slop)); writeFileSync(file, clean)

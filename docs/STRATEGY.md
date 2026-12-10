@@ -27,6 +27,35 @@ Node is the legacy implementation. Rust is the target runtime. Direction of trav
 4. The generator/oracle parity machinery is the migration's critical asset and is
    maintained until cutover, then retired with Node.
 
+## Execution status — v3.0.0 preparation, 2026-12-10
+
+Waves 0-5 are done in the tree. "Done" means the planned implementation and its
+in-tree validation landed; it does not erase the release-operations decisions
+called out in `docs/release-notes-v3.0.0.md` and `docs/TECH_DEBT.md`.
+
+- **Wave 0 — alignment and honesty:** public copy now separates stable comment/security
+  enforcement from experimental harness layers; unsupported or removed surfaces are
+  documented instead of implied parity.
+- **Wave 1 — cut execution:** the unreleased weak surfaces in the cut list above were
+  removed. Because none of them shipped in npm v2.1.2, there is no public migration
+  path to preserve.
+- **Wave 2 — fail-loud contract:** warnings are a first-class output channel,
+  infrastructure failures carry actionable error codes, hook/parse/git/read failures
+  no longer masquerade as clean scans, and config validation is strict by default.
+- **Wave 3 — Rust migration:** the Rust workspace covers the main CLI, scanner,
+  baseline/fix, harness layers, UI/prose, receipts/mutation, MCP and installer/doctor
+  surfaces, pinned by generated oracles and differential fixtures. The remaining
+  exceptions are explicit in `docs/NATIVE_MODE_MATRIX.md`; they are not accidental
+  parity claims.
+- **Wave 4 — Windows and integration coverage:** native hook paths, bounded filesystem
+  behavior, verify/mutation support, Unicode/process handling, install/uninstall/doctor
+  and CDP render coverage landed across the platform matrix.
+- **Wave 5 — packaging and release pipeline:** the npm shim and six optional
+  platform-package layout are in place, and `native-artifacts.yml` builds, smokes,
+  checksums, attests and uploads six native archives on tags. Publication of the six
+  npm platform packages is still a release-operations step, not something this status
+  section claims has already happened.
+
 ## Kotlin/detekt: maintenance-only canary
 
 No new features. CI triggers only on detector-semantics or detekt changes. It is the

@@ -1,12 +1,13 @@
 # Native CLI mode matrix
 
 This is a dispatch and exclusion inventory for the **experimental direct native
-executable**, not a parity or release claim. Node (`node skill/scripts/scan.mjs`)
-remains the default CLI. A user invoking the native binary directly gets no
-automatic Node fallback. The table describes current decisions, not future ports.
+executable**, not a blanket parity claim. The npm shim prefers a native platform
+binary when one is installed and otherwise uses Node (`node skill/scripts/scan.mjs`).
+A user invoking the native binary directly gets no automatic Node fallback. The
+table describes current decisions, not future ports.
 
 Sources of truth: the Node lexer (`skill/scripts/src/gate/cli-spec.mjs:155-238`,
-78 flags in `KNOWN_FLAGS` at `skill/scripts/src/runtime/cli.mjs:175`) and the
+76 flags in `KNOWN_FLAGS` at `skill/scripts/src/runtime/cli.mjs:175`) and the
 native parser/dispatch (`crates/slop-cli/src/main.rs:237-431` parser,
 `1839-1922` early dispatch and mode dispatch).
 
@@ -36,9 +37,8 @@ Status legend:
 | `--lang` | implemented | en/ru validation, `main.rs:238-243` |
 | `--strict` | implemented | exit severity and agent/text output, `main.rs:424,1955-1968`, `slop-format/src/lib.rs:235` |
 | `--terse` | implemented | agent output only, `main.rs:425`, `slop-format/src/lib.rs:386-434` |
-| `--annotations` | refused | Node-only scan output option |
-| `--fix-suggestions` | refused | Node-only scan/stdin-path option |
-| `--cache` | refused | Node no-op, see decisions below |
+| `--annotations` | implemented | text-output workflow annotations, `main.rs`, `slop-format` |
+| `--fix-suggestions` | implemented | scan/stdin-path suggestions, `main.rs`, `fix.rs` |
 | `--import` | refused | Node scan/baseline-prune import paths |
 | `--path-base` | refused | Node output path base cwd/repo |
 
@@ -46,11 +46,11 @@ Status legend:
 
 | Flag | Native status | Evidence / restriction |
 | --- | --- | --- |
-| `--baseline-write` | partial | `main.rs:255,1917`; the `--force`/`--merge`/`--reset`/`--import` modifiers are refused, so only plain writes work |
-| `--baseline-prune` | partial | `main.rs:256,1918`; no `--import` support |
-| `--force` | refused | Node baseline-write modifier |
-| `--merge` | refused | Node baseline-write modifier |
-| `--reset` | refused | Node baseline-write modifier |
+| `--baseline-write` | implemented | `main.rs`, `baseline_edit.rs`; `--force`/`--merge`/`--reset` are wired; `--import` remains refused |
+| `--baseline-prune` | implemented | `main.rs`, `baseline_edit.rs`; no `--import` support |
+| `--force` | implemented | baseline-write modifier |
+| `--merge` | implemented | baseline-write modifier for scoped writes |
+| `--reset` | implemented | baseline-write reset escape hatch |
 
 ## Fix
 
@@ -101,13 +101,13 @@ Status legend:
 
 | Flag | Native status | Evidence / restriction |
 | --- | --- | --- |
-| `--verify` | conditional | POSIX-only; Windows refuses execution, `verify.rs:1-2,380`, `main.rs:260,1921` |
+| `--verify` | implemented | Unix and Windows implementations behind platform process primitives, `verify.rs`; not a sandbox |
 | `--cmd` | implemented | with `--verify`, `main.rs:290` |
 | `--verify-timeout-ms` | implemented | 1-1200000 validated, `main.rs:297-306` |
 | `--check-receipt` | implemented | `main.rs:259`, `receipt::check` |
 | `--receipt` | implemented | `main.rs:307-313` |
 | `--max-age` | implemented | `main.rs:314-323` |
-| `--mutate` | conditional | POSIX execution; Windows supports planning only (`docs/V4_REMAINING.md:349`), `main.rs:261,1922` |
+| `--mutate` | implemented | Unix and Windows execution plus explicit diff-scope selection, `mutation.rs`; process cleanup remains best effort, not a sandbox |
 | `--test-cmd` | implemented | `main.rs:263-269` |
 | `--max-mutants` | implemented | 1-1000 validated, `main.rs:270-279` |
 | `--mutation-timeout-ms` | implemented | 1-1200000 validated, `main.rs:280-289` |
@@ -195,23 +195,21 @@ as a missing path (`--weird: path disappeared`) where Node reports
 Removed from both implementations in commit 56d7e8c; do not re-file as parity
 gaps: `--diff-test`, `--trend` and drift-trend storage, prompt-guard/prompt
 rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
+`--cache` and the `STOP_AI_SLOP_CACHE`/`STOP_AI_SLOP_CACHE_PATH` environment
+variables are also cut: the cache was a verified no-op in Node (parsed and
+destructured, never read), so the flag was removed from the lexer rather than
+ported. None of these surfaces shipped in public npm v2.1.2.
 
 ## Decisions on ambiguous surfaces
 
-1. **`--cache`** — a verified Node no-op: parsed at `cli.mjs:613`, destructured
-   at `cli.mjs:35` and never read afterwards. Recommendation: remove it from
-   the Node lexer in a future wave (it is dead surface) rather than port it;
-   until removal, native refusal is correct because silently ignoring it
-   would pretend a cache exists. If removal is rejected, document it as a
-   permanent no-op in Node help instead.
-2. **External arch engines (`--arch-engine auto|deslop-please`)** — Node
+1. **External arch engines (`--arch-engine auto|deslop-please`)** — Node
    bridges to the external `deslop-please` binary over SARIF
    (`arch/checks.mjs:215-238`). Recommendation: keep native limited to
    `native` permanently. The bridge exists to reuse a Node-ecosystem tool;
    a Rust binary shelling out to a Node CLI for its own core analysis
    inverts the migration. If external engines are ever wanted in native,
    they should be a new explicit surface, not parity with this flag value.
-3. **`--render` / `--cdp`** — ported as a localhost-oriented plaintext CDP
+2. **`--render` / `--cdp`** — ported as a localhost-oriented plaintext CDP
    client in `slop-ui/src/render.rs`: bounded HTTP endpoint discovery,
    websocket handshake/framing/masking, throwaway-target isolation,
    frame/loader load matching, snapshot validation and the render finding
@@ -219,14 +217,14 @@ rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
    `tests/native-ui-render/test.mjs`. TLS-proxied `https`/`wss` CDP endpoints
    remain an explicit native restriction: Chrome/Edge do not expose TLS CDP
    themselves, and a zero-dependency TLS implementation is out of scope.
-4. **`--report-unused-ignores`** — ported in the scan-engine wave.
+3. **`--report-unused-ignores`** — ported in the scan-engine wave.
    `slop_core::suppression` exposes the extraction/neutralization pipeline
    (`extract_ignore_directives`, `neutralize_directive_lines`) with the
    layered known-rule test, and `unused_ignores.rs` re-scans neutralized
    sources through the comment detector and the directive-blind integrity
    recheck (`FileOptions::ignore_directives`), matching findings against
    directive scopes exactly like `integrity/unused-ignores.mjs`.
-5. **`--self-test` / `--bench` / `--bench-write` / `--audit`** — internal
+4. **`--self-test` / `--bench` / `--bench-write` / `--audit`** — internal
    validation surfaces, not user-facing CLI. Recommendation: validation-only,
    permanently excluded from the public parity contract. Native refusal is
    the intended end state; the self-test corpus is Node's detector health
@@ -234,13 +232,12 @@ rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
    baselines, so porting them buys nothing.
 
 `tests/native-compat/triage.mjs` compares the classification with every
-current Node `KNOWN_FLAGS` entry, checks that each of the 12 refused flags
+current Node `KNOWN_FLAGS` entry, checks that each of the 11 refused flags
 fails with exit 2, empty stdout and an `unsupported native option` stderr
 message even beside `--version`, and exercises the Node help and
 unused-ignore alternatives. It does not prove semantic parity, real client
-integration or that all argument combinations are safe. Linux x86-64 with
-Node 18/20/22 and an offline, third-party Rust build was tested; external
-CI, macOS, Windows and a trusted `--locked` build remain unverified.
-Native-only internal flags, including `--mutation-plan`, `--mcp-tool-native`
-and the framed hook protocol, are not Node CLI flags and are not classified
-by this inventory.
+integration or that all argument combinations are safe. Cross-platform CI
+covers Linux, macOS and Windows with locked Rust builds, but coverage is test
+evidence rather than proof. Native-only internal flags, including
+`--mutation-plan`, `--mcp-tool-native` and the framed hook protocol, are not
+Node CLI flags and are not classified by this inventory.

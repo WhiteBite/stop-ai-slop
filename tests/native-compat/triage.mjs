@@ -9,7 +9,7 @@ import { KNOWN_FLAGS } from "../../skill/scripts/src/runtime/cli.mjs"
 
 // Classification mirrors docs/NATIVE_MODE_MATRIX.md dispatch, not semantic equivalence.
 const accepted = `--explain --policy --strict --annotations --fix-suggestions --staged --diff --fix --dry-run --baseline-write --baseline-prune --force --merge --reset --detbench --stdin-path --mcp --format --lang --version --arch --integrity --drift --clones --harness --ui --before --kept --render --cdp --verify --cmd --verify-timeout-ms --check-receipt --receipt --max-age --mutate --test-cmd --max-mutants --mutation-timeout-ms --prose --rhythm --pr-body --commit-msg --input --hotspots --near-clones --terse --max-file-lines --max-dir-entries --max-function-lines --arch-engine --layers --clone-min-lines --doctor --install --install-hooks --install-rules --uninstall --uninstall-hooks --uninstall-rules --epistemic --allow-local-paths --hook-failure --report-unused-ignores`.split(" ")
-const refused = `--self-test --bench --bench-write --audit --pre-tool --help --stop-check --no-receipt-required --cache --ecosystem --import --path-base`.split(" ")
+const refused = `--self-test --bench --bench-write --audit --pre-tool --help --stop-check --no-receipt-required --ecosystem --import --path-base`.split(" ")
 assert.equal(new Set([...accepted, ...refused]).size, accepted.length + refused.length, "duplicate flag classification")
 assert.deepEqual([...accepted, ...refused].sort(), [...KNOWN_FLAGS].sort(), "new Node flags require an explicit native disposition")
 const bin = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")

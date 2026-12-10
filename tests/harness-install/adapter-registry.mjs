@@ -44,7 +44,7 @@ try {
   for (const [name, mode, modify, message] of cases) {
     const altered = JSON.parse(JSON.stringify(original)); modify(altered)
     writeFileSync(registryPath, JSON.stringify(altered))
-    const out = run(cli, [mode])
+    const out = run(cli, [mode, "--allow-local-paths"])
     assert.equal(out.status, 2, `${name}: ${out.stderr}`); assert.match(out.stderr, message, name)
     assert.deepEqual(readdirSync(project), ["sentinel"], `${name}: partial writes`)
     assert.equal(readFileSync(join(project, "sentinel"), "utf8"), "preserve\n")

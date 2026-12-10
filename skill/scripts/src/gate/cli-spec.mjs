@@ -232,7 +232,6 @@ const BOOL_FLAGS = new Set([
   "--epistemic",
   "--hotspots",
   "--near-clones",
-  "--cache",
   "--terse",
   "--report-unused-ignores",
 ])
@@ -385,7 +384,7 @@ export const FORMATS = new Set(["text", "json", "sarif", "agent"])
 const OUTPUT_FLAGS = ["--strict", "--annotations", "--terse", "--format"]
 const SCOPE_FLAGS = ["--staged", "--diff"]
 const ARCH_FLAGS = ["--max-file-lines", "--max-dir-entries", "--max-function-lines", "--arch-engine", "--layers"]
-const SCAN_FLAGS = [...OUTPUT_FLAGS, "--fix-suggestions", "--cache", "--import", "--baseline-write", "--dry-run", "--force", "--merge", "--reset"]
+const SCAN_FLAGS = [...OUTPUT_FLAGS, "--fix-suggestions", "--import", "--baseline-write", "--dry-run", "--force", "--merge", "--reset"]
 const SCOPABLE_MODES = new Set(["--harness", "--arch", "--integrity", "--drift", "--clones", "--ui", "--prose", "--mutate"])
 
 export const CLI_MODE_SPECS = [

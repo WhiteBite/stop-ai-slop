@@ -24,7 +24,7 @@ npx stop-ai-slop --install        # writes git hooks + npm scripts into the git 
 
 `--install` is the only command that modifies your repo: it targets the git root, appends marked blocks to `.git/hooks/pre-commit` and `.git/hooks/commit-msg` (idempotent, never clobbers an existing hook) and adds the `stop-ai-slop` / `stop-ai-slop:all` npm scripts. Hooks use a portable package or repo-tracked scanner command and fail closed by default; `--hook-failure open` opts into local degradation, while `--allow-local-paths` explicitly permits the legacy absolute-path fallback.
 
-The `stop-ai-slop` bin is a small shim that prefers a native binary for your platform (shipped as optional `@stop-ai-slop/<platform>-<arch>` packages) and falls back to the bundled Node scanner with a one-line stderr warning when no usable native binary exists. Behavior and flags are identical either way; set `STOP_AI_SLOP_NO_NATIVE=1` to pin the Node implementation and silence the warning, or `STOP_AI_SLOP_NATIVE_BIN` to point at a binary you installed yourself. See `docs/NATIVE_PACKAGING.md`.
+The `stop-ai-slop` bin is a small shim that prefers a native binary for your platform (shipped as optional `@stop-ai-slop/<platform>-<arch>` packages) and falls back to the bundled Node scanner with a one-line stderr warning when no usable native binary exists. Ported modes are pinned against Node, but the native binary does not implement every Node-only validation, hook, import or help surface; unsupported native options fail loudly instead of silently changing semantics. Set `STOP_AI_SLOP_NO_NATIVE=1` to pin the Node implementation and silence the warning, or `STOP_AI_SLOP_NATIVE_BIN` to point at a binary you installed yourself. The exact native contract is `docs/NATIVE_MODE_MATRIX.md`; packaging and verification are in `docs/NATIVE_PACKAGING.md`.
 
 ### Homebrew
 
@@ -195,7 +195,6 @@ npx stop-ai-slop --arch --diff main          # Tarjan SCC import cycles (+ Unico
 npx stop-ai-slop --drift                     # hallucinated/unresolved imports (JS/TS/Py/Go/Rust) + broken paths/scripts in AGENTS.md/docs/*.md
 npx stop-ai-slop --clones --diff main        # structural copy-paste block detector (Type-2 identifier-normalized, clone/block-dup)
 npx stop-ai-slop --harness --format agent    # core layers together in one agent-budgeted pass
-npx stop-ai-slop scan . --cache              # process-local scan memoization (no reuse across CLI invocations)
 ```
 
 In `--pre-tool` and the OpenCode plugin, a built-in spinning circuit breaker appends `LOOP DETECTED` after 3 consecutive blocks on the same `(file, rules)` (disable with `STOP_AI_SLOP_NO_BREAKER=1`); set `STOP_AI_SLOP_INTEGRITY=1` to also block `integrity/*` errors at write time. All v3 settings are configurable in `.stop-ai-slop.yaml` via `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archMaxFunctionLines`, `archAllowCycles` (monotone cycle allowlist), `archLayers`, and `cloneMinLines`.
@@ -300,7 +299,7 @@ Severity remap is applied after detection and before baseline filtering and exit
 `schema/stop-ai-slop.schema.json` (draft-07, shipped in the npm tarball). Modeline at top of `.stop-ai-slop.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/WhiteBite/stop-ai-slop/v2.1.2/schema/stop-ai-slop.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/WhiteBite/stop-ai-slop/v3.0.0/schema/stop-ai-slop.schema.json
 ```
 
 (or node_modules path `./node_modules/stop-ai-slop/schema/stop-ai-slop.schema.json`). Parity with the parser is enforced by a self-test gate (`schema-parity-config` / `schema-parity-rules`).
@@ -573,7 +572,7 @@ The cmd.exe equivalent is `mklink /J`; on Linux/macOS use `ln -s`. In any git re
 ```yaml
 repos:
   - repo: https://github.com/WhiteBite/stop-ai-slop
-    rev: v2.1.2
+    rev: v3.0.0
     hooks:
       - id: stop-ai-slop
 ```
@@ -652,8 +651,6 @@ Node one-shot hook/stdin prose input is limited to 4 MiB, strict UTF-8 without N
 Node source, UI and prose selection bounds fallback traversal (100,000 entries, depth 64) and selected files (10,000); Git listing is capped at 32 MiB and 100,000 UTF-8 paths. Selection is not an atomic filesystem snapshot.
 
 Node source reads use optimistic snapshots capped at 4 MiB per file; full scan and MCP scan additionally cap selected inputs at 10,000 files and 256 MiB. Symlinks, hardlinks, special files and changed snapshots are rejected; binary NUL inputs are skipped. These checks are not race-free, and other traversals have separate limitations.
-
-`--cache` uses a bounded, process-local cache keyed by the current source contents and policy. It does not read, write or delete persistent cache files; a normal one-shot CLI scan gets no cross-run speedup. The former `STOP_AI_SLOP_CACHE` and `STOP_AI_SLOP_CACHE_PATH` environment variables no longer configure scanning.
 
 Root `.gitattributes` generated metadata uses a bounded UTF-8 snapshot and limited pattern-matching work. Main Git scan/diff calls have a 10-second child timeout; nested metadata, other Git processes and descendants are not sandboxed.
 

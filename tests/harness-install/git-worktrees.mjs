@@ -44,7 +44,7 @@ try {
   assert.ok(readFileSync(join(worktree, ".git"), "utf8").startsWith("gitdir:"))
   const broken = join(parent, "broken"); mkdirSync(broken); writeFileSync(join(broken, ".git"), "not a gitdir\n")
   const packageFile = join(broken, "package.json"), packageBytes = '{"name":"untouched"}\n'; writeFileSync(packageFile, packageBytes)
-  const refusal = install(broken); assert.equal(refusal.status, 2); assert.match(refusal.stderr, /git hooks path lookup failed/); assert.equal(readFileSync(packageFile, "utf8"), packageBytes)
+  const refusal = install(broken); assert.equal(refusal.status, 2); assert.match(refusal.stderr, /git (?:rev-parse|hooks path lookup) failed/); assert.equal(readFileSync(packageFile, "utf8"), packageBytes)
   if (process.platform !== "win32") {
     const linked = join(parent, "linked-hooks"), outside = join(parent, "outside"), unsafe = join(parent, "unsafe"); mkdirSync(outside); initGit(unsafe)
     symlinkSync(outside, linked); ok(git(unsafe, "config", "core.hooksPath", linked))

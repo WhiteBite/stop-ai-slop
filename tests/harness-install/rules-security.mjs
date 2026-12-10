@@ -120,12 +120,16 @@ try {
   assert.equal(result.status, 2); assert.equal(readFileSync(join(npmRoot, "package.json"), "utf8"), packageBefore)
   const current = `node "${scanner.replaceAll("\\", "/")}" --staged`
   put(npmRoot, "package.json", JSON.stringify({ scripts: { "stop-ai-slop": current } }, null, 2) + "\n")
-  packageBefore = readFileSync(join(npmRoot, "package.json"), "utf8")
   result = run(npmRoot, ["--install", "--strict"])
-  assert.equal(result.status, 2); assert.equal(readFileSync(join(npmRoot, "package.json"), "utf8"), packageBefore)
+  assert.equal(result.status, 0, result.stderr)
+  const strictScripts = JSON.parse(readFileSync(join(npmRoot, "package.json"), "utf8")).scripts
+  assert.equal(strictScripts["stop-ai-slop"], "stop-ai-slop --staged --strict")
+  assert.equal(run(npmRoot, ["--install"]).status, 2)
+  put(npmRoot, "package.json", JSON.stringify({ scripts: { "stop-ai-slop": current } }, null, 2) + "\n")
   assert.equal(run(npmRoot, ["--install"]).status, 0)
   const scriptsAfter = JSON.parse(readFileSync(join(npmRoot, "package.json"), "utf8")).scripts
-  assert.equal(scriptsAfter["stop-ai-slop:all"], `node "${scanner.replaceAll("\\", "/")}" scan`)
+  assert.equal(scriptsAfter["stop-ai-slop"], "stop-ai-slop --staged")
+  assert.equal(scriptsAfter["stop-ai-slop:all"], "stop-ai-slop scan")
   const packageSnapshot = readFileSync(join(npmRoot, "package.json"), "utf8")
   result = run(npmRoot, ["--install"])
   assert.equal(result.status, 0, result.stderr); assert.equal(readFileSync(join(npmRoot, "package.json"), "utf8"), packageSnapshot)
@@ -243,14 +247,24 @@ try {
   const unsafeSkill = join(temp, "skill-$(unexpected)")
   cpSync(resolve("skill"), unsafeSkill, { recursive: true })
   const copiedCli = join(unsafeSkill, "scripts/scan.mjs"), quotedProject = join(temp, "quoted-project")
-  mkdirSync(quotedProject); put(quotedProject, "package.json", '{"name":"fixture"}\n')
-  const before = readFileSync(join(quotedProject, "package.json"), "utf8")
-  for (const args of [["--install"], ["--install-hooks"], ["--install-hooks", "--epistemic"]]) {
+  // Local-path embedding is the fallback without a portable command, so this fixture has no package.json.
+  mkdirSync(quotedProject)
+  for (const args of [["--install", "--allow-local-paths"], ["--install-hooks", "--allow-local-paths"], ["--install-hooks", "--epistemic", "--allow-local-paths"]]) {
     result = run(quotedProject, args, copiedCli)
     assert.equal(result.status, 2, `${args.join(" ")}: ${result.stderr}`)
     assert.match(result.stderr, /cannot be quoted safely/)
-    assert.equal(readFileSync(join(quotedProject, "package.json"), "utf8"), before)
+    assert.equal(existsSync(join(quotedProject, "package.json")), false)
     assert.equal(existsSync(join(quotedProject, ".codex/hooks.json")), false)
   }
+  const portableProject = join(temp, "quoted-portable-project")
+  mkdirSync(portableProject); put(portableProject, "package.json", '{"name":"fixture"}\n')
+  result = run(portableProject, ["--install", "--allow-local-paths"], copiedCli)
+  assert.equal(result.status, 0, result.stderr)
+  const portableScripts = JSON.parse(readFileSync(join(portableProject, "package.json"), "utf8")).scripts
+  assert.equal(portableScripts["stop-ai-slop"].includes(unsafeSkill), false)
+  result = run(portableProject, ["--install-hooks", "--allow-local-paths"], copiedCli)
+  assert.equal(result.status, 2, `${result.stderr}`)
+  assert.match(result.stderr, /cannot be quoted safely/)
+  assert.equal(existsSync(join(portableProject, ".codex/hooks.json")), false)
   console.log("install security: foreign/modified rules preserved, POSIX link/type preflight, npm conflicts and unsafe scanner path rejected")
 } finally { rmSync(temp, { recursive: true, force: true }) }

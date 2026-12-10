@@ -53,9 +53,10 @@ try {
     const fs = require('node:fs'), {syncBuiltinESMExports} = require('node:module');
     const [modulePath, target, mode] = process.argv.slice(1);
     const open = fs.openSync, write = fs.writeFileSync, sync = fs.fsyncSync, rename = fs.renameSync;
-    let temporaryFd = null, triggered = false;
+    let temporaryFd = null, triggered = false, targetOpens = 0;
     fs.openSync = function(path, ...args) {
-      if (path === target && ['before', 'symlink', 'fifo'].includes(mode) && !triggered) {
+      if (path === target) targetOpens++;
+      if (path === target && targetOpens === 5 && ['before', 'symlink', 'fifo'].includes(mode) && !triggered) {
         triggered = true; rename(target, target + '.old');
         if (mode === 'before') write(target, '{"name":"replacement"}');
         if (mode === 'symlink') fs.symlinkSync(target + '.outside', target);

@@ -38,8 +38,8 @@ export default async function ({ check, selfPath }) {
     check("cli-coherence: boolean flags reject values", boolValue.status === 2 && boolValue.out.includes("--strict does not take a value"), boolValue.out)
     const duplicate = runCli(["--format", "json", "--format", "text"], dir, enEnv)
     check("cli-coherence: non-repeatable value flags reject duplicates", duplicate.status === 2 && duplicate.out.includes("duplicate option --format"), duplicate.out)
-    const wrongMode = runCli(["--cache", "--arch"], dir, enEnv)
-    check("cli-coherence: scan-only flags name their valid modes", wrongMode.status === 2 && wrongMode.out.includes("--cache is only valid with scan"), `exit ${wrongMode.status}: ${wrongMode.out}`)
+    const wrongMode = runCli(["--baseline-write", "--arch"], dir, enEnv)
+    check("cli-coherence: scan-only flags name their valid modes", wrongMode.status === 2 && wrongMode.out.includes("--baseline-write is only valid with scan"), `exit ${wrongMode.status}: ${wrongMode.out}`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

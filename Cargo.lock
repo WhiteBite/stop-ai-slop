@@ -125,7 +125,7 @@ checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
 
 [[package]]
 name = "slop-arch"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
  "serde_json",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "slop-cli"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
  "serde_json",
@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "slop-clone"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
  "serde_json",
@@ -161,14 +161,14 @@ dependencies = [
 
 [[package]]
 name = "slop-core"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
 ]
 
 [[package]]
 name = "slop-drift"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
  "serde_json",
@@ -178,14 +178,14 @@ dependencies = [
 
 [[package]]
 name = "slop-format"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "slop-core",
 ]
 
 [[package]]
 name = "slop-hook"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "serde_json",
  "slop-core",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "slop-integrity"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
  "slop-core",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "slop-prose"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "cc",
  "regress",
@@ -213,7 +213,7 @@ dependencies = [
 
 [[package]]
 name = "slop-ui"
-version = "2.1.2"
+version = "3.0.0"
 dependencies = [
  "regress",
  "serde_json",

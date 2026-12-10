@@ -32,7 +32,7 @@ function countStaleBaseline(baseline, findings) {
   return 0
 }
 
-export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, cache = false, terse = false, importPaths = [], baselineForce = false, baselineMerge = false, baselineReset = false, baselineDryRun = false, explicitPaths = false } = {}) {
+export function cmdScan(paths, { writeBaseline = false, strict = false, prune = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = [], baselineForce = false, baselineMerge = false, baselineReset = false, baselineDryRun = false, explicitPaths = false } = {}) {
   const root = gitToplevel(process.cwd())
   let config
   try {
@@ -238,7 +238,6 @@ export const KNOWN_FLAGS = new Set([
   "--input",
   "--hotspots",
   "--near-clones",
-  "--cache",
   "--terse",
   "--report-unused-ignores",
   "--max-file-lines",
@@ -610,7 +609,6 @@ export function main(argv) {
     format,
     annotations,
     fixSuggestions,
-    cache: argv.includes("--cache"),
     terse,
     importPaths,
     baselineForce: argv.includes("--force"),

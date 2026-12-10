@@ -85,6 +85,18 @@ try {
   const { readdirSync } = await import("node:fs")
   const nodeFiles = readdirSync(ntmp), rustFiles = readdirSync(rtmp)
   assert.deepEqual(rustFiles, nodeFiles); assert.equal(nodeFiles.length, 1)
+  for (const [name, payload, tool] of [
+    ["unknown-tool-audit", { tool_name: "custom", tool_input: { file_path: "x.ts" } }, "custom"],
+    ["patch-audit", { tool_name: "apply_patch", tool_input: {} }, "apply_patch"],
+  ]) {
+    const input = JSON.stringify(payload), nlog = join(dir, `${name}-node.jsonl`), rlog = join(dir, `${name}-rust.jsonl`)
+    const n = run(process.execPath, [scanner, "--pre-tool"], cwd, input, { STOP_AI_SLOP_LOG: nlog })
+    const r = run(native, ["--pre-tool-native"], cwd, input, { STOP_AI_SLOP_LOG: rlog })
+    assert.deepEqual(r, n, name)
+    const records = [nlog, rlog].map((file) => JSON.parse(readFileSync(file, "utf8")))
+    for (const record of records) assert.match(record.ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    assert.deepEqual(records.map(({ ts, ...record }) => record), [{ verdict: "unevaluated", tool, filePath: null }, { verdict: "unevaluated", tool, filePath: null }])
+  }
   const loudFallback = (result) => {
     assert.equal(result.status, 2); assert.equal(result.stdout, "")
     assert.match(result.stderr, /could not evaluate this payload/)

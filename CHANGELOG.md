@@ -1,8 +1,53 @@
 # Changelog
 
-## 2.1.2
+## 3.0.0
 
-- cut: удалены нерелизнутые слабые поверхности до первого публичного релиза: `slop_mcp_lint`, trusted receipt v2 (`--attest*`), `--diff-test`, prompt-rewrite epistemic-режим и trend-хранилище; `--stop-check` сохранён как две механические проверки receipt/shell-tamper, MCP оставляет четыре инструмента
+### Breaking changes
+
+- positional scan paths теперь резолвятся от cwd (`--path-base cwd`); для поведения v2, где относительные пути читались от git-корня, используйте `--path-base repo` или `STOP_AI_SLOP_PATH_BASE=repo`
+- язык сообщений по умолчанию — English; Russian выбирается `--lang ru`, `STOP_AI_SLOP_LANG=ru` или ru-локалью. В v2 unset/неизвестная локаль падала в Russian, теперь только локали `ru*` выбирают Russian
+- конфиг стал strict: неизвестные ключи и битые строки `.stop-ai-slop.yaml` — exit 2 с файлом и строкой вместо молчаливого игнорирования; временный escape hatch — `configVersion: 2` (legacy warn-and-ignore), `x-*` ключи зарезервированы для локальных расширений
+- suppression-директивы получили strict grammar: обязателен список из 1–3 известных rule-id и причина после `--`; blanket suppress-all инертен, `ignore-file` действует только в первых 25 строках и один раз. В full scan действует migration model `suppressionModel: legacy` по умолчанию, в staged/diff невалидные директивы флагуются, новые подавления видимы через advisory `vend/suppression-added`/`vend/suppression-used`
+- baseline семантика ужесточена: повторяющиеся fingerprints схлопываются, один fingerprint маскирует максимум одну находку; в `--staged`/`--diff` находки на добавленных строках baseline не маскируются даже при совпадении текста. Перемещённый или продублированный legacy-slop может появиться в diff как новый
+- `--install` больше не вшивает абсолютный путь к сканеру как норму: hooks используют repo-tracked scanner или portable package command, по умолчанию fail-closed, а рядом с pre-commit устанавливается commit-msg hook. Старые absolute-path блоки распознаются для upgrade/uninstall, но для переносимой установки перезапустите `npx stop-ai-slop --install`
+- npm bin `stop-ai-slop` стал shim'ом: при установленном `@stop-ai-slop/<platform>-<arch>` он запускает native binary, иначе громко откатывается на Node. Direct native CLI имеет documented exceptions (`docs/NATIVE_MODE_MATRIX.md`); `STOP_AI_SLOP_NO_NATIVE=1` фиксирует Node-реализацию
+- удалены поверхности, существовавшие только в нерелизнутой ветке после v2.1.2: `slop_mcp_lint`, trusted receipt v2 и key-ceremony (`--attest*`, keyring/challenge/expect flags, `--dev-keygen`, `--issue-challenge`), `--diff-test`, prompt-guard/prompt-rewrite epistemic-режим, `--trend`/`--record`/`--trend-file`, `--cache` и переменные `STOP_AI_SLOP_CACHE`/`STOP_AI_SLOP_CACHE_PATH` (verified no-op, never wired). Пользователям публичного npm 2.1.2 миграция по этим поверхностям не нужна — они никогда не входили в опубликованный релиз
+
+### Features
+
+- позиционирование честно расширено от comment linter'а до deterministic agent-harness gate: stable comment/security core плюс experimental слои `integrity/*` (reward-hacking и test-fraud shapes), `arch/*` (граф импортов, циклы, слои, capabilities, hotspot'ы), `drift/*` (галлюцинированные импорты и doc references) и `clone/block-dup`
+- новые режимы и поверхности v3: `--harness`, `--arch`, `--integrity`, `--drift`, `--clones`, `--hotspots`, `--near-clones`, `--ui` со static/wiring/render проверками, `--prose`, `--verify`/`--check-receipt`, `--mutate`, `--report-unused-ignores`, `--import` для внешних scanner reports, `--format agent`, `--terse`, advisory severity и meta-правила для commit/PR/changelog artifacts
+- write-time и commit-time harness: circuit breaker против циклических блокировок, Cursor adapter, Copilot/Codex/Devin/Gemini/Qwen hook coverage, commit-msg hook, portable fail-closed git hooks, ownership-aware uninstall и rollback при прерванной установке
+- CLI получил canonical subcommands (`staged`, `fix`, `baseline write`, `install hooks`, `hook pre-tool`, …) с permanent flag aliases, Node-compatible lexer, did-you-mean и явную semantic validation
+- warnings стали первоклассным каналом во всех форматах (text/json/SARIF/agent), инфраструктурные ошибки получили actionable taxonomy `[SLOP-E-*]` с remediation; hook, parse, git и unreadable-input paths fail loud вместо молчаливого clean
+- MCP обновлён до dual-era protocol (`2024-11-05`, `2025-11-25`, `2026-07-28`) с lifecycle validation, strict envelopes, batching и четвёртым инструментом `slop_harness`; Node/Rust parity corpus покрывает wire behavior
+- добавлен Rust workspace (`slop-core`, `slop-format`, `slop-cli` и слойные crates) с широкой CLI parity: scan/staged/diff, baseline и fix, harness/arch/integrity/drift/clones, UI/prose/receipts/mutation, MCP, install/uninstall/doctor и output formats; поведение пиннится Node-generated oracle и differential fixtures
+- native Windows coverage: hook paths, verify/mutation implementation, bounded filesystem reads/writes, Unicode filenames, process cleanup и платформенные fixtures; native CDP render выполняет browser audit через plaintext local CDP endpoint
+- distribution: npm shim плюс optional platform-package layout для `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64`, `win32-arm64`; tag-driven native workflow собирает шесть архивов, smoke-tests staged executable, публикует `SHA256SUMS.txt` и GitHub build-provenance attestations
+- конфигурация расширена harness/architecture/UI/import настройками, strict unknown-key validation, did-you-mean, schema parity и JSON Schema для новых ключей; generated-code detection использует gitattributes консистентно в Node и Rust
+- hardening кампания: bounded reads/writes и JSON, safe Git diff/revision/path handling, rollback install plans, ReDoS-resistant config globs, suppression-bypass closures, receipt/workspace validation, mutation isolation/orphan sweep, process supervision и security fixtures на всех основных платформах
+- качество миграции пиннится labeled quality corpus, detbench, MCP parity corpus, generated fixtures и platform CI; README и strategy отделяют stable surfaces от experimental lab surfaces вместо hero-claims без измерений
+
+### Fixes
+
+- исправлены ложные срабатывания и пропуски comment detector'а на реальных FP-кластерах, включая section-divider в markup comments, generated-file edge cases, unicode filenames и quote/template handling
+- baseline fingerprint masking scoped to owning file в `--stdin-path`; suppression больше не обходит security rules; malformed baseline/config/receipt даёт exit 2 вместо деградации в непредсказуемое состояние
+- git diff/staged pipeline стал fail-closed для ambiguous binary/conflict/UTF-8/rename/path cases и быстрее за счёт batched subprocesses
+- MCP сообщает missing scan path вместо git spawn error, enforce'ит initialize lifecycle и валидирует tool arguments до dispatch
+- installer не затирает foreign/modified hooks и npm scripts, сохраняет JSON formatting и permissions, откатывает частично выполненную установку и удаляет только owned content при uninstall
+- исправлены Windows command cleanup, native aarch64 `O_NOFOLLOW`, Unicode filename panic, CDP browser/process cleanup и дрейф generated rules в Rust
+
+### Migration notes
+
+1. Обновите зависимость до `stop-ai-slop@3.0.0` и перезапустите `npx stop-ai-slop --install`; проверьте `npx stop-ai-slop --doctor`. Это обновит marked hook blocks там, где они не изменены вручную, и добавит commit-msg enforcement.
+2. Если CI или scripts зависят от запуска из подкаталога репозитория и ожидают repo-root-relative positional paths, добавьте `--path-base repo` или `STOP_AI_SLOP_PATH_BASE=repo`.
+3. Если нужен Russian output без ru-локали, добавьте `--lang ru` или `STOP_AI_SLOP_LANG=ru`.
+4. Прогоните scan на репозитории: unknown keys и malformed lines в `.stop-ai-slop.yaml` теперь блокируют запуск. Исправьте конфиг; `configVersion: 2` оставлен только как временный compatibility mode.
+5. Приведите suppressions к форме `// stop-ai-slop-ignore-next-line <rule-id> -- <reason>`. Не массово переписывайте baseline ради cosmetic cleanup — это амнистирует и новый slop.
+6. Если npm shim выбрал native binary, а вызов зависит от Node-only surface, используйте Node scanner напрямую или `STOP_AI_SLOP_NO_NATIVE=1`; direct native restrictions перечислены в `docs/NATIVE_MODE_MATRIX.md`.
+7. Если вы использовали нерелизнутый main после v2.1.2 и успели завязаться на `--trend`, `--diff-test`, receipt v2/`--attest*`, prompt-guard или `slop_mcp_lint`, миграции нет: удалите вызовы. Для receipts остаются v1 `--verify`/`--check-receipt`; shell-tamper/receipt проверки сохранены в `--stop-check`. Публичный npm 2.1.2 этих поверхностей не содержал.
+
+## 2.1.2
 
 - OpenCode write-time плагин: `evaluateEdit` отдаёт `reason` (`not-shape`/`no-target`/`unparsed`), `unevaluated` пишется в аудит-лог только для реального пробела (`unparsed`) — правки не-кодовых файлов (`.json`, `.txt`) и пустой apply_patch больше не зашумляют счётчик `--audit`
 

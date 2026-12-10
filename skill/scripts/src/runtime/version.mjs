@@ -129,22 +129,11 @@ function cargoSurface(root, version) {
   return { name, relPath, expected: version, actual, ok: actual === version }
 }
 
-function formulaSurface(root, version) {
-  const name = "version-sync-formula: Formula/stop-ai-slop.rb url version == package.json"
-  const relPath = "Formula/stop-ai-slop.rb"
-  const raw = readText(root, relPath)
-  if (raw === null) return { name, relPath, expected: version, actual: "missing", ok: false }
-  const m = /stop-ai-slop-(\d+\.\d+\.\d+)\.tgz/.exec(raw)
-  const actual = m !== null ? m[1] : "no tarball version"
-  return { name, relPath, expected: version, actual, ok: actual === version }
-}
-
 export function versionSurfaces(root = ROOT) {
   const version = packageVersion(root)
   return [
     pluginSurface(root, version),
     cargoSurface(root, version),
-    formulaSurface(root, version),
     schemaSurface(root, version),
     changelogSurface(root, version),
     citationSurface(root, version),

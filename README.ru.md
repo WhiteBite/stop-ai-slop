@@ -22,7 +22,7 @@ npx stop-ai-slop --install        # пишет git hooks + npm scripts в кор
 
 `--install` — единственная команда, которая меняет ваше репо: работает от git-корня, дописывает блоки с маркером в `.git/hooks/pre-commit` и `.git/hooks/commit-msg` (идемпотентно, чужие хуки не затирает) и добавляет npm-скрипты `stop-ai-slop` / `stop-ai-slop:all`. Хуки используют portable package или repo-tracked scanner command и по умолчанию fail-closed; `--hook-failure open` включает локальную деградацию, а `--allow-local-paths` явно разрешает legacy absolute-path fallback.
 
-Bin `stop-ai-slop` — это маленький shim, который предпочитает нативный бинарник под вашу платформу (поставляется как optional-пакеты `@stop-ai-slop/<platform>-<arch>`) и откатывается на встроенный Node-сканер с однострочным предупреждением в stderr, когда пригодного нативного бинарника нет. Поведение и флаги идентичны в обоих режимах; `STOP_AI_SLOP_NO_NATIVE=1` фиксирует Node-реализацию и глушит предупреждение, а `STOP_AI_SLOP_NATIVE_BIN` указывает на бинарник, установленный вами вручную. См. `docs/NATIVE_PACKAGING.md`.
+Bin `stop-ai-slop` — это маленький shim, который предпочитает нативный бинарник под вашу платформу (поставляется как optional-пакеты `@stop-ai-slop/<platform>-<arch>`) и откатывается на встроенный Node-сканер с однострочным предупреждением в stderr, когда пригодного нативного бинарника нет. Портированные режимы пиннятся к Node, но native binary не реализует все Node-only validation, hook, import и help-поверхности; неподдержанные native-опции падают громко, а не молча меняют семантику. `STOP_AI_SLOP_NO_NATIVE=1` фиксирует Node-реализацию и глушит предупреждение, а `STOP_AI_SLOP_NATIVE_BIN` указывает на бинарник, установленный вами вручную. Точный native-контракт — `docs/NATIVE_MODE_MATRIX.md`; упаковка и верификация — `docs/NATIVE_PACKAGING.md`.
 
 ### Homebrew
 
@@ -118,9 +118,13 @@ node skill/scripts/scan.mjs help              # справка по всем п�
 
 После `npm i -D stop-ai-slop` каждая команда `node skill/scripts/scan.mjs …` выше доступна и как `npx stop-ai-slop …`.
 
-Директивы подавления: `// stop-ai-slop-ignore-next-line [rule-id]` (следующая строка), `// stop-ai-slop-ignore-line [rule-id]` (текущая строка), `// stop-ai-slop-ignore-file` (весь файл); после `--` — причина. Директивы чтятся только в реальных сегментах комментария — тот же текст внутри строкового литерала ничего не подавляет.
+Директивы подавления следуют strict grammar: `// stop-ai-slop-ignore-next-line <rule-id>[,<rule-id>...] -- <причина>` (также `-line` для текущей строки, `-file` для всего файла). Список правил обязателен (1–3 id через запятую; blanket suppress-all инертен), неизвестный id делает всю директиву невалидной, а после `--` нужна причина минимум из 12 символов и двух слов. `ignore-file` действует только в первых 25 строках файла и максимум один раз. В diff-scan (`--staged`/`--diff`) подавляют только полностью валидные директивы; невалидные флагуются как `vend/self-suppression`, новые валидные поднимают advisory `vend/suppression-added`, а скрытая ими находка на добавленной строке — `vend/suppression-used`. В полном scan действует legacy migration model: старые директивы с правильным списком правил, но без причины пока подавляют (`suppressionModel: legacy`, default совместимости); `suppressionModel: strict` чтит только валидные директивы и флагает невалидные. Директивы чтятся только в реальных сегментах комментария — тот же текст внутри строкового литерала ничего не подавляет.
 
-Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 — ошибка использования или git (неверный флаг, несуществующий ref).
+Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 — ошибка использования, git или safety/read (неверный флаг, несуществующий ref, небезопасный baseline).
+
+## Разрешение путей
+
+Позиционные scan-пути по умолчанию резолвятся от рабочего каталога процесса (`--path-base cwd`). Поэтому при запуске из подкаталога репозитория `scan .` означает именно подкаталог; сканер печатает информационную строку `path base=cwd` с обеими базами. Для поведения до v3, где относительные пути читались от git-корня, используйте `--path-base repo` или `STOP_AI_SLOP_PATH_BASE=repo`. Конфиг и baseline всегда читаются от корня репозитория независимо от этой настройки.
 
 ## Форматы вывода
 
@@ -189,7 +193,6 @@ npx stop-ai-slop --arch --diff main          # циклы импортов Tarja
 npx stop-ai-slop --drift                     # галлюцинированные импорты (JS/TS/Py/Go/Rust) + битые пути/скрипты в AGENTS.md/docs/*.md
 npx stop-ai-slop --clones --diff main        # структурный детектор копипасты (с нормализацией имён переменных, clone/block-dup)
 npx stop-ai-slop --harness --format agent    # core-слои вместе одним agent-budgeted проходом
-npx stop-ai-slop scan . --cache              # кэш только в памяти процесса, без ускорения между запусками
 ```
 
 В `--pre-tool` и плагине OpenCode встроен circuit breaker: после 3 блокировок подряд на одном `(file, rules)` добавляет баннер `LOOP DETECTED` / `ОБНАРУЖЕН ЦИКЛ` (отключается `STOP_AI_SLOP_NO_BREAKER=1`); `STOP_AI_SLOP_INTEGRITY=1` включает блокировку `integrity/*` на лету. Все v3-настройки задаются в `.stop-ai-slop.yaml`: `harnessRules`, `archMaxFileLines`, `archMaxDirEntries`, `archMaxFunctionLines`, `archAllowCycles` (монотонный allowlist циклов), `archLayers`, `cloneMinLines`.
@@ -279,7 +282,7 @@ Remap severity применяется после детекции и до фил
 `schema/stop-ai-slop.schema.json` (draft-07, поставляется в npm-тарболе). Modeline в начале `.stop-ai-slop.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/WhiteBite/stop-ai-slop/v2.1.2/schema/stop-ai-slop.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/WhiteBite/stop-ai-slop/v3.0.0/schema/stop-ai-slop.schema.json
 ```
 
 (или путь node_modules `./node_modules/stop-ai-slop/schema/stop-ai-slop.schema.json`). Паритет с парсером обеспечивается гейтом self-test (`schema-parity-config` / `schema-parity-rules`).
@@ -536,7 +539,7 @@ Write-time плагин OpenCode: файл `%USERPROFILE%\.config\opencode\plugi
 ```yaml
 repos:
   - repo: https://github.com/WhiteBite/stop-ai-slop
-    rev: v2.1.2
+    rev: v3.0.0
     hooks:
       - id: stop-ai-slop
 ```
@@ -613,8 +616,6 @@ JSON хуков отклоняет битые пейлоады, дублирую
 Выбор файлов для source/UI/prose ограничивает fallback-обход (100 000 записей, глубина 64) и выбранные файлы (10 000); листинг Git ограничен 32 МиБ и 100 000 UTF-8-путями. Выборка — не атомарный снапшот ФС.
 
 Чтение исходников — оптимистичные снапшоты до 4 МиБ на файл; полный скан и MCP-скан дополнительно ограничивают входы 10 000 файлами и 256 МиБ. Симлинки, хардлинки, спецфайлы и изменившиеся снапшоты отклоняются; бинарные NUL-входы пропускаются. Проверки не race-free.
-
-`--cache` — ограниченный кэш только в памяти процесса, ключ по текущему содержимому и политике; постоянных кэш-файлов нет, повторный запуск CLI ускорения не даёт. Переменные `STOP_AI_SLOP_CACHE` и `STOP_AI_SLOP_CACHE_PATH` больше не настраивают сканирование.
 
 Конфиг читается как ограниченный UTF-8-снапшот до 4 МиБ; симлинки, хардлинки, спецфайлы и NUL отклоняются, ошибки чтения fail-closed. Парсер — подмножество YAML, а не строгий YAML-валидатор.
 
