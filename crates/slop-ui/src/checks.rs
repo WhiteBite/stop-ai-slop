@@ -287,7 +287,12 @@ fn fix_hint(rule: &str, project: Option<&ProjectContext>) -> Option<String> {
         ));
     }
     if rule.starts_with("ui/token-") {
-        let names: Vec<_> = project.tokens.iter().take(3).map(|(k, _)| k.as_str()).collect();
+        let names: Vec<_> = project
+            .tokens
+            .iter()
+            .take(3)
+            .map(|(k, _)| k.as_str())
+            .collect();
         if !names.is_empty() {
             return Some(format!(
                 "replace the raw value with a declared token ({}){src}",
@@ -482,7 +487,11 @@ fn blank_markup_comments(lines: &[&str]) -> Vec<String> {
                 (Some(a), Some(b)) => a.min(b),
             };
             let is_html = c1 == Some(open);
-            let (opener_len, tok) = if is_html { (4usize, "-->") } else { (2usize, "*/") };
+            let (opener_len, tok) = if is_html {
+                (4usize, "-->")
+            } else {
+                (2usize, "*/")
+            };
             res.push_str(&raw[pos..pos + open]);
             res.push_str(&" ".repeat(opener_len));
             pos += open + opener_len;
@@ -617,7 +626,18 @@ fn trim_cta_noise(value: &str) -> &str {
     value.trim_matches(|ch| {
         matches!(
             ch,
-            ' ' | '\t' | '\n' | '\r' | '\u{000b}' | '\u{000c}' | '.' | '!' | '…' | '?' | '→' | '›' | '»'
+            ' ' | '\t'
+                | '\n'
+                | '\r'
+                | '\u{000b}'
+                | '\u{000c}'
+                | '.'
+                | '!'
+                | '…'
+                | '?'
+                | '→'
+                | '›'
+                | '»'
         )
     })
 }
@@ -782,14 +802,14 @@ struct TokenCtx {
     leaves: Vec<String>,
 }
 
-fn token_ctx(project: Option<&ProjectContext>, vars: &HashMap<String, String>, rel: &str) -> Option<TokenCtx> {
+fn token_ctx(
+    project: Option<&ProjectContext>,
+    vars: &HashMap<String, String>,
+    rel: &str,
+) -> Option<TokenCtx> {
     let project = project?;
     let is_theme = project.sources.iter().any(|s| s.as_str() == rel);
-    let mut tok_names: HashSet<String> = project
-        .tokens
-        .iter()
-        .map(|(k, _)| k.clone())
-        .collect();
+    let mut tok_names: HashSet<String> = project.tokens.iter().map(|(k, _)| k.clone()).collect();
     tok_names.extend(project.css_vars.iter().map(|(k, _)| k.clone()));
     let mut color_keys = HashSet::new();
     let mut dims = HashSet::new();
@@ -804,7 +824,11 @@ fn token_ctx(project: Option<&ProjectContext>, vars: &HashMap<String, String>, r
             color_keys.insert(format!("{},{},{}", c.r, c.g, c.b));
         }
         if let Some(m) = first(token_dim_val(), js_trim(v)) {
-            let num = m.groups[0].as_deref().unwrap_or("").parse::<f64>().unwrap_or(f64::NAN);
+            let num = m.groups[0]
+                .as_deref()
+                .unwrap_or("")
+                .parse::<f64>()
+                .unwrap_or(f64::NAN);
             let unit = m.groups[1].as_deref().unwrap_or("").to_lowercase();
             let n = num.abs() * if unit == "rem" { 16.0 } else { 1.0 };
             dims.insert((n * 100.0).round() as i64);
@@ -856,7 +880,11 @@ fn add_token_decl_lits(
         return;
     }
     for m in all(token_px(), &clean) {
-        let num = m.groups[0].as_deref().unwrap_or("").parse::<f64>().unwrap_or(f64::NAN);
+        let num = m.groups[0]
+            .as_deref()
+            .unwrap_or("")
+            .parse::<f64>()
+            .unwrap_or(f64::NAN);
         let unit = m.groups[1].as_deref().unwrap_or("").to_lowercase();
         let px = num.abs() * if unit == "rem" { 16.0 } else { 1.0 };
         if px >= 4.0 {
@@ -1087,13 +1115,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 }
                 viewport_seen = true;
                 let content = first(meta_content_attr(), &hit.whole)
-                    .and_then(|c| {
-                        c.groups
-                            .iter()
-                            .flatten()
-                            .next()
-                            .cloned()
-                    })
+                    .and_then(|c| c.groups.iter().flatten().next().cloned())
                     .unwrap_or_default();
                 let idx = line_at(text, hit.offset);
                 if test(vp_user_scalable(), &content) {
@@ -1154,9 +1176,8 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             .into_iter()
             .map(|h| h.offset)
             .collect();
-        let last_before = |v: &[usize], off: usize| -> i64 {
-            v.partition_point(|o| *o < off) as i64 - 1
-        };
+        let last_before =
+            |v: &[usize], off: usize| -> i64 { v.partition_point(|o| *o < off) as i64 - 1 };
         for hit in all(input_tag(), &tag_scan_text) {
             let tag = &hit.whole;
             if !test(input_placeholder(), tag)
@@ -1165,12 +1186,8 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             {
                 continue;
             }
-            let input_id = first(input_id(), tag).and_then(|h| {
-                h.groups
-                    .into_iter()
-                    .flatten()
-                    .next()
-            });
+            let input_id =
+                first(input_id(), tag).and_then(|h| h.groups.into_iter().flatten().next());
             if let Some(id) = input_id {
                 if label_fors.contains(&id) {
                     continue;
@@ -1325,14 +1342,13 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             if test(todo_word(), vraw) {
                 let text_todo = first(todo_text(), vraw).is_some_and(|tm| {
                     let prefix_units: Vec<u16> = match first(todo_word(), &tm.whole) {
-                        Some(tw) => tm
-                            .whole
-                            .encode_utf16()
-                            .take(tw.offset)
-                            .collect(),
+                        Some(tw) => tm.whole.encode_utf16().take(tw.offset).collect(),
                         None => Vec::new(),
                     };
-                    !test(todo_line_comment(), &String::from_utf16_lossy(&prefix_units))
+                    !test(
+                        todo_line_comment(),
+                        &String::from_utf16_lossy(&prefix_units),
+                    )
                 });
                 if text_todo || test(line_todo(), vraw) {
                     scan.push(
@@ -1346,7 +1362,10 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             }
             if let Some(nm) = first(placeholder_name(), vraw) {
                 let prefix_units: Vec<u16> = vraw.encode_utf16().take(nm.offset).collect();
-                if !test(todo_line_comment(), &String::from_utf16_lossy(&prefix_units)) {
+                if !test(
+                    todo_line_comment(),
+                    &String::from_utf16_lossy(&prefix_units),
+                ) {
                     scan.push(
                         "ui/placeholder-asset",
                         Severity::Warning,
@@ -1423,8 +1442,11 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 let body = blank_css_comments(&block.body);
                 let base = *offset + block.line_no - 1;
                 for d in iter_decls(&body) {
-                    let idx =
-                        base + body[..d.off.min(body.len())].bytes().filter(|b| *b == b'\n').count();
+                    let idx = base
+                        + body[..d.off.min(body.len())]
+                            .bytes()
+                            .filter(|b| *b == b'\n')
+                            .count();
                     add_token_decl_lits(&d.prop, &d.value, idx, &mut events);
                 }
             }
@@ -1456,14 +1478,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 let inner = h.groups[0].clone().unwrap_or_default();
                 for pm in all(token_style_pair(), &inner) {
                     let prop = camel_to_kebab(pm.groups[0].as_deref().unwrap_or(""));
-                    let raw = match pm
-                        .groups
-                        .iter()
-                        .skip(1)
-                        .take(3)
-                        .flatten()
-                        .next()
-                    {
+                    let raw = match pm.groups.iter().skip(1).take(3).flatten().next() {
                         Some(v) => v.clone(),
                         None => match &pm.groups[4] {
                             Some(n) => format!("{n}px"),
@@ -1546,10 +1561,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                         }
                         let base = cls.split('/').next().unwrap_or("");
                         if !tok.leaves.is_empty()
-                            && tok
-                                .leaves
-                                .iter()
-                                .any(|leaf| class_has_leaf(base, leaf))
+                            && tok.leaves.iter().any(|leaf| class_has_leaf(base, leaf))
                         {
                             file_has_token_ref = true;
                         }
@@ -1618,9 +1630,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                                 "ui/token-scale-drift",
                                 Severity::Advisory,
                                 idx,
-                                format!(
-                                    "spacing value {lit} does not match the declared scale"
-                                ),
+                                format!("spacing value {lit} does not match the declared scale"),
                                 fix_hint("ui/token-scale-drift", project),
                             );
                         }

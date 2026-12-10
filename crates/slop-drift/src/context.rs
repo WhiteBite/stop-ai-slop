@@ -763,8 +763,10 @@ fn analyze_context_file(
         .iter()
         .map(|l| mask_context_line_light(l))
         .collect::<Vec<_>>()
-        .join("
-");
+        .join(
+            "
+",
+        );
     if !verification_res()
         .iter()
         .any(|re| test(re, &full_light_text, false))

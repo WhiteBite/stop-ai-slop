@@ -60,7 +60,13 @@ const fn action(expand: &'static [&'static str]) -> ActionSpec {
 }
 
 const SUBCOMMANDS: &[(&str, SubSpec)] = &[
-    ("fix", SubSpec { expand: Some(&["--fix"]), actions: &[] }),
+    (
+        "fix",
+        SubSpec {
+            expand: Some(&["--fix"]),
+            actions: &[],
+        },
+    ),
     (
         "baseline",
         SubSpec {
@@ -119,26 +125,146 @@ const SUBCOMMANDS: &[(&str, SubSpec)] = &[
             actions: &[("write", action(&["--bench-write"]))],
         },
     ),
-    ("detbench", SubSpec { expand: Some(&["--detbench"]), actions: &[] }),
-    ("doctor", SubSpec { expand: Some(&["--doctor"]), actions: &[] }),
-    ("ecosystem", SubSpec { expand: Some(&["--ecosystem"]), actions: &[] }),
-    ("mcp", SubSpec { expand: Some(&["--mcp"]), actions: &[] }),
-    ("explain", SubSpec { expand: Some(&["--explain"]), actions: &[] }),
-    ("audit", SubSpec { expand: Some(&["--audit"]), actions: &[] }),
-    ("mutate", SubSpec { expand: Some(&["--mutate"]), actions: &[] }),
-    ("policy", SubSpec { expand: Some(&["--policy"]), actions: &[] }),
-    ("staged", SubSpec { expand: Some(&["--staged"]), actions: &[] }),
-    ("diff", SubSpec { expand: Some(&["--diff"]), actions: &[] }),
-    ("harness", SubSpec { expand: Some(&["--harness"]), actions: &[] }),
-    ("arch", SubSpec { expand: Some(&["--arch"]), actions: &[] }),
-    ("integrity", SubSpec { expand: Some(&["--integrity"]), actions: &[] }),
-    ("drift", SubSpec { expand: Some(&["--drift"]), actions: &[] }),
-    ("clones", SubSpec { expand: Some(&["--clones"]), actions: &[] }),
-    ("ui", SubSpec { expand: Some(&["--ui"]), actions: &[] }),
-    ("prose", SubSpec { expand: Some(&["--prose"]), actions: &[] }),
-    ("verify", SubSpec { expand: Some(&["--verify"]), actions: &[] }),
-    ("stop-check", SubSpec { expand: Some(&["--stop-check"]), actions: &[] }),
-    ("check-receipt", SubSpec { expand: Some(&["--check-receipt"]), actions: &[] }),
+    (
+        "detbench",
+        SubSpec {
+            expand: Some(&["--detbench"]),
+            actions: &[],
+        },
+    ),
+    (
+        "doctor",
+        SubSpec {
+            expand: Some(&["--doctor"]),
+            actions: &[],
+        },
+    ),
+    (
+        "ecosystem",
+        SubSpec {
+            expand: Some(&["--ecosystem"]),
+            actions: &[],
+        },
+    ),
+    (
+        "mcp",
+        SubSpec {
+            expand: Some(&["--mcp"]),
+            actions: &[],
+        },
+    ),
+    (
+        "explain",
+        SubSpec {
+            expand: Some(&["--explain"]),
+            actions: &[],
+        },
+    ),
+    (
+        "audit",
+        SubSpec {
+            expand: Some(&["--audit"]),
+            actions: &[],
+        },
+    ),
+    (
+        "mutate",
+        SubSpec {
+            expand: Some(&["--mutate"]),
+            actions: &[],
+        },
+    ),
+    (
+        "policy",
+        SubSpec {
+            expand: Some(&["--policy"]),
+            actions: &[],
+        },
+    ),
+    (
+        "staged",
+        SubSpec {
+            expand: Some(&["--staged"]),
+            actions: &[],
+        },
+    ),
+    (
+        "diff",
+        SubSpec {
+            expand: Some(&["--diff"]),
+            actions: &[],
+        },
+    ),
+    (
+        "harness",
+        SubSpec {
+            expand: Some(&["--harness"]),
+            actions: &[],
+        },
+    ),
+    (
+        "arch",
+        SubSpec {
+            expand: Some(&["--arch"]),
+            actions: &[],
+        },
+    ),
+    (
+        "integrity",
+        SubSpec {
+            expand: Some(&["--integrity"]),
+            actions: &[],
+        },
+    ),
+    (
+        "drift",
+        SubSpec {
+            expand: Some(&["--drift"]),
+            actions: &[],
+        },
+    ),
+    (
+        "clones",
+        SubSpec {
+            expand: Some(&["--clones"]),
+            actions: &[],
+        },
+    ),
+    (
+        "ui",
+        SubSpec {
+            expand: Some(&["--ui"]),
+            actions: &[],
+        },
+    ),
+    (
+        "prose",
+        SubSpec {
+            expand: Some(&["--prose"]),
+            actions: &[],
+        },
+    ),
+    (
+        "verify",
+        SubSpec {
+            expand: Some(&["--verify"]),
+            actions: &[],
+        },
+    ),
+    (
+        "stop-check",
+        SubSpec {
+            expand: Some(&["--stop-check"]),
+            actions: &[],
+        },
+    ),
+    (
+        "check-receipt",
+        SubSpec {
+            expand: Some(&["--check-receipt"]),
+            actions: &[],
+        },
+    ),
     (
         "report-unused-ignores",
         SubSpec {
@@ -146,9 +272,27 @@ const SUBCOMMANDS: &[(&str, SubSpec)] = &[
             actions: &[],
         },
     ),
-    ("help", SubSpec { expand: Some(&["--help"]), actions: &[] }),
-    ("version", SubSpec { expand: Some(&["--version"]), actions: &[] }),
-    ("self-test", SubSpec { expand: Some(&["--self-test"]), actions: &[] }),
+    (
+        "help",
+        SubSpec {
+            expand: Some(&["--help"]),
+            actions: &[],
+        },
+    ),
+    (
+        "version",
+        SubSpec {
+            expand: Some(&["--version"]),
+            actions: &[],
+        },
+    ),
+    (
+        "self-test",
+        SubSpec {
+            expand: Some(&["--self-test"]),
+            actions: &[],
+        },
+    ),
 ];
 
 fn subcommand(name: &str) -> Option<&'static SubSpec> {
@@ -233,7 +377,11 @@ pub fn expand_subcommand(argv: &[String], cwd: &Path) -> Result<Vec<String>, Str
     let rest = &argv[1..];
     if !spec.actions.is_empty() {
         if let Some(second) = rest.first().filter(|s| !s.starts_with('-')) {
-            let action = spec.actions.iter().find(|(n, _)| n == second).map(|(_, a)| a);
+            let action = spec
+                .actions
+                .iter()
+                .find(|(n, _)| n == second)
+                .map(|(_, a)| a);
             let Some(action) = action else {
                 let names: Vec<_> = spec.actions.iter().map(|(n, _)| *n).collect();
                 let suffix = match spec.expand {
@@ -269,7 +417,12 @@ pub fn expand_subcommand(argv: &[String], cwd: &Path) -> Result<Vec<String>, Str
         out.extend(rest.iter().cloned());
         return Ok(out);
     }
-    let mut out: Vec<String> = spec.expand.unwrap_or(&[]).iter().map(|s| (*s).to_owned()).collect();
+    let mut out: Vec<String> = spec
+        .expand
+        .unwrap_or(&[])
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
     out.extend(rest.iter().cloned());
     Ok(out)
 }
@@ -488,20 +641,25 @@ pub fn validate_lexed_values(tokens: &[Token]) -> Result<(), String> {
             {
                 Some(format!("slop-gate: {flag} requires a positive integer"))
             }
-            "--clone-min-lines" if !(is_integer(value) && js_number(value).is_some_and(|n| n >= 4.0)) => {
+            "--clone-min-lines"
+                if !(is_integer(value) && js_number(value).is_some_and(|n| n >= 4.0)) =>
+            {
                 Some("slop-gate: --clone-min-lines requires an integer >= 4".to_owned())
             }
             "--verify-timeout-ms" | "--mutation-timeout-ms"
                 if !(is_integer(value)
                     && js_number(value).is_some_and(|n| (1.0..=1200000.0).contains(&n))) =>
             {
-                Some(format!("slop-gate: {flag} requires an integer between 1 and 1200000"))
+                Some(format!(
+                    "slop-gate: {flag} requires an integer between 1 and 1200000"
+                ))
             }
             "--max-age" if !js_number(value).is_some_and(|n| n.is_finite() && n > 0.0) => {
                 Some("slop-gate: --max-age requires a positive number of seconds".to_owned())
             }
             "--max-mutants"
-                if !(is_integer(value) && js_number(value).is_some_and(|n| (1.0..=1000.0).contains(&n))) =>
+                if !(is_integer(value)
+                    && js_number(value).is_some_and(|n| (1.0..=1000.0).contains(&n))) =>
             {
                 Some("slop-gate: --max-mutants requires an integer between 1 and 1000".to_owned())
             }
@@ -579,37 +737,161 @@ fn mode_specs() -> &'static [ModeSpec] {
         let mut baseline_prune: Vec<&'static str> = output.clone();
         baseline_prune.push("--import");
         vec![
-            ModeSpec { flag: "--install", paths: "none", flags: vec!["--strict", "--hook-failure", "--allow-local-paths"] },
-            ModeSpec { flag: "--install-hooks", paths: "none", flags: vec!["--epistemic", "--allow-local-paths"] },
-            ModeSpec { flag: "--install-rules", paths: "none", flags: vec!["--allow-local-paths"] },
-            ModeSpec { flag: "--uninstall", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--uninstall-hooks", paths: "none", flags: vec!["--epistemic"] },
-            ModeSpec { flag: "--uninstall-rules", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--fix", paths: "many", flags: vec!["--strict", "--dry-run"] },
-            ModeSpec { flag: "--harness", paths: "many", flags: layered.clone() },
-            ModeSpec { flag: "--arch", paths: "many", flags: layered },
-            ModeSpec { flag: "--integrity", paths: "many", flags: output_scope.clone() },
-            ModeSpec { flag: "--drift", paths: "many", flags: output_scope.clone() },
-            ModeSpec { flag: "--clones", paths: "many", flags: clones },
-            ModeSpec { flag: "--report-unused-ignores", paths: "many", flags: output.clone() },
-            ModeSpec { flag: "--ui", paths: "many", flags: ui },
-            ModeSpec { flag: "--verify", paths: "none", flags: vec!["--format", "--cmd", "--receipt", "--verify-timeout-ms"] },
-            ModeSpec { flag: "--check-receipt", paths: "none", flags: check_receipt },
-            ModeSpec { flag: "--mutate", paths: "many", flags: mutate },
-            ModeSpec { flag: "--prose", paths: "many", flags: prose },
-            ModeSpec { flag: "--stop-check", paths: "none", flags: stop_check },
-            ModeSpec { flag: "--policy", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--doctor", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--ecosystem", paths: "none", flags: vec!["--format"] },
-            ModeSpec { flag: "--audit", paths: "audit", flags: vec![] },
-            ModeSpec { flag: "--baseline-prune", paths: "many", flags: baseline_prune },
-            ModeSpec { flag: "--bench-write", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--bench", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--detbench", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--stdin-path", paths: "none", flags: vec!["--fix-suggestions"] },
-            ModeSpec { flag: "--mcp", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--pre-tool", paths: "none", flags: vec![] },
-            ModeSpec { flag: "--explain", paths: "none", flags: vec![] },
+            ModeSpec {
+                flag: "--install",
+                paths: "none",
+                flags: vec!["--strict", "--hook-failure", "--allow-local-paths"],
+            },
+            ModeSpec {
+                flag: "--install-hooks",
+                paths: "none",
+                flags: vec!["--epistemic", "--allow-local-paths"],
+            },
+            ModeSpec {
+                flag: "--install-rules",
+                paths: "none",
+                flags: vec!["--allow-local-paths"],
+            },
+            ModeSpec {
+                flag: "--uninstall",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--uninstall-hooks",
+                paths: "none",
+                flags: vec!["--epistemic"],
+            },
+            ModeSpec {
+                flag: "--uninstall-rules",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--fix",
+                paths: "many",
+                flags: vec!["--strict", "--dry-run"],
+            },
+            ModeSpec {
+                flag: "--harness",
+                paths: "many",
+                flags: layered.clone(),
+            },
+            ModeSpec {
+                flag: "--arch",
+                paths: "many",
+                flags: layered,
+            },
+            ModeSpec {
+                flag: "--integrity",
+                paths: "many",
+                flags: output_scope.clone(),
+            },
+            ModeSpec {
+                flag: "--drift",
+                paths: "many",
+                flags: output_scope.clone(),
+            },
+            ModeSpec {
+                flag: "--clones",
+                paths: "many",
+                flags: clones,
+            },
+            ModeSpec {
+                flag: "--report-unused-ignores",
+                paths: "many",
+                flags: output.clone(),
+            },
+            ModeSpec {
+                flag: "--ui",
+                paths: "many",
+                flags: ui,
+            },
+            ModeSpec {
+                flag: "--verify",
+                paths: "none",
+                flags: vec!["--format", "--cmd", "--receipt", "--verify-timeout-ms"],
+            },
+            ModeSpec {
+                flag: "--check-receipt",
+                paths: "none",
+                flags: check_receipt,
+            },
+            ModeSpec {
+                flag: "--mutate",
+                paths: "many",
+                flags: mutate,
+            },
+            ModeSpec {
+                flag: "--prose",
+                paths: "many",
+                flags: prose,
+            },
+            ModeSpec {
+                flag: "--stop-check",
+                paths: "none",
+                flags: stop_check,
+            },
+            ModeSpec {
+                flag: "--policy",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--doctor",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--ecosystem",
+                paths: "none",
+                flags: vec!["--format"],
+            },
+            ModeSpec {
+                flag: "--audit",
+                paths: "audit",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--baseline-prune",
+                paths: "many",
+                flags: baseline_prune,
+            },
+            ModeSpec {
+                flag: "--bench-write",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--bench",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--detbench",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--stdin-path",
+                paths: "none",
+                flags: vec!["--fix-suggestions"],
+            },
+            ModeSpec {
+                flag: "--mcp",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--pre-tool",
+                paths: "none",
+                flags: vec![],
+            },
+            ModeSpec {
+                flag: "--explain",
+                paths: "none",
+                flags: vec![],
+            },
         ]
     })
 }
@@ -623,7 +905,13 @@ fn canonical_order() -> Vec<&'static str> {
     out
 }
 
-const META_FLAGS: &[&str] = &["--help", "--version", "--lang", "--path-base", "--self-test"];
+const META_FLAGS: &[&str] = &[
+    "--help",
+    "--version",
+    "--lang",
+    "--path-base",
+    "--self-test",
+];
 
 fn valid_mode_labels(flag: &str) -> String {
     let mut labels = Vec::new();
@@ -728,7 +1016,10 @@ pub fn validate_command_semantics(tokens: &[Token]) -> Result<Semantics, String>
         "scan" => ("many", SCAN_FLAGS.to_vec()),
         "scan-diff" => ("none", scan_diff_flags),
         other => {
-            let spec = specs.iter().find(|s| s.flag == other).expect("primary mode has a spec");
+            let spec = specs
+                .iter()
+                .find(|s| s.flag == other)
+                .expect("primary mode has a spec");
             (spec.paths, spec.flags.to_vec())
         }
     };
@@ -760,7 +1051,9 @@ pub fn validate_command_semantics(tokens: &[Token]) -> Result<Semantics, String>
     }
     for flag in ["--force", "--merge", "--reset"] {
         if present(flag) && !(mode == "scan" && present("--baseline-write")) {
-            return Err(format!("slop-gate: {flag} is only valid with --baseline-write"));
+            return Err(format!(
+                "slop-gate: {flag} is only valid with --baseline-write"
+            ));
         }
     }
     let positionals: Vec<String> = tokens
@@ -773,18 +1066,16 @@ pub fn validate_command_semantics(tokens: &[Token]) -> Result<Semantics, String>
             return Err("slop-gate: --audit accepts at most one positive integer".into());
         }
         if positionals.len() == 1
-            && !(is_integer(&positionals[0])
-                && js_number(&positionals[0]).is_some_and(|n| n > 0.0))
+            && !(is_integer(&positionals[0]) && js_number(&positionals[0]).is_some_and(|n| n > 0.0))
         {
             return Err("slop-gate: --audit accepts at most one positive integer".into());
         }
     } else if spec_paths == "none" && !positionals.is_empty() {
-        return Err(format!("slop-gate: {mode} does not accept positional arguments"));
+        return Err(format!(
+            "slop-gate: {mode} does not accept positional arguments"
+        ));
     }
-    Ok(Semantics {
-        mode,
-        positionals,
-    })
+    Ok(Semantics { mode, positionals })
 }
 
 #[cfg(test)]
@@ -798,7 +1089,10 @@ mod tests {
     #[test]
     fn subcommand_expansion() {
         let cwd = Path::new("/definitely/not/existing");
-        assert_eq!(expand_subcommand(&argv(&["fix"]), cwd).unwrap(), vec!["--fix"]);
+        assert_eq!(
+            expand_subcommand(&argv(&["fix"]), cwd).unwrap(),
+            vec!["--fix"]
+        );
         assert_eq!(
             expand_subcommand(&argv(&["baseline", "merge"]), cwd).unwrap(),
             vec!["--baseline-write", "--merge"]
@@ -812,13 +1106,22 @@ mod tests {
             vec!["--staged"]
         );
         let err = expand_subcommand(&argv(&["baseline"]), cwd).unwrap_err();
-        assert_eq!(err, "slop-gate: 'baseline' requires a subaction: write, prune, merge, reset");
+        assert_eq!(
+            err,
+            "slop-gate: 'baseline' requires a subaction: write, prune, merge, reset"
+        );
         let err = expand_subcommand(&argv(&["baseline", "bogus"]), cwd).unwrap_err();
         assert!(err.contains("unknown baseline subaction 'bogus'"), "{err}");
         let err = expand_subcommand(&argv(&["fxi"]), cwd).unwrap_err();
-        assert_eq!(err, "slop-gate: unknown command 'fxi' — did you mean 'fix'?");
+        assert_eq!(
+            err,
+            "slop-gate: unknown command 'fxi' — did you mean 'fix'?"
+        );
         // unknown bare word without a near miss stays a positional path
-        assert_eq!(expand_subcommand(&argv(&["src"]), cwd).unwrap(), vec!["src"]);
+        assert_eq!(
+            expand_subcommand(&argv(&["src"]), cwd).unwrap(),
+            vec!["src"]
+        );
     }
 
     #[test]
@@ -852,7 +1155,10 @@ mod tests {
         let tokens = lex_argv(&argv(&["-h"])).unwrap();
         assert_eq!(tokens[0].text, "--help");
         let err = lex_argv(&argv(&["x", "scan"])).unwrap_err();
-        assert_eq!(err, "slop-gate: legacy scan command is only valid as the first argument");
+        assert_eq!(
+            err,
+            "slop-gate: legacy scan command is only valid as the first argument"
+        );
     }
 
     #[test]
@@ -878,10 +1184,16 @@ mod tests {
         assert_eq!(err, "slop-gate: conflicting modes: --arch and --integrity");
         let tokens = lex_argv(&argv(&["--force"])).unwrap();
         let err = validate_command_semantics(&tokens).unwrap_err();
-        assert_eq!(err, "slop-gate: --force is only valid with --baseline-write");
+        assert_eq!(
+            err,
+            "slop-gate: --force is only valid with --baseline-write"
+        );
         let tokens = lex_argv(&argv(&["--verify", "."])).unwrap();
         let err = validate_command_semantics(&tokens).unwrap_err();
-        assert_eq!(err, "slop-gate: --verify does not accept positional arguments");
+        assert_eq!(
+            err,
+            "slop-gate: --verify does not accept positional arguments"
+        );
         let tokens = lex_argv(&argv(&["--strict"])).unwrap();
         let sem = validate_command_semantics(&tokens).unwrap();
         assert_eq!(sem.mode, "scan");

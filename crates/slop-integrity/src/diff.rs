@@ -363,8 +363,7 @@ pub fn check_integrity_diff(
         if !entry.is_deleted && regex_match(coverage_config(), rel) {
             let jest_cfg = regex_match(jest_config(), rel);
             let is_threshold = |s: &str| {
-                regex_match(coverage_keyword(), s)
-                    || (jest_cfg && regex_match(jest_metric(), s))
+                regex_match(coverage_keyword(), s) || (jest_cfg && regex_match(jest_metric(), s))
             };
             'outer: for r in &entry.removed {
                 if !is_threshold(r) {

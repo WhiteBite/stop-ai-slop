@@ -67,9 +67,7 @@ macro_rules! local_pattern {
     ($name:ident, $source:literal, $flags:literal) => {
         fn $name() -> &'static Regex {
             static RE: OnceLock<Regex> = OnceLock::new();
-            RE.get_or_init(|| {
-                Regex::with_flags($source, $flags).expect("invalid local regex")
-            })
+            RE.get_or_init(|| Regex::with_flags($source, $flags).expect("invalid local regex"))
         }
     };
 }
@@ -79,7 +77,11 @@ local_pattern!(git_plus, r"git\+", "i");
 local_pattern!(git_plus_https, r"git\+https?://", "i");
 local_pattern!(at_ref_scheme, r"(?:git\+|https?://)", "i");
 local_pattern!(toml_git_key, r"\bgit\s*=");
-local_pattern!(toml_git_sha, r#"(?:rev|commit)\s*=\s*["'][0-9a-f]{40}["']"#, "i");
+local_pattern!(
+    toml_git_sha,
+    r#"(?:rev|commit)\s*=\s*["'][0-9a-f]{40}["']"#,
+    "i"
+);
 local_pattern!(toml_version_star, r#"version\s*=\s*["']\*["']"#);
 local_pattern!(cargo_star, r"^\*$");
 local_pattern!(cargo_git_key, r"\bgit\s*=");
@@ -229,9 +231,15 @@ fn strip_env_value(v: &str) -> String {
 
 fn strip_item(s: &str) -> String {
     let t = trim(s);
-    let t = t.strip_prefix('"').or_else(|| t.strip_prefix('\'')).unwrap_or(t);
+    let t = t
+        .strip_prefix('"')
+        .or_else(|| t.strip_prefix('\''))
+        .unwrap_or(t);
     let t = t.strip_suffix(',').unwrap_or(t);
-    t.strip_suffix('"').or_else(|| t.strip_suffix('\'')).unwrap_or(t).to_owned()
+    t.strip_suffix('"')
+        .or_else(|| t.strip_suffix('\''))
+        .unwrap_or(t)
+        .to_owned()
 }
 
 fn dep_spec_mutable(spec: &str, kind: &str) -> Option<String> {
@@ -312,8 +320,13 @@ fn check_package_json<F: FnMut(usize, String)>(lines: &[&str], mut push: F) {
                 }
             }
             if let Some(groups) = m {
-                if ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
-                    .contains(&groups[0].as_str())
+                if [
+                    "dependencies",
+                    "devDependencies",
+                    "optionalDependencies",
+                    "peerDependencies",
+                ]
+                .contains(&groups[0].as_str())
                 {
                     in_section = true;
                     section_open_depth = open_depth;
@@ -344,9 +357,9 @@ fn quoted_items(text: &str) -> Vec<String> {
     quoted_item()
         .find_from_ucs2(&units, 0)
         .filter_map(|m| {
-            m.captures.into_iter().find_map(|r| {
-                r.map(|range| String::from_utf16_lossy(&units[range]))
-            })
+            m.captures
+                .into_iter()
+                .find_map(|r| r.map(|range| String::from_utf16_lossy(&units[range])))
         })
         .collect()
 }
@@ -430,7 +443,10 @@ fn check_requirements<F: FnMut(usize, String)>(lines: &[&str], mut push: F) {
         if regex_match(git_plus(), &spec) && !regex_match(git_sha(), &spec) {
             push(i, format!("mutable git dependency \"{}\"", snippet(&spec)));
         } else if regex_match(remote_tarball(), &spec) {
-            push(i, format!("remote tarball dependency \"{}\"", snippet(&spec)));
+            push(
+                i,
+                format!("remote tarball dependency \"{}\"", snippet(&spec)),
+            );
         }
     }
 }
@@ -479,8 +495,14 @@ pub fn check_trust_file(
             return;
         }
         findings.push(
-            Finding::new(&rel, rule, severity, line_no, vec![lines[line_idx].to_owned()])
-                .with_reason(reason),
+            Finding::new(
+                &rel,
+                rule,
+                severity,
+                line_no,
+                vec![lines[line_idx].to_owned()],
+            )
+            .with_reason(reason),
         );
     };
 
@@ -543,8 +565,7 @@ pub fn check_trust_file(
                 let v = strip_env_value(m[1].trim());
                 if !v.is_empty()
                     && !regex_match(env_placeholder(), &v)
-                    && (regex_match(env_cred_url(), &v)
-                        || regex_match(env_secret_key(), &m[0]))
+                    && (regex_match(env_cred_url(), &v) || regex_match(env_secret_key(), &m[0]))
                 {
                     env_flagged = true;
                     push(
@@ -644,9 +665,11 @@ pub fn check_trust_file(
             push("integrity/dep-mutable", Severity::Warning, i, reason)
         });
     } else if is_cargo || is_pyproject {
-        check_toml_deps(lines, if is_cargo { "cargo" } else { "python" }, |i, reason| {
-            push("integrity/dep-mutable", Severity::Warning, i, reason)
-        });
+        check_toml_deps(
+            lines,
+            if is_cargo { "cargo" } else { "python" },
+            |i, reason| push("integrity/dep-mutable", Severity::Warning, i, reason),
+        );
     } else if is_requirements {
         check_requirements(lines, |i, reason| {
             push("integrity/dep-mutable", Severity::Warning, i, reason)

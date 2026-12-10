@@ -183,7 +183,11 @@ pub fn analyze_graph(
                         let mut finding = Finding::new(
                             record.rel,
                             "arch/layer-boundary",
-                            if dynamic { Severity::Warning } else { Severity::Error },
+                            if dynamic {
+                                Severity::Warning
+                            } else {
+                                Severity::Error
+                            },
                             imp.line_no,
                             vec![],
                         )

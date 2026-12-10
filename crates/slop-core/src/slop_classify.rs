@@ -123,7 +123,10 @@ impl<'a> SlopClassifier<'a> {
         }
         // compiler directives (//go:embed, //line) are functional code wearing a comment shape
         if self.profile.directives
-            && (t.starts_with("//go:") || t == "//line" || t.starts_with("//line ") || t.starts_with("//line\t"))
+            && (t.starts_with("//go:")
+                || t == "//line"
+                || t.starts_with("//line ")
+                || t.starts_with("//line\t"))
         {
             return SlopLineClass::default();
         }

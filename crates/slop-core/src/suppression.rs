@@ -182,7 +182,10 @@ fn parse(kind: Kind, raw_tail: &str) -> Parsed {
         }
     }
     let (list_part, reason) = match tail.find("--") {
-        Some(idx) => (&tail[..idx], Some(tail[idx + 2..].trim_matches(js_whitespace).to_owned())),
+        Some(idx) => (
+            &tail[..idx],
+            Some(tail[idx + 2..].trim_matches(js_whitespace).to_owned()),
+        ),
         None => (tail, None),
     };
     let tokens: Vec<_> = list_part
@@ -198,16 +201,22 @@ fn parse(kind: Kind, raw_tail: &str) -> Parsed {
             unknown += 1;
         }
     }
-    let mut valid = !tokens.is_empty()
-        && tokens.len() <= MAX_DIRECTIVE_RULE_IDS
-        && unknown == 0;
+    let mut valid = !tokens.is_empty() && tokens.len() <= MAX_DIRECTIVE_RULE_IDS && unknown == 0;
     match &reason {
         None => valid = false,
         Some(r) if reason_is_weak(r) => valid = false,
         _ => {}
     }
-    let legacy_ok = !tokens.is_empty() && tokens.len() <= MAX_DIRECTIVE_RULE_IDS && unknown == 0 && !ids.is_empty();
-    Parsed { kind, ids, valid, legacy_ok }
+    let legacy_ok = !tokens.is_empty()
+        && tokens.len() <= MAX_DIRECTIVE_RULE_IDS
+        && unknown == 0
+        && !ids.is_empty();
+    Parsed {
+        kind,
+        ids,
+        valid,
+        legacy_ok,
+    }
 }
 
 pub fn collect_suppressions(
@@ -253,7 +262,11 @@ pub fn collect_suppressions_with_model(
         }
         // diff scans and the strict model validate strictly; legacy full-scan keeps invalid directives silently inert
         let strict = diff_mode || model == SuppressionModel::Strict;
-        let honored = if strict { parsed.valid } else { parsed.valid || parsed.legacy_ok };
+        let honored = if strict {
+            parsed.valid
+        } else {
+            parsed.valid || parsed.legacy_ok
+        };
         if !honored {
             if strict {
                 result.self_suppress.push(i + 1);

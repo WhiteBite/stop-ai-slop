@@ -44,7 +44,10 @@ macro_rules! local {
         }
     };
 }
-local!(py_function_start, r"^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\(");
+local!(
+    py_function_start,
+    r"^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\("
+);
 local!(js_function, r"\bfunction\s*(?:[A-Za-z_$][\w$]*\s*)?\(");
 local!(js_arrow, r"=>\s*\{");
 local!(
@@ -443,7 +446,12 @@ fn find_long_functions(text: &str, rel: &str, max_function_lines: usize) -> Vec<
             let res: &[&Regex] = match group {
                 "js" => &[js_function(), js_arrow()],
                 "go" => &[go_function()],
-                _ => &[rust_function(), kotlin_function(), swift_function(), scala_function()],
+                _ => &[
+                    rust_function(),
+                    kotlin_function(),
+                    swift_function(),
+                    scala_function(),
+                ],
             };
             for re in res {
                 if let Some(idx) = re_start(re, line_units) {
@@ -471,7 +479,9 @@ fn find_long_functions(text: &str, rel: &str, max_function_lines: usize) -> Vec<
     }
     let orig = hits.clone();
     hits.retain(|a| !orig.iter().any(|b| b.0 < a.0 && b.2 >= a.2));
-    hits.into_iter().map(|(line, sloc, _)| (line, sloc)).collect()
+    hits.into_iter()
+        .map(|(line, sloc, _)| (line, sloc))
+        .collect()
 }
 
 fn bar(label: &str, value: usize, limit: usize) -> String {
@@ -529,15 +539,25 @@ pub fn analyze_structure(records: &[Record<'_>], opts: &StructureOptions<'_>) ->
         if opts.changed_files.is_some_and(|s| !s.contains(record.rel)) {
             continue;
         }
-        for (line_no, sloc) in find_long_functions(record.text, record.rel, opts.max_function_lines) {
+        for (line_no, sloc) in find_long_functions(record.text, record.rel, opts.max_function_lines)
+        {
             long_fns.push((record.rel, line_no, sloc));
         }
     }
     long_fns.sort_by_key(|entry| std::cmp::Reverse(entry.2));
     for (rel, line_no, sloc) in long_fns {
         let label = format!("{}:{}", basename(rel), line_no);
-        let mut f = Finding::new(rel, "arch/long-function", Severity::Warning, line_no, vec![])
-            .with_reason(format!("{sloc} SLOC function (limit {})", opts.max_function_lines));
+        let mut f = Finding::new(
+            rel,
+            "arch/long-function",
+            Severity::Warning,
+            line_no,
+            vec![],
+        )
+        .with_reason(format!(
+            "{sloc} SLOC function (limit {})",
+            opts.max_function_lines
+        ));
         f.fix_hint = Some(format!(
             "split the function at {rel}:{line_no} ({sloc} SLOC) into smaller functions under {} SLOC",
             opts.max_function_lines

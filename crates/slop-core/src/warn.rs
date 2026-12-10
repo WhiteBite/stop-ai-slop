@@ -29,16 +29,10 @@ pub fn emit_warning(code: &str, message: &str, detail: Option<String>) {
 }
 
 pub fn scan_warnings() -> Vec<ScanWarning> {
-    registry()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
+    registry().lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Test hook: long-lived test binaries scan many fixtures per key.
 pub fn reset_warnings() {
-    registry()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clear();
+    registry().lock().unwrap_or_else(|e| e.into_inner()).clear();
 }

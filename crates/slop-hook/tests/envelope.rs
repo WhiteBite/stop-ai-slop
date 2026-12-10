@@ -14,7 +14,10 @@ fn copilot_camel_case_normalizes_onto_snake_contract() {
     assert_eq!(env.tool_name, json!("create"));
     assert!(env.copilot_native);
     assert_eq!(env.cwd.as_deref(), Some("/repo"));
-    assert_eq!(env.tool_input, json!({ "filePath": "a.ts", "content": "x" }));
+    assert_eq!(
+        env.tool_input,
+        json!({ "filePath": "a.ts", "content": "x" })
+    );
 }
 
 #[test]
@@ -34,7 +37,8 @@ fn snake_case_and_string_input() {
     assert_eq!(env.tool_name, json!("Write"));
     assert!(!env.copilot_native);
     assert_eq!(env.cwd.as_deref(), Some("/repo"));
-    let string_input = envelope(json!({ "tool_name": "Write", "tool_input": "{\"file_path\":\"a.ts\"}" }));
+    let string_input =
+        envelope(json!({ "tool_name": "Write", "tool_input": "{\"file_path\":\"a.ts\"}" }));
     assert_eq!(string_input.tool_input, json!({ "file_path": "a.ts" }));
 }
 
@@ -46,12 +50,24 @@ fn null_and_edge_payloads() {
     assert_eq!(envelope(json!({ "tool_name": "Write" })).cwd, None);
     assert_eq!(envelope(json!({ "toolName": "x", "cwd": "" })).cwd, None);
     // A payload carrying both spellings is treated as snake_case.
-    assert!(!envelope(json!({ "toolName": "create", "tool_name": "Write", "tool_input": {} })).copilot_native);
+    assert!(
+        !envelope(json!({ "toolName": "create", "tool_name": "Write", "tool_input": {} }))
+            .copilot_native
+    );
     // A present null tool_name counts as defined.
-    assert!(!envelope(json!({ "toolName": "create", "tool_name": null, "toolArgs": {} })).copilot_native);
+    assert!(
+        !envelope(json!({ "toolName": "create", "tool_name": null, "toolArgs": {} }))
+            .copilot_native
+    );
     // Non-object args fall back to an empty object.
-    assert_eq!(envelope(json!({ "toolName": "x", "toolArgs": [1, 2] })).tool_input, json!({}));
-    assert_eq!(envelope(json!({ "toolName": "x", "toolArgs": 4 })).tool_input, json!({}));
+    assert_eq!(
+        envelope(json!({ "toolName": "x", "toolArgs": [1, 2] })).tool_input,
+        json!({})
+    );
+    assert_eq!(
+        envelope(json!({ "toolName": "x", "toolArgs": 4 })).tool_input,
+        json!({})
+    );
 }
 
 #[test]

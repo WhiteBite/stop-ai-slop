@@ -104,8 +104,12 @@ mod tests {
         let (text, size, skipped) = read_scannable_snapshot(&big).unwrap();
         assert!(text.is_none() && size == 0 && skipped);
         let small = dir.join("small.ts");
-        fs::write(&small, b"// alpha
-").unwrap();
+        fs::write(
+            &small,
+            b"// alpha
+",
+        )
+        .unwrap();
         let (text, _size, skipped) = read_scannable_snapshot(&small).unwrap();
         assert!(text.is_some() && !skipped);
         let _ = fs::remove_dir_all(&dir);

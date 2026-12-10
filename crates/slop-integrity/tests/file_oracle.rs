@@ -63,7 +63,13 @@ fn file_integrity_matches_node() {
 
 #[test]
 fn unicode_filenames_do_not_panic() {
-    for name in ["café.ts", "файл.ts", "\u{6587}\u{4ef6}.ts", "🚀.ts", "café.pyi"] {
+    for name in [
+        "café.ts",
+        "файл.ts",
+        "\u{6587}\u{4ef6}.ts",
+        "🚀.ts",
+        "café.pyi",
+    ] {
         assert!(
             check_integrity_file(name, &["const x = 1"], &FileOptions::default()).is_empty(),
             "{name}"

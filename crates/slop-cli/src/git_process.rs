@@ -229,13 +229,16 @@ fn run_fallback(
     }
 }
 
-#[cfg(all(test, not(any(
-    all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    ),
-    target_os = "macos"
-))))]
+#[cfg(all(
+    test,
+    not(any(
+        all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ),
+        target_os = "macos"
+    ))
+))]
 mod tests {
     use super::run_fallback;
     use std::time::{Duration, Instant};

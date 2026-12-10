@@ -51,9 +51,19 @@ fn css_var() -> &'static Regex {
 re!(md_heading, r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$");
 re!(md_fence, r"^\s*(```|~~~)");
 re!(md_bullet, r"^\s*(?:[-*+]|\d{1,3}[.)])\s+(.+?)\s*$");
-re!(md_keyval, r#"^\s*["'`]{0,2}(--?[A-Za-z_][\w.-]*|[A-Za-z_][\w.-]*)["'`]?\s*[:=]\s*(.+?)\s*$"#);
-re!(md_prop, r"(--?[A-Za-z_][\w.-]*|[A-Za-z_][\w-]*)\s*:\s*([^;{}()\n]+)");
-re!(md_allow, r"^(?:allow|allowed|permit|permitted|approved?|whitelist)\b\s*[:：=]?\s*(.+)$", "i");
+re!(
+    md_keyval,
+    r#"^\s*["'`]{0,2}(--?[A-Za-z_][\w.-]*|[A-Za-z_][\w.-]*)["'`]?\s*[:=]\s*(.+?)\s*$"#
+);
+re!(
+    md_prop,
+    r"(--?[A-Za-z_][\w.-]*|[A-Za-z_][\w-]*)\s*:\s*([^;{}()\n]+)"
+);
+re!(
+    md_allow,
+    r"^(?:allow|allowed|permit|permitted|approved?|whitelist)\b\s*[:：=]?\s*(.+)$",
+    "i"
+);
 re!(
     md_deny,
     r"^(?:deny|denied|forbid|forbidden|ban|banned|disallow|disallowed|blocklist|blacklist|do\s+not\s+use|don't\s+use|does\s+not\s+use|never\s+use|must\s+not\s+use|should\s+not\s+use|avoid|no)\b\s*[:：=]?\s*(.*)$",
@@ -65,17 +75,35 @@ re!(
     "i"
 );
 re!(word_re, r"[A-Za-z]+");
-re!(hex_color, r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b", "i");
+re!(
+    hex_color,
+    r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b",
+    "i"
+);
 re!(color_fn, r"\b(?:rgba?|hsla?)\([^)]*\)", "i");
-re!(any_color, r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?)\([^)]*\)", "i");
-re!(waiver_word, r"\b(?:purple|indigo|violet|gradient-text|dark-glow|bounce)\b", "i");
+re!(
+    any_color,
+    r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?)\([^)]*\)",
+    "i"
+);
+re!(
+    waiver_word,
+    r"\b(?:purple|indigo|violet|gradient-text|dark-glow|bounce)\b",
+    "i"
+);
 re!(kv_word, r"^[A-Za-z_][A-Za-z0-9_.-]*$");
 re!(unit_sig, r"[\d.]+(?:px|rem|em|%|vh|vw|svh|lvh|dvh|ms|s)\b");
 re!(var_sig, r"var\(--|--[A-Za-z]");
 re!(color_kv, r"colou?r");
 re!(font_kv, r"font|typeface|family");
-re!(dim_kv, r"spacing|space|gap|pad|margin|radius|rounded|size|scale|width|height|dimension");
-re!(dim_val, r"^[-+]?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|svh|lvh|dvh|ms|s)?$");
+re!(
+    dim_kv,
+    r"spacing|space|gap|pad|margin|radius|rounded|size|scale|width|height|dimension"
+);
+re!(
+    dim_val,
+    r"^[-+]?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|svh|lvh|dvh|ms|s)?$"
+);
 re!(alias_re, r"^\{[^{}]+\}$");
 re!(md_semi, r";+\s*$");
 re!(extend_re, r"\bextend\s*[:=]\s*\{");
@@ -249,12 +277,7 @@ fn value_waiver_atoms(value: &str) -> Vec<String> {
 }
 
 fn infer_token_type(key: &str, value: &str, group: Option<&str>) -> Option<String> {
-    let kv = format!(
-        "{} {}",
-        key,
-        group.unwrap_or("")
-    )
-    .to_lowercase();
+    let kv = format!("{} {}", key, group.unwrap_or("")).to_lowercase();
     if any_color().find(value).is_some()
         || !named_colors_in(value).is_empty()
         || color_kv().find(&kv).is_some()
@@ -302,9 +325,7 @@ fn design_md_decls(line: &str, fenced: bool, was_bullet: bool) -> Vec<MdDecl> {
         let mut out = Vec::new();
         for m in md_prop().find_iter(s) {
             let value = mgroup(&m, s, 1).unwrap_or("").trim();
-            if !value.is_empty()
-                && !value.starts_with(['[', '(', '{', '/'])
-            {
+            if !value.is_empty() && !value.starts_with(['[', '(', '{', '/']) {
                 out.push(MdDecl {
                     key: mgroup(&m, s, 0).unwrap_or("").to_string(),
                     value: value.to_string(),
@@ -334,7 +355,10 @@ fn design_md_decls(line: &str, fenced: bool, was_bullet: bool) -> Vec<MdDecl> {
     }
     if was_bullet && has_color_signal(s) {
         let atoms: Vec<&str> = s.split_whitespace().collect();
-        let mut key = atoms.first().map(|a| (*a).to_string()).unwrap_or_else(|| s.to_string());
+        let mut key = atoms
+            .first()
+            .map(|a| (*a).to_string())
+            .unwrap_or_else(|| s.to_string());
         for a in &atoms {
             let c = clean_atom(a);
             if kv_word().find(&c).is_some()
@@ -733,10 +757,7 @@ fn js_key_at(text: &str, i: usize) -> Option<(String, usize)> {
 fn unwrap_js_string(v: &str) -> String {
     let t = v.trim();
     let b = t.as_bytes();
-    if b.len() >= 2
-        && matches!(b[0], b'"' | b'\'' | b'`')
-        && b[b.len() - 1] == b[0]
-    {
+    if b.len() >= 2 && matches!(b[0], b'"' | b'\'' | b'`') && b[b.len() - 1] == b[0] {
         return t[1..t.len() - 1].to_string();
     }
     t.to_string()

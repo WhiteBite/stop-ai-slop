@@ -90,7 +90,10 @@ pub fn is_locale_path(path: &str) -> bool {
     let lower = normalized.to_lowercase();
     let segments: Vec<&str> = lower.split('/').collect();
     for segment in &segments[..segments.len().saturating_sub(1)] {
-        if matches!(*segment, "i18n" | "l10n" | "locale" | "locales" | "translation" | "translations") {
+        if matches!(
+            *segment,
+            "i18n" | "l10n" | "locale" | "locales" | "translation" | "translations"
+        ) {
             return true;
         }
     }

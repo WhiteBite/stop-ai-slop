@@ -23,8 +23,16 @@ macro_rules! pattern {
     };
 }
 
-pattern!(commit_file_re, r"(?:^|/)(?:\.gitmessage|commit[._-]?template|\.git-commit-(?:template|message))(?:\.[a-z0-9]+)*$", "i");
-pattern!(pr_template_base_re, r"(?:^|/)pull_request_template\.(?:md|markdown)$", "i");
+pattern!(
+    commit_file_re,
+    r"(?:^|/)(?:\.gitmessage|commit[._-]?template|\.git-commit-(?:template|message))(?:\.[a-z0-9]+)*$",
+    "i"
+);
+pattern!(
+    pr_template_base_re,
+    r"(?:^|/)pull_request_template\.(?:md|markdown)$",
+    "i"
+);
 pattern!(
     pr_template_dir_re,
     r"(?:^|/)\.github/(?:PULL_REQUEST_TEMPLATE|pull_request_template)/(?:[^/]+\.(?:md|markdown))$",
@@ -238,8 +246,14 @@ fn parse_meta_allows(lines: &[String]) -> HashSet<String> {
 }
 
 pub fn check_meta_artifact_text(rel: &str, text: &str, extra_kind: Option<&str>) -> Vec<Finding> {
-    let kind = meta_artifact_kind(rel).or(extra_kind).unwrap_or("changelog");
-    let lines: Vec<String> = text.replace("\r\n", "\n").split('\n').map(str::to_string).collect();
+    let kind = meta_artifact_kind(rel)
+        .or(extra_kind)
+        .unwrap_or("changelog");
+    let lines: Vec<String> = text
+        .replace("\r\n", "\n")
+        .split('\n')
+        .map(str::to_string)
+        .collect();
     let file_allows = parse_meta_allows(&lines);
     let allow = |line_idx: usize, rule: &str| is_allowed_line(&lines, line_idx, rule, &file_allows);
 
@@ -296,7 +310,10 @@ pub fn check_meta_artifact_text(rel: &str, text: &str, extra_kind: Option<&str>)
         }
         let masked = mask_meta_line(raw);
 
-        if let Some(m) = matches(commit_opener_re(), &masked, true).into_iter().next() {
+        if let Some(m) = matches(commit_opener_re(), &masked, true)
+            .into_iter()
+            .next()
+        {
             push!(
                 "meta/commit-opener",
                 i,
@@ -319,7 +336,10 @@ pub fn check_meta_artifact_text(rel: &str, text: &str, extra_kind: Option<&str>)
         } else if word_count_of(&masked) <= PLACEHOLDER_WORDS_MAX
             && test(generic_short_re(), &masked, true)
         {
-            let m = matches(generic_short_re(), &masked, true).into_iter().next().unwrap();
+            let m = matches(generic_short_re(), &masked, true)
+                .into_iter()
+                .next()
+                .unwrap();
             push!(
                 "meta/generic-entry",
                 i,
@@ -329,11 +349,18 @@ pub fn check_meta_artifact_text(rel: &str, text: &str, extra_kind: Option<&str>)
                 )
             );
         } else if kind == "changelog" && test(empty_entry_re(), trimmed, false) {
-            push!("meta/generic-entry", i, "empty changelog entry (N/A, TBD, bare bullet)");
+            push!(
+                "meta/generic-entry",
+                i,
+                "empty changelog entry (N/A, TBD, bare bullet)"
+            );
         }
 
         if (kind == "commit" || kind == "pr") && test(placeholder_re(), trimmed, false) {
-            let m = matches(placeholder_re(), trimmed, false).into_iter().next().unwrap();
+            let m = matches(placeholder_re(), trimmed, false)
+                .into_iter()
+                .next()
+                .unwrap();
             push!(
                 "meta/template-placeholder",
                 i,
@@ -354,7 +381,11 @@ pub fn check_meta_artifact_text(rel: &str, text: &str, extra_kind: Option<&str>)
             let rest = String::from_utf16_lossy(&units[prefix_len.min(units.len())..]);
             if let Some(first) = rest.trim_start().chars().next() {
                 if is_emoji_char(first) {
-                    push!("meta/emoji-bullet", i, format!("emoji bullet marker: {first}"));
+                    push!(
+                        "meta/emoji-bullet",
+                        i,
+                        format!("emoji bullet marker: {first}")
+                    );
                 }
             }
         }
@@ -375,7 +406,10 @@ pub fn check_meta_artifact_text(rel: &str, text: &str, extra_kind: Option<&str>)
         push!(
             "meta/ai-signature",
             first_ai_line.max(0) as usize,
-            format!("{} canonical AI terms across {} lines", ai_hits, ai_hit_lines)
+            format!(
+                "{} canonical AI terms across {} lines",
+                ai_hits, ai_hit_lines
+            )
         );
     }
 

@@ -216,9 +216,18 @@ fn ext_kind(path: &str) -> Option<&'static str> {
         _ => None,
     }
 }
-pattern!(js_fn, r"(?:^|[^\w$])(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)");
-pattern!(js_class, r"(?:^|[^\w$])(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)");
-pattern!(js_var, r"(?:^|[^\w$])(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)");
+pattern!(
+    js_fn,
+    r"(?:^|[^\w$])(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)"
+);
+pattern!(
+    js_class,
+    r"(?:^|[^\w$])(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)"
+);
+pattern!(
+    js_var,
+    r"(?:^|[^\w$])(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)"
+);
 pattern!(js_type, "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?(?:interface|type|enum|namespace)\\s+([A-Za-z_$][\\w$]*)");
 pattern!(js_exports, r"\bexports\.([A-Za-z_$][\w$]*)\s*=");
 pattern!(js_export_list, r"\bexport\s*\{([^}]*)\}");
@@ -230,7 +239,10 @@ pattern!(py_def, r"^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)", "m");
 pattern!(py_class, r"^\s*class\s+([A-Za-z_]\w*)", "m");
 pattern!(py_assign, r"^([A-Za-z_]\w*)\s*=(?!=)", "m");
 pattern!(rs_fn, r"\bfn\s+([A-Za-z_]\w*)");
-pattern!(rs_type, r"\b(?:struct|enum|trait|union|type|mod)\s+([A-Za-z_]\w*)");
+pattern!(
+    rs_type,
+    r"\b(?:struct|enum|trait|union|type|mod)\s+([A-Za-z_]\w*)"
+);
 pattern!(rs_const, r"\b(?:const|static)\s+([A-Za-z_]\w*)");
 pattern!(rs_macro, r"\bmacro_rules!\s*([A-Za-z_]\w*)");
 pattern!(go_func, r"^\s*func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)", "m");

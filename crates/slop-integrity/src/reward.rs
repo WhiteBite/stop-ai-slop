@@ -59,7 +59,9 @@ fn platform_guarded_exit(lines: &[&str], kinds: &[LineKind], i: usize, code: &st
         return true;
     }
     for back in 1..=3usize {
-        let Some(j) = i.checked_sub(back) else { return false };
+        let Some(j) = i.checked_sub(back) else {
+            return false;
+        };
         match kinds[j] {
             LineKind::Blank | LineKind::Comment | LineKind::Doc => continue,
             LineKind::Code => {}
@@ -313,7 +315,8 @@ pub fn check_reward_and_chat(
                 );
             }
         }
-        if test_file && regex_match(exit(), &code) && !platform_guarded_exit(lines, kinds, i, &code) {
+        if test_file && regex_match(exit(), &code) && !platform_guarded_exit(lines, kinds, i, &code)
+        {
             push("integrity/premature-exit", Severity::Error, i, snippet(raw));
         }
         if regex_match(framework(), &code) || (!test_file && regex_match(clock(), &code)) {

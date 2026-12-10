@@ -290,7 +290,11 @@ fn parse_options() -> Result<Options, String> {
         options.format = format;
     }
     if let Some(lang) = value_of("--lang") {
-        options.language = if lang == "en" { Language::En } else { Language::Ru };
+        options.language = if lang == "en" {
+            Language::En
+        } else {
+            Language::Ru
+        };
     }
     options.strict = has("--strict");
     options.terse = has("--terse");
@@ -374,9 +378,8 @@ fn parse_options() -> Result<Options, String> {
         "--fix" => options.mode = ScanMode::Fix,
         "--baseline-prune" => options.mode = ScanMode::BaselinePrune,
         "--explain" => {
-            options.mode = ScanMode::Explain(
-                value_of("--explain").ok_or("--explain requires a rule id")?,
-            )
+            options.mode =
+                ScanMode::Explain(value_of("--explain").ok_or("--explain requires a rule id")?)
         }
         "--policy" => options.mode = ScanMode::Policy,
         "--detbench" => options.mode = ScanMode::Detbench,
@@ -796,7 +799,6 @@ fn collect_with_policy(
     Ok(files)
 }
 
-
 /// Layer scans degrade per-file: unreadable or binary inputs are skipped with a warnings-channel entry.
 fn read_layer_scannable(path: &Path, rel: &str) -> Option<String> {
     match read_scannable(path) {
@@ -937,7 +939,10 @@ fn scan_l1_unmasked(
         }
         total = total.checked_add(size).ok_or("scan size overflow")?;
         if total > MAX_SCAN_BYTES {
-            return Err(errors::tagged(errors::SCAN_SCOPE_EXCEEDED, "scan scope exceeds 256 MiB"));
+            return Err(errors::tagged(
+                errors::SCAN_SCOPE_EXCEEDED,
+                "scan scope exceeds 256 MiB",
+            ));
         }
         let Some(text) = text else {
             continue;
@@ -972,7 +977,9 @@ fn scan_l1_unmasked(
     if nul_binary > 0 {
         slop_core::warn::emit_warning(
             "file-nul-skipped",
-            &format!("slop-gate: skipped {nul_binary} binary file(s) (NUL byte in first 8192 chars)"),
+            &format!(
+                "slop-gate: skipped {nul_binary} binary file(s) (NUL byte in first 8192 chars)"
+            ),
             None,
         );
     }
@@ -1755,8 +1762,8 @@ fn main() -> ExitCode {
         }
         ScanMode::Mcp => return ExitCode::from(mcp_server::run(opts.language)),
         ScanMode::StdinPath => {
-                return ExitCode::from(stdin_path::run(opts.language, opts.fix_suggestions))
-            }
+            return ExitCode::from(stdin_path::run(opts.language, opts.fix_suggestions))
+        }
         ScanMode::BaselineWrite => return ExitCode::from(baseline_edit::run(&opts, false)),
         ScanMode::BaselinePrune => return ExitCode::from(baseline_edit::run(&opts, true)),
         ScanMode::Fix => return ExitCode::from(fix::run(&opts)),

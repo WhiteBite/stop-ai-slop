@@ -1,4 +1,6 @@
-use crate::{cap_findings_volume, json::quote, message_json, raw_message, rule, sarif_level, sorted};
+use crate::{
+    cap_findings_volume, json::quote, message_json, raw_message, rule, sarif_level, sorted,
+};
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;
 
@@ -50,7 +52,11 @@ pub fn to_sarif(findings: &[Finding]) -> String {
     let mut entries = Vec::new();
     for r in RULES {
         indices.insert(r.id.to_owned(), entries.len());
-        entries.push(rule_entry(r.id, r.message, sarif_level(r.severity.as_str())));
+        entries.push(rule_entry(
+            r.id,
+            r.message,
+            sarif_level(r.severity.as_str()),
+        ));
     }
     for f in &sorted {
         if !indices.contains_key(&f.rule) {

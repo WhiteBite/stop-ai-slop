@@ -707,7 +707,11 @@ pub(crate) fn fix_suggestions(root: &Path, findings: &[Finding]) -> String {
     out.sort_by(|a, b| {
         slop_core::cmp_js_strings(&a.file, &b.file).then_with(|| a.line.cmp(&b.line))
     });
-    let body = out.iter().map(Suggestion::json).collect::<Vec<_>>().join(",");
+    let body = out
+        .iter()
+        .map(Suggestion::json)
+        .collect::<Vec<_>>()
+        .join(",");
     format!("[{body}]")
 }
 

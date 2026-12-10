@@ -549,8 +549,7 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             }
             if !profile.prose
                 && !suppressed(i, "integrity/debug-residue")
-                && (regex_match(debug_residue(), bare)
-                    || (python && any(py_debug_residue(), bare)))
+                && (regex_match(debug_residue(), bare) || (python && any(py_debug_residue(), bare)))
             {
                 add("integrity/debug-residue", Severity::Error, snippet(raw));
             }
@@ -559,15 +558,17 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             let live = live_code(raw, profile);
             let empty = if python {
                 regex_match(py_test_def_inline(), live)
-                    || (regex_match(py_test_def_open(), live)
-                        && body_only_pass(lines, &kinds, i))
+                    || (regex_match(py_test_def_open(), live) && body_only_pass(lines, &kinds, i))
             } else {
                 any(empty_test_inline(), live)
                     || (any(empty_test_open(), live) && {
                         let j = next_code_index(&kinds, i + 1);
                         j < lines.len()
                             && kinds[j] == LineKind::Code
-                            && regex_match(empty_test_close(), &bare_line(lines, &kinds, j, profile))
+                            && regex_match(
+                                empty_test_close(),
+                                &bare_line(lines, &kinds, j, profile),
+                            )
                     })
             };
             if empty {
@@ -635,10 +636,7 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             }
             let code = strip_quoted_literals(raw);
             if regex_match(snapshot_assert(), &code) {
-                if options
-                    .only_lines
-                    .is_none_or(|set| set.contains(&(i + 1)))
-                {
+                if options.only_lines.is_none_or(|set| set.contains(&(i + 1))) {
                     snap += 1;
                     if snap_idx.is_none() {
                         snap_idx = Some(i);

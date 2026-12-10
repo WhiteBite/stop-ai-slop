@@ -24,7 +24,10 @@ fn fixture(files: &[(&str, &str)]) -> (PathBuf, PathBuf) {
     (root, guard)
 }
 
-fn token<'a>(ctx: &'a slop_ui::checks::ProjectContext, name: &str) -> Option<&'a slop_ui::checks::DesignToken> {
+fn token<'a>(
+    ctx: &'a slop_ui::checks::ProjectContext,
+    name: &str,
+) -> Option<&'a slop_ui::checks::DesignToken> {
     ctx.tokens.iter().find(|(k, _)| k == name).map(|(_, t)| t)
 }
 
@@ -64,7 +67,10 @@ fn dtcg_aliases_resolve() {
     let ctx = load_project(&root, &[]).unwrap();
     assert_eq!(token(&ctx, "color.alias").unwrap().value, "#ffffff");
     assert_eq!(token(&ctx, "color.deep").unwrap().value, "#ffffff");
-    assert_eq!(token(&ctx, "color.brand").unwrap().r#type.as_deref(), Some("color"));
+    assert_eq!(
+        token(&ctx, "color.brand").unwrap().r#type.as_deref(),
+        Some("color")
+    );
     assert_eq!(token(&ctx, "color.brand").unwrap().kind, "dtcg");
     fs::remove_dir_all(&root).ok();
 }
@@ -76,9 +82,18 @@ fn tailwind_config_extracted() {
         r##"module.exports = { theme: { extend: { colors: { primary: "#ff0000", brand: { 50: "#eeeeee" } }, fontSize: { "2xl": "1.5rem" } } } }"##,
     )]);
     let ctx = load_project(&root, &[]).unwrap();
-    assert_eq!(token(&ctx, "tailwind.colors.primary").unwrap().value, "#ff0000");
-    assert_eq!(token(&ctx, "tailwind.colors.brand.50").unwrap().value, "#eeeeee");
-    assert_eq!(token(&ctx, "tailwind.fontSize.2xl").unwrap().value, "1.5rem");
+    assert_eq!(
+        token(&ctx, "tailwind.colors.primary").unwrap().value,
+        "#ff0000"
+    );
+    assert_eq!(
+        token(&ctx, "tailwind.colors.brand.50").unwrap().value,
+        "#eeeeee"
+    );
+    assert_eq!(
+        token(&ctx, "tailwind.fontSize.2xl").unwrap().value,
+        "1.5rem"
+    );
     fs::remove_dir_all(&root).ok();
 }
 

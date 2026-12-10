@@ -12,7 +12,9 @@ use crate::{
     runs::{check_runs, RunOptions},
     security_scan::{detect_security_with_model, SecurityOptions},
     slop_classify::SlopClassifier,
-    suppression::{collect_suppressions_with_model, is_directive, strip_marker, LineClass, SuppressionModel},
+    suppression::{
+        collect_suppressions_with_model, is_directive, strip_marker, LineClass, SuppressionModel,
+    },
     why::has_why_marker,
     Finding, Severity,
 };
@@ -457,7 +459,10 @@ fn detect_selected_impl(
         let unquoted = blank_quoted_spans(comment);
         let (strong_marker, weak) = {
             let units = fill_utf16(&unquoted, &mut utf16_scratch);
-            (has_strong_marker_units(units), weak_marker_hits_units(units))
+            (
+                has_strong_marker_units(units),
+                weak_marker_hits_units(units),
+            )
         };
         if strong_marker {
             add("changelog-marker", Severity::Error, Some("strong-marker"));
@@ -488,15 +493,16 @@ fn detect_selected_impl(
         let todo = todo_word(body);
         let ticket = has_ticket(comment);
         let issue_link = has_issue_link(comment);
-        let ticket_scan_needed = !class.doc && !todo && !issue_link && options.ticket_pattern.is_some();
+        let ticket_scan_needed =
+            !class.doc && !todo && !issue_link && options.ticket_pattern.is_some();
         let advisory = ticket_scan_needed && has_advisory(comment);
         let (plan, ticket_hit, citation_hit) = {
             let units = fill_utf16(body, &mut utf16_scratch);
             let ticket_hit = ticket_scan_needed
                 && !advisory
-                && options.ticket_pattern.is_some_and(|pattern| {
-                    pattern.find_from_ucs2(units, 0).next().is_some()
-                });
+                && options
+                    .ticket_pattern
+                    .is_some_and(|pattern| pattern.find_from_ucs2(units, 0).next().is_some());
             (
                 plan_reason_units(units),
                 ticket_hit,

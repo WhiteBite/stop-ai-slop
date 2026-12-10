@@ -145,7 +145,11 @@ fn config_key_hint(key: &str) -> Option<&'static str> {
             best_distance = distance;
         }
     }
-    if best_distance <= 2 { best } else { None }
+    if best_distance <= 2 {
+        best
+    } else {
+        None
+    }
 }
 
 fn unquote(value: &str) -> &str {
@@ -393,7 +397,10 @@ fn malformed_config(path: &Path, line: usize, legacy: bool) -> Result<(), Config
             display_config_path(path)
         )
     } else {
-        format!("slop-gate: {}:{line}: malformed config line", display_config_path(path))
+        format!(
+            "slop-gate: {}:{line}: malformed config line",
+            display_config_path(path)
+        )
     };
     if legacy {
         slop_core::warn::emit_warning("config-line-malformed", &message, None);
@@ -433,7 +440,10 @@ fn simple_list_key(key: &str) -> bool {
 }
 
 fn raw_list_key(key: &str) -> bool {
-    matches!(key, "archAllowCycles" | "uiAllowTokens" | "proseProtectTerms")
+    matches!(
+        key,
+        "archAllowCycles" | "uiAllowTokens" | "proseProtectTerms"
+    )
 }
 
 fn push_simple_list(config: &mut Config, key: &str, value: String) {
@@ -468,15 +478,21 @@ impl Config {
         let text = match slop_core::stable_file::read_optional(&path)
             .map_err(|e| ConfigError::invalid(format!("{}: {e}", display_config_path(&path))))?
         {
-            Some(input) => String::from_utf8(input.bytes)
-                .map_err(|e| ConfigError::invalid(format!("{}: {e}", display_config_path(&path))))?,
+            Some(input) => String::from_utf8(input.bytes).map_err(|e| {
+                ConfigError::invalid(format!("{}: {e}", display_config_path(&path)))
+            })?,
             None => return Ok(Self::default()),
         };
         #[cfg(not(any(unix, windows)))]
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(ConfigError::invalid(format!("{}: {e}", display_config_path(&path)))),
+            Err(e) => {
+                return Err(ConfigError::invalid(format!(
+                    "{}: {e}",
+                    display_config_path(&path)
+                )))
+            }
         };
         if text.contains('\0') {
             return Err(ConfigError::invalid(format!(
@@ -508,7 +524,11 @@ impl Config {
             }
             let line_no = index + 1;
             let err = |message: &str| {
-                ConfigError::invalid(format!("{}:{}: {message}", display_config_path(&path), line_no))
+                ConfigError::invalid(format!(
+                    "{}:{}: {message}",
+                    display_config_path(&path),
+                    line_no
+                ))
             };
             let indented = raw.chars().next().is_some_and(js_whitespace);
             if simple_list_key(section) {
@@ -876,9 +896,8 @@ impl Config {
                             Some(key.to_owned()),
                         );
                     } else {
-                        let hint = config_key_hint(key).map_or_else(String::new, |h| {
-                            format!("; did you mean \"{h}\"?")
-                        });
+                        let hint = config_key_hint(key)
+                            .map_or_else(String::new, |h| format!("; did you mean \"{h}\"?"));
                         return Err(ConfigError::unknown_key(format!(
                             "slop-gate: {}:{}: unknown config key \"{key}\"{hint}",
                             display_config_path(&path),
@@ -993,11 +1012,18 @@ mod tests {
     #[test]
     fn modern_unknown_top_level_keys_fail_with_hint() {
         let error = Config::parse(Path::new("/"), "maxCommentLengt: 5\ncloneMinLines: 6\n")
-            .err().unwrap();
+            .err()
+            .unwrap();
         assert_eq!(error.kind, ConfigErrorKind::UnknownKey);
         let message = error.to_string();
-        assert!(message.contains("unknown config key \"maxCommentLengt\""), "{message}");
-        assert!(message.contains("did you mean \"maxCommentLength\"?"), "{message}");
+        assert!(
+            message.contains("unknown config key \"maxCommentLengt\""),
+            "{message}"
+        );
+        assert!(
+            message.contains("did you mean \"maxCommentLength\"?"),
+            "{message}"
+        );
         assert!(Config::parse(Path::new("/"), "unknownOption: true\n").is_err());
         assert!(Config::parse(Path::new("/"), "x-local: true\nmaxCommentLength: 5\n").is_ok());
     }
@@ -1007,7 +1033,9 @@ mod tests {
         let text = "configVersion: 2\nunknownOption: true\nfutureSection:\n  nested: value\n- stray\nmaxCommentLength: 5\n";
         let config = Config::parse(Path::new("/"), text).unwrap();
         assert_eq!(config.max_length, Some(5));
-        let error = Config::parse(Path::new("/"), "configVersion: 3\n").err().unwrap();
+        let error = Config::parse(Path::new("/"), "configVersion: 3\n")
+            .err()
+            .unwrap();
         assert_eq!(error.kind, ConfigErrorKind::Invalid);
         assert!(error.to_string().contains("malformed config line"));
     }
@@ -1029,8 +1057,11 @@ mod tests {
         assert!(Config::parse(Path::new("/"), "suppressionModel: loose\n").is_err());
         Config::parse(Path::new("/"), "importReports: []\n").unwrap();
         let error = Config::parse(Path::new("/"), "importReports:\n  - reports/checkov.json\n")
-            .err().unwrap();
-        assert!(error.to_string().contains("importReports is recognized but unsupported"));
+            .err()
+            .unwrap();
+        assert!(error
+            .to_string()
+            .contains("importReports is recognized but unsupported"));
     }
 
     #[test]
@@ -1041,6 +1072,10 @@ mod tests {
         }
         // Harness rule ids are unknown top-level keys in modern configs and legacy warnings in v2.
         assert!(Config::parse(Path::new("/"), "integrity/empty-catch: off\n").is_err());
-        Config::parse(Path::new("/"), "configVersion: 2\nintegrity/empty-catch: off\n").unwrap();
+        Config::parse(
+            Path::new("/"),
+            "configVersion: 2\nintegrity/empty-catch: off\n",
+        )
+        .unwrap();
     }
 }

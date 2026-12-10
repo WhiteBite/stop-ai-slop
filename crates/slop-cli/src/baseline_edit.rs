@@ -44,9 +44,9 @@ fn baseline_pairs_from_body(body: &str) -> Vec<(String, String)> {
     let mut pairs = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
         let key = js_trim(raw);
-        let legacy_key = key
-            .rsplit_once(':')
-            .is_some_and(|(rel, number)| !rel.is_empty() && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+        let legacy_key = key.rsplit_once(':').is_some_and(|(rel, number)| {
+            !rel.is_empty() && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+        });
         if !legacy_key {
             continue;
         }
@@ -101,9 +101,14 @@ fn pairs_from_findings(findings: &[slop_core::Finding]) -> Vec<(String, String)>
 }
 
 // Node renderMergedBaselineFile: out-of-scope existing entries survive; in-scope entries are rewritten.
-fn render_merged_baseline(existing_body: &str, findings: &[slop_core::Finding], scope_paths: &[String]) -> (String, usize) {
+fn render_merged_baseline(
+    existing_body: &str,
+    findings: &[slop_core::Finding],
+    scope_paths: &[String],
+) -> (String, usize) {
     let selected = pairs_from_findings(findings);
-    let mut merged: std::collections::HashMap<String, (String, String)> = std::collections::HashMap::new();
+    let mut merged: std::collections::HashMap<String, (String, String)> =
+        std::collections::HashMap::new();
     for (key, fp) in baseline_pairs_from_body(existing_body) {
         let rel = key.rsplit_once(':').map(|(rel, _)| rel).unwrap_or(&key);
         if !rel_in_scope(rel, scope_paths) {
