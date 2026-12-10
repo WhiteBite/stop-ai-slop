@@ -335,8 +335,8 @@ fn brace_function_end(
         }
         let line = &units[i];
         let c0 = if i == start { from } else { 0 };
-        for c in c0..line.len() {
-            match line[c] {
+        for &unit in line.iter().skip(c0) {
+            match unit {
                 0x28 | 0x5b => paren += 1,
                 0x29 | 0x5d => paren -= 1,
                 0x7b => {
@@ -393,7 +393,7 @@ fn method_tail_match(re: &Regex, units: &[u16]) -> Option<(usize, String)> {
     let m = re.find_from_ucs2(units, 0).next()?;
     let name = m
         .captures
-        .get(0)
+        .first()
         .and_then(|r| r.as_ref())
         .map(|r| String::from_utf16_lossy(&units[r.clone()]))
         .unwrap_or_default();

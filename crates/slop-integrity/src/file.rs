@@ -294,7 +294,7 @@ fn directive_matches(raw: &str, rule: &str) -> bool {
     if tokens.iter().any(|t| !directive_known_id(t)) {
         return false;
     }
-    tokens.iter().any(|id| *id == rule)
+    tokens.contains(&rule)
 }
 fn is_suppressed(lines: &[&str], index: usize, rule: &str) -> bool {
     lines.iter().take(25).any(|line| {
@@ -342,8 +342,8 @@ fn inline_comment<'a>(line: &'a str, profile: &Profile) -> &'a str {
 fn strip_comment_marks(text: &str) -> &str {
     let t = trim(text);
     let t = t
-        .trim_start_matches(|c: char| c == '/' || c == '*' || c == '#' || c == '-' || c == ';')
-        .trim_end_matches(|c: char| c == '*' || c == '/');
+        .trim_start_matches(['/', '*', '#', '-', ';'])
+        .trim_end_matches(['*', '/']);
     trim(t)
 }
 
@@ -353,9 +353,12 @@ fn non_empty_comment(text: &str) -> bool {
         return false;
     }
     let lower = stripped.to_ascii_lowercase();
-    !(lower.starts_with("todo") && !lower[4..].starts_with(|c: char| c.is_ascii_alphanumeric()))
-        && !(lower.starts_with("fixme")
-            && !lower[5..].starts_with(|c: char| c.is_ascii_alphanumeric()))
+    let bare_marker = |word: &str| {
+        lower
+            .strip_prefix(word)
+            .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
+    };
+    !bare_marker("todo") && !bare_marker("fixme")
 }
 
 fn braces_contain_comment(raw: &str) -> bool {
@@ -487,7 +490,9 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
     let profile = profile_for(&rel).unwrap_or_else(|| by_name("legacy").expect("legacy profile"));
     let is_test = is_test_file(&rel);
     let python = regex_match(py_ext(), &rel);
-    let pyi = rel.len() >= 4 && rel[rel.len() - 4..].eq_ignore_ascii_case(".pyi");
+    let pyi = rel
+        .get(rel.len().saturating_sub(4)..)
+        .is_some_and(|suffix| suffix.eq_ignore_ascii_case(".pyi"));
     let go = regex_match(go_ext(), &rel);
     let js_ts = regex_match(js_ts_ext(), &rel);
     let mut findings = check_rules_backdoor(&rel, lines, options.only_lines);
@@ -632,7 +637,7 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             if regex_match(snapshot_assert(), &code) {
                 if options
                     .only_lines
-                    .map_or(true, |set| set.contains(&(i + 1)))
+                    .is_none_or(|set| set.contains(&(i + 1)))
                 {
                     snap += 1;
                     if snap_idx.is_none() {

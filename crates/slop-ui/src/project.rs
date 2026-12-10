@@ -303,7 +303,7 @@ fn design_md_decls(line: &str, fenced: bool, was_bullet: bool) -> Vec<MdDecl> {
         for m in md_prop().find_iter(s) {
             let value = mgroup(&m, s, 1).unwrap_or("").trim();
             if !value.is_empty()
-                && !value.starts_with(|c: char| matches!(c, '[' | '(' | '{' | '/'))
+                && !value.starts_with(['[', '(', '{', '/'])
             {
                 out.push(MdDecl {
                     key: mgroup(&m, s, 0).unwrap_or("").to_string(),
@@ -370,7 +370,7 @@ fn parse_design_md(
         }
         if !in_fence {
             if let Some(m) = md_heading().find(line) {
-                group = mgroup(&m, line, 0).map(|h| slugify_group(h)).flatten();
+                group = mgroup(&m, line, 0).and_then(slugify_group);
                 continue;
             }
         }

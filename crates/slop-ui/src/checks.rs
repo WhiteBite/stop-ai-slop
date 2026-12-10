@@ -533,8 +533,8 @@ fn blank_js_string_contents(text: &str) -> String {
     let mut out: Vec<u16> = text.encode_utf16().collect();
     let mut quote: Option<u16> = None;
     let mut escaped = false;
-    for i in 0..out.len() {
-        let ch = out[i];
+    for unit in &mut out {
+        let ch = *unit;
         match quote {
             None => {
                 if ch == b'"' as u16 || ch == b'\'' as u16 || ch == b'`' as u16 {
@@ -545,15 +545,15 @@ fn blank_js_string_contents(text: &str) -> String {
                 if escaped {
                     escaped = false;
                     if ch != 0x0A {
-                        out[i] = 0x20;
+                        *unit = 0x20;
                     }
                 } else if ch == b'\\' as u16 {
                     escaped = true;
-                    out[i] = 0x20;
+                    *unit = 0x20;
                 } else if ch == q {
                     quote = None;
                 } else if ch != 0x0A {
-                    out[i] = 0x20;
+                    *unit = 0x20;
                 }
             }
         }
@@ -1092,7 +1092,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                             .iter()
                             .flatten()
                             .next()
-                            .map(|g| g.clone())
+                            .cloned()
                     })
                     .unwrap_or_default();
                 let idx = line_at(text, hit.offset);
@@ -1405,7 +1405,9 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
         }
     }
     if let Some(tok) = token_ctx(project, &vars, &rel) {
-        let svg = rel.len() >= 4 && rel[rel.len() - 4..].eq_ignore_ascii_case(".svg");
+        let svg = rel
+            .get(rel.len().saturating_sub(4)..)
+            .is_some_and(|suffix| suffix.eq_ignore_ascii_case(".svg"));
         let scan_text = if css {
             blank_css_comments(text)
         } else if markup || svg {

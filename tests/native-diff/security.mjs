@@ -33,14 +33,16 @@ try {
     git("config", "diff.external", external)
   }
   mkdirSync(join(dir, "tests")); mkdirSync(join(dir, ".husky"))
+  // Windows rejects quote characters in filenames; café keeps Git quoted-path coverage.
+  const quotedTestName = process.platform === "win32" ? "café.test.ts" : 'quote" name.test.ts'
   writeFileSync(join(dir, "a.ts"), "const x = 1\n")
-  writeFileSync(join(dir, "tests", 'quote" name.test.ts'), "expect(a).toBe(1)\n")
+  writeFileSync(join(dir, "tests", quotedTestName), "expect(a).toBe(1)\n")
   writeFileSync(join(dir, ".husky/pre-commit"), "node scanner.mjs\n")
   git("add", "."); git("commit", "-qm", "base"); git("tag", "-a", "fixture", "-m", "tag")
   mkdirSync(join(dir, ".git/info"), { recursive: true })
   writeFileSync(join(dir, ".git/info/attributes"), "*.ts -diff\n.husky/* -diff\n")
   writeFileSync(join(dir, "a.ts"), "const x = 1\n// alpha beta\n// gamma delta\n")
-  git("rm", "tests/quote\" name.test.ts", ".husky/pre-commit")
+  git("rm", `tests/${quotedTestName}`, ".husky/pre-commit")
   writeFileSync(join(dir, "logo.png"), Buffer.from([0, 255, 1])); git("add", "-A")
   for (const scope of [["--staged"], ["--diff", "HEAD"], ["--diff", "fixture"]]) {
     both(1, ...scope)
@@ -48,7 +50,7 @@ try {
     for (const engine of ["node", "native"]) {
       const result = scan(engine, "--integrity", ...scope, "--format", "json")
       const rules = JSON.parse(result.stdout).diagnostics
-      assert.ok(rules.some((d) => d.ruleId === "integrity/assert-drop" && d.location.path === 'tests/quote" name.test.ts'), `${engine}: removed assertions`)
+      assert.ok(rules.some((d) => d.ruleId === "integrity/assert-drop" && d.location.path === `tests/${quotedTestName}`), `${engine}: removed assertions`)
       assert.ok(rules.some((d) => d.ruleId === "integrity/harness-tamper"), `${engine}: removed hook`)
     }
   }

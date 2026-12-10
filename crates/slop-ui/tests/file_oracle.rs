@@ -125,3 +125,17 @@ fn ui_file_matches_node() {
     }
     assert!(count > 500);
 }
+
+#[test]
+fn unicode_svg_filenames_do_not_panic() {
+    let project = ProjectContext {
+        css_vars: vec![("--text-color".into(), "#999".into())],
+        allow_tokens: HashSet::new(),
+        sources: vec!["tokens.css".into()],
+        design_md: None,
+        tokens: vec![],
+    };
+    for name in ["café.svg", "файл.svg", "\u{6587}\u{4ef6}.svg", "🚀.svg"] {
+        let _ = check_ui_file(name, "<svg viewBox=\"0 0 1 1\"></svg>", Some(&project));
+    }
+}

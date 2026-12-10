@@ -486,7 +486,7 @@ pub fn check_trust_file(
 
     let profile = profile_for(&rel);
     let is_env_file = regex_match(env_file(), &rel);
-    let scan_secrets = profile.map_or(true, |p| !p.prose)
+    let scan_secrets = profile.is_none_or(|p| !p.prose)
         && !is_env_example(&rel)
         && !regex_match(placeholder_skip_path(), &rel)
         && !is_env_file;

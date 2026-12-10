@@ -994,7 +994,7 @@ fn read_layer_scannable(path: &Path, rel: &str) -> Option<String> {
         Ok(None) => {
             slop_core::warn::emit_warning(
                 "file-nul-skipped",
-                &format!("slop-gate: skipped binary file (NUL byte in first 8192 chars)"),
+                "slop-gate: skipped binary file (NUL byte in first 8192 chars)",
                 Some(rel.to_owned()),
             );
             None

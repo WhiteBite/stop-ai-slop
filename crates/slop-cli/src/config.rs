@@ -390,10 +390,10 @@ fn malformed_config(path: &Path, line: usize, legacy: bool) -> Result<(), Config
     let message = if legacy {
         format!(
             "slop-gate: {}:{line}: malformed config line ignored (configVersion: 2)",
-            display_config_path(&path)
+            display_config_path(path)
         )
     } else {
-        format!("slop-gate: {}:{line}: malformed config line", display_config_path(&path))
+        format!("slop-gate: {}:{line}: malformed config line", display_config_path(path))
     };
     if legacy {
         slop_core::warn::emit_warning("config-line-malformed", &message, None);

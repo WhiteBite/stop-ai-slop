@@ -260,17 +260,16 @@ pub fn collect_suppressions_with_model(
             }
             continue;
         }
-        let ids = Some(parsed.ids);
         match parsed.kind {
             Kind::File => result
                 .file_scoped
                 .get_or_insert_with(HashSet::new)
-                .extend(ids.unwrap_or_default()),
+                .extend(parsed.ids),
             Kind::Line => {
-                result.per_line.insert(i + 1, ids);
+                result.per_line.insert(i + 1, Some(parsed.ids));
             }
             Kind::Next => {
-                result.per_line.insert(i + 2, ids);
+                result.per_line.insert(i + 2, Some(parsed.ids));
             }
         }
     }

@@ -670,7 +670,7 @@ fn analyze_context_file(
     }
 
     if always_on {
-        let tokens = (text.encode_utf16().count() + 3) / 4;
+        let tokens = text.encode_utf16().count().div_ceil(4);
         if tokens > token_error {
             push!(
                 "context/token-budget",
