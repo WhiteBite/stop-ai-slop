@@ -33,6 +33,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/duplicate-json.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/json-fidelity.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/native-doctor/test.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/npm-native-shim/test.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/receipt/test.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/receipt/process.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/process-supervisor/security.mjs
