@@ -24,6 +24,8 @@ npx stop-ai-slop --install        # writes git hooks + npm scripts into the git 
 
 `--install` is the only command that modifies your repo: it targets the git root, appends marked blocks to `.git/hooks/pre-commit` and `.git/hooks/commit-msg` (idempotent, never clobbers an existing hook) and adds the `stop-ai-slop` / `stop-ai-slop:all` npm scripts. Hooks use a portable package or repo-tracked scanner command and fail closed by default; `--hook-failure open` opts into local degradation, while `--allow-local-paths` explicitly permits the legacy absolute-path fallback.
 
+The `stop-ai-slop` bin is a small shim that prefers a native binary for your platform (shipped as optional `@stop-ai-slop/<platform>-<arch>` packages) and falls back to the bundled Node scanner with a one-line stderr warning when no usable native binary exists. Behavior and flags are identical either way; set `STOP_AI_SLOP_NO_NATIVE=1` to pin the Node implementation and silence the warning, or `STOP_AI_SLOP_NATIVE_BIN` to point at a binary you installed yourself. See `docs/NATIVE_PACKAGING.md`.
+
 ### Homebrew
 
 ```

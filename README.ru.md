@@ -22,6 +22,8 @@ npx stop-ai-slop --install        # пишет git hooks + npm scripts в кор
 
 `--install` — единственная команда, которая меняет ваше репо: работает от git-корня, дописывает блоки с маркером в `.git/hooks/pre-commit` и `.git/hooks/commit-msg` (идемпотентно, чужие хуки не затирает) и добавляет npm-скрипты `stop-ai-slop` / `stop-ai-slop:all`. Хуки используют portable package или repo-tracked scanner command и по умолчанию fail-closed; `--hook-failure open` включает локальную деградацию, а `--allow-local-paths` явно разрешает legacy absolute-path fallback.
 
+Bin `stop-ai-slop` — это маленький shim, который предпочитает нативный бинарник под вашу платформу (поставляется как optional-пакеты `@stop-ai-slop/<platform>-<arch>`) и откатывается на встроенный Node-сканер с однострочным предупреждением в stderr, когда пригодного нативного бинарника нет. Поведение и флаги идентичны в обоих режимах; `STOP_AI_SLOP_NO_NATIVE=1` фиксирует Node-реализацию и глушит предупреждение, а `STOP_AI_SLOP_NATIVE_BIN` указывает на бинарник, установленный вами вручную. См. `docs/NATIVE_PACKAGING.md`.
+
 ### Homebrew
 
 ```

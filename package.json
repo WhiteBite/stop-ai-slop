@@ -35,9 +35,10 @@
     "url": "git+https://github.com/WhiteBite/stop-ai-slop.git"
   },
   "bin": {
-    "stop-ai-slop": "skill/scripts/scan.mjs"
+    "stop-ai-slop": "bin/stop-ai-slop.mjs"
   },
   "files": [
+    "bin/",
     "skill/",
     "plugin/",
     "action.yml",
@@ -76,5 +77,13 @@
   "devDependencies": {
     "repo-aeo": "1.0.0",
     "typescript": "^7.0.2"
+  },
+  "optionalDependencies": {
+    "@stop-ai-slop/linux-x64": "2.1.2",
+    "@stop-ai-slop/linux-arm64": "2.1.2",
+    "@stop-ai-slop/darwin-x64": "2.1.2",
+    "@stop-ai-slop/darwin-arm64": "2.1.2",
+    "@stop-ai-slop/win32-x64": "2.1.2",
+    "@stop-ai-slop/win32-arm64": "2.1.2"
   }
 }

@@ -102,3 +102,87 @@ is POSIX-only and requires Node even when the native binary is available; see
 `V4_REMAINING.md` for limits and failure behavior. The CLI and local packaging support Windows. Native
 and fallback semantics still have documented limitations; real harness and
 cross-platform validation remain release blockers.
+
+## npm platform packaging (migration stages 1-2)
+
+The npm distribution follows the esbuild/swc/biome pattern: the main `stop-ai-slop`
+package carries one small JavaScript shim per bin entry plus `optionalDependencies`
+on six scoped platform packages, each holding exactly one native binary.
+
+```
+stop-ai-slop                  bin/stop-ai-slop.mjs (shim) + skill/ JS fallback
+@stop-ai-slop/linux-x64       bin/stop-ai-slop       (os: linux,  cpu: x64)
+@stop-ai-slop/linux-arm64     bin/stop-ai-slop       (os: linux,  cpu: arm64)
+@stop-ai-slop/darwin-x64      bin/stop-ai-slop       (os: darwin, cpu: x64)
+@stop-ai-slop/darwin-arm64    bin/stop-ai-slop       (os: darwin, cpu: arm64)
+@stop-ai-slop/win32-x64       bin/stop-ai-slop.exe   (os: win32,  cpu: x64)
+@stop-ai-slop/win32-arm64     bin/stop-ai-slop.exe   (os: win32,  cpu: arm64)
+```
+
+### Why optionalDependencies, not one fat package
+
+Measured on the win32-x64 release build: 4.0 MB raw, 1.5 MB gzipped per platform.
+A single package bundling all six platforms would add ~24 MB raw (~9 MB compressed)
+to **every** install, including platforms the user never runs. With
+optionalDependencies npm downloads only the package matching the user's `os`/`cpu`
+(declared in each platform package.json) and silently skips the rest — one
+~1.5 MB compressed download. npm tolerates resolution or installation failure of
+optional dependencies (verified: registry 404 and `--offline` cache miss both exit 0),
+so the main package installs cleanly even before any platform package is published,
+and on platforms outside the matrix. Zero-dependency philosophy is preserved: the
+optional packages are our own artifacts, no third-party code enters the install.
+
+### Shim resolution order (`bin/stop-ai-slop.mjs`)
+
+1. `STOP_AI_SLOP_NO_NATIVE` truthy (`1`, `true`, anything but `""`/`0`/`false`):
+   straight to the Node scanner, no warning. Explicit opt-out.
+2. `STOP_AI_SLOP_NATIVE_BIN` set: exec that path. Missing file or spawn failure
+   falls back to Node **with a loud stderr warning**.
+3. Platform key `${process.platform}-${process.arch}` outside the six-target
+   matrix (musl Alpine counts as `linux-x64` — the gnu-linked binary will fail to
+   start there and fall back loudly): fall back with warning.
+4. `require.resolve("@stop-ai-slop/<key>/bin/stop-ai-slop[.exe]")` from the shim's
+   own location. Package absent → fall back with warning.
+5. Binary resolved: exec it with `stdio: inherit`, forward the exit code exactly.
+   Spawn error (corrupt binary, lost exec bit, wrong libc) → fall back with warning.
+   A binary that *starts* and then crashes does **not** fall back: its exit code is
+   forwarded as-is, because re-running a partially completed scan in a second
+   implementation could duplicate or contradict output.
+
+Fallback is never silent except under explicit opt-out; the warning names the
+reason and the opt-out variable. `STOP_AI_SLOP_SHIM_DEBUG=1` adds one stderr line
+stating which path was chosen. `STOP_AI_SLOP_PLATFORM_KEY` overrides the platform
+key — exists for the matrix-mock test and release-pipeline validation, not for users.
+
+The shim itself runs under Node: npm implies Node at install time, and during
+migration stages 1-2 Node is accepted for the shim process. The shim adds one small
+Node process spawn in front of the native binary. Endgame for zero-Node purists
+(stage 3 and later): install the verified binary directly outside npm per the
+explicit-install section above and put it on `PATH` — no shim, no Node.
+
+### Staging platform packages (local mechanics, nothing is published)
+
+```sh
+node skill/scripts/rust/package-native.mjs stage target/release/stop-ai-slop.exe win32-x64 dist/artifact-win32-x64
+node skill/scripts/rust/package-npm.mjs stage dist/artifact-win32-x64 dist/npm/@stop-ai-slop/win32-x64
+```
+
+`package-npm.mjs stage` re-verifies the artifact through `package-native.mjs verify`
+(digest, size, header, platform match), then writes a publishable package directory:
+`package.json` with `os`/`cpu` restriction and exact version matching the main
+package, `bin/` binary with POSIX exec bit, and the provenance `manifest.json`.
+The version in `optionalDependencies` of the main package.json must equal the main
+package version exactly; `tests/npm-native-shim/test.mjs` gates this. The matrix of
+six platform builds and the actual `npm publish` calls are release-pipeline concerns
+owned by the workflow automation, not by these mechanics.
+
+### Validation
+
+`tests/npm-native-shim/test.mjs` builds a mock `node_modules` layout and covers:
+optionalDependencies/version/matrix sync of package.json, per-platform resolution of
+all six targets, exec of the host-platform binary, exit-code forwarding through both
+native and Node paths, loud fallback for missing/corrupt binaries and unsupported
+platforms, silent opt-out, and `STOP_AI_SLOP_NATIVE_BIN` priority. Local smoke with
+`npm pack` plus offline tarball install confirms the bin wiring end-to-end; a real
+staged win32-x64 binary placed in `node_modules/@stop-ai-slop/win32-x64` is executed
+through the npm-generated `.bin` shim with correct scan output.
