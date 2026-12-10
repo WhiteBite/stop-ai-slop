@@ -55,6 +55,68 @@ retention still applies to them. The release is coordinated with `publish.yml`:
 if that workflow created the release first, the native workflow appends its
 native-binary notes; otherwise it creates the release itself.
 
+## npm platform packages
+
+The `npm-platform` matrix job in `native-artifacts.yml` downloads each native
+workflow artifact after the corresponding build, extracts the archive, stages a
+package with `skill/scripts/rust/package-npm.mjs`, and publishes
+`@stop-ai-slop/<target>` with `npm publish --provenance`. Staging re-runs the
+artifact verifier, so the executable digest, size and target header are checked
+again immediately before packaging. `.github/scripts/publish-platform-npm.mjs`
+also requires the exact archive name, a single archive root, a package version
+equal to `package.json`, matching `os`/`cpu` fields, and exact synchronization
+with the main package's `optionalDependencies`.
+
+The publisher is idempotent: if `npm view @stop-ai-slop/<target>@<version>`
+already returns that version, the job skips the publish and succeeds. Manual
+`workflow_dispatch` runs never publish. With the default
+`validate-platform-npm` input they perform the same extraction, verification,
+staging and registry-shaped npm invocation, but pass `--dry-run`; use this to
+test the mechanics from a reviewed ref without creating registry versions.
+
+Publishing uses npm OIDC trusted publishing, not `NPM_TOKEN`. The job runs on a
+GitHub-hosted Ubuntu runner with `id-token: write` and the npm registry
+configured by `actions/setup-node`, matching `publish.yml`. npm trusted
+publishers are per package. For each of the six `@stop-ai-slop/<target>`
+packages, configure: organization or user `WhiteBite`, repository
+`stop-ai-slop`, workflow filename `native-artifacts.yml` (exactly this filename,
+including case and extension), no environment unless one is deliberately added
+to the workflow, and the allowed action `npm publish`.
+
+npm cannot currently attach a trusted publisher to a package that does not
+exist. Before the first native npm release, seed each empty package once while
+authenticated as a maintainer with publish rights in the `@stop-ai-slop` scope:
+
+```sh
+for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64 win32-arm64; do
+  dir="$(mktemp -d)"
+  (
+    cd "$dir"
+    npm init -y >/dev/null
+    npm pkg set name="@stop-ai-slop/$target" version="0.0.0" license="MIT" publishConfig.access="public"
+    npm publish
+  )
+  rm -rf "$dir"
+done
+```
+
+Then add the trusted publisher in each new package's settings. A newly created
+trusted publisher must complete its first successful publish within two days or
+it expires, so perform this setup only when the first tag is imminent; expired
+entries must be deleted and recreated. The real release workflow publishes the
+actual versioned binary packages with provenance. The `0.0.0` versions are only
+bootstrap placeholders and may be deprecated after the first real publish; the
+main package never depends on them.
+
+`publish.yml` orders the main package behind these exact platform versions. Its
+npm job polls all six `@stop-ai-slop/<target>@<version>` package versions for
+up to 55 minutes before publishing `stop-ai-slop`. If the wait times out, the
+main package is deliberately left unpublished; fix or rerun the native workflow
+and then rerun `publish.yml`. This favors correct platform-first ordering over
+a partially native release. If an operational exception ever publishes the main
+package first, fresh installs still work through the loud Node fallback, but
+that is the failure mode this ordering exists to avoid.
+
 ## Artifact layout and verification
 
 Release assets are named:

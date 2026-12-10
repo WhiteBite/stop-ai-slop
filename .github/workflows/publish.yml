@@ -56,6 +56,31 @@ jobs:
             echo "version not in registry yet"
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Wait for exact platform packages
+        if: steps.ver.outputs.skip == 'false'
+        timeout-minutes: 60
+        run: |
+          local_version="$(node -p "require('./package.json').version")"
+          deadline=$((SECONDS + 3300))
+          while :; do
+            missing=""
+            for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64 win32-arm64; do
+              if ! npm view "@stop-ai-slop/${target}@${local_version}" version >/dev/null 2>&1; then
+                missing="$missing $target"
+              fi
+            done
+            if [ -z "$missing" ]; then
+              echo "all platform npm packages for $local_version are published"
+              exit 0
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "timed out waiting for platform npm packages:$missing" >&2
+              echo "rerun this workflow after native-artifacts.yml publishes them; the main package remains unpublished" >&2
+              exit 1
+            fi
+            printf 'waiting for platform npm packages:%s\n' "$missing"
+            sleep 30
+          done
       - name: Publish to npm via OIDC
         if: steps.ver.outputs.skip == 'false'
         run: npm publish --provenance
