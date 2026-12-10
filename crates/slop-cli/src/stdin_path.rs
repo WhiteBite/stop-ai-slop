@@ -8,7 +8,7 @@ use std::{
     io::{self, Read, Write},
 };
 
-fn execute(lang: Language) -> Result<u8, String> {
+fn execute(lang: Language, fix_suggestions: bool) -> Result<u8, String> {
     let mut bytes = Vec::new();
     io::stdin()
         .take(4 * 1024 * 1024 + 1)
@@ -44,6 +44,9 @@ fn execute(lang: Language) -> Result<u8, String> {
     options.baseline_file_scope = true;
     options.paths = vec![abs.to_str().ok_or("non-UTF-8 path")?.into()];
     let findings = scan_in(&root, &options)?.ok_or("scan unavailable")?;
+    if fix_suggestions {
+        crate::fix::print_fix_suggestions(&root, &findings, "text");
+    }
     let result = findings_to_text(&findings, false, lang);
     let blocked = fails_gate(&findings, false);
     if blocked {
@@ -54,8 +57,8 @@ fn execute(lang: Language) -> Result<u8, String> {
     Ok(if blocked { 2 } else { 0 })
 }
 
-pub fn run(lang: Language) -> u8 {
-    match execute(lang) {
+pub fn run(lang: Language, fix_suggestions: bool) -> u8 {
+    match execute(lang, fix_suggestions) {
         Ok(code) => code,
         Err(error) => {
             eprintln!("slop-gate: {error}");

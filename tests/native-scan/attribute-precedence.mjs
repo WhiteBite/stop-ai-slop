@@ -39,7 +39,7 @@ try {
     writeFileSync(attr, text)
     const fix = scan("native", ["--fix", "--dry-run", "src/sub/a.ts"])
     assert.equal(fix.status, 0, fix.stderr)
-    assert.equal(fix.stdout.includes("remove lines"), !generated, `native fix: ${text}`)
+    assert.equal(fix.stdout.includes("-// alpha beta"), !generated, `native fix: ${text}`)
     for (const engine of ["node", "native"]) {
       for (const args of [["scan", "src/sub/a.ts"], ["--staged"], ["--diff", "HEAD"]]) {
         const out = scan(engine, args)
@@ -65,7 +65,7 @@ try {
   for (const data of ["*.ts -linguist-generated\n", "*.ts linguist-generated\n", "*.ts other=value\n"]) {
     writeFileSync(nested, data)
     const fixed = scan("native", ["--fix", "--dry-run", "src/sub/a.ts"])
-    assert.match(fixed.stdout, /remove lines/)
+    assert.ok(fixed.stdout.includes("-// alpha beta"), fixed.stdout)
     for (const engine of ["node", "native"]) {
       for (const args of [["scan", "src/sub/a.ts"], ["--staged"], ["--diff", "HEAD"], ["--integrity", "src/sub/a.ts"], ["--integrity", "--staged"], ["--integrity", "--diff", "HEAD"]]) assert.equal(scan(engine, args).status, 1, `${engine} nested ${args}`)
       writeFileSync(file, clean)

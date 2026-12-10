@@ -570,3 +570,153 @@ pub fn run(options: &Options) -> u8 {
         }
     }
 }
+
+// Node FIXABLE_RULES (skill/scripts/src/rules.mjs).
+const FIXABLE_RULES: &[&str] = &[
+    "multi-line-comment",
+    "changelog-marker",
+    "vend/section-divider",
+    "vend/file-summary-header",
+    "vend/step-numbered",
+    "vend/cross-file-ref",
+    "vend/obvious-comment",
+    "vend/zero-width-chars",
+    "vend/bidi-controls",
+];
+
+pub(crate) struct Suggestion {
+    file: String,
+    line: usize,
+    rule: String,
+    kind: &'static str,
+    from: String,
+    to: Option<String>,
+}
+
+fn json_quote(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+impl Suggestion {
+    fn json(&self) -> String {
+        let to = match &self.to {
+            Some(to) => json_quote(to),
+            None => "null".to_owned(),
+        };
+        format!(
+            "{{\"file\":{},\"line\":{},\"rule\":{},\"kind\":{},\"from\":{},\"to\":{}}}",
+            json_quote(&self.file),
+            self.line,
+            json_quote(&self.rule),
+            json_quote(self.kind),
+            json_quote(&self.from),
+            to
+        )
+    }
+}
+
+/// Node fixSuggestions: line-level edit hints for fixable findings, in file/line order.
+pub(crate) fn fix_suggestions(root: &Path, findings: &[Finding]) -> String {
+    let mut order: Vec<&str> = Vec::new();
+    let mut by_rel: BTreeMap<&str, Vec<&Finding>> = BTreeMap::new();
+    for f in findings {
+        if !FIXABLE_RULES.contains(&f.rule.as_str()) {
+            continue;
+        }
+        if !by_rel.contains_key(f.rel.as_str()) {
+            order.push(&f.rel);
+        }
+        by_rel.entry(&f.rel).or_default().push(f);
+    }
+    let mut out: Vec<Suggestion> = Vec::new();
+    for rel in order {
+        let file_findings = &by_rel[rel];
+        let path = root.join(rel);
+        let text = match slop_core::diskio::read_scannable(&path) {
+            Ok(Some(text)) => text,
+            _ => continue,
+        };
+        let normalized = text.replace("\r\n", "\n");
+        let lines: Vec<String> = normalized.split('\n').map(str::to_owned).collect();
+        let profile = profile_for(rel)
+            .or_else(|| slop_core::profiles::by_name("legacy"))
+            .expect("legacy profile is always present");
+        let owned_findings: Vec<Finding> = file_findings.iter().map(|f| (*f).clone()).collect();
+        let plan = plan_fixes(&lines, profile, &owned_findings);
+        for f in file_findings {
+            if f.line_no < 1 || f.line_no > lines.len() {
+                continue;
+            }
+            if f.rule == "multi-line-comment" || f.rule == "vend/file-summary-header" {
+                let mut run = Vec::new();
+                for k in 0..f.lines.len() {
+                    let ln = f.line_no + k;
+                    if ln > lines.len() || !plan.removed.contains(&ln) {
+                        run.clear();
+                        break;
+                    }
+                    run.push(lines[ln - 1].clone());
+                }
+                if !run.is_empty() {
+                    out.push(Suggestion {
+                        file: (*rel).to_owned(),
+                        line: f.line_no,
+                        rule: f.rule.clone(),
+                        kind: "delete-run",
+                        from: run.join("\n"),
+                        to: None,
+                    });
+                }
+            } else if plan.removed.contains(&f.line_no) {
+                out.push(Suggestion {
+                    file: (*rel).to_owned(),
+                    line: f.line_no,
+                    rule: f.rule.clone(),
+                    kind: "delete-line",
+                    from: lines[f.line_no - 1].clone(),
+                    to: None,
+                });
+            } else if let Some(replacement) = plan.replaced.get(&f.line_no) {
+                if *replacement != lines[f.line_no - 1] {
+                    out.push(Suggestion {
+                        file: (*rel).to_owned(),
+                        line: f.line_no,
+                        rule: f.rule.clone(),
+                        kind: "replace-line",
+                        from: lines[f.line_no - 1].clone(),
+                        to: Some(replacement.clone()),
+                    });
+                }
+            }
+        }
+    }
+    out.sort_by(|a, b| {
+        slop_core::cmp_js_strings(&a.file, &b.file).then_with(|| a.line.cmp(&b.line))
+    });
+    let body = out.iter().map(Suggestion::json).collect::<Vec<_>>().join(",");
+    format!("[{body}]")
+}
+
+/// Node printFixSuggestions: one `fix-suggestions: <json>` line, stdout for text format.
+pub(crate) fn print_fix_suggestions(root: &Path, findings: &[Finding], format: &str) {
+    let line = format!("fix-suggestions: {}", fix_suggestions(root, findings));
+    if format == "text" {
+        println!("{line}");
+    } else {
+        eprintln!("{line}");
+    }
+}

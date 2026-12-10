@@ -1,6 +1,7 @@
 //! Experimental native scan command. Unsupported modes fail closed.
 
 mod baseline_edit;
+mod cli_lex;
 mod config;
 mod detbench;
 mod errors;
@@ -83,6 +84,12 @@ struct Options {
     mutation_scope: Option<MutationScope>,
     mode: ScanMode,
     baseline_file_scope: bool,
+    annotations: bool,
+    fix_suggestions: bool,
+    baseline_force: bool,
+    baseline_merge: bool,
+    baseline_reset: bool,
+    explicit_paths: bool,
 }
 
 enum MutationScope {
@@ -103,6 +110,7 @@ enum ScanMode {
     Fix,
     Detbench,
     CheckReceipt,
+    Mcp,
     Verify,
     Mutate,
     MutationPlan,
@@ -170,268 +178,214 @@ fn default_options() -> Options {
         mutation_scope: None,
         mode: ScanMode::Files,
         baseline_file_scope: false,
+        annotations: false,
+        fix_suggestions: false,
+        baseline_force: false,
+        baseline_merge: false,
+        baseline_reset: false,
+        explicit_paths: false,
     }
 }
 
+fn unsupported_native_option(flag: &str) -> String {
+    format!(
+        "unsupported native option: {flag}; the native binary implements a subset of the CLI — see docs/NATIVE_MODE_MATRIX.md for the supported surface"
+    )
+}
+
+// Active Node flags the native binary does not implement; rejected before mode dispatch.
+const UNSUPPORTED_FLAGS: &[&str] = &[
+    "--install",
+    "--install-hooks",
+    "--install-rules",
+    "--uninstall",
+    "--uninstall-hooks",
+    "--uninstall-rules",
+    "--allow-local-paths",
+    "--hook-failure",
+    "--epistemic",
+    "--doctor",
+    "--ecosystem",
+    "--pre-tool",
+    "--stop-check",
+    "--no-receipt-required",
+    "--help",
+    "--self-test",
+    "--bench",
+    "--bench-write",
+    "--audit",
+    "--render",
+    "--cdp",
+    "--cache",
+    "--import",
+    "--path-base",
+    "--report-unused-ignores",
+];
+
 fn parse_options() -> Result<Options, String> {
-    let raw_args: Vec<_> = env::args().skip(1).collect();
-    let fix = raw_args.iter().any(|arg| arg == "--fix");
-    let detbench = raw_args.iter().any(|arg| arg == "--detbench");
-    let check_receipt = raw_args.iter().any(|arg| arg == "--check-receipt");
-    let verify = raw_args.iter().any(|arg| arg == "--verify");
-    let mutate = raw_args.iter().any(|arg| arg == "--mutate");
+    let raw_args: Vec<String> = env::args().skip(1).collect();
+    // --mutation-plan is native-only, outside the Node lexer contract; rewritten to --mutate for validation.
     let mutation_plan = raw_args.iter().any(|arg| arg == "--mutation-plan");
-    let edits = raw_args
-        .iter()
-        .filter(|arg| ["--baseline-write", "--baseline-prune"].contains(&arg.as_str()))
-        .count();
-    let other_mode = raw_args.iter().any(|arg| {
-        [
-            "--staged",
-            "--diff",
-            "--explain",
-            "--policy",
-            "--version",
-            "-V",
-            "--stdin-path",
-        ]
-        .contains(&arg.as_str())
-            || arg.starts_with("--diff=")
-    });
-    let mutation_other_mode = raw_args.iter().any(|arg| {
-        ["--explain", "--policy", "--version", "-V", "--stdin-path"].contains(&arg.as_str())
-    });
-    if (mutate || mutation_plan)
-        && (mutate && mutation_plan
-            || verify
-            || check_receipt
-            || detbench
-            || fix
-            || edits > 0
-            || mutation_other_mode)
-    {
-        return Err("mutation modes cannot be combined with other command modes".into());
-    }
-    if verify && (check_receipt || detbench || fix || edits > 0 || other_mode) {
-        return Err("--verify cannot be combined with other command modes".into());
-    }
-    if check_receipt && (detbench || fix || edits > 0 || other_mode) {
-        return Err("--check-receipt cannot be combined with other command modes".into());
-    }
-    if detbench && (fix || edits > 0 || other_mode) {
-        return Err("--detbench cannot be combined with other command modes".into());
-    }
-    if fix && (edits > 0 || other_mode) {
-        return Err("--fix cannot be combined with other command modes".into());
-    }
-    if edits > 1 || edits > 0 && other_mode {
-        return Err("baseline editing cannot be combined with other command modes".into());
-    }
-    let mut args = raw_args.into_iter().peekable();
-    if args.peek().is_some_and(|arg| arg == "scan") {
-        args.next();
-    }
-    let mut options = default_options();
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--format" => options.format = args.next().ok_or("--format requires a value")?,
-            "--lang" => {
-                options.language = match args.next().as_deref() {
-                    Some("en") => Language::En,
-                    Some("ru") => Language::Ru,
-                    _ => return Err("--lang must be en or ru".into()),
-                }
+    let raw_args: Vec<String> = raw_args
+        .into_iter()
+        .map(|arg| {
+            if arg == "--mutation-plan" {
+                "--mutate".to_owned()
+            } else {
+                arg
             }
-            "--explain" => {
-                options.mode = ScanMode::Explain(
-                    args.next()
-                        .filter(|s| !s.starts_with("--"))
-                        .ok_or("--explain requires a rule id")?,
-                )
-            }
-            "--policy" => options.mode = ScanMode::Policy,
-            "--version" | "-V" => options.mode = ScanMode::Version,
-            "--stdin-path" => options.mode = ScanMode::StdinPath,
-            "--baseline-write" => options.mode = ScanMode::BaselineWrite,
-            "--baseline-prune" => options.mode = ScanMode::BaselinePrune,
-            "--fix" => options.mode = ScanMode::Fix,
-            "--detbench" => options.mode = ScanMode::Detbench,
-            "--check-receipt" => options.mode = ScanMode::CheckReceipt,
-            "--verify" => options.mode = ScanMode::Verify,
-            "--mutate" => options.mode = ScanMode::Mutate,
-            "--mutation-plan" => options.mode = ScanMode::MutationPlan,
-            "--test-cmd" => {
-                options.test_cmd = Some(
-                    args.next()
-                        .filter(|s| !s.is_empty())
-                        .ok_or("--test-cmd requires a command")?,
-                )
-            }
-            "--max-mutants" => {
-                options.max_mutants = Some(
-                    args.next()
-                        .ok_or("--max-mutants requires an integer")?
-                        .parse::<usize>()
-                        .ok()
-                        .filter(|n| (1..=1000).contains(n))
-                        .ok_or("--max-mutants must be between 1 and 1000")?,
-                )
-            }
-            "--mutation-timeout-ms" => {
-                options.mutation_timeout_ms = Some(
-                    args.next()
-                        .ok_or("--mutation-timeout-ms requires milliseconds")?
-                        .parse::<u64>()
-                        .ok()
-                        .filter(|n| (1..=1_200_000).contains(n))
-                        .ok_or("--mutation-timeout-ms must be between 1 and 1200000")?,
-                )
-            }
-            "--cmd" => {
-                options.verify_cmd = Some(
-                    args.next()
-                        .filter(|s| !s.is_empty())
-                        .ok_or("--cmd requires a command")?,
-                )
-            }
-            "--verify-timeout-ms" => {
-                options.verify_timeout_ms = Some(
-                    args.next()
-                        .ok_or("--verify-timeout-ms requires a number")?
-                        .parse::<u64>()
-                        .ok()
-                        .filter(|n| (1..=1_200_000).contains(n))
-                        .ok_or("--verify-timeout-ms must be between 1 and 1200000")?,
-                )
-            }
-            "--receipt" => {
-                options.receipt_path = Some(
-                    args.next()
-                        .filter(|s| !s.starts_with('-') && !s.is_empty())
-                        .ok_or("--receipt requires a path")?,
-                )
-            }
-            "--max-age" => {
-                options.max_age = Some(
-                    args.next()
-                        .ok_or("--max-age requires seconds")?
-                        .parse::<u64>()
-                        .ok()
-                        .filter(|n| *n > 0)
-                        .ok_or("--max-age must be positive integer seconds")?,
-                )
-            }
-            "--dry-run" => options.dry_run = true,
-            "--staged" => {
-                if mutate || mutation_plan {
-                    if options.mutation_scope.is_some() {
-                        return Err("only one mutation diff scope is allowed".into());
-                    }
-                    options.mutation_scope = Some(MutationScope::Staged);
-                } else {
-                    options.mode = ScanMode::Staged;
-                }
-            }
-            "--diff" => {
-                let reference = args
-                    .next()
-                    .filter(|v| !v.starts_with("--"))
-                    .ok_or("--diff requires a ref")?;
-                if mutate || mutation_plan {
-                    if options.mutation_scope.is_some() {
-                        return Err("only one mutation diff scope is allowed".into());
-                    }
-                    options.mutation_scope = Some(MutationScope::Diff(reference));
-                } else {
-                    options.mode = ScanMode::Diff(reference);
-                }
-            }
-            _ if arg.starts_with("--diff=") => {
-                let reference = arg[7..].to_owned();
-                if reference.is_empty() || reference.starts_with('-') {
-                    return Err("invalid diff reference".into());
-                }
-                if mutate || mutation_plan {
-                    if options.mutation_scope.is_some() {
-                        return Err("only one mutation diff scope is allowed".into());
-                    }
-                    options.mutation_scope = Some(MutationScope::Diff(reference));
-                } else {
-                    options.mode = ScanMode::Diff(reference);
-                }
-            }
-            "--integrity" => options.integrity = true,
-            "--harness" => options.harness = true,
-            "--arch" => options.arch = true,
-            "--drift" => options.drift = true,
-            "--hotspots" => options.hotspots = true,
-            "--arch-engine" => {
-                if args.next().as_deref() != Some("native") {
-                    return Err("unsupported arch engine: this native binary implements only --arch-engine native; the auto and deslop-please engines are not implemented in Rust — pass native or omit the flag".into());
-                }
-                options.arch_engine_native = true;
-            }
-            "--layers" => {
-                options.layers = Some(args.next().ok_or("--layers requires JSON or a file")?)
-            }
-            "--max-file-lines" | "--max-dir-entries" | "--max-function-lines" => {
-                let n = args
-                    .next()
-                    .ok_or_else(|| format!("{arg} requires an integer"))?
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|n| *n > 0)
-                    .ok_or_else(|| format!("{arg} must be a positive integer"))?;
-                if arg == "--max-file-lines" {
-                    options.max_file_lines = Some(n)
-                } else if arg == "--max-dir-entries" {
-                    options.max_dir_entries = Some(n)
-                } else {
-                    options.max_function_lines = Some(n)
-                }
-            }
-            "--prose" => options.prose = true,
-            "--rhythm" => {
-                if !cfg!(feature = "node-deflate") {
+        })
+        .collect();
+    let cwd = env::current_dir().map_err(|e| e.to_string())?;
+    let expanded = cli_lex::expand_subcommand(&raw_args, &cwd)?;
+    // Refused flags fail before lexing proper: a value flag like --render must not error on a missing value when the flag itself is unimplemented.
+    let mut end_of_options = false;
+    for arg in &expanded {
+        if !end_of_options && arg == "--" {
+            end_of_options = true;
+            continue;
+        }
+        if end_of_options {
+            continue;
+        }
+        if arg == "-h" {
+            return Err(unsupported_native_option("--help"));
+        }
+        if let Some(flag) = arg.strip_prefix("--") {
+            let flag = format!("--{}", flag.split('=').next().unwrap_or(""));
+            if UNSUPPORTED_FLAGS.contains(&flag.as_str()) {
+                if flag == "--report-unused-ignores" {
                     return Err(
-                        "--rhythm requires prose-rhythm deflate support: this binary was built without the node-deflate feature; rebuild with --features node-deflate or drop --rhythm".into(),
+                        "unsupported native option: --report-unused-ignores; unused-ignore detection requires re-scanning neutralized sources through the comment and integrity engines, which the native scan pipeline does not implement yet — use the Node CLI for this mode; see docs/NATIVE_MODE_MATRIX.md".into(),
                     );
                 }
-                options.rhythm = true;
+                return Err(unsupported_native_option(&flag));
             }
-            "--ui" => options.ui = true,
-            "--before" => {
-                options.ui_before = Some(args.next().ok_or("--before requires a snapshot path")?)
-            }
-            "--kept" => {
-                options.ui_kept = Some(args.next().ok_or("--kept requires a snapshot path")?)
-            }
-            "--clones" => options.clones = true,
-            "--near-clones" => options.near_clones = true,
-            "--clone-min-lines" => {
-                options.clone_min_lines = Some(
-                    args.next()
-                        .ok_or("--clone-min-lines requires an integer")?
-                        .parse::<usize>()
-                        .ok()
-                        .filter(|n| *n >= 4)
-                        .ok_or("--clone-min-lines must be an integer >= 4")?,
-                );
-            }
-            "--pr-body" => options.pr_body = true,
-            "--commit-msg" => options.commit_message = true,
-            "--input" => options.input = Some(args.next().ok_or("--input requires a value")?),
-            "--strict" => options.strict = true,
-            "--terse" => options.terse = true,
-            _ if arg.starts_with("--format=") => options.format = arg[9..].to_owned(),
-            _ if arg.starts_with('-') => {
-                return Err(format!(
-                    "unsupported native option: {arg}; the native binary implements a subset of the CLI — see docs/NATIVE_MODE_MATRIX.md for the supported surface"
-                ))
-            }
-            _ => options.paths.push(arg),
         }
     }
+    let tokens = cli_lex::lex_argv(&expanded)?;
+    cli_lex::validate_lexed_values(&tokens)?;
+    let kind_flag = cli_lex::TokenKind::Flag;
+    let has = |flag: &str| tokens.iter().any(|t| t.kind == kind_flag && t.text == flag);
+    let value_of = |flag: &str| {
+        tokens
+            .iter()
+            .find(|t| t.kind == kind_flag && t.text == flag)
+            .and_then(|t| t.value.clone())
+    };
+    // --version short-circuits semantic validation like Node, but never unsupported flags.
+    if has("--version") {
+        let mut options = default_options();
+        options.mode = ScanMode::Version;
+        return Ok(options);
+    }
+    let semantics = cli_lex::validate_command_semantics(&tokens)?;
+    let mut options = default_options();
+    if let Some(format) = value_of("--format") {
+        options.format = format;
+    }
+    if let Some(lang) = value_of("--lang") {
+        options.language = if lang == "en" { Language::En } else { Language::Ru };
+    }
+    options.strict = has("--strict");
+    options.terse = has("--terse");
+    options.annotations = has("--annotations");
+    options.fix_suggestions = has("--fix-suggestions");
+    options.dry_run = has("--dry-run");
+    options.baseline_force = has("--force");
+    options.baseline_merge = has("--merge");
+    options.baseline_reset = has("--reset");
+    options.integrity = has("--integrity");
+    options.harness = has("--harness");
+    options.arch = has("--arch");
+    options.drift = has("--drift");
+    options.ui = has("--ui");
+    options.clones = has("--clones");
+    options.prose = has("--prose");
+    options.hotspots = has("--hotspots");
+    options.near_clones = has("--near-clones");
+    options.pr_body = has("--pr-body");
+    options.commit_message = has("--commit-msg");
+    options.input = value_of("--input");
+    options.ui_before = value_of("--before");
+    options.ui_kept = value_of("--kept");
+    options.layers = value_of("--layers");
+    options.receipt_path = value_of("--receipt");
+    options.verify_cmd = value_of("--cmd");
+    options.test_cmd = value_of("--test-cmd");
+    if let Some(engine) = value_of("--arch-engine") {
+        if engine != "native" {
+            return Err("unsupported arch engine: this native binary implements only --arch-engine native; the auto and deslop-please engines are not implemented in Rust — pass native or omit the flag".into());
+        }
+        options.arch_engine_native = true;
+    }
+    let positive = |flag: &str| value_of(flag).and_then(|v| v.parse::<usize>().ok());
+    options.max_file_lines = positive("--max-file-lines");
+    options.max_dir_entries = positive("--max-dir-entries");
+    options.max_function_lines = positive("--max-function-lines");
+    options.clone_min_lines = positive("--clone-min-lines");
+    options.max_mutants = positive("--max-mutants");
+    options.verify_timeout_ms = value_of("--verify-timeout-ms").and_then(|v| v.parse::<u64>().ok());
+    options.mutation_timeout_ms =
+        value_of("--mutation-timeout-ms").and_then(|v| v.parse::<u64>().ok());
+    options.max_age = value_of("--max-age").and_then(|v| v.parse::<u64>().ok());
+    if has("--rhythm") {
+        if !cfg!(feature = "node-deflate") {
+            return Err(
+                "--rhythm requires prose-rhythm deflate support: this binary was built without the node-deflate feature; rebuild with --features node-deflate or drop --rhythm".into(),
+            );
+        }
+        options.rhythm = true;
+    }
+    let staged = has("--staged");
+    let diff_ref = value_of("--diff");
+    if semantics.mode == "--mutate" {
+        if staged {
+            options.mutation_scope = Some(MutationScope::Staged);
+        } else if let Some(reference) = diff_ref.clone() {
+            options.mutation_scope = Some(MutationScope::Diff(reference));
+        }
+    }
+    let apply_scope = |options: &mut Options, diff_ref: &Option<String>| {
+        if staged {
+            options.mode = ScanMode::Staged;
+        } else if let Some(reference) = diff_ref.clone() {
+            options.mode = ScanMode::Diff(reference);
+        }
+    };
+    match semantics.mode.as_str() {
+        "scan" | "scan-diff" => {
+            if has("--baseline-write") {
+                options.mode = ScanMode::BaselineWrite;
+            } else {
+                apply_scope(&mut options, &diff_ref);
+            }
+        }
+        "--fix" => options.mode = ScanMode::Fix,
+        "--baseline-prune" => options.mode = ScanMode::BaselinePrune,
+        "--explain" => {
+            options.mode = ScanMode::Explain(
+                value_of("--explain").ok_or("--explain requires a rule id")?,
+            )
+        }
+        "--policy" => options.mode = ScanMode::Policy,
+        "--detbench" => options.mode = ScanMode::Detbench,
+        "--mcp" => options.mode = ScanMode::Mcp,
+        "--stdin-path" => options.mode = ScanMode::StdinPath,
+        "--verify" => options.mode = ScanMode::Verify,
+        "--check-receipt" => options.mode = ScanMode::CheckReceipt,
+        "--mutate" => {
+            options.mode = if mutation_plan {
+                ScanMode::MutationPlan
+            } else {
+                ScanMode::Mutate
+            }
+        }
+        // Layer modes keep their boolean layer flag; the scan scope still selects Staged/Diff input.
+        _ => apply_scope(&mut options, &diff_ref),
+    }
+    options.paths = semantics.positionals.clone();
+    options.explicit_paths = !options.paths.is_empty();
     if options.ui_before.is_some() || options.ui_kept.is_some() {
         if !options.ui
             || !matches!(options.mode, ScanMode::Files)
@@ -447,24 +401,7 @@ fn parse_options() -> Result<Options, String> {
             );
         }
     }
-    if !matches!(options.mode, ScanMode::Mutate | ScanMode::MutationPlan)
-        && (options.test_cmd.is_some()
-            || options.max_mutants.is_some()
-            || options.mutation_timeout_ms.is_some())
-    {
-        return Err("mutation options require --mutate or --mutation-plan".into());
-    }
     if matches!(options.mode, ScanMode::Mutate | ScanMode::MutationPlan) {
-        if options.harness
-            || options.prose
-            || options.integrity
-            || options.ui
-            || options.clones
-            || options.arch
-            || options.drift
-        {
-            return Err("mutation modes cannot be combined with scan layers".into());
-        }
         if options.mutation_scope.is_some() && !options.paths.is_empty() {
             return Err("mutation diff scope does not accept paths".into());
         }
@@ -483,166 +420,22 @@ fn parse_options() -> Result<Options, String> {
             );
         }
     }
-    if !matches!(options.mode, ScanMode::CheckReceipt | ScanMode::Verify)
-        && options.receipt_path.is_some()
+    if matches!(options.mode, ScanMode::Verify) && options.verify_cmd.is_none() {
+        return Err("--verify requires --cmd".into());
+    }
+    if matches!(options.mode, ScanMode::BaselineWrite)
+        && options.explicit_paths
+        && !options.baseline_merge
     {
-        return Err("--receipt requires --verify or --check-receipt".into());
-    }
-    if !matches!(options.mode, ScanMode::CheckReceipt) && options.max_age.is_some() {
-        return Err("--max-age requires --check-receipt".into());
-    }
-    if !matches!(options.mode, ScanMode::Verify)
-        && (options.verify_cmd.is_some() || options.verify_timeout_ms.is_some())
-    {
-        return Err("--cmd and --verify-timeout-ms require --verify".into());
-    }
-    if matches!(options.mode, ScanMode::Verify) {
-        if options.verify_cmd.is_none() {
-            return Err("--verify requires --cmd".into());
-        }
-        if options.harness
-            || options.prose
-            || options.integrity
-            || options.ui
-            || options.clones
-            || options.arch
-            || options.drift
-            || options.strict
-            || options.terse
-            || options.format != "text"
-            || !options.paths.is_empty()
-        {
-            return Err("--verify cannot be combined with scan options or paths".into());
-        }
-    }
-    if matches!(options.mode, ScanMode::CheckReceipt)
-        && (options.harness
-            || options.prose
-            || options.integrity
-            || options.ui
-            || options.clones
-            || options.arch
-            || options.drift
-            || !options.paths.is_empty())
-    {
-        return Err("--check-receipt cannot be combined with scan options or paths".into());
-    }
-    if matches!(options.mode, ScanMode::Detbench)
-        && (options.harness
-            || options.prose
-            || options.integrity
-            || options.ui
-            || options.clones
-            || options.arch
-            || options.drift
-            || options.strict
-            || options.terse
-            || options.format != "text"
-            || !options.paths.is_empty())
-    {
-        return Err("--detbench cannot be combined with scan options or paths".into());
-    }
-    if options.dry_run && !matches!(options.mode, ScanMode::Fix) {
-        return Err("--dry-run requires --fix".into());
-    }
-    if matches!(options.mode, ScanMode::Fix)
-        && (options.harness
-            || options.prose
-            || options.integrity
-            || options.ui
-            || options.clones
-            || options.arch
-            || options.drift
-            || options.terse
-            || options.format != "text")
-    {
-        return Err("--fix cannot be combined with other scan modes or output formats".into());
-    }
-    if matches!(
-        options.mode,
-        ScanMode::BaselineWrite | ScanMode::BaselinePrune
-    ) && (options.harness
-        || options.prose
-        || options.integrity
-        || options.ui
-        || options.clones
-        || options.arch
-        || options.drift
-        || options.strict
-        || options.terse
-        || options.format != "text"
-        || options.paths.iter().any(|path| path != ".")
-        || options.paths.len() > 1)
-    {
-        return Err("baseline editing requires a full-root scan and no other scan options".into());
-    }
-    if matches!(options.mode, ScanMode::StdinPath)
-        && (options.harness
-            || options.prose
-            || options.integrity
-            || options.ui
-            || options.clones
-            || options.arch
-            || options.drift
-            || options.strict
-            || options.terse
-            || options.format != "text"
-            || !options.paths.is_empty())
-    {
-        return Err("--stdin-path cannot be combined with scan options or paths".into());
+        return Err(match options.language {
+            Language::En => {
+                "slop-gate: scoped --baseline-write with explicit paths requires --merge".into()
+            }
+            Language::Ru => "slop-gate: --baseline-write с явными путями требует --merge".into(),
+        });
     }
     if !["text", "json", "sarif", "agent"].contains(&options.format.as_str()) {
         return Err(format!("unsupported format: {}", options.format));
-    }
-    if [
-        options.prose,
-        options.integrity,
-        options.ui,
-        options.clones,
-        options.arch,
-        options.drift,
-    ]
-    .into_iter()
-    .filter(|v| *v)
-    .count()
-        > 1
-    {
-        return Err("combining scan layers in one run is not implemented in the native binary; run one layer per invocation (e.g. --integrity, then --clones)".into());
-    }
-    if options.harness
-        && [
-            options.prose,
-            options.integrity,
-            options.ui,
-            options.clones,
-            options.arch,
-            options.drift,
-        ]
-        .into_iter()
-        .any(|v| v)
-    {
-        return Err("--harness cannot be combined with individual scan modes".into());
-    }
-    if !(options.arch || options.harness)
-        && (options.max_file_lines.is_some()
-            || options.max_dir_entries.is_some()
-            || options.max_function_lines.is_some()
-            || options.layers.is_some()
-            || options.hotspots
-            || options.arch_engine_native)
-    {
-        return Err("architecture options require --arch".into());
-    }
-    if (!(options.clones || options.harness) && options.near_clones)
-        || (!(options.clones || options.harness || options.arch && options.hotspots)
-            && options.clone_min_lines.is_some())
-    {
-        return Err("clone options require --clones or --arch --hotspots".into());
-    }
-    if !options.prose
-        && (options.pr_body || options.commit_message || options.input.is_some() || options.rhythm)
-    {
-        return Err("prose options require --prose".into());
     }
     if options.paths.is_empty() {
         options.paths.push(".".into());
@@ -1932,7 +1725,10 @@ fn main() -> ExitCode {
             println!("{}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
-        ScanMode::StdinPath => return ExitCode::from(stdin_path::run(opts.language)),
+        ScanMode::Mcp => return ExitCode::from(mcp_server::run(opts.language)),
+        ScanMode::StdinPath => {
+                return ExitCode::from(stdin_path::run(opts.language, opts.fix_suggestions))
+            }
         ScanMode::BaselineWrite => return ExitCode::from(baseline_edit::run(&opts, false)),
         ScanMode::BaselinePrune => return ExitCode::from(baseline_edit::run(&opts, true)),
         ScanMode::Fix => return ExitCode::from(fix::run(&opts)),
@@ -1969,6 +1765,12 @@ fn main() -> ExitCode {
         println!("{message}");
         return ExitCode::SUCCESS;
     };
+    if opts.format == "text" && opts.annotations && !findings.is_empty() {
+        println!(
+            "{}",
+            slop_format::annotations_to_text(&findings, opts.language)
+        );
+    }
     let output = match opts.format.as_str() {
         "json" => to_rdjson(&findings),
         "sarif" => pretty_json(&to_sarif(&findings)),
@@ -1984,5 +1786,10 @@ fn main() -> ExitCode {
         _ => findings_to_text(&findings, opts.strict, opts.language),
     };
     println!("{output}");
+    if opts.fix_suggestions {
+        if let Ok(root) = root_dir() {
+            fix::print_fix_suggestions(&root, &findings, &opts.format);
+        }
+    }
     ExitCode::from(u8::from(fails_gate(&findings, opts.strict)))
 }

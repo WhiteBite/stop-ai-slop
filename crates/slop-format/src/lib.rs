@@ -513,6 +513,47 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
     format!("{}{}", warnings_block(opts.language), out.join("\n"))
 }
 
+fn escape_annotation_message(msg: &str) -> String {
+    msg.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+        .replace(':', "%3A")
+}
+
+/// GitHub workflow annotations, mirroring Node annotationsToText: localized rule message,
+/// volume-capped, sorted by rel and line.
+pub fn annotations_to_text(findings: &[Finding], lang: Language) -> String {
+    let capped = cap_findings_volume(findings);
+    let mut lines = Vec::new();
+    for f in sorted(&capped) {
+        let level = match f.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+            Severity::Advisory => "notice",
+        };
+        let meta = fields(&f.rule, lang);
+        let raw = meta.map_or("", |m| m.message);
+        let msg = match &f.reason {
+            Some(reason) => {
+                let sanitized = sanitize_snippet(reason, 80);
+                if raw.is_empty() {
+                    sanitized
+                } else {
+                    format!("{raw} ({sanitized})")
+                }
+            }
+            None => raw.to_owned(),
+        };
+        lines.push(format!(
+            "::{level} file={},line={}::{}",
+            f.rel,
+            f.line_no,
+            escape_annotation_message(&format!("{} {msg}", f.rule))
+        ));
+    }
+    lines.join("\n")
+}
+
 pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> String {
     let mut lines = warnings_text_lines(lang);
     let capped = cap_findings_volume(findings);

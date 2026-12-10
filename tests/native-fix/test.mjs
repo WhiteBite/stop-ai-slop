@@ -19,10 +19,10 @@ try {
   const b = "const x = 1\r\n// one sentence\r\n// next sentence\r\nconst y = 2\r\n"
   writeFileSync(file("a.ts"), a); writeFileSync(file("b.ts"), b)
   const preview = run(["--fix", "--dry-run"])
-  assert.equal(preview.status, 0, preview.stderr); assert.match(preview.stdout, /a\.ts: remove lines 2,3/)
+  assert.equal(preview.status, 0, preview.stderr); assert.match(preview.stdout, /--- a\/a\.ts/); assert.ok(preview.stdout.includes("-// alpha beta"), preview.stdout)
   assert.equal(readFileSync(file("a.ts"), "utf8"), a); assert.equal(readFileSync(file("b.ts"), "utf8"), b)
   const fixed = run(["--fix"])
-  assert.equal(fixed.status, 0, fixed.stderr); assert.match(fixed.stdout, /applied 4 change\(s\) in 2 file\(s\)/)
+  assert.equal(fixed.status, 0, fixed.stderr); assert.match(fixed.stdout, /applied: 4 fix\(es\) in 2 file\(s\)/)
   assert.equal(readFileSync(file("a.ts"), "utf8"), "const x = 1\nconst y = 2\n")
   assert.equal(readFileSync(file("b.ts"), "utf8"), "const x = 1\r\nconst y = 2\r\n")
   assert.equal(run(["--fix"]).status, 0)

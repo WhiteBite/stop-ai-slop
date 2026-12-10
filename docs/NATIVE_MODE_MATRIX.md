@@ -146,21 +146,42 @@ Status legend:
 | `--bench-write` | validation-only | refused in native |
 | `--audit` | validation-only | refused in native; internal audit-log review |
 
-## Subcommands — missing entirely
+## Subcommands — implemented
 
-Node expands leading subcommand words into flag form
-(`cli-spec.mjs:5-52`: `fix`, `baseline write|prune|merge|reset`,
+The native lexer ports the Node subcommand expansion verbatim
+(`cli_lex.rs`, mirroring `cli-spec.mjs:5-52`): `fix`,
+`baseline write|prune|merge|reset`,
 `hook pre-tool|stdin-path|pre-commit|commit-msg|stop-check`,
 `install`, `uninstall`, `bench`, `detbench`, `doctor`, `ecosystem`, `mcp`,
 `explain`, `audit`, `mutate`, `policy`, `staged`, `diff`, `harness`, `arch`,
 `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `stop-check`,
-`check-receipt`, `report-unused-ignores`, `help`, `version`, `self-test`).
-The native parser has no subcommand expansion: a bare word like `fix` falls
-into the positional-path arm (`main.rs:431`) and is silently treated as a
-file path. This is a known misinterpretation hazard, not a parity gap to
-close by porting subcommands blindly — the decision (port the expansion
-table vs refuse bare words that collide with subcommand names when no such
-file exists) is deferred to the CLI-parity wave.
+`check-receipt`, `report-unused-ignores`, `help`, `version`, `self-test`.
+An existing same-named file/directory shadows the subcommand and stays a
+positional path, exactly like Node. Unknown bare words within Damerau
+distance of a subcommand fail with the Node did-you-mean error; unknown
+subactions and missing subactions produce the Node error messages.
+Subcommands mapping to unported modes (install/doctor/help/…) reach the
+refusal path with `unsupported native option`, never a positional scan.
+
+## Lexer parity — implemented
+
+`cli_lex.rs` ports the Node lexer: generic `--flag=value` syntax, `--`
+end-of-options (`-`-prefixed positionals gain a `./` prefix), `-h`/`-V`
+aliases, duplicate-option rejection (except repeatable `--import`),
+`flag does not take a value` for boolean `=`-forms, unknown-flag errors,
+and exact validation messages/ranges for every value flag
+(`--format`, `--lang`, `--path-base`, `--hook-failure`, positive integers,
+`--clone-min-lines` >= 4, timeout/mutant ranges, `--max-age`).
+`validate_command_semantics` is ported with exact messages: conflicting
+modes in canonical order, `is only valid with` mode labels, `--dry-run`/
+baseline modifier mode restrictions, positional rejection for `paths: "none"`
+modes and the `--audit` count rule. One deliberate divergence: refused
+(unimplemented) flags fail before semantic validation, so a refused flag
+always produces `unsupported native option` regardless of combination —
+including beside `--version`, which otherwise short-circuits like Node.
+Another emergent divergence: `--` followed by a `--`-prefixed word errors
+as a missing path (`--weird: path disappeared`) where Node reports
+`unknown flag` through its cwd path-base adaptation; both exit 2.
 
 ## Cut surfaces — not gaps
 
@@ -187,7 +208,15 @@ rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
    UI machinery in Node, and native UI stays static-only until a deliberate
    decision on browser automation in Rust. Tracked in `docs/V4_REMAINING.md`
    (UI row); not waived.
-4. **`--self-test` / `--bench` / `--bench-write` / `--audit`** — internal
+4. **`--report-unused-ignores`** — a real scan-engine gap, not a modifier.
+   Detection re-scans each file with its suppression directives neutralized
+   through both the comment detector and the integrity checker, then matches
+   findings against directive scopes (`integrity/unused-ignores.mjs`). The
+   Rust suppression module parses directives for masking but does not expose
+   the extraction/neutralization pipeline, and slop-integrity has no
+   directive-blind recheck mode. Refused with a dedicated feature-specific
+   error until ported in a scan-engine wave.
+5. **`--self-test` / `--bench` / `--bench-write` / `--audit`** — internal
    validation surfaces, not user-facing CLI. Recommendation: validation-only,
    permanently excluded from the public parity contract. Native refusal is
    the intended end state; the self-test corpus is Node's detector health
@@ -195,7 +224,7 @@ rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
    baselines, so porting them buys nothing.
 
 `tests/native-compat/triage.mjs` compares the classification with every
-current Node `KNOWN_FLAGS` entry, checks that each of the 30 refused flags
+current Node `KNOWN_FLAGS` entry, checks that each of the 25 refused flags
 fails with exit 2, empty stdout and an `unsupported native option` stderr
 message even beside `--version`, and exercises the Node help and
 unused-ignore alternatives. It does not prove semantic parity, real client
