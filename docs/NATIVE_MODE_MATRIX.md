@@ -17,6 +17,8 @@ Status legend:
 - **conditional** — implemented only in specific builds/platforms
 - **refused** — active Node flag the native binary rejects with exit 2 and
   `unsupported native option` on stderr (`main.rs:427-431`)
+- **explicit refusal** — valid implemented-mode surface whose remaining scope is
+  intentionally unported; the mode parses and then fails with a dedicated error
 - **validation-only** — internal validation surface, intentionally excluded
   from the public parity contract (see decisions below)
 - **cut** — removed from both implementations in 56d7e8c; listed so nobody
@@ -123,16 +125,20 @@ Status legend:
 | `--mcp` | partial | full stdio server exposing all four tools (`docs/V4_REMAINING.md:111`), but only as a bare invocation with no other arguments — exact-match early dispatch `main.rs:1877-1879`; `--mcp` combined with any other flag is refused |
 | `--help` / `-h` | refused | Node-only; native has no help text |
 
-## Installer, doctor, hooks — refused, Node-only by design
+## Installer, doctor, hooks — stable subset implemented
 
 | Flag | Native status | Evidence / restriction |
 | --- | --- | --- |
-| `--install`, `--install-hooks`, `--install-rules` | refused | Node-only installer |
-| `--uninstall`, `--uninstall-hooks`, `--uninstall-rules` | refused | Node-only uninstaller |
-| `--allow-local-paths` | refused | installer modifier |
-| `--hook-failure` | refused | installer modifier |
-| `--epistemic` | refused | install-hooks modifier |
-| `--doctor` | refused | Node-only diagnostic |
+| `--install` | partial | installs package scripts plus git `pre-commit`/`commit-msg` marker blocks with atomic replace and rollback; command selection mirrors Node (tracked scanner, package-manager command, otherwise a local scanner path only with `--allow-local-paths`). The local fallback is the native binary directly rather than `node scan.mjs`. Rule surfaces are outside this subset. |
+| `--uninstall` | partial | ownership-aware removal of recognized current and legacy git hook blocks plus generated package scripts; modified or foreign blocks/scripts are kept |
+| `--install-hooks` | partial | installs the native OpenCode project plugin and, only with `--epistemic`, Claude `PreToolUse`/`Stop` entries. Entries invoke `--pre-tool-native`/`--stop-check-native` directly. Codex, Devin, Copilot, Cursor and printed Gemini/Qwen surfaces remain Node-only. |
+| `--uninstall-hooks` | partial | removes owned OpenCode/Claude entries without touching foreign content; Claude is again gated by `--epistemic` |
+| `--install-rules` | explicit refusal | parsed as a valid mode, then exits 2 with a native-scope error; rules generation remains Node-only |
+| `--uninstall-rules` | explicit refusal | parsed as a valid mode, then exits 2 with a native-scope error; rules removal remains Node-only |
+| `--allow-local-paths` | implemented | git-install modifier; agent hooks already use direct native paths |
+| `--hook-failure` | implemented | `open`/`closed` git hook wrapper generation and recognition |
+| `--epistemic` | implemented | gates the optional Claude hook surface |
+| `--doctor` | partial | checks native binary, git, repository, git hooks, Claude entries, OpenCode plugin, package scripts, config and baseline; it does not inspect the Node-only harnesses or deslop-please |
 | `--ecosystem` | refused | Node-only diagnostic |
 | `--pre-tool` | refused | hook surface; narrow framed native entry points (`--pre-tool-native-framed`, `main.rs:1839-1875`) are internal protocol, not this CLI flag — see `NATIVE_PACKAGING.md` |
 | `--stop-check` | refused | hook surface; same framed-entry-point story as `--pre-tool` |
@@ -160,8 +166,9 @@ An existing same-named file/directory shadows the subcommand and stays a
 positional path, exactly like Node. Unknown bare words within Damerau
 distance of a subcommand fail with the Node did-you-mean error; unknown
 subactions and missing subactions produce the Node error messages.
-Subcommands mapping to unported modes (install/doctor/help/…) reach the
-refusal path with `unsupported native option`, never a positional scan.
+Subcommands mapping to unported modes (help/ecosystem/…) reach the
+refusal path with `unsupported native option`, never a positional scan; install and
+doctor subcommands dispatch to the native subset above.
 
 ## Lexer parity — implemented
 

@@ -4,13 +4,15 @@ mod baseline_edit;
 mod cli_lex;
 mod config;
 mod detbench;
-mod errors;
 mod diff_scan;
+mod doctor;
+mod errors;
 mod fix;
 mod git_attribute_preflight;
 mod git_diff_input;
 mod git_process;
 mod harness;
+mod install;
 mod mcp_server;
 mod mcp_tool;
 mod mutation;
@@ -90,6 +92,9 @@ struct Options {
     baseline_merge: bool,
     baseline_reset: bool,
     explicit_paths: bool,
+    allow_local_paths: bool,
+    hook_failure: String,
+    epistemic: bool,
 }
 
 enum MutationScope {
@@ -114,6 +119,13 @@ enum ScanMode {
     Verify,
     Mutate,
     MutationPlan,
+    Install,
+    InstallHooks,
+    InstallRules,
+    Uninstall,
+    UninstallHooks,
+    UninstallRules,
+    Doctor,
 }
 
 fn default_language() -> Language {
@@ -184,6 +196,9 @@ fn default_options() -> Options {
         baseline_merge: false,
         baseline_reset: false,
         explicit_paths: false,
+        allow_local_paths: false,
+        hook_failure: "closed".into(),
+        epistemic: false,
     }
 }
 
@@ -195,16 +210,6 @@ fn unsupported_native_option(flag: &str) -> String {
 
 // Active Node flags the native binary does not implement; rejected before mode dispatch.
 const UNSUPPORTED_FLAGS: &[&str] = &[
-    "--install",
-    "--install-hooks",
-    "--install-rules",
-    "--uninstall",
-    "--uninstall-hooks",
-    "--uninstall-rules",
-    "--allow-local-paths",
-    "--hook-failure",
-    "--epistemic",
-    "--doctor",
     "--ecosystem",
     "--pre-tool",
     "--stop-check",
@@ -295,6 +300,11 @@ fn parse_options() -> Result<Options, String> {
     options.baseline_force = has("--force");
     options.baseline_merge = has("--merge");
     options.baseline_reset = has("--reset");
+    options.allow_local_paths = has("--allow-local-paths");
+    options.epistemic = has("--epistemic");
+    if let Some(hook_failure) = value_of("--hook-failure") {
+        options.hook_failure = hook_failure;
+    }
     options.integrity = has("--integrity");
     options.harness = has("--harness");
     options.arch = has("--arch");
@@ -381,6 +391,13 @@ fn parse_options() -> Result<Options, String> {
                 ScanMode::Mutate
             }
         }
+        "--install" => options.mode = ScanMode::Install,
+        "--install-hooks" => options.mode = ScanMode::InstallHooks,
+        "--install-rules" => options.mode = ScanMode::InstallRules,
+        "--uninstall" => options.mode = ScanMode::Uninstall,
+        "--uninstall-hooks" => options.mode = ScanMode::UninstallHooks,
+        "--uninstall-rules" => options.mode = ScanMode::UninstallRules,
+        "--doctor" => options.mode = ScanMode::Doctor,
         // Layer modes keep their boolean layer flag; the scan scope still selects Staged/Diff input.
         _ => apply_scope(&mut options, &diff_ref),
     }
@@ -1746,6 +1763,29 @@ fn main() -> ExitCode {
         ScanMode::Detbench => return ExitCode::from(detbench::run()),
         ScanMode::Verify => return ExitCode::from(verify::run(&opts)),
         ScanMode::Mutate | ScanMode::MutationPlan => return ExitCode::from(mutation::run(&opts)),
+        ScanMode::Install => {
+            return ExitCode::from(install::install(&install::InstallOptions {
+                strict: opts.strict,
+                allow_local_paths: opts.allow_local_paths,
+                hook_failure: opts.hook_failure.clone(),
+                epistemic: opts.epistemic,
+            }))
+        }
+        ScanMode::InstallHooks => {
+            return ExitCode::from(install::install_agent_hooks(&install::InstallOptions {
+                strict: opts.strict,
+                allow_local_paths: opts.allow_local_paths,
+                hook_failure: opts.hook_failure.clone(),
+                epistemic: opts.epistemic,
+            }))
+        }
+        ScanMode::Uninstall => return ExitCode::from(install::uninstall()),
+        ScanMode::UninstallHooks => {
+            return ExitCode::from(install::uninstall_agent_hooks(opts.epistemic))
+        }
+        ScanMode::InstallRules => return ExitCode::from(install::refuse_rules(true)),
+        ScanMode::UninstallRules => return ExitCode::from(install::refuse_rules(false)),
+        ScanMode::Doctor => return ExitCode::from(doctor::run()),
         _ => (),
     }
     if let Some(path) = &opts.ui_before {
