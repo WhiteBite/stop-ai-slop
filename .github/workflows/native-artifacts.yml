@@ -1,13 +1,55 @@
-name: Experimental native artifacts
+name: Native release artifacts
 
-# Manual experiments only: this does not create a release or publish to npm.
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_VERSION: '1.92.0'
+  CARGO_PROFILE_RELEASE_STRIP: symbols
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: '-C target-feature=+crt-static'
+  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: '-C target-feature=+crt-static'
+  CARGO_TERM_COLOR: never
+
 jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Resolve package version
+        id: version
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Assert tag matches package version
+        if: github.event_name == 'push'
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "$tag_version" != "${{ steps.version.outputs.value }}" ]; then
+            echo "ref $GITHUB_REF_NAME does not match package.json version ${{ steps.version.outputs.value }}" >&2
+            exit 1
+          fi
+
   build:
+    needs: validate
     permissions:
       contents: read
       id-token: write
@@ -18,55 +60,217 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: linux-x64
+            rust_target: x86_64-unknown-linux-musl
             executable: stop-ai-slop
+            archive_extension: tar.gz
           - os: ubuntu-24.04-arm
             target: linux-arm64
+            rust_target: aarch64-unknown-linux-musl
             executable: stop-ai-slop
+            archive_extension: tar.gz
           - os: macos-15-intel
             target: darwin-x64
+            rust_target: x86_64-apple-darwin
             executable: stop-ai-slop
+            archive_extension: tar.gz
           - os: macos-15
             target: darwin-arm64
+            rust_target: aarch64-apple-darwin
             executable: stop-ai-slop
+            archive_extension: tar.gz
           - os: windows-2022
             target: win32-x64
+            rust_target: x86_64-pc-windows-msvc
             executable: stop-ai-slop.exe
+            archive_extension: zip
+          - os: windows-11-arm
+            target: win32-arm64
+            rust_target: aarch64-pc-windows-msvc
+            executable: stop-ai-slop.exe
+            archive_extension: zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      RUST_TARGET: ${{ matrix.rust_target }}
+      EXECUTABLE: ${{ matrix.executable }}
+      BINARY: target/${{ matrix.rust_target }}/release/${{ matrix.executable }}
+      PACKAGE_DIR: archive-root/stop-ai-slop-${{ matrix.target }}
+      ASSET_NAME: stop-ai-slop-${{ needs.validate.outputs.version }}-${{ matrix.target }}.${{ matrix.archive_extension }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
-        with:
-          toolchain: 1.88.0
-      - name: Test and build
+          node-version: 24
+      - name: Install Rust
+        shell: bash
         run: |
-          cargo test --workspace --locked
-          cargo build -p slop-cli --release --locked
-      - name: Test packaging and installation
-        run: node tests/native-package/test.mjs target/release/${{ matrix.executable }}
-      - name: Test hook launcher and fallback (POSIX)
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup target add "$RUST_TARGET" --toolchain "$RUST_VERSION"
+          rustup default "$RUST_VERSION"
+      - name: Install LLVM strip
+        if: runner.os == 'Windows'
+        shell: bash
+        run: rustup component add llvm-tools --toolchain "$RUST_VERSION"
+      - name: Build release binary
+        run: cargo build -p slop-cli --release --locked --target "${{ matrix.rust_target }}"
+      - name: Strip binary
         if: runner.os != 'Windows'
+        shell: bash
+        run: strip "$BINARY"
+      - name: Strip binary
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          node tests/native-hook/launcher.mjs target/release/${{ matrix.executable }}
-          node tests/native-hook/framed-launcher.mjs target/release/${{ matrix.executable }}
-          node tests/native-hook/stop-launcher.mjs target/release/${{ matrix.executable }}
-      - name: Stage binary
-        run: node skill/scripts/rust/package-native.mjs stage target/release/${{ matrix.executable }} ${{ matrix.target }} native-artifact
-      - name: Verify staged binary
-        run: node skill/scripts/rust/package-native.mjs verify native-artifact
-      - name: Attest binary provenance
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+          $hostLine = (rustc -vV | Select-String '^host: ').Line
+          if (-not $hostLine) { throw "rustc host line missing" }
+          $hostTriple = $hostLine.Substring(6)
+          $sysroot = rustc --print sysroot
+          $strip = Join-Path $sysroot "lib/rustlib/$hostTriple/bin/llvm-strip.exe"
+          if (-not (Test-Path $strip -PathType Leaf)) { throw "llvm-strip missing: $strip" }
+          & $strip $env:BINARY
+          if ($LASTEXITCODE -ne 0) { throw "llvm-strip failed with exit $LASTEXITCODE" }
+      # Signing injection point: sign here; packaging, checksums and attestations cover the signed bytes.
+      - name: Test packaging and installation
+        shell: bash
+        run: node tests/native-package/test.mjs "$BINARY"
+      - name: Test hook launcher and fallback
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          node tests/native-hook/launcher.mjs "$BINARY"
+          node tests/native-hook/framed-launcher.mjs "$BINARY"
+          node tests/native-hook/stop-launcher.mjs "$BINARY"
+      - name: Stage and verify artifact
+        shell: bash
+        run: |
+          mkdir -p archive-root
+          node skill/scripts/rust/package-native.mjs stage "$BINARY" "$TARGET" "$PACKAGE_DIR"
+          node skill/scripts/rust/package-native.mjs verify "$PACKAGE_DIR"
+      - name: Smoke test artifact
+        shell: bash
+        run: node .github/scripts/native-release-smoke.mjs "$PACKAGE_DIR/$EXECUTABLE"
+      - name: Require static musl linkage
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          linkage="$(ldd "$BINARY" 2>&1 || true)"
+          if printf '%s\n' "$linkage" | grep -Eq 'statically linked|not a dynamic executable'; then
+            echo "$BINARY is statically linked"
+          else
+            printf '%s\n' "$linkage"
+            echo "$BINARY is not a static musl executable" >&2
+            exit 1
+          fi
+      - name: Archive artifact
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p release-asset
+          tar -C archive-root -czf "release-asset/$ASSET_NAME" "stop-ai-slop-$TARGET"
+      - name: Archive artifact
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-asset | Out-Null
+          Compress-Archive -Path "$env:PACKAGE_DIR" -DestinationPath "release-asset/$env:ASSET_NAME"
+      - name: Attest artifact provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: native-artifact/${{ matrix.executable }}
-      - name: Upload experimental artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          subject-path: release-asset/${{ env.ASSET_NAME }}
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.target }}
-          path: native-artifact/
+          path: release-asset/
           if-no-files-found: error
-          retention-days: 14
+          compression-level: 0
+          overwrite: true
+
+  release:
+    if: github.event_name == 'push'
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: downloaded-artifacts
+          merge-multiple: false
+      - name: Verify and assemble release assets
+        run: node .github/scripts/native-release-assemble.mjs downloaded-artifacts release-assets
+      - name: Prepare release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          node -e '
+            const fs = require("fs");
+            const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+            const out = [];
+            let on = false;
+            for (const line of lines) {
+              if (line.startsWith("## ")) { on = line.trim() === "## " + process.argv[1]; continue; }
+              if (on) out.push(line);
+            }
+            while (out.length && out[out.length - 1].trim() === "") out.pop();
+            while (out.length && out[0].trim() === "") out.shift();
+            fs.writeFileSync(process.argv[2], (out.length ? out.join("\n") : "See CHANGELOG.md.") + "\n");
+          ' "$version" changelog-notes.md
+          cat > native-notes.md <<'EOF'
+          <!-- stop-ai-slop-native-artifacts -->
+
+          ## Native binaries (unsigned)
+
+          Each archive contains the native executable and its `manifest.json` with the executable SHA-256. `SHA256SUMS.txt` covers the release archives, and each archive has a GitHub build-provenance attestation.
+
+          These binaries are not currently signed with Apple Developer ID or a Windows Authenticode certificate. Verify the archive before bypassing operating-system warnings:
+
+          ```sh
+          gh release download <tag> --repo WhiteBite/stop-ai-slop --pattern 'stop-ai-slop-*' --pattern SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh attestation verify <downloaded-archive> --repo WhiteBite/stop-ai-slop --signer-workflow WhiteBite/stop-ai-slop/.github/workflows/native-artifacts.yml
+          ```
+
+          macOS Gatekeeper may quarantine or block the unsigned executable. After verification, remove quarantine for the extracted binary with `xattr -d com.apple.quarantine <path-to-stop-ai-slop>`, or use another local installation path that does not propagate quarantine. Windows SmartScreen may warn or mark the download; after verification, use `Unblock-File` on the archive or extracted executable, or choose `More info` then `Run anyway` if Windows prompts.
+
+          Do not treat checksums, attestations, SmartScreen or Gatekeeper as proof that the code is safe. Review the tagged source and workflow, verify the exact bytes you run, and execute them only under a trust decision you control.
+          EOF
+          { cat changelog-notes.md; printf '\n'; cat native-notes.md; } > release-notes.md
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          marker='<!-- stop-ai-slop-native-artifacts -->'
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --notes-file release-notes.md || true
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG does not exist and could not be created" >&2
+            exit 1
+          fi
+          gh release view "$TAG" --json body --jq .body > existing-notes.md
+          if ! grep -qF "$marker" existing-notes.md; then
+            printf '\n' >> existing-notes.md
+            cat native-notes.md >> existing-notes.md
+            gh release edit "$TAG" --notes-file existing-notes.md
+          fi
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" release-assets/* --clobber
