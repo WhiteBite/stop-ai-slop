@@ -319,9 +319,19 @@ pub struct IgnoreDirective {
 fn layered_known_rule(id: &str) -> bool {
     find_core_rule(id).is_some()
         || id == "arch/forbidden-capability"
-        || ["ui/", "prose/", "meta/", "context/", "integrity/", "arch/", "drift/", "clone/", "harness/"]
-            .iter()
-            .any(|prefix| id.starts_with(prefix))
+        || [
+            "ui/",
+            "prose/",
+            "meta/",
+            "context/",
+            "integrity/",
+            "arch/",
+            "drift/",
+            "clone/",
+            "harness/",
+        ]
+        .iter()
+        .any(|prefix| id.starts_with(prefix))
 }
 
 // Port of Node parseDirective reduced to the live id set; dead directives yield an empty set.
@@ -343,10 +353,7 @@ fn parse_live_ids(raw_tail: &str) -> Vec<String> {
                     reason = &reason[..rest.len()];
                 }
             }
-            (
-                js_trim(&tail[..idx]),
-                Some(js_trim(reason).to_owned()),
-            )
+            (js_trim(&tail[..idx]), Some(js_trim(reason).to_owned()))
         }
         None => (js_trim(tail), None),
     };
@@ -372,7 +379,11 @@ fn parse_live_ids(raw_tail: &str) -> Vec<String> {
             Some(r) => !reason_is_weak(r),
         };
     let legacy_ok = list_ok && !ids.is_empty();
-    if valid || legacy_ok { ids } else { Vec::new() }
+    if valid || legacy_ok {
+        ids
+    } else {
+        Vec::new()
+    }
 }
 
 /// Port of Node extractDirectives: every directive head in scan order, dead ones included.

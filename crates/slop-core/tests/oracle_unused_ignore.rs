@@ -41,12 +41,20 @@ fn unused_ignore_directives_match_node() {
                     "{}:{}:{}",
                     d.line_no,
                     d.kind.as_str(),
-                    if d.ids.is_empty() { "_".to_owned() } else { d.ids.join(",") }
+                    if d.ids.is_empty() {
+                        "_".to_owned()
+                    } else {
+                        d.ids.join(",")
+                    }
                 )
             })
             .collect::<Vec<_>>()
             .join(";");
-        let summary = if summary.is_empty() { "-".into() } else { summary };
+        let summary = if summary.is_empty() {
+            "-".into()
+        } else {
+            summary
+        };
         assert_eq!(summary, f[2], "{text}");
         let neutralized = neutralize_directive_lines(&lines, &directives, profile).join("\n");
         assert_eq!(encode(&neutralized), f[3], "{text}");
