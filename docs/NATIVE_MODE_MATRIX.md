@@ -123,7 +123,7 @@ Status legend:
 | `--detbench` | implemented | shared corpus, 181/181 (`docs/V4_REMAINING.md:114`), `main.rs:258,1920` |
 | `--stdin-path` | implemented | `main.rs:254,1916` |
 | `--mcp` | partial | full stdio server exposing all four tools (`docs/V4_REMAINING.md:111`), but only as a bare invocation with no other arguments — exact-match early dispatch `main.rs:1877-1879`; `--mcp` combined with any other flag is refused |
-| `--help` / `-h` | refused | Node-only; native has no help text |
+| `--help` / `-h` | implemented | `help.rs`; native-specific layout mirroring the Node sections for the implemented subset only. The canonical-subcommand table is generated from the `cli_lex.rs` subcommand table filtered through the refusal list (refused modes and hook actions drop out), and the not-ported line is generated from `UNSUPPORTED_FLAGS`, so the output cannot advertise an unported flag. Short-circuits before `--version` and semantic validation like Node; `--lang` selects the EN/RU text |
 
 ## Installer, doctor, hooks — stable subset implemented
 
@@ -166,9 +166,10 @@ An existing same-named file/directory shadows the subcommand and stays a
 positional path, exactly like Node. Unknown bare words within Damerau
 distance of a subcommand fail with the Node did-you-mean error; unknown
 subactions and missing subactions produce the Node error messages.
-Subcommands mapping to unported modes (help/ecosystem/…) reach the
+Subcommands mapping to unported modes (ecosystem/…) reach the
 refusal path with `unsupported native option`, never a positional scan; install and
-doctor subcommands dispatch to the native subset above.
+doctor subcommands dispatch to the native subset above, and `help` renders the
+native help text.
 
 ## Lexer parity — implemented
 
@@ -232,9 +233,9 @@ ported. None of these surfaces shipped in public npm v2.1.2.
    baselines, so porting them buys nothing.
 
 `tests/native-compat/triage.mjs` compares the classification with every
-current Node `KNOWN_FLAGS` entry, checks that each of the 11 refused flags
+current Node `KNOWN_FLAGS` entry, checks that each of the 10 refused flags
 fails with exit 2, empty stdout and an `unsupported native option` stderr
-message even beside `--version`, and exercises the Node help and
+message even beside `--version`, and exercises the native and Node help and
 unused-ignore alternatives. It does not prove semantic parity, real client
 integration or that all argument combinations are safe. Cross-platform CI
 covers Linux, macOS and Windows with locked Rust builds, but coverage is test

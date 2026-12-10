@@ -12,6 +12,7 @@ mod git_attribute_preflight;
 mod git_diff_input;
 mod git_process;
 mod harness;
+mod help;
 mod install;
 mod mcp_server;
 mod mcp_tool;
@@ -113,6 +114,7 @@ enum ScanMode {
     Explain(String),
     Policy,
     Version,
+    Help,
     StdinPath,
     BaselineWrite,
     BaselinePrune,
@@ -224,7 +226,6 @@ const UNSUPPORTED_FLAGS: &[&str] = &[
     "--pre-tool",
     "--stop-check",
     "--no-receipt-required",
-    "--help",
     "--self-test",
     "--bench",
     "--bench-write",
@@ -259,9 +260,6 @@ fn parse_options() -> Result<Options, String> {
         if end_of_options {
             continue;
         }
-        if arg == "-h" {
-            return Err(unsupported_native_option("--help"));
-        }
         if let Some(flag) = arg.strip_prefix("--") {
             let flag = format!("--{}", flag.split('=').next().unwrap_or(""));
             if UNSUPPORTED_FLAGS.contains(&flag.as_str()) {
@@ -279,6 +277,19 @@ fn parse_options() -> Result<Options, String> {
             .find(|t| t.kind == kind_flag && t.text == flag)
             .and_then(|t| t.value.clone())
     };
+    // --help short-circuits before --version and semantic validation, like Node; refused flags still fail first.
+    if has("--help") {
+        let mut options = default_options();
+        if let Some(lang) = value_of("--lang") {
+            options.language = if lang == "en" {
+                Language::En
+            } else {
+                Language::Ru
+            };
+        }
+        options.mode = ScanMode::Help;
+        return Ok(options);
+    }
     // --version short-circuits semantic validation like Node, but never unsupported flags.
     if has("--version") {
         let mut options = default_options();
@@ -1778,6 +1789,10 @@ fn main() -> ExitCode {
         }
         ScanMode::Version => {
             println!("{}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        ScanMode::Help => {
+            println!("{}", help::render(opts.language));
             return ExitCode::SUCCESS;
         }
         ScanMode::Mcp => return ExitCode::from(mcp_server::run(opts.language)),

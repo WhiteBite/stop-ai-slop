@@ -42,14 +42,19 @@ impl Token {
 }
 
 // Subcommand table: bare words expand to flag forms; actions nest one level.
-struct SubSpec {
-    expand: Option<&'static [&'static str]>,
-    actions: &'static [(&'static str, ActionSpec)],
+pub struct SubSpec {
+    pub expand: Option<&'static [&'static str]>,
+    pub actions: &'static [(&'static str, ActionSpec)],
 }
 
-struct ActionSpec {
-    expand: &'static [&'static str],
-    value_flag: Option<&'static str>,
+pub struct ActionSpec {
+    pub expand: &'static [&'static str],
+    pub value_flag: Option<&'static str>,
+}
+
+/// The subcommand table, exposed for help rendering; lexer semantics read the same rows.
+pub fn subcommand_table() -> &'static [(&'static str, SubSpec)] {
+    SUBCOMMANDS
 }
 
 const fn action(expand: &'static [&'static str]) -> ActionSpec {
