@@ -103,7 +103,7 @@ manual flows. Coverage must be established per harness and per surface.
 | Drift | Native `--drift` covers imports and doc references; fixtures and four drift oracle cases pass | Broaden adversarial and cross-platform tests; address documented Node builtin and malformed-tsconfig differences |
 | Architecture | Experimental native graph, cycles, layers, limits, capabilities and hotspots | Full parity and config, paths, diff, generated filtering, formats and performance; explicitly support or reject external engines |
 | Clones | Native exact and near-clone checks | Complete parity and adversarial checks; AST Type-2/Type-3 clone work remains separate |
-| UI | Static native checks, colors and experimental static wiring snapshots (`--before`/`--kept`) | Browser/CDP where supported, wider config/error parity and end-to-end tests |
+| UI | Static native checks, colors, experimental static wiring snapshots (`--before`/`--kept`) and plaintext localhost browser/CDP render audit | TLS-proxied CDP transport if ever needed, wider config/error parity and broader end-to-end tests |
 | Prose | Feature-enabled experimental native CLI has rhythm, with Node-derived compression and CLI differential tests; default build still rejects rhythm | Validate the opt-in provider and CLI parity across the platform/Node matrix, expand adversarial tests and agree on a version/security-update contract before default enablement |
 | Deep Type Graph | Not implemented in Rust | `tree-sitter`/resolver integration and `type-tangle`, `field-leak`, `shallow-module`/wrapper checks for planned languages, with accuracy tests |
 | Unified harness and other modes | Native `--harness`, POSIX `--verify` and isolated-workspace `--mutate` are experimental; native receipt checks exist; Node-only modes are listed in `docs/NATIVE_MODE_MATRIX.md` | Validate platform and client behavior, extend mutation scope and implement missing ports only if chosen |
@@ -584,10 +584,31 @@ well-formed entries; input files are limited to 8 MiB each, 32 MiB total and
 20,000 files, and snapshot JSON to 8 MiB. Snapshot modes do not support staged or
 diff scope; unsupported cases return 2. Binary files are skipped. Filesystem
 checks are not race-free, and the snapshot can be forged or become stale; keep
-it and the working tree trusted. Browser/CDP, dynamic values and complete JS
-parity are not implemented. Process tests compare captured snapshots and four
+it and the working tree trusted. Dynamic values and complete JS parity are not
+implemented in snapshots. Process tests compare captured snapshots and four
 output formats against Node on Linux; cross-platform CI is configured but not
 verified.
+
+### Native CDP render audit
+
+The experimental native `--ui --render URL` path implements the same bounded
+plaintext CDP surface in `crates/slop-ui/src/render.rs`: HTTP `/json/version`
+discovery, WebSocket upgrade/framing/masking, browser-level endpoint taxonomy,
+throwaway `Target.createTarget` isolation, frame/loader `load` matching,
+device-metric overrides at 375 and 1280 px, probe snapshot validation and the
+Node-equivalent render finding evaluator. `--cdp` accepts a plaintext HTTP endpoint or
+browser-level `ws` URL; page-level targets, TLS-proxied `https`/`wss` transport,
+credentials, oversized messages and malformed snapshots fail closed. This is
+still not an SSRF filter, browser sandbox, network sandbox or complete WCAG
+analysis; post-load DOM mutations, shadow DOM, frames, gradients and dynamic
+style effects remain outside the probe.
+
+`tests/native-ui-render/test.mjs` compares native and Node output against a real
+localhost browser, including overflow, small targets, computed contrast, widow
+headings, slow streaming load, endpoint forms and target cleanup. It passed on
+Windows with Chrome 158.0.8127.107 and Edge 158.0.4370.61 headless. CI runs the
+smoke only when a Chrome-family binary is installed; macOS, Linux distribution
+variation, Firefox/WebKit and wider real-page coverage remain unverified.
 
 ### Native prompt guard (cut in 56d7e8c — historical record)
 

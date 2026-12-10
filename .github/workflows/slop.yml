@@ -224,6 +224,12 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/native-mutation/diff.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-package/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-ui-snapshot/test.mjs target/release/stop-ai-slop
+      - name: Native CDP real-browser smoke (when Chrome is installed)
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$chrome" ]; then echo "Chrome not installed: skipped"; exit 0; fi
+          SLOP_TEST_CHROME="$chrome" SLOP_TEST_CHROME_NO_SANDBOX=1 node skill/scripts/ci-annotate.mjs node tests/native-ui-render/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/ui/colors.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-bench/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/rust/test-native-l1.mjs target/release/stop-ai-slop

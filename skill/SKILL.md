@@ -109,7 +109,7 @@ Error блокирует (exit 1, write-time gate бросает). Warning — �
 
 ## Экспериментальный native-бинарь
 
-Рядом с Node-CLI существует Rust-порт (`crates/`, бинарь `stop-ai-slop`): Node остаётся дефолтом и fallback'ом, native — opt-in и НЕ релиз. POSIX-хук-лаунчеры могут делегировать чистые ответы нативному бинарю при `STOP_AI_SLOP_EXPERIMENTAL_NATIVE=1` + `STOP_AI_SLOP_NATIVE_BIN=<path>`; множество режимов нативно отклонено (exit 2) — `--report-unused-ignores`, `--ui --render`, `--pre-tool`/`--stop-check`, `--self-test`/`--doctor`/`--install*`, `--bench`, `--audit`, `--annotations`/`--fix-suggestions`/`--cache`, `--arch-engine auto|deslop-please`. CLI coherence v3 (`--path-base`, `--hook-failure`, portable install, strict config unknown-key hints, baseline `--force/--merge/--reset`) пока зеркалируется только частично; Node CLI — источник истины. Подробности — `docs/NATIVE_PACKAGING.md` и `docs/NATIVE_MODE_MATRIX.md`.
+Рядом с Node-CLI существует Rust-порт (`crates/`, бинарь `stop-ai-slop`): Node остаётся дефолтом и fallback'ом, native — opt-in и НЕ релиз. POSIX-хук-лаунчеры могут делегировать чистые ответы нативному бинарю при `STOP_AI_SLOP_EXPERIMENTAL_NATIVE=1` + `STOP_AI_SLOP_NATIVE_BIN=<path>`; часть режимов нативно отклонена или ограничена, включая Node-only hooks/diagnostics и внешние arch engines. CLI coherence v3 (`--path-base`, `--hook-failure`, portable install, strict config unknown-key hints, baseline `--force/--merge/--reset`) пока зеркалируется только частично; Node CLI — источник истины. Точная матрица режимов — `docs/NATIVE_MODE_MATRIX.md`, упаковка — `docs/NATIVE_PACKAGING.md`.
 
 ## Companion notes
 

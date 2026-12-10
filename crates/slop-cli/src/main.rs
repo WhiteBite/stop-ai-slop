@@ -68,6 +68,8 @@ struct Options {
     ui: bool,
     ui_before: Option<String>,
     ui_kept: Option<String>,
+    ui_render: Option<String>,
+    ui_cdp: Option<String>,
     clones: bool,
     near_clones: bool,
     clone_min_lines: Option<usize>,
@@ -138,6 +140,9 @@ fn default_language() -> Language {
         if lang == "ru" {
             return Language::Ru;
         }
+        if !lang.is_empty() {
+            return Language::En;
+        }
     }
     if let Ok(locale) = env::var("LC_ALL").or_else(|_| env::var("LANG")) {
         let locale = locale.to_ascii_lowercase();
@@ -150,7 +155,7 @@ fn default_language() -> Language {
             return Language::En;
         }
     }
-    Language::Ru
+    Language::En
 }
 
 fn default_options() -> Options {
@@ -173,6 +178,8 @@ fn default_options() -> Options {
         ui: false,
         ui_before: None,
         ui_kept: None,
+        ui_render: None,
+        ui_cdp: None,
         clones: false,
         near_clones: false,
         clone_min_lines: None,
@@ -222,8 +229,6 @@ const UNSUPPORTED_FLAGS: &[&str] = &[
     "--bench",
     "--bench-write",
     "--audit",
-    "--render",
-    "--cdp",
     "--cache",
     "--import",
     "--path-base",
@@ -245,7 +250,7 @@ fn parse_options() -> Result<Options, String> {
         .collect();
     let cwd = env::current_dir().map_err(|e| e.to_string())?;
     let expanded = cli_lex::expand_subcommand(&raw_args, &cwd)?;
-    // Refused flags fail before lexing proper: a value flag like --render must not error on a missing value when the flag itself is unimplemented.
+    // Refused flags fail before lexing proper: an unimplemented value flag must not error only because its value is missing.
     let mut end_of_options = false;
     for arg in &expanded {
         if !end_of_options && arg == "--" {
@@ -321,6 +326,8 @@ fn parse_options() -> Result<Options, String> {
     options.input = value_of("--input");
     options.ui_before = value_of("--before");
     options.ui_kept = value_of("--kept");
+    options.ui_render = value_of("--render");
+    options.ui_cdp = value_of("--cdp");
     options.layers = value_of("--layers");
     options.receipt_path = value_of("--receipt");
     options.verify_cmd = value_of("--cmd");
@@ -1508,6 +1515,19 @@ fn ui_scan(
     if let Some(snapshot_path) = &options.ui_kept {
         let (before, after) = ui_snapshot::load_and_capture(root, snapshot_path, options, config)?;
         findings.extend(slop_ui::snapshot::compare(&before, &after)?);
+    }
+    if let Some(render_url) = &options.ui_render {
+        let widths = [375, 1280];
+        let render_options = slop_ui::render::RenderOptions {
+            endpoint: options.ui_cdp.as_deref().unwrap_or("http://127.0.0.1:9222"),
+            widths: &widths,
+            timeout_ms: 15000,
+            english: matches!(options.language, Language::En),
+        };
+        findings.extend(slop_ui::render::run_cdp_render_audit(
+            render_url,
+            &render_options,
+        )?);
     }
     Ok(Some(config.apply(findings)))
 }

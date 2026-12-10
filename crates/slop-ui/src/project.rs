@@ -918,15 +918,15 @@ pub fn load_project(root: &Path, ui_allow: &[String]) -> Result<ProjectContext, 
                 );
             }
         } else if rel.ends_with(".json") {
-            if let Ok(parsed) = serde_json::from_str::<Value>(&text) {
-                parse_json_tokens(
-                    &parsed,
-                    rel,
-                    &mut project.tokens,
-                    &mut project.css_vars,
-                    &mut project.allow_tokens,
-                );
-            }
+            let parsed = serde_json::from_str::<Value>(&text)
+                .map_err(|error| format!("{rel}: invalid JSON design tokens: {error}"))?;
+            parse_json_tokens(
+                &parsed,
+                rel,
+                &mut project.tokens,
+                &mut project.css_vars,
+                &mut project.allow_tokens,
+            );
         } else if tailwind_name().find(rel).is_some() {
             parse_tailwind_config(&text, rel, &mut project.tokens, &mut project.allow_tokens);
         }

@@ -98,11 +98,13 @@ fn tailwind_config_extracted() {
 }
 
 #[test]
-fn missing_and_broken_files_yield_empty_context() {
+fn missing_files_yield_empty_context_and_broken_json_fails_closed() {
     let (root, _) = fixture(&[("tokens.json", "{not json")]);
-    let ctx = load_project(&root, &[]).unwrap();
-    assert!(ctx.tokens.is_empty());
-    assert!(ctx.allow_tokens.is_empty());
+    let error = match load_project(&root, &[]) {
+        Err(error) => error,
+        Ok(_) => panic!("malformed tokens.json must fail closed"),
+    };
+    assert!(error.contains("tokens.json"));
     fs::remove_dir_all(&root).ok();
     let empty = Path::new("definitely-not-a-real-dir-xyz");
     let ctx = load_project(empty, &[]).unwrap();

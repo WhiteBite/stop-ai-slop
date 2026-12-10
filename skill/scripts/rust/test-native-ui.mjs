@@ -67,4 +67,4 @@ materialize({ "app.css": ".x { color: #999; background: #fff; }\n", "untouched.h
   if (run("git", ["add", "."], dir).status !== 0) throw new Error("git add failed")
   for (const format of formats) compare(dir, ["--ui", "--staged", "--format", format], `staged/${format}`)
 })
-console.log(`native UI CLI: ${checks} checks passed; browser rendering remains unsupported`)
+console.log(`native UI CLI: ${checks} static checks passed`)

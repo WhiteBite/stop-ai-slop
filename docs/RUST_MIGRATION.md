@@ -63,7 +63,8 @@ Process-level differential tests pass on Linux, but complete config/protocol
 parity, state concurrency, real harness validation and distribution remain open.
 
 The experimental `stop-ai-slop` executable supports `scan`, `--integrity`,
-`--prose` (without optional rhythm analysis), `--ui` (static checks and wiring snapshots),
+`--prose` (without optional rhythm analysis), `--ui` (static checks, wiring snapshots
+and plaintext browser/CDP rendering),
 `--clones` (including `--near-clones`), `--drift`, `--arch` (cycles, layers, forbidden
 capabilities, hotspots, file/directory limits), `--staged`, `--diff`, `--explain`,
 `--policy`, `--version`, a combined `--harness`, `--stdin-path`, the four report
@@ -78,8 +79,10 @@ formats and selected configurations. The default native build rejects `--rhythm`
 and `proseRhythm: true`; an opt-in `node-deflate` CLI feature supports them for
 experimental differential testing (`test-native-rhythm.mjs`). Cross-platform
 results and a Node version contract are still pending. Experimental static UI
-`--before` / `--kept` snapshots are implemented; browser/CDP rendering is not.
-JSON design token files that cannot be parsed are rejected (Node ignores malformed files). These checks do not prove
+`--before` / `--kept` snapshots are implemented. Browser/CDP rendering is
+implemented for plaintext localhost endpoints; TLS-proxied CDP transport remains
+rejected. JSON design token files that cannot be parsed are rejected (Node
+ignores malformed files). These checks do not prove
 complete parity. It is not a replacement for the Node CLI: full CLI parity,
 fixes, complete hooks, other layers, MCP compatibility, Deep Type Graph, cold-start benchmarks, and
 packaging are unfinished. The native CLI includes an experimental stdio MCP server
@@ -107,7 +110,7 @@ crates/
   slop-core/       <- skill/scripts/src/{rules,markers,profiles,detect,generated,baseline,config,fix,paths}.mjs
   slop-integrity/  <- skill/scripts/src/integrity/checks.mjs
   slop-prose/      <- skill/scripts/src/layers/prose/checks.mjs
-  slop-ui/         <- skill/scripts/src/layers/ui/{checks,wcag,tokens}.mjs (partial)
+  slop-ui/         <- skill/scripts/src/layers/ui/{checks,wcag,tokens,render}.mjs (partial)
   slop-clone/      <- skill/scripts/src/clone/checks.mjs
   slop-arch/       <- skill/scripts/src/arch/{graph,imports}.mjs (partial; external bridge/Layer 5 remain)
   slop-drift/      <- skill/scripts/src/drift/checks.mjs

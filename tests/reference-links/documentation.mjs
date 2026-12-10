@@ -14,7 +14,7 @@ assert.match(packaging, /Reinstalling with a different\s+opt-in does not rewrite
 assert.doesNotMatch(remaining, /Reinstall without the opt-in to return/)
 const migration = read("docs/RUST_MIGRATION.md")
 assert.match(migration, /static UI\s+`--before` \/ `--kept` snapshots are implemented/)
-assert.match(migration, /browser\/CDP rendering is not/)
+assert.match(migration, /TLS-proxied CDP transport remains\s+rejected/)
 assert.doesNotMatch(migration, /UI snapshots and browser rendering are unsupported/)
 const roadmap = read("docs/ROADMAP.md")
 assert.match(roadmap, /не подпись: тот, кто может изменить receipt, может пересчитать SHA-256/)

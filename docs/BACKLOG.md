@@ -1293,7 +1293,7 @@
   трогаем); browser-level ws endpoint не принимался; Windows teardown не убивал
   дерево процессов. Известные остатки зафиксированы в REMAINING_WORK UI-01:
   post-load DOM-мутации — silent-pass gap, settle-delay не решён, Firefox/WebKit
-  и native render не покрыты.
+  не покрыты; native plaintext CDP render покрыт отдельно.
 - [ ] **PROSE-01: контракт rhythm.** Проверить Node-derived compression на
   матрице Node/OS, обновления безопасности и несовпадения; до этого не включать
   экспериментальный backend по умолчанию.
