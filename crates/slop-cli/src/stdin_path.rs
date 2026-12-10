@@ -33,12 +33,34 @@ fn execute(lang: Language, fix_suggestions: bool) -> Result<u8, String> {
     }
     let abs = normalize(&env::current_dir().map_err(|e| e.to_string())?.join(path));
     match fs::symlink_metadata(&abs) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            eprintln!("slop-gate: nothing scanned for {path}: file vanished before the scan");
+            return Ok(0);
+        }
         Err(error) => return Err(format!("hook path: {error}")),
         Ok(meta) if meta.is_file() => (),
         Ok(_) => return Err("hook path is not a regular file".into()),
     }
     slop_core::stable_file::require_existing_path(&abs)?;
+    // Mirror readScannable: an existing but unreadable, oversize or binary file is a loud skip.
+    match slop_core::stable_file::read_optional(&abs) {
+        Err(_) | Ok(None) => {
+            eprintln!(
+                "slop-gate: nothing scanned for {path}: file is unreadable, oversize, or binary"
+            );
+            return Ok(0);
+        }
+        Ok(Some(input)) => {
+            if input.bytes.len() > 4 * 1024 * 1024
+                || input.bytes[..input.bytes.len().min(8192)].contains(&0)
+            {
+                eprintln!(
+                    "slop-gate: nothing scanned for {path}: file is unreadable, oversize, or binary"
+                );
+                return Ok(0);
+            }
+        }
+    }
     let root = root_dir().map_err(|e| e.to_string())?;
     let mut options = default_options();
     options.baseline_file_scope = true;

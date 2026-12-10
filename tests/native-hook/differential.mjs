@@ -22,11 +22,11 @@ function run(executable, args, cwd, input, extra = {}) {
 }
 function compare(name, cwd, input, extra = {}) {
   const rust = run(native, ["--pre-tool-native"], cwd, input, extra)
-  if (rust.status === 75) {
-    assert.equal(rust.stdout, "", name); assert.equal(rust.stderr, "", name)
+  if (rust.status === 2 && rust.stdout === "" && /could not evaluate this payload/.test(rust.stderr)) {
     delegated++
     return false
   }
+  assert.notEqual(rust.status, 75, `${name}: direct invocation must never delegate silently`)
   const node = run(process.execPath, [scanner, "--pre-tool"], cwd, input, extra)
   for (const field of ["status", "stdout", "stderr"]) {
     if (rust[field] !== node[field]) {
@@ -77,19 +77,25 @@ try {
   }
   // Default state path is derived from the resolved repository root and temp dir.
   const ntmp = join(dir, "node-temp"), rtmp = join(dir, "rust-temp"); mkdirSync(ntmp); mkdirSync(rtmp)
-  const ndefault = run(process.execPath, [scanner, "--pre-tool"], cwd, blocked, { STOP_AI_SLOP_NO_BREAKER: undefined, STOP_AI_SLOP_STATE: undefined, TMPDIR: ntmp })
-  const rdefault = run(native, ["--pre-tool-native"], cwd, blocked, { STOP_AI_SLOP_NO_BREAKER: undefined, STOP_AI_SLOP_STATE: undefined, TMPDIR: rtmp })
+  // GetTempPathW on Windows reads TMP then TEMP and never TMPDIR; POSIX reads TMPDIR only.
+  const tempEnv = (target) => process.platform === "win32" ? { TMP: target, TEMP: target } : { TMPDIR: target }
+  const ndefault = run(process.execPath, [scanner, "--pre-tool"], cwd, blocked, { STOP_AI_SLOP_NO_BREAKER: undefined, STOP_AI_SLOP_STATE: undefined, ...tempEnv(ntmp) })
+  const rdefault = run(native, ["--pre-tool-native"], cwd, blocked, { STOP_AI_SLOP_NO_BREAKER: undefined, STOP_AI_SLOP_STATE: undefined, ...tempEnv(rtmp) })
   assert.deepEqual(rdefault, ndefault, "default breaker path")
   const { readdirSync } = await import("node:fs")
   const nodeFiles = readdirSync(ntmp), rustFiles = readdirSync(rtmp)
   assert.deepEqual(rustFiles, nodeFiles); assert.equal(nodeFiles.length, 1)
+  const loudFallback = (result) => {
+    assert.equal(result.status, 2); assert.equal(result.stdout, "")
+    assert.match(result.stderr, /could not evaluate this payload/)
+  }
   for (const raw of ['{bad', '{"x":{"ts":1,"count":2,"file":"\\ud800"}}']) {
     writeFileSync(rstate, raw)
     const delegatedState = run(native, ["--pre-tool-native"], cwd, blocked, { STOP_AI_SLOP_NO_BREAKER: undefined, STOP_AI_SLOP_STATE: rstate })
-    assert.equal(delegatedState.status, 75); assert.equal(readFileSync(rstate, "utf8"), raw)
+    loudFallback(delegatedState); assert.equal(readFileSync(rstate, "utf8"), raw)
   }
   const weird = '{"12":{"ts":1,"count":1}}'; writeFileSync(rstate, weird)
   const result = run(native, ["--pre-tool-native"], cwd, blocked, { STOP_AI_SLOP_NO_BREAKER: undefined, STOP_AI_SLOP_STATE: rstate })
-  assert.equal(result.status, 75); assert.equal(readFileSync(rstate, "utf8"), weird)
+  loudFallback(result); assert.equal(readFileSync(rstate, "utf8"), weird)
   console.log(`native hook differential: ${compared} comparisons, ${delegated} explicit fallbacks, breaker sequence OK`)
 } finally { rmSync(dir, { recursive: true, force: true }) }

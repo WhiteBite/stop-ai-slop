@@ -44,13 +44,13 @@ try {
   }
   for (const input of ["{invalid\n", '{"message":"\\ud800"}\n', Buffer.from([0xff]), Buffer.alloc(8 * 1024 * 1024 + 1)]) {
     writeFileSync(transcript, input)
-    assert.deepEqual(rust({ transcript_path: transcript }), { status: 75, stdout: "", stderr: "" })
+    assert.equal(rust({ transcript_path: transcript }).status, 2)
   }
   rmSync(transcript)
-  assert.equal(rust({ transcript_path: transcript }).status, 75)
+  assert.equal(rust({ transcript_path: transcript }).status, 2)
   if (process.platform !== "win32") {
     const actual = join(dir, "actual"); writeFileSync(actual, "{}\n"); symlinkSync(actual, transcript)
-    assert.equal(rust({ transcript_path: transcript }).status, 75)
+    assert.equal(rust({ transcript_path: transcript }).status, 2)
   }
   console.log(`native stop transcript: ${count} comparisons, malformed, missing, oversized and symlink fallback passed`)
 } finally { rmSync(dir, { recursive: true, force: true }) }

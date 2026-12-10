@@ -35,7 +35,7 @@ try {
   const patch = payload(cases[0]), state = join(dir, "unsupported-state.json")
   writeFileSync(state, '{"sentinel":{"count":1,"ts":2}}')
   const result = run(native, ["--pre-tool-native"], patch, { STOP_AI_SLOP_NO_BREAKER: "0", STOP_AI_SLOP_STATE: state })
-  assert.deepEqual(result, { status: 75, stdout: "", stderr: "" })
+  assert.equal(result.status, 2); assert.equal(result.stdout, ""); assert.match(result.stderr, /could not evaluate this payload/)
   assert.equal(readFileSync(state, "utf8"), '{"sentinel":{"count":1,"ts":2}}')
   const nstate = join(dir, "node-state.json"), lstate = join(dir, "launcher-state.json")
   for (let i = 0; i < 3; i++) {

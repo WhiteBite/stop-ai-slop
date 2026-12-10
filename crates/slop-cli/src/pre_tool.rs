@@ -15,6 +15,92 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+// Node compares resolve() output: separator-normalized, trailing separators stripped.
+fn node_resolved(path: &str) -> String {
+    #[cfg(windows)]
+    {
+        let unified: String = path.replace('/', "\\");
+        let stripped = unified.trim_end_matches('\\');
+        if stripped.len() <= 2 && unified.len() > stripped.len() {
+            return unified;
+        }
+        stripped.to_owned()
+    }
+    #[cfg(not(windows))]
+    {
+        let stripped = path.trim_end_matches('/');
+        if stripped.is_empty() {
+            return "/".to_owned();
+        }
+        stripped.to_owned()
+    }
+}
+
+// Mirrors the cli.mjs path-base note printed before any hook dispatch.
+fn path_base_warning(cwd: &Path, lang: slop_format::Language) -> Option<String> {
+    let base = env::var("STOP_AI_SLOP_PATH_BASE").ok().unwrap_or_default();
+    if !base.is_empty() && base != "cwd" {
+        return None;
+    }
+    let cwd_text = cwd.to_str()?.to_owned();
+    let root_text = match crate::git_process::run(&["rev-parse", "--show-toplevel"], cwd, 65536) {
+        Ok(Some(out)) if out.success => {
+            let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            if Path::new(&text).is_absolute() {
+                text
+            } else {
+                cwd_text.clone()
+            }
+        }
+        _ => cwd_text.clone(),
+    };
+    if node_resolved(&cwd_text) == node_resolved(&root_text) {
+        return None;
+    }
+    Some(match lang {
+        slop_format::Language::En => {
+            format!("slop-gate: path base=cwd: CLI paths resolve from {cwd_text}; repository root: {root_text}\n")
+        }
+        slop_format::Language::Ru => {
+            format!("slop-gate: path base=cwd: пути CLI разрешаются от {cwd_text}; корень репозитория: {root_text}\n")
+        }
+    })
+}
+
+fn hook_js_string(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(text) => text.clone(),
+        serde_json::Value::Bool(v) => v.to_string(),
+        serde_json::Value::Number(v) => v.to_string(),
+        serde_json::Value::Object(_) => "[object Object]".to_owned(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .map(hook_js_string)
+            .collect::<Vec<_>>()
+            .join(","),
+    }
+}
+
+fn read_only_tool_name(name: &str) -> bool {
+    if name.is_empty() {
+        return true;
+    }
+    let lower = name.to_lowercase();
+    [
+        "read", "view", "grep", "search", "glob", "list", "ls", "bash", "shell", "exec", "run",
+        "fetch", "web", "think", "todo", "plan",
+    ]
+    .iter()
+    .any(|part| lower.contains(part))
+}
+
+// JS slice(0, 80) counts UTF-16 code units, not scalar values.
+fn js_prefix_80(text: &str) -> String {
+    let units: Vec<u16> = text.encode_utf16().take(80).collect();
+    String::from_utf16_lossy(&units)
+}
+
 fn disk_text(path: &Path) -> Result<Option<String>, ()> {
     let Some(input) = stable_file::read_optional(path).map_err(|_| ())? else {
         return Ok(None);
@@ -46,14 +132,10 @@ fn state_path(root: &Path) -> Option<PathBuf> {
     if let Some(state) = env::var_os("STOP_AI_SLOP_STATE").filter(|s| !s.is_empty()) {
         return Some(state.into());
     }
-    let temp = ["TMPDIR", "TMP", "TEMP"]
-        .into_iter()
-        .find_map(|key| env::var_os(key).filter(|v| !v.is_empty()))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    // Node hashes resolve(root) and uses os.tmpdir(); std::env::temp_dir matches both halves.
     let root = root.to_str()?;
-    let hash = sha256::hex(&sha256::digest(root.as_bytes()));
-    Some(temp.join(format!("stop-ai-slop-breaker-{}.json", &hash[..12])))
+    let hash = sha256::hex(&sha256::digest(node_resolved(root).as_bytes()));
+    Some(env::temp_dir().join(format!("stop-ai-slop-breaker-{}.json", &hash[..12])))
 }
 
 fn safe_path_pattern(value: &str, wildcards: bool) -> bool {
@@ -218,9 +300,6 @@ fn preflight_nested_attributes(
 }
 
 pub fn run() -> Option<u8> {
-    if !cfg!(unix) {
-        return None;
-    }
     let mut payload = Vec::new();
     io::stdin()
         .take(4 * 1024 * 1024 + 1)
@@ -235,6 +314,7 @@ pub fn run() -> Option<u8> {
     let envelope = slop_hook::normalize_hook_envelope(&parsed);
     let cwd = env::current_dir().ok()?;
     cwd.to_str()?;
+    let warning = path_base_warning(&cwd, default_language()).unwrap_or_default();
     let root = match &envelope.cwd {
         Some(dir) => root_dir_at(Path::new(dir)).ok()?,
         None => root_dir().ok()?,
@@ -288,6 +368,20 @@ pub fn run() -> Option<u8> {
     if *failed.borrow() {
         return None;
     }
+    // An unshaped, non-read-only tool is a loud pass, never a silent one.
+    if facts["shape"].is_null() {
+        let full = hook_js_string(&envelope.tool_name);
+        let name = js_prefix_80(&full);
+        if !read_only_tool_name(&full.to_lowercase()) {
+            let _ = io::stderr().write_all(
+                format!("{warning}slop-gate: unknown tool \"{name}\" cannot be evaluated, failing open\n")
+                    .as_bytes(),
+            );
+        } else if !warning.is_empty() {
+            let _ = io::stderr().write_all(warning.as_bytes());
+        }
+        return Some(0);
+    }
     let disabled = env::var("STOP_AI_SLOP_NO_BREAKER").ok().as_deref() == Some("1");
     let extracted: Vec<&serde_json::Value> = match &facts["extracted"] {
         serde_json::Value::Array(items) => items.iter().collect(),
@@ -314,6 +408,53 @@ pub fn run() -> Option<u8> {
         }
     }
     // With breaker enabled, replaying after partial state writes is unsafe.
+    // A patch payload the parser cannot read is a loud pass, matching patchParseFailed.
+    if facts["shape"] == "apply_patch" {
+        let empty = match &facts["extracted"] {
+            serde_json::Value::Array(items) => items.is_empty(),
+            _ => true,
+        };
+        if empty {
+            let text = ["command", "input", "patch", "text"]
+                .iter()
+                .find_map(|key| envelope.tool_input.get(*key)?.as_str());
+            let parse_failed = match text {
+                None => true,
+                Some(text) => {
+                    if !text.contains("*** Begin Patch") {
+                        false
+                    } else {
+                        let mut directive = false;
+                        let mut content = false;
+                        let mut end = false;
+                        for line in text.split('\n') {
+                            let line = line.strip_suffix('\r').unwrap_or(line);
+                            if line.starts_with("*** Add File: ")
+                                || line.starts_with("*** Update File: ")
+                                || line.starts_with("*** Delete File: ")
+                            {
+                                directive = true;
+                            } else if line.starts_with("*** End Patch") {
+                                end = true;
+                            } else if line.starts_with('+') {
+                                content = true;
+                            }
+                        }
+                        !directive || (!content && !end)
+                    }
+                }
+            };
+            if parse_failed {
+                let _ = io::stderr().write_all(
+                    format!("{warning}slop-gate: could not evaluate patch payload, failing open\n")
+                        .as_bytes(),
+                );
+            } else if !warning.is_empty() {
+                let _ = io::stderr().write_all(warning.as_bytes());
+            }
+            return Some(0);
+        }
+    }
     if !disabled && facts["shape"] == "apply_patch" && facts["extracted"].as_array()?.len() > 1 {
         return None;
     }
@@ -373,7 +514,10 @@ pub fn run() -> Option<u8> {
             let result =
                 slop_hook::breaker::record_pass_at(&path, normalized, now, disabled).ok()?;
             if result.is_err() {
-                eprintln!("slop-gate: native breaker state write failed; blocking");
+                let _ = io::stderr().write_all(
+                    format!("{warning}slop-gate: native breaker state write failed; blocking\n")
+                        .as_bytes(),
+                );
                 return Some(2);
             }
         } else {
@@ -393,6 +537,7 @@ pub fn run() -> Option<u8> {
             stderr.push_str(&msg);
             if record.write_result.is_err() {
                 stderr.push_str("\nslop-gate: native breaker state write failed; blocking\n");
+                let _ = io::stderr().write_all(warning.as_bytes());
                 let _ = io::stderr().write_all(stderr.as_bytes());
                 return Some(2);
             }
@@ -409,11 +554,13 @@ pub fn run() -> Option<u8> {
             blocked = true;
         }
     }
+    let _ = io::stderr().write_all(warning.as_bytes());
     let _ = io::stderr().write_all(stderr.as_bytes());
     if blocked && envelope.copilot_native {
         // Copilot native merges a stdout deny-JSON with the exit-2 deny.
         let reason = stderr.strip_suffix('\n').unwrap_or(&stderr);
-        let deny = serde_json::json!({"permissionDecision":"deny","permissionDecisionReason":reason});
+        let deny =
+            serde_json::json!({"permissionDecision":"deny","permissionDecisionReason":reason});
         let _ = io::stdout().write_all(deny.to_string().as_bytes());
         let _ = io::stdout().write_all(b"\n");
     }

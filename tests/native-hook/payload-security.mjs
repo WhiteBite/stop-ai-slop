@@ -11,16 +11,16 @@ function run(cmd,args,input){const r=spawnSync(cmd,args,{cwd:root,env,input,enco
 try {
   const bad=['{bad','{"x":1,"x":2}','{"x":1,"\\u0078":2}','{"a":{"x":1,"x":2}}','{"x":"\\ud800","x":"ok"}','{"x":"\\u0000"}','{"x":1e999}','{"a":'+'['.repeat(64)+'0'+']'.repeat(64)+'}','{"a":['+'0,'.repeat(100000)+'0]}',Buffer.from([0xff]),Buffer.from([0x7b,0,0x7d]),Buffer.alloc(4*1024*1024+1,65)]
   for(const input of bad){
-    for(const flag of ["--pre-tool-native","--stop-check-native"]){const r=run(native,[flag],input);assert.equal(r.status,75,`${flag}: ${String(input).slice(0,100)} ${r.stderr}`);assert.equal(r.stdout,"");assert.equal(r.stderr,"")}
+    for(const flag of ["--pre-tool-native","--stop-check-native"]){const r=run(native,[flag],input);assert.equal(r.status,2,`${flag}: ${String(input).slice(0,100)} ${r.stderr}`);assert.equal(r.stdout,"");assert.match(r.stderr,/could not evaluate this payload/)}
     const node=run(process.execPath,[scanner,"--pre-tool"],input); assert.equal(node.status,2)
     const post=run(native,["--stdin-path"],input);assert.equal(post.status,2)
     if(process.platform!=="win32") {const wrapped=run("sh",[launcher],input);assert.equal(wrapped.status,2,wrapped.stderr);assert.equal(wrapped.stdout,node.stdout)}
     assert.equal(existsSync(state),false)
   }
-  for(const input of ["null","[]","42",'"x"']){assert.equal(run(native,["--pre-tool-native"],input).status,75);assert.equal(run(native,["--stdin-path"],input).status,2)}
+  for(const input of ["null","[]","42",'"x"']){assert.equal(run(native,["--pre-tool-native"],input).status,2);assert.equal(run(native,["--stdin-path"],input).status,2)}
   const t=join(root,"transcript.jsonl")
   for(const text of ["not json\n","[]\n",'{"command":"git push -f","command":"true"}\n','{"message":"\\u0000"}\n']){
-    writeFileSync(t,text);const payload=JSON.stringify({transcript_path:t});assert.equal(run(native,["--stop-check-native"],payload).status,75);assert.equal(run(process.execPath,[scanner,"--stop-check"],payload).status,2);assert.equal(readFileSync(t,"utf8"),text)
+    writeFileSync(t,text);const payload=JSON.stringify({transcript_path:t});assert.equal(run(native,["--stop-check-native"],payload).status,2);assert.equal(run(process.execPath,[scanner,"--stop-check"],payload).status,2);assert.equal(readFileSync(t,"utf8"),text)
   }
   console.log("native hook JSON: ambiguous input delegates, stdin-path rejects and transcripts fail closed")
 } finally {rmSync(root,{recursive:true,force:true})}

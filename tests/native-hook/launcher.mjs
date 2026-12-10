@@ -53,7 +53,12 @@ try {
     symlinkSync(source, join(noNodePath, name))
   }
   const fail = run("/bin/sh", [launcher], "", { PATH: noNodePath, STOP_AI_SLOP_NATIVE_BIN: "" })
-  assert.equal(fail.status, 2); assert.match(fail.stderr, /fallback unavailable/)
+  assert.equal(fail.status, 2); assert.match(fail.stderr, /neither Node nor a native binary/)
+  // Without Node the launcher execs the native binary directly, which still blocks findings.
+  const directNative = run("/bin/sh", [launcher], input, { PATH: noNodePath })
+  assert.equal(directNative.status, 2); assert.match(directNative.stderr, /multi-line-comment/)
+  const directUnsupported = run("/bin/sh", [launcher], "{broken", { PATH: noNodePath })
+  assert.equal(directUnsupported.status, 2); assert.match(directUnsupported.stderr, /could not evaluate this payload/)
   // Exercise installation, recognition, idempotence and migration both ways.
   const install = (enabled) => run(process.execPath, [scanner, "--install-hooks"], "", { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: enabled })
   assert.equal(install("1").status, 0)

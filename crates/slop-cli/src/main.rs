@@ -1676,15 +1676,26 @@ fn main() -> ExitCode {
         println!("stop-ai-slop-pre-tool-v1");
         return ExitCode::SUCCESS;
     }
+    // Direct invocation has no Node fallback; delegation blocks loudly instead of a silent-pass 75.
     if args == ["--pre-tool-native"] {
-        return ExitCode::from(pre_tool::run().unwrap_or(75));
+        return ExitCode::from(pre_tool::run().unwrap_or_else(|| {
+            eprintln!(
+                "slop-gate: native pre-tool could not evaluate this payload; blocking because direct invocation has no Node fallback"
+            );
+            2
+        }));
     }
     if args == ["--native-stop-protocol"] {
         println!("stop-ai-slop-stop-guard-v1");
         return ExitCode::SUCCESS;
     }
     if args == ["--stop-check-native"] {
-        return ExitCode::from(stop_guard::run(default_language()).unwrap_or(75));
+        return ExitCode::from(stop_guard::run(default_language()).unwrap_or_else(|| {
+            eprintln!(
+                "slop-gate: native stop guard could not evaluate this payload; blocking because direct invocation has no Node fallback"
+            );
+            2
+        }));
     }
     if args == ["--mcp"] {
         return ExitCode::from(mcp_server::run(default_language()));

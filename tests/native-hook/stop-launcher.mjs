@@ -66,7 +66,7 @@ try {
   const noNode = join(dir, "no-node"); mkdirSync(noNode)
   const dirname = spawnSync("which", ["dirname"], { encoding: "utf8" }).stdout.trim(); symlinkSync(dirname, join(noNode, "dirname"))
   const unavailable = run("/bin/sh", [launcher, "--stop-check"], "", { PATH: noNode, STOP_AI_SLOP_NATIVE_BIN: "" })
-  assert.equal(unavailable.status, 2); assert.match(unavailable.stderr, /fallback unavailable/)
+  assert.equal(unavailable.status, 2); assert.match(unavailable.stderr, /neither Node nor a native binary/)
   const install = (enabled) => run(process.execPath, [scanner, "--install-hooks", "--epistemic"], "", { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: enabled })
   const settings = join(project, ".claude/settings.json")
   mkdirSync(join(project, ".claude"))

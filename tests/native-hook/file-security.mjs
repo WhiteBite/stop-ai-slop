@@ -19,10 +19,10 @@ try {
   if(kind==="oversize")writeFileSync(file,"x".repeat(4*1024*1024+1))
   const args=target==="transcript"?["--stop-check-native"]:["--pre-tool-native"]
   const input=target==="transcript"?JSON.stringify({transcript_path:file}):target==="source"?patch:payload
-  const r=launch(dir,args,input);assert.equal(r.status,75,`${target}/${kind}: ${r.stderr}`);assert.equal(r.stderr,"");assert.equal(readFileSync(foreign,"utf8"),"foreign\n")
+  const r=launch(dir,args,input);assert.equal(r.status,2,`${target}/${kind}: ${r.stderr}`);assert.match(r.stderr,/could not evaluate this payload/);assert.equal(readFileSync(foreign,"utf8"),"foreign\n")
  }
  for(const [name,content] of [[".stop-ai-slop.yaml",Buffer.from([0xff])],[".stop-ai-slop.yaml",Buffer.from([0])],[".gitattributes",Buffer.from([0xff])],[".gitattributes",Buffer.from([0])],[".gitattributes",Buffer.from("x".repeat(513)+" linguist-generated\n")],[".gitattributes",Buffer.from("*.ts linguist-generated\n".repeat(1025))]]){
-  const dir=join(root,`bad-${Math.random()}`);mkdirSync(dir);writeFileSync(join(dir,name),content);assert.equal(launch(dir,["--pre-tool-native"],payload).status,75)
+  const dir=join(root,`bad-${Math.random()}`);mkdirSync(dir);writeFileSync(join(dir,name),content);assert.equal(launch(dir,["--pre-tool-native"],payload).status,2)
  }
  console.log("native hook file inputs: bounded snapshots and unsafe-path delegation passed")
 } finally {rmSync(root,{recursive:true,force:true})}

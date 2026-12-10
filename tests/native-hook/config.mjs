@@ -67,7 +67,8 @@ try {
   for (const config of unsupported) {
     writeFileSync(yaml, config); writeFileSync(state, "{state remains unchanged}")
     const result = run(native, ["--pre-tool-native"], multiline, { STOP_AI_SLOP_NO_BREAKER: "0", STOP_AI_SLOP_STATE: state })
-    assert.deepEqual(result, { status: 75, stdout: "", stderr: "" }, config)
+    assert.equal(result.status, 2, config); assert.equal(result.stdout, "", config)
+    assert.match(result.stderr, /could not evaluate this payload/, config)
     assert.equal(readFileSync(state, "utf8"), "{state remains unchanged}")
   }
   console.log(`native hook config: ${count} process comparisons, ${unsupported.length} safe fallbacks`)

@@ -40,8 +40,8 @@ try {
   }
   rmSync(join(dir, ".stop-ai-slop.yaml"))
   const fallbacks = ['{bad', '{"message":"\\ud800"}', '{"message":false}', '{"message":42}', '{"commands":[false]}', '{"commands":"bad"}', '{"transcript_path":"/somewhere"}', '{"message":"all tests pass"}', '{"message":"все тесты проходят"}']
-  for (const input of fallbacks) assert.deepEqual(run(native, ["--stop-check-native"], input), { status: 75, stdout: "", stderr: "" }, input)
+  for (const input of fallbacks) { const r = run(native, ["--stop-check-native"], input); assert.equal(r.status, 2, input); assert.equal(r.stdout, "", input); assert.match(r.stderr, /could not evaluate this payload/, input) }
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "unknownNativeSetting: true\n")
-  assert.deepEqual(run(native, ["--stop-check-native"], "hello"), { status: 75, stdout: "", stderr: "" })
+  assert.equal(run(native, ["--stop-check-native"], "hello").status, 2)
   console.log(`native stop guard: ${compared} process comparisons, ${fallbacks.length + 1} explicit fallbacks`)
 } finally { rmSync(dir, { recursive: true, force: true }) }

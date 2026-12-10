@@ -24,7 +24,7 @@ try {
       const prior=kind==="fifo"||kind==="directory"?null:readFileSync(state)
       const env={...process.env,STOP_AI_SLOP_LANG:"en",STOP_AI_SLOP_STATE:state,STOP_AI_SLOP_NATIVE_BIN:native};delete env.STOP_AI_SLOP_NO_BREAKER
       const run=(cmd,args)=>{const r=spawnSync(cmd,args,{cwd:dir,env,input:payload,encoding:"utf8",timeout:10000});assert.equal(r.error,undefined,r.error?.message);return r}
-      const direct=run(native,["--pre-tool-native"]);assert.equal(direct.status,kind==="readonly"?2:75,`${kind}: ${direct.stderr}`);if(kind==="readonly")assert.match(direct.stderr,/state write failed/);else assert.equal(direct.stderr,"")
+      const direct=run(native,["--pre-tool-native"]);assert.equal(direct.status,2,`${kind}: ${direct.stderr}`);if(kind==="readonly")assert.match(direct.stderr,/state write failed/);else assert.match(direct.stderr,/could not evaluate this payload/)
       const wrapped=run("sh",[launcher]);assert.equal(wrapped.status,2,`${kind}: ${wrapped.stderr}`);assert.match(wrapped.stderr,/multi-line-comment/)
       assert.equal(readFileSync(foreign,"utf8"),"foreign\n");if(prior)assert.deepEqual(readFileSync(state),prior)
     }
