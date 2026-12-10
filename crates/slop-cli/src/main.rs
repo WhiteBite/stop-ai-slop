@@ -229,7 +229,6 @@ const UNSUPPORTED_FLAGS: &[&str] = &[
     "--bench",
     "--bench-write",
     "--audit",
-    "--cache",
     "--import",
     "--path-base",
 ];

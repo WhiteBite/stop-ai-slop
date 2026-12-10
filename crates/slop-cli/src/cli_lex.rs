@@ -507,7 +507,6 @@ pub const BOOL_FLAGS: &[&str] = &[
     "--epistemic",
     "--hotspots",
     "--near-clones",
-    "--cache",
     "--terse",
     "--report-unused-ignores",
 ];
@@ -687,7 +686,6 @@ const SCAN_FLAGS: &[&str] = &[
     "--terse",
     "--format",
     "--fix-suggestions",
-    "--cache",
     "--import",
     "--baseline-write",
     "--dry-run",

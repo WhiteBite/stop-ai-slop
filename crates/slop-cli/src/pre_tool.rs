@@ -9,7 +9,7 @@ use slop_core::{
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
-    env,
+    env, fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
@@ -99,6 +99,178 @@ fn read_only_tool_name(name: &str) -> bool {
 fn js_prefix_80(text: &str) -> String {
     let units: Vec<u16> = text.encode_utf16().take(80).collect();
     String::from_utf16_lossy(&units)
+}
+
+fn iso_timestamp_now() -> Option<String> {
+    let ms = i64::try_from(SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis()).ok()?;
+    let seconds = ms / 1000;
+    let days = seconds / 86400;
+    let rem = seconds % 86400;
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = mp + if mp < 10 { 3 } else { -9 };
+    let y = y + i64::from(m <= 2);
+    if !(0..=9999).contains(&y) {
+        return None;
+    }
+    Some(format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60,
+        ms % 1000
+    ))
+}
+
+#[allow(deprecated)]
+fn home_dir() -> Option<PathBuf> {
+    env::home_dir()
+}
+
+fn audit_log_path() -> Option<PathBuf> {
+    if let Some(path) = env::var_os("STOP_AI_SLOP_LOG") {
+        return Some(path.into());
+    }
+    Some(
+        home_dir()?
+            .join(".config")
+            .join("opencode")
+            .join("logs")
+            .join("comment-gate.jsonl"),
+    )
+}
+
+fn link_like(meta: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        meta.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        meta.file_type().is_symlink()
+    }
+}
+
+fn has_link_component(path: &Path) -> io::Result<bool> {
+    let mut current = PathBuf::new();
+    for part in path.components() {
+        current.push(part.as_os_str());
+        match fs::symlink_metadata(&current) {
+            Ok(meta) if link_like(&meta) => return Ok(true),
+            Ok(_) => (),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(false)
+}
+
+fn valid_audit_file(meta: &fs::Metadata) -> bool {
+    if !meta.is_file() || link_like(meta) {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        meta.nlink() == 1
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+fn append_unevaluated(tool: &str) {
+    let _ = try_append_unevaluated(tool);
+}
+
+fn try_append_unevaluated(tool: &str) -> io::Result<()> {
+    let Some(path) = audit_log_path() else {
+        return Ok(());
+    };
+    let Some(ts) = iso_timestamp_now() else {
+        return Ok(());
+    };
+    if has_link_component(&path)? {
+        return Ok(());
+    }
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+        if has_link_component(parent)? {
+            return Ok(());
+        }
+    }
+    if let Ok(meta) = fs::symlink_metadata(&path) {
+        if !valid_audit_file(&meta) {
+            return Ok(());
+        }
+    }
+    let ts_json = serde_json::to_string(&ts).map_err(io::Error::other)?;
+    let tool_json = serde_json::to_string(tool).map_err(io::Error::other)?;
+    let line = format!("{{\"ts\":{ts_json},\"verdict\":\"unevaluated\",\"tool\":{tool_json},\"filePath\":null}}\n");
+    let existing = match fs::symlink_metadata(&path) {
+        Ok(meta) => {
+            if !valid_audit_file(&meta) {
+                return Ok(());
+            }
+            // Corrupt or unreadable logs are never overwritten, matching audit.mjs.
+            let bytes = fs::read(&path)?;
+            let text = String::from_utf8(bytes).map_err(io::Error::other)?;
+            if !valid_audit_text(&text) {
+                return Ok(());
+            }
+            Some(text)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    let rotate_at = 512 * 1024;
+    let keep = 256 * 1024;
+    // Rotation is the lone read-modify-write path; plain appends stay concurrency-safe.
+    if existing.as_ref().is_some_and(|text| text.len() >= rotate_at) {
+        let text = existing.unwrap_or_default();
+        let bytes = text.as_bytes();
+        let start = bytes.len().saturating_sub(keep);
+        let cut = bytes[start..]
+            .iter()
+            .position(|b| *b == b'\n')
+            .map_or(bytes.len(), |index| start + index + 1);
+        let mut rotated = String::with_capacity(bytes.len() - cut + line.len());
+        rotated.push_str(&text[cut..]);
+        rotated.push_str(&line);
+        let snapshot = stable_file::read_optional(&path).map_err(io::Error::other)?;
+        return stable_file::replace(&path, snapshot, rotated.as_bytes()).map_err(io::Error::other);
+    }
+    let mut options = fs::OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    file.write_all(line.as_bytes())
+}
+
+fn valid_audit_text(text: &str) -> bool {
+    if text.contains('\0') || (!text.is_empty() && !text.ends_with('\n')) {
+        return false;
+    }
+    text.lines().filter(|line| !line.trim().is_empty()).all(|line| {
+        let Ok(serde_json::Value::Object(record)) = serde_json::from_str::<serde_json::Value>(line) else {
+            return false;
+        };
+        record.get("ts").is_some_and(serde_json::Value::is_string)
+            && (record.get("verdict").is_some_and(serde_json::Value::is_string)
+                || record.get("event").is_some_and(serde_json::Value::is_string))
+    })
 }
 
 fn disk_text(path: &Path) -> Result<Option<String>, ()> {
@@ -373,6 +545,7 @@ pub fn run() -> Option<u8> {
         let full = hook_js_string(&envelope.tool_name);
         let name = js_prefix_80(&full);
         if !read_only_tool_name(&full.to_lowercase()) {
+            append_unevaluated(&name);
             let _ = io::stderr().write_all(
                 format!("{warning}slop-gate: unknown tool \"{name}\" cannot be evaluated, failing open\n")
                     .as_bytes(),
@@ -445,6 +618,7 @@ pub fn run() -> Option<u8> {
                 }
             };
             if parse_failed {
+                append_unevaluated("apply_patch");
                 let _ = io::stderr().write_all(
                     format!("{warning}slop-gate: could not evaluate patch payload, failing open\n")
                         .as_bytes(),

@@ -65,7 +65,6 @@ pub const KNOWN_FLAGS: &[&str] = &[
     "--input",
     "--hotspots",
     "--near-clones",
-    "--cache",
     "--terse",
     "--report-unused-ignores",
     "--max-file-lines",
