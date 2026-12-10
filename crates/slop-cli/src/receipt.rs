@@ -48,7 +48,7 @@ fn walk(
     if depth > MAX_DEPTH {
         return Err("workspace exceeds receipt depth limit (64)".into());
     }
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     slop_core::stable_file::require_existing_path(dir)?;
     for item in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let item = item.map_err(|e| e.to_string())?;
@@ -405,7 +405,10 @@ pub(crate) fn valid_for_stop(root: &Path, config: &Config) -> bool {
     let Ok(canonical) = fs::canonicalize(root) else {
         return false;
     };
-    if safe != canonical {
+    let Ok(canonical_safe) = fs::canonicalize(&safe) else {
+        return false;
+    };
+    if canonical_safe != canonical {
         return false;
     }
     check_inner(

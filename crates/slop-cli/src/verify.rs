@@ -1,13 +1,16 @@
-//! Experimental POSIX command verification. This is not a sandbox.
-#[cfg(unix)]
-mod posix {
+//! Experimental command verification. This is not a sandbox.
+#[cfg(any(unix, windows))]
+mod imp {
     use crate::{baseline_edit::safe_root, config::Config, receipt, safe_write, Options};
     use serde_json::{Map, Value};
     use slop_core::baseline::{js_trim, js_whitespace};
+    #[cfg(unix)]
+    use std::os::unix::process::CommandExt;
+    #[cfg(windows)]
+    use std::os::windows::process::CommandExt;
     use std::{
         fs,
         io::{self, Read, Write},
-        os::unix::process::CommandExt,
         path::{Component, Path, PathBuf},
         process::{Child, Command, Stdio},
         sync::mpsc,
@@ -34,7 +37,9 @@ mod posix {
     fn check_dir(root: &Path, create: bool) -> Result<(), String> {
         let dir = root.join(".stop-ai-slop");
         match fs::symlink_metadata(&dir) {
-            Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => Ok(()),
+            Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {
+                slop_core::stable_file::require_existing_path(&dir)
+            }
             Ok(_) => Err(".stop-ai-slop must be a real directory".into()),
             Err(e) if e.kind() == io::ErrorKind::NotFound && create => {
                 fs::create_dir(&dir).map_err(|e| e.to_string())?;
@@ -164,15 +169,23 @@ mod posix {
     enum Message {
         Output(bool, Result<Vec<u8>, String>),
     }
-    fn reader<R: Read + Send + 'static>(mut pipe: R, err: bool, tx: mpsc::Sender<Message>) {
+    fn reader<R: Read + Send + 'static>(
+        mut pipe: R,
+        err: bool,
+        tx: mpsc::Sender<Message>,
+        limit: usize,
+    ) {
         thread::spawn(move || {
             let mut out = Vec::new();
             let mut buf = [0; 8192];
             let result = loop {
                 match pipe.read(&mut buf) {
                     Ok(0) => break Ok(out),
-                    Ok(n) if out.len() + n > MAX_OUTPUT => {
-                        break Err("verification output exceeds 8 MiB per stream".into())
+                    Ok(n) if out.len() + n > limit => {
+                        break Err(format!(
+                            "verification output exceeds {} MiB per stream",
+                            limit / (1024 * 1024)
+                        ))
                     }
                     Ok(n) => out.extend_from_slice(&buf[..n]),
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -182,6 +195,7 @@ mod posix {
             let _ = tx.send(Message::Output(err, result));
         });
     }
+    #[cfg(unix)]
     fn terminate(child: &mut Child, running: bool) {
         if running {
             // Best effort only: descendants may leave the shell's process group.
@@ -198,6 +212,44 @@ mod posix {
             let _ = child.wait();
         }
     }
+    #[cfg(windows)]
+    fn terminate(child: &mut Child, running: bool) {
+        if running {
+            let system_root = std::env::var_os("SystemRoot")
+                .or_else(|| std::env::var_os("SYSTEMROOT"))
+                .map(PathBuf::from);
+            let taskkill = system_root.map_or_else(
+                || PathBuf::from("taskkill.exe"),
+                |root| root.join("System32").join("taskkill.exe"),
+            );
+            let pid = child.id().to_string();
+            if let Ok(mut killer) = Command::new(taskkill)
+                .args(["/PID", &pid, "/T", "/F"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
+                let started = Instant::now();
+                loop {
+                    match killer.try_wait() {
+                        Ok(Some(_)) => break,
+                        Ok(None) if started.elapsed() < Duration::from_secs(2) => {
+                            thread::sleep(Duration::from_millis(10));
+                        }
+                        Ok(None) => {
+                            let _ = killer.kill();
+                            let _ = killer.wait();
+                            break;
+                        }
+                        Err(_) => break,
+                    }
+                }
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
     pub(crate) struct CommandOutput {
         pub code: i32,
         pub stdout: Vec<u8>,
@@ -206,14 +258,43 @@ mod posix {
         pub signaled: bool,
     }
     pub(crate) fn command(cmd: &str, root: &Path, timeout: u64) -> Result<CommandOutput, String> {
+        command_with_limit(cmd, root, timeout, MAX_OUTPUT)
+    }
+    pub(crate) fn command_with_limit(
+        cmd: &str,
+        root: &Path,
+        timeout: u64,
+        output_limit: usize,
+    ) -> Result<CommandOutput, String> {
         let started = Instant::now();
-        let mut child = Command::new("/bin/sh")
-            .args(["-c", cmd])
+        #[cfg(unix)]
+        let mut shell = Command::new("/bin/sh");
+        #[cfg(unix)]
+        shell.args(["-c", cmd]).process_group(0);
+        #[cfg(windows)]
+        let shell_path = std::env::var_os("ComSpec")
+            .or_else(|| std::env::var_os("COMSPEC"))
+            .unwrap_or_else(|| "cmd.exe".into());
+        #[cfg(windows)]
+        let cmd_shell = Path::new(&shell_path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| {
+                name.eq_ignore_ascii_case("cmd") || name.eq_ignore_ascii_case("cmd.exe")
+            });
+        #[cfg(windows)]
+        let mut shell = Command::new(shell_path);
+        #[cfg(windows)]
+        if cmd_shell {
+            shell.args(["/d", "/s", "/c"]).raw_arg(format!("\"{cmd}\""));
+        } else {
+            shell.args(["-c", cmd]);
+        }
+        let mut child = shell
             .current_dir(root)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .process_group(0)
             .spawn()
             .map_err(|e| format!("cannot start shell: {e}"))?;
         let (tx, rx) = mpsc::channel();
@@ -221,8 +302,14 @@ mod posix {
             child.stdout.take().ok_or("stdout unavailable")?,
             false,
             tx.clone(),
+            output_limit,
         );
-        reader(child.stderr.take().ok_or("stderr unavailable")?, true, tx);
+        reader(
+            child.stderr.take().ok_or("stderr unavailable")?,
+            true,
+            tx,
+            output_limit,
+        );
         let mut stdout = None;
         let mut stderr = None;
         let mut status = None;
@@ -285,6 +372,9 @@ mod posix {
         })
     }
     fn execute(options: &Options) -> Result<u8, String> {
+        if options.format != "text" {
+            return Err("--verify supports text output only".into());
+        }
         let root = safe_root()?;
         let config = Config::load(&root)?;
         let path = target(&root, options.receipt_path.as_deref())?;
@@ -371,12 +461,12 @@ mod posix {
         }
     }
 }
-#[cfg(unix)]
-pub(crate) use self::posix::command;
-#[cfg(unix)]
-pub use self::posix::run;
-#[cfg(not(unix))]
+#[cfg(any(unix, windows))]
+pub(crate) use self::imp::command_with_limit;
+#[cfg(any(unix, windows))]
+pub use self::imp::run;
+#[cfg(not(any(unix, windows)))]
 pub fn run(_options: &crate::Options) -> u8 {
-    eprintln!("slop-gate: native --verify is POSIX-only; use Node");
+    eprintln!("slop-gate: native --verify is unsupported on this platform; use Node");
     2
 }

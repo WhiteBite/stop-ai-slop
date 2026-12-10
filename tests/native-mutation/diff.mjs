@@ -22,10 +22,9 @@ try {
     const cases = plan(...args); assert.deepEqual(cases.map((m) => [m.lineNo, m.op]), [[2, "and-to-or"]])
   }
   assert.deepEqual(JSON.parse(run("--staged", "--mutation-plan", "--format", "json").stdout), plan("--staged"))
-  if (process.platform !== "win32") {
-    const res = run("--staged", "--mutate", "--test-cmd", "grep -q '&&' a.js")
-    assert.equal(res.status, 0, res.stderr); assert.match(res.stdout, /killed 1\/1/)
-  }
+  const mutationCmd = process.platform === "win32" ? 'findstr /C:"&&" a.js >nul' : "grep -q '&&' a.js"
+  const res = run("--staged", "--mutate", "--test-cmd", mutationCmd)
+  assert.equal(res.status, 0, res.stderr); assert.match(res.stdout, /killed 1\/1/)
   writeFileSync(join(root, "a.js"), "const x = a === b;\nconst y = flag && value;\nconst z = changed !== b;\n")
   let out = run("--mutation-plan", "--staged"); assert.equal(out.status, 2); assert.match(out.stderr, /differs from staged/)
   assert.deepEqual(plan("--diff", "HEAD").map((m) => m.lineNo), [2, 3])

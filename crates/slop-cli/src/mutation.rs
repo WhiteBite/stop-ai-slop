@@ -6,14 +6,12 @@ use crate::{
 use regress::Regex;
 use serde_json::{json, Value};
 use slop_core::baseline::js_trim;
-#[cfg(unix)]
 use slop_core::{Finding, Severity};
 use slop_format::sanitize_snippet;
-#[cfg(unix)]
 use slop_format::{fails_gate, findings_to_text, to_agent, to_rdjson, to_sarif, AgentOptions};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::{fs, path::PathBuf};
 
 struct Op {
@@ -27,9 +25,9 @@ struct Mutant {
     op: String,
     before: String,
     after: String,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
     mutated_line: String,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
     source_hash: String,
 }
 fn operators() -> Result<Vec<Op>, String> {
@@ -174,7 +172,11 @@ fn blank_strings_and_comments(lines: &[&str], py: bool) -> Vec<Vec<u8>> {
                 continue;
             }
             if py && (bytes[k..].starts_with(b"\"\"\"") || bytes[k..].starts_with(b"'''")) {
-                template_end = Some(if bytes[k] == b'"' { &b"\"\"\""[..] } else { &b"'''"[..] });
+                template_end = Some(if bytes[k] == b'"' {
+                    &b"\"\"\""[..]
+                } else {
+                    &b"'''"[..]
+                });
                 for t in 0..3 {
                     masked[k + t] = b' ';
                 }
@@ -281,7 +283,11 @@ fn diff_selection(
     Ok(result)
 }
 
-fn plan(root: &Path, options: &Options, config: &Config) -> Result<(Vec<Mutant>, Option<usize>), String> {
+fn plan(
+    root: &Path,
+    options: &Options,
+    config: &Config,
+) -> Result<(Vec<Mutant>, Option<usize>), String> {
     let selection = options
         .mutation_scope
         .as_ref()
@@ -368,8 +374,10 @@ fn plan(root: &Path, options: &Options, config: &Config) -> Result<(Vec<Mutant>,
     }
     // Round-robin across sorted files keeps the mutant mix representative instead of draining the first file.
     per_file.sort_by(|a, b| slop_core::cmp_js_strings(&a.0, &b.0));
-    let mut queues: Vec<std::collections::VecDeque<Mutant>> =
-        per_file.into_iter().map(|(_, v)| v.into_iter().collect()).collect();
+    let mut queues: Vec<std::collections::VecDeque<Mutant>> = per_file
+        .into_iter()
+        .map(|(_, v)| v.into_iter().collect())
+        .collect();
     // Budget is max+1 so truncation stays detectable by the caller.
     let budget = max.saturating_add(1);
     let mut result = Vec::new();
@@ -408,7 +416,7 @@ fn plan_output(items: &[Mutant], options: &Options) {
         println!("slop-gate: mutation plan: {} candidates", items.len());
     }
 }
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn findings_output(findings: &[Finding], options: &Options) {
     let out = match options.format.as_str() {
         "json" => to_rdjson(findings),
@@ -427,12 +435,13 @@ fn findings_output(findings: &[Finding], options: &Options) {
     println!("{out}");
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod workspace {
     use super::*;
+    #[cfg(unix)]
+    use std::os::unix::fs::DirBuilderExt;
     use std::{
         env,
-        os::unix::fs::DirBuilderExt,
         time::{SystemTime, UNIX_EPOCH},
     };
     const SKIP: &[&str] = &[
@@ -453,6 +462,7 @@ mod workspace {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
+    #[cfg(unix)]
     fn pid_alive(pid: i32) -> bool {
         unsafe extern "C" {
             fn kill(pid: i32, sig: i32) -> i32;
@@ -463,6 +473,32 @@ mod workspace {
         }
         // ESRCH is the only proof the owner is gone; EPERM and other errors keep the directory.
         std::io::Error::last_os_error().raw_os_error() != Some(3)
+    }
+    #[cfg(windows)]
+    fn pid_alive(pid: i32) -> bool {
+        use std::ffi::c_void;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+            fn CloseHandle(handle: *mut c_void) -> i32;
+            fn GetLastError() -> u32;
+        }
+        const QUERY_LIMITED: u32 = 0x1000;
+        const ERROR_INVALID_PARAMETER: u32 = 87;
+        let Ok(pid) = u32::try_from(pid) else {
+            return true;
+        };
+        // SAFETY: the handle returned by OpenProcess is either null or owned here and closed once.
+        let handle = unsafe { OpenProcess(QUERY_LIMITED, 0, pid) };
+        if !handle.is_null() {
+            // SAFETY: handle was returned by OpenProcess and is not reused after closing.
+            unsafe {
+                CloseHandle(handle);
+            }
+            return true;
+        }
+        // SAFETY: GetLastError is thread-local and takes no arguments.
+        (unsafe { GetLastError() }) != ERROR_INVALID_PARAMETER
     }
     // Only a dead owner pid proves an orphan; live pids and unreadable entries keep their directories.
     fn sweep_orphans(parent: &Path) {
@@ -479,7 +515,7 @@ mod workspace {
             let Ok(meta) = fs::symlink_metadata(&path) else {
                 continue;
             };
-            if !meta.is_dir() || meta.file_type().is_symlink() {
+            if !meta.is_dir() || is_link(&meta) {
                 continue;
             }
             let owner_path = path.join("owner");
@@ -516,7 +552,13 @@ mod workspace {
                 "slop-mutation-{}-{stamp}-{index}",
                 std::process::id()
             ));
-            match fs::DirBuilder::new().mode(0o700).create(&path) {
+            #[cfg(windows)]
+            let builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            let mut builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            builder.mode(0o700);
+            match builder.create(&path) {
                 Ok(()) => {
                     let temp = Temp(path);
                     fs::write(temp.0.join("owner"), std::process::id().to_string())
@@ -528,6 +570,17 @@ mod workspace {
             }
         }
         Err("cannot allocate temporary directory".into())
+    }
+    fn is_link(meta: &fs::Metadata) -> bool {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            meta.file_attributes() & 0x400 != 0
+        }
+        #[cfg(unix)]
+        {
+            meta.file_type().is_symlink()
+        }
     }
     fn copy_tree(
         src: &Path,
@@ -553,7 +606,7 @@ mod workspace {
             let source = entry.path();
             let dest = dst.join(name);
             let meta = fs::symlink_metadata(&source).map_err(|e| e.to_string())?;
-            if meta.file_type().is_symlink() {
+            if is_link(&meta) {
                 return Err(format!("symlink in workspace: {}", source.display()));
             }
             if meta.is_dir() {
@@ -632,8 +685,9 @@ mod workspace {
         let baseline = temp.0.join("baseline");
         copy(&seed, &baseline)?;
         let timeout = options.mutation_timeout_ms.unwrap_or(30_000);
-        let baseline_out = crate::verify::command(cmd, &baseline, timeout)
-            .map_err(|e| format!("baseline: {e}"))?;
+        let baseline_out =
+            crate::verify::command_with_limit(cmd, &baseline, timeout, 4 * 1024 * 1024)
+                .map_err(|e| format!("baseline: {e}"))?;
         if baseline_out.signaled {
             return Err("mutation baseline shell was terminated by a signal".into());
         }
@@ -651,7 +705,7 @@ mod workspace {
             copy(&seed, &dir)?;
             let path = dir.join(&m.rel);
             mutate_file(&path, m)?;
-            let result = crate::verify::command(cmd, &dir, timeout)
+            let result = crate::verify::command_with_limit(cmd, &dir, timeout, 4 * 1024 * 1024)
                 .map_err(|e| format!("{}:{} {}: {e}", m.rel, m.line, m.op))?;
             fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
             if result.signaled {
@@ -721,7 +775,10 @@ fn execute(options: &Options) -> Result<u8, String> {
     }
     if options.format == "text" {
         if let Some(lines) = scoped_lines {
-            println!("slop-gate: mutate: {} mutants from {lines} changed lines", items.len());
+            println!(
+                "slop-gate: mutate: {} mutants from {lines} changed lines",
+                items.len()
+            );
         }
         if truncated {
             println!(
@@ -730,14 +787,14 @@ fn execute(options: &Options) -> Result<u8, String> {
             );
         }
     }
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     {
         workspace::execute(&root, options, &items, &config)
     }
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = items;
-        Err("native --mutate is POSIX-only; use Node".into())
+        Err("native --mutate is unsupported on this platform; use Node".into())
     }
 }
 pub fn run(options: &Options) -> u8 {
