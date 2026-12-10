@@ -619,6 +619,20 @@
       ]
     },
     {
+      "script": "skill/scripts/rust/gen-unused-ignore-fixtures.mjs",
+      "directInputs": [
+        "skill/scripts/lib/run-generator.mjs",
+        "skill/scripts/src/integrity/unused-ignores.mjs",
+        "skill/scripts/src/layers/shared/suppression.mjs",
+        "skill/scripts/src/markers.mjs",
+        "skill/scripts/src/profiles.mjs",
+        "skill/scripts/src/runtime/classify.mjs"
+      ],
+      "outputs": [
+        "tests/oracle/v2-unused-ignore-directives.tsv"
+      ]
+    },
+    {
       "script": "skill/scripts/rust/gen-type-discipline-fixtures.mjs",
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",

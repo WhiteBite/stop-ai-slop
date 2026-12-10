@@ -25,6 +25,7 @@ mod stop_guard;
 mod stop_guard_data;
 mod stop_transcript;
 mod ui_snapshot;
+mod unused_ignores;
 mod verify;
 
 use slop_core::{
@@ -95,6 +96,7 @@ struct Options {
     allow_local_paths: bool,
     hook_failure: String,
     epistemic: bool,
+    report_unused_ignores: bool,
 }
 
 enum MutationScope {
@@ -199,6 +201,7 @@ fn default_options() -> Options {
         allow_local_paths: false,
         hook_failure: "closed".into(),
         epistemic: false,
+        report_unused_ignores: false,
     }
 }
 
@@ -224,7 +227,6 @@ const UNSUPPORTED_FLAGS: &[&str] = &[
     "--cache",
     "--import",
     "--path-base",
-    "--report-unused-ignores",
 ];
 
 fn parse_options() -> Result<Options, String> {
@@ -259,11 +261,6 @@ fn parse_options() -> Result<Options, String> {
         if let Some(flag) = arg.strip_prefix("--") {
             let flag = format!("--{}", flag.split('=').next().unwrap_or(""));
             if UNSUPPORTED_FLAGS.contains(&flag.as_str()) {
-                if flag == "--report-unused-ignores" {
-                    return Err(
-                        "unsupported native option: --report-unused-ignores; unused-ignore detection requires re-scanning neutralized sources through the comment and integrity engines, which the native scan pipeline does not implement yet — use the Node CLI for this mode; see docs/NATIVE_MODE_MATRIX.md".into(),
-                    );
-                }
                 return Err(unsupported_native_option(&flag));
             }
         }
@@ -310,6 +307,7 @@ fn parse_options() -> Result<Options, String> {
         options.hook_failure = hook_failure;
     }
     options.integrity = has("--integrity");
+    options.report_unused_ignores = has("--report-unused-ignores");
     options.harness = has("--harness");
     options.arch = has("--arch");
     options.drift = has("--drift");
@@ -872,6 +870,9 @@ fn scan_in(root: &Path, options: &Options) -> Result<Option<Vec<Finding>>, Strin
     }
     if options.integrity {
         return integrity_scan(&root, options, &config, input);
+    }
+    if options.report_unused_ignores {
+        return unused_ignores::scan(&root, options, &config);
     }
     scan_l1(&root, options, &config, input)
 }

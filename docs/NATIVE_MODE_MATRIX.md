@@ -41,7 +41,6 @@ Status legend:
 | `--cache` | refused | Node no-op, see decisions below |
 | `--import` | refused | Node scan/baseline-prune import paths |
 | `--path-base` | refused | Node output path base cwd/repo |
-| `--report-unused-ignores` | refused | Node-only mode |
 
 ## Baseline editing
 
@@ -66,6 +65,7 @@ Status legend:
 | --- | --- | --- |
 | `--arch` | implemented | `main.rs:365` |
 | `--integrity` | implemented | `main.rs:363` |
+| `--report-unused-ignores` | implemented | `main.rs`, `unused_ignores.rs`; neutralized re-scan through the comment and integrity engines, byte-compared against Node in `tests/native-unused-ignores/test.mjs` |
 | `--drift` | implemented | `main.rs:366` |
 | `--clones` | implemented | `main.rs:409` |
 | `--harness` | implemented | `main.rs:364` |
@@ -82,10 +82,10 @@ Status legend:
 
 | Flag | Native status | Evidence / restriction |
 | --- | --- | --- |
-| `--ui` | partial | static checks only, `main.rs:402` |
+| `--ui` | partial | static checks plus browser render findings when `--render` is present, `main.rs`, `slop-ui/src/render.rs` |
 | `--before` / `--kept` | partial | file-scope static snapshots, text output only, mutually exclusive, `main.rs:403-408,436-448` |
-| `--render` | refused | real gap — browser rendering, see decisions below |
-| `--cdp` | refused | real gap — CDP wiring capture, see decisions below |
+| `--render` | partial | live CDP render audit at 375/1280 px against plaintext browser-level `ws` or `http` endpoints; TLS transport is rejected explicitly, `slop-ui/src/render.rs` |
+| `--cdp` | partial | endpoint selector for `--render`; browser-level ws URLs are accepted, page-level ws URLs are rejected, TLS transport is rejected explicitly |
 
 ## Prose
 
@@ -211,18 +211,21 @@ rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
    a Rust binary shelling out to a Node CLI for its own core analysis
    inverts the migration. If external engines are ever wanted in native,
    they should be a new explicit surface, not parity with this flag value.
-3. **`--render` / `--cdp`** — a real gap. The strategy keeps the browser/CDP
-   UI machinery in Node, and native UI stays static-only until a deliberate
-   decision on browser automation in Rust. Tracked in `docs/V4_REMAINING.md`
-   (UI row); not waived.
-4. **`--report-unused-ignores`** — a real scan-engine gap, not a modifier.
-   Detection re-scans each file with its suppression directives neutralized
-   through both the comment detector and the integrity checker, then matches
-   findings against directive scopes (`integrity/unused-ignores.mjs`). The
-   Rust suppression module parses directives for masking but does not expose
-   the extraction/neutralization pipeline, and slop-integrity has no
-   directive-blind recheck mode. Refused with a dedicated feature-specific
-   error until ported in a scan-engine wave.
+3. **`--render` / `--cdp`** — ported as a localhost-oriented plaintext CDP
+   client in `slop-ui/src/render.rs`: bounded HTTP endpoint discovery,
+   websocket handshake/framing/masking, throwaway-target isolation,
+   frame/loader load matching, snapshot validation and the render finding
+   evaluator. Real-browser parity is exercised by
+   `tests/native-ui-render/test.mjs`. TLS-proxied `https`/`wss` CDP endpoints
+   remain an explicit native restriction: Chrome/Edge do not expose TLS CDP
+   themselves, and a zero-dependency TLS implementation is out of scope.
+4. **`--report-unused-ignores`** — ported in the scan-engine wave.
+   `slop_core::suppression` exposes the extraction/neutralization pipeline
+   (`extract_ignore_directives`, `neutralize_directive_lines`) with the
+   layered known-rule test, and `unused_ignores.rs` re-scans neutralized
+   sources through the comment detector and the directive-blind integrity
+   recheck (`FileOptions::ignore_directives`), matching findings against
+   directive scopes exactly like `integrity/unused-ignores.mjs`.
 5. **`--self-test` / `--bench` / `--bench-write` / `--audit`** — internal
    validation surfaces, not user-facing CLI. Recommendation: validation-only,
    permanently excluded from the public parity contract. Native refusal is
@@ -231,7 +234,7 @@ rewriting, trusted receipt v2 and `--verify --attest` machinery, MCP lint.
    baselines, so porting them buys nothing.
 
 `tests/native-compat/triage.mjs` compares the classification with every
-current Node `KNOWN_FLAGS` entry, checks that each of the 25 refused flags
+current Node `KNOWN_FLAGS` entry, checks that each of the 12 refused flags
 fails with exit 2, empty stdout and an `unsupported native option` stderr
 message even beside `--version`, and exercises the Node help and
 unused-ignore alternatives. It does not prove semantic parity, real client

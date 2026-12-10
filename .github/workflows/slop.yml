@@ -204,6 +204,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-launcher.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-harness/test.mjs target/release/stop-ai-slop
+      - run: node skill/scripts/ci-annotate.mjs node tests/native-unused-ignores/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs target/release/stop-ai-slop
       - run: node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs target/release/stop-ai-slop
@@ -271,6 +272,7 @@ jobs:
       - run: node skill/scripts/rust/gen-format-catalog.mjs --check
       - run: node skill/scripts/rust/gen-generated-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-suppression-fixtures.mjs --check
+      - run: node skill/scripts/rust/gen-unused-ignore-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-security-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-marker-scan-fixtures.mjs --check
       - run: node skill/scripts/rust/gen-comment-regex.mjs --check
@@ -380,6 +382,7 @@ jobs:
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stop-transcript.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-hook/stdin-path.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-harness/test.mjs "$bin"
+          node skill/scripts/ci-annotate.mjs node tests/native-unused-ignores/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-baseline/test.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/baseline/coship-regression.mjs "$bin"
           node skill/scripts/ci-annotate.mjs node tests/native-fix/test.mjs "$bin"

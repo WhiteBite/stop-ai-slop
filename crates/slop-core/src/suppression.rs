@@ -288,3 +288,147 @@ pub fn collect_suppressions_with_model(
     }
     result
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IgnoreKind {
+    Next,
+    Line,
+    File,
+}
+
+impl IgnoreKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Next => "next",
+            Self::Line => "line",
+            Self::File => "file",
+        }
+    }
+}
+
+/// One `stop-ai-slop-ignore-*` directive for the unused-ignore report.
+#[derive(Debug, Clone)]
+pub struct IgnoreDirective {
+    pub line_no: usize,
+    pub kind: IgnoreKind,
+    pub ids: Vec<String>,
+    pub raw: String,
+}
+
+// layer catalogs are prefix-namespaced; comment-catalog ids match exactly (Node layeredKnownRule)
+fn layered_known_rule(id: &str) -> bool {
+    find_core_rule(id).is_some()
+        || id == "arch/forbidden-capability"
+        || ["ui/", "prose/", "meta/", "context/", "integrity/", "arch/", "drift/", "clone/", "harness/"]
+            .iter()
+            .any(|prefix| id.starts_with(prefix))
+}
+
+// Port of Node parseDirective reduced to the live id set; dead directives yield an empty set.
+fn parse_live_ids(raw_tail: &str) -> Vec<String> {
+    let mut tail = raw_tail;
+    for closer in ["*/", "-->", "--}}"] {
+        let trimmed = tail.trim_end_matches(js_whitespace);
+        if let Some(rest) = trimmed.strip_suffix(closer) {
+            tail = &tail[..rest.len()];
+            break;
+        }
+    }
+    let (list_part, reason) = match tail.find("--") {
+        Some(idx) => {
+            let mut reason = &tail[idx + 2..];
+            for closer in ["*/", "-->"] {
+                let trimmed = reason.trim_end_matches(js_whitespace);
+                if let Some(rest) = trimmed.strip_suffix(closer) {
+                    reason = &reason[..rest.len()];
+                }
+            }
+            (
+                js_trim(&tail[..idx]),
+                Some(js_trim(reason).to_owned()),
+            )
+        }
+        None => (js_trim(tail), None),
+    };
+    let tokens: Vec<_> = list_part
+        .split(|c: char| js_whitespace(c) || c == ',')
+        .filter(|t| !t.is_empty())
+        .collect();
+    let mut ids: Vec<String> = Vec::new();
+    let mut unknown = 0usize;
+    for t in &tokens {
+        if is_rule_id(t) && layered_known_rule(t) {
+            if !ids.iter().any(|id| id == t) {
+                ids.push((*t).to_owned());
+            }
+        } else {
+            unknown += 1;
+        }
+    }
+    let list_ok = !tokens.is_empty() && tokens.len() <= MAX_DIRECTIVE_RULE_IDS && unknown == 0;
+    let valid = list_ok
+        && match &reason {
+            None => false,
+            Some(r) => !reason_is_weak(r),
+        };
+    let legacy_ok = list_ok && !ids.is_empty();
+    if valid || legacy_ok { ids } else { Vec::new() }
+}
+
+/// Port of Node extractDirectives: every directive head in scan order, dead ones included.
+pub fn extract_ignore_directives(lines: &[&str], profile: &Profile) -> Vec<IgnoreDirective> {
+    let mut classifier = crate::slop_classify::SlopClassifier::new(profile);
+    let mut out = Vec::new();
+    for (i, raw) in lines.iter().enumerate() {
+        let class = classifier.classify(raw);
+        if class.doc || class.literal {
+            continue;
+        }
+        let line_class = LineClass {
+            doc: class.doc,
+            literal: class.literal,
+        };
+        let Some((kind, tail)) = directive(raw, line_class, profile) else {
+            continue;
+        };
+        let kind = match kind {
+            Kind::Next => IgnoreKind::Next,
+            Kind::Line => IgnoreKind::Line,
+            Kind::File => IgnoreKind::File,
+        };
+        out.push(IgnoreDirective {
+            line_no: i + 1,
+            kind,
+            ids: parse_live_ids(tail),
+            raw: (*raw).to_owned(),
+        });
+    }
+    out
+}
+
+/// Port of Node neutralizeDirectiveLines: directive lines blanked, inline directives cut off.
+pub fn neutralize_directive_lines(
+    lines: &[&str],
+    directives: &[IgnoreDirective],
+    profile: &Profile,
+) -> Vec<String> {
+    let indexes: HashSet<usize> = directives.iter().map(|d| d.line_no - 1).collect();
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            if !indexes.contains(&i) {
+                return (*line).to_owned();
+            }
+            if is_comment_line(line, profile) {
+                return String::new();
+            }
+            if let Some(m) = inline_marker_at(line, profile) {
+                return line[..m.byte_offset]
+                    .trim_end_matches(js_whitespace)
+                    .to_owned();
+            }
+            String::new()
+        })
+        .collect()
+}

@@ -3,6 +3,7 @@ excludePaths:
   - crates/slop-prose/vendor/node-zlib
   - tests/quality-corpus
   - tests/native-fix
+  - tests/native-unused-ignores
 
 # Dogfood policy (docs/TECH_DEBT.md): these integrity classes are intentional
 # idioms in this repo, downgraded to advisory — reported, never gate-blocking.

@@ -9,8 +9,8 @@ import { KNOWN_FLAGS } from "../../skill/scripts/src/runtime/cli.mjs"
 
 // Classification is about dispatch, not semantic equivalence of implementations.
 // Buckets mirror docs/NATIVE_MODE_MATRIX.md.
-const accepted = `--explain --policy --strict --annotations --fix-suggestions --staged --diff --fix --dry-run --baseline-write --baseline-prune --force --merge --reset --detbench --stdin-path --mcp --format --lang --version --arch --integrity --drift --clones --harness --ui --before --kept --verify --cmd --verify-timeout-ms --check-receipt --receipt --max-age --mutate --test-cmd --max-mutants --mutation-timeout-ms --prose --rhythm --pr-body --commit-msg --input --hotspots --near-clones --terse --max-file-lines --max-dir-entries --max-function-lines --arch-engine --layers --clone-min-lines --doctor --install --install-hooks --install-rules --uninstall --uninstall-hooks --uninstall-rules --epistemic --allow-local-paths --hook-failure`.split(" ")
-const refused = `--self-test --bench --bench-write --audit --pre-tool --help --render --cdp --stop-check --no-receipt-required --cache --report-unused-ignores --ecosystem --import --path-base`.split(" ")
+const accepted = `--explain --policy --strict --annotations --fix-suggestions --staged --diff --fix --dry-run --baseline-write --baseline-prune --force --merge --reset --detbench --stdin-path --mcp --format --lang --version --arch --integrity --drift --clones --harness --ui --before --kept --verify --cmd --verify-timeout-ms --check-receipt --receipt --max-age --mutate --test-cmd --max-mutants --mutation-timeout-ms --prose --rhythm --pr-body --commit-msg --input --hotspots --near-clones --terse --max-file-lines --max-dir-entries --max-function-lines --arch-engine --layers --clone-min-lines --doctor --install --install-hooks --install-rules --uninstall --uninstall-hooks --uninstall-rules --epistemic --allow-local-paths --hook-failure --report-unused-ignores`.split(" ")
+const refused = `--self-test --bench --bench-write --audit --pre-tool --help --render --cdp --stop-check --no-receipt-required --cache --ecosystem --import --path-base`.split(" ")
 assert.equal(new Set([...accepted, ...refused]).size, accepted.length + refused.length, "duplicate flag classification")
 assert.deepEqual([...accepted, ...refused].sort(), [...KNOWN_FLAGS].sort(), "new Node flags require an explicit native disposition")
 const bin = resolve(process.argv[2] ?? "target/debug/stop-ai-slop")
@@ -31,7 +31,7 @@ try {
     assert.equal(out.stdout, "", flag)
     assert.ok(out.stderr.includes(`unsupported native option: ${flag}`), `${flag}: ${out.stderr}`)
   }
-  for (const args of [["-h"], ["--render=https://example.invalid"], ["--ui", "--render", "https://example.invalid"], ["--ui", "--cdp", "ws://example.invalid"], ["--report-unused-ignores", "."]]) {
+  for (const args of [["-h"], ["--render=https://example.invalid"], ["--ui", "--render", "https://example.invalid"], ["--ui", "--cdp", "ws://example.invalid"]]) {
     const out = run(bin, args, { PATH: join(dir, "no-programs") })
     assert.equal(out.status, 2, args.join(" ")); assert.equal(out.stdout, ""); assert.match(out.stderr, /unsupported native option/)
   }
