@@ -15,32 +15,28 @@ pub struct Token {
     /// Flag name for Flag, command word for Command, path for Positional.
     pub text: String,
     pub value: Option<String>,
-    pub index: usize,
 }
 
 impl Token {
-    fn flag(flag: &str, value: Option<String>, index: usize) -> Self {
+    fn flag(flag: &str, value: Option<String>) -> Self {
         Token {
             kind: TokenKind::Flag,
             text: flag.to_owned(),
             value,
-            index,
         }
     }
-    fn positional(value: String, index: usize) -> Self {
+    fn positional(value: String) -> Self {
         Token {
             kind: TokenKind::Positional,
             text: value,
             value: None,
-            index,
         }
     }
-    fn command(value: &str, index: usize) -> Self {
+    fn command(value: &str) -> Self {
         Token {
             kind: TokenKind::Command,
             text: value.to_owned(),
             value: None,
-            index,
         }
     }
 }
@@ -381,17 +377,17 @@ pub fn lex_argv(argv: &[String]) -> Result<Vec<Token>, String> {
                     "slop-gate: legacy scan command is only valid as the first argument".into(),
                 );
             }
-            tokens.push(Token::command("scan", i));
+            tokens.push(Token::command("scan"));
             i += 1;
             continue;
         }
         if !end_of_options && raw == "-h" {
-            tokens.push(Token::flag("--help", None, i));
+            tokens.push(Token::flag("--help", None));
             i += 1;
             continue;
         }
         if !end_of_options && raw == "-V" {
-            tokens.push(Token::flag("--version", None, i));
+            tokens.push(Token::flag("--version", None));
             i += 1;
             continue;
         }
@@ -417,7 +413,7 @@ pub fn lex_argv(argv: &[String]) -> Result<Vec<Token>, String> {
                     }
                     values_seen.push(flag);
                 }
-                tokens.push(Token::flag(flag, Some(value), i));
+                tokens.push(Token::flag(flag, Some(value)));
                 i += 1;
                 continue;
             }
@@ -425,7 +421,7 @@ pub fn lex_argv(argv: &[String]) -> Result<Vec<Token>, String> {
                 if eq.is_some() {
                     return Err(format!("slop-gate: {flag} does not take a value"));
                 }
-                tokens.push(Token::flag(flag, None, i));
+                tokens.push(Token::flag(flag, None));
                 i += 1;
                 continue;
             }
@@ -436,7 +432,7 @@ pub fn lex_argv(argv: &[String]) -> Result<Vec<Token>, String> {
         } else {
             raw.to_owned()
         };
-        tokens.push(Token::positional(value, i));
+        tokens.push(Token::positional(value));
         i += 1;
     }
     Ok(tokens)
@@ -516,13 +512,6 @@ pub fn validate_lexed_values(tokens: &[Token]) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-pub fn tokenize(argv: &[String], cwd: &Path) -> Result<Vec<Token>, String> {
-    let expanded = expand_subcommand(argv, cwd)?;
-    let tokens = lex_argv(&expanded)?;
-    validate_lexed_values(&tokens)?;
-    Ok(tokens)
 }
 
 const OUTPUT_FLAGS: &[&str] = &["--strict", "--annotations", "--terse", "--format"];
@@ -672,9 +661,7 @@ fn conflicting_error(a: &str, b: &str) -> String {
 #[derive(Debug)]
 pub struct Semantics {
     pub mode: String,
-    pub explicit_scan: bool,
     pub positionals: Vec<String>,
-    pub scope: Vec<String>,
 }
 
 pub fn validate_command_semantics(tokens: &[Token]) -> Result<Semantics, String> {
@@ -796,9 +783,7 @@ pub fn validate_command_semantics(tokens: &[Token]) -> Result<Semantics, String>
     }
     Ok(Semantics {
         mode,
-        explicit_scan,
         positionals,
-        scope: scope.iter().map(|s| (*s).to_owned()).collect(),
     })
 }
 
