@@ -61,12 +61,12 @@
    "fpr": 0
   },
   "prose/pr-slop": {
-   "tp": 10,
-   "fn": 6,
+   "tp": 16,
+   "fn": 0,
    "fp": 0,
    "tn": 16,
    "precision": 1,
-   "recall": 0.625,
+   "recall": 1,
    "fpr": 0
   },
   "prose/rhythm-monotony": {
@@ -159,28 +159,7 @@
  "disagreements": [
   {
    "id": "prose-pos-en-028",
-   "rule": "prose/pr-slop",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-en-028",
    "rule": "prose/ai-rhetoric",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-025",
-   "rule": "prose/pr-slop",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-027",
-   "rule": "prose/pr-slop",
    "label": "slop",
    "fired": false,
    "reason": null
@@ -188,27 +167,6 @@
   {
    "id": "prose-pos-ru-028",
    "rule": "prose/ai-rhetoric",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-029",
-   "rule": "prose/pr-slop",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-030",
-   "rule": "prose/pr-slop",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-031",
-   "rule": "prose/pr-slop",
    "label": "slop",
    "fired": false,
    "reason": null

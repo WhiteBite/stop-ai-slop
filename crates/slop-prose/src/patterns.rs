@@ -12,9 +12,9 @@ pub const HYPE_WORDS_RE: (&str, &str) = ("\\b(?:seamless|seamlessly|robust|compr
 #[rustfmt::skip]
 pub const PR_TEMPLATE_RE: (&str, &str) = ("\\[(?:describe\\s+changes|insert\\s+summary|add\\s+description)[^\\]]*\\]|^\\s*(?:TBD|TODO:\\s*fill\\s+PR)\\s*$", "i");
 #[rustfmt::skip]
-pub const PR_FILLER_RE: (&str, &str) = ("\\b(?:this\\s+pr\\s+makes\\s+various\\s+improvements|updated\\s+files\\s+as\\s+requested|various\\s+bug\\s+fixes\\s+and\\s+improvements|comprehensive\\s+overhaul\\s+of)\\b", "i");
+pub const PR_FILLER_RE: (&str, &str) = ("\\b(?:this\\s+pr\\s+makes\\s+various\\s+improvements|updated\\s+files\\s+as\\s+requested|various\\s+bug\\s+fixes\\s+and\\s+improvements|comprehensive\\s+overhaul\\s+of|this\\s+change\\s+improves\\s+overall)\\b|(?:внес[её]ны\\s+различные\\s+улучшения|обновлены\\s+файлы\\s+по\\s+запросу|различные\\s+исправления\\s+и\\s+улучшения|комплексн(?:ая|ое|ой)\\s+переработка)", "i");
 #[rustfmt::skip]
-pub const PR_UNVERIFIED_PASS_RE: (&str, &str) = ("\\ball\\s+tests\\s+pass(?:ed|ing)?\\b", "i");
+pub const PR_UNVERIFIED_PASS_RE: (&str, &str) = ("\\b(?:all\\s+)?tests?\\s+pass(?:ed|ing)?(?:\\s+locally)?\\b|(?:все\\s+тесты\\s+проходят|проверка\\s+(?:завершилась\\s+успешно|проходит))", "i");
 #[rustfmt::skip]
 pub const PR_CMD_EVIDENCE_RE: (&str, &str) = ("```|`[^`]*(?:test|jest|vitest|pytest|cargo|npm|node|go\\s+test|selftest)[^`]*`|\\b(?:npm\\s+test|pytest|cargo\\s+test|go\\s+test|vitest|jest|--self-test)\\b", "i");
 #[rustfmt::skip]
