@@ -173,7 +173,8 @@ fn parse_allow(line: &str) -> Option<HashSet<String>> {
         .next()
         .map(|r| String::from_utf16_lossy(&units[r]))
         .unwrap_or_default();
-    let body = js_trim(&body);
+    let body = js_trim(&body).split("--").next().unwrap_or_default();
+    let body = js_trim(body);
     if body.is_empty() {
         return Some(HashSet::from(["*".to_owned()]));
     }
