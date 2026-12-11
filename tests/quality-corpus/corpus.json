@@ -10271,7 +10271,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-triad-negation",
@@ -10305,7 +10307,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-kancelyarit-exact",
@@ -10340,7 +10344,9 @@
    "prose/diff-anchored-doc": "slop",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-key-aspect",
@@ -10375,7 +10381,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-delve",
@@ -10417,7 +10425,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-triad-negation",
@@ -10452,7 +10462,9 @@
    "prose/diff-anchored-doc": "slop",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-kancelyarit-exact",
@@ -10487,7 +10499,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-key-aspect",
@@ -10521,7 +10535,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-delve",
@@ -10564,7 +10580,9 @@
    "prose/diff-anchored-doc": "slop",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-triad-negation",
@@ -10599,7 +10617,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-kancelyarit-exact",
@@ -10633,7 +10653,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-key-aspect",
@@ -10668,7 +10690,9 @@
    "prose/diff-anchored-doc": "slop",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-delve",
@@ -10711,7 +10735,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-triad-negation",
@@ -10745,7 +10771,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-kancelyarit-exact",
@@ -10780,7 +10808,9 @@
    "prose/diff-anchored-doc": "slop",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-key-aspect",
@@ -10815,7 +10845,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-delve",
@@ -10851,7 +10883,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -10887,7 +10921,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -10923,7 +10959,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -10959,7 +10997,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -10995,7 +11035,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -11031,7 +11073,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -11067,7 +11111,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -11103,7 +11149,9 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -11569,7 +11617,9 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "slop",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-great-question",
@@ -11599,7 +11649,9 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "slop",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-language-model"
@@ -11626,7 +11678,9 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "slop",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "copy-wrapper"
@@ -11655,7 +11709,9 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "slop",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ai-referrer-url"
@@ -11686,7 +11742,9 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "slop",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "markdown-link-residue-rst"
@@ -11717,7 +11775,9 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "slop",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "clean"
   },
   "patterns": [
    "ru-want-me",
@@ -11727,6 +11787,294 @@
   "register": "docs",
   "provenance": "author-generated-ai",
   "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-ru-density-001",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Эксплуатация платформы доставки",
+   "",
+   "Данный конвейер является ключевым компонентом устойчивой эксплуатации. Он позволяет командам контролировать каждый релиз, обеспечивает предсказуемую обработку ошибок и является единой точкой операционных решений.",
+   "",
+   "В рамках реализации данной схемы сервис позволяет явно описывать намерение, обеспечивает проверку ограничений и является источником аудита для последующего анализа. Данный подход позволяет снизить зависимость от скрытых соглашений, а также обеспечивает воспроизводимое восстановление после сбоя.",
+   "",
+   "При эксплуатации важно наблюдать задержку, число повторов и долю отклонённых операций. Такие сигналы помогают отличить временную деградацию от системной ошибки и выбрать безопасный порядок вмешательства."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "ru-yavlyaetsya-density",
+   "ru-pozvolyaet-density",
+   "ru-obespechivaet-density",
+   "ru-dannyy-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-ru-density-002",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Эксплуатация системы наблюдаемости",
+   "",
+   "Данный контур является ключевым компонентом устойчивой эксплуатации. Он позволяет командам контролировать каждый сигнал, обеспечивает предсказуемую обработку ошибок и является единой точкой операционных решений.",
+   "",
+   "В рамках реализации данной схемы сервис позволяет явно описывать намерение, обеспечивает проверку ограничений и является источником аудита для последующего анализа. Данный подход позволяет снизить зависимость от скрытых соглашений, а также обеспечивает воспроизводимое восстановление после сбоя.",
+   "",
+   "При эксплуатации важно наблюдать задержку, число повторов и долю отклонённых операций. Такие сигналы помогают отличить временную деградацию от системной ошибки и выбрать безопасный порядок вмешательства."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "ru-yavlyaetsya-density",
+   "ru-pozvolyaet-density",
+   "ru-obespechivaet-density",
+   "ru-dannyy-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-ru-density-003",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Эксплуатация службы синхронизации",
+   "",
+   "Данный модуль является ключевым компонентом устойчивой эксплуатации. Он позволяет командам контролировать каждый пакет, обеспечивает предсказуемую обработку ошибок и является единой точкой операционных решений.",
+   "",
+   "В рамках реализации данной схемы сервис позволяет явно описывать намерение, обеспечивает проверку ограничений и является источником аудита для последующего анализа. Данный подход позволяет снизить зависимость от скрытых соглашений, а также обеспечивает воспроизводимое восстановление после сбоя.",
+   "",
+   "При эксплуатации важно наблюдать задержку, число повторов и долю отклонённых операций. Такие сигналы помогают отличить временную деградацию от системной ошибки и выбрать безопасный порядок вмешательства."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "ru-yavlyaetsya-density",
+   "ru-pozvolyaet-density",
+   "ru-obespechivaet-density",
+   "ru-dannyy-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-ru-density-004",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Эксплуатация контроллера доступа",
+   "",
+   "Данный механизм является ключевым компонентом устойчивой эксплуатации. Он позволяет командам контролировать каждый запрос, обеспечивает предсказуемую обработку ошибок и является единой точкой операционных решений.",
+   "",
+   "В рамках реализации данной схемы сервис позволяет явно описывать намерение, обеспечивает проверку ограничений и является источником аудита для последующего анализа. Данный подход позволяет снизить зависимость от скрытых соглашений, а также обеспечивает воспроизводимое восстановление после сбоя.",
+   "",
+   "При эксплуатации важно наблюдать задержку, число повторов и долю отклонённых операций. Такие сигналы помогают отличить временную деградацию от системной ошибки и выбрать безопасный порядок вмешательства."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "ru-yavlyaetsya-density",
+   "ru-pozvolyaet-density",
+   "ru-obespechivaet-density",
+   "ru-dannyy-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-ru-noun-001",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Организация операционного контура",
+   "",
+   "Архитектура сервиса направлена на обеспечение повышения эффективности проведения мониторинга в распределённой среде. Такая формулировка часто выглядит значительной, но не объясняет, какой компонент выполняет работу и как оператор проверяет результат.",
+   "",
+   "На практике координатор сохраняет намерение, воркер подтверждает выполнение, а контроллер сравнивает фактическое состояние с ожидаемым. Разделение обязанностей позволяет расследовать сбои без догадок о скрытых побочных эффектах.",
+   "",
+   "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "slop"
+  },
+  "patterns": [
+   "ru-noun-chain",
+   "deverbal-nominalization"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-ru-noun-002",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Организация операционного контура",
+   "",
+   "Архитектура сервиса направлена на формирование ускорения повышения точности прогнозирования в распределённой среде. Такая формулировка часто выглядит значительной, но не объясняет, какой компонент выполняет работу и как оператор проверяет результат.",
+   "",
+   "На практике координатор сохраняет намерение, воркер подтверждает выполнение, а контроллер сравнивает фактическое состояние с ожидаемым. Разделение обязанностей позволяет расследовать сбои без догадок о скрытых побочных эффектах.",
+   "",
+   "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "slop"
+  },
+  "patterns": [
+   "ru-noun-chain",
+   "deverbal-nominalization"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-ru-noun-003",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Организация операционного контура",
+   "",
+   "Архитектура сервиса направлена на осуществление улучшения эффективности выполнения администрирования в распределённой среде. Такая формулировка часто выглядит значительной, но не объясняет, какой компонент выполняет работу и как оператор проверяет результат.",
+   "",
+   "На практике координатор сохраняет намерение, воркер подтверждает выполнение, а контроллер сравнивает фактическое состояние с ожидаемым. Разделение обязанностей позволяет расследовать сбои без догадок о скрытых побочных эффектах.",
+   "",
+   "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "slop"
+  },
+  "patterns": [
+   "ru-noun-chain",
+   "deverbal-nominalization"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-ru-noun-004",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Организация операционного контура",
+   "",
+   "Архитектура сервиса направлена на обеспечение повышения устойчивости выполнения масштабирования в распределённой среде. Такая формулировка часто выглядит значительной, но не объясняет, какой компонент выполняет работу и как оператор проверяет результат.",
+   "",
+   "На практике координатор сохраняет намерение, воркер подтверждает выполнение, а контроллер сравнивает фактическое состояние с ожидаемым. Разделение обязанностей позволяет расследовать сбои без догадок о скрытых побочных эффектах.",
+   "",
+   "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean",
+   "prose/noun-chain": "slop"
+  },
+  "patterns": [
+   "ru-noun-chain",
+   "deverbal-nominalization"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
   "prose": {
    "rhythm": false
   },
