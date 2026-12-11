@@ -2,6 +2,7 @@
 import { fileURLToPath } from "node:url"
 import { runGenerator } from "./lib/run-generator.mjs"
 import { RULES } from "./src/rules.mjs"
+import { HARNESS_RULES } from "./src/runtime/harness-rules.mjs"
 
 const target = fileURLToPath(new URL("../../crates/slop-core/src/rules.rs", import.meta.url))
 const rustString = (value) => {
@@ -30,6 +31,10 @@ function generate() {
     out.push(`        instead_en: ${rustString(rule.en.instead)},`)
     out.push("    },")
   }
+  out.push("];", "")
+  const layered = [...new Set(HARNESS_RULES.map((rule) => rule.id))].sort()
+  out.push("pub const LAYERED_RULE_IDS: &[&str] = &[")
+  for (const id of layered) out.push(`    ${rustString(id)},`)
   return out.concat("];", "").join("\n")
 }
 

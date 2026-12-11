@@ -115,6 +115,12 @@ pub fn find_core_rule(id: &str) -> Option<&'static RuleMeta> {
     RULES.iter().find(|r| r.id == id)
 }
 
+pub fn is_layered_known_rule(id: &str) -> bool {
+    find_core_rule(id).is_some()
+        || id == "arch/forbidden-capability"
+        || rules::LAYERED_RULE_IDS.contains(&id)
+}
+
 pub fn is_security_rule(id: &str) -> bool {
     matches!(
         id,

@@ -1,4 +1,5 @@
 import { DIRECTIVE_ONLY_RULE_IDS, RULE_BY_ID } from "../../rules.mjs"
+import { HARNESS_RULE_MAP } from "../../runtime/harness-rules.mjs"
 
 // canonical directive grammar: stop-ai-slop-ignore-(next-line|line|file) <id>[,<id>...] -- <reason>
 export const MAX_DIRECTIVE_RULE_IDS = 3
@@ -76,9 +77,8 @@ export function directiveSuppresses(d, model, diffMode) {
   return d.valid || d.legacyOk
 }
 
-// layer catalogs are prefix-namespaced; comment-catalog ids match exactly, junk tokens fail both tests
-export const layeredKnownRule = (id) =>
-  RULE_BY_ID.has(id) || DIRECTIVE_ONLY_RULE_IDS.has(id) || /^(?:ui|prose|meta|context|integrity|arch|drift|clone|harness)\//.test(id)
+// exact ids fail closed: a forward-compatible typo must not validate neighboring suppression ids
+export const layeredKnownRule = (id) => RULE_BY_ID.has(id) || DIRECTIVE_ONLY_RULE_IDS.has(id) || HARNESS_RULE_MAP.has(id)
 
 // alias directives (slop-allow / reflex-override) share the id validation so they cannot bypass with junk ids
 export function validateAliasIds(tokens, knownRule) {

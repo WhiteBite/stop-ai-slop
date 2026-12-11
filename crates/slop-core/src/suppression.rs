@@ -2,7 +2,7 @@
 
 use crate::{
     baseline::{js_trim, js_whitespace},
-    find_core_rule,
+    find_core_rule, is_layered_known_rule,
     profiles::{inline_marker_at, is_comment_line, Profile},
 };
 use std::collections::{HashMap, HashSet};
@@ -315,23 +315,9 @@ pub struct IgnoreDirective {
     pub raw: String,
 }
 
-// layer catalogs are prefix-namespaced; comment-catalog ids match exactly (Node layeredKnownRule)
+// exact ids fail closed: a forward-compatible typo must not validate neighboring suppression ids
 fn layered_known_rule(id: &str) -> bool {
-    find_core_rule(id).is_some()
-        || id == "arch/forbidden-capability"
-        || [
-            "ui/",
-            "prose/",
-            "meta/",
-            "context/",
-            "integrity/",
-            "arch/",
-            "drift/",
-            "clone/",
-            "harness/",
-        ]
-        .iter()
-        .any(|prefix| id.starts_with(prefix))
+    is_layered_known_rule(id)
 }
 
 // Port of Node parseDirective reduced to the live id set; dead directives yield an empty set.

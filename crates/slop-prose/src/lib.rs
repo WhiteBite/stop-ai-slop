@@ -7,7 +7,7 @@ pub mod rhythm;
 use regress::{Match, Range, Regex};
 use slop_core::{
     baseline::{js_trim, js_whitespace},
-    Finding, Severity,
+    is_layered_known_rule, Finding, Severity,
 };
 use std::{collections::HashSet, sync::OnceLock};
 
@@ -219,13 +219,29 @@ fn parse_allow(line: &str) -> Option<(HashSet<String>, AllowKind)> {
     if body.is_empty() {
         return None;
     }
-    Some((
-        body.split(|ch| js_whitespace(ch) || ch == ',')
-            .filter(|v| !v.is_empty())
-            .map(str::to_owned)
-            .collect(),
-        kind,
-    ))
+    let mut ids = HashSet::new();
+    let mut unknown = 0usize;
+    for token in body
+        .split(|ch| js_whitespace(ch) || ch == ',')
+        .filter(|v| !v.is_empty())
+    {
+        let rule_id = token
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && token.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '/' | '-')
+            });
+        if token == "*" || (rule_id && is_layered_known_rule(token)) {
+            ids.insert(token.to_owned());
+        } else {
+            unknown += 1;
+        }
+    }
+    if unknown > 0 || ids.is_empty() || ids.len() > 3 {
+        return None;
+    }
+    Some((ids, kind))
 }
 fn allowed(lines: &[&str], i: usize, rule: &str, file: &HashSet<String>) -> bool {
     let includes = |set: &HashSet<String>| set.contains("*") || set.contains(rule);
