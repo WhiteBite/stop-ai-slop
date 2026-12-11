@@ -38,7 +38,10 @@ const CASES = {
   "sh.sh": "# comment one\n# comment two\nkey: value\n",
   "generated.ts": "// @generated\n// alpha beta\n// gamma delta\nconst g = 1\n",
   "step-empty.ts": "const z = 3 // step 9:\n",
+  "prose.md": "# Notes\n\nIt is worth noting that cache invalidation happens after writes.\n\nСтоит отметить, что данный кэш инвалидируется после записи.\n\nThe gateway retries with bounded backoff. I hope this helps.\n\nI hope this helps.\n\nGreat question — the short answer is that ownership boundaries matter.\n\nSure, here is the migration order:\n\nВажно помнить, что это важно.\n",
 }
+const proseFixtureCases = JSON.parse(readFileSync(join(root, "tests/prose-fix/fixtures.json"), "utf8")).cases
+CASES["prose-fixtures.md"] = `${proseFixtureCases.map((entry) => entry.before).join("\n\n")}\n`
 
 function snapshot(root) {
   const out = {}

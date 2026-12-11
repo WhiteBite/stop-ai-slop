@@ -38,7 +38,7 @@ Status legend:
 | `--strict` | implemented | exit severity and agent/text output, `main.rs:424,1955-1968`, `slop-format/src/lib.rs:235` |
 | `--terse` | implemented | agent output only, `main.rs:425`, `slop-format/src/lib.rs:386-434` |
 | `--annotations` | implemented | text-output workflow annotations, `main.rs`, `slop-format` |
-| `--fix-suggestions` | implemented | scan/stdin-path suggestions, `main.rs`, `fix.rs` |
+| `--fix-suggestions` | implemented | scan/stdin-path suggestions, including safe prose subtraction, `main.rs`, `fix.rs` |
 | `--import` | refused | Node scan/baseline-prune import paths |
 | `--path-base` | refused | Node output path base cwd/repo |
 
@@ -56,7 +56,7 @@ Status legend:
 
 | Flag | Native status | Evidence / restriction |
 | --- | --- | --- |
-| `--fix` | implemented | all 9 FIXABLE_RULES, byte-identical vs Node on the differential corpus (`docs/V4_REMAINING.md:110`), `main.rs:257,1919` |
+| `--fix` | implemented | all 9 FIXABLE_RULES plus safe prose subtraction, byte-identical vs Node on the differential corpus (`docs/V4_REMAINING.md:110`), `main.rs:257,1919` |
 | `--dry-run` | implemented | only valid with `--fix`, `main.rs:324,545-546` |
 
 ## Analysis modes

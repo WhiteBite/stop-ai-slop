@@ -18,6 +18,7 @@ mod mcp_server;
 mod mcp_tool;
 mod mutation;
 mod pre_tool;
+mod prose_autofix;
 mod receipt;
 mod safe_write;
 mod staged_consistency;

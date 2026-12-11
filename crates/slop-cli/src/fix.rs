@@ -330,6 +330,22 @@ fn apply_plan(lines: &[String], plan: &FixPlan) -> Vec<String> {
         .collect()
 }
 
+fn merge_prose_plan(plan: &mut FixPlan, lines: &[String], findings: &[Finding]) {
+    let prose = crate::prose_autofix::plan_prose_fixes(lines, findings);
+    for line in prose.removed {
+        plan.removed.insert(line);
+    }
+    for (line, text) in prose.replaced {
+        if !plan.removed.contains(&line) {
+            plan.replaced.insert(line, text);
+        }
+    }
+    let removed: Vec<_> = plan.removed.iter().copied().collect();
+    for line in removed {
+        plan.replaced.remove(&line);
+    }
+}
+
 const FIX_DIFF_CONTEXT: usize = 2;
 
 /// Node `renderFixDiff`: unified-diff preview with two lines of context.
@@ -437,8 +453,18 @@ fn detect(
         },
         config.suppression_model,
     );
-    if is_generated_file(rel, text, generated)? {
+    let generated_file = is_generated_file(rel, text, generated)?;
+    if generated_file {
         findings.retain(|f| slop_core::is_security_rule(&f.rule));
+    } else if slop_prose::is_prose_file(rel) {
+        findings.extend(slop_prose::check_prose_text(
+            rel,
+            text,
+            &slop_prose::Options {
+                protect_terms: &config.prose_protect_terms,
+                ..Default::default()
+            },
+        ));
     }
     Ok(config.apply(findings))
 }
@@ -487,7 +513,8 @@ fn execute(options: &Options) -> Result<u8, String> {
         let lines: Vec<String> = normalized.split('\n').map(str::to_owned).collect();
         let profile = profile_for(&rel).ok_or("unsupported file profile")?;
         let findings = detect(&rel, text, profile, &config, &generated)?;
-        let plan = plan_fixes(&lines, profile, &findings);
+        let mut plan = plan_fixes(&lines, profile, &findings);
+        merge_prose_plan(&mut plan, &lines, &findings);
         let ops = plan.removed.len()
             + plan
                 .replaced
@@ -634,7 +661,10 @@ pub(crate) fn fix_suggestions(root: &Path, findings: &[Finding]) -> String {
     let mut order: Vec<&str> = Vec::new();
     let mut by_rel: BTreeMap<&str, Vec<&Finding>> = BTreeMap::new();
     for f in findings {
-        if !FIXABLE_RULES.contains(&f.rule.as_str()) {
+        if !FIXABLE_RULES.contains(&f.rule.as_str())
+            && f.rule != "prose/chat-artifact"
+            && f.rule != "prose/ai-rhetoric"
+        {
             continue;
         }
         if !by_rel.contains_key(f.rel.as_str()) {
@@ -656,7 +686,8 @@ pub(crate) fn fix_suggestions(root: &Path, findings: &[Finding]) -> String {
             .or_else(|| slop_core::profiles::by_name("legacy"))
             .expect("legacy profile is always present");
         let owned_findings: Vec<Finding> = file_findings.iter().map(|f| (*f).clone()).collect();
-        let plan = plan_fixes(&lines, profile, &owned_findings);
+        let mut plan = plan_fixes(&lines, profile, &owned_findings);
+        merge_prose_plan(&mut plan, &lines, &owned_findings);
         for f in file_findings {
             if f.line_no < 1 || f.line_no > lines.len() {
                 continue;

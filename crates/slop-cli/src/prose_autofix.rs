@@ -1,0 +1,281 @@
+//! Node-compatible subtractive prose autofix planning.
+use regress::Regex;
+use slop_core::{
+    baseline::{js_trim, js_whitespace},
+    Finding,
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+};
+
+pub(crate) struct ProseFixPlan {
+    pub(crate) removed: BTreeSet<usize>,
+    pub(crate) replaced: BTreeMap<usize, String>,
+}
+
+fn structural_empty() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new("^[\\s>]*(?:[-*+]\\s*)?(?:\\d+[.)]\\s*)?$")
+            .expect("valid structural prose regex")
+    })
+}
+
+fn utf16(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
+
+fn from_utf16(units: &[u16]) -> String {
+    String::from_utf16_lossy(units)
+}
+
+fn compile(pattern: String, flags: &str) -> Option<Regex> {
+    Regex::with_flags(&pattern, flags).ok()
+}
+
+fn has_independent_claim(rest: &str) -> bool {
+    let mut chars: Vec<char> = js_trim(rest).chars().collect();
+    while chars
+        .first()
+        .is_some_and(|c| matches!(c, ')' | ']' | '}' | '"' | '\'' | '»'))
+    {
+        chars.remove(0);
+    }
+    while chars
+        .last()
+        .is_some_and(|c| matches!(c, '(' | '[' | '{' | '"' | '\'' | '«'))
+    {
+        chars.pop();
+    }
+    let text: String = chars.into_iter().collect();
+    let text = js_trim(&text);
+    let has_end = text.chars().any(|c| matches!(c, '.' | '!' | '?' | '…'));
+    let has_tail = text.ends_with(';') || text.ends_with(':');
+    if !has_end && !has_tail {
+        return false;
+    }
+    let mut words = 0usize;
+    let mut in_word = false;
+    for ch in text.chars() {
+        if ch.is_alphanumeric() {
+            if !in_word {
+                words += 1;
+            }
+            in_word = true;
+        } else {
+            in_word = false;
+        }
+    }
+    if words < 2 {
+        return false;
+    }
+    let lower = text.to_lowercase();
+    ![
+        "this is important",
+        "it is important",
+        "this matters",
+        "это очень важно",
+        "это важно",
+    ]
+    .iter()
+    .any(|prefix| lower.starts_with(prefix))
+}
+
+fn structural_or_sentence_prefix(units: &[u16], index: usize) -> bool {
+    let prefix = &units[..index];
+    if structural_empty()
+        .find_from_ucs2(prefix, 0)
+        .next()
+        .is_some()
+    {
+        return true;
+    }
+    let text = from_utf16(prefix);
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = chars.len();
+    while i > 0 && js_whitespace(chars[i - 1]) {
+        i -= 1;
+    }
+    if i == chars.len() {
+        return false;
+    }
+    while i > 0 && matches!(chars[i - 1], ')' | ']' | '}' | '"' | '\'' | '»') {
+        i -= 1;
+    }
+    i > 0 && matches!(chars[i - 1], '.' | '!' | '?')
+}
+
+fn capitalize_first(text: &str) -> String {
+    for (index, ch) in text.char_indices() {
+        if ch.is_alphabetic() {
+            let upper: String = ch.to_uppercase().collect();
+            return format!(
+                "{}{}{}",
+                &text[..index],
+                upper,
+                &text[index + ch.len_utf8()..]
+            );
+        }
+    }
+    text.to_owned()
+}
+
+fn excise_frame(line: &str, frame_source: &str) -> Option<String> {
+    let units = utf16(line);
+    let re = compile(format!("{frame_source}[\\s,;:—–-]*"), "giu")?;
+    for m in re.find_from_ucs2(&units, 0) {
+        let range = m.range.clone();
+        if !structural_or_sentence_prefix(&units, range.start) {
+            continue;
+        }
+        let rest = from_utf16(&units[range.end..]);
+        if !has_independent_claim(&rest) {
+            continue;
+        }
+        let mut out = units[..range.start].to_vec();
+        out.extend(capitalize_first(&rest).encode_utf16());
+        return Some(from_utf16(&out));
+    }
+    None
+}
+
+fn delete_standalone_sentence(line: &str, sentence_source: &str) -> Option<String> {
+    const PREFIX: &str = "^([\\s>]*(?:[-*+]\\s+|\\d+[.)]\\s+)?)";
+    let units = utf16(line);
+    let body = format!("(?:{sentence_source})");
+    let sole = compile(format!("{PREFIX}{body}[.!?]?[ \\t]*$"), "iu")?;
+    if sole.find_from_ucs2(&units, 0).next().is_some() {
+        return Some(String::new());
+    }
+    let leading = compile(format!("{PREFIX}({body}[.!?][ \\t]+)"), "iu")?;
+    if let Some(m) = leading.find_from_ucs2(&units, 0).next() {
+        let range = m.range.clone();
+        let prefix = m.captures.first().and_then(|capture| capture.clone())?;
+        let mut out = units[..range.start].to_vec();
+        out.extend_from_slice(&units[prefix]);
+        out.extend_from_slice(&units[range.end..]);
+        return Some(from_utf16(&out));
+    }
+    let middle = compile(format!("([.!?]\\s+){body}[.!?][ \\t]+"), "iu")?;
+    if let Some(m) = middle.find_from_ucs2(&units, 0).next() {
+        let range = m.range.clone();
+        let separator = m.captures.first().and_then(|capture| capture.clone())?;
+        let mut out = units[..range.start].to_vec();
+        out.extend_from_slice(&units[separator]);
+        out.extend_from_slice(&units[range.end..]);
+        return Some(from_utf16(&out));
+    }
+    let trailing = compile(format!("([.!?]\\s+){body}[.!?][ \\t]*$"), "iu")?;
+    if let Some(m) = trailing.find_from_ucs2(&units, 0).next() {
+        let range = m.range.clone();
+        let separator = m.captures.first().and_then(|capture| capture.clone())?;
+        let mut out = units[..range.start].to_vec();
+        out.extend_from_slice(&units[separator]);
+        out.extend_from_slice(&units[range.end..]);
+        return Some(from_utf16(&out).trim_end().to_owned());
+    }
+    None
+}
+
+fn tag_of(finding: &Finding) -> &str {
+    finding
+        .reason
+        .as_deref()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("")
+}
+
+fn sentence_artifact(tag: &str) -> Option<&'static str> {
+    Some(match tag {
+        "en-hope-helps" => "\\bi\\s+hope\\s+this\\s+helps\\b",
+        "en-certainly" => "\\bcertainly\\b",
+        "en-would-you-like" => "\\bwould\\s+you\\s+like\\s+me\\s+to\\b[^.!?]*",
+        "en-let-me-know" => "\\blet\\s+me\\s+know\\s+if\\s+you\\s+(?:need|have)\\b[^.!?]*",
+        "en-any-questions" => "\\bif\\s+you\\s+have\\s+any\\s+(?:further\\s+)?questions\\b",
+        "ru-hope-helps" => "надеюсь[,.]?\\s+это\\s+поможет",
+        "ru-want-me" => "хотите,\\s*я\\s+[^.!?]*",
+        "ru-any-questions" => "если\\s+у\\s+вас\\s+(?:есть|возникнут|остались)\\s+вопросы",
+        "en-great-question" => "\\bgreat\\s+question\\b",
+        "ru-great-question" => "отличный\\s+вопрос",
+        _ => return None,
+    })
+}
+
+fn frame_artifact(tag: &str) -> Option<&'static str> {
+    Some(match tag {
+        "en-great-question" => "\\bgreat\\s+question\\b",
+        "ru-great-question" => "отличный\\s+вопрос",
+        "en-sure-here" => "\\bsure[,!]?\\s+here(?:\\s+is|'s|\\s+are)\\b",
+        _ => return None,
+    })
+}
+
+const THROAT_CLEARING_FRAMES: &[&str] = &[
+    "\\bit\\s+is\\s+worth\\s+noting\\s+that\\b",
+    "стоит\\s+отметить\\s*,\\s*что(?![\\p{L}\\p{N}])",
+    "важно\\s+(?:понимать|помнить|отметить)\\s*,?\\s*что(?![\\p{L}\\p{N}])",
+    "как\\s+мы\\s+видим\\s*,",
+    "таким\\s+образом,?\\s+можно\\s+сделать\\s+вывод\\s*,?\\s*что(?![\\p{L}\\p{N}])",
+];
+
+fn prose_line_fix(line: &str, finding: &Finding) -> Option<String> {
+    let tag = tag_of(finding);
+    if finding.rule == "prose/chat-artifact" {
+        if let Some(sentence) = sentence_artifact(tag) {
+            if let Some(deleted) = delete_standalone_sentence(line, sentence) {
+                return Some(deleted);
+            }
+        }
+        if let Some(frame) = frame_artifact(tag) {
+            return excise_frame(line, frame);
+        }
+        return None;
+    }
+    if finding.rule == "prose/ai-rhetoric"
+        && matches!(tag, "throat-clearing" | "ru-hollow" | "ru-kancelyarit")
+    {
+        for frame in THROAT_CLEARING_FRAMES {
+            if let Some(fixed) = excise_frame(line, frame) {
+                return Some(fixed);
+            }
+        }
+    }
+    None
+}
+
+/// Node `planProseFixes`: independent per-line subtraction with sequential findings.
+pub(crate) fn plan_prose_fixes(lines: &[String], findings: &[Finding]) -> ProseFixPlan {
+    let mut plan = ProseFixPlan {
+        removed: BTreeSet::new(),
+        replaced: BTreeMap::new(),
+    };
+    let mut by_line: BTreeMap<usize, Vec<&Finding>> = BTreeMap::new();
+    for finding in findings {
+        if finding.rule != "prose/chat-artifact" && finding.rule != "prose/ai-rhetoric" {
+            continue;
+        }
+        by_line.entry(finding.line_no).or_default().push(finding);
+    }
+    for (line_no, line_findings) in by_line {
+        let original = lines.get(line_no - 1).map(String::as_str).unwrap_or("");
+        let mut current = original.to_owned();
+        for finding in line_findings {
+            let Some(fixed) = prose_line_fix(&current, finding) else {
+                continue;
+            };
+            current = fixed;
+            if current.is_empty() {
+                break;
+            }
+        }
+        if current.is_empty() {
+            plan.removed.insert(line_no);
+        } else if current != original {
+            plan.replaced.insert(line_no, current);
+        }
+    }
+    plan
+}

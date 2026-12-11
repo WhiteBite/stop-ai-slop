@@ -101,6 +101,12 @@
       "rule": "prose/ai-rhetoric",
       "before": "Важно помнить, что.",
       "after": null
+    },
+    {
+      "id": "adversarial-ru-hollow-claim",
+      "rule": "prose/ai-rhetoric",
+      "before": "Важно помнить, что это важно.",
+      "after": null
     }
   ]
 }
