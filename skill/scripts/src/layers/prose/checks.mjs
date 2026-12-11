@@ -171,6 +171,54 @@ function maskProseLine(line, protectTerms = []) {
   return out
 }
 
+function isSoftWrappableProseLine(masked) {
+  const trimmed = masked.trim()
+  return trimmed !== "" && !/^(?:[-*+]\s+|\d+[.)]\s+|>)/.test(trimmed)
+}
+
+export function joinSoftWrappedProseEntries(entries) {
+  const groups = []
+  let current = null
+  const flush = () => {
+    if (current !== null) groups.push(current)
+    current = null
+  }
+  for (const entry of entries) {
+    const piece = entry.masked.trim()
+    const contiguous = current !== null && entry.idx === current.endIdx + 1
+    if (!isSoftWrappableProseLine(entry.masked) || !contiguous) {
+      flush()
+      if (!isSoftWrappableProseLine(entry.masked)) continue
+    }
+    if (current === null) current = { idx: entry.idx, endIdx: entry.idx, masked: "", segments: [] }
+    const start = current.masked.length === 0 ? 0 : current.masked.length + 1
+    current.masked += `${start === 0 ? "" : " "}${piece}`
+    current.segments.push({ idx: entry.idx, start, end: start + piece.length })
+    current.endIdx = entry.idx
+  }
+  flush()
+  return groups
+}
+
+function computeSoftWrappedRhetoricHits(entries, directHitLines) {
+  const hits = []
+  for (const entry of joinSoftWrappedProseEntries(entries)) {
+    for (const pat of [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS]) {
+      const re = new RegExp(pat.re.source, pat.re.flags.replaceAll("g", ""))
+      const match = re.exec(entry.masked)
+      if (match === null) continue
+      const start = match.index
+      const end = start + match[0].length
+      const involved = entry.segments.filter((segment) => start < segment.end && end > segment.start)
+      if (involved.length < 2 || involved.some((segment) => directHitLines.has(segment.idx))) continue
+      const first = entry.segments.find((segment) => start >= segment.start && start < segment.end) ?? involved[0]
+      hits.push({ idx: first.idx, tag: pat.tag, match: match[0] })
+      break
+    }
+  }
+  return hits
+}
+
 function computeRhythmFindings(rel, proseLines) {
   const text = proseLines.join("\n").trim()
   const words = text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []
@@ -280,7 +328,9 @@ function densitySignalWeight(pat, count, wordCount) {
   return Math.min(AGGREGATE_DENSITY_MAX_WEIGHT, rateIntensity, countIntensity)
 }
 
-export function computeAggregateProseScore(maskedLines) {
+export function computeAggregateProseScoreFromEntries(entries) {
+  const logicalEntries = joinSoftWrappedProseEntries(entries)
+  const maskedLines = logicalEntries.map((entry) => entry.masked)
   const text = maskedLines.join("\n")
   const words = text.match(WORD_TOKEN_RE) ?? []
   const signalWeights = new Map()
@@ -334,10 +384,15 @@ export function computeAggregateProseScore(maskedLines) {
   }
 }
 
+export function computeAggregateProseScore(maskedLines) {
+  return computeAggregateProseScoreFromEntries(maskedLines.map((masked, idx) => ({ idx, masked })))
+}
+
 export function computeDocumentFindings(rel, entries, lines, fileAllows) {
   const findings = []
   if (entries.length === 0) return findings
-  const text = entries.map((e) => e.masked).join("\n")
+  const logicalEntries = joinSoftWrappedProseEntries(entries)
+  const text = logicalEntries.map((e) => e.masked).join("\n")
   const words = text.match(WORD_TOKEN_RE) ?? []
   const pushDoc = (rule, idx, reason) => {
     if (isAllowedLine(lines, idx, rule, fileAllows, ALLOW_PROSE_RE)) return
@@ -349,7 +404,7 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
       const count = (text.match(pat.re) ?? []).length
       if (count < DENSITY_MIN_COUNT || count * pat.per < pat.threshold * words.length) continue
       const lineRe = new RegExp(pat.re.source, "i")
-      const first = entries.find((e) => lineRe.test(e.masked))
+      const first = logicalEntries.find((e) => lineRe.test(e.masked))
       if (first) {
         pushDoc("prose/ai-density", first.idx, `${pat.tag}: ${count} occurrences in ${words.length} words (>= ${pat.threshold} per ${pat.per})`)
       }
@@ -386,7 +441,7 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
     }
   }
 
-  const aggregate = computeAggregateProseScore(entries.map((e) => e.masked))
+  const aggregate = computeAggregateProseScoreFromEntries(entries)
   if (aggregate.constructCount >= 1 && aggregate.score >= AGGREGATE_SCORE_THRESHOLD) {
     const parts = [...aggregate.signals, ...aggregate.uniformity].join(",")
     pushDoc(
@@ -440,6 +495,7 @@ export function checkProseText(rel, text, opts = {}) {
   const scissorsIndex = opts.commitMsg ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
   const isCommitArtifactLine = (idx) => !opts.commitMsg || ((scissorsIndex === -1 || idx < scissorsIndex) && !(lines[idx] ?? "").trim().startsWith("#"))
   let boldRun = []
+  const directRhetoricHitLines = new Set()
 
   const flushBoldRun = () => {
     if (boldRun.length >= 4) {
@@ -485,6 +541,7 @@ export function checkProseText(rel, text, opts = {}) {
       const m = pat.re.exec(masked)
       if (m !== null) {
         push("prose/ai-rhetoric", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`)
+        directRhetoricHitLines.add(i)
         rhetoricHit = true
         break
       }
@@ -494,6 +551,7 @@ export function checkProseText(rel, text, opts = {}) {
         const m = pat.re.exec(masked)
         if (m !== null) {
           push("prose/ai-rhetoric", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`)
+          directRhetoricHitLines.add(i)
           break
         }
       }
@@ -539,6 +597,10 @@ export function checkProseText(rel, text, opts = {}) {
     }
   }
   flushBoldRun()
+
+  for (const hit of computeSoftWrappedRhetoricHits(proseBodyEntries, directRhetoricHitLines)) {
+    push("prose/ai-rhetoric", hit.idx, `${hit.tag}: ${hit.match.trim().slice(0, 60)}`)
+  }
 
   const artifactEntries = lines.map((line, idx) => ({ line, idx })).filter(({ idx }) => isCommitArtifactLine(idx))
   const artifactText = artifactEntries.map(({ line }) => line).join("\n")

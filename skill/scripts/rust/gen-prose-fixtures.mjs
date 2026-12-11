@@ -105,6 +105,9 @@ const samples = [
   ["Moreover, scanner validates input tokens before every release review.", ...Array(7).fill("The scanner validates input tokens before every release review.")].join(" "),
   "It’s not just fast — it’s reliable.",
   "“It is worth noting that this is reliable.”",
+  "It is worth noting\nthat cache validation is deterministic.",
+  "It is worth noting\n# Title\nthat cache validation is deterministic.",
+  "The implementation is not just\na convenience, but a foundation. The implementation is not just\nautomation, but a catalyst. The implementation is not just\na dashboard, but a lever. Operators validate ownership, rollback, evidence, and rollout state before release.",
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]

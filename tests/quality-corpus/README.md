@@ -166,6 +166,13 @@ already explicit in punctuation-sensitive constructs; quote normalization can
 only reduce hits inside quotation marks, while apostrophe normalization closes
 the `It’s`/`it's` evasion without altering human-visible reporting.
 
+Soft-wrapped plain Markdown paragraphs are joined with spaces for construct and
+density matching, while findings are reported at the first physical line of the
+matched construct. Blank lines, headings, tables, fences, lists, and blockquotes
+remain boundaries; list continuations are therefore still outside the hard-wrap
+scope. This deliberately covers ordinary paragraph wrapping without turning
+independent list items or unrelated blocks into one logical sentence.
+
 EN density design measurement: `it is worth noting that` remains a binary
 rhetoric hit because the corpus has 11 positive occurrences and zero human hits;
 density gating would only lose recall. The hard `not just X, but Y` form has a
