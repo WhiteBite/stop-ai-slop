@@ -67,6 +67,54 @@
       "after": "The migration order:"
     },
     {
+      "id": "fingerprint-copy-wrapper",
+      "rule": "prose/ai-fingerprint",
+      "before": "ChatGPT said: The gateway validates tokens.",
+      "after": "The gateway validates tokens."
+    },
+    {
+      "id": "fingerprint-copy-wrapper-only",
+      "rule": "prose/ai-fingerprint",
+      "before": "Copilot said:",
+      "after": ""
+    },
+    {
+      "id": "fingerprint-oaicite-braced",
+      "rule": "prose/ai-fingerprint",
+      "before": "Retrieval quality depends on coverage oaicite:{{turn0search0}}.",
+      "after": "Retrieval quality depends on coverage."
+    },
+    {
+      "id": "fingerprint-oaicite-bracket",
+      "rule": "prose/ai-fingerprint",
+      "before": "Text with 【oaicite:0】 inline citation.",
+      "after": "Text with inline citation."
+    },
+    {
+      "id": "fingerprint-dagger-bare",
+      "rule": "prose/ai-fingerprint",
+      "before": "Source copied †source from the web.",
+      "after": "Source copied from the web."
+    },
+    {
+      "id": "fingerprint-dagger-bracket",
+      "rule": "prose/ai-fingerprint",
+      "before": "Text 【4:0†source】 inline.",
+      "after": "Text inline."
+    },
+    {
+      "id": "fingerprint-referrer-single-param",
+      "rule": "prose/ai-fingerprint",
+      "before": "See https://example.com/docs/?utm_source=chatgpt.com for details.",
+      "after": "See https://example.com/docs/ for details."
+    },
+    {
+      "id": "fingerprint-referrer-keeps-params",
+      "rule": "prose/ai-fingerprint",
+      "before": "See https://example.com/docs/?q=1&utm_source=claude&x=2.",
+      "after": "See https://example.com/docs/?q=1&x=2."
+    },
+    {
       "id": "adversarial-empty-throat-frame",
       "rule": "prose/ai-rhetoric",
       "before": "It is worth noting that.",
@@ -106,6 +154,12 @@
       "id": "adversarial-ru-hollow-claim",
       "rule": "prose/ai-rhetoric",
       "before": "Важно помнить, что это важно.",
+      "after": null
+    },
+    {
+      "id": "adversarial-oaicite-discussion",
+      "rule": "prose/ai-fingerprint",
+      "before": "The oaicite token format is documented here.",
       "after": null
     }
   ]

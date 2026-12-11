@@ -27,6 +27,18 @@ const THROAT_CLEARING_FRAMES = [
   String.raw`таким\s+образом,?\s+можно\s+сделать\s+вывод\s*,?\s*что(?![\p{L}\p{N}])`,
 ]
 
+const COPY_WRAPPER = String.raw`(?:chatgpt|gemini|copilot)\s+said\s*:[ \t]*`
+const OAICITE_TOKENS = [
+  String.raw`【[^】\n]{0,80}oaicite(?::[^】\n]{0,80})?】`,
+  String.raw`oaicite:\{\{[^{}\n]{1,80}\}\}`,
+]
+const DAGGER_TOKENS = [
+  String.raw`【[^】\n]{0,80}†source[^】\n]{0,80}】`,
+  String.raw`†source\b`,
+]
+const AI_URL_FIX_RE = /https?:\/\/\S+/g
+const AI_UTM_PARAM_RE = /^utm_source=(?:chatgpt\.com|openai|claude|perplexity|copilot|gemini)/i
+
 function tagOf(finding) {
   return String(finding.reason ?? "").split(":", 1)[0]
 }
@@ -82,6 +94,68 @@ function exciseFrame(line, frameSource) {
   return null
 }
 
+function deleteCopyWrapper(line) {
+  const re = new RegExp(`${STRUCTURAL_PREFIX}${COPY_WRAPPER}`, "iu")
+  const m = re.exec(line)
+  if (m === null) return null
+  const rest = line.slice(m.index + m[0].length)
+  if (rest.trim() === "") return ""
+  if (!hasIndependentClaim(rest)) return null
+  return m[1] + capitalizeFirstLetter(rest)
+}
+
+function removeTokenSpan(text, start, end) {
+  let before = text.slice(0, start)
+  let after = text.slice(end)
+  if (/^[ \t]/.test(after) && /[ \t]$/.test(before)) after = after.replace(/^[ \t]+/, "")
+  else if ((after === "" || /^[.,;:!?)\]}»]/.test(after)) && /[ \t]$/.test(before)) before = before.replace(/[ \t]+$/, "")
+  return before + after
+}
+
+function exciseExactTokens(line, sources) {
+  let current = line
+  let changed = false
+  for (const source of sources) {
+    for (;;) {
+      const m = new RegExp(source, "i").exec(current)
+      if (m === null) break
+      current = removeTokenSpan(current, m.index, m.index + m[0].length)
+      changed = true
+    }
+  }
+  return changed ? current : null
+}
+
+function trailingUrlPunctuation(url) {
+  let end = url.length
+  while (end > 0 && /[),.;:]/.test(url[end - 1])) end--
+  return [url.slice(0, end), url.slice(end)]
+}
+
+function stripAiReferrerUrl(url) {
+  const [core, suffix] = trailingUrlPunctuation(url)
+  const hashAt = core.indexOf("#")
+  const beforeHash = hashAt === -1 ? core : core.slice(0, hashAt)
+  const hash = hashAt === -1 ? "" : core.slice(hashAt)
+  const queryAt = beforeHash.indexOf("?")
+  if (queryAt === -1) return url
+  const head = beforeHash.slice(0, queryAt)
+  const params = beforeHash.slice(queryAt + 1).split("&")
+  const kept = params.filter((param) => !AI_UTM_PARAM_RE.test(param))
+  if (kept.length === params.length) return url
+  return head + (kept.length > 0 ? `?${kept.join("&")}` : "") + hash + suffix
+}
+
+function stripAiReferrers(line) {
+  let changed = false
+  const fixed = line.replace(AI_URL_FIX_RE, (url) => {
+    const stripped = stripAiReferrerUrl(url)
+    if (stripped !== url) changed = true
+    return stripped
+  })
+  return changed ? fixed : null
+}
+
 export function proseLineFix(line, finding) {
   const tag = tagOf(finding)
   if (finding.rule === "prose/chat-artifact") {
@@ -100,6 +174,12 @@ export function proseLineFix(line, finding) {
       if (fixed !== null) return fixed
     }
   }
+  if (finding.rule === "prose/ai-fingerprint") {
+    if (tag === "copy-wrapper") return deleteCopyWrapper(line)
+    if (tag === "oaicite-citation") return exciseExactTokens(line, OAICITE_TOKENS)
+    if (tag === "dagger-source") return exciseExactTokens(line, DAGGER_TOKENS)
+    if (tag === "ai-referrer-url") return stripAiReferrers(line)
+  }
   return null
 }
 
@@ -108,7 +188,7 @@ export function planProseFixes(lines, findings) {
   const replaced = new Map()
   const byLine = new Map()
   for (const f of findings) {
-    if (f.rule !== "prose/chat-artifact" && f.rule !== "prose/ai-rhetoric") continue
+    if (f.rule !== "prose/chat-artifact" && f.rule !== "prose/ai-rhetoric" && f.rule !== "prose/ai-fingerprint") continue
     const list = byLine.get(f.lineNo)
     if (list === undefined) byLine.set(f.lineNo, [f])
     else list.push(f)

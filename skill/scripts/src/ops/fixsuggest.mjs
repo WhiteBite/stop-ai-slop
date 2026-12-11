@@ -8,7 +8,7 @@ import { readScannable } from "../runtime/diskio.mjs"
 export function fixSuggestions(root, findings) {
   const byRel = new Map()
   for (const f of findings) {
-    if (!FIXABLE_RULES.has(f.rule) && f.rule !== "prose/chat-artifact" && f.rule !== "prose/ai-rhetoric") continue
+    if (!FIXABLE_RULES.has(f.rule) && f.rule !== "prose/chat-artifact" && f.rule !== "prose/ai-rhetoric" && f.rule !== "prose/ai-fingerprint") continue
     const list = byRel.get(f.rel)
     if (list === undefined) byRel.set(f.rel, [f])
     else list.push(f)

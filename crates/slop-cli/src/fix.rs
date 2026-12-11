@@ -664,6 +664,7 @@ pub(crate) fn fix_suggestions(root: &Path, findings: &[Finding]) -> String {
         if !FIXABLE_RULES.contains(&f.rule.as_str())
             && f.rule != "prose/chat-artifact"
             && f.rule != "prose/ai-rhetoric"
+            && f.rule != "prose/ai-fingerprint"
         {
             continue;
         }

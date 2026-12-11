@@ -29,7 +29,7 @@ for (const entry of fixtures) {
 const corpus = JSON.parse(readFileSync(join(root, "tests/quality-corpus/corpus.json"), "utf8"))
 for (const entry of corpus.filter((item) => item.kind === "prose" && item.provenance?.startsWith("git-pre2022:"))) {
   const hits = checkProseText(entry.file, entry.lines.join("\n"), { ...(entry.prose ?? {}), rhythm: true })
-    .filter((finding) => finding.rule === "prose/chat-artifact" || finding.rule === "prose/ai-rhetoric")
+    .filter((finding) => finding.rule === "prose/chat-artifact" || finding.rule === "prose/ai-rhetoric" || finding.rule === "prose/ai-fingerprint")
   const plan = planProseFixes(entry.lines, hits)
   assert.equal(plan.removed.size + plan.replaced.size, 0, `${entry.id}: autofix fired on a human-negative corpus entry`)
 }
