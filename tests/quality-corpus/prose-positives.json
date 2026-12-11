@@ -23,7 +23,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "binary-contrast",
@@ -54,7 +56,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "throat-clearing",
@@ -86,7 +90,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "slop",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "unsourced-weasel",
@@ -118,7 +124,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "leverage",
@@ -157,7 +165,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "binary-contrast",
@@ -189,7 +199,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "slop",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "throat-clearing",
@@ -221,7 +233,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "unsourced-weasel",
@@ -252,7 +266,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "leverage",
@@ -292,7 +308,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "slop",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "binary-contrast",
@@ -324,7 +342,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "throat-clearing",
@@ -355,7 +375,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "unsourced-weasel",
@@ -387,7 +409,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "slop",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "leverage",
@@ -427,7 +451,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "binary-contrast",
@@ -458,7 +484,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "throat-clearing",
@@ -490,7 +518,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "slop",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "unsourced-weasel",
@@ -522,7 +552,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "leverage",
@@ -555,7 +587,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -588,7 +622,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -621,7 +657,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -654,7 +692,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -687,7 +727,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -720,7 +762,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -753,7 +797,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -786,7 +832,9 @@
   "labels": {
    "prose/ai-rhetoric": "slop",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "slop"
+   "prose/rhythm-monotony": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "uniform-cadence",
@@ -817,7 +865,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-pr-filler",
@@ -849,7 +899,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "template-placeholder",
@@ -878,7 +930,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-pr-filler",
@@ -907,7 +961,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "slop",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-pr-filler",
@@ -935,7 +991,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-commit-filler",
@@ -962,7 +1020,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-commit-filler",
@@ -989,7 +1049,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-commit-filler",
@@ -1016,7 +1078,9 @@
   "labels": {
    "prose/pr-slop": "slop",
    "prose/ai-rhetoric": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
   },
   "patterns": [
    "generic-commit-filler",
@@ -1026,6 +1090,1101 @@
   "register": "commit",
   "provenance": "author-generated-ai",
   "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-001",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Аврора Метрики",
+   "",
+   "Аврора Метрики представляет собой комплексное решение для работы с метриками, логами и трассировками. Это не просто система сбора телеметрии — это целостная основа для операционную наблюдаемость. В современном мире технологий командам необходимы решения, которые снижают сложность и повышают эффективность.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "### Ключевые возможности",
+   "",
+   "- **Единое управление**: настройка через целостный интерфейс.",
+   "- **Максимальная надёжность**: предсказуемое поведение при сбоях.",
+   "- **Эффективное внедрение**: интеграция без лишней сложности.",
+   "- **Бесшовное масштабирование**: рост вместе с потребностями организации.",
+   "",
+   "",
+   "Таким образом, Аврора Метрики повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-triad-negation",
+   "ru-modern-world",
+   "buzzword-density"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-002",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Гранит Прокси",
+   "",
+   "Гранит Прокси представляет собой комплексное решение для работы с маршрутизацией запросов. Стоит отметить, что данный подход определяет то, как организация поддерживает управление трафиком. Платформа обеспечивает максимальную надёжность и позволяет эффективно масштабировать процессы.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Гранит Прокси повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-kancelyarit-exact",
+   "hype-adjectives",
+   "buzzword-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-003",
+  "kind": "prose",
+  "file": "blog/post.ru.md",
+  "lines": [
+   "## Форма-Кит",
+   "",
+   "Форма-Кит представляет собой комплексное решение для работы с пользовательскими сценариями. Ключевым аспектом является не только упрощение работы, но и формирование устойчивой основы для масштабирования. В рамках реализации данной платформы команды получают комплексный подход к управлению изменениями.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "Текущая версия была переработана вместо старой реализации цикла синхронизации. История изменений остаётся в журнале изменений, а документация описывает актуальное поведение.",
+   "",
+   "Таким образом, Форма-Кит повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-key-aspect",
+   "ru-implementation-frame",
+   "not-only-near",
+   "diff-exact"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-004",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Сигнал Аналитика",
+   "",
+   "Сигнал Аналитика представляет собой комплексное решение для работы с событийными потоками. Давайте погрузимся в архитектуру решения. Система использует проверенные инженерные принципы и является критически важным для устойчивой эксплуатации компонентом инфраструктуры.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Сигнал Аналитика повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-delve",
+   "ru-critical",
+   "fake-profound"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-005",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Очередь-Оператор",
+   "",
+   "Очередь-Оператор представляет собой комплексное решение для работы с асинхронными заданиями. Это не просто очередь фоновых задач — это целостная основа для надёжное выполнение. В современном мире технологий командам необходимы решения, которые снижают сложность и повышают эффективность.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "### Ключевые возможности",
+   "",
+   "- **Единое управление**: настройка через целостный интерфейс.",
+   "- **Максимальная надёжность**: предсказуемое поведение при сбоях.",
+   "- **Эффективное внедрение**: интеграция без лишней сложности.",
+   "- **Бесшовное масштабирование**: рост вместе с потребностями организации.",
+   "",
+   "",
+   "Таким образом, Очередь-Оператор повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-triad-negation",
+   "ru-modern-world",
+   "buzzword-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-006",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Политика-Студия",
+   "",
+   "Политика-Студия представляет собой комплексное решение для работы с правилами авторизации. Стоит отметить, что данный подход определяет то, как организация поддерживает управление доступом. Платформа обеспечивает максимальную надёжность и позволяет эффективно масштабировать процессы.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "Текущая версия была переработана вместо старой реализации цикла синхронизации. История изменений остаётся в журнале изменений, а документация описывает актуальное поведение.",
+   "",
+   "Таким образом, Политика-Студия повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-kancelyarit-exact",
+   "hype-adjectives",
+   "buzzword-density",
+   "diff-exact"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-007",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Флотлайн",
+   "",
+   "Флотлайн представляет собой комплексное решение для работы с постепенными релизами. Ключевым аспектом является не только упрощение работы, но и формирование устойчивой основы для масштабирования. В рамках реализации данной платформы команды получают комплексный подход к управлению изменениями.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Флотлайн повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-key-aspect",
+   "ru-implementation-frame",
+   "not-only-near"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-008",
+  "kind": "prose",
+  "file": "blog/post.ru.md",
+  "lines": [
+   "## Реестр Схем",
+   "",
+   "Реестр Схем представляет собой комплексное решение для работы с контрактами данных. Давайте погрузимся в архитектуру решения. Система использует проверенные инженерные принципы и является критически важным для устойчивой эксплуатации компонентом инфраструктуры.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Реестр Схем повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-delve",
+   "ru-critical",
+   "fake-profound"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-009",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Коннектор-Раннер",
+   "",
+   "Коннектор-Раннер представляет собой комплексное решение для работы с источниками данных. Это не просто среда выполнения коннекторов — это целостная основа для перемещение данных. В современном мире технологий командам необходимы решения, которые снижают сложность и повышают эффективность.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "Текущая версия была переработана вместо старой реализации цикла синхронизации. История изменений остаётся в журнале изменений, а документация описывает актуальное поведение.",
+   "",
+   "### Ключевые возможности",
+   "",
+   "- **Единое управление**: настройка через целостный интерфейс.",
+   "- **Максимальная надёжность**: предсказуемое поведение при сбоях.",
+   "- **Эффективное внедрение**: интеграция без лишней сложности.",
+   "- **Бесшовное масштабирование**: рост вместе с потребностями организации.",
+   "",
+   "",
+   "Таким образом, Коннектор-Раннер повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-triad-negation",
+   "ru-modern-world",
+   "buzzword-density",
+   "diff-exact"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-010",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Снимок-Менеджер",
+   "",
+   "Снимок-Менеджер представляет собой комплексное решение для работы с рабочими пространствами. Стоит отметить, что данный подход определяет то, как организация поддерживает восстановление состояния. Платформа обеспечивает максимальную надёжность и позволяет эффективно масштабировать процессы.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Снимок-Менеджер повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-kancelyarit-exact",
+   "hype-adjectives",
+   "buzzword-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-011",
+  "kind": "prose",
+  "file": "blog/post.ru.md",
+  "lines": [
+   "## Вектор-Индекс",
+   "",
+   "Вектор-Индекс представляет собой комплексное решение для работы с запросами по эмбеддингам. Ключевым аспектом является не только упрощение работы, но и формирование устойчивой основы для масштабирования. В рамках реализации данной платформы команды получают комплексный подход к управлению изменениями.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Вектор-Индекс повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-key-aspect",
+   "ru-implementation-frame",
+   "not-only-near"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-012",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Инцидент-Ревью",
+   "",
+   "Инцидент-Ревью представляет собой комплексное решение для работы с хронологиями событий. Давайте погрузимся в архитектуру решения. Система использует проверенные инженерные принципы и является критически важным для устойчивой эксплуатации компонентом инфраструктуры.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "Текущая версия была переработана вместо старой реализации цикла синхронизации. История изменений остаётся в журнале изменений, а документация описывает актуальное поведение.",
+   "",
+   "Таким образом, Инцидент-Ревью повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-delve",
+   "ru-critical",
+   "fake-profound",
+   "diff-exact"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-013",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Плагин-Хост",
+   "",
+   "Плагин-Хост представляет собой комплексное решение для работы с возможностями плагинов. Это не просто хост расширений — это целостная основа для изоляцию исполнения. В современном мире технологий командам необходимы решения, которые снижают сложность и повышают эффективность.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "### Ключевые возможности",
+   "",
+   "- **Единое управление**: настройка через целостный интерфейс.",
+   "- **Максимальная надёжность**: предсказуемое поведение при сбоях.",
+   "- **Эффективное внедрение**: интеграция без лишней сложности.",
+   "- **Бесшовное масштабирование**: рост вместе с потребностями организации.",
+   "",
+   "",
+   "Таким образом, Плагин-Хост повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-triad-negation",
+   "ru-modern-world",
+   "buzzword-density"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-014",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Кеш-Губернатор",
+   "",
+   "Кеш-Губернатор представляет собой комплексное решение для работы с кешированными объектами. Стоит отметить, что данный подход определяет то, как организация поддерживает контроль памяти. Платформа обеспечивает максимальную надёжность и позволяет эффективно масштабировать процессы.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Кеш-Губернатор повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-kancelyarit-exact",
+   "hype-adjectives",
+   "buzzword-density"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-015",
+  "kind": "prose",
+  "file": "blog/post.ru.md",
+  "lines": [
+   "## Служба Миграции",
+   "",
+   "Служба Миграции представляет собой комплексное решение для работы с пакетными контрольными точками. Ключевым аспектом является не только упрощение работы, но и формирование устойчивой основы для масштабирования. В рамках реализации данной платформы команды получают комплексный подход к управлению изменениями.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "Текущая версия была переработана вместо старой реализации цикла синхронизации. История изменений остаётся в журнале изменений, а документация описывает актуальное поведение.",
+   "",
+   "Таким образом, Служба Миграции повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-key-aspect",
+   "ru-implementation-frame",
+   "not-only-near",
+   "diff-exact"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-016",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Локальный Поиск",
+   "",
+   "Локальный Поиск представляет собой комплексное решение для работы с пользовательским содержимым. Давайте погрузимся в архитектуру решения. Система использует проверенные инженерные принципы и является критически важным для устойчивой эксплуатации компонентом инфраструктуры.",
+   "",
+   "Архитектура разделяет политику, исполнение и наблюдаемость, поэтому операторы могут анализировать поведение системы без предположений о внутренних деталях. Намерение описывается один раз, проверяется до применения и затем отслеживается через явные переходы состояний.",
+   "",
+   "Таким образом, Локальный Поиск повышает эффективность инженерных процессов и обеспечивает максимальную прозрачность эксплуатации без необходимости сосредоточения знаний у отдельных специалистов."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "ru-delve",
+   "ru-critical",
+   "fake-profound"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-017",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Эксплуатация Флотлайн",
+   "",
+   "Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый сервис согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-018",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Планирование векторного индекса",
+   "",
+   "Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый индекс согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-019",
+  "kind": "prose",
+  "file": "blog/post.ru.md",
+  "lines": [
+   "## Практика внедрения платформы",
+   "",
+   "Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый платформа согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-020",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Эксплуатация коннекторов",
+   "",
+   "Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый коннектор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-021",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Синхронизация политик",
+   "",
+   "Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый политика согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-022",
+  "kind": "prose",
+  "file": "blog/post.ru.md",
+  "lines": [
+   "## Практика разбора надёжности",
+   "",
+   "Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый разбор согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-023",
+  "kind": "prose",
+  "file": "docs/guide.ru.md",
+  "lines": [
+   "## Снимки рабочих пространств",
+   "",
+   "Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый снимок согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-024",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Проекции событий",
+   "",
+   "Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность. Каждый проекция согласует работу через единый операционный процесс. Такой подход повышает надёжность и сохраняет понятную зону ответственности. Реализация обеспечивает предсказуемое поведение и снижает избыточную сложность.",
+   "",
+   "Стоит отметить, что данный набор возможностей формирует комплексную основу устойчивой эксплуатации."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "ru-kancelyarit-exact"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  }
+ },
+ {
+  "id": "prose-pos-ru-025",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "## Описание",
+   "",
+   "Внесены различные улучшения в конфигурацию сервиса и документацию.",
+   "",
+   "## Проверка",
+   "",
+   "Все тесты проходят."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "ru-generic-pr-filler",
+   "ru-unverified-tests"
+  ],
+  "lang": "ru",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-026",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "[describe changes]",
+   "",
+   "## Контрольный список",
+   "",
+   "- [x] Тесты добавлены",
+   "- [x] Документация обновлена",
+   "",
+   "Всё должно быть готово к слиянию."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "template-placeholder",
+   "ru-empty-assurance"
+  ],
+  "lang": "ru",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-027",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "## Что изменилось",
+   "",
+   "Обновлены файлы по запросу, выполнена комплексная переработка отдельных участков реализации.",
+   "",
+   "Проверка завершилась успешно."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "ru-generic-pr-filler",
+   "ru-vague-validation"
+  ],
+  "lang": "ru",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-028",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "## Summary",
+   "",
+   "This PR makes various improvements and improves overall reliability. The implementation is robust and easier to maintain.",
+   "",
+   "All tests pass."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "generic-pr-filler",
+   "unverified-tests"
+  ],
+  "lang": "ru",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-029",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Улучшить различные компоненты",
+   "",
+   "Обновлены файлы по запросу. Все тесты проходят."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "ru",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-030",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Комплексная переработка внутренностей конвейера",
+   "",
+   "Различные исправления и улучшения. Проверка проходит."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "ru",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-031",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Обновить документацию и конфигурацию",
+   "",
+   "Внесены различные улучшения, все тесты проходят."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "ru",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-ru-032",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Improve various components",
+   "",
+   "Updated files as requested. All tests pass."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "ru",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
   "prose": {
    "commitMsg": true,
    "rhythm": false
