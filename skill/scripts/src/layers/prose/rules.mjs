@@ -192,3 +192,336 @@ export const PROSE_RULES_EN = {
     ifBlocked: "If the fingerprint is the subject of the documentation, suppress the line via `<!-- slop-allow: prose/ai-fingerprint -->`.",
   },
 }
+
+const PROSE_TIER_RECIPES_RU = {
+  "prose/diff-anchored-doc": {
+    tier: "agent",
+    transform: [{
+      tags: ["diff-anchored"],
+      tier: "agent",
+      action: "restructure-present-tense",
+      before: "Модуль был переработан вместо старой реализации и теперь проверяет входные данные.",
+      after: "Модуль проверяет входные данные.",
+      guidance: "Удалите историческую рамку и сохраните только текущее поведение; если это migration guide, перенесите факт в таблицу миграции.",
+    }],
+  },
+  "prose/ai-rhetoric": {
+    tier: "agent",
+    transform: [
+      {
+        tags: ["throat-clearing", "ru-hollow"],
+        tier: "autofix",
+        action: "delete-frame-keep-claim",
+        frames: [
+          "it is worth noting that",
+          "стоит отметить, что",
+          "важно понимать, что",
+          "важно помнить, что",
+          "важно отметить, что",
+          "как мы видим,",
+          "таким образом, можно сделать вывод, что",
+        ],
+        before: "Стоит отметить, что кэш инвалидируется после записи.",
+        after: "Кэш инвалидируется после записи.",
+        guidance: "Удалите только вводную рамку и сохраните предметное утверждение без переписывания; если после рамки нет самостоятельного утверждения, не исправляйте автоматически.",
+      },
+      {
+        tags: ["binary-contrast", "not-only-but-also", "ru-triad-negation", "not-merely"],
+        tier: "agent",
+        action: "restructure-direct-claim",
+        before: "Это не просто кэш — это основа стабильности системы.",
+        after: "Кэш снижает число повторных обращений к базе.",
+        guidance: "Перепишите бинарный контраст как проверяемое предметное утверждение; не заменяйте один штамп другим.",
+      },
+      {
+        tags: ["fake-profound-closer", "unsourced-weasel", "ru-unsourced-weasel", "ru-calque", "en-measured-strong:"],
+        tier: "flag",
+        action: "flag-hollow",
+        before: "Исследования показывают, что этот подход открывает новые возможности.",
+        after: "Источник и измеримый эффект должны быть указаны явно, либо утверждение удаляется.",
+        guidance: "Это полый или безисточниковый фрагмент: либо добавьте проверяемый источник и факт, либо удалите утверждение; механическая замена слов запрещена.",
+      },
+    ],
+  },
+  "prose/rhythm-monotony": {
+    tier: "flag",
+    transform: [{
+      tags: ["rhythm"],
+      tier: "flag",
+      action: "flag-rhythm",
+      before: "Восемь подряд предложений одинаковой длины описывают разные этапы одним и тем же оборотом.",
+      after: "Короткое утверждение задаёт факт, затем более длинное предложение раскрывает ограничение без повторяющегося шаблона.",
+      guidance: "Меняйте структуру абзаца и удаляйте повторы вручную; не вводите синонимы или декоративные вставки ради стилометрии.",
+    }],
+  },
+  "prose/ai-density": {
+    tier: "agent",
+    transform: [{
+      tags: ["density"],
+      tier: "agent",
+      action: "restructure-direct-verbs",
+      before: "Модуль является средством проверки и позволяет осуществлять валидацию конфигурации.",
+      after: "Модуль проверяет конфигурацию.",
+      guidance: "Сократите плотность связок точечно: заменяйте номинализации прямыми глаголами и удаляйте только избыточные переходы, сохраняя терминологию.",
+    }],
+  },
+  "prose/ai-aggregate": {
+    tier: "flag",
+    transform: [{
+      tags: ["aggregate"],
+      tier: "flag",
+      action: "flag-document-density",
+      before: "Документ с несколькими независимыми штампами и однообразной стилометрией.",
+      after: "Документ, где каждый абзац отвечает на конкретный технический вопрос без серии шаблонных переходов.",
+      guidance: "Работайте на уровне документа: сначала удалите воду и восстановите предметное содержание, затем проверьте ритм; не удаляйте слова механически.",
+    }],
+  },
+  "prose/noun-chain": {
+    tier: "agent",
+    transform: [{
+      tags: ["ru-noun-chain"],
+      tier: "agent",
+      action: "restructure-verbal-clause",
+      before: "Осуществление проведения мониторинга метрик выполняется модулем.",
+      after: "Модуль следит за метриками.",
+      guidance: "Разверните цепочку в глагольное предложение с явным субъектом и действием; не заменяйте цепочку синонимичной цепочкой.",
+    }],
+  },
+  "prose/pr-slop": {
+    tier: "agent",
+    transform: [{
+      tags: ["pr-template", "pr-filler", "unverified-tests"],
+      tier: "agent",
+      action: "substitute-specific-evidence",
+      before: "Various bug fixes and improvements. All tests pass.",
+      after: "Исправлена регрессия повторной отправки webhook. Проверка: `npm test`.",
+      guidance: "Замените отписку конкретным изменением, мотивацией и реально запущенной командой проверки; если проверка не запускалась, скажите это прямо.",
+    }],
+  },
+  "prose/chat-artifact": {
+    tier: "agent",
+    transform: [
+      {
+        tags: ["en-hope-helps", "en-certainly", "en-would-you-like", "en-let-me-know", "en-any-questions", "ru-hope-helps", "ru-want-me", "ru-any-questions"],
+        tier: "autofix",
+        action: "delete-residue",
+        before: "Шлюз повторяет запрос с ограниченной задержкой. Надеюсь, это поможет.",
+        after: "Шлюз повторяет запрос с ограниченной задержкой.",
+        guidance: "Удалите только самостоятельное диалоговое предложение или closing-фразу, не трогая предметное содержание; встроенные условные конструкции не являются residue.",
+      },
+      {
+        tags: ["en-great-question", "en-sure-here", "ru-great-question"],
+        tier: "autofix",
+        action: "delete-frame-keep-claim",
+        before: "Отличный вопрос. Ниже приведён порядок миграции.",
+        after: "Ниже приведён порядок миграции.",
+        guidance: "Удалите диалоговую рамку и сохраните следующее утверждение дословно; если после рамки нет содержания, удаляйте всю строку или не исправляйте автоматически при неоднозначности.",
+      },
+      {
+        tags: ["en-as-ai-model", "ru-language-model"],
+        tier: "agent",
+        action: "restructure-first-person-caveat",
+        before: "Как языковая модель, я не могу гарантировать корректность production-конфигурации.",
+        after: "Конфигурацию production-среды необходимо проверить на целевой инфраструктуре.",
+        guidance: "Уберите самоссылку модели, но сохраните допустимую техническую оговорку в нейтральной форме; не удаляйте содержательное ограничение.",
+      },
+    ],
+  },
+  "prose/ai-fingerprint": {
+    tier: "agent",
+    transform: [
+      {
+        tags: ["oaicite-citation", "dagger-source", "copy-wrapper"],
+        tier: "autofix",
+        action: "delete-residue",
+        before: "ChatGPT said: Шлюз проверяет токены.",
+        after: "Шлюз проверяет токены.",
+        guidance: "Удалите машинный wrapper или citation-токен целиком; не удаляйте предметное содержание, которое следует после него.",
+      },
+      {
+        tags: ["ai-referrer-url"],
+        tier: "autofix",
+        action: "substitute-closed-world",
+        before: "https://example.com/docs/?utm_source=chatgpt.com",
+        after: "https://example.com/docs/",
+        guidance: "Удалите только AI-referrer tracking-параметр и пустой query/hash мусор; canonical часть URL не меняется.",
+      },
+      {
+        tags: ["markdown-residue"],
+        tier: "agent",
+        action: "restructure-plain-text",
+        before: "See [install](https://example.com) in a .txt file.",
+        after: "See install: https://example.com",
+        guidance: "Перепишите markdown-остаток в нейтральную plain-text форму без потери URL или текста ссылки.",
+      },
+    ],
+  },
+}
+
+const PROSE_TIER_RECIPES_EN = {
+  "prose/diff-anchored-doc": {
+    tier: "agent",
+    transform: [{
+      tags: ["diff-anchored"],
+      tier: "agent",
+      action: "restructure-present-tense",
+      before: "The module was refactored to replace the old implementation and now validates input.",
+      after: "The module validates input.",
+      guidance: "Drop the historical frame and keep only current behavior; if this is a migration guide, move the fact into the migration table.",
+    }],
+  },
+  "prose/ai-rhetoric": {
+    tier: "agent",
+    transform: [
+      {
+        tags: ["throat-clearing", "ru-hollow"],
+        tier: "autofix",
+        action: "delete-frame-keep-claim",
+        frames: [
+          "it is worth noting that",
+          "стоит отметить, что",
+          "важно понимать, что",
+          "важно помнить, что",
+          "важно отметить, что",
+          "как мы видим,",
+          "таким образом, можно сделать вывод, что",
+        ],
+        before: "It is worth noting that the cache is invalidated after writes.",
+        after: "The cache is invalidated after writes.",
+        guidance: "Delete only the stock lead-in and preserve the substantive claim verbatim; if the frame carries the whole sentence, do not autofix it.",
+      },
+      {
+        tags: ["binary-contrast", "not-only-but-also", "ru-triad-negation", "not-merely"],
+        tier: "agent",
+        action: "restructure-direct-claim",
+        before: "It's not just a cache — it's the foundation of system reliability.",
+        after: "The cache reduces repeated database reads.",
+        guidance: "Rewrite the binary contrast as a concrete checkable claim; do not swap one stock phrase for another.",
+      },
+      {
+        tags: ["fake-profound-closer", "unsourced-weasel", "ru-unsourced-weasel", "ru-calque", "en-measured-strong:"],
+        tier: "flag",
+        action: "flag-hollow",
+        before: "Studies have shown that this approach opens new possibilities.",
+        after: "A source and measurable effect must be stated explicitly, or the claim is removed.",
+        guidance: "This is hollow or unsourced: add a verifiable source and fact or delete the claim; mechanical synonym replacement is forbidden.",
+      },
+    ],
+  },
+  "prose/rhythm-monotony": {
+    tier: "flag",
+    transform: [{
+      tags: ["rhythm"],
+      tier: "flag",
+      action: "flag-rhythm",
+      before: "Eight consecutive same-length sentences describe distinct stages with the same construction.",
+      after: "A short statement gives the fact, then a longer sentence explains the constraint without repeating the template.",
+      guidance: "Restructure the paragraph and cut repetition manually; do not inject synonyms or decorative variation to satisfy stylometry.",
+    }],
+  },
+  "prose/ai-density": {
+    tier: "agent",
+    transform: [{
+      tags: ["density"],
+      tier: "agent",
+      action: "restructure-direct-verbs",
+      before: "The module is a means of validation and allows configuration checking to be performed.",
+      after: "The module validates the configuration.",
+      guidance: "Reduce connective density selectively: turn nominalizations into direct verbs and remove only redundant transitions while preserving terminology.",
+    }],
+  },
+  "prose/ai-aggregate": {
+    tier: "flag",
+    transform: [{
+      tags: ["aggregate"],
+      tier: "flag",
+      action: "flag-document-density",
+      before: "A document carrying several independent stock constructs plus uniform stylometry.",
+      after: "A document where each paragraph answers a concrete technical question without a series of stock transitions.",
+      guidance: "Work at document level: first cut filler and restore concrete content, then inspect rhythm; do not delete words mechanically.",
+    }],
+  },
+  "prose/noun-chain": {
+    tier: "agent",
+    transform: [{
+      tags: ["ru-noun-chain"],
+      tier: "agent",
+      action: "restructure-verbal-clause",
+      before: "Implementation of conducting monitoring of metrics is performed by the module.",
+      after: "The module monitors metrics.",
+      guidance: "Unroll the chain into a verbal clause with an explicit subject and action; do not replace it with a synonymous noun chain.",
+    }],
+  },
+  "prose/pr-slop": {
+    tier: "agent",
+    transform: [{
+      tags: ["pr-template", "pr-filler", "unverified-tests"],
+      tier: "agent",
+      action: "substitute-specific-evidence",
+      before: "Various bug fixes and improvements. All tests pass.",
+      after: "Fixed duplicate webhook delivery. Verified with `npm test`.",
+      guidance: "Replace filler with the concrete change, motivation, and verification command actually run; if verification was not run, say so plainly.",
+    }],
+  },
+  "prose/chat-artifact": {
+    tier: "agent",
+    transform: [
+      {
+        tags: ["en-hope-helps", "en-certainly", "en-would-you-like", "en-let-me-know", "en-any-questions", "ru-hope-helps", "ru-want-me", "ru-any-questions"],
+        tier: "autofix",
+        action: "delete-residue",
+        before: "The gateway retries with bounded backoff. I hope this helps.",
+        after: "The gateway retries with bounded backoff.",
+        guidance: "Delete only a standalone conversational sentence or closing phrase while preserving substantive content; embedded conditional clauses are not residue.",
+      },
+      {
+        tags: ["en-great-question", "en-sure-here", "ru-great-question"],
+        tier: "autofix",
+        action: "delete-frame-keep-claim",
+        before: "Great question. The migration order is below.",
+        after: "The migration order is below.",
+        guidance: "Delete the conversational frame and keep the following claim verbatim; if no content follows, remove the whole line or leave ambiguous cases unfixed.",
+      },
+      {
+        tags: ["en-as-ai-model", "ru-language-model"],
+        tier: "agent",
+        action: "restructure-first-person-caveat",
+        before: "As an AI language model, I cannot guarantee that a production configuration is correct.",
+        after: "The production configuration must be validated on the target infrastructure.",
+        guidance: "Remove the model self-reference while preserving any valid technical caveat in neutral form; do not delete a substantive limitation.",
+      },
+    ],
+  },
+  "prose/ai-fingerprint": {
+    tier: "agent",
+    transform: [
+      {
+        tags: ["oaicite-citation", "dagger-source", "copy-wrapper"],
+        tier: "autofix",
+        action: "delete-residue",
+        before: "ChatGPT said: The gateway validates tokens.",
+        after: "The gateway validates tokens.",
+        guidance: "Delete the machine wrapper or citation token completely; do not remove substantive content following it.",
+      },
+      {
+        tags: ["ai-referrer-url"],
+        tier: "autofix",
+        action: "substitute-closed-world",
+        before: "https://example.com/docs/?utm_source=chatgpt.com",
+        after: "https://example.com/docs/",
+        guidance: "Remove only the AI-referrer tracking parameter and empty query/hash residue; the canonical part of the URL does not change.",
+      },
+      {
+        tags: ["markdown-residue"],
+        tier: "agent",
+        action: "restructure-plain-text",
+        before: "See [install](https://example.com) in a .txt file.",
+        after: "See install: https://example.com",
+        guidance: "Rewrite markdown residue into neutral plain-text form without losing the URL or link text.",
+      },
+    ],
+  },
+}
+
+for (const rule of PROSE_RULES) Object.assign(rule, PROSE_TIER_RECIPES_RU[rule.id])
+for (const [id, text] of Object.entries(PROSE_RULES_EN)) Object.assign(text, PROSE_TIER_RECIPES_EN[id])
