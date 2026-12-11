@@ -79,6 +79,13 @@ const samples = [
   "Описание реализации функции приведено ниже. Парсер читает файл построчно и строит дерево разбора.",
   "Данный модуль проверяет вход. Данный подход устойчив к сбоям. Данная проверка выполняется быстро. Данное условие обязательно для всех профилей. Данный механизм включён по умолчанию. Остальные параметры настраиваются отдельно и влияют только на производительность контура.",
   "Заданный параметр определяет поведение. Заданный интервал контролирует частоту. Заданный лимит защищает очередь. Заданный таймаут прерывает запрос. Пользователь задаёт значения в конфигурации, а модуль валидирует их при запуске без лишних проверок.",
+  "This feels like the wrong abstraction.",
+  "The real question is whether rollback is safe.",
+  "The parser is genuinely deterministic.",
+  "The actual implementation remains synchronous.",
+  "The first migration is destructive. That said, rollback is tested.",
+  "This is one of those tradeoffs that depends on workload.",
+  "It is not merely a cache, but a coordination layer.",
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]
