@@ -157,6 +157,42 @@
       "after": null
     },
     {
+      "id": "chat-let-me-know-trailing-sentence",
+      "rule": "prose/chat-artifact",
+      "before": "The deploy is done. Let me know if you need anything.",
+      "after": "The deploy is done."
+    },
+    {
+      "id": "adversarial-let-me-know-semicolon-clause",
+      "rule": "prose/chat-artifact",
+      "before": "Let me know if you need access; the owner approves requests manually.",
+      "after": null
+    },
+    {
+      "id": "adversarial-let-me-know-colon-clause",
+      "rule": "prose/chat-artifact",
+      "before": "Let me know if you need access: the owner approves requests manually.",
+      "after": null
+    },
+    {
+      "id": "adversarial-let-me-know-dash-clause",
+      "rule": "prose/chat-artifact",
+      "before": "Let me know if you need access — the owner approves requests manually.",
+      "after": null
+    },
+    {
+      "id": "adversarial-would-you-like-semicolon-clause",
+      "rule": "prose/chat-artifact",
+      "before": "Would you like me to continue; the build is still running.",
+      "after": null
+    },
+    {
+      "id": "adversarial-ru-want-me-dash-clause",
+      "rule": "prose/chat-artifact",
+      "before": "Хотите, я продолжу — сборка ещё идёт.",
+      "after": null
+    },
+    {
       "id": "adversarial-oaicite-discussion",
       "rule": "prose/ai-fingerprint",
       "before": "The oaicite token format is documented here.",

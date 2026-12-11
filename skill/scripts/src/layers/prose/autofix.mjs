@@ -3,11 +3,12 @@ const STRUCTURAL_PREFIX = String.raw`^([\s>]*(?:[-*+]\s+|\d+[.)]\s+)?)`
 const SENTENCE_ARTIFACTS = new Map([
   ["en-hope-helps", String.raw`\bi\s+hope\s+this\s+helps\b`],
   ["en-certainly", String.raw`\bcertainly\b`],
-  ["en-would-you-like", String.raw`\bwould\s+you\s+like\s+me\s+to\b[^.!?]*`],
-  ["en-let-me-know", String.raw`\blet\s+me\s+know\s+if\s+you\s+(?:need|have)\b[^.!?]*`],
+  // wildcards stop at clause boundaries so independent clauses survive; span is capped
+  ["en-would-you-like", String.raw`\bwould\s+you\s+like\s+me\s+to\b[^.!?;:—–]{0,120}`],
+  ["en-let-me-know", String.raw`\blet\s+me\s+know\s+if\s+you\s+(?:need|have)\b[^.!?;:—–]{0,120}`],
   ["en-any-questions", String.raw`\bif\s+you\s+have\s+any\s+(?:further\s+)?questions\b`],
   ["ru-hope-helps", String.raw`надеюсь[,.]?\s+это\s+поможет`],
-  ["ru-want-me", String.raw`хотите,\s*я\s+[^.!?]*`],
+  ["ru-want-me", String.raw`хотите,\s*я\s+[^.!?;:—–]{0,120}`],
   ["ru-any-questions", String.raw`если\s+у\s+вас\s+(?:есть|возникнут|остались)\s+вопросы`],
   ["en-great-question", String.raw`\bgreat\s+question\b`],
   ["ru-great-question", String.raw`отличный\s+вопрос`],

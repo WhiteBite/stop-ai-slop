@@ -352,11 +352,12 @@ fn sentence_artifact(tag: &str) -> Option<&'static str> {
     Some(match tag {
         "en-hope-helps" => "\\bi\\s+hope\\s+this\\s+helps\\b",
         "en-certainly" => "\\bcertainly\\b",
-        "en-would-you-like" => "\\bwould\\s+you\\s+like\\s+me\\s+to\\b[^.!?]*",
-        "en-let-me-know" => "\\blet\\s+me\\s+know\\s+if\\s+you\\s+(?:need|have)\\b[^.!?]*",
+        // wildcards stop at clause boundaries so independent clauses survive; span is capped
+        "en-would-you-like" => "\\bwould\\s+you\\s+like\\s+me\\s+to\\b[^.!?;:—–]{0,120}",
+        "en-let-me-know" => "\\blet\\s+me\\s+know\\s+if\\s+you\\s+(?:need|have)\\b[^.!?;:—–]{0,120}",
         "en-any-questions" => "\\bif\\s+you\\s+have\\s+any\\s+(?:further\\s+)?questions\\b",
         "ru-hope-helps" => "надеюсь[,.]?\\s+это\\s+поможет",
-        "ru-want-me" => "хотите,\\s*я\\s+[^.!?]*",
+        "ru-want-me" => "хотите,\\s*я\\s+[^.!?;:—–]{0,120}",
         "ru-any-questions" => "если\\s+у\\s+вас\\s+(?:есть|возникнут|остались)\\s+вопросы",
         "en-great-question" => "\\bgreat\\s+question\\b",
         "ru-great-question" => "отличный\\s+вопрос",
