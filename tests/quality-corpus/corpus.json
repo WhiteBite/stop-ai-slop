@@ -9116,5 +9116,1069 @@
   "provenance": "synthetic",
   "note": "arbitrary markdown is outside the meta path set",
   "split": "train"
+ },
+ {
+  "id": "prose-pos-en-001",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Northstar Observability",
+   "",
+   "Northstar Observability provides a comprehensive telemetry collector for teams working with spans, metrics, and logs. It's not just a telemetry collector — it's a comprehensive foundation for operational visibility. In today's fast-paced engineering landscape, teams need solutions that reduce friction and elevate confidence.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "### Key capabilities",
+   "",
+   "- **Unified control**: manage configuration through one coherent interface.",
+   "- **Robust operation**: preserve predictable behavior during failure conditions.",
+   "- **Effortless adoption**: integrate existing workflows with minimal ceremony.",
+   "- **Seamless scaling**: expand capacity as organizational needs evolve.",
+   "",
+   "",
+   "By combining clear ownership with flexible automation, Northstar Observability helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "binary-contrast",
+   "throat-clearing",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-002",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Relay Edge Proxy",
+   "",
+   "Relay Edge Proxy provides a comprehensive edge proxy for teams working with routing decisions. It is worth noting that edge proxy design shapes how organizations sustain traffic management. The platform provides a robust, streamlined, and seamless model that empowers teams to move faster.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Relay Edge Proxy helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "throat-clearing",
+   "hype-adjectives",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-003",
+  "kind": "prose",
+  "file": "blog/post.md",
+  "lines": [
+   "## Formwork UI Kit",
+   "",
+   "Formwork UI Kit provides a comprehensive forms toolkit for teams working with validation workflows. Studies have shown that teams invest substantial effort in accessible data entry. This solution not only simplifies the workflow, but it also creates a durable foundation for sustainable scale.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "The implementation was refactored to replace the legacy synchronization loop. Current versions expose the behavior directly and keep migration history in the changelog.",
+   "",
+   "By combining clear ownership with flexible automation, Formwork UI Kit helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "unsourced-weasel",
+   "not-only-but-also",
+   "buzzword-density",
+   "diff-exact"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-004",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Signal Analytics",
+   "",
+   "Signal Analytics provides a comprehensive analytics workspace for teams working with raw product events. The system leverages proven engineering principles to deliver comprehensive capabilities with effortless adoption. It is not merely a tool, but a catalyst for meaningful operational transformation.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Signal Analytics helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "leverage",
+   "binary-contrast-near",
+   "fake-profound"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-005",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Queuewise",
+   "",
+   "Queuewise provides a comprehensive job queue toolkit for teams working with background jobs. It's not just a job queue toolkit — it's a comprehensive foundation for asynchronous execution. In today's fast-paced engineering landscape, teams need solutions that reduce friction and elevate confidence.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "### Key capabilities",
+   "",
+   "- **Unified control**: manage configuration through one coherent interface.",
+   "- **Robust operation**: preserve predictable behavior during failure conditions.",
+   "- **Effortless adoption**: integrate existing workflows with minimal ceremony.",
+   "- **Seamless scaling**: expand capacity as organizational needs evolve.",
+   "",
+   "",
+   "By combining clear ownership with flexible automation, Queuewise helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "binary-contrast",
+   "throat-clearing",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-006",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Access Policy Studio",
+   "",
+   "Access Policy Studio provides a comprehensive policy editor for teams working with authorization rules. It is worth noting that policy editor design shapes how organizations sustain access governance. The platform provides a robust, streamlined, and seamless model that empowers teams to move faster.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "The implementation was refactored to replace the legacy synchronization loop. Current versions expose the behavior directly and keep migration history in the changelog.",
+   "",
+   "By combining clear ownership with flexible automation, Access Policy Studio helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "throat-clearing",
+   "hype-adjectives",
+   "buzzword-density",
+   "diff-exact"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-007",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Fleetline Controller",
+   "",
+   "Fleetline Controller provides a comprehensive deployment controller for teams working with progressive rollouts. Studies have shown that teams invest substantial effort in release safety. This solution not only simplifies the workflow, but it also creates a durable foundation for sustainable scale.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Fleetline Controller helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "unsourced-weasel",
+   "not-only-but-also",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-008",
+  "kind": "prose",
+  "file": "blog/post.md",
+  "lines": [
+   "## Schema Registry",
+   "",
+   "Schema Registry provides a comprehensive schema registry for teams working with data contracts. The system leverages proven engineering principles to deliver comprehensive capabilities with effortless adoption. It is not merely a tool, but a catalyst for meaningful operational transformation.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Schema Registry helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "leverage",
+   "binary-contrast-near",
+   "fake-profound"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-009",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Connector Runtime",
+   "",
+   "Connector Runtime provides a comprehensive connector runtime for teams working with source connectors. It's not just a connector runtime — it's a comprehensive foundation for data movement. In today's fast-paced engineering landscape, teams need solutions that reduce friction and elevate confidence.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "The implementation was refactored to replace the legacy synchronization loop. Current versions expose the behavior directly and keep migration history in the changelog.",
+   "",
+   "### Key capabilities",
+   "",
+   "- **Unified control**: manage configuration through one coherent interface.",
+   "- **Robust operation**: preserve predictable behavior during failure conditions.",
+   "- **Effortless adoption**: integrate existing workflows with minimal ceremony.",
+   "- **Seamless scaling**: expand capacity as organizational needs evolve.",
+   "",
+   "",
+   "By combining clear ownership with flexible automation, Connector Runtime helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "binary-contrast",
+   "throat-clearing",
+   "buzzword-density",
+   "diff-exact"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-010",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Snapshot Manager",
+   "",
+   "Snapshot Manager provides a comprehensive snapshot service for teams working with workspace snapshots. It is worth noting that snapshot service design shapes how organizations sustain recovery operations. The platform provides a robust, streamlined, and seamless model that empowers teams to move faster.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Snapshot Manager helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "throat-clearing",
+   "hype-adjectives",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-011",
+  "kind": "prose",
+  "file": "blog/post.md",
+  "lines": [
+   "## Vector Indexer",
+   "",
+   "Vector Indexer provides a comprehensive vector index for teams working with embedding queries. Studies have shown that teams invest substantial effort in retrieval quality. This solution not only simplifies the workflow, but it also creates a durable foundation for sustainable scale.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Vector Indexer helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "unsourced-weasel",
+   "not-only-but-also",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-012",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Incident Reviewer",
+   "",
+   "Incident Reviewer provides a comprehensive review workflow for teams working with incident timelines. The system leverages proven engineering principles to deliver comprehensive capabilities with effortless adoption. It is not merely a tool, but a catalyst for meaningful operational transformation.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "The implementation was refactored to replace the legacy synchronization loop. Current versions expose the behavior directly and keep migration history in the changelog.",
+   "",
+   "By combining clear ownership with flexible automation, Incident Reviewer helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "leverage",
+   "binary-contrast-near",
+   "fake-profound",
+   "diff-exact"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-013",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Plugin Host",
+   "",
+   "Plugin Host provides a comprehensive plugin host for teams working with extension capabilities. It's not just a plugin host — it's a comprehensive foundation for isolation boundaries. In today's fast-paced engineering landscape, teams need solutions that reduce friction and elevate confidence.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "### Key capabilities",
+   "",
+   "- **Unified control**: manage configuration through one coherent interface.",
+   "- **Robust operation**: preserve predictable behavior during failure conditions.",
+   "- **Effortless adoption**: integrate existing workflows with minimal ceremony.",
+   "- **Seamless scaling**: expand capacity as organizational needs evolve.",
+   "",
+   "",
+   "By combining clear ownership with flexible automation, Plugin Host helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "binary-contrast",
+   "throat-clearing",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-014",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Cache Governor",
+   "",
+   "Cache Governor provides a comprehensive cache layer for teams working with cached objects. It is worth noting that cache layer design shapes how organizations sustain memory pressure. The platform provides a robust, streamlined, and seamless model that empowers teams to move faster.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Cache Governor helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "throat-clearing",
+   "hype-adjectives",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-015",
+  "kind": "prose",
+  "file": "blog/post.md",
+  "lines": [
+   "## Migration Service",
+   "",
+   "Migration Service provides a comprehensive migration service for teams working with batch checkpoints. Studies have shown that teams invest substantial effort in data migration. This solution not only simplifies the workflow, but it also creates a durable foundation for sustainable scale.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "The implementation was refactored to replace the legacy synchronization loop. Current versions expose the behavior directly and keep migration history in the changelog.",
+   "",
+   "By combining clear ownership with flexible automation, Migration Service helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "slop",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "unsourced-weasel",
+   "not-only-but-also",
+   "buzzword-density",
+   "diff-exact"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-016",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Local Search",
+   "",
+   "Local Search provides a comprehensive local search index for teams working with user content. The system leverages proven engineering principles to deliver comprehensive capabilities with effortless adoption. It is not merely a tool, but a catalyst for meaningful operational transformation.",
+   "",
+   "The architecture separates policy, execution, and observability so operators can inspect behavior without inferring implementation details. Operators define intent once, validate it before rollout, and monitor the result through explicit state transitions.",
+   "",
+   "By combining clear ownership with flexible automation, Local Search helps organizations unlock reliable outcomes while reducing undifferentiated operational complexity."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "leverage",
+   "binary-contrast-near",
+   "fake-profound"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-017",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Fleetline operations",
+   "",
+   "The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The service coordinates each deployment through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-018",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Vector index planning",
+   "",
+   "The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The index coordinates each query through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-019",
+  "kind": "prose",
+  "file": "blog/post.md",
+  "lines": [
+   "## Platform adoption playbook",
+   "",
+   "The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The platform coordinates each team through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-020",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Connector runtime operations",
+   "",
+   "The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The connector coordinates each worker through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-021",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Policy synchronization",
+   "",
+   "The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The policy coordinates each replica through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-022",
+  "kind": "prose",
+  "file": "blog/post.md",
+  "lines": [
+   "## Reliability review practice",
+   "",
+   "The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The review coordinates each signal through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-023",
+  "kind": "prose",
+  "file": "docs/guide.md",
+  "lines": [
+   "## Workspace snapshots",
+   "",
+   "The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The snapshot coordinates each restore through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-024",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Event projections",
+   "",
+   "The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity. The projection coordinates each event through a consistent operational workflow. This design improves reliability while preserving clear ownership for operators. The implementation provides predictable behavior across environments and reduces unnecessary complexity.",
+   "",
+   "It is worth noting that these capabilities create a comprehensive foundation for sustainable operations."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "slop"
+  },
+  "patterns": [
+   "uniform-cadence",
+   "repetitive-structure",
+   "throat-clearing"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": true
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-025",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "## Summary",
+   "",
+   "This PR makes various improvements across the service configuration and documentation.",
+   "",
+   "## Testing",
+   "",
+   "All tests pass."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-pr-filler",
+   "unverified-tests"
+  ],
+  "lang": "en",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-026",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "[describe changes]",
+   "",
+   "## Checklist",
+   "",
+   "- [x] Tests added",
+   "- [x] Documentation updated",
+   "",
+   "Everything should be good to merge."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "template-placeholder",
+   "empty-assurance"
+  ],
+  "lang": "en",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-027",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "## What changed",
+   "",
+   "Updated files as requested and cleaned up several areas for a more comprehensive overhaul of the implementation.",
+   "",
+   "Validation completed successfully."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-pr-filler",
+   "vague-validation"
+  ],
+  "lang": "en",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-028",
+  "kind": "prose",
+  "file": "pr-body.md",
+  "lines": [
+   "## Summary",
+   "",
+   "This change improves overall reliability and developer experience. The implementation is robust, streamlined, and easier to maintain.",
+   "",
+   "Tests pass locally."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-pr-filler",
+   "unverified-tests",
+   "buzzword-density"
+  ],
+  "lang": "en",
+  "register": "pr",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "prBody": true,
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-029",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Improve various components",
+   "",
+   "Updated files as requested. All tests pass."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "en",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-030",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Comprehensive overhaul of pipeline internals",
+   "",
+   "Various bug fixes and improvements. Validation passes."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "en",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-031",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Update documentation and configuration",
+   "",
+   "This PR makes various improvements and all tests pass."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "en",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-032",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Clean up implementation details",
+   "",
+   "Updated files as requested with comprehensive improvements."
+  ],
+  "labels": {
+   "prose/pr-slop": "slop",
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "generic-commit-filler",
+   "unverified-tests"
+  ],
+  "lang": "en",
+  "register": "commit",
+  "provenance": "author-generated-ai",
+  "note": "AI-written positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "split": "train"
  }
 ]
