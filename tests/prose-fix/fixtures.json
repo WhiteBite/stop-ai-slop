@@ -1,0 +1,106 @@
+{
+  "cases": [
+    {
+      "id": "throat-en-leading-frame",
+      "rule": "prose/ai-rhetoric",
+      "before": "It is worth noting that cache invalidation happens after writes.",
+      "after": "Cache invalidation happens after writes."
+    },
+    {
+      "id": "throat-en-after-sentence",
+      "rule": "prose/ai-rhetoric",
+      "before": "Writes are synchronous. It is worth noting that cache invalidation happens after writes.",
+      "after": "Writes are synchronous. Cache invalidation happens after writes."
+    },
+    {
+      "id": "throat-ru-leading-frame",
+      "rule": "prose/ai-rhetoric",
+      "before": "Стоит отметить, что данный кэш инвалидируется после записи.",
+      "after": "Данный кэш инвалидируется после записи."
+    },
+    {
+      "id": "throat-ru-sees-frame",
+      "rule": "prose/ai-rhetoric",
+      "before": "Как мы видим, координатор хранит состояние до подтверждения.",
+      "after": "Координатор хранит состояние до подтверждения."
+    },
+    {
+      "id": "chat-trailing-closing",
+      "rule": "prose/chat-artifact",
+      "before": "The gateway retries with bounded backoff. I hope this helps.",
+      "after": "The gateway retries with bounded backoff."
+    },
+    {
+      "id": "chat-leading-closing",
+      "rule": "prose/chat-artifact",
+      "before": "I hope this helps. The gateway retries with bounded backoff.",
+      "after": "The gateway retries with bounded backoff."
+    },
+    {
+      "id": "chat-middle-closing",
+      "rule": "prose/chat-artifact",
+      "before": "The gateway retries. I hope this helps. Operators can tune the backoff.",
+      "after": "The gateway retries. Operators can tune the backoff."
+    },
+    {
+      "id": "chat-standalone-line",
+      "rule": "prose/chat-artifact",
+      "before": "I hope this helps.",
+      "after": ""
+    },
+    {
+      "id": "chat-question-frame-same-sentence",
+      "rule": "prose/chat-artifact",
+      "before": "Great question — the short answer is that ownership boundaries matter.",
+      "after": "The short answer is that ownership boundaries matter."
+    },
+    {
+      "id": "chat-question-frame-next-sentence",
+      "rule": "prose/chat-artifact",
+      "before": "Отличный вопрос. Ниже приведён порядок миграции.",
+      "after": "Ниже приведён порядок миграции."
+    },
+    {
+      "id": "chat-sure-frame",
+      "rule": "prose/chat-artifact",
+      "before": "Sure, here is the migration order:",
+      "after": "The migration order:"
+    },
+    {
+      "id": "adversarial-empty-throat-frame",
+      "rule": "prose/ai-rhetoric",
+      "before": "It is worth noting that.",
+      "after": null
+    },
+    {
+      "id": "adversarial-hollow-throat-claim",
+      "rule": "prose/ai-rhetoric",
+      "before": "It is worth noting that this is important.",
+      "after": null
+    },
+    {
+      "id": "adversarial-embedded-conditional",
+      "rule": "prose/chat-artifact",
+      "before": "Use this mode if you have any questions.",
+      "after": null
+    },
+    {
+      "id": "adversarial-concrete-contact",
+      "rule": "prose/chat-artifact",
+      "before": "If you have any questions, contact the service owner.",
+      "after": null
+    },
+    {
+      "id": "adversarial-model-caveat",
+      "rule": "prose/chat-artifact",
+      "before": "As an AI language model, I cannot guarantee that this production configuration is correct.",
+      "after": null
+    },
+    {
+      "id": "adversarial-ru-incomplete-frame",
+      "rule": "prose/ai-rhetoric",
+      "before": "Важно помнить, что.",
+      "after": null
+    }
+  ]
+}

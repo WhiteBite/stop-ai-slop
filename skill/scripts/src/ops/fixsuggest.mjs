@@ -2,12 +2,13 @@ import { resolve } from "node:path"
 import { FIXABLE_RULES } from "../rules.mjs"
 import { PROFILES, profileFor } from "../profiles.mjs"
 import { planFixes } from "./fix.mjs"
+import { mergeFixPlans, planProseFixes } from "../layers/prose/autofix.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
 
 export function fixSuggestions(root, findings) {
   const byRel = new Map()
   for (const f of findings) {
-    if (!FIXABLE_RULES.has(f.rule)) continue
+    if (!FIXABLE_RULES.has(f.rule) && f.rule !== "prose/chat-artifact" && f.rule !== "prose/ai-rhetoric") continue
     const list = byRel.get(f.rel)
     if (list === undefined) byRel.set(f.rel, [f])
     else list.push(f)
@@ -17,7 +18,7 @@ export function fixSuggestions(root, findings) {
     const text = readScannable(resolve(root, rel))
     if (text === null) continue
     const lines = text.replaceAll("\r\n", "\n").split("\n")
-    const plan = planFixes(lines, fileFindings, profileFor(rel) ?? PROFILES.legacy)
+    const plan = mergeFixPlans(planFixes(lines, fileFindings, profileFor(rel) ?? PROFILES.legacy), planProseFixes(lines, fileFindings))
     for (const f of fileFindings) {
       if (f.lineNo < 1 || f.lineNo > lines.length) continue
       if (f.rule === "multi-line-comment" || f.rule === "vend/file-summary-header") {

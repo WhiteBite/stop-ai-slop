@@ -8,6 +8,8 @@ import { MAX_FIX_FILES, countFixBytes, readFixInput, validateFixPaths } from "./
 import { MAX_INSTALL_BYTES, modeOf, writeStableFile } from "./file-state/stable-file.mjs"
 import { readBaselineForWrite } from "./file-state/baseline-storage.mjs"
 import { collectFiles, gitToplevel, scanRel } from "../runtime/git.mjs"
+import { checkProseText, isProseFile } from "../layers/prose/checks.mjs"
+import { mergeFixPlans, planProseFixes } from "../layers/prose/autofix.mjs"
 import { maskBaselined } from "../baseline.mjs"
 import { failsGate, printFindings } from "../runtime/report.mjs"
 import { T } from "../runtime/i18n.mjs"
@@ -76,6 +78,18 @@ export function applyPlan(lines, { removed, replaced }) {
   }
   return out
 }
+function scanFixableFile({ rel, text, lines, profile, options, config, generated, protectTerms }) {
+  const comments = applyRuleConfig(
+    detectCommentSlop(lines, profile, false, null, options).map((v) => ({ rel, ...v })),
+    config,
+  )
+  const visibleComments = generated ? comments.filter((f) => SECURITY_RULES.has(f.rule)) : comments
+  const prose = generated || !isProseFile(rel)
+    ? []
+    : applyRuleConfig(checkProseText(rel, text, { protectTerms }), config)
+  return [...visibleComments, ...prose]
+}
+
 export function renderFixDiff(rel, lines, { removed, replaced }, context = 2) {
   const entries = []
   for (let i = 0; i < lines.length; i++) {
@@ -160,13 +174,9 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
       total = countFixBytes(total, snapshot.bytes.length)
       const profile = profileFor(file) ?? PROFILES.legacy
       const generated = isGeneratedFile(rel, text, genCtx)
-      const visible = applyRuleConfig(
-        detectCommentSlop(lines, profile, false, null, options).map((v) => ({ rel, ...v })),
-        config,
-      )
-      const findings = generated ? visible.filter((f) => SECURITY_RULES.has(f.rule)) : visible
+      const findings = scanFixableFile({ rel, text, lines, profile, options, config, generated, protectTerms: config?.proseProtectTerms ?? [] })
       if (findings.length === 0) continue
-      const plan = planFixes(lines, findings, profile)
+      const plan = mergeFixPlans(planFixes(lines, findings, profile), planProseFixes(lines, findings))
       const ops = plan.removed.size + [...plan.replaced].filter(([ln, v]) => v !== lines[ln - 1]).length
       if (ops === 0) {
         for (const f of findings) remaining.push({ rel, ...f })
@@ -179,11 +189,17 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
       else writes.push({ file, rel, snapshot, updated })
       fixedOps += ops
       fixedFiles++
-      const rest = applyRuleConfig(
-        detectCommentSlop(newLines, profile, false, null, options).map((v) => ({ rel, ...v })),
+      const rest = scanFixableFile({
+        rel,
+        text: updated,
+        lines: newLines,
+        profile,
+        options,
         config,
-      )
-      for (const f of generated ? rest.filter((f) => SECURITY_RULES.has(f.rule)) : rest) remaining.push({ rel, ...f })
+        generated,
+        protectTerms: config?.proseProtectTerms ?? [],
+      })
+      for (const f of rest) remaining.push({ rel, ...f })
     }
   } catch (error) {
     console.error(T("fixPreflightFailed", error instanceof Error ? error.message : String(error)))
