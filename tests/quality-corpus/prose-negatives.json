@@ -1,1 +1,2454 @@
-[]
+[
+ {
+  "id": "prose-neg-doc-001",
+  "kind": "prose",
+  "file": "docs/api.rst",
+  "lines": [
+   "This part of the documentation covers all the interfaces of Flask.  For",
+   "parts where Flask depends on external libraries, we document the most",
+   "important right here and provide links to the canonical documentation.",
+   "",
+   "To access incoming request data, you can use the global `request`",
+   "   object.  Flask parses incoming request data for you and gives you",
+   "   access to it through that global object.  Internally Flask makes",
+   "   sure that you always get the correct data for the active thread if you",
+   "   are in a multithreaded environment.",
+   "",
+   "This is a proxy.  See :ref:`notes-on-proxies` for more information.",
+   "",
+   "The request object is an instance of a :class:`~werkzeug.wrappers.Request`",
+   "   subclass and provides all of the attributes Werkzeug defines.  This",
+   "   just shows a quick overview of the most important ones.",
+   "",
+   ":members: set_cookie, max_cookie_size, data, mimetype, is_json, get_json",
+   "",
+   "If you have set :attr:`Flask.secret_key` (or configured it from",
+   ":data:`SECRET_KEY`) you can use sessions in Flask applications. A session makes",
+   "it possible to remember information from one request to another. The way Flask",
+   "does this is by using a signed cookie. The user can look at the session",
+   "contents, but can't modify it unless they know the secret key, so make sure to",
+   "set that to something complex and unguessable."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-002",
+  "kind": "prose",
+  "file": "Contributing.md",
+  "lines": [
+   "The goal of this document is to create a contribution process that:",
+   "",
+   "* Encourages new contributions.",
+   "* Encourages contributors to remain involved.",
+   "* Avoids unnecessary processes and bureaucracy whenever possible.",
+   "* Creates a transparent decision making process that makes it clear how",
+   "contributors can be involved in decision making.",
+   "",
+   "* A **Contributor** is any individual creating or commenting on an issue or pull request.",
+   "* A **Committer** is a subset of contributors who have been given write access to the repository.",
+   "* A **TC (Technical Committee)** is a group of committers representing the required technical",
+   "expertise to resolve rare disputes.",
+   "",
+   "Log an issue for any question or problem you might have. When in doubt, log an issue, and",
+   "any additional policies about what to include will be provided in the responses. The only",
+   "exception is security disclosures which should be sent privately.",
+   "",
+   "Committers may direct you to another repository, ask for additional clarifications, and",
+   "add appropriate metadata before the issue is addressed.",
+   "",
+   "Please be courteous and respectful. Every participant is expected to follow the",
+   "project's Code of Conduct."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Contributing.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-003",
+  "kind": "prose",
+  "file": "Release-Process.md",
+  "lines": [
+   "This document contains the technical aspects of the Express release process. The",
+   "intended audience is those who have been authorized by the Express Technical",
+   "Committee (TC) to create, promote and sign official release builds for Express,",
+   "as npm packages hosted on https://npmjs.com/package/express.",
+   "",
+   "Release authorization is given by the Express TC. Once authorized, an individual",
+   "must have the following access permissions:",
+   "",
+   "The individual making the release will need to be a member of the",
+   "expressjs/express team with Write permission level so they are able to tag the",
+   "release commit and push changes to the expressjs/express repository",
+   "(see Steps 4 and 5).",
+   "",
+   "The individual making the release will need to be made an owner on the",
+   "`express` package on npmjs.com so they are able to publish the release",
+   "(see Step 6).",
+   "",
+   "- A release proposal issue or tracking pull request (see \"Proposal branch\"",
+   "  below) will exist documenting:",
+   "  - the proposed changes",
+   "  - the type of release: patch, minor or major",
+   "  - the version number (according to semantic versioning - http://semver.org)",
+   "- The proposed changes should be complete."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-004",
+  "kind": "prose",
+  "file": "docs/quickstart.rst",
+  "lines": [
+   "Eager to get started?  This page gives a good introduction to Flask.  It",
+   "assumes you already have Flask installed.  If you do not, head over to the",
+   ":ref:`installation` section.",
+   "",
+   "1. First we imported the :class:`~flask.Flask` class.  An instance of this",
+   "   class will be our WSGI application.",
+   "2. Next we create an instance of this class. The first argument is the name of",
+   "   the application's module or package.  If you are using a single module (as",
+   "   in this example), you should use ``__name__`` because depending on if it's",
+   "   started as application or imported as module the name will be different",
+   "   (``'__main__'`` versus the actual import name). This is needed so that",
+   "   Flask knows where to look for templates, static files, and so on. For more",
+   "   information have a look at the :class:`~flask.Flask` documentation.",
+   "3. We then use the :meth:`~flask.Flask.route` decorator to tell Flask what URL",
+   "   should trigger our function.",
+   "4. The function is given a name which is also used to generate URLs for that",
+   "   particular function, and returns the message we want to display in the",
+   "   user's browser."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-005",
+  "kind": "prose",
+  "file": "docs/config.rst",
+  "lines": [
+   "Applications need some kind of configuration.  There are different settings",
+   "you might want to change depending on the application environment like",
+   "toggling the debug mode, setting the secret key, and other such",
+   "environment-specific things.",
+   "",
+   "The way Flask is designed usually requires the configuration to be",
+   "available when the application starts up.  You can hard code the",
+   "configuration in the code, which for many small applications is not",
+   "actually that bad, but there are better ways.",
+   "",
+   "Independent of how you load your config, there is a config object",
+   "available which holds the loaded configuration values:",
+   "The :attr:`~flask.Flask.config` attribute of the :class:`~flask.Flask`",
+   "object.  This is the place where Flask itself puts certain configuration",
+   "values and also where extensions can put their configuration values.  But",
+   "this is also where you can have your own configuration.",
+   "",
+   "The :attr:`~flask.Flask.config` is actually a subclass of a dictionary and",
+   "can be modified just like any dictionary::",
+   "",
+   "Certain configuration values are also forwarded to the",
+   ":attr:`~flask.Flask` object so you can read and write them from there::"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-006",
+  "kind": "prose",
+  "file": "docs/testing.rst",
+  "lines": [
+   "The origin of this quote is unknown and while it is not entirely correct, it",
+   "is also not far from the truth.  Untested applications make it hard to",
+   "improve existing code and developers of untested applications tend to",
+   "become pretty paranoid.  If an application has automated tests, you can",
+   "safely make changes and instantly know if anything breaks.",
+   "",
+   "Flask provides a way to test your application by exposing the Werkzeug",
+   "test :class:`~werkzeug.test.Client` and handling the context locals for you.",
+   "You can then use that with your favourite testing solution.",
+   "",
+   "In this documentation we will use the `pytest`_ package as the base",
+   "framework for our tests. You can install it with ``pip``, like so::",
+   "",
+   "First, we need an application to test; we will use the application from",
+   "the :ref:`tutorial`.  If you don't have that application yet, get the",
+   "source code from :gh:`the examples <examples/tutorial>`.",
+   "",
+   "We begin by adding a tests directory under the application root.  Then",
+   "create a Python file to store our tests (:file:`test_flaskr.py`). When we",
+   "format the filename like ``test_*.py``, it will be auto-discoverable by",
+   "pytest."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-007",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "Gin is a web framework written in Go (Golang). It features a martini-like API with performance that is up to 40 times faster thanks to [httprouter](https://github.com/julienschmidt/httprouter). If you need performance and good productivity, you will love Gin.",
+   "",
+   "To install Gin package, you need to install Go and set your Go workspace first.",
+   "",
+   "Benchmark name                              | (1)        | (2)         | (3) \t\t    | (4)",
+   "--------------------------------------------|-----------:|------------:|-----------:|---------:",
+   "**BenchmarkGin_GithubAll**                  | **30000**  |  **48375**  |     **0**  |   **0**",
+   "BenchmarkAce_GithubAll                      |   10000    |   134059    |   13792    |   167",
+   "BenchmarkBear_GithubAll                     |    5000    |   534445    |   86448    |   943",
+   "BenchmarkBeego_GithubAll                    |    3000    |   592444    |   74705    |   812",
+   "BenchmarkBone_GithubAll                     |     200    |  6957308    |  698784    |  8453",
+   "BenchmarkDenco_GithubAll                    |   10000    |   158819    |   20224    |   167",
+   "BenchmarkEcho_GithubAll                     |   10000    |   154700    |    6496    |   203",
+   "BenchmarkGocraftWeb_GithubAll               |    3000    |   570806    |  131656    |  1686",
+   "BenchmarkGoji_GithubAll                     |    2000    |   818034    |   56112    |   334",
+   "BenchmarkGojiv2_GithubAll                   |    2000    |  1213973    |  274768    |  3712",
+   "BenchmarkGoJsonRest_GithubAll               |    2000    |   785796    |  134371    |  2737",
+   "BenchmarkGoRestful_GithubAll                |     300    |  5238188    |  689672    |  4519",
+   "BenchmarkGorillaMux_GithubAll               |     100    | 10257726    |  211840    |  2272",
+   "BenchmarkHttpRouter_GithubAll               |   20000    |   105414    |   13792    |   167",
+   "BenchmarkHttpTreeMux_GithubAll              |   10000    |   319934    |   65856    |   671",
+   "BenchmarkKocha_GithubAll                    |   10000    |   209442    |   23304    |   843",
+   "BenchmarkLARS_GithubAll                     |   20000    |    62565    |       0    |     0",
+   "BenchmarkMacaron_GithubAll                  |    2000    |  1161270    |  204194    |  2000",
+   "BenchmarkMartini_GithubAll                  |     200    |  9991713    |  226549    |  2325",
+   "BenchmarkPat_GithubAll                      |     200    |  5590793    | 1499568    | 27435",
+   "BenchmarkPossum_GithubAll                   |   10000    |   319768    |   84448    |   609",
+   "BenchmarkR2router_GithubAll                 |   10000    |   305134    |   77328    |   979",
+   "BenchmarkRivet_GithubAll                    |   10000    |   132134    |   16272    |   167",
+   "BenchmarkTango_GithubAll                    |    3000    |   552754    |   63826    |  1618",
+   "BenchmarkTigerTonic_GithubAll               |    1000    |  1439483    |  239104    |  5374",
+   "BenchmarkTraffic_GithubAll                  |     100    | 11383067    | 2659329    | 21848",
+   "BenchmarkVulcan_GithubAll                   |    5000    |   394253    |   19894    |   609"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md",
+  "note": "Excerpt from v1.6.3; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-008",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "A runtime for writing reliable, asynchronous, and slim applications with",
+   "the Rust programming language. It is:",
+   "",
+   "* **Reliable**: Tokio leverages Rust's ownership, type system, and",
+   "  concurrency model to reduce bugs and ensure thread safety.",
+   "",
+   "* **Scalable**: Tokio has a minimal footprint, and handles backpressure",
+   "  and cancellation naturally.",
+   "",
+   "[crates-badge]: https://img.shields.io/crates/v/tokio.svg",
+   "[crates-url]: https://crates.io/crates/tokio",
+   "[mit-badge]: https://img.shields.io/badge/license-MIT-blue.svg",
+   "[mit-url]: https://github.com/tokio-rs/tokio/blob/master/LICENSE",
+   "[actions-badge]: https://github.com/tokio-rs/tokio/workflows/CI/badge.svg",
+   "[actions-url]: https://github.com/tokio-rs/tokio/actions?query=workflow%3ACI+branch%3Amaster",
+   "[discord-badge]: https://img.shields.io/discord/500028886025895936.svg?logo=discord&style=flat-square",
+   "[discord-url]: https://discord.gg/tokio",
+   "",
+   "Tokio is an event-driven, non-blocking I/O platform for writing",
+   "asynchronous applications with the Rust programming language. At a high",
+   "level, it provides a few major components:",
+   "",
+   "* A multithreaded, work-stealing based task [scheduler].",
+   "* A reactor backed by the operating system's event queue (epoll, kqueue,",
+   "  IOCP, etc...).",
+   "* Asynchronous [TCP and UDP][net] sockets."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:README.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-009",
+  "kind": "prose",
+  "file": "CONTRIBUTING.md",
+  "lines": [
+   ":balloon: Thanks for your help improving the project! We are so happy to have",
+   "you!",
+   "",
+   "There are opportunities to contribute to Tokio at any level. It doesn't matter if",
+   "you are just getting started with Rust or are the most weathered expert, we can",
+   "use your help.",
+   "",
+   "This guide will help you get started. **Do not let this guide intimidate you**.",
+   "It should be considered a map to help you navigate the process.",
+   "",
+   "The [dev channel][dev] is available for any concerns not covered in this guide, please join",
+   "us!",
+   "",
+   "The Tokio project adheres to the [Rust Code of Conduct][coc]. This describes",
+   "the _minimum_ behavior expected from all contributors. Instances of violations of the",
+   "Code of Conduct can be reported by contacting the project team at",
+   "[moderation@tokio.rs](mailto:moderation@tokio.rs).",
+   "",
+   "[coc]: https://github.com/rust-lang/rust/blob/master/CODE_OF_CONDUCT.md",
+   "",
+   "For any issue, there are fundamentally three ways an individual can contribute:",
+   "",
+   "1. By opening the issue for discussion: For instance, if you believe that you",
+   "   have discovered a bug in Tokio, creating a new issue in [the tokio-rs/tokio",
+   "   issue tracker][issue] is the way to report it."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-010",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "This README is just a fast *quick start* document. You can find more detailed documentation at [redis.io](https://redis.io).",
+   "",
+   "Redis is often referred to as a *data structures* server. What this means is that Redis provides access to mutable data structures via a set of commands, which are sent using a *server-client* model with TCP sockets and a simple protocol. So different processes can query and modify the same data structures in a shared way.",
+   "",
+   "Another good example is to think of Redis as a more complex version of memcached, where the operations are not just SETs and GETs, but operations that work with complex data types like Lists, Sets, ordered data structures, and so forth.",
+   "",
+   "If you want to know more, this is a list of selected starting points:",
+   "",
+   "Redis can be compiled and used on Linux, OSX, OpenBSD, NetBSD, FreeBSD.",
+   "We support big endian and little endian architectures, and both 32 bit",
+   "and 64 bit systems.",
+   "",
+   "It may compile on Solaris derived systems (for instance SmartOS) but our",
+   "support for this platform is *best effort* and Redis is not guaranteed to",
+   "work as well as in Linux, OSX, and \\*BSD."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-011",
+  "kind": "prose",
+  "file": "TLS.md",
+  "lines": [
+   "To build with TLS support you'll need OpenSSL development libraries (e.g.",
+   "libssl-dev on Debian/Ubuntu).",
+   "",
+   "To run Redis test suite with TLS, you'll need TLS support for TCL (i.e.",
+   "`tcl-tls` package on Debian/Ubuntu).",
+   "",
+   "1. Run `./utils/gen-test-certs.sh` to generate a root CA and a server",
+   "   certificate.",
+   "",
+   "2. Run `./runtest --tls` or `./runtest-cluster --tls` to run Redis and Redis",
+   "   Cluster tests in TLS mode.",
+   "",
+   "To manually run a Redis server with TLS mode (assuming `gen-test-certs.sh` was",
+   "invoked so sample certificates/keys are available):",
+   "",
+   "This will disable TCP and enable TLS on port 6379. It's also possible to have",
+   "both TCP and TLS available, but you'll need to assign different ports.",
+   "",
+   "To make a Replica connect to the master using TLS, use `--tls-replication yes`,",
+   "and to make Redis Cluster use TLS across nodes use `--tls-cluster yes`.",
+   "",
+   "All socket operations now go through a connection abstraction layer that hides",
+   "I/O and read/write event handling from the caller."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:TLS.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-012",
+  "kind": "prose",
+  "file": ".github/CONTRIBUTING.md",
+  "lines": [
+   "Hi! I'm really excited that you are interested in contributing to Vue.js. Before submitting your contribution, please make sure to take a moment and read through the following guidelines:",
+   "",
+   "You will need [Node.js](http://nodejs.org) **version 8+**, [Java Runtime Environment](http://www.oracle.com/technetwork/java/javase/downloads/index.html) (for running Selenium server during e2e tests) and [yarn](https://yarnpkg.com/en/docs/install).",
+   "",
+   "Commit messages should follow the [commit message convention](./COMMIT_CONVENTION.md) so that changelogs can be automatically generated. Commit messages will be automatically validated upon commit. If you are not familiar with the commit message convention, you can use `npm run commit` instead of `git commit`, which provides an interactive CLI for generating proper commit messages.",
+   "",
+   "There are some other scripts available in the `scripts` section of the `package.json` file.",
+   "",
+   "The default test script will do the following: lint with ESLint -> type check with Flow -> unit tests with coverage -> e2e tests. **Please make sure to have this pass successfully before submitting a PR.** Although the same tests will be run against your PR on the CI server, it is better to have it working locally."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:vuejs/vue@bb253db0b3e17124b6d1fe93fbf2db35470a1347:.github/CONTRIBUTING.md",
+  "note": "Excerpt from v2.6.12; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-013",
+  "kind": "prose",
+  "file": "docs/api.rst",
+  "lines": [
+   "To access the current session you can use the :class:`session` object:",
+   "",
+   "The session object works pretty much like an ordinary dict, with the",
+   "   difference that it keeps track of modifications.",
+   "",
+   "This is a proxy.  See :ref:`notes-on-proxies` for more information.",
+   "",
+   "The session interface provides a simple way to replace the session",
+   "implementation that Flask is using.",
+   "",
+   "The ``PERMANENT_SESSION_LIFETIME`` config key can also be an integer",
+   "   starting with Flask 0.8.  Either catch this down yourself or use",
+   "   the :attr:`~flask.Flask.permanent_session_lifetime` attribute on the",
+   "   app which converts the result to an integer automatically.",
+   "",
+   "To share data that is valid for one request only from one function to",
+   "another, a global variable is not good enough because it would break in",
+   "threaded environments.  Flask provides you with a special object that",
+   "ensures it is only valid for the active request and that will return",
+   "different values for each request.  In a nutshell: it does the right",
+   "thing, like it does for :class:`request` and :class:`session`."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-014",
+  "kind": "prose",
+  "file": "Contributing.md",
+  "lines": [
+   "Any change to resources in this repository must be through pull requests. This applies to all changes",
+   "to documentation, code, binary files, etc. Even long term committers and TC members must use",
+   "pull requests.",
+   "",
+   "For non-trivial contributions, pull requests should sit for at least 36 hours to ensure that",
+   "contributors in other timezones have time to review. Consideration should also be given to",
+   "weekends and other holiday periods to ensure active committers all have reasonable time to",
+   "become involved in the discussion and review process if they wish.",
+   "",
+   "The default for each contribution is that it is accepted once no committer has an objection.",
+   "During review committers may also request that a specific contributor who is most versed in a",
+   "particular area gives a \"LGTM\" before the PR can be merged. There is no additional \"sign off\"",
+   "process for contributions to land. Once all issues brought by committers are addressed it can",
+   "be landed by any committer.",
+   "",
+   "In the case of an objection being raised in a pull request by another committer, all involved",
+   "committers should seek to arrive at a consensus by way of addressing concerns being expressed",
+   "by discussion, compromise on the proposed change, or withdrawal of the proposed change."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Contributing.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-015",
+  "kind": "prose",
+  "file": "Release-Process.md",
+  "lines": [
+   "The patch flow is for making **patch releases**. As per semantic versioning,",
+   "patch releases are for simple changes, eg: typo fixes, patch dependency updates,",
+   "and simple/low-risk bug fixes. Every other type of change is made via the",
+   "non-patch flow.",
+   "",
+   "- There is a branch in git used for the current major version of Express, named",
+   "  `master`.",
+   "- This branch contains the completed commits for the next patch release of the",
+   "  current major version.",
+   "- Releases for the current major version are published from this branch.",
+   "",
+   "- For any given major version of Express (current, previous or next) there is",
+   "  a branch in git for that release named `<major-version>.x` (eg: `4.x`).",
+   "- This branch points to the commit of the latest tag for the given major version.",
+   "",
+   "- For any given major version of Express, there is a branch used for publishing",
+   "  releases.",
+   "- For the current major version of Express, the release branch is the",
+   "  \"Master branch\" named `master`.",
+   "- For all other major versions of Express, the release branch is the",
+   "  \"Version branch\" named `<major-version>.x`."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-016",
+  "kind": "prose",
+  "file": "docs/quickstart.rst",
+  "lines": [
+   "Just save it as :file:`hello.py` or something similar. Make sure to not call",
+   "your application :file:`flask.py` because this would conflict with Flask",
+   "itself.",
+   "",
+   "To run the application you can either use the :command:`flask` command or",
+   "python's ``-m`` switch with Flask.  Before you can do that you need",
+   "to tell your terminal the application to work with by exporting the",
+   "``FLASK_APP`` environment variable::",
+   "",
+   "If you are on Windows, the environment variable syntax depends on command line",
+   "interpreter. On Command Prompt::",
+   "",
+   "This launches a very simple builtin server, which is good enough for testing",
+   "but probably not what you want to use in production. For deployment options see",
+   ":ref:`deployment`.",
+   "",
+   "Now head over to http://127.0.0.1:5000/, and you should see your hello",
+   "world greeting.",
+   "",
+   "If you run the server you will notice that the server is only accessible",
+   "   from your own computer, not from any other in the network.  This is the",
+   "   default because in debugging mode a user of the application can execute",
+   "   arbitrary Python code on your computer."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-017",
+  "kind": "prose",
+  "file": "docs/config.rst",
+  "lines": [
+   "To update multiple keys at once you can use the :meth:`dict.update`",
+   "method::",
+   "",
+   "The :data:`ENV` and :data:`DEBUG` config values are special because they",
+   "may behave inconsistently if changed after the app has begun setting up.",
+   "In order to set the environment and debug mode reliably, Flask uses",
+   "environment variables.",
+   "",
+   "The environment is used to indicate to Flask, extensions, and other",
+   "programs, like Sentry, what context Flask is running in. It is",
+   "controlled with the :envvar:`FLASK_ENV` environment variable and",
+   "defaults to ``production``.",
+   "",
+   "To switch Flask to the development environment and enable debug mode,",
+   "set :envvar:`FLASK_ENV`::",
+   "",
+   "Using the environment variables as described above is recommended. While",
+   "it is possible to set :data:`ENV` and :data:`DEBUG` in your config or",
+   "code, this is strongly discouraged. They can't be read early by the",
+   "``flask`` command, and some systems or extensions may have already",
+   "configured themselves based on a previous value.",
+   "",
+   "Configuration becomes more useful if you can store it in a separate file,",
+   "ideally located outside the actual application package. This makes",
+   "packaging and distributing your application possible via various package",
+   "handling tools (:ref:`distribute-deployment`) and finally modifying the",
+   "configuration file afterwards."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-018",
+  "kind": "prose",
+  "file": "docs/testing.rst",
+  "lines": [
+   "Next, we create a `pytest fixture`_ called",
+   ":func:`client` that configures",
+   "the application for testing and initializes a new database::",
+   "",
+   "This client fixture will be called by each individual test.  It gives us a",
+   "simple interface to the application, where we can trigger test requests to the",
+   "application.  The client will also keep track of cookies for us.",
+   "",
+   "During setup, the ``TESTING`` config flag is activated.  What",
+   "this does is disable error catching during request handling, so that",
+   "you get better error reports when performing test requests against the",
+   "application.",
+   "",
+   "Because SQLite3 is filesystem-based, we can easily use the",
+   ":mod:`tempfile` module to create a temporary database and initialize it.",
+   "The :func:`~tempfile.mkstemp` function does two things for us: it returns a",
+   "low-level file handle and a random file name, the latter we use as",
+   "database name.  We just have to keep the `db_fd` around so that we can use",
+   "the :func:`os.close` function to close the file.",
+   "",
+   "To delete the database after the test, the fixture closes the file and removes",
+   "it from the filesystem."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-019",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "Gin uses `encoding/json` as default json package but you can change to [jsoniter](https://github.com/json-iterator/go) by build from other tags.",
+   "",
+   "You can find a number of ready-to-run examples at [Gin examples repository](https://github.com/gin-gonic/examples).",
+   "",
+   "By default, logs output on console should be colorized depending on the detected TTY.",
+   "",
+   "To bind a request body into a type, use model binding. We currently support binding of JSON, XML, YAML and standard form values (foo=bar&boo=baz).",
+   "",
+   "Gin uses [**go-playground/validator/v10**](https://github.com/go-playground/validator) for validation. Check the full docs on tags usage [here](https://godoc.org/github.com/go-playground/validator#hdr-Baked_In_Validators_and_Tags).",
+   "",
+   "Note that you need to set the corresponding binding tag on all fields you want to bind. For example, when binding from JSON, set `json:\"fieldname\"`.",
+   "",
+   "Also, Gin provides two sets of methods for binding:",
+   "- **Type** - Must bind",
+   "  - **Methods** - `Bind`, `BindJSON`, `BindXML`, `BindQuery`, `BindYAML`, `BindHeader`",
+   "  - **Behavior** - These methods use `MustBindWith` under the hood. If there is a binding error, the request is aborted with `c.AbortWithError(400, err).SetType(ErrorTypeBind)`. This sets the response status code to 400 and the `Content-Type` header is set to `text/plain; charset=utf-8`. Note that if you try to set the response code after this, it will result in a warning `[GIN-debug] [WARNING] Headers were already written. Wanted to override status code 400 with 422`. If you wish to have greater control over the behavior, consider using the `ShouldBind` equivalent method.",
+   "- **Type** - Should bind",
+   "  - **Methods** - `ShouldBind`, `ShouldBindJSON`, `ShouldBindXML`, `ShouldBindQuery`, `ShouldBindYAML`, `ShouldBindHeader`",
+   "  - **Behavior** - These methods use `ShouldBindWith` under the hood. If there is a binding error, the error is returned and it is the developer's responsibility to handle the request and error appropriately."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md",
+  "note": "Excerpt from v1.6.3; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-020",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "These components provide the runtime components necessary for building",
+   "an asynchronous application.",
+   "",
+   "[net]: https://docs.rs/tokio/latest/tokio/net/index.html",
+   "[scheduler]: https://docs.rs/tokio/latest/tokio/runtime/index.html",
+   "",
+   "More examples can be found [here][examples]. For a larger \"real world\" example, see the",
+   "[mini-redis] repository.",
+   "",
+   "[examples]: https://github.com/tokio-rs/tokio/tree/master/examples",
+   "[mini-redis]: https://github.com/tokio-rs/mini-redis/",
+   "",
+   "To see a list of the available features flags that can be enabled, check our",
+   "[docs][feature-flag-docs].",
+   "",
+   "First, see if the answer to your question can be found in the [Guides] or the",
+   "[API documentation]. If the answer is not there, there is an active community in",
+   "the [Tokio Discord server][chat]. We would be happy to try to answer your",
+   "question. You can also ask your question on [the discussions page][discussions].",
+   "",
+   "[Guides]: https://tokio.rs/tokio/tutorial",
+   "[API documentation]: https://docs.rs/tokio/latest/tokio",
+   "[chat]: https://discord.gg/tokio",
+   "[discussions]: https://github.com/tokio-rs/tokio/discussions",
+   "[feature-flag-docs]: https://docs.rs/tokio/#feature-flags"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:README.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-021",
+  "kind": "prose",
+  "file": "CONTRIBUTING.md",
+  "lines": [
+   "2. By helping to triage the issue: This can be done by providing",
+   "   supporting details (a test case that demonstrates a bug), providing",
+   "   suggestions on how to address the issue, or ensuring that the issue is tagged",
+   "   correctly.",
+   "",
+   "3. By helping to resolve the issue: Typically this is done either in the form of",
+   "   demonstrating that the issue reported is not a problem after all, or more",
+   "   often, by opening a Pull Request that changes some bit of something in",
+   "   Tokio in a concrete and reviewable manner.",
+   "",
+   "**Anybody can participate in any stage of contribution**. We urge you to",
+   "participate in the discussion around bugs and participate in reviewing PRs.",
+   "",
+   "If you have reviewed existing documentation and still have questions or are",
+   "having problems, you can [open a discussion] asking for help.",
+   "",
+   "In exchange for receiving help, we ask that you contribute back a documentation",
+   "PR that helps others avoid the problems that you encountered.",
+   "",
+   "When opening a new issue in the Tokio issue tracker, you will be presented",
+   "with a basic template that should be filled in. If you believe that you have",
+   "uncovered a bug, please fill out this form, following the template to the best",
+   "of your ability. Do not worry if you cannot answer every detail, just fill in",
+   "what you can."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-022",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "To build with TLS support, you'll need OpenSSL development libraries (e.g.",
+   "libssl-dev on Debian/Ubuntu) and run:",
+   "",
+   "To build with systemd support, you'll need systemd development libraries (such ",
+   "as libsystemd-dev on Debian/Ubuntu or systemd-devel on CentOS) and run:",
+   "",
+   "After building Redis, it is a good idea to test it using:",
+   "",
+   "If TLS is built, running the tests with TLS enabled (you will need `tcl-tls`",
+   "installed):",
+   "",
+   "Redis has some dependencies which are included in the `deps` directory.",
+   "`make` does not automatically rebuild dependencies even if something in",
+   "the source code of dependencies changes.",
+   "",
+   "When you update the source code with `git pull` or when code inside the",
+   "dependencies tree is modified in any other way, make sure to use the following",
+   "command in order to really clean everything and rebuild from scratch:",
+   "",
+   "Also if you force certain build options like 32bit target, no C compiler",
+   "optimizations (for debugging purposes), and other similar build time options,",
+   "those options are cached indefinitely until you issue a `make distclean`",
+   "command."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-023",
+  "kind": "prose",
+  "file": "TLS.md",
+  "lines": [
+   "**Multi-threading I/O is not currently supported for TLS**, as a TLS connection",
+   "needs to do its own manipulation of AE events which is not thread safe. The",
+   "solution is probably to manage independent AE loops for I/O threads and longer",
+   "term association of connections with threads. This may potentially improve",
+   "overall performance as well.",
+   "",
+   "Sync IO for TLS is currently implemented in a hackish way, i.e. making the",
+   "socket blocking and configuring socket-level timeout.  This means the timeout",
+   "value may not be so accurate, and there would be a lot of syscall overhead.",
+   "However I believe that getting rid of syncio completely in favor of pure async",
+   "work is probably a better move than trying to fix that. For replication it would",
+   "probably not be so hard. For cluster keys migration it might be more difficult,",
+   "but there are probably other good reasons to improve that part anyway.",
+   "",
+   "- [ ] redis-benchmark support. The current implementation is a mix of using",
+   "  hiredis for parsing and basic networking (establishing connections), but",
+   "  directly manipulating sockets for most actions. This will need to be cleaned",
+   "  up for proper TLS support. The best approach is probably to migrate to hiredis",
+   "  async mode.",
+   "- [ ] redis-cli `--slave` and `--rdb` support."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:TLS.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-024",
+  "kind": "prose",
+  "file": "docs/api.rst",
+  "lines": [
+   "Flask uses ``simplejson`` for the JSON implementation.  Since simplejson",
+   "is provided by both the standard library as well as extension, Flask will",
+   "try simplejson first and then fall back to the stdlib json module.  On top",
+   "of that it will delegate access to the current application's JSON encoders",
+   "and decoders for easier customization.",
+   "",
+   "For usage examples, read the :mod:`json` documentation in the standard",
+   "library.  The following extensions are by default applied to the stdlib's",
+   "JSON module:",
+   "",
+   "This signal is sent when a template was successfully rendered.  The",
+   "   signal is invoked with the instance of the template as `template`",
+   "   and the context as dictionary (named `context`).",
+   "",
+   "This signal is sent before template rendering process. The",
+   "   signal is invoked with the instance of the template as `template`",
+   "   and the context as dictionary (named `context`).",
+   "",
+   "This signal is sent when the request context is set up, before",
+   "   any request processing happens.  Because the request context is already",
+   "   bound, the subscriber can access the request with the standard global",
+   "   proxies such as :class:`~flask.request`."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-025",
+  "kind": "prose",
+  "file": "Contributing.md",
+  "lines": [
+   "If a contribution is controversial and committers cannot agree about how to get it to land",
+   "or if it should land then it should be escalated to the TC. TC members should regularly",
+   "discuss pending contributions in order to find a resolution. It is expected that only a",
+   "small minority of issues be brought to the TC for resolution and that discussion and",
+   "compromise among committers be the default resolution mechanism.",
+   "",
+   "All contributors who land a non-trivial contribution should be on-boarded in a timely manner,",
+   "and added as a committer, and be given write access to the repository.",
+   "",
+   "Committers are expected to follow this policy and continue to send pull requests, go through",
+   "proper review, and have other committers merge their pull requests.",
+   "",
+   "The TC uses a \"consensus seeking\" process for issues that are escalated to the TC.",
+   "The group tries to find a resolution that has no open objections among TC members.",
+   "If a consensus cannot be reached that has no objections then a majority wins vote",
+   "is called. It is also expected that the majority of decisions made by the TC are via",
+   "a consensus seeking process and that voting is only used as a last-resort."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Contributing.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-026",
+  "kind": "prose",
+  "file": "Release-Process.md",
+  "lines": [
+   "- A branch in git representing a proposed new release of Express. This can be a",
+   "  minor or major release, named `<major-version>.0` for a major release,",
+   "  `<major-version>.<minor-version>` for a minor release.",
+   "- A tracking pull request should exist to document the proposed release,",
+   "  targeted at the appropriate release branch. Prior to opening the tracking",
+   "  pull request the content of the release may have be discussed in an issue.",
+   "- This branch contains the commits accepted so far that implement the proposal",
+   "  in the tracking pull request.",
+   "",
+   "In the patch flow, simple changes are committed to the release branch which",
+   "acts as an ever-present branch for the next patch release of the associated",
+   "major version of Express.",
+   "",
+   "The release branch is usually kept in a state where it is ready to release.",
+   "Releases are made when sufficient time or change has been made to warrant it.",
+   "This is usually proposed and decided using a github issue.",
+   "",
+   "In the non-patch flow, changes are committed to a temporary proposal branch",
+   "created specifically for that release proposal. The branch is based on the",
+   "most recent release of the major version of Express that the release targets."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-027",
+  "kind": "prose",
+  "file": "docs/quickstart.rst",
+  "lines": [
+   "If you have the debugger disabled or trust the users on your network,",
+   "   you can make the server publicly available simply by adding",
+   "   ``--host=0.0.0.0`` to the command line::",
+   "",
+   "In case the :command:`python -m flask` fails or :command:`flask`",
+   "does not exist, there are multiple reasons this might be the case.",
+   "First of all you need to look at the error message.",
+   "",
+   "The ``FLASK_APP`` environment variable is the name of the module to import at",
+   ":command:`flask run`. In case that module is incorrectly named you will get an",
+   "import error upon start (or if debug is enabled when you navigate to the",
+   "application). It will tell you what it tried to import and why it failed.",
+   "",
+   "The most common reason is a typo or because you did not actually create an",
+   "``app`` object.",
+   "",
+   "The :command:`flask` script is nice to start a local development server, but",
+   "you would have to restart it manually after each change to your code.",
+   "That is not very nice and Flask can do better.  If you enable debug",
+   "support the server will reload itself on code changes, and it will also",
+   "provide you with a helpful debugger if things go wrong."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-028",
+  "kind": "prose",
+  "file": "docs/config.rst",
+  "lines": [
+   "This first loads the configuration from the",
+   "`yourapplication.default_settings` module and then overrides the values",
+   "with the contents of the file the :envvar:`YOURAPPLICATION_SETTINGS`",
+   "environment variable points to.  This environment variable can be set on",
+   "Linux or OS X with the export command in the shell before starting the",
+   "server::",
+   "",
+   "The configuration files themselves are actual Python files.  Only values",
+   "in uppercase are actually stored in the config object later on.  So make",
+   "sure to use uppercase letters for your config keys.",
+   "",
+   "Make sure to load the configuration very early on, so that extensions have",
+   "the ability to access the configuration when starting up.  There are other",
+   "methods on the config object as well to load from individual files.  For a",
+   "complete reference, read the :class:`~flask.Config` object's",
+   "documentation.",
+   "",
+   "In addition to pointing to configuration files using environment variables, you",
+   "may find it useful (or necessary) to control your configuration values directly",
+   "from the environment.",
+   "",
+   "Environment variables can be set on Linux or OS X with the export command in",
+   "the shell before starting the server::"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-029",
+  "kind": "prose",
+  "file": "docs/testing.rst",
+  "lines": [
+   "If we now run the test suite, we should see the following output::",
+   "",
+   "Even though it did not run any actual tests, we already know that our",
+   "``flaskr`` application is syntactically valid, otherwise the import",
+   "would have died with an exception.",
+   "",
+   "Now it's time to start testing the functionality of the application.",
+   "Let's check that the application shows \"No entries here so far\" if we",
+   "access the root of the application (``/``).  To do this, we add a new",
+   "test function to :file:`test_flaskr.py`, like this::",
+   "",
+   "Notice that our test functions begin with the word `test`; this allows",
+   "`pytest`_ to automatically identify the function as a test to run.",
+   "",
+   "By using ``client.get`` we can send an HTTP ``GET`` request to the",
+   "application with the given path.  The return value will be a",
+   ":class:`~flask.Flask.response_class` object. We can now use the",
+   ":attr:`~werkzeug.wrappers.BaseResponse.data` attribute to inspect",
+   "the return value (as string) from the application.",
+   "In this case, we ensure that ``'No entries here so far'``",
+   "is part of the output."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-030",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "When using the Bind-method, Gin tries to infer the binder depending on the Content-Type header. If you are sure what you are binding, you can use `MustBindWith` or `ShouldBindWith`.",
+   "",
+   "You can also specify that specific fields are required. If a field is decorated with `binding:\"required\"` and has a empty value when binding, an error will be returned.",
+   "",
+   "When running the above example using the above the `curl` command, it returns error. Because the example use `binding:\"required\"` for `Password`. If use `binding:\"-\"` for `Password`, then it will not return error when running the above example again.",
+   "",
+   "[Struct level validations](https://github.com/go-playground/validator/releases/tag/v8.7) can also be registered this way.",
+   "See the [struct-lvl-validation example](https://github.com/gin-gonic/examples/tree/master/struct-lvl-validations) to learn more.",
+   "",
+   "`ShouldBindQuery` function only binds the query params and not the post data. See the [detail information](https://github.com/gin-gonic/gin/issues/742#issuecomment-315953017).",
+   "",
+   "Using SecureJSON to prevent json hijacking. Default prepends `\"while(1),\"` to response body if the given struct is array values."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md",
+  "note": "Excerpt from v1.6.3; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-031",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   ":balloon: Thanks for your help improving the project! We are so happy to have",
+   "you! We have a [contributing guide][guide] to help you get involved in the Tokio",
+   "project.",
+   "",
+   "In addition to the crates in this repository, the Tokio project also maintains",
+   "several other libraries, including:",
+   "",
+   "* [`mio`]: A low-level, cross-platform abstraction over OS I/O APIs that powers",
+   "  `tokio`.",
+   "",
+   "[`warp`]: https://github.com/seanmonstar/warp",
+   "[`hyper`]: https://github.com/hyperium/hyper",
+   "[`tonic`]: https://github.com/hyperium/tonic",
+   "[`tower`]: https://github.com/tower-rs/tower",
+   "[`loom`]: https://github.com/tokio-rs/loom",
+   "[`rdbc`]: https://github.com/tokio-rs/rdbc",
+   "[`tracing`]: https://github.com/tokio-rs/tracing",
+   "[`mio`]: https://github.com/tokio-rs/mio",
+   "[`bytes`]: https://github.com/tokio-rs/bytes",
+   "",
+   "Tokio is built against the latest stable release. The minimum supported version is 1.45.",
+   "The current Tokio version is not guaranteed to build on Rust versions earlier than the",
+   "minimum supported version.",
+   "",
+   "Unless you explicitly state otherwise, any contribution intentionally submitted",
+   "for inclusion in Tokio by you, shall be licensed as MIT, without any additional",
+   "terms or conditions."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:README.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-032",
+  "kind": "prose",
+  "file": "CONTRIBUTING.md",
+  "lines": [
+   "The two most important pieces of information we need in order to properly",
+   "evaluate the report is a description of the behavior you are seeing and a simple",
+   "test case we can use to recreate the problem on our own. If we cannot recreate",
+   "the issue, it becomes impossible for us to fix.",
+   "",
+   "In order to rule out the possibility of bugs introduced by userland code, test",
+   "cases should be limited, as much as possible, to using only Tokio APIs.",
+   "",
+   "Once an issue has been opened, it is not uncommon for there to be discussion",
+   "around it. Some contributors may have differing opinions about the issue,",
+   "including whether the behavior being seen is a bug or a feature. This discussion",
+   "is part of the process and should be kept focused, helpful, and professional.",
+   "",
+   "Short, clipped responses—that provide neither additional context nor supporting",
+   "detail—are not helpful or professional. To many, such responses are simply",
+   "annoying and unfriendly.",
+   "",
+   "Contributors are encouraged to help one another make forward progress as much as",
+   "possible, empowering one another to solve issues collaboratively. If you choose",
+   "to comment on an issue that you feel either is not a problem that needs to be",
+   "fixed, or if you encounter information in an issue that you feel is incorrect,",
+   "explain why you feel that way with additional supporting context, and be willing",
+   "to be convinced that you may be wrong. By doing so, we can often reach the",
+   "correct outcome much faster."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-033",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "If after building Redis with a 32 bit target you need to rebuild it",
+   "with a 64 bit target, or the other way around, you need to perform a",
+   "`make distclean` in the root directory of the Redis distribution.",
+   "",
+   "In case of build errors when trying to build a 32 bit binary of Redis, try",
+   "the following steps:",
+   "",
+   "Selecting a non-default memory allocator when building Redis is done by setting",
+   "the `MALLOC` environment variable. Redis is compiled and linked against libc",
+   "malloc by default, with the exception of jemalloc being the default on Linux",
+   "systems. This default was picked because jemalloc has proven to have fewer",
+   "fragmentation problems than libc malloc.",
+   "",
+   "Redis will build with a user-friendly colorized output by default.",
+   "If you want to see a more verbose output, use the following:",
+   "",
+   "If you want to provide your redis.conf, you have to run it using an additional",
+   "parameter (the path of the configuration file):",
+   "",
+   "It is possible to alter the Redis configuration by passing parameters directly",
+   "as options using the command line. Examples:"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-034",
+  "kind": "prose",
+  "file": "docs/api.rst",
+  "lines": [
+   "This signal is sent right before the response is sent to the client.",
+   "   It is passed the response to be sent named `response`.",
+   "",
+   "This signal is sent when an exception happens during request processing.",
+   "   It is sent *before* the standard exception handling kicks in and even",
+   "   in debug mode, where no exception handling happens.  The exception",
+   "   itself is passed to the subscriber as `exception`.",
+   "",
+   "This signal is sent when the request is tearing down.  This is always",
+   "   called, even if an exception is caused.  Currently functions listening",
+   "   to this signal are called after the regular teardown handlers, but this",
+   "   is not something you can rely on.",
+   "",
+   "As of Flask 0.9, this will also be passed an `exc` keyword argument",
+   "   that has a reference to the exception that caused the teardown if",
+   "   there was one.",
+   "",
+   "This signal is sent when the app context is tearing down.  This is always",
+   "   called, even if an exception is caused.  Currently functions listening",
+   "   to this signal are called after the regular teardown handlers, but this",
+   "   is not something you can rely on."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-035",
+  "kind": "prose",
+  "file": "Release-Process.md",
+  "lines": [
+   "Releases are made when all the changes on a proposal branch are complete and",
+   "approved. This is done by merging the proposal branch into the release branch",
+   "(using a fast-forward merge), tagging it with the new version number and",
+   "publishing the release package to npmjs.com.",
+   "",
+   "Below is a detailed description of the steps to publish a release.",
+   "",
+   "Check any relevant information to ensure the release is ready, eg: any",
+   "milestone, label, issue or tracking pull request for the release. The release",
+   "is ready when all proposed code, tests and documentation updates are complete",
+   "(either merged, closed or re-targeted to another release).",
+   "",
+   "<release-branch> - see \"Release branch\" of \"Branches\" above.",
+   "<proposal-branch> - see \"Proposal branch\" of \"Non-patch flow\" above.",
+   "",
+   "**NOTE:** You may need to rebase the proposal branch to allow a fast-forward",
+   "",
+   "The changes so far for the release should already be documented under the",
+   "\"unreleased\" section at the top of the History.md file, as per the usual",
+   "development practice. Change \"unreleased\" to the new release version / date.",
+   "Example diff fragment:"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md",
+  "note": "Excerpt from 4.17.1; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-036",
+  "kind": "prose",
+  "file": "docs/quickstart.rst",
+  "lines": [
+   "There are more parameters that are explained in the :ref:`server` docs.",
+   "",
+   "Even though the interactive debugger does not work in forking environments",
+   "   (which makes it nearly impossible to use on production servers), it still",
+   "   allows the execution of arbitrary code. This makes it a major security risk",
+   "   and therefore it **must never be used on production machines**.",
+   "",
+   "More information on using the debugger can be found in the `Werkzeug",
+   "documentation`_.",
+   "",
+   "Modern web applications use meaningful URLs to help users. Users are more",
+   "likely to like a page and come back if the page uses a meaningful URL they can",
+   "remember and use to directly visit a page.",
+   "",
+   "Use the :meth:`~flask.Flask.route` decorator to bind a function to a URL. ::",
+   "",
+   "You can do more! You can make parts of the URL dynamic and attach multiple",
+   "rules to a function.",
+   "",
+   "The following two rules differ in their use of a trailing slash. ::",
+   "",
+   "The canonical URL for the ``projects`` endpoint has a trailing slash.",
+   "It's similar to a folder in a file system. If you access the URL without",
+   "a trailing slash, Flask redirects you to the canonical URL with the",
+   "trailing slash."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-037",
+  "kind": "prose",
+  "file": "docs/config.rst",
+  "lines": [
+   "While this approach is straightforward to use, it is important to remember that",
+   "environment variables are strings -- they are not automatically deserialized",
+   "into Python types.",
+   "",
+   "Here is an example of a configuration file that uses environment variables::",
+   "",
+   "Notice that any value besides an empty string will be interpreted as a boolean",
+   "``True`` value in Python, which requires care if an environment explicitly sets",
+   "values intended to be ``False``.",
+   "",
+   "Make sure to load the configuration very early on, so that extensions have the",
+   "ability to access the configuration when starting up.  There are other methods",
+   "on the config object as well to load from individual files.  For a complete",
+   "reference, read the :class:`~flask.Config` class documentation.",
+   "",
+   "The downside with the approach mentioned earlier is that it makes testing",
+   "a little harder.  There is no single 100% solution for this problem in",
+   "general, but there are a couple of things you can keep in mind to improve",
+   "that experience:",
+   "",
+   "Most applications need more than one configuration.  There should be at",
+   "least separate configurations for the production server and the one used",
+   "during development.  The easiest way to handle this is to use a default",
+   "configuration that is always loaded and part of the version control, and a",
+   "separate configuration that overrides the values as necessary as mentioned",
+   "in the example above::"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-038",
+  "kind": "prose",
+  "file": "docs/testing.rst",
+  "lines": [
+   "The majority of the functionality of our application is only available for",
+   "the administrative user, so we need a way to log our test client in and out",
+   "of the application.  To do this, we fire some requests to the login and logout",
+   "pages with the required form data (username and password).  And because the",
+   "login and logout pages redirect, we tell the client to `follow_redirects`.",
+   "",
+   "Add the following two functions to your :file:`test_flaskr.py` file::",
+   "",
+   "Now we can easily test that logging in and out works and that it fails with",
+   "invalid credentials.  Add this new test function::",
+   "",
+   "We should also test that adding messages works.  Add a new test function",
+   "like this::",
+   "",
+   "Here we check that HTML is allowed in the text but not in the title,",
+   "which is the intended behavior.",
+   "",
+   "Besides using the test client as shown above, there is also the",
+   ":meth:`~flask.Flask.test_request_context` method that can be used",
+   "in combination with the ``with`` statement to activate a request context",
+   "temporarily.  With this you can access the :class:`~flask.request`,",
+   ":class:`~flask.g` and :class:`~flask.session` objects like in view",
+   "functions.  Here is a full example that demonstrates this approach::"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-039",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "Using JSONP to request data from a server  in a different domain. Add callback to response body if the query parameter callback exists.",
+   "",
+   "Using AsciiJSON to Generates ASCII-only JSON with escaped non-ASCII characters.",
+   "",
+   "Normally, JSON replaces special HTML characters with their unicode entities, e.g. `<` becomes  `\\u003c`. If you want to encode such characters literally, you can use PureJSON instead.",
+   "This feature is unavailable in Go 1.6 and lower.",
+   "",
+   "Gin allow by default use only one html.Template. Check [a multitemplate render](https://github.com/gin-contrib/multitemplate) for using features like go 1.6 `block template`.",
+   "",
+   "Issuing a HTTP redirect is easy. Both internal and external locations are supported.",
+   "",
+   "When starting new Goroutines inside a middleware or handler, you **SHOULD NOT** use the original context inside it, you have to use a read-only copy.",
+   "",
+   "There are a few approaches you can use to perform a graceful shutdown or restart. You can make use of third-party packages specifically built for that, or you can manually do the same with the functions and methods from the built-in packages."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md",
+  "note": "Excerpt from v1.6.3; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-040",
+  "kind": "prose",
+  "file": "CONTRIBUTING.md",
+  "lines": [
+   "In the majority of cases, issues are resolved by opening a Pull Request. The",
+   "process for opening and reviewing a Pull Request is similar to that of opening",
+   "and triaging issues, but carries with it a necessary review and approval",
+   "workflow that ensures that the proposed changes meet the minimal quality and",
+   "functional guidelines of the Tokio project.",
+   "",
+   "Pull Requests are the way concrete changes are made to the code, documentation,",
+   "and dependencies in the Tokio repository.",
+   "",
+   "Even tiny pull requests (e.g., one character pull request fixing a typo in API",
+   "documentation) are greatly appreciated. Before making a large change, it is",
+   "usually a good idea to first open an issue describing the change to solicit",
+   "feedback and guidance. This will increase the likelihood of the PR getting",
+   "merged.",
+   "",
+   "Due to the extensive use of features in Tokio, you will often need to add extra",
+   "arguments to many common cargo commands. This section lists some commonly needed",
+   "commands.",
+   "",
+   "When building documentation normally, the markers that list the features",
+   "required for various parts of Tokio are missing. To build the documentation",
+   "correctly, use this command:"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-041",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "All the options in redis.conf are also supported as options using the command",
+   "line, with exactly the same name.",
+   "",
+   "Please consult the [TLS.md](TLS.md) file for more information on",
+   "how to use Redis with TLS.",
+   "",
+   "You can use redis-cli to play with Redis. Start a redis-server instance,",
+   "then in another terminal try the following:",
+   "",
+   "You can find the list of all the available commands at http://redis.io/commands.",
+   "",
+   "In order to install Redis binaries into /usr/local/bin, just use:",
+   "",
+   "You can use `make PREFIX=/some/other/directory install` if you wish to use a",
+   "different destination.",
+   "",
+   "Make install will just install binaries in your system, but will not configure",
+   "init scripts and configuration files in the appropriate place. This is not",
+   "needed if you just want to play a bit with Redis, but if you are installing",
+   "it the proper way for a production system, we have a script that does this",
+   "for Ubuntu and Debian systems:",
+   "",
+   "_Note_: `install_server.sh` will not work on Mac OSX; it is built for Linux only."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-042",
+  "kind": "prose",
+  "file": "docs/api.rst",
+  "lines": [
+   "This will also be passed an `exc` keyword argument that has a reference",
+   "   to the exception that caused the teardown if there was one.",
+   "",
+   "This signal is sent when an application context is pushed.  The sender",
+   "   is the application.  This is usually useful for unittests in order to",
+   "   temporarily hook in information.  For instance it can be used to",
+   "   set a resource early onto the `g` object.",
+   "",
+   "This signal is sent when an application context is popped.  The sender",
+   "   is the application.  This usually falls in line with the",
+   "   :data:`appcontext_tearing_down` signal.",
+   "",
+   "This signal is sent when the application is flashing a message.  The",
+   "   messages is sent as `message` keyword argument and the category as",
+   "   `category`.",
+   "",
+   "An alias for :class:`blinker.base.Namespace` if blinker is available,",
+   "   otherwise a dummy class that creates fake signals.  This class is",
+   "   available for Flask extensions that want to provide the same fallback",
+   "   system as Flask itself.",
+   "",
+   "Generally there are three ways to define rules for the routing system:",
+   "",
+   "An important detail to keep in mind is how Flask deals with trailing",
+   "slashes.  The idea is to keep each URL unique so the following rules",
+   "apply:"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-043",
+  "kind": "prose",
+  "file": "docs/quickstart.rst",
+  "lines": [
+   "The canonical URL for the ``about`` endpoint does not have a trailing",
+   "slash. It's similar to the pathname of a file. Accessing the URL with a",
+   "trailing slash produces a 404 \"Not Found\" error. This helps keep URLs",
+   "unique for these resources, which helps search engines avoid indexing",
+   "the same page twice.",
+   "",
+   "Web applications use different HTTP methods when accessing URLs. You should",
+   "familiarize yourself with the HTTP methods as you work with Flask. By default,",
+   "a route only answers to ``GET`` requests. You can use the ``methods`` argument",
+   "of the :meth:`~flask.Flask.route` decorator to handle different HTTP methods.",
+   "",
+   "Dynamic web applications also need static files.  That's usually where",
+   "the CSS and JavaScript files are coming from.  Ideally your web server is",
+   "configured to serve them for you, but during development Flask can do that",
+   "as well.  Just create a folder called :file:`static` in your package or next to",
+   "your module and it will be available at ``/static`` on the application.",
+   "",
+   "The file has to be stored on the filesystem as :file:`static/style.css`."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-044",
+  "kind": "prose",
+  "file": "docs/config.rst",
+  "lines": [
+   "Then you just have to add a separate :file:`config.py` file and export",
+   "``YOURAPPLICATION_SETTINGS=/path/to/config.py`` and you are done.  However",
+   "there are alternative ways as well.  For example you could use imports or",
+   "subclassing.",
+   "",
+   "What is very popular in the Django world is to make the import explicit in",
+   "the config file by adding ``from yourapplication.default_settings",
+   "import *`` to the top of the file and then overriding the changes by hand.",
+   "You could also inspect an environment variable like",
+   "``YOURAPPLICATION_MODE`` and set that to `production`, `development` etc",
+   "and import different hard-coded files based on that.",
+   "",
+   "An interesting pattern is also to use classes and inheritance for",
+   "configuration::",
+   "",
+   "To enable such a config you just have to call into",
+   ":meth:`~flask.Config.from_object`::",
+   "",
+   "Note that :meth:`~flask.Config.from_object` does not instantiate the class",
+   "object. If you need to instantiate the class, such as to access a property,",
+   "then you must do so before calling :meth:`~flask.Config.from_object`::",
+   "",
+   "There are many different ways and it's up to you how you want to manage",
+   "your configuration files.  However here a list of good recommendations:"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-045",
+  "kind": "prose",
+  "file": "docs/testing.rst",
+  "lines": [
+   "All the other objects that are context bound can be used in the same",
+   "way.",
+   "",
+   "If you want to test your application with different configurations and",
+   "there does not seem to be a good way to do that, consider switching to",
+   "application factories (see :ref:`app-factories`).",
+   "",
+   "Note however that if you are using a test request context, the",
+   ":meth:`~flask.Flask.before_request` and :meth:`~flask.Flask.after_request`",
+   "functions are not called automatically.  However",
+   ":meth:`~flask.Flask.teardown_request` functions are indeed executed when",
+   "the test request context leaves the ``with`` block.  If you do want the",
+   ":meth:`~flask.Flask.before_request` functions to be called as well, you",
+   "need to call :meth:`~flask.Flask.preprocess_request` yourself::",
+   "",
+   "This can be necessary to open database connections or something similar",
+   "depending on how your application was designed.",
+   "",
+   "If you want to call the :meth:`~flask.Flask.after_request` functions you",
+   "need to call into :meth:`~flask.Flask.process_response` which however",
+   "requires that you pass it a response object::"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst",
+  "note": "Excerpt from 1.1.2; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-046",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "We can use [fvbock/endless](https://github.com/fvbock/endless) to replace the default `ListenAndServe`. Refer to issue [#296](https://github.com/gin-gonic/gin/issues/296) for more details.",
+   "",
+   "In case you are using Go 1.8 or a later version, you may not need to use those libraries. Consider using `http.Server`'s built-in [Shutdown()](https://golang.org/pkg/net/http/#Server.Shutdown) method for graceful shutdowns. The example below describes its usage, and we've got more examples using gin [here](https://github.com/gin-gonic/examples/tree/master/graceful-shutdown).",
+   "",
+   "You can build a server into a single binary containing templates by using [go-assets][].",
+   "",
+   "See a complete example in the `https://github.com/gin-gonic/examples/tree/master/assets-in-binary` directory.",
+   "",
+   "The normal methods for binding request body consumes `c.Request.Body` and they",
+   "cannot be called multiple times.",
+   "",
+   "http.Pusher is supported only **go1.8+**. See the [golang blog](https://blog.golang.org/h2push) for detail information.",
+   "",
+   "If you want to log this information in given format (e.g. JSON, key values or something else), then you can define this format with `gin.DebugPrintRouteFunc`.",
+   "In the example below, we log all routes with standard log package but you can use another log tools that suits of your needs."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md",
+  "note": "Excerpt from v1.6.3; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-047",
+  "kind": "prose",
+  "file": "CONTRIBUTING.md",
+  "lines": [
+   "The `cargo fmt` command does not work on the Tokio codebase. You can use the",
+   "command below instead:",
+   "",
+   "The `--check` argument prints the things that need to be fixed. If you remove",
+   "it, `rustfmt` will update your files locally instead.",
+   "",
+   "If the change being proposed alters code (as opposed to only documentation for",
+   "example), it is either adding new functionality to Tokio or it is fixing",
+   "existing, broken functionality. In both of these cases, the pull request should",
+   "include one or more tests to ensure that Tokio does not regress in the future.",
+   "There are two ways to write tests: integration tests and documentation tests",
+   "(Tokio avoids unit tests as much as possible).",
+   "",
+   "Integration tests go in the same crate as the code they are testing. Each sub",
+   "crate should have a `dev-dependency` on `tokio` itself. This makes all Tokio",
+   "utilities available to use in tests, no matter the crate being tested.",
+   "",
+   "The best strategy for writing a new integration test is to look at existing",
+   "integration tests in the crate and follow the style."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md",
+  "note": "Excerpt from tokio-1.0.0; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-doc-048",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "The script will ask you a few questions and will setup everything you need",
+   "to run Redis properly as a background daemon that will start again on",
+   "system reboots.",
+   "",
+   "You'll be able to stop and start Redis using the script named",
+   "`/etc/init.d/redis_<portnumber>`, for instance `/etc/init.d/redis_6379`.",
+   "",
+   "Note: By contributing code to the Redis project in any form, including sending",
+   "a pull request via Github, a code fragment or patch via private email or",
+   "public discussion groups, you agree to release your code under the terms",
+   "of the BSD license that you can find in the [COPYING][1] file included in the Redis",
+   "source distribution.",
+   "",
+   "Please see the [CONTRIBUTING][2] file in this source distribution for more",
+   "information.",
+   "",
+   "[1]: https://github.com/redis/redis/blob/unstable/COPYING",
+   "[2]: https://github.com/redis/redis/blob/unstable/CONTRIBUTING",
+   "",
+   "If you are reading this README you are likely in front of a Github page",
+   "or you just untarred the Redis distribution tar ball. In both the cases",
+   "you are basically one step away from the source code, so here we explain",
+   "the Redis source code layout, what is in each file as a general idea, the",
+   "most important functions and structures inside the Redis server and so forth.",
+   "We keep all the discussion at a high level without digging into the details",
+   "since this document would be huge otherwise and our code base changes",
+   "continuously, but a general idea should be a good starting point to",
+   "understand more. Moreover most of the code is heavily commented and easy",
+   "to follow."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "readme",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md",
+  "note": "Excerpt from 6.0.9; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-001",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "update deprecation versions"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:pallets/flask@4024a4a89c18a1048b7496cf223c0b8c1e63c485:commit-message",
+  "note": "Commit message from 2020-04-03; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-002",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "build: Node.js@12.3"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:expressjs/express@eed05a1464485edc5154ce989a679ba602f11ed8:commit-message",
+  "note": "Commit message from 2019-05-25; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-003",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "chore(performance): Change *sync.RWMutex to sync.RWMutex (#2351)"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@16c91a8057ac2dc0005aa5ae34b29e873de51ec3:commit-message",
+  "note": "Commit message from 2020-05-03; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-004",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "chore: prepare Tokio 1.0 release (#3319)"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:commit-message",
+  "note": "Commit message from 2020-12-23; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-005",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Fix wrong zmalloc_size() assumption. (#7963)",
+   "",
+   "When using a system with no malloc_usable_size(), zmalloc_size() assumed\r",
+   "that the heap allocator always returns blocks that are long-padded.\r",
+   "\r",
+   "This may not always be the case, and will result with zmalloc_size()\r",
+   "returning a size that is bigger than allocated. At least in one case\r",
+   "this leads to out of bound write, process crash and a potential security\r",
+   "vulnerability.\r",
+   "\r",
+   "Effectively this does not affect the vast majority of users, who use\r",
+   "jemalloc or glibc.\r",
+   "\r",
+   "This problem along with a (different) fix was reported by Drew DeVault.",
+   "",
+   "(cherry picked from commit 9824fe3e392caa04dc1b4071886e9ac402dd6d95)"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:redis/redis@3cc673bdd87d7d31bae0b4288b29e1c163981416:commit-message",
+  "note": "Commit message from 2020-10-26; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-006",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "build: release 2.6.12"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:vuejs/vue@bb253db0b3e17124b6d1fe93fbf2db35470a1347:commit-message",
+  "note": "Commit message from 2020-08-20; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-007",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "clarify static_folder is relative to root_path"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:pallets/flask@4548e00dba81a5e60024d76b35bcfe2a7be8e675:commit-message",
+  "note": "Commit message from 2020-03-20; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-008",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "docs: remove Gratipay links"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:expressjs/express@9dadca2c64ae717063b0e9071143065896ebb676:commit-message",
+  "note": "Commit message from 2019-05-17; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-009",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "update: CHANGELOG.md add log for version 1.6.2 (#2329)"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@724a883f24bca13c79c51ccd81be6f7eeee1519e:commit-message",
+  "note": "Commit message from 2020-04-20; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-010",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "compat: update traits naming to match tokio 1.0 (#3324)"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@aa6597ba66b10fa9175ccd7b3c0335f4a49b91c5:commit-message",
+  "note": "Commit message from 2020-12-23; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-011",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Attempt to fix sporadic test failures due to wait_for_log_messages (#7955)",
+   "",
+   "The tests sometimes fail to find a log message.\r",
+   "Recently i added a print that shows the log files that are searched\r",
+   "and it shows that the message was in deed there.\r",
+   "The only reason i can't think of for this seach to fail, is we we\r",
+   "happened to read an incomplete line, which didn't match our pattern and\r",
+   "then on the next iteration we would continue reading from the line after\r",
+   "it.\r",
+   "\r",
+   "The fix is to always re-evaluation the previous line.",
+   "",
+   "(cherry picked from commit 4e2e5be201439cae4c0a03cfc8b6a60be4bff625)"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:redis/redis@de0919cd621766932f88fd4463b05cb1fa9addf9:commit-message",
+  "note": "Commit message from 2020-10-26; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-012",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "build: build 2.6.12"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:vuejs/vue@60a71ea0e4d2e0a856390f5db85de711842a68d1:commit-message",
+  "note": "Commit message from 2020-08-20; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-013",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "update CLI docs IDE integration"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:pallets/flask@c6a619af833416160475c25aa3d11ef14ed74618:commit-message",
+  "note": "Commit message from 2020-04-02; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-014",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "tests: ignore unreachable line"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:expressjs/express@b8e50568af9c73ef1ade434e92c60d389868361d:commit-message",
+  "note": "Commit message from 2019-05-16; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-015",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "fix missing initial sync.RWMutex (#2305)",
+   "",
+   "* fix missing initial sync.RWMutex\r",
+   "\r",
+   "Signed-off-by: Bo-Yi Wu <appleboy.tw@gmail.com>\r",
+   "\r",
+   "* Add unit testing.\r",
+   "\r",
+   "Signed-off-by: Bo-Yi Wu <appleboy.tw@gmail.com>"
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:gin-gonic/gin@298ebca69107001096eaf81c4b4977b14ffa0e6d:commit-message",
+  "note": "Commit message from 2020-03-27; pre-2022 text is treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-commit-016",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "chore: Revert \"use #[non_exhaustive] instead of private unit field\" (#3323)",
+   "",
+   "This reverts commit 575938d4579e6fe6a89b700aadb0ae2bbab5483b."
+  ],
+  "labels": {
+   "prose/pr-slop": "clean",
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "lang": "en",
+  "register": "commit",
+  "prose": {
+   "commitMsg": true,
+   "rhythm": false
+  },
+  "provenance": "git-pre2022:tokio-rs/tokio@ce0e9c67cfe61c7a91a284331ecc53fa01c32879:commit-message",
+  "note": "Commit message from 2020-12-23; pre-2022 text is treated as human-written by provenance."
+ }
+]
