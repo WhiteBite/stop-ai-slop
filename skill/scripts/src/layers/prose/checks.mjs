@@ -53,6 +53,46 @@ export const RU_DENSITY_PATTERNS = [
   { tag: "ru-imeet-smysl", re: /име(?:ет|ют)\s+смысл/gi, threshold: 3, per: 200 },
 ]
 
+export const LEXICON_VALIDATED_AT = "2026-12-12"
+export const EN_LEXICAL_VOCABULARY = [
+  { tag: "en-lex:additionally", re: /\badditionally\b/gi, ratio: 52.6, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:furthermore", re: /\bfurthermore\b/gi, ratio: 75.1, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:moreover", re: /\bmoreover\b/gi, ratio: 79.8, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:crucial", re: /\bcrucial(?:ly)?\b/gi, ratio: 66.7, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:pivotal", re: /\bpivotal(?:ly)?\b/gi, ratio: 72.8, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:vital", re: /\bvital(?:ly)?\b/gi, ratio: 41.3, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:landscape", re: /\blandscapes?\b/gi, ratio: 44, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:foster", re: /\bfoster(?:s|ed|ing)?\b/gi, ratio: 38.2, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:underscore", re: /\bunderscor(?:e|es|ed|ing)\b/gi, ratio: 67.2, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:highlight", re: /\bhighlight(?:s|ed|ing)?\b/gi, ratio: 48.8, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:seamless", re: /\bseamless(?:ly)?\b/gi, ratio: 55, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:robust", re: /\brobust(?:ly|ness)?\b/gi, ratio: 54.7, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:comprehensive", re: /\bcomprehensive(?:ly|ness)?\b/gi, ratio: 37.5, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:streamline", re: /\bstreamlin(?:e|es|ed|ing)\b/gi, ratio: 49.3, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:elevate", re: /\belevat(?:e|es|ed|ing)\b/gi, ratio: 28.2, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:empower", re: /\bempower(?:s|ed|ing)?\b/gi, ratio: 41.7, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:leverage", re: /\bleverag(?:e|es|ed|ing)\b/gi, ratio: 36, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:multifaceted", re: /\bmultifaceted\b/gi, ratio: 604.3, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:paramount", re: /\bparamount\b/gi, ratio: 60.2, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:profound", re: /\bprofound(?:ly)?\b/gi, ratio: 85.7, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:enhance", re: /\benhanc(?:e|es|ed|ing)\b/gi, ratio: 47.1, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:outcomes", re: /\boutcomes\b/gi, ratio: 71.4, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:sustainable", re: /\bsustainabl(?:e|y)\b/gi, ratio: 47.5, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:complexities", re: /\bcomplexit(?:y|ies)\b/gi, ratio: 28.9, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:intricate", re: /\bintricate(?:ly)?\b/gi, ratio: 51.8, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:nuanced", re: /\bnuanced?\b/gi, ratio: 144.4, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:transformative", re: /\btransformative\b/gi, ratio: 116.8, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "core", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:in-practice", re: /\bin\s+practice\b/gi, ratio: 12, ratioSource: "sloptells", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:culinary", re: /\bculinary\b/gi, ratio: 17, ratioSource: "sloptells", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:delve", re: /\bdelv(?:e|es|ed|ing)\b/gi, ratio: 103.7, ratioSource: "paech-forensics-median", lifecycle: "retired", tier: "archive", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:tapestry", re: /\btapestr(?:y|ies)\b/gi, ratio: 63.9, ratioSource: "paech-forensics-median", lifecycle: "retired", tier: "archive", validatedAt: LEXICON_VALIDATED_AT },
+  { tag: "en-lex:testament", re: /\btestaments?\b/gi, ratio: 35.8, ratioSource: "paech-forensics-median", lifecycle: "retired", tier: "archive", validatedAt: LEXICON_VALIDATED_AT },
+]
+export const ACTIVE_EN_LEXICAL_VOCABULARY = EN_LEXICAL_VOCABULARY.filter((entry) => entry.lifecycle === "active")
+
+export const LEXICAL_DENSITY_MIN_DISTINCT = 3
+export const LEXICAL_DENSITY_THRESHOLD = 3
+export const LEXICAL_DENSITY_PER = 200
 export const DENSITY_MIN_WORDS = 30
 export const DENSITY_MIN_COUNT = 3
 export const AGGREGATE_SCORE_THRESHOLD = 1.5
@@ -191,6 +231,29 @@ function regexTest(re, text) {
   return new RegExp(re.source, re.flags.replaceAll("g", "")).test(text)
 }
 
+export function computeLexicalDensity(maskedLines) {
+  const text = maskedLines.join("\n")
+  const words = text.match(WORD_TOKEN_RE) ?? []
+  const hitEntries = ACTIVE_EN_LEXICAL_VOCABULARY.filter((entry) => regexTest(entry.re, text))
+  const distinct = hitEntries.length
+  const wordCount = words.length
+  const fired =
+    wordCount >= DENSITY_MIN_WORDS &&
+    distinct >= LEXICAL_DENSITY_MIN_DISTINCT &&
+    distinct * LEXICAL_DENSITY_PER >= LEXICAL_DENSITY_THRESHOLD * wordCount
+  return {
+    fired,
+    distinct,
+    wordCount,
+    density: wordCount === 0 ? 0 : (distinct * LEXICAL_DENSITY_PER) / wordCount,
+    hits: hitEntries.map((entry) => entry.tag),
+  }
+}
+
+function lexicalEntryByTag(tag) {
+  return ACTIVE_EN_LEXICAL_VOCABULARY.find((entry) => entry.tag === tag)
+}
+
 function hasNounChain(line) {
   const tokens = line.match(WORD_TOKEN_RE) ?? []
   for (let t = 0; t < tokens.length; t++) {
@@ -210,6 +273,7 @@ export function computeAggregateProseScore(maskedLines) {
   for (const pat of [...EN_DENSITY_PATTERNS, ...RU_DENSITY_PATTERNS]) {
     if (regexCount(pat.re, text) > 0) signals.add(pat.tag)
   }
+  if (computeLexicalDensity(maskedLines).fired) signals.add("en-lexical-density")
   if (regexCount(HYPE_WORDS_RE, text) >= 2) signals.add("hype-density")
   if (maskedLines.some(hasNounChain)) signals.add("ru-noun-chain")
 
@@ -266,6 +330,18 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
       if (first) {
         pushDoc("prose/ai-density", first.idx, `${pat.tag}: ${count} occurrences in ${words.length} words (>= ${pat.threshold} per ${pat.per})`)
       }
+    }
+  }
+
+  const lexical = computeLexicalDensity(entries.map((e) => e.masked))
+  if (lexical.fired) {
+    const first = entries.find((e) => lexical.hits.some((tag) => {
+      const entry = lexicalEntryByTag(tag)
+      return entry !== undefined && regexTest(entry.re, e.masked)
+    }))
+    if (first) {
+      const terms = lexical.hits.map((tag) => tag.replace(/^en-lex:/, "")).slice(0, 8).join(",")
+      pushDoc("prose/ai-density", first.idx, `en-lexical-density: ${lexical.distinct} distinct terms in ${lexical.wordCount} words (>= ${LEXICAL_DENSITY_THRESHOLD} per ${LEXICAL_DENSITY_PER}): ${terms}`)
     }
   }
 

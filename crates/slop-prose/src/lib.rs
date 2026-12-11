@@ -84,6 +84,10 @@ fn density_patterns() -> &'static [(String, Regex, u32, u32)] {
             .collect()
     })
 }
+fn lexical_patterns() -> &'static [(String, Regex)] {
+    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+    RES.get_or_init(|| tagged_patterns(patterns::EN_LEXICAL_DENSITY_PATTERNS))
+}
 fn noun_chain_suffix() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -324,6 +328,32 @@ fn best_noun_chain(tokens: &[String]) -> (usize, usize) {
     }
     (best, best_start)
 }
+struct LexicalDensity {
+    fired: bool,
+    distinct: usize,
+    word_count: usize,
+    hits: Vec<String>,
+}
+fn lexical_density(masked_lines: &[String]) -> LexicalDensity {
+    let doc = masked_lines.join("\n");
+    let word_count = tokens(&doc).len();
+    let mut hits = Vec::new();
+    for (tag, re) in lexical_patterns() {
+        if matches(re, &doc) {
+            hits.push(tag.clone());
+        }
+    }
+    let distinct = hits.len();
+    let fired = word_count >= patterns::DENSITY_MIN_WORDS
+        && distinct >= patterns::LEXICAL_DENSITY_MIN_DISTINCT
+        && distinct * patterns::LEXICAL_DENSITY_PER >= patterns::LEXICAL_DENSITY_THRESHOLD * word_count;
+    LexicalDensity {
+        fired,
+        distinct,
+        word_count,
+        hits,
+    }
+}
 struct AggregateScore {
     score: f64,
     construct_count: usize,
@@ -342,6 +372,9 @@ fn aggregate_score(masked_lines: &[String]) -> AggregateScore {
         if count_matches(re, &doc) > 0 {
             add_signal(&mut signals, tag);
         }
+    }
+    if lexical_density(masked_lines).fired {
+        add_signal(&mut signals, "en-lexical-density");
     }
     if count_matches(hype(), &doc) >= 2 {
         add_signal(&mut signals, "hype-density");
@@ -626,11 +659,11 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
         );
     }
     if !prose_entries.is_empty() {
-        let doc = prose_entries
+        let masked_lines: Vec<_> = prose_entries
             .iter()
-            .map(|(_, m)| m.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
+            .map(|(_, masked)| masked.clone())
+            .collect();
+        let doc = masked_lines.join("\n");
         let doc_units: Vec<_> = doc.encode_utf16().collect();
         let word_count = word_tokens().find_from_ucs2(&doc_units, 0).count();
         if word_count >= patterns::DENSITY_MIN_WORDS {
@@ -656,6 +689,43 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 }
             }
         }
+        let lexical = lexical_density(&masked_lines);
+        if lexical.fired {
+            let mut first = None;
+            'lexical_lines: for (idx, masked) in &prose_entries {
+                for (tag, re) in lexical_patterns() {
+                    if lexical.hits.iter().any(|hit| hit == tag) && matches(re, masked) {
+                        first = Some(*idx);
+                        break 'lexical_lines;
+                    }
+                }
+            }
+            if let Some(idx) = first {
+                let terms = lexical
+                    .hits
+                    .iter()
+                    .take(8)
+                    .map(|tag| tag.strip_prefix("en-lex:").unwrap_or(tag))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                push(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/ai-density",
+                    idx,
+                    format!(
+                        "en-lexical-density: {} distinct terms in {} words (>= {} per {}): {}",
+                        lexical.distinct,
+                        lexical.word_count,
+                        patterns::LEXICAL_DENSITY_THRESHOLD,
+                        patterns::LEXICAL_DENSITY_PER,
+                        terms
+                    ),
+                );
+            }
+        }
         for (idx, masked) in &prose_entries {
             let line_tokens = tokens(masked);
             let (best, best_start) = best_noun_chain(&line_tokens);
@@ -674,10 +744,6 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 );
             }
         }
-        let masked_lines: Vec<_> = prose_entries
-            .iter()
-            .map(|(_, masked)| masked.clone())
-            .collect();
         let aggregate = aggregate_score(&masked_lines);
         if aggregate.construct_count >= 1 && aggregate.score >= patterns::AGGREGATE_SCORE_THRESHOLD
         {

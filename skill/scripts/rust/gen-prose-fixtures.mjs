@@ -95,6 +95,9 @@ const samples = [
   "It is worth noting that the parser is stable. The real question is whether rollback is safe.",
   "It is worth noting that the gate remains deterministic. The scanner reads each file before comparing artifacts. The parser records every finding with stable ordering. The runner writes reports after checking input paths. The fixture preserves examples for later review. The harness compares output before accepting changes. The module tracks failures inside bounded worker batches. The operator confirms rollback before promoting builds. The appendix lists inputs without hidden runtime state.",
   "The scanner reads each file before comparing artifacts. The parser records every finding with stable ordering. The runner writes reports after checking input paths. The fixture preserves examples for later review. The harness compares output before accepting changes. The module tracks failures inside bounded worker batches. The operator confirms rollback before promoting builds. The appendix lists inputs without hidden runtime state.",
+  "The comprehensive platform supports sustainable outcomes across a complex operational landscape. Operators validate ownership, rollback, evidence, and rollout state before every promotion decision. The design remains explicit and auditable.",
+  "The implementation is robust and streamlined. Operators validate ownership before rollout.",
+  "Operators validate ownership, rollback, evidence, and rollout state before every promotion decision. This note uses delve, tapestry, and testament as retired lexical examples while the implementation remains explicit and auditable.",
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]
