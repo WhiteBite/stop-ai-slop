@@ -93,8 +93,8 @@ detector. These numbers are a measured baseline, **not a target**.
 
 | rule | TP | FN | FP | TN | precision | recall | FPR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| prose/ai-aggregate | 56 | 31 | 0 | 64 | 100.0% | 64.4% | 0.0% |
-| prose/ai-density | 14 | 0 | 0 | 90 | 100.0% | 100.0% | 0.0% |
+| prose/ai-aggregate | 59 | 28 | 0 | 64 | 100.0% | 67.8% | 0.0% |
+| prose/ai-density | 30 | 0 | 0 | 113 | 100.0% | 100.0% | 0.0% |
 | prose/ai-fingerprint | 7 | 0 | 0 | 144 | 100.0% | 100.0% | 0.0% |
 | prose/ai-rhetoric | 53 | 2 | 0 | 96 | 100.0% | 96.4% | 0.0% |
 | prose/chat-artifact | 5 | 0 | 0 | 146 | 100.0% | 100.0% | 0.0% |
@@ -128,17 +128,19 @@ alone cannot cross the threshold.
 
 Calibrated threshold: **1.50**. Score distributions on the committed corpus:
 
-| cohort | 0.00 | 1.00 | 1.50 | 1.71 | 2.21 | 2.78 | 3.23 | 3.28 | 3.64 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| AI positives (n=87) | 27 | 4 | 10 | 11 | 2 | 12 | 12 | 8 | 1 |
-| human negatives (n=64) | 63 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cohort | 0.00 | 1.00 | 1.50 | 1.71 | 2.21 | 2.28 | 2.78 | 3.23 | 3.28 | 3.64 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AI positives (n=87) | 27 | 1 | 8 | 8 | 2 | 6 | 10 | 16 | 8 | 1 |
+| human negatives (n=64) | 63 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-At threshold 1.50 the corpus result is TP=56, FN=31, FP=0, TN=64. The only
+At threshold 1.50 the corpus result is TP=59, FN=28, FP=0, TN=64. The only
 nonzero human score is 1.00 (one `not just ... but` occurrence in the Redis
 README), so the threshold leaves a 0.50 margin above the measured human maximum.
-The 31 FN are mostly documents written to exercise a different single mechanism
+The 28 FN are mostly documents written to exercise a different single mechanism
 (PR filler, chat residue, fingerprints, or diff anchoring), not independent
-co-occurring prose rhetoric.
+co-occurring prose rhetoric. The measured lexical-density tier added three
+aggregate true positives (`prose-pos-en-007`, `prose-pos-en-011`, and
+`prose-pos-en-density-001`) without adding a human false positive.
 
 EN density design measurement: `it is worth noting that` remains a binary
 rhetoric hit because the corpus has 11 positive occurrences and zero human hits;
@@ -154,11 +156,31 @@ Lexical staleness audit on the committed masked prose corpus: `delve`,
 `stands as a testament to` alternation all have zero hits in both the 87 AI
 positives and the 64 human negatives. They therefore contribute no measured
 recall. Current external evidence classifies the three lexical items as
-retired for current models; they are excluded from any new active prose
-lexical-density tier, while legacy binary/meta/comment patterns are left in
-place until their owning layers are re-measured. Staccato short-sentence
-cadence is likewise absent from the detector and remains rejected because the
-measured effect points in the human direction.
+retired for current models; they remain visible with `lifecycle: "retired"`
+metadata but do not count in the active lexical-density tier. Legacy
+binary/meta/comment patterns are left in place until their owning layers are
+re-measured. Staccato short-sentence cadence is likewise absent from the
+detector and remains rejected because the measured effect points in the human
+direction.
+
+Measured lexical-density design: the active tier has 29 validated entries
+(15 core, 14 support). It counts distinct entries once per document and fires
+only at 30+ words, at least three distinct entries, and at least three distinct
+entries per 200 words. The lexical component fires in 17 of 87 AI documents and
+zero of 64 human negatives. Firing AI positives span 6.78-15.05 distinct terms
+per 200 words; the repetitive cadence batch has three sparse terms in 386 words
+(1.55 per 200) and stays below threshold. No human negative contains more than
+one distinct active term. The threshold therefore keeps roughly twofold margin
+above the sparse-AI cluster and below the weakest validated positive cluster.
+Counting distinct terms rather than occurrences also prevents repetition of one
+ordinary word from qualifying.
+
+The direct `prose/ai-density` TP increase from 14 to 30 is corpus-label
+completion: sixteen pre-existing EN buzzword-density documents were previously
+unlabeled for the rule. The lexical tier does fire those documents, but the old
+unlabeled baseline cannot measure that as a recall delta. The detector delta
+attributable to the lexical tier is the three additional aggregate true
+positives described above.
 
 Current hype-inventory corpus incidence (AI documents/hits, human
 documents/hits): `seamless` 8/8 vs 0/0, `robust` 10/10 vs 0/0,

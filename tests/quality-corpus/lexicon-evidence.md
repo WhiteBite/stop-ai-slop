@@ -47,7 +47,7 @@ Paech ratios below are medians, with profile presence in parentheses such as `72
 | `in practice` | sloptells 12x | 0/0 | 0/0 | active | support density |
 | `culinary` | sloptells 17x | 0/0 | 0/0 | active | support density |
 
-The duplicate `multifaceted` note row is intentionally not part of the detector contract; it is kept here as a visible editing trap because curated source lists repeat the word in multiple tiers.
+Curated source lists repeat `multifaceted` in multiple tiers; it is counted once here and once in detector metadata.
 
 ## Retired, rejected, or deferred candidates
 
@@ -76,6 +76,12 @@ The duplicate `multifaceted` note row is intentionally not part of the detector 
 | `game-changer` | no fetched Paech ratio | 0/0 in both cohorts | legacy-unmeasured; not added |
 | widened RU `важный аспект` and broad `широкий спектр` | no external measured ratios; Russian human negatives are absent | not measurable for FP | rejected until a Russian human corpus exists |
 | `современный мир` inflection widening | already covered in a narrow binary RU construct | 4/4 AI, no RU human measurement | no expansion without human RU evidence |
+
+## Detector validation on the committed corpus
+
+The implemented lexical component counts distinct active entries once per document. At the committed threshold (30+ words, at least three distinct entries, and at least three distinct entries per 200 words), it fires in 17 of 87 AI-positive documents and zero of 64 human-negative documents. Firing AI positives span 6.78-15.05 distinct terms per 200 words. The repetitive cadence positives contain three sparse terms in 386 words (1.55 per 200) and correctly stay below the density threshold. No human negative contains more than one distinct active term.
+
+The document-level aggregate effect is TP 56/87 to 59/87 with human FP remaining 0/64. The direct `prose/ai-density` TP increase to 30 reflects completion of pre-existing English density labels; because those documents were unlabeled before, it is not a direct detector recall delta.
 
 ## Lifecycle rule
 
