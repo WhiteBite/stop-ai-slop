@@ -39,6 +39,12 @@ pattern!(pr_template, PR_TEMPLATE_RE);
 pattern!(pr_filler, PR_FILLER_RE);
 pattern!(pr_unverified, PR_UNVERIFIED_PASS_RE);
 pattern!(pr_evidence, PR_CMD_EVIDENCE_RE);
+pattern!(ai_url, AI_URL_RE);
+pattern!(ai_utm, AI_UTM_RE);
+pattern!(md_image_residue, MD_IMAGE_RESIDUE_RE);
+pattern!(md_link_residue, MD_LINK_RESIDUE_RE);
+pattern!(plain_residue_file, PLAIN_RESIDUE_FILE_RE);
+pattern!(rst_file, RST_FILE_RE);
 local!(inline_code, r"`[^`]*`");
 local!(inline_code_nonempty, r"`[^`]+`");
 local!(url, r"https?://\S+");
@@ -47,6 +53,24 @@ local!(guillemet, r"«[^»]{1,120}»");
 local!(quotes, r#""[^"\n]{1,120}""#);
 local!(bold_bullet, r"^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]");
 
+fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, Regex)> {
+    data.iter()
+        .map(|(tag, re, flags)| {
+            (
+                (*tag).into(),
+                Regex::with_flags(re, *flags).expect("invalid generated regex"),
+            )
+        })
+        .collect()
+}
+fn chat_artifacts() -> &'static [(String, Regex)] {
+    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+    RES.get_or_init(|| tagged_patterns(patterns::CHAT_ARTIFACT_PATTERNS))
+}
+fn ai_fingerprints() -> &'static [(String, Regex)] {
+    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+    RES.get_or_init(|| tagged_patterns(patterns::AI_FINGERPRINT_PATTERNS))
+}
 fn rhetoric() -> &'static [(String, Regex)] {
     static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
     RES.get_or_init(|| {
@@ -132,16 +156,25 @@ fn push(
     idx: usize,
     reason: String,
 ) {
+    push_severity(
+        findings, rel, lines, file, rule, idx, reason, Severity::Warning,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn push_severity(
+    findings: &mut Vec<Finding>,
+    rel: &str,
+    lines: &[&str],
+    file: &HashSet<String>,
+    rule: &str,
+    idx: usize,
+    reason: String,
+    severity: Severity,
+) {
     if !allowed(lines, idx, rule, file) {
         findings.push(
-            Finding::new(
-                rel,
-                rule,
-                Severity::Warning,
-                idx + 1,
-                vec![lines[idx].to_owned()],
-            )
-            .with_reason(reason),
+            Finding::new(rel, rule, severity, idx + 1, vec![lines[idx].to_owned()])
+                .with_reason(reason),
         );
     }
 }
@@ -276,6 +309,86 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     format!("{tag}: {snippet}"),
                 );
                 break;
+            }
+        }
+        for (tag, re) in chat_artifacts() {
+            if let Some(hit) = matched(re, &masked) {
+                let snippet = String::from_utf16_lossy(
+                    &js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>(),
+                );
+                push_severity(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/chat-artifact",
+                    i,
+                    format!("{tag}: {snippet}"),
+                    Severity::Error,
+                );
+                break;
+            }
+        }
+        for (tag, re) in ai_fingerprints() {
+            if let Some(hit) = matched(re, &masked) {
+                let snippet = String::from_utf16_lossy(
+                    &js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>(),
+                );
+                push_severity(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/ai-fingerprint",
+                    i,
+                    format!("{tag}: {snippet}"),
+                    Severity::Error,
+                );
+                break;
+            }
+        }
+        {
+            let units: Vec<_> = raw.encode_utf16().collect();
+            'urlscan: for m in ai_url().find_from_ucs2(&units, 0) {
+                let url = String::from_utf16_lossy(&units[m.range.clone()]);
+                if let Some(hit) = matched(ai_utm(), &url) {
+                    push_severity(
+                        &mut findings,
+                        &rel,
+                        &lines,
+                        &file,
+                        "prose/ai-fingerprint",
+                        i,
+                        format!("ai-referrer-url: {hit}"),
+                        Severity::Error,
+                    );
+                    break 'urlscan;
+                }
+            }
+        }
+        if matches(plain_residue_file(), &rel) {
+            if matches(md_image_residue(), raw) {
+                push_severity(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/ai-fingerprint",
+                    i,
+                    "markdown image residue in plain-text file".into(),
+                    Severity::Error,
+                );
+            } else if matches(rst_file(), &rel) && matches(md_link_residue(), raw) {
+                push_severity(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/ai-fingerprint",
+                    i,
+                    "markdown link residue in reStructuredText file".into(),
+                    Severity::Error,
+                );
             }
         }
         if opts.pr_body || opts.commit_message {

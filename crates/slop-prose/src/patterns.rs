@@ -18,6 +18,22 @@ pub const PR_UNVERIFIED_PASS_RE: (&str, &str) = ("\\ball\\s+tests\\s+pass(?:ed|i
 #[rustfmt::skip]
 pub const PR_CMD_EVIDENCE_RE: (&str, &str) = ("```|`[^`]*(?:test|jest|vitest|pytest|cargo|npm|node|go\\s+test|selftest)[^`]*`|\\b(?:npm\\s+test|pytest|cargo\\s+test|go\\s+test|vitest|jest|--self-test)\\b", "i");
 #[rustfmt::skip]
+pub const AI_URL_RE: (&str, &str) = ("https?:\\/\\/\\S+", "g");
+#[rustfmt::skip]
+pub const AI_UTM_RE: (&str, &str) = ("utm_source=(?:chatgpt\\.com|openai|claude|perplexity|copilot|gemini)", "i");
+#[rustfmt::skip]
+pub const MD_IMAGE_RESIDUE_RE: (&str, &str) = ("!\\[[^\\]\\n]{0,80}\\]\\(\\s*https?:\\/\\/", "");
+#[rustfmt::skip]
+pub const MD_LINK_RESIDUE_RE: (&str, &str) = ("\\[[^\\]\\n]{1,80}\\]\\(\\s*https?:\\/\\/", "");
+#[rustfmt::skip]
+pub const PLAIN_RESIDUE_FILE_RE: (&str, &str) = ("\\.(?:txt|rst)$", "i");
+#[rustfmt::skip]
+pub const RST_FILE_RE: (&str, &str) = ("\\.rst$", "i");
+#[rustfmt::skip]
 pub const EN_RHETORIC_PATTERNS: &[(&str, &str, &str)] = &[("binary-contrast", "\\b(?:it'?s|this\\s+is)\\s+not\\s+just\\s+[^.!?\\n]{3,60}\\s*(?:—|--|–|,)\\s*it'?s\\s+", "i"), ("not-only-but-also", "\\bnot\\s+only\\s+does\\s+it\\s+[^.!?\\n]{3,70},\\s+(?:it\\s+also|but\\s+it\\s+also)\\b", "i"), ("throat-clearing", "\\b(?:it\\s+is\\s+worth\\s+noting\\s+that|in\\s+today'?s\\s+fast-paced\\s+\\w+|let'?s\\s+(?:dive|delve)\\s+into|let\\s+us\\s+(?:dive|delve)\\s+into)\\b", "i"), ("fake-profound-closer", "\\b(?:in\\s+conclusion,\\s+this\\s+paves\\s+the\\s+way|only\\s+time\\s+will\\s+tell|represents\\s+a\\s+paradigm\\s+shift|stands\\s+as\\s+a\\s+testament\\s+to)\\b", "i"), ("unsourced-weasel", "\\b(?:experts\\s+agree\\s+that|industry\\s+leaders\\s+(?:agree|note)\\s+that|studies\\s+have\\s+shown\\s+that)\\b", "i")];
 #[rustfmt::skip]
 pub const RU_RHETORIC_PATTERNS: &[(&str, &str, &str)] = &[("ru-kancelyarit", "(?:стоит\\s+отметить,\\s+что\\s+данн|в\\s+рамках\\s+реализации\\s+данн|ключевым\\s+аспектом\\s+является|в\\s+современном\\s+мире\\s+технологий|давайте\\s+погрузимся\\s+в|подводя\\s+итоги,\\s+можно\\s+(?:отметить|сказать)|является\\s+критически\\s+важным\\s+для)", "i"), ("ru-triad-negation", "(?:это\\s+не\\s+просто\\s+[^.!?\\n]{3,60}\\s*(?:—|--|–)\\s*это\\s+)", "i")];
+#[rustfmt::skip]
+pub const CHAT_ARTIFACT_PATTERNS: &[(&str, &str, &str)] = &[("en-hope-helps", "\\bi\\s+hope\\s+this\\s+helps\\b", "i"), ("en-certainly", "\\bcertainly!", "i"), ("en-great-question", "\\bgreat\\s+question\\b", "i"), ("en-would-you-like", "\\bwould\\s+you\\s+like\\s+me\\s+to\\b", "i"), ("en-as-ai-model", "\\bas\\s+an\\s+ai\\s+(?:language\\s+model|assistant)\\b", "i"), ("en-let-me-know", "\\blet\\s+me\\s+know\\s+if\\s+you\\s+(?:need|have)\\b", "i"), ("en-sure-here", "\\bsure[,!]?\\s+here(?:\\s+is|'s|\\s+are)\\b", "i"), ("en-any-questions", "\\bif\\s+you\\s+have\\s+any\\s+(?:further\\s+)?questions\\b", "i"), ("ru-hope-helps", "надеюсь[,.]?\\s+это\\s+поможет", "i"), ("ru-great-question", "отличный\\s+вопрос", "i"), ("ru-language-model", "как\\s+языковая\\s+модель", "i"), ("ru-want-me", "хотите,\\s*я\\s", "i"), ("ru-any-questions", "если\\s+у\\s+вас\\s+(?:есть|возникнут|остались)\\s+вопросы", "i"), ("ru-here-variant", "(?:^|\\s)вот\\s+вариант(?:[^а-яёa-z]|$)", "i")];
+#[rustfmt::skip]
+pub const AI_FINGERPRINT_PATTERNS: &[(&str, &str, &str)] = &[("oaicite-citation", "oaicite", "i"), ("dagger-source", "†source\\b", ""), ("copy-wrapper", "^[\\s>]*(?:chatgpt|gemini|copilot)\\s+said\\s*:", "i")];
