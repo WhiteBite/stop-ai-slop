@@ -307,7 +307,10 @@ fn state_path(root: &Path) -> Option<PathBuf> {
     // Node hashes resolve(root) and uses os.tmpdir(); std::env::temp_dir matches both halves.
     let root = root.to_str()?;
     let hash = sha256::hex(&sha256::digest(node_resolved(root).as_bytes()));
-    Some(env::temp_dir().join(format!("stop-ai-slop-breaker-{}.json", &hash[..12])))
+    // TMPDIR is verbatim on macOS (/var is a symlink), and stable_file rejects symlink components.
+    let temp = env::temp_dir();
+    let temp = fs::canonicalize(&temp).unwrap_or(temp);
+    Some(temp.join(format!("stop-ai-slop-breaker-{}.json", &hash[..12])))
 }
 
 fn safe_path_pattern(value: &str, wildcards: bool) -> bool {
