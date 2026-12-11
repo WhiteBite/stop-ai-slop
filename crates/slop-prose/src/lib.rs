@@ -70,8 +70,9 @@ fn chat_artifacts() -> &'static [(String, Regex)] {
 fn density_patterns() -> &'static [(String, Regex, u32, u32)] {
     static RES: OnceLock<Vec<(String, Regex, u32, u32)>> = OnceLock::new();
     RES.get_or_init(|| {
-        patterns::RU_DENSITY_PATTERNS
+        patterns::EN_DENSITY_PATTERNS
             .iter()
+            .chain(patterns::RU_DENSITY_PATTERNS.iter())
             .map(|(tag, re, flags, threshold, per)| {
                 (
                     (*tag).into(),

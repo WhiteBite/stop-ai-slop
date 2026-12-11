@@ -37,6 +37,12 @@ export const RU_RHETORIC_PATTERNS = [
   { tag: "ru-unsourced-weasel", re: /(?:исследования\s+показывают|эксперты\s+считают|уч[её]ные\s+доказали)/i },
 ]
 
+export const EN_DENSITY_PATTERNS = [
+  { tag: "en-transition-stacking", re: /(?:^|\n\s*|[.!?]\s+)(?:moreover|furthermore|additionally)\s*,/gi, threshold: 3, per: 200 },
+  { tag: "en-in-todays", re: /\bin\s+today'?s\b/gi, threshold: 3, per: 200 },
+  { tag: "en-not-just-but", re: /\bnot\s+just\s+[^.!?\n]{3,60},\s+but\b/gi, threshold: 3, per: 200 },
+]
+
 export const RU_DENSITY_PATTERNS = [
   { tag: "ru-yavlyaetsya", re: /явля(?:ется|ются)/gi, threshold: 3, per: 200 },
   { tag: "ru-pozvolyaet", re: /позволя(?:ет|ют)/gi, threshold: 3, per: 200 },
@@ -183,7 +189,7 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
   }
 
   if (words.length >= DENSITY_MIN_WORDS) {
-    for (const pat of RU_DENSITY_PATTERNS) {
+    for (const pat of [...EN_DENSITY_PATTERNS, ...RU_DENSITY_PATTERNS]) {
       const count = (text.match(pat.re) ?? []).length
       if (count < DENSITY_MIN_COUNT || count * pat.per < pat.threshold * words.length) continue
       const lineRe = new RegExp(pat.re.source, "i")

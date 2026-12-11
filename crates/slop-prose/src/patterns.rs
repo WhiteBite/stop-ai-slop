@@ -42,6 +42,8 @@ pub const CHAT_ARTIFACT_PATTERNS: &[(&str, &str, &str)] = &[("en-hope-helps", "\
 #[rustfmt::skip]
 pub const AI_FINGERPRINT_PATTERNS: &[(&str, &str, &str)] = &[("oaicite-citation", "oaicite", "i"), ("dagger-source", "†source\\b", ""), ("copy-wrapper", "^[\\s>]*(?:chatgpt|gemini|copilot)\\s+said\\s*:", "i")];
 #[rustfmt::skip]
+pub const EN_DENSITY_PATTERNS: &[(&str, &str, &str, u32, u32)] = &[("en-transition-stacking", "(?:^|\\n\\s*|[.!?]\\s+)(?:moreover|furthermore|additionally)\\s*,", "gi", 3, 200), ("en-in-todays", "\\bin\\s+today'?s\\b", "gi", 3, 200), ("en-not-just-but", "\\bnot\\s+just\\s+[^.!?\\n]{3,60},\\s+but\\b", "gi", 3, 200)];
+#[rustfmt::skip]
 pub const RU_DENSITY_PATTERNS: &[(&str, &str, &str, u32, u32)] = &[("ru-yavlyaetsya", "явля(?:ется|ются)", "gi", 3, 200), ("ru-pozvolyaet", "позволя(?:ет|ют)", "gi", 3, 200), ("ru-obespechivaet", "обеспечива(?:ет|ют)", "gi", 3, 200), ("ru-sposobstvuet", "способству(?:ет|ют)", "gi", 3, 200), ("ru-osushchestvlyaetsya", "осуществля(?:ется|ются)", "gi", 3, 200), ("ru-dannyy", "(?<![а-яё])данн(?:ый|ого|ым|ом|ая|ой|ую|ое)(?![а-яё])", "gi", 4, 200), ("ru-imeet-smysl", "име(?:ет|ют)\\s+смысл", "gi", 3, 200)];
 pub const DENSITY_MIN_WORDS: usize = 30;
 pub const DENSITY_MIN_COUNT: usize = 3;

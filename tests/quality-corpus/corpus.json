@@ -10287,7 +10287,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-002",
@@ -10361,7 +10361,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-004",
@@ -10397,7 +10397,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-005",
@@ -10479,7 +10479,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-007",
@@ -10515,7 +10515,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-008",
@@ -10597,7 +10597,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-010",
@@ -10633,7 +10633,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-011",
@@ -10707,7 +10707,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-013",
@@ -10751,7 +10751,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-014",
@@ -10825,7 +10825,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-016",
@@ -10861,7 +10861,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-017",
@@ -10937,7 +10937,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-019",
@@ -10975,7 +10975,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-020",
@@ -11051,7 +11051,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-022",
@@ -11089,7 +11089,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-023",
@@ -11165,7 +11165,7 @@
   "prose": {
    "rhythm": true
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-025",
@@ -11199,7 +11199,7 @@
    "prBody": true,
    "rhythm": false
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-026",
@@ -11266,7 +11266,7 @@
    "prBody": true,
    "rhythm": false
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-028",
@@ -11298,7 +11298,7 @@
    "prBody": true,
    "rhythm": false
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-029",
@@ -11358,7 +11358,7 @@
    "commitMsg": true,
    "rhythm": false
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-031",
@@ -11388,7 +11388,7 @@
    "commitMsg": true,
    "rhythm": false
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-032",
@@ -11826,7 +11826,7 @@
   "prose": {
    "rhythm": false
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-density-002",
@@ -11862,7 +11862,7 @@
   "prose": {
    "rhythm": false
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-density-003",
@@ -11934,7 +11934,7 @@
   "prose": {
    "rhythm": false
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-noun-001",
@@ -11968,7 +11968,7 @@
   "prose": {
    "rhythm": false
   },
-  "split": "train"
+  "split": "holdout"
  },
  {
   "id": "prose-pos-ru-noun-002",
@@ -12036,7 +12036,7 @@
   "prose": {
    "rhythm": false
   },
-  "split": "holdout"
+  "split": "train"
  },
  {
   "id": "prose-pos-ru-noun-004",
@@ -12067,6 +12067,69 @@
   "register": "docs",
   "provenance": "author-generated-ai",
   "note": "AI-written Russian positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-en-density-001",
+  "kind": "prose",
+  "file": "docs/operations.md",
+  "lines": [
+   "## Release operations",
+   "",
+   "Release validation is organized as a sequence of explicit operational checks. Moreover, the loader validates schema versions before any rollout begins. Furthermore, the coordinator compares the desired state with the active deployment before workers receive work. Additionally, the reporter preserves the evidence needed for later review.",
+   "",
+   "Operators still verify the error rate, the rollback owner, and the exact command output before approval. These checks keep the rollout tied to observable state rather than optimism."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "en-transition-stacking-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written English density positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-en-density-002",
+  "kind": "prose",
+  "file": "blog/platform-notes.md",
+  "lines": [
+   "## Platform notes",
+   "",
+   "In today's platform landscape, the control plane is not just a convenience, but a foundation for confident delivery. In today's operational reality, the workflow is not just automation, but a catalyst for durable reliability. In today's engineering environment, the interface is not just a dashboard, but a lever for organizational clarity.",
+   "",
+   "The implementation itself remains ordinary: a scheduler stores intent, workers report completion, and an auditor compares evidence before promotion."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "en-in-todays-density",
+   "en-not-just-but-density"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written English density positive composed for the corpus; pattern labels are manual.",
   "prose": {
    "rhythm": false
   },
@@ -12107,7 +12170,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12151,7 +12215,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12196,7 +12261,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12236,7 +12302,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12280,7 +12347,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12323,7 +12391,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12378,7 +12447,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -12426,7 +12496,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -12473,7 +12544,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12510,7 +12582,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -12555,7 +12628,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12586,7 +12660,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12629,7 +12704,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12669,7 +12745,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12712,7 +12789,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12757,7 +12835,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12806,7 +12885,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12850,7 +12930,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -12891,7 +12972,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -12938,7 +13020,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -12984,7 +13067,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13029,7 +13113,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -13071,7 +13156,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13115,7 +13201,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13154,7 +13241,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13196,7 +13284,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13239,7 +13328,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13284,7 +13374,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13327,7 +13418,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13361,7 +13453,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -13410,7 +13503,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -13456,7 +13550,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13499,7 +13594,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -13542,7 +13638,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13585,7 +13682,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13632,7 +13730,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13680,7 +13779,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13725,7 +13825,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13761,7 +13862,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -13805,7 +13907,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13850,7 +13953,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -13898,7 +14002,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13938,7 +14043,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -13984,7 +14090,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -14027,7 +14134,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -14064,7 +14172,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -14105,7 +14214,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "docs",
@@ -14156,7 +14266,8 @@
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
    "prose/diff-anchored-doc": "clean",
-   "prose/rhythm-monotony": "clean"
+   "prose/rhythm-monotony": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "readme",
@@ -14179,7 +14290,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14203,7 +14315,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14227,7 +14340,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14251,7 +14365,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14290,7 +14405,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14314,7 +14430,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14338,7 +14455,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14362,7 +14480,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14386,7 +14505,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14410,7 +14530,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14446,7 +14567,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14470,7 +14592,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14494,7 +14617,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14518,7 +14642,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14550,7 +14675,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",
@@ -14576,7 +14702,8 @@
    "prose/ai-rhetoric": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/diff-anchored-doc": "clean"
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean"
   },
   "lang": "en",
   "register": "commit",

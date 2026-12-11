@@ -2869,5 +2869,66 @@
   "prose": {
    "rhythm": false
   }
+ },
+ {
+  "id": "prose-pos-en-density-001",
+  "kind": "prose",
+  "file": "docs/operations.md",
+  "lines": [
+   "## Release operations",
+   "",
+   "Release validation is organized as a sequence of explicit operational checks. Moreover, the loader validates schema versions before any rollout begins. Furthermore, the coordinator compares the desired state with the active deployment before workers receive work. Additionally, the reporter preserves the evidence needed for later review.",
+   "",
+   "Operators still verify the error rate, the rollback owner, and the exact command output before approval. These checks keep the rollout tied to observable state rather than optimism."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "en-transition-stacking-density"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written English density positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  }
+ },
+ {
+  "id": "prose-pos-en-density-002",
+  "kind": "prose",
+  "file": "blog/platform-notes.md",
+  "lines": [
+   "## Platform notes",
+   "",
+   "In today's platform landscape, the control plane is not just a convenience, but a foundation for confident delivery. In today's operational reality, the workflow is not just automation, but a catalyst for durable reliability. In today's engineering environment, the interface is not just a dashboard, but a lever for organizational clarity.",
+   "",
+   "The implementation itself remains ordinary: a scheduler stores intent, workers report completion, and an auditor compares evidence before promotion."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/ai-density": "slop",
+   "prose/noun-chain": "clean"
+  },
+  "patterns": [
+   "en-in-todays-density",
+   "en-not-just-but-density"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written English density positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  }
  }
 ]
