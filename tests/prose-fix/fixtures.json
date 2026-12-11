@@ -165,13 +165,13 @@
     {
       "id": "adversarial-ru-incomplete-frame",
       "rule": "prose/ai-rhetoric",
-      "before": "Важно помнить, что.",
+      "before": "Важно понимать, что.",
       "after": null
     },
     {
       "id": "adversarial-ru-hollow-claim",
       "rule": "prose/ai-rhetoric",
-      "before": "Важно помнить, что это важно.",
+      "before": "Важно понимать, что это важно.",
       "after": null
     },
     {

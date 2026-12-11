@@ -20,11 +20,11 @@ export const EN_RHETORIC_PATTERNS = [
   { tag: "throat-clearing", re: /\b(?:it\s+is\s+worth\s+noting\s+that|in\s+today'?s\s+fast-paced\s+\w+|let'?s\s+(?:dive|delve)\s+into|let\s+us\s+(?:dive|delve)\s+into)\b/i },
   { tag: "fake-profound-closer", re: /\b(?:in\s+conclusion,\s+this\s+paves\s+the\s+way|only\s+time\s+will\s+tell|represents\s+a\s+paradigm\s+shift|stands\s+as\s+a\s+testament\s+to)\b/i },
   { tag: "unsourced-weasel", re: /\b(?:experts\s+agree\s+that|industry\s+leaders\s+(?:agree|note)\s+that|studies\s+have\s+shown\s+that)\b/i },
-  { tag: "en-measured-strong:feels-like", re: /\b(?:it|this|that)\s+feels\s+like\b/i },
+  { tag: "en-measured-strong:feels-like", re: /\b(?:it|this|that)\s+feels\s+like\b/i, aggregateOnly: true },
   { tag: "en-measured-strong:real-reframe", re: /\bthe\s+real\s+(?:question|problem|challenge)\s+is\b/i },
-  { tag: "en-measured-strong:genuinely", re: /\bgenuinely\b/i },
+  { tag: "en-measured-strong:genuinely", re: /\bgenuinely\b/i, aggregateOnly: true },
   { tag: "en-measured-strong:actual-emphatic", re: /\bthe\s+actual\s+(?:problem|issue|challenge|question|truth|cause|culprit|fix|solution|implementation)\b/i },
-  { tag: "en-measured-strong:that-said", re: /(?:^|[.!?]\s+)that\s+said\s*,/i },
+  { tag: "en-measured-strong:that-said", re: /(?:^|[.!?]\s+)that\s+said\s*,/i, aggregateOnly: true },
   { tag: "en-measured-strong:false-familiarity", re: /\bone\s+of\s+those\s+[\p{L}\p{N}-]+/iu },
   { tag: "en-measured-strong:not-merely", re: /\bnot\s+merely\s+[^.!?\n]{3,60},\s+but\b/i },
 ]
@@ -33,9 +33,12 @@ export const RU_RHETORIC_PATTERNS = [
   { tag: "ru-kancelyarit", re: /(?:стоит\s+отметить,\s+что\s+данн|в\s+рамках\s+реализации\s+данн|ключевым\s+аспектом\s+является|давайте\s+погрузимся\s+в|подводя\s+итоги,\s+можно\s+(?:отметить|сказать)|является\s+критически\s+важным\s+для|данный\s+(?:модуль|подход|метод|инструмент|механизм)\s+позволяет|широкий\s+спектр\s+возможностей)/i },
   { tag: "ru-triad-negation", re: /(?:это\s+не\s+просто\s+[^.!?\n]{3,60}\s*(?:—|--|–)\s*это\s+)/i },
   { tag: "ru-calque", re: /(?:адресу[а-яё]*\s+(?:проблем|вопрос|задач)|на\s+ежедневной\s+основе|(?:^|[\s(«"'])это\s+про\s+[а-яё]|(?:^|[\s(«"'])в\s+моменте(?:[^а-яёa-z]|$)|базирован[а-яё]*\s+на\s)/i },
-  { tag: "ru-hollow", re: /(?:таким\s+образом,?\s+можно\s+сделать\s+вывод|знаменует\s+новую\s+эру|открывает\s+новые\s+возможности|в\s+современном\s+мире|играет\s+ключевую\s+роль|важно\s+(?:понимать|помнить|отметить)|как\s+мы\s+видим)/i },
+  { tag: "ru-hollow", re: /(?:таким\s+образом,?\s+можно\s+сделать\s+вывод|знаменует\s+новую\s+эру|открывает\s+новые\s+возможности|в\s+современном\s+мире|играет\s+ключевую\s+роль|важно\s+(?:понимать|отметить)|как\s+мы\s+видим)/i },
+  { tag: "ru-hollow:important-remember", re: /важно\s+помнить/i, aggregateOnly: true },
   { tag: "ru-unsourced-weasel", re: /(?:исследования\s+показывают|эксперты\s+считают|уч[её]ные\s+доказали)/i },
 ]
+
+export const AGGREGATE_ONLY_RHETORIC_TAGS = [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS].filter((pat) => pat.aggregateOnly === true).map((pat) => pat.tag)
 
 export const EN_DENSITY_PATTERNS = [
   { tag: "en-transition-stacking", re: /(?:^|\n\s*|[.!?]\s+)(?:moreover|furthermore|additionally)\s*,/gi, threshold: 3, per: 200 },
@@ -204,6 +207,7 @@ function computeSoftWrappedRhetoricHits(entries, directHitLines) {
   const hits = []
   for (const entry of joinSoftWrappedProseEntries(entries)) {
     for (const pat of [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS]) {
+      if (pat.aggregateOnly === true) continue
       const re = new RegExp(pat.re.source, pat.re.flags.replaceAll("g", ""))
       const match = re.exec(entry.masked)
       if (match === null) continue
@@ -538,6 +542,7 @@ export function checkProseText(rel, text, opts = {}) {
 
     let rhetoricHit = false
     for (const pat of EN_RHETORIC_PATTERNS) {
+      if (pat.aggregateOnly === true) continue
       const m = pat.re.exec(masked)
       if (m !== null) {
         push("prose/ai-rhetoric", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`)
@@ -548,6 +553,7 @@ export function checkProseText(rel, text, opts = {}) {
     }
     if (!rhetoricHit) {
       for (const pat of RU_RHETORIC_PATTERNS) {
+        if (pat.aggregateOnly === true) continue
         const m = pat.re.exec(masked)
         if (m !== null) {
           push("prose/ai-rhetoric", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`)

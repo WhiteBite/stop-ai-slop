@@ -49,6 +49,21 @@ Paech ratios below are medians, with profile presence in parentheses such as `72
 
 Curated source lists repeat `multifaceted` in multiple tiers; it is counted once here and once in detector metadata.
 
+## Measured-construct standalone policy
+
+| Construct | External measurement | FP evidence | Detector disposition |
+| --- | --- | --- | --- |
+| `genuinely` | sloptells x18, near-categorical in matched output | ordinary technical sentences such as “The parser is genuinely deterministic” need no co-occurring rhetoric | aggregate contribution only |
+| `(this/it/that) feels like` | sloptells x13; canon is nonzero (0.28/10k) | ordinary experiential or analogical prose can use the frame once | aggregate contribution only |
+| `That said,` | sloptells x9.9; matched humans 0.12/10k and canon 0.23/10k | ordinary human balance pivot, especially in reviews and operational notes | aggregate contribution only |
+| `the real question/problem/challenge is` | sloptells x21; canon 0.34/10k | narrower reframing frame with stronger measured separation | remains standalone binary |
+| `the actual X` | sloptells x9.8 and explicitly marked as appearing in good human writing | narrow noun-frame requirement lowers but does not eliminate register confound | remains standalone binary pending human-corpus evidence |
+| `one of those X` | sloptells x6.9, with run-level specificity reported much higher | false-familiarity frame is more marked than a lone intensifier | remains standalone binary |
+| `not merely X, but Y` | narrow structural contrast rather than a lexical tell | no measured human hit in the committed corpus | remains standalone binary |
+| RU `важно помнить` | no external measured ratio; Russian human negatives are absent | ordinary cautionary documentation uses the frame without hollow conclusion rhetoric | aggregate contribution only |
+
+This is the measured-vs-practical tension: a high model-vs-human ratio does not by itself make a single ordinary sentence a usable binary finding. Aggregate-only terms still count as construct evidence when independent signals co-occur.
+
 ## Retired, rejected, or deferred candidates
 
 | Candidate | Evidence | Corpus measurement | Disposition |
@@ -57,7 +72,7 @@ Curated source lists repeat `multifaceted` in multiple tiers; it is counted once
 | `tapestry` | Paech 63.9 median in older profile data; sloptells retired | 0/0 AI, 0/0 human | retired archive metadata |
 | `testament` | Paech 35.8 median in older profile data; sloptells retired | 0/0 AI, 0/0 human | retired archive metadata |
 | staccato short-sentence runs | sloptells negative result: current models produce them less often than humans | not implemented | rejected |
-| `rather than` | sloptells 4.0x active, but prior corpus review found it common in human technical writing | 1/1 AI, 0/0 human here | rejected for now because function-phrase evidence is register-confounded |
+| `rather than` | sloptells flagship lexical tell at 4.0x active, but prior corpus review and the lexicon-agent rejection both found it common in human technical writing | 1/1 AI, 0/0 human here | rejected for now: the external flagship evidence conflicts with register-confounded practical FP evidence |
 | hedge-adverb pileup | sloptells 2.2x, below the requested ratio floor | human 6 documents, 9 hits | rejected |
 | `especially` | sloptells 2.6x, below the requested ratio floor | 0/0 in both cohorts | rejected |
 | `a few things/considerations` | sloptells 2.3x, below the requested ratio floor | not separately measured | rejected |
