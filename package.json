@@ -75,7 +75,7 @@
     "rdk:llms:write": "rdk fix --apply --only llms.generate"
   },
   "devDependencies": {
-    "repo-aeo": "1.0.0",
+    "repo-aeo": "1.1.2",
     "typescript": "^7.0.2"
   },
   "optionalDependencies": {
