@@ -99,6 +99,9 @@ const samples = [
   "The implementation is robust and streamlined. Operators validate ownership, rollback, evidence, and rollout state before every promotion decision across every release review. The design remains explicit and auditable without hidden automation.",
   ("The comprehensive rollout records outcomes while preserving operational complexities. " + "Operators validate ownership, rollback, evidence, and rollout state before every promotion decision. ".repeat(16)).trim(),
   "Operators validate ownership, rollback, evidence, and rollout state before every promotion decision. This note uses delve, tapestry, and testament as retired lexical examples while the implementation remains explicit and auditable.",
+  "Модуль является частью агента. Он позволяет проверять конфигурацию перед запуском.",
+  "The system validates input. Moreover, it preserves ordering.",
+  "The system validates input. " + "Moreover, it preserves ordering. ".repeat(10).trim(),
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]

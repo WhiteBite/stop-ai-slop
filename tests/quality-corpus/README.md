@@ -142,6 +142,14 @@ co-occurring prose rhetoric. The measured lexical-density tier added three
 aggregate true positives (`prose-pos-en-007`, `prose-pos-en-011`, and
 `prose-pos-en-density-001`) without adding a human false positive.
 
+Density families are weighted evidence in the aggregate, not binary presence:
+an occurrence contributes the lesser of its normalized rate intensity, its count
+intensity against the three-occurrence floor, and a 1.25 cap. Ranked diminishing
+returns are applied to weights, so one weak `moreover` or `является` cannot
+count as a full construct, while repetition can strengthen the same family to
+1.25x. This intentionally trades some provenance-label aggregate coverage for
+correct rejection of ordinary technical prose containing isolated connectives.
+
 EN density design measurement: `it is worth noting that` remains a binary
 rhetoric hit because the corpus has 11 positive occurrences and zero human hits;
 density gating would only lose recall. The hard `not just X, but Y` form has a

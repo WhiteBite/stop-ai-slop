@@ -99,6 +99,7 @@ export const AGGREGATE_SCORE_THRESHOLD = 1.5
 export const AGGREGATE_UNIFORMITY_WEIGHT = 0.5
 export const AGGREGATE_CV_MAX = 0.22
 export const AGGREGATE_MATTR_MAX = 0.55
+export const AGGREGATE_DENSITY_MAX_WEIGHT = 1.25
 
 export const RU_NOUN_CHAIN_SUFFIX_RE = /(?:ни[еяюи]|ци[яюи]|ост[ьи]|инг[аеу]?)$/u
 export const RU_NOUN_CHAIN_MIN_RUN = 4
@@ -264,24 +265,38 @@ function hasNounChain(line) {
   return false
 }
 
+function densitySignalWeight(pat, count, wordCount) {
+  if (count === 0 || wordCount === 0) return 0
+  const rateIntensity = (count * pat.per) / (pat.threshold * wordCount)
+  const countIntensity = count / DENSITY_MIN_COUNT
+  return Math.min(AGGREGATE_DENSITY_MAX_WEIGHT, rateIntensity, countIntensity)
+}
+
 export function computeAggregateProseScore(maskedLines) {
   const text = maskedLines.join("\n")
-  const signals = new Set()
+  const words = text.match(WORD_TOKEN_RE) ?? []
+  const signalWeights = new Map()
+  const addSignal = (tag, weight = 1) => {
+    if (!signalWeights.has(tag)) signalWeights.set(tag, weight)
+  }
   for (const pat of [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS]) {
-    if (maskedLines.some((line) => regexTest(pat.re, line))) signals.add(pat.tag)
+    if (maskedLines.some((line) => regexTest(pat.re, line))) addSignal(pat.tag)
   }
   for (const pat of [...EN_DENSITY_PATTERNS, ...RU_DENSITY_PATTERNS]) {
-    if (regexCount(pat.re, text) > 0) signals.add(pat.tag)
+    const count = regexCount(pat.re, text)
+    const weight = densitySignalWeight(pat, count, words.length)
+    if (weight > 0) addSignal(pat.tag, weight)
   }
-  if (computeLexicalDensity(maskedLines).fired) signals.add("en-lexical-density")
-  if (regexCount(HYPE_WORDS_RE, text) >= 2) signals.add("hype-density")
-  if (maskedLines.some(hasNounChain)) signals.add("ru-noun-chain")
+  if (computeLexicalDensity(maskedLines).fired) addSignal("en-lexical-density")
+  if (regexCount(HYPE_WORDS_RE, text) >= 2) addSignal("hype-density")
+  if (maskedLines.some(hasNounChain)) addSignal("ru-noun-chain")
 
+  const rankedWeights = [...signalWeights.values()].sort((a, b) => b - a)
   let constructScore = 0
-  for (let i = 1; i <= signals.size; i++) constructScore += 1 / Math.sqrt(i)
+  for (let i = 0; i < rankedWeights.length; i++) constructScore += rankedWeights[i] / Math.sqrt(i + 1)
+  const signals = [...signalWeights.keys()]
 
   const uniformity = []
-  const words = text.match(WORD_TOKEN_RE) ?? []
   const sentences = text
     .split(/[.!?]+(?:\s+|$)/)
     .map((s) => (s.match(WORD_TOKEN_RE) ?? []).length)
@@ -304,7 +319,7 @@ export function computeAggregateProseScore(maskedLines) {
   return {
     score: constructScore + uniformity.length * AGGREGATE_UNIFORMITY_WEIGHT,
     constructScore,
-    constructCount: signals.size,
+    constructCount: signals.length,
     uniformityCount: uniformity.length,
     signals: [...signals],
     uniformity,
