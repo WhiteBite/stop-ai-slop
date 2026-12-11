@@ -60,7 +60,10 @@ fn fields(id: &str, lang: Language) -> Option<&'static TextFields> {
     })
 }
 
-fn transform_info<'a>(meta: Option<&'a TextFields>, finding: &Finding) -> Option<(&'a str, Option<&'a TransformRecipe>)> {
+fn transform_info<'a>(
+    meta: Option<&'a TextFields>,
+    finding: &Finding,
+) -> Option<(&'a str, Option<&'a TransformRecipe>)> {
     let meta = meta?;
     if meta.tier.is_empty() && meta.transform.is_empty() {
         return None;
@@ -489,11 +492,22 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             };
             let transform = transform_info(meta, f);
             let tier_tag = transform.map_or_else(String::new, |(tier, _)| {
-                if tier.is_empty() { String::new() } else { format!(" tier={tier}") }
+                if tier.is_empty() {
+                    String::new()
+                } else {
+                    format!(" tier={tier}")
+                }
             });
-            let action_tag = transform.and_then(|(_, recipe)| recipe).map_or_else(String::new, |recipe| {
-                if recipe.action.is_empty() { String::new() } else { format!(" action={}", recipe.action) }
-            });
+            let action_tag =
+                transform
+                    .and_then(|(_, recipe)| recipe)
+                    .map_or_else(String::new, |recipe| {
+                        if recipe.action.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" action={}", recipe.action)
+                        }
+                    });
             out.push(format!(
                 "{}. {tag} [{}] {}:{}{reason}{tier_tag}{action_tag}{fix}",
                 i + 1,
@@ -539,7 +553,10 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             }
             if let Some(recipe) = recipe {
                 if !recipe.action.is_empty() && !recipe.guidance.is_empty() {
-                    out.push(format!("TRANSFORM: {} — {}", recipe.action, recipe.guidance));
+                    out.push(format!(
+                        "TRANSFORM: {} — {}",
+                        recipe.action, recipe.guidance
+                    ));
                 }
                 if !recipe.before.is_empty() && !recipe.after.is_empty() {
                     out.push(format!("EXAMPLE: {} → {}", recipe.before, recipe.after));
