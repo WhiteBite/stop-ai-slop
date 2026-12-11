@@ -45,8 +45,9 @@ the executable, stage it through `skill/scripts/rust/package-native.mjs`, verify
 the manifest, smoke-test the exact staged executable, archive it, attest the
 archive with GitHub build provenance, and upload it as a workflow artifact. The
 smoke test runs `--version`, scans clean and intentionally violating fixtures,
-and exercises `--staged` inside a scratch git repository. The release job then
-downloads all six artifacts, extracts each archive, verifies the packaged
+blocks a violating `--pre-tool-native` payload without the POSIX launcher or a
+Node supervisor, and exercises `--staged` inside a scratch git repository. The
+release job then downloads all six artifacts, extracts each archive, verifies the packaged
 manifest again, writes `SHA256SUMS.txt`, and uploads every asset to the release.
 
 Release assets do not have workflow-artifact expiry. The per-run workflow

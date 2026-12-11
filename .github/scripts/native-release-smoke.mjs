@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url))
 const binary = resolve(process.argv[2] ?? "")
 if (!process.argv[2] || !lstatSync(binary).isFile()) throw new Error("usage: native-release-smoke.mjs <binary>")
 const expectedVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version
-const run = (command, args, cwd) => spawnSync(command, args, { cwd, encoding: "utf8", timeout: 60000 })
+const run = (command, args, cwd, input = undefined) => spawnSync(command, args, { cwd, input, encoding: "utf8", timeout: 60000 })
 const output = (result) => `${result.stdout ?? ""}\n${result.stderr ?? ""}`
 const assertRun = (result, status, context) => {
   assert.ifError(result.error)
@@ -37,6 +37,11 @@ try {
   const clean = run(binary, ["scan", "good.js"], scratch)
   assertRun(clean, 0, "clean fixture scan")
 
+  const hookInput = JSON.stringify({ tool_name: "Write", tool_input: { file_path: "hook.ts", content: "// first\n// second\n" } })
+  const hook = run(binary, ["--pre-tool-native"], scratch, hookInput)
+  assertRun(hook, 2, "native pre-tool hook")
+  assert.match(output(hook), /multi-line-comment/, `native pre-tool hook missed the seeded finding\n${output(hook)}`)
+
   git(scratch, "init", "-q")
   git(scratch, "config", "user.email", "native-release@example.invalid")
   git(scratch, "config", "user.name", "Native Release Smoke")
@@ -50,7 +55,7 @@ try {
   assertRun(staged, 1, "--staged scan")
   assert.match(output(staged), /changelog-marker/, `--staged scan missed the seeded finding\n${output(staged)}`)
 
-  console.log(`native release smoke: ${expectedVersion} version, fixture scan and staged scan passed`)
+  console.log(`native release smoke: ${expectedVersion} version, fixture scan, direct hook and staged scan passed`)
 } finally {
   rmSync(scratch, { recursive: true, force: true })
 }
