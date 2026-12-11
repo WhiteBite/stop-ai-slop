@@ -26,11 +26,11 @@
   },
   "prose/ai-rhetoric": {
    "tp": 48,
-   "fn": 10,
+   "fn": 6,
    "fp": 0,
-   "tn": 90,
+   "tn": 94,
    "precision": 1,
-   "recall": 0.8275862068965517,
+   "recall": 0.8888888888888888,
    "fpr": 0
   },
   "prose/chat-artifact": {
@@ -73,10 +73,10 @@
    "tp": 16,
    "fn": 0,
    "fp": 1,
-   "tn": 87,
+   "tn": 79,
    "precision": 0.9411764705882353,
    "recall": 1,
-   "fpr": 0.011363636363636364
+   "fpr": 0.0125
   }
  },
  "rhythm": {
@@ -132,11 +132,11 @@
   },
   "deflate": {
    "aiAll": {
-    "n": 56,
-    "mean": 0.3579167642901781,
-    "median": 0.41691616766467066,
-    "p25": 0.07818679647094615,
-    "p75": 0.5343228200371057
+    "n": 48,
+    "mean": 0.34600777028544366,
+    "median": 0.41442472810532344,
+    "p25": 0.07792207792207792,
+    "p75": 0.537180910099889
    },
    "aiSlop": {
     "n": 16,
@@ -152,7 +152,7 @@
     "p25": 0.4856439704675964,
     "p75": 0.532347504621072
    },
-   "aucLowerAiAllVsHuman": 0.7142857142857143,
+   "aucLowerAiAllVsHuman": 0.6801215277777778,
    "aucLowerAiSlopVsHuman": 1
   }
  },
@@ -237,34 +237,6 @@
   {
    "id": "prose-pos-ru-031",
    "rule": "prose/pr-slop",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-noun-001",
-   "rule": "prose/ai-rhetoric",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-noun-002",
-   "rule": "prose/ai-rhetoric",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-noun-003",
-   "rule": "prose/ai-rhetoric",
-   "label": "slop",
-   "fired": false,
-   "reason": null
-  },
-  {
-   "id": "prose-pos-ru-noun-004",
-   "rule": "prose/ai-rhetoric",
    "label": "slop",
    "fired": false,
    "reason": null

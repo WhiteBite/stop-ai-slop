@@ -92,12 +92,12 @@ detector. These numbers are a measured baseline, **not a target**.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | prose/ai-density | 12 | 0 | 0 | 26 | 100.0% | 100.0% | 0.0% |
 | prose/ai-fingerprint | 7 | 0 | 0 | 141 | 100.0% | 100.0% | 0.0% |
-| prose/ai-rhetoric | 48 | 10 | 0 | 90 | 100.0% | 82.8% | 0.0% |
+| prose/ai-rhetoric | 48 | 6 | 0 | 94 | 100.0% | 88.9% | 0.0% |
 | prose/chat-artifact | 5 | 0 | 0 | 143 | 100.0% | 100.0% | 0.0% |
 | prose/diff-anchored-doc | 10 | 0 | 0 | 138 | 100.0% | 100.0% | 0.0% |
 | prose/noun-chain | 4 | 0 | 0 | 34 | 100.0% | 100.0% | 0.0% |
 | prose/pr-slop | 10 | 6 | 0 | 16 | 100.0% | 62.5% | 0.0% |
-| prose/rhythm-monotony | 16 | 0 | 1 | 87 | 94.1% | 100.0% | 1.1% |
+| prose/rhythm-monotony | 16 | 0 | 1 | 79 | 94.1% | 100.0% | 1.3% |
 
 Rhythm-signal separation, lower values treated as AI-like:
 
@@ -105,7 +105,7 @@ Rhythm-signal separation, lower values treated as AI-like:
 | --- | ---: | ---: | ---: | ---: | ---: |
 | sentence-length CV | 0.187 | 0.074 | 0.454 | 0.930 | 1.000 |
 | MATTR-50 | 0.727 | 0.545 | 0.773 | 0.519 | 1.000 |
-| DEFLATE ratio | 0.358 | 0.074 | 0.503 | 0.714 | 1.000 |
+| DEFLATE ratio | 0.346 | 0.074 | 0.503 | 0.680 | 1.000 |
 
 The perfect rhythm-slop AUC is an artifact of the intentionally repetitive
 positive batch. The more informative all-AI comparison is weaker: MATTR is

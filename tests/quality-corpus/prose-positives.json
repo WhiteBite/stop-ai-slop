@@ -2616,7 +2616,6 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "slop",
    "prose/noun-chain": "clean"
   },
@@ -2652,7 +2651,6 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "slop",
    "prose/noun-chain": "clean"
   },
@@ -2688,7 +2686,6 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "slop",
    "prose/noun-chain": "clean"
   },
@@ -2724,7 +2721,6 @@
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "slop",
    "prose/noun-chain": "clean"
   },
@@ -2756,11 +2752,10 @@
    "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
   ],
   "labels": {
-   "prose/ai-rhetoric": "slop",
+   "prose/ai-rhetoric": "clean",
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "clean",
    "prose/noun-chain": "slop"
   },
@@ -2790,11 +2785,10 @@
    "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
   ],
   "labels": {
-   "prose/ai-rhetoric": "slop",
+   "prose/ai-rhetoric": "clean",
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "clean",
    "prose/noun-chain": "slop"
   },
@@ -2824,11 +2818,10 @@
    "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
   ],
   "labels": {
-   "prose/ai-rhetoric": "slop",
+   "prose/ai-rhetoric": "clean",
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "clean",
    "prose/noun-chain": "slop"
   },
@@ -2858,11 +2851,10 @@
    "Документация должна называть владельца каждого действия и указывать наблюдаемый результат. Тогда эксплуатационная инструкция остаётся проверяемой, а не превращается в набор абстрактных обещаний."
   ],
   "labels": {
-   "prose/ai-rhetoric": "slop",
+   "prose/ai-rhetoric": "clean",
    "prose/diff-anchored-doc": "clean",
    "prose/chat-artifact": "clean",
    "prose/ai-fingerprint": "clean",
-   "prose/rhythm-monotony": "clean",
    "prose/ai-density": "clean",
    "prose/noun-chain": "slop"
   },
