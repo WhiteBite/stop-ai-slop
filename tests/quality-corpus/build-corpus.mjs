@@ -5,23 +5,52 @@ import { fileURLToPath } from "node:url"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { SYNTHETIC } from "./synthetic.mjs"
+import { PROSE_RULES } from "../../skill/scripts/src/layers/prose/rules.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const load = (name) => JSON.parse(readFileSync(join(HERE, name), "utf8"))
 
+const PROSE_RULE_IDS = new Set(PROSE_RULES.map((rule) => rule.id))
+
+function validateProse(en) {
+  if (en.labels === null || typeof en.labels !== "object" || Array.isArray(en.labels) || Object.keys(en.labels).length === 0) throw new Error(`${en.id}: prose labels must be a non-empty object`)
+  for (const [rule, label] of Object.entries(en.labels)) {
+    if (!PROSE_RULE_IDS.has(rule)) throw new Error(`${en.id}: unknown prose rule ${rule}`)
+    if (!["slop", "clean"].includes(label)) throw new Error(`${en.id}: bad prose label for ${rule}`)
+  }
+  if (en.patterns !== undefined && (!Array.isArray(en.patterns) || en.patterns.some((p) => typeof p !== "string"))) throw new Error(`${en.id}: bad patterns`)
+  if (en.prose !== undefined) {
+    if (en.prose === null || typeof en.prose !== "object" || Array.isArray(en.prose)) throw new Error(`${en.id}: bad prose options`)
+    for (const key of Object.keys(en.prose)) {
+      if (!["prBody", "commitMsg", "rhythm", "protectTerms"].includes(key)) throw new Error(`${en.id}: unknown prose option ${key}`)
+    }
+  }
+}
+
 function build() {
-  const entries = [...load("real-positives.json"), ...load("real-negatives.json"), ...SYNTHETIC]
+  const entries = [...load("real-positives.json"), ...load("real-negatives.json"), ...SYNTHETIC, ...load("prose-positives.json"), ...load("prose-negatives.json")]
 
   const ids = new Set()
   for (const en of entries) {
     if (typeof en.id !== "string" || ids.has(en.id)) throw new Error(`bad/duplicate id: ${en.id}`)
     ids.add(en.id)
-    if (!["slop", "clean"].includes(en.label)) throw new Error(`${en.id}: bad label`)
-    if (typeof en.rule !== "string" || !Array.isArray(en.lines)) throw new Error(`${en.id}: bad shape`)
+    if (!Array.isArray(en.lines) || typeof en.file !== "string") throw new Error(`${en.id}: bad shape`)
+    if (en.kind === "prose") {
+      validateProse(en)
+    } else {
+      if (en.kind !== undefined) throw new Error(`${en.id}: unknown kind`)
+      if (!["slop", "clean"].includes(en.label)) throw new Error(`${en.id}: bad label`)
+      if (typeof en.rule !== "string") throw new Error(`${en.id}: bad shape`)
+    }
   }
 
   const byRule = new Map()
+  const proseEntries = []
   for (const en of entries) {
+    if (en.kind === "prose") {
+      proseEntries.push(en)
+      continue
+    }
     if (!byRule.has(en.rule)) byRule.set(en.rule, [])
     byRule.get(en.rule).push(en)
   }
@@ -33,6 +62,11 @@ function build() {
     const h = list.filter((en) => en.split === "holdout").length
     console.log(`${rule}: ${list.length} entries (${h} holdout)`)
   }
+  proseEntries.sort((a, b) => (a.id < b.id ? -1 : 1))
+  proseEntries.forEach((en, i) => {
+    en.split = i % 3 === 2 ? "holdout" : "train"
+  })
+  if (proseEntries.length > 0) console.log(`prose documents: ${proseEntries.length} entries (${proseEntries.filter((en) => en.split === "holdout").length} holdout)`)
   return { content: JSON.stringify(entries, null, 1) + "\n", count: entries.length }
 }
 

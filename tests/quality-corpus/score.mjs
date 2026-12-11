@@ -10,13 +10,16 @@ import { checkUiFile, isUiFile } from "../../skill/scripts/src/layers/ui/checks.
 import { UI_RULES } from "../../skill/scripts/src/layers/ui/rules.mjs"
 import { checkMetaArtifactText, isMetaArtifactPath } from "../../skill/scripts/src/layers/meta/checks.mjs"
 import { META_RULES } from "../../skill/scripts/src/layers/meta/rules.mjs"
+import { checkProseText } from "../../skill/scripts/src/layers/prose/checks.mjs"
+import { PROSE_RULES } from "../../skill/scripts/src/layers/prose/rules.mjs"
 
 const UI_RULE_IDS = new Set(UI_RULES.map((r) => r.id))
 const META_RULE_IDS = new Set(META_RULES.map((r) => r.id))
+const PROSE_RULE_IDS = new Set(PROSE_RULES.map((r) => r.id))
 
 // Gate thresholds pinned to the 2026-11 baseline (FN=0, FP=6); rationale in README.md.
-const MAX_FN = 0
-const MAX_FP = 8
+const MAX_COMMENT_FN = 0
+const MAX_COMMENT_FP = 8
 const args = process.argv.slice(2)
 if (args.some((a) => a !== "--check")) {
   console.error("usage: node tests/quality-corpus/score.mjs [--check]")
@@ -28,8 +31,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const corpus = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
 
 const blank = () => ({ tp: 0, fn: 0, fp: 0, tn: 0 })
-const stats = new Map() // rule -> counts
-const bySplit = new Map() // split -> rule -> counts
+const bySplit = new Map() // kind:split -> rule -> counts
 const byLang = new Map() // ext -> rule -> counts
 const disagreements = []
 
@@ -54,7 +56,52 @@ const bump = (map, key, sub, field) => {
   m.get(sub)[field]++
 }
 
+const statsByKind = new Map()
+
+function record(en, kind, rule, label, hits) {
+  const fired = hits.some((h) => h.rule === rule)
+  const field = label === "slop" ? (fired ? "tp" : "fn") : fired ? "fp" : "tn"
+  if (!statsByKind.has(kind)) statsByKind.set(kind, new Map())
+  const kindStats = statsByKind.get(kind)
+  if (!kindStats.has(rule)) kindStats.set(rule, blank())
+  kindStats.get(rule)[field]++
+  bump(bySplit, `${kind}:${en.split ?? "train"}`, rule, field)
+  const ext = kind === "prose" ? `prose-${en.lang ?? "unknown"}` : en.file.includes(".") ? en.file.split(".").pop() : en.file
+  bump(byLang, ext, rule, field)
+  const expected = label === "slop"
+  if (fired !== expected) {
+    const other = hits.filter((h) => h.rule !== rule).map((h) => h.rule)
+    disagreements.push({
+      id: en.id,
+      rule,
+      label,
+      fired,
+      got: hits.find((h) => h.rule === rule) ?? null,
+      otherFindings: [...new Set(other)],
+      provenance: en.provenance,
+      note: en.note ?? "",
+    })
+  }
+}
+
 for (const en of corpus) {
+  if (en.kind === "prose") {
+    if (en.labels === null || typeof en.labels !== "object" || Array.isArray(en.labels)) {
+      disagreements.push({ id: en.id, problem: "bad prose labels" })
+      continue
+    }
+    const unknown = Object.keys(en.labels).filter((rule) => !PROSE_RULE_IDS.has(rule))
+    if (unknown.length > 0) {
+      disagreements.push({ id: en.id, problem: `unknown prose rules ${unknown.join(",")}` })
+      continue
+    }
+    const opts = { ...(en.prose ?? {}) }
+    if (opts.rhythm !== false) opts.rhythm = true
+    const hits = checkProseText(en.file, en.lines.join("\n"), opts)
+    for (const [rule, label] of Object.entries(en.labels)) record(en, "prose", rule, label, hits)
+    continue
+  }
+
   const isUi = UI_RULE_IDS.has(en.rule)
   const isMeta = META_RULE_IDS.has(en.rule)
   const profile = isUi || isMeta ? null : profileFor(en.file)
@@ -77,27 +124,7 @@ for (const en of corpus) {
         ? checkMetaArtifactText(en.file, en.lines.join("\n"), {})
         : []
       : detectCommentSlop(en.lines, profile, en.diff === true, null, en.options ?? null)
-  const fired = hits.some((h) => h.rule === en.rule)
-  const field = en.label === "slop" ? (fired ? "tp" : "fn") : fired ? "fp" : "tn"
-  if (!stats.has(en.rule)) stats.set(en.rule, blank())
-  stats.get(en.rule)[field]++
-  bump(bySplit, en.split ?? "train", en.rule, field)
-  const ext = en.file.includes(".") ? en.file.split(".").pop() : en.file
-  bump(byLang, ext, en.rule, field)
-  const expected = en.label === "slop"
-  if (fired !== expected) {
-    const other = hits.filter((h) => h.rule !== en.rule).map((h) => h.rule)
-    disagreements.push({
-      id: en.id,
-      rule: en.rule,
-      label: en.label,
-      fired,
-      got: hits.find((h) => h.rule === en.rule) ?? null,
-      otherFindings: [...new Set(other)],
-      provenance: en.provenance,
-      note: en.note ?? "",
-    })
-  }
+  record(en, "comment", en.rule, en.label, hits)
 }
 
 const pct = (a, b) => (b === 0 ? "  n/a" : ((100 * a) / b).toFixed(1) + "%")
@@ -110,25 +137,35 @@ const row = (name, s) => {
   )
 }
 
-console.log(`quality corpus: ${corpus.length} entries`)
-console.log("\n== per rule (all splits) ==")
-const totals = blank()
-for (const rule of [...stats.keys()].sort()) {
-  row(rule, stats.get(rule))
-  for (const k of ["tp", "fn", "fp", "tn"]) totals[k] += stats.get(rule)[k]
-}
-console.log("-".repeat(100))
-row("TOTAL", totals)
-
-for (const split of ["train", "holdout"]) {
-  console.log(`\n== split: ${split} ==`)
-  const t = blank()
-  for (const [rule, s] of [...(bySplit.get(split) ?? new Map()).entries()].sort()) {
-    row(rule, s)
-    for (const k of ["tp", "fn", "fp", "tn"]) t[k] += s[k]
+console.log(`quality corpus: ${corpus.length} documents`)
+const totalsByKind = new Map()
+for (const kind of ["comment", "prose"]) {
+  const kindStats = statsByKind.get(kind) ?? new Map()
+  if (kindStats.size === 0) continue
+  console.log(`\n== ${kind} rules (all splits) ==`)
+  const totals = blank()
+  for (const rule of [...kindStats.keys()].sort()) {
+    row(rule, kindStats.get(rule))
+    for (const k of ["tp", "fn", "fp", "tn"]) totals[k] += kindStats.get(rule)[k]
   }
   console.log("-".repeat(100))
-  row("TOTAL", t)
+  row("TOTAL", totals)
+  totalsByKind.set(kind, totals)
+}
+
+for (const kind of ["comment", "prose"]) {
+  for (const split of ["train", "holdout"]) {
+    const key = `${kind}:${split}`
+    if (!bySplit.has(key)) continue
+    console.log(`\n== ${kind} split: ${split} ==`)
+    const t = blank()
+    for (const [rule, s] of [...(bySplit.get(key) ?? new Map()).entries()].sort()) {
+      row(rule, s)
+      for (const k of ["tp", "fn", "fp", "tn"]) t[k] += s[k]
+    }
+    console.log("-".repeat(100))
+    row("TOTAL", t)
+  }
 }
 
 console.log("\n== disagreements (label vs detector) ==")
@@ -143,13 +180,14 @@ console.log(`\n${disagreements.length} disagreements`)
 
 if (CHECK) {
   const failures = []
-  if (totals.fn > MAX_FN) failures.push(`FN=${totals.fn} exceeds pinned maximum ${MAX_FN}`)
-  if (totals.fp > MAX_FP) failures.push(`FP=${totals.fp} exceeds pinned maximum ${MAX_FP}`)
+  const commentTotals = totalsByKind.get("comment") ?? blank()
+  if (commentTotals.fn > MAX_COMMENT_FN) failures.push(`comment FN=${commentTotals.fn} exceeds pinned maximum ${MAX_COMMENT_FN}`)
+  if (commentTotals.fp > MAX_COMMENT_FP) failures.push(`comment FP=${commentTotals.fp} exceeds pinned maximum ${MAX_COMMENT_FP}`)
   if (failures.length > 0) {
     console.error(`quality corpus gate FAILED: ${failures.join("; ")}`)
     process.exitCode = 1
   } else {
-    console.log(`quality corpus gate: passed (FN=${totals.fn}<=${MAX_FN}, FP=${totals.fp}<=${MAX_FP})`)
+    console.log(`quality corpus gate: passed (comment FN=${commentTotals.fn}<=${MAX_COMMENT_FN}, FP=${commentTotals.fp}<=${MAX_COMMENT_FP})`)
   }
 }
 
