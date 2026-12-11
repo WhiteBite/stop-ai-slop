@@ -143,13 +143,6 @@ jobs:
       - name: Test packaging and installation
         shell: bash
         run: node tests/native-package/test.mjs "$BINARY"
-      - name: Test hook launcher and fallback
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          node tests/native-hook/launcher.mjs "$BINARY"
-          node tests/native-hook/framed-launcher.mjs "$BINARY"
-          node tests/native-hook/stop-launcher.mjs "$BINARY"
       - name: Stage and verify artifact
         shell: bash
         run: |

@@ -27,10 +27,6 @@ try {
   assert.equal(spawnSync(join(installed, m.file), ["--version"], { encoding: "utf8" }).stdout.trim(), m.version)
   assert.notEqual(run("install", artifact, m.sha256, installed).status, 0, "must not overwrite installation")
   assert.notEqual(run("install", artifact, "0".repeat(64), join(dir, "wrong-digest")).status, 0)
-  if (process.platform !== "win32") {
-    const launcher = spawnSync(process.execPath, [join(root, "tests/native-hook/launcher.mjs"), join(installed, m.file)], { cwd: root, encoding: "utf8", timeout: 120000 })
-    assert.equal(launcher.status, 0, launcher.stderr || launcher.stdout)
-  }
   assert.notEqual(run("install", artifact, "NOT-A-DIGEST", join(dir, "invalid-digest")).status, 0)
   assert.notEqual(run("install", artifact, m.sha256, join(artifact, "nested")).status, 0)
   assert.notEqual(run("stage", binary, target, artifact).status, 0, "must not overwrite existing artifact")

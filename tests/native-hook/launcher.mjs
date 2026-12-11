@@ -60,7 +60,7 @@ try {
   const directUnsupported = run("/bin/sh", [launcher], "{broken", { PATH: noNodePath })
   assert.equal(directUnsupported.status, 2); assert.match(directUnsupported.stderr, /could not evaluate this payload/)
   // Exercise installation, recognition, idempotence and migration both ways.
-  const install = (enabled) => run(process.execPath, [scanner, "--install-hooks"], "", { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: enabled })
+  const install = (enabled) => run(process.execPath, [scanner, "--install-hooks", "--allow-local-paths"], "", { STOP_AI_SLOP_EXPERIMENTAL_NATIVE: enabled })
   assert.equal(install("1").status, 0)
   const codex = join(workspace, ".codex/hooks.json")
   let content = readFileSync(codex, "utf8")
