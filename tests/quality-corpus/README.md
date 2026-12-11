@@ -168,7 +168,8 @@ documents/hits): `seamless` 8/8 vs 0/0, `robust` 10/10 vs 0/0,
 legacy-unmeasured rather than validated active lexical evidence. The isolated
 human `empower`/`leverage` hits are why single-word binary detection is
 rejected; only distinct-term density or co-occurrence is admissible for this
-class.
+class. The source ratios, tier assignments and rejected candidates are recorded in
+`lexicon-evidence.md`.
 
 ## CI gate
 
