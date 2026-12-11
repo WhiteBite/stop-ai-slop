@@ -332,11 +332,11 @@ const PROSE_TIER_RECIPES_RU = {
     transform: [
       {
         tags: ["oaicite-citation", "dagger-source", "copy-wrapper"],
-        tier: "autofix",
+        tier: "agent",
         action: "delete-residue",
         before: "ChatGPT said: Шлюз проверяет токены.",
         after: "Шлюз проверяет токены.",
-        guidance: "Удалите машинный wrapper или citation-токен целиком; не удаляйте предметное содержание, которое следует после него.",
+        guidance: "Удалите машинный wrapper или citation-токен целиком, но сначала проверьте контекст: токен может нести атрибуцию источника в юридически значимом тексте — тогда перепишите ссылку явно вместо удаления; не удаляйте предметное содержание, которое следует после токена.",
       },
       {
         tags: ["ai-referrer-url"],
@@ -497,11 +497,11 @@ const PROSE_TIER_RECIPES_EN = {
     transform: [
       {
         tags: ["oaicite-citation", "dagger-source", "copy-wrapper"],
-        tier: "autofix",
+        tier: "agent",
         action: "delete-residue",
         before: "ChatGPT said: The gateway validates tokens.",
         after: "The gateway validates tokens.",
-        guidance: "Delete the machine wrapper or citation token completely; do not remove substantive content following it.",
+        guidance: "Delete the machine wrapper or citation token completely, but first check the context: the token may carry source attribution in legally significant text — rewrite the citation explicitly instead of deleting it there; do not remove substantive content following the token.",
       },
       {
         tags: ["ai-referrer-url"],

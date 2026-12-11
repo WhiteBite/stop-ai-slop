@@ -28,15 +28,6 @@ const THROAT_CLEARING_FRAMES = [
   String.raw`таким\s+образом,?\s+можно\s+сделать\s+вывод\s*,?\s*что(?![\p{L}\p{N}])`,
 ]
 
-const COPY_WRAPPER = String.raw`(?:chatgpt|gemini|copilot)\s+said\s*:[ \t]*`
-const OAICITE_TOKENS = [
-  String.raw`【[^】\n]{0,80}oaicite(?::[^】\n]{0,80})?】`,
-  String.raw`oaicite:\{\{[^{}\n]{1,80}\}\}`,
-]
-const DAGGER_TOKENS = [
-  String.raw`【[^】\n]{0,80}†source[^】\n]{0,80}】`,
-  String.raw`†source\b`,
-]
 // angle brackets and quotes are markup delimiters, never URL characters
 const AI_URL_FIX_RE = /https?:\/\/[^\s<>"]+/g
 const AI_UTM_PARAM_RE = /^utm_source=(?:chatgpt\.com|openai|claude|perplexity|copilot|gemini)/i
@@ -96,38 +87,6 @@ function exciseFrame(line, frameSource) {
   return null
 }
 
-function deleteCopyWrapper(line) {
-  const re = new RegExp(`${STRUCTURAL_PREFIX}${COPY_WRAPPER}`, "iu")
-  const m = re.exec(line)
-  if (m === null) return null
-  const rest = line.slice(m.index + m[0].length)
-  if (rest.trim() === "") return ""
-  if (!hasIndependentClaim(rest)) return null
-  return m[1] + capitalizeFirstLetter(rest)
-}
-
-function removeTokenSpan(text, start, end) {
-  let before = text.slice(0, start)
-  let after = text.slice(end)
-  if (/^[ \t]/.test(after) && /[ \t]$/.test(before)) after = after.replace(/^[ \t]+/, "")
-  else if ((after === "" || /^[.,;:!?)\]}»]/.test(after)) && /[ \t]$/.test(before)) before = before.replace(/[ \t]+$/, "")
-  return before + after
-}
-
-function exciseExactTokens(line, sources) {
-  let current = line
-  let changed = false
-  for (const source of sources) {
-    for (;;) {
-      const m = new RegExp(source, "i").exec(current)
-      if (m === null) break
-      current = removeTokenSpan(current, m.index, m.index + m[0].length)
-      changed = true
-    }
-  }
-  return changed ? current : null
-}
-
 function trailingUrlPunctuation(url) {
   let end = url.length
   while (end > 0 && /[),.;:>"']/.test(url[end - 1])) end--
@@ -176,10 +135,8 @@ export function proseLineFix(line, finding) {
       if (fixed !== null) return fixed
     }
   }
+  // citation tokens and copy wrappers carry attribution, so their removal stays agent-tier
   if (finding.rule === "prose/ai-fingerprint") {
-    if (tag === "copy-wrapper") return deleteCopyWrapper(line)
-    if (tag === "oaicite-citation") return exciseExactTokens(line, OAICITE_TOKENS)
-    if (tag === "dagger-source") return exciseExactTokens(line, DAGGER_TOKENS)
     if (tag === "ai-referrer-url") return stripAiReferrers(line)
   }
   return null

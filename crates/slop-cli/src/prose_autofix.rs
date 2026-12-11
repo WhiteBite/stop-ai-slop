@@ -146,68 +146,6 @@ fn excise_frame(line: &str, frame_source: &str) -> Option<String> {
     None
 }
 
-fn delete_copy_wrapper(line: &str) -> Option<String> {
-    const PREFIX: &str = "^([\\s>]*(?:[-*+]\\s+|\\d+[.)]\\s+)?)";
-    const COPY_WRAPPER: &str = "(?:chatgpt|gemini|copilot)\\s+said\\s*:[ \\t]*";
-    let units = utf16(line);
-    let re = compile(format!("{PREFIX}{COPY_WRAPPER}"), "iu")?;
-    let m = re.find_from_ucs2(&units, 0).next()?;
-    let rest = from_utf16(&units[m.range.end..]);
-    if js_trim(&rest).is_empty() {
-        return Some(String::new());
-    }
-    if !has_independent_claim(&rest) {
-        return None;
-    }
-    let prefix = m.captures.first().and_then(|capture| capture.clone())?;
-    let mut out = units[prefix].to_vec();
-    out.extend(capitalize_first(&rest).encode_utf16());
-    Some(from_utf16(&out))
-}
-
-fn is_space_tab(unit: u16) -> bool {
-    unit == b' ' as u16 || unit == b'\t' as u16
-}
-
-fn remove_token_span(units: &[u16], start: usize, end: usize) -> Vec<u16> {
-    let mut before = units[..start].to_vec();
-    let mut after = units[end..].to_vec();
-    if after.first().is_some_and(|u| is_space_tab(*u))
-        && before.last().is_some_and(|u| is_space_tab(*u))
-    {
-        let keep = after
-            .iter()
-            .position(|u| !is_space_tab(*u))
-            .unwrap_or(after.len());
-        after.drain(..keep);
-    } else if (after.is_empty()
-        || after.first().is_some_and(|u| {
-            matches!(*u, 46 | 44 | 59 | 58 | 33 | 63 | 41 | 93 | 125) || *u == 0xbb
-        }))
-        && before.last().is_some_and(|u| is_space_tab(*u))
-    {
-        while before.last().is_some_and(|u| is_space_tab(*u)) {
-            before.pop();
-        }
-    }
-    before.extend(after);
-    before
-}
-
-fn excise_exact_tokens(line: &str, sources: &[&str]) -> Option<String> {
-    let mut current = utf16(line);
-    let mut changed = false;
-    for source in sources {
-        let re = compile((*source).to_owned(), "i")?;
-        while let Some(m) = re.find_from_ucs2(&current, 0).next() {
-            let range = m.range.clone();
-            current = remove_token_span(&current, range.start, range.end);
-            changed = true;
-        }
-    }
-    changed.then(|| from_utf16(&current))
-}
-
 fn trailing_url_punctuation(url: &str) -> (&str, &str) {
     let mut end = url.len();
     while end > 0 {
@@ -383,12 +321,6 @@ const THROAT_CLEARING_FRAMES: &[&str] = &[
     "таким\\s+образом,?\\s+можно\\s+сделать\\s+вывод\\s*,?\\s*что(?![\\p{L}\\p{N}])",
 ];
 
-const OAICITE_TOKENS: &[&str] = &[
-    "【[^】\\n]{0,80}oaicite(?::[^】\\n]{0,80})?】",
-    "oaicite:\\{\\{[^{}\\n]{1,80}\\}\\}",
-];
-const DAGGER_TOKENS: &[&str] = &["【[^】\\n]{0,80}†source[^】\\n]{0,80}】", "†source\\b"];
-
 fn prose_line_fix(line: &str, finding: &Finding) -> Option<String> {
     let tag = tag_of(finding);
     if finding.rule == "prose/chat-artifact" {
@@ -411,16 +343,8 @@ fn prose_line_fix(line: &str, finding: &Finding) -> Option<String> {
             }
         }
     }
+    // citation tokens and copy wrappers carry attribution, so their removal stays agent-tier
     if finding.rule == "prose/ai-fingerprint" {
-        if tag == "copy-wrapper" {
-            return delete_copy_wrapper(line);
-        }
-        if tag == "oaicite-citation" {
-            return excise_exact_tokens(line, OAICITE_TOKENS);
-        }
-        if tag == "dagger-source" {
-            return excise_exact_tokens(line, DAGGER_TOKENS);
-        }
         if tag == "ai-referrer-url" {
             return strip_ai_referrers(line);
         }
