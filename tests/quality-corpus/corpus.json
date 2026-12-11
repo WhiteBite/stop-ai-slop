@@ -11371,5 +11371,365 @@
    "rhythm": false
   },
   "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-en-001",
+  "kind": "prose",
+  "file": "docs/preface.md",
+  "lines": [
+   "## Upgrade notes",
+   "",
+   "Sure, here is a concise migration overview for the operators who need it.",
+   "",
+   "The gateway validates tokens at the edge, stores revocation state locally, and retries directory lookups with bounded backoff. Administrators should rotate signing keys before enabling strict audience checks.",
+   "",
+   "I hope this helps."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "slop",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "en-sure-here",
+   "en-hope-helps"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-en-002",
+  "kind": "prose",
+  "file": "blog/platform-notes.md",
+  "lines": [
+   "# Platform notes",
+   "",
+   "Great question — the short answer is that ownership boundaries matter more than implementation language.",
+   "",
+   "A durable internal platform documents its contracts, exposes measurable service levels, and makes unsupported use explicit. Teams can then compose capabilities without relying on private channels.",
+   "",
+   "Let me know if you need a deeper breakdown."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "slop",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "en-great-question",
+   "en-let-me-know"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-en-003",
+  "kind": "prose",
+  "file": "docs/vendor-notes.md",
+  "lines": [
+   "ChatGPT said:",
+   "",
+   "The proxy accepts bearer tokens, validates audience claims, and forwards authenticated requests to the regional control plane. Failed validation is cached briefly so repeated malformed tokens do not amplify directory load."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "copy-wrapper"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-artifact-en-004",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "## Reference deployment",
+   "",
+   "The reference deployment uses the hosted control plane described in the vendor guide: https://example.com/platform/setup?utm_source=chatgpt.com",
+   "",
+   "Operators should still review network policy, secret rotation, and regional failover before using the example in production."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "ai-referrer-url"
+  ],
+  "lang": "en",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-en-005",
+  "kind": "prose",
+  "file": "notes.txt",
+  "lines": [
+   "Operations notes",
+   "",
+   "The worker consumes lease records and writes checkpoint state after every committed batch.",
+   "",
+   "![architecture diagram](https://example.invalid/diagram.png)",
+   "",
+   "Operators can inspect the lease table directly when recovery stalls."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "markdown-image-residue"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-en-006",
+  "kind": "prose",
+  "file": "blog/research-summary.md",
+  "lines": [
+   "# Search evaluation summary",
+   "",
+   "Retrieval quality depends on corpus coverage, ranking calibration, and the cost of false positives in the target workflow oaicite:{{turn0search0}}.",
+   "",
+   "A useful evaluation freezes the corpus, separates relevance labels by task type, and reports operational cost instead of a single aggregate score."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "oaicite-citation"
+  ],
+  "lang": "en",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-artifact-ru-001",
+  "kind": "prose",
+  "file": "docs/preface.ru.md",
+  "lines": [
+   "## Заметки по обновлению",
+   "",
+   "Отличный вопрос. Ниже приведён краткий обзор порядка миграции для эксплуатационных команд.",
+   "",
+   "Шлюз проверяет токены на границе, хранит состояние отзыва локально и повторяет обращения к каталогу с ограниченной задержкой. Администраторам следует обновить ключи подписи до включения строгой проверки аудитории.",
+   "",
+   "Надеюсь, это поможет."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "slop",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "ru-great-question",
+   "ru-hope-helps"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-ru-002",
+  "kind": "prose",
+  "file": "blog/platform-notes.ru.md",
+  "lines": [
+   "# Заметки о платформе",
+   "",
+   "Как языковая модель, я не могу гарантировать корректность конкретной производственной конфигурации.",
+   "",
+   "Устойчивая внутренняя платформа документирует контракты, публикует измеримые целевые уровни сервиса и явно обозначает неподдерживаемые сценарии. Команды могут использовать возможности без скрытых соглашений."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "slop",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "ru-language-model"
+  ],
+  "lang": "ru",
+  "register": "blog",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-ru-003",
+  "kind": "prose",
+  "file": "docs/vendor-notes.ru.md",
+  "lines": [
+   "Gemini said:",
+   "",
+   "Прокси принимает bearer-токены, проверяет утверждения аудитории и перенаправляет аутентифицированные запросы в региональный control plane. Ошибки проверки кешируются ненадолго, чтобы повторные некорректные токены не создавали лишнюю нагрузку."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "copy-wrapper"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "prose-pos-artifact-ru-004",
+  "kind": "prose",
+  "file": "README.ru.md",
+  "lines": [
+   "## Эталонное развёртывание",
+   "",
+   "Эталонное развёртывание использует hosted control plane из руководства поставщика: https://example.com/platform/setup?utm_source=chatgpt.com",
+   "",
+   "Операторам следует проверить сетевую политику, ротацию секретов и региональное восстановление перед использованием примера в production."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "ai-referrer-url"
+  ],
+  "lang": "ru",
+  "register": "readme",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-ru-005",
+  "kind": "prose",
+  "file": "notes.ru.rst",
+  "lines": [
+   "Операционные заметки",
+   "",
+   "Воркер читает записи аренды и записывает контрольное состояние после каждой зафиксированной пачки.",
+   "",
+   "[схема восстановления](https://example.invalid/recovery)",
+   "",
+   "Операторы могут проверить таблицу аренды напрямую, если восстановление остановилось."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "slop",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "markdown-link-residue-rst"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "train"
+ },
+ {
+  "id": "prose-pos-artifact-ru-006",
+  "kind": "prose",
+  "file": "docs/answer.ru.md",
+  "lines": [
+   "## Краткий ответ",
+   "",
+   "Хотите, я подготовлю более подробный вариант с примерами конфигурации?",
+   "",
+   "Служба хранит намерение до запуска воркера и сверяет состояние исполнителей во время восстановления. Такой порядок предотвращает потерю пакетов после перезапуска координатора.",
+   "",
+   "Если у вас есть вопросы, обратитесь к владельцу сервиса."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "slop",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean"
+  },
+  "patterns": [
+   "ru-want-me",
+   "ru-any-questions"
+  ],
+  "lang": "ru",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written artifact positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  },
+  "split": "holdout"
  }
 ]
