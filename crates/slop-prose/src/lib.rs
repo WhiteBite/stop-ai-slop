@@ -4,29 +4,74 @@ pub mod node_deflate;
 mod patterns;
 pub mod rhythm;
 
-use regress::Regex;
+use regress::{Match, Range, Regex};
 use slop_core::{
     baseline::{js_trim, js_whitespace},
     Finding, Severity,
 };
 use std::{collections::HashSet, sync::OnceLock};
 
+struct JsRegex {
+    re: Regex,
+    unicode: bool,
+}
+
+impl JsRegex {
+    fn new(source: &str, flags: &str) -> Self {
+        Self {
+            re: Regex::with_flags(source, flags).expect("invalid prose regex"),
+            unicode: flags.contains('u'),
+        }
+    }
+
+    fn first(&self, units: &[u16]) -> Option<Match> {
+        if self.unicode {
+            self.re.find_from_utf16(units, 0).next()
+        } else {
+            self.re.find_from_ucs2(units, 0).next()
+        }
+    }
+
+    fn ranges(&self, units: &[u16]) -> Vec<Range> {
+        let mut out = Vec::new();
+        let mut offset = 0usize;
+        while offset <= units.len() {
+            let found = if self.unicode {
+                self.re.find_from_utf16(units, offset).next()
+            } else {
+                self.re.find_from_ucs2(units, offset).next()
+            };
+            let Some(m) = found else {
+                break;
+            };
+            let range = m.range;
+            if range.end == range.start {
+                if range.end >= units.len() {
+                    break;
+                }
+                offset = range.end + 1;
+            } else {
+                offset = range.end;
+            }
+            out.push(range);
+        }
+        out
+    }
+}
+
 macro_rules! pattern {
     ($name:ident, $data:ident) => {
-        fn $name() -> &'static Regex {
-            static RE: OnceLock<Regex> = OnceLock::new();
-            RE.get_or_init(|| {
-                Regex::with_flags(patterns::$data.0, patterns::$data.1)
-                    .expect("invalid generated regex")
-            })
+        fn $name() -> &'static JsRegex {
+            static RE: OnceLock<JsRegex> = OnceLock::new();
+            RE.get_or_init(|| JsRegex::new(patterns::$data.0, patterns::$data.1))
         }
     };
 }
 macro_rules! local {
     ($name:ident, $source:literal) => {
-        fn $name() -> &'static Regex {
-            static RE: OnceLock<Regex> = OnceLock::new();
-            RE.get_or_init(|| Regex::new($source).expect("invalid prose regex"))
+        fn $name() -> &'static JsRegex {
+            static RE: OnceLock<JsRegex> = OnceLock::new();
+            RE.get_or_init(|| JsRegex::new($source, ""))
         }
     };
 }
@@ -54,99 +99,77 @@ local!(quotes, r#""[^"\n]{1,120}""#);
 local!(bold_bullet, r"^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]");
 local!(commit_scissors, r"^\s*#\s*-{8,}\s*>8\s*-{8,}");
 
-fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, Regex)> {
+fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, JsRegex)> {
     data.iter()
-        .map(|(tag, re, flags)| {
-            (
-                (*tag).into(),
-                Regex::with_flags(re, *flags).expect("invalid generated regex"),
-            )
-        })
+        .map(|(tag, re, flags)| ((*tag).into(), JsRegex::new(re, flags)))
         .collect()
 }
-fn chat_artifacts() -> &'static [(String, Regex)] {
-    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+fn chat_artifacts() -> &'static [(String, JsRegex)] {
+    static RES: OnceLock<Vec<(String, JsRegex)>> = OnceLock::new();
     RES.get_or_init(|| tagged_patterns(patterns::CHAT_ARTIFACT_PATTERNS))
 }
-fn density_patterns() -> &'static [(String, Regex, u32, u32)] {
-    static RES: OnceLock<Vec<(String, Regex, u32, u32)>> = OnceLock::new();
+fn density_patterns() -> &'static [(String, JsRegex, u32, u32)] {
+    static RES: OnceLock<Vec<(String, JsRegex, u32, u32)>> = OnceLock::new();
     RES.get_or_init(|| {
         patterns::EN_DENSITY_PATTERNS
             .iter()
             .chain(patterns::RU_DENSITY_PATTERNS.iter())
             .map(|(tag, re, flags, threshold, per)| {
-                (
-                    (*tag).into(),
-                    Regex::with_flags(re, *flags).expect("invalid generated regex"),
-                    *threshold,
-                    *per,
-                )
+                ((*tag).into(), JsRegex::new(re, flags), *threshold, *per)
             })
             .collect()
     })
 }
-fn lexical_patterns() -> &'static [(String, Regex)] {
-    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+fn lexical_patterns() -> &'static [(String, JsRegex)] {
+    static RES: OnceLock<Vec<(String, JsRegex)>> = OnceLock::new();
     RES.get_or_init(|| tagged_patterns(patterns::EN_LEXICAL_DENSITY_PATTERNS))
 }
-fn noun_chain_suffix() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
+fn noun_chain_suffix() -> &'static JsRegex {
+    static RE: OnceLock<JsRegex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::with_flags(
+        JsRegex::new(
             patterns::RU_NOUN_CHAIN_SUFFIX_RE.0,
             patterns::RU_NOUN_CHAIN_SUFFIX_RE.1,
         )
-        .expect("invalid generated regex")
     })
 }
-fn word_tokens() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::with_flags(patterns::WORD_TOKEN_RE.0, patterns::WORD_TOKEN_RE.1)
-            .expect("invalid generated regex")
-    })
+fn word_tokens() -> &'static JsRegex {
+    static RE: OnceLock<JsRegex> = OnceLock::new();
+    RE.get_or_init(|| JsRegex::new(patterns::WORD_TOKEN_RE.0, patterns::WORD_TOKEN_RE.1))
 }
-fn ai_fingerprints() -> &'static [(String, Regex)] {
-    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+fn ai_fingerprints() -> &'static [(String, JsRegex)] {
+    static RES: OnceLock<Vec<(String, JsRegex)>> = OnceLock::new();
     RES.get_or_init(|| tagged_patterns(patterns::AI_FINGERPRINT_PATTERNS))
 }
-fn rhetoric() -> &'static [(String, Regex)] {
-    static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
+fn rhetoric() -> &'static [(String, JsRegex)] {
+    static RES: OnceLock<Vec<(String, JsRegex)>> = OnceLock::new();
     RES.get_or_init(|| {
         patterns::EN_RHETORIC_PATTERNS
             .iter()
             .chain(patterns::RU_RHETORIC_PATTERNS.iter())
-            .map(|(tag, re, flags)| {
-                (
-                    (*tag).into(),
-                    Regex::with_flags(re, *flags).expect("invalid generated regex"),
-                )
-            })
+            .map(|(tag, re, flags)| ((*tag).into(), JsRegex::new(re, flags)))
             .collect()
     })
 }
-fn matches(re: &Regex, text: &str) -> bool {
-    re.find_from_ucs2(&text.encode_utf16().collect::<Vec<_>>(), 0)
-        .next()
-        .is_some()
+fn matches(re: &JsRegex, text: &str) -> bool {
+    re.first(&text.encode_utf16().collect::<Vec<_>>()).is_some()
 }
-fn count_matches(re: &Regex, text: &str) -> usize {
-    re.find_from_ucs2(&text.encode_utf16().collect::<Vec<_>>(), 0)
-        .count()
+fn count_matches(re: &JsRegex, text: &str) -> usize {
+    re.ranges(&text.encode_utf16().collect::<Vec<_>>()).len()
 }
-fn matched(re: &Regex, text: &str) -> Option<String> {
+fn matched(re: &JsRegex, text: &str) -> Option<String> {
     let units: Vec<_> = text.encode_utf16().collect();
-    let m = re.find_from_ucs2(&units, 0).next()?;
+    let m = re.first(&units)?;
     Some(String::from_utf16_lossy(&units[m.range]))
 }
-fn replace_matches(re: &Regex, text: &str) -> String {
+fn replace_matches(re: &JsRegex, text: &str) -> String {
     let units: Vec<_> = text.encode_utf16().collect();
     let mut out = Vec::new();
     let mut offset = 0;
-    for m in re.find_from_ucs2(&units, 0) {
-        out.extend_from_slice(&units[offset..m.range.start]);
+    for range in re.ranges(&units) {
+        out.extend_from_slice(&units[offset..range.start]);
         out.push(b' ' as u16);
-        offset = m.range.end;
+        offset = range.end;
     }
     out.extend_from_slice(&units[offset..]);
     String::from_utf16_lossy(&out)
@@ -173,7 +196,7 @@ enum AllowKind {
 
 fn parse_allow(line: &str) -> Option<(HashSet<String>, AllowKind)> {
     let units: Vec<_> = line.encode_utf16().collect();
-    let m = allow().find_from_ucs2(&units, 0).next()?;
+    let m = allow().first(&units)?;
     let body = m
         .captures
         .into_iter()
@@ -272,8 +295,8 @@ fn flush_bullets(
             .iter()
             .map(|(_, masked)| {
                 hype()
-                    .find_from_ucs2(&masked.encode_utf16().collect::<Vec<_>>(), 0)
-                    .count()
+                    .ranges(&masked.encode_utf16().collect::<Vec<_>>())
+                    .len()
             })
             .sum();
         if !inline && count >= 2 {
@@ -299,8 +322,9 @@ fn add_signal(signals: &mut Vec<String>, tag: &str) {
 fn tokens(text: &str) -> Vec<String> {
     let units: Vec<_> = text.encode_utf16().collect();
     word_tokens()
-        .find_from_ucs2(&units, 0)
-        .map(|m| String::from_utf16_lossy(&units[m.range]))
+        .ranges(&units)
+        .into_iter()
+        .map(|range| String::from_utf16_lossy(&units[range]))
         .collect()
 }
 fn split_sentences(text: &str) -> Vec<&str> {
@@ -376,7 +400,8 @@ fn lexical_density(masked_lines: &[String]) -> LexicalDensity {
     let distinct = hits.len();
     let fired = word_count >= patterns::DENSITY_MIN_WORDS
         && distinct >= patterns::LEXICAL_DENSITY_MIN_DISTINCT
-        && distinct * patterns::LEXICAL_DENSITY_PER >= patterns::LEXICAL_DENSITY_THRESHOLD * word_count;
+        && distinct * patterns::LEXICAL_DENSITY_PER
+            >= patterns::LEXICAL_DENSITY_THRESHOLD * word_count;
     LexicalDensity {
         fired,
         distinct,
@@ -500,7 +525,9 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
     let mut bullets = Vec::new();
     let mut prose_entries: Vec<(usize, String)> = Vec::new();
     let scissors = if opts.commit_message {
-        lines.iter().position(|line| matches(commit_scissors(), line))
+        lines
+            .iter()
+            .position(|line| matches(commit_scissors(), line))
     } else {
         None
     };
@@ -616,8 +643,8 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
         }
         {
             let units: Vec<_> = raw.encode_utf16().collect();
-            'urlscan: for m in ai_url().find_from_ucs2(&units, 0) {
-                let url = String::from_utf16_lossy(&units[m.range.clone()]);
+            'urlscan: for range in ai_url().ranges(&units) {
+                let url = String::from_utf16_lossy(&units[range.clone()]);
                 if let Some(hit) = matched(ai_utm(), &url) {
                     push_severity(
                         &mut findings,
@@ -719,10 +746,10 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             .collect();
         let doc = masked_lines.join("\n");
         let doc_units: Vec<_> = doc.encode_utf16().collect();
-        let word_count = word_tokens().find_from_ucs2(&doc_units, 0).count();
+        let word_count = word_tokens().ranges(&doc_units).len();
         if word_count >= patterns::DENSITY_MIN_WORDS {
             for (tag, re, threshold, per) in density_patterns() {
-                let count = re.find_from_ucs2(&doc_units, 0).count();
+                let count = re.ranges(&doc_units).len();
                 if count < patterns::DENSITY_MIN_COUNT
                     || (count as u64) * (*per as u64) < (*threshold as u64) * (word_count as u64)
                 {
