@@ -149,6 +149,27 @@ weak connectives and are also density-gated. Rejected measured folklore:
 em-dash density (stale), typographic quotes, and lexical `delve`/`tapestry`
 tells (trained out); `rather than` is too common in human technical writing.
 
+Lexical staleness audit on the committed masked prose corpus: `delve`,
+`tapestry`, `testament`, the `let's delve into` alternation and the
+`stands as a testament to` alternation all have zero hits in both the 87 AI
+positives and the 64 human negatives. They therefore contribute no measured
+recall. Current external evidence classifies the three lexical items as
+retired for current models; they are excluded from any new active prose
+lexical-density tier, while legacy binary/meta/comment patterns are left in
+place until their owning layers are re-measured. Staccato short-sentence
+cadence is likewise absent from the detector and remains rejected because the
+measured effect points in the human direction.
+
+Current hype-inventory corpus incidence (AI documents/hits, human
+documents/hits): `seamless` 8/8 vs 0/0, `robust` 10/10 vs 0/0,
+`comprehensive` 27/35 vs 0/0, `streamlined` 5/5 vs 0/0, `elevate` 4/4 vs
+0/0, `effortless` 8/8 vs 0/0, `empower` 4/4 vs 1/1, and `leverage` 4/4 vs
+1/1. `cutting-edge` and `game-changer` are 0/0 in both cohorts, so they are
+legacy-unmeasured rather than validated active lexical evidence. The isolated
+human `empower`/`leverage` hits are why single-word binary detection is
+rejected; only distinct-term density or co-occurrence is admissible for this
+class.
+
 ## CI gate
 
 `score.mjs --check` exits nonzero when comment totals regress past pinned
