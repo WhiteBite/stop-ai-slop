@@ -67,6 +67,39 @@ fn chat_artifacts() -> &'static [(String, Regex)] {
     static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
     RES.get_or_init(|| tagged_patterns(patterns::CHAT_ARTIFACT_PATTERNS))
 }
+fn density_patterns() -> &'static [(String, Regex, u32, u32)] {
+    static RES: OnceLock<Vec<(String, Regex, u32, u32)>> = OnceLock::new();
+    RES.get_or_init(|| {
+        patterns::RU_DENSITY_PATTERNS
+            .iter()
+            .map(|(tag, re, flags, threshold, per)| {
+                (
+                    (*tag).into(),
+                    Regex::with_flags(re, *flags).expect("invalid generated regex"),
+                    *threshold,
+                    *per,
+                )
+            })
+            .collect()
+    })
+}
+fn noun_chain_suffix() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::with_flags(
+            patterns::RU_NOUN_CHAIN_SUFFIX_RE.0,
+            patterns::RU_NOUN_CHAIN_SUFFIX_RE.1,
+        )
+        .expect("invalid generated regex")
+    })
+}
+fn word_tokens() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::with_flags(patterns::WORD_TOKEN_RE.0, patterns::WORD_TOKEN_RE.1)
+            .expect("invalid generated regex")
+    })
+}
 fn ai_fingerprints() -> &'static [(String, Regex)] {
     static RES: OnceLock<Vec<(String, Regex)>> = OnceLock::new();
     RES.get_or_init(|| tagged_patterns(patterns::AI_FINGERPRINT_PATTERNS))
@@ -248,6 +281,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
     let mut fence = None;
     let mut frontmatter = js_trim(lines[0]) == "---";
     let mut bullets = Vec::new();
+    let mut prose_entries: Vec<(usize, String)> = Vec::new();
     for (i, raw) in lines.iter().enumerate() {
         let trimmed = js_trim(raw);
         if frontmatter {
@@ -276,6 +310,9 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             continue;
         }
         let masked = mask(raw, opts.protect_terms);
+        if !trimmed.starts_with('#') && !trimmed.starts_with('|') {
+            prose_entries.push((i, masked.clone()));
+        }
         if matches(bold_bullet(), raw) {
             bullets.push((i, masked.clone()));
         } else {
@@ -433,6 +470,83 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             idx,
             "unverified 'All tests pass' claim without test command or output".into(),
         );
+    }
+    if !prose_entries.is_empty() {
+        let doc = prose_entries
+            .iter()
+            .map(|(_, m)| m.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let doc_units: Vec<_> = doc.encode_utf16().collect();
+        let word_count = word_tokens().find_from_ucs2(&doc_units, 0).count();
+        if word_count >= patterns::DENSITY_MIN_WORDS {
+            for (tag, re, threshold, per) in density_patterns() {
+                let count = re.find_from_ucs2(&doc_units, 0).count();
+                if count < patterns::DENSITY_MIN_COUNT
+                    || (count as u64) * (*per as u64) < (*threshold as u64) * (word_count as u64)
+                {
+                    continue;
+                }
+                if let Some((idx, _)) = prose_entries
+                    .iter()
+                    .find(|(_, m)| matches(re, m))
+                {
+                    push(
+                        &mut findings,
+                        &rel,
+                        &lines,
+                        &file,
+                        "prose/ai-density",
+                        *idx,
+                        format!(
+                            "{tag}: {count} occurrences in {word_count} words (>= {threshold} per {per})"
+                        ),
+                    );
+                }
+            }
+        }
+        let suffix = noun_chain_suffix();
+        for (idx, masked) in &prose_entries {
+            let units: Vec<_> = masked.encode_utf16().collect();
+            let tokens: Vec<String> = word_tokens()
+                .find_from_ucs2(&units, 0)
+                .map(|m| String::from_utf16_lossy(&units[m.range]))
+                .collect();
+            let mut best = 0usize;
+            let mut best_start = 0usize;
+            let mut t = 0usize;
+            while t < tokens.len() {
+                let mut len = 0usize;
+                while t + len < tokens.len()
+                    && matches(suffix, &tokens[t + len].to_lowercase())
+                {
+                    len += 1;
+                }
+                if len > best {
+                    best = len;
+                    best_start = t;
+                }
+                if len > 0 {
+                    t += len;
+                } else {
+                    t += 1;
+                }
+            }
+            if best >= patterns::RU_NOUN_CHAIN_MIN_RUN {
+                let chain = tokens[best_start..best_start + best].join(" ");
+                let chain_units: Vec<_> = chain.encode_utf16().take(80).collect();
+                let snippet = String::from_utf16_lossy(&chain_units);
+                push(
+                    &mut findings,
+                    &rel,
+                    &lines,
+                    &file,
+                    "prose/noun-chain",
+                    *idx,
+                    format!("ru-noun-chain: {best} chained verbal nouns: {snippet}"),
+                );
+            }
+        }
     }
     findings
 }

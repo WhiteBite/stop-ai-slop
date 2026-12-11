@@ -436,7 +436,7 @@ export const WORKSPACE_CASES = [
     mode: "prose",
     files: {
       "README.md": "This parser was refactored to replace the legacy lexer.\nIt is worth noting that it is not just fast — it's reliable.\nI hope this helps with the setup.\nCertainly! Great question!\nSee [docs](https://example.org/x?utm_source=chatgpt.com) now.\n",
-      "GUIDE.ru.md": "Стоит отметить, что данный модуль работает стабильно.\nНадеюсь, это поможет разобраться.\nОтличный вопрос. Как языковая модель.\n",
+      "GUIDE.ru.md": "Стоит отметить, что данный модуль работает стабильно.\nНадеюсь, это поможет разобраться.\nОтличный вопрос. Как языковая модель.\nНа ежедневной основе мы адресуем проблему производительности.\nИсследования показывают, что в современном мире это важно.\nОбеспечение повышения эффективности проведения мониторинга является приоритетом.\n",
     },
   },
   {
