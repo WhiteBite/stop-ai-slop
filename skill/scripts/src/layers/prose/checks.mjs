@@ -29,6 +29,35 @@ export const RU_RHETORIC_PATTERNS = [
 
 export const HYPE_WORDS_RE = /\b(?:seamless|seamlessly|robust|comprehensive|streamlined|elevate|empower|leverage|effortless|cutting-edge|game-changer)\b|(?:обеспечивает\s+максимальную|позволяет\s+эффективно|комплексный\s+подход|повышает\s+эффективность)/gi
 
+export const CHAT_ARTIFACT_PATTERNS = [
+  { tag: "en-hope-helps", re: /\bi\s+hope\s+this\s+helps\b/i },
+  { tag: "en-certainly", re: /\bcertainly!/i },
+  { tag: "en-great-question", re: /\bgreat\s+question\b/i },
+  { tag: "en-would-you-like", re: /\bwould\s+you\s+like\s+me\s+to\b/i },
+  { tag: "en-as-ai-model", re: /\bas\s+an\s+ai\s+(?:language\s+model|assistant)\b/i },
+  { tag: "en-let-me-know", re: /\blet\s+me\s+know\s+if\s+you\s+(?:need|have)\b/i },
+  { tag: "en-sure-here", re: /\bsure[,!]?\s+here(?:\s+is|'s|\s+are)\b/i },
+  { tag: "en-any-questions", re: /\bif\s+you\s+have\s+any\s+(?:further\s+)?questions\b/i },
+  { tag: "ru-hope-helps", re: /надеюсь[,.]?\s+это\s+поможет/i },
+  { tag: "ru-great-question", re: /отличный\s+вопрос/i },
+  { tag: "ru-language-model", re: /как\s+языковая\s+модель/i },
+  { tag: "ru-want-me", re: /хотите,\s*я\s/i },
+  { tag: "ru-any-questions", re: /если\s+у\s+вас\s+(?:есть|возникнут|остались)\s+вопросы/i },
+  { tag: "ru-here-variant", re: /(?:^|\s)вот\s+вариант(?:[^а-яёa-z]|$)/i },
+]
+
+export const AI_FINGERPRINT_PATTERNS = [
+  { tag: "oaicite-citation", re: /oaicite/i },
+  { tag: "dagger-source", re: /†source\b/ },
+  { tag: "copy-wrapper", re: /^[\s>]*(?:chatgpt|gemini|copilot)\s+said\s*:/i },
+]
+export const AI_URL_RE = /https?:\/\/\S+/g
+export const AI_UTM_RE = /utm_source=(?:chatgpt\.com|openai|claude|perplexity|copilot|gemini)/i
+export const MD_IMAGE_RESIDUE_RE = /!\[[^\]\n]{0,80}\]\(\s*https?:\/\//
+export const MD_LINK_RESIDUE_RE = /\[[^\]\n]{1,80}\]\(\s*https?:\/\//
+export const PLAIN_RESIDUE_FILE_RE = /\.(?:txt|rst)$/i
+export const RST_FILE_RE = /\.rst$/i
+
 export const PR_TEMPLATE_RE = /\[(?:describe\s+changes|insert\s+summary|add\s+description)[^\]]*\]|^\s*(?:TBD|TODO:\s*fill\s+PR)\s*$/i
 export const PR_FILLER_RE = /\b(?:this\s+pr\s+makes\s+various\s+improvements|updated\s+files\s+as\s+requested|various\s+bug\s+fixes\s+and\s+improvements|comprehensive\s+overhaul\s+of)\b/i
 export const PR_UNVERIFIED_PASS_RE = /\ball\s+tests\s+pass(?:ed|ing)?\b/i
@@ -124,10 +153,12 @@ export function checkProseText(rel, text, opts = {}) {
     }
   }
 
-  const push = (rule, lineIdx, reason) => {
+  const push = (rule, lineIdx, reason, severity = "warning") => {
     if (isAllowedLine(lines, lineIdx, rule, fileAllows, ALLOW_PROSE_RE)) return
-    findings.push({ rel: normRel, rule, severity: "warning", lineNo: lineIdx + 1, lines: [lines[lineIdx] ?? ""], reason })
+    findings.push({ rel: normRel, rule, severity, lineNo: lineIdx + 1, lines: [lines[lineIdx] ?? ""], reason })
   }
+  const isPlainResidueFile = PLAIN_RESIDUE_FILE_RE.test(normRel)
+  const isRstFile = RST_FILE_RE.test(normRel)
 
   const bodyState = createMarkdownBodyState(lines)
   const proseBodyLines = []
@@ -189,6 +220,36 @@ export function checkProseText(rel, text, opts = {}) {
           push("prose/ai-rhetoric", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`)
           break
         }
+      }
+    }
+
+    for (const pat of CHAT_ARTIFACT_PATTERNS) {
+      const m = pat.re.exec(masked)
+      if (m !== null) {
+        push("prose/chat-artifact", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`, "error")
+        break
+      }
+    }
+
+    for (const pat of AI_FINGERPRINT_PATTERNS) {
+      const m = pat.re.exec(masked)
+      if (m !== null) {
+        push("prose/ai-fingerprint", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`, "error")
+        break
+      }
+    }
+    for (const um of raw.matchAll(AI_URL_RE)) {
+      const m = AI_UTM_RE.exec(um[0])
+      if (m !== null) {
+        push("prose/ai-fingerprint", i, `ai-referrer-url: ${m[0]}`, "error")
+        break
+      }
+    }
+    if (isPlainResidueFile) {
+      if (MD_IMAGE_RESIDUE_RE.test(raw)) {
+        push("prose/ai-fingerprint", i, "markdown image residue in plain-text file", "error")
+      } else if (isRstFile && MD_LINK_RESIDUE_RE.test(raw)) {
+        push("prose/ai-fingerprint", i, "markdown link residue in reStructuredText file", "error")
       }
     }
 
