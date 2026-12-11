@@ -157,6 +157,30 @@
       "after": null
     },
     {
+      "id": "fingerprint-referrer-angle-bracketed",
+      "rule": "prose/ai-fingerprint",
+      "before": "See <https://example.com/docs/?utm_source=chatgpt.com> for details.",
+      "after": "See <https://example.com/docs/> for details."
+    },
+    {
+      "id": "fingerprint-referrer-parenthesized",
+      "rule": "prose/ai-fingerprint",
+      "before": "See (https://example.com/docs/?utm_source=chatgpt.com) for details.",
+      "after": "See (https://example.com/docs/) for details."
+    },
+    {
+      "id": "fingerprint-referrer-comma-suffixed",
+      "rule": "prose/ai-fingerprint",
+      "before": "See https://example.com/docs/?utm_source=chatgpt.com, then restart.",
+      "after": "See https://example.com/docs/, then restart."
+    },
+    {
+      "id": "fingerprint-referrer-quoted",
+      "rule": "prose/ai-fingerprint",
+      "before": "See \"https://example.com/docs/?utm_source=chatgpt.com\" for details.",
+      "after": "See \"https://example.com/docs/\" for details."
+    },
+    {
       "id": "chat-let-me-know-trailing-sentence",
       "rule": "prose/chat-artifact",
       "before": "The deploy is done. Let me know if you need anything.",

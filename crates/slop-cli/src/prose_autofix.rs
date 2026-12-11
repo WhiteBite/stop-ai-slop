@@ -212,7 +212,7 @@ fn trailing_url_punctuation(url: &str) -> (&str, &str) {
     let mut end = url.len();
     while end > 0 {
         let ch = url[..end].chars().next_back().expect("non-empty prefix");
-        if !matches!(ch, ')' | ',' | '.' | ';' | ':') {
+        if !matches!(ch, ')' | ',' | '.' | ';' | ':' | '>' | '"' | '\'') {
             break;
         }
         end -= ch.len_utf8();
@@ -266,8 +266,9 @@ fn strip_ai_referrer_url(url: &str) -> String {
 }
 
 fn url_end(text: &str) -> usize {
+    // angle brackets and quotes are markup delimiters, never URL characters
     text.char_indices()
-        .find(|(_, ch)| js_whitespace(*ch))
+        .find(|(_, ch)| js_whitespace(*ch) || matches!(*ch, '<' | '>' | '"'))
         .map_or(text.len(), |(index, _)| index)
 }
 

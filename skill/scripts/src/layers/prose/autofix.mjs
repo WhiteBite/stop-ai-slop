@@ -37,7 +37,8 @@ const DAGGER_TOKENS = [
   String.raw`【[^】\n]{0,80}†source[^】\n]{0,80}】`,
   String.raw`†source\b`,
 ]
-const AI_URL_FIX_RE = /https?:\/\/\S+/g
+// angle brackets and quotes are markup delimiters, never URL characters
+const AI_URL_FIX_RE = /https?:\/\/[^\s<>"]+/g
 const AI_UTM_PARAM_RE = /^utm_source=(?:chatgpt\.com|openai|claude|perplexity|copilot|gemini)/i
 
 function tagOf(finding) {
@@ -129,7 +130,7 @@ function exciseExactTokens(line, sources) {
 
 function trailingUrlPunctuation(url) {
   let end = url.length
-  while (end > 0 && /[),.;:]/.test(url[end - 1])) end--
+  while (end > 0 && /[),.;:>"']/.test(url[end - 1])) end--
   return [url.slice(0, end), url.slice(end)]
 }
 
