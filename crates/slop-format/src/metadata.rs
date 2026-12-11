@@ -3014,7 +3014,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
                     guidance: "Удалите только AI-referrer tracking-параметр и пустой query/hash мусор; canonical часть URL не меняется.",
                 },
                 TransformRecipe {
-                    tags: &["markdown-residue"],
+                    tags: &["markdown-residue", "markdown image residue", "markdown link residue"],
                     tier: "agent",
                     action: "restructure-plain-text",
                     before: "See [install](https://example.com) in a .txt file.",
@@ -3050,7 +3050,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
                     guidance: "Remove only the AI-referrer tracking parameter and empty query/hash residue; the canonical part of the URL does not change.",
                 },
                 TransformRecipe {
-                    tags: &["markdown-residue"],
+                    tags: &["markdown-residue", "markdown image residue", "markdown link residue"],
                     tier: "agent",
                     action: "restructure-plain-text",
                     before: "See [install](https://example.com) in a .txt file.",

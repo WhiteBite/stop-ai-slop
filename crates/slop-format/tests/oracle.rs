@@ -96,6 +96,22 @@ fn formatting_matches_node() {
                 .with_reason("en-as-ai-model: As an AI language model"),
                 Finding::new(
                     "README.md",
+                    "prose/ai-fingerprint",
+                    Severity::Error,
+                    5,
+                    vec!["See https://example.com/?utm_source=chatgpt.com.".into()],
+                )
+                .with_reason("ai-referrer-url: utm_source=chatgpt.com"),
+                Finding::new(
+                    "guide.rst",
+                    "prose/ai-fingerprint",
+                    Severity::Error,
+                    9,
+                    vec!["See [install](https://example.com) in plain text.".into()],
+                )
+                .with_reason("markdown link residue in reStructuredText file"),
+                Finding::new(
+                    "README.md",
                     "prose/ai-rhetoric",
                     Severity::Warning,
                     3,

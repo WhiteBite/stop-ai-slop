@@ -18,6 +18,8 @@ const sample = [
 ]
 const prose = [
   { rel: "README.md", lineNo: 7, rule: "prose/chat-artifact", severity: "error", lines: ["As an AI language model, I cannot guarantee this configuration."], reason: "en-as-ai-model: As an AI language model" },
+  { rel: "README.md", lineNo: 5, rule: "prose/ai-fingerprint", severity: "error", lines: ["See https://example.com/?utm_source=chatgpt.com."], reason: "ai-referrer-url: utm_source=chatgpt.com" },
+  { rel: "guide.rst", lineNo: 9, rule: "prose/ai-fingerprint", severity: "error", lines: ["See [install](https://example.com) in plain text."], reason: "markdown link residue in reStructuredText file" },
   { rel: "README.md", lineNo: 3, rule: "prose/ai-rhetoric", severity: "warning", lines: ["It is worth noting that cache invalidation happens after writes."], reason: "throat-clearing: It is worth noting that" },
 ]
 const cases = [["empty", []], ["sample", sample], ["warnings", [sample[2], sample[4]]], ["prose", prose]]
