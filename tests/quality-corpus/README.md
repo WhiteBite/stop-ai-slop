@@ -1,33 +1,51 @@
 # Quality corpus (QUAL-01)
 
 A labeled corpus for measuring detector agreement: per-rule TP/FP/FN/TN with
-precision, recall and false-positive rate, split into train/holdout.
+precision, recall and false-positive rate, split into train/holdout. It covers
+comment rules and the prose layer.
 
 ## Run
 
 ```
 node tests/quality-corpus/mine.mjs          # optional: rebuild mined.json from git history
 node tests/quality-corpus/extract-real.mjs  # mined.json -> real-positives/real-negatives.json
+node tests/quality-corpus/extract-prose-negatives.mjs  # network refresh of pinned pre-2022 prose
 node tests/quality-corpus/build-corpus.mjs  # merge fragments + synthetic.mjs -> corpus.json
-node tests/quality-corpus/score.mjs         # report metrics
+node tests/quality-corpus/score.mjs         # report comment and prose metrics
+node tests/quality-corpus/score-prose.mjs   # prose report: rules + rhythm separation
 node tests/quality-corpus/build-corpus.mjs --check  # corpus.json in sync with sources
-node tests/quality-corpus/score.mjs --check       # gate: see thresholds below
+node tests/quality-corpus/score.mjs --check         # comment-corpus gate
+node tests/quality-corpus/score-prose.mjs --check   # prose regression gate
 ```
 
-`corpus.json` is committed; the `real-*.json` fragments and `synthetic.mjs`
-are its sources. `mined.json` (~3 MB) is regenerable and not committed.
-`extract-real.mjs` needs `mined.json`, so run `mine.mjs` first when rebuilding.
+`corpus.json` is committed; the `real-*.json` fragments, `prose-*.json`
+fragments and `synthetic.mjs` are its sources. `mined.json` (~3 MB) is
+regenerable and not committed. `extract-real.mjs` needs `mined.json`, so run
+`mine.mjs` first when rebuilding the comment corpus.
 
 ## Corpus format
 
-Each entry: `{id, file, lines, rule, label, split, provenance, note?, diff?, options?}`.
+Comment entry: `{id, file, lines, rule, label, split, provenance, note?, diff?, options?}`.
 `file` selects the comment profile via `profileFor`; `lines` is the whole
 small file fed to `detectCommentSlop`. `label` is `"slop"` (rule should fire)
 or `"clean"` (rule should stay silent) and applies **only to the named rule** —
 other rules may legitimately fire. `diff: true` runs diff-mode;
 `options.ticketPattern` enables the otherwise inert `vend/ticket-ref`.
+
+Prose entry: `{id, kind: "prose", file, lines, labels, patterns?, lang, register, prose?, split, provenance, note?}`.
+`labels` maps prose rule ids to `"slop"` or `"clean"`, so one document can
+carry independent expectations for several rules. Labels are context-sensitive:
+`prose/pr-slop` is labeled only for PR-body or commit-message entries, rhythm
+is labeled only where rhythm analysis is enabled, and the RU density rules are
+labeled primarily on Russian prose. `patterns` records the finer-grained slop
+patterns the author intentionally included; it is documentation, not detector
+input. `prose` passes `prBody`, `commitMsg`, `rhythm` and `protectTerms` to
+`checkProseText`.
+
 `split` is `"train"` or `"holdout"`, assigned deterministically by
-`build-corpus.mjs` (every third entry per rule, sorted by id).
+`build-corpus.mjs`. Comment entries are split every third entry per rule;
+prose documents are split every third document so multi-rule labels stay
+together.
 
 ## Provenance
 
@@ -43,37 +61,108 @@ other rules may legitimately fire. `diff: true` runs diff-mode;
   and cannot reproduce.
 - `synthetic` — hand-written entries covering rules and languages the real
   sources do not reach.
+- `author-generated-ai` — AI-written prose positive composed for this corpus in
+  README, docs, blog, PR-description and commit-message registers. These are
+  real model-written samples, but they are not collected production documents.
+- `git-pre2022:<repo>@<commit>:<path>` — extracted from a pinned pre-2022 tag
+  of a bench-cohort repository. The date makes AI authorship unlikely enough
+  for use as a human-prose negative, though provenance is not authorship proof.
+  The normal bench SHAs are late-2024 snapshots, so the prose extractor uses
+  older tags in the same repositories rather than the bench SHAs themselves.
 
 Two committed files are labeled `clean` for `vend/bidi-controls` on purpose:
 `\u`-escape or char-class text inside string literals (a fixture generator and
 a Kotlin regex) — suspected false positives kept as probes.
 
-## Measured results (this corpus, Node engine)
+## Prose coverage
 
-241 entries: 128 slop / 113 clean; 40 rules; 22 file extensions.
-Provenance mix: 31 git, 16 audit, 119 synthetic.
-Overall: TP=86 FN=0 FP=6 TN=74 — precision 93.5%, recall 100%, FPR 7.5%.
-Per-rule and per-split tables: `node tests/quality-corpus/score.mjs`.
+Current prose corpus: **148 documents** — **84 AI positives** (38 EN, 46 RU)
+and **64 human negatives** (48 documentation excerpts, 16 commit messages).
+Positive registers cover README sections, documentation paragraphs, blog-like
+text, PR descriptions and commit messages. Negative documentation comes from
+Express, Flask, Gin, Tokio, Redis and Vue pre-2022 documentation; negative
+commit messages come from the same pinned repository histories.
+
+## Measured prose baseline (Node engine)
+
+Baseline artifact: `prose-baseline.json`, generated from the committed Node
+detector. These numbers are a measured baseline, **not a target**.
+
+| rule | TP | FN | FP | TN | precision | recall | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| prose/ai-density | 12 | 0 | 0 | 26 | 100.0% | 100.0% | 0.0% |
+| prose/ai-fingerprint | 7 | 0 | 0 | 141 | 100.0% | 100.0% | 0.0% |
+| prose/ai-rhetoric | 48 | 10 | 0 | 90 | 100.0% | 82.8% | 0.0% |
+| prose/chat-artifact | 5 | 0 | 0 | 143 | 100.0% | 100.0% | 0.0% |
+| prose/diff-anchored-doc | 10 | 0 | 0 | 138 | 100.0% | 100.0% | 0.0% |
+| prose/noun-chain | 4 | 0 | 0 | 34 | 100.0% | 100.0% | 0.0% |
+| prose/pr-slop | 10 | 6 | 0 | 16 | 100.0% | 62.5% | 0.0% |
+| prose/rhythm-monotony | 16 | 0 | 1 | 87 | 94.1% | 100.0% | 1.1% |
+
+Rhythm-signal separation, lower values treated as AI-like:
+
+| signal | AI-all mean | AI-slop mean | human mean | AUC all-AI vs human | AUC rhythm-slop vs human |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sentence-length CV | 0.187 | 0.074 | 0.454 | 0.930 | 1.000 |
+| MATTR-50 | 0.727 | 0.545 | 0.773 | 0.519 | 1.000 |
+| DEFLATE ratio | 0.358 | 0.074 | 0.503 | 0.714 | 1.000 |
+
+The perfect rhythm-slop AUC is an artifact of the intentionally repetitive
+positive batch. The more informative all-AI comparison is weaker: MATTR is
+essentially random (0.519), DEFLATE is modest (0.714), and CV looks strong but
+is inflated by templated positive generation. One human Gin README excerpt is
+a rhythm false positive.
 
 ## CI gate
 
-`score.mjs --check` exits nonzero when the totals regress past pinned
-thresholds: **FN must stay 0** (any missed positive fails — recall is pinned
-at 100%) and **FP must stay ≤ 8** (baseline is 6; headroom of 2 absorbs
-label-borderline churn without hiding a real FP regression — FPR ≤ 10% on the
-80 clean entries). Both `--check` modes run in `.github/workflows/slop.yml`;
+`score.mjs --check` exits nonzero when comment totals regress past pinned
+thresholds: **FN must stay 0** and **FP must stay ≤ 8**. The prose gate is
+separate: `score-prose.mjs --check` compares per-rule FN/FP against
+`prose-baseline.json` and fails only on regression. Lower FN or FP is allowed,
+so the baseline is not a target and improving a rule does not require a
+baseline edit. Both gates run in `.github/workflows/slop.yml`;
 `build-corpus.mjs --check` additionally fails when `corpus.json` drifts from
-its sources. Raising a threshold requires editing `MAX_FN`/`MAX_FP` in
-`score.mjs` and updating the baseline numbers above in the same commit.
+its sources. Raising the comment threshold requires editing
+`MAX_COMMENT_FN`/`MAX_COMMENT_FP` in `score.mjs` and updating this file in the
+same commit.
+
+## Refresh procedure
+
+1. Edit `prose-positives.json` manually. Keep `patterns` specific and label
+   every prose rule that is meaningful in the entry context.
+2. Refresh human negatives with `node tests/quality-corpus/extract-prose-negatives.mjs`.
+   This uses the GitHub API and raw pinned content, so run it manually rather
+   than in CI. Review the diff for bad extraction chunks and license-sensitive
+   content before committing.
+3. Run `node tests/quality-corpus/build-corpus.mjs`, inspect the split counts,
+   then run both scorers without `--check` and review disagreements.
+4. Regenerate the prose baseline only after intended detector or corpus
+   changes are committed: use a clean checkout or clean archive of `HEAD`, run
+   `node tests/quality-corpus/score-prose.mjs --write` there, copy back
+   `prose-baseline.json`, and record material baseline changes in the commit
+   body or README.
+5. Run `build-corpus.mjs --check`, `score.mjs --check` and
+   `score-prose.mjs --check` before committing.
 
 ## Methodology limits
 
-- Not a random sample of production code. Most positives are synthetic or
-  detector-confirmed findings; precision/recall/FPR measure agreement with
-  the author's labels, not production rates.
-- This repo dogfoods the gate, so its own history holds little committed slop
-  (8 unique findings, all `multi-line-comment` plus 2 suspected bidi FPs).
-  The pre-tool audit log is the richer real-agent source but truncates text.
-- Borderline labels are marked in `note`; disagreements are printed, not gated.
-- The corpus covers the L1 comment rules only; it does not exercise diff,
-  hooks, config or other layers.
+- Not a random sample of production code or prose. Precision/recall/FPR measure
+  agreement with the author's labels, not production rates.
+- AI positives were written for the corpus. They are model-written but not
+  observed in the wild; registers and pattern frequencies are curator-chosen.
+- Rhythm positives include deliberately uniform generated text. That is useful
+  for recall but inflates separation quality; do not read the perfect AUC as
+  evidence that rhythm separates real AI prose from human prose.
+- Rule-level TN counts mix human negatives with AI-written documents that are
+  negative for that particular rule. FPR is therefore a specificity measure on
+  the labeled corpus, not a pure human-text false-positive rate.
+- Human negatives are English-heavy. Russian human-prose negatives are absent,
+  so RU density/noun-chain false-positive rates are not meaningfully measured.
+- Pre-2022 provenance is a strong practical guarantee for these pinned texts,
+  but it is still provenance metadata rather than direct authorship evidence.
+- PR negative coverage uses real commit messages, not historical PR bodies;
+  unverified-test and template-placeholder precision may differ in real PRs.
+- Borderline labels are marked in `note`; disagreements are printed, not hidden.
+- The comment corpus covers L1 comment rules; prose entries cover only the
+  prose layer. Hooks, config, diff routing, native parity and other layers need
+  their own oracles.

@@ -195,18 +195,22 @@ console.log(`
 == methodology ==
 - Labels are per-rule: a "clean" entry asserts only that the named rule stays
   silent; other rules may legitimately fire (see otherFindings above).
-- Positives: real detector findings on committed file versions in this repo's
-  own git history (provenance git:<commit>:<path>), first lines of real
+- Comment positives: real detector findings on committed file versions in this
+  repo's own git history (provenance git:<commit>:<path>), first lines of real
   agent-written comments blocked by the pre-tool gate (provenance audit:...),
   and hand-written synthetic positives for rules/languages the history does
   not cover (provenance synthetic).
-- Negatives: committed files with zero detector findings probing that real
-  clean code stays silent (git:...-clean-*), two suspected false positives on
-  bidi escape text inside string literals, and synthetic FP probes targeting
+- Comment negatives: committed files with zero detector findings probing that
+  real clean code stays silent (git:...-clean-*), two suspected false positives
+  on bidi escape text inside string literals, and synthetic FP probes targeting
   each rule's documented exemptions.
+- Prose entries use per-rule labels in a labels object. Positives are
+  AI-written corpus samples (author-generated-ai); negatives are pinned
+  pre-2022 documentation excerpts and commit messages (git-pre2022:...).
 - This corpus is small and partly synthetic; it is NOT a random sample of
-  production code. Precision/recall/FPR here measure agreement with the
-  author's labels, not production rates. The audit log truncates finding text,
-  so audit positives repeat the first line three times to rebuild the run.
-- Split: deterministic, every third entry per rule (sorted by id) is holdout.
+  production code or prose. Precision/recall/FPR here measure agreement with
+  the author's labels, not production rates. The audit log truncates finding
+  text, so audit positives repeat the first line three times to rebuild the run.
+- Split: deterministic. Comment entries use every third entry per rule; prose
+  documents use every third document so multi-rule labels stay together.
 `)
