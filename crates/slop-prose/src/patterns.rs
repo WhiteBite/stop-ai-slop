@@ -57,3 +57,4 @@ pub const AGGREGATE_SCORE_THRESHOLD: f64 = 1.5;
 pub const AGGREGATE_UNIFORMITY_WEIGHT: f64 = 0.5;
 pub const AGGREGATE_CV_MAX: f64 = 0.22;
 pub const AGGREGATE_MATTR_MAX: f64 = 0.55;
+pub const PROSE_RHYTHM_MIN_WORDS: usize = 150;

@@ -150,6 +150,14 @@ count as a full construct, while repetition can strengthen the same family to
 1.25x. This intentionally trades some provenance-label aggregate coverage for
 correct rejection of ordinary technical prose containing isolated connectives.
 
+Aggregate sentence-cadence uniformity uses the same 150-word minimum as the
+direct rhythm check. Shorter documents are too sensitive to sentence-count
+quantization: a deliberately uniform 72-word sample otherwise reaches CV=0 from
+only eight sentences. The 0.5 uniformity weight remains a valid corroborator at
+the 1.50 threshold when a construct is present; uniformity never fires the
+aggregate rule by itself, and the word minimum prevents small-sample uniformity
+from being decisive.
+
 EN density design measurement: `it is worth noting that` remains a binary
 rhetoric hit because the corpus has 11 positive occurrences and zero human hits;
 density gating would only lose recall. The hard `not just X, but Y` form has a

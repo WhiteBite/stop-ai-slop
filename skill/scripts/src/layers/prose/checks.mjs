@@ -99,6 +99,7 @@ export const AGGREGATE_SCORE_THRESHOLD = 1.5
 export const AGGREGATE_UNIFORMITY_WEIGHT = 0.5
 export const AGGREGATE_CV_MAX = 0.22
 export const AGGREGATE_MATTR_MAX = 0.55
+export const PROSE_RHYTHM_MIN_WORDS = 150
 export const AGGREGATE_DENSITY_MAX_WEIGHT = 1.25
 
 export const RU_NOUN_CHAIN_SUFFIX_RE = /(?:ни[еяюи]|ци[яюи]|ост[ьи]|инг[аеу]?)$/u
@@ -166,7 +167,7 @@ function maskProseLine(line, protectTerms = []) {
 function computeRhythmFindings(rel, proseLines) {
   const text = proseLines.join("\n").trim()
   const words = text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []
-  if (words.length < 150) return []
+  if (words.length < PROSE_RHYTHM_MIN_WORDS) return []
   const findings = []
   const pushRhythm = (reason) => {
     findings.push({ rel, rule: "prose/rhythm-monotony", severity: "warning", lineNo: 1, lines: [proseLines[0] ?? ""], reason })
@@ -301,7 +302,7 @@ export function computeAggregateProseScore(maskedLines) {
     .split(/[.!?]+(?:\s+|$)/)
     .map((s) => (s.match(WORD_TOKEN_RE) ?? []).length)
     .filter((n) => n >= 4)
-  if (sentences.length >= 8) {
+  if (words.length >= PROSE_RHYTHM_MIN_WORDS && sentences.length >= 8) {
     const mean = sentences.reduce((a, b) => a + b, 0) / sentences.length
     const variance = sentences.reduce((a, b) => a + (b - mean) ** 2, 0) / sentences.length
     const cv = mean > 0 ? Math.sqrt(variance) / mean : 1
