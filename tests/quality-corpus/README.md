@@ -158,6 +158,14 @@ the 1.50 threshold when a construct is present; uniformity never fires the
 aggregate rule by itself, and the word minimum prevents small-sample uniformity
 from being decisive.
 
+Typography is normalized only inside the masked matching copy: curly apostrophes
+become straight apostrophes, smart double quotes become straight quotes before
+quote blanking, and figure/horizontal dashes become em dashes. Original lines and
+line numbers are unchanged. En dash, em dash, and double-hyphen alternates were
+already explicit in punctuation-sensitive constructs; quote normalization can
+only reduce hits inside quotation marks, while apostrophe normalization closes
+the `It’s`/`it's` evasion without altering human-visible reporting.
+
 EN density design measurement: `it is worth noting that` remains a binary
 rhetoric hit because the corpus has 11 positive occurrences and zero human hits;
 density gating would only lose recall. The hard `not just X, but Y` form has a

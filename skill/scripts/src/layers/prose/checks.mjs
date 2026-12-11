@@ -150,8 +150,15 @@ export function collectProseFiles(paths, root, excludePaths = []) {
   return collectMatchingFiles(paths, root, isProseFile, excludePaths, CLI_SKIPPED_SEGMENTS)
 }
 
+export function normalizeProseTypography(line) {
+  return line
+    .replace(/[‘’ʼ＇]/g, "'")
+    .replace(/[“”„‟]/g, '"')
+    .replace(/[‒―]/g, "—")
+}
+
 function maskProseLine(line, protectTerms = []) {
-  let out = line
+  let out = normalizeProseTypography(line)
     .replace(/`[^`]*`/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
@@ -159,7 +166,7 @@ function maskProseLine(line, protectTerms = []) {
     .replace(/"[^"\n]{1,120}"/g, " ")
   for (const term of protectTerms) {
     if (!term) continue
-    out = out.split(term).join(" ")
+    out = out.split(normalizeProseTypography(term)).join(" ")
   }
   return out
 }

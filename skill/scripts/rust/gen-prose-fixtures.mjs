@@ -103,6 +103,8 @@ const samples = [
   "The system validates input. Moreover, it preserves ordering.",
   "The system validates input. " + "Moreover, it preserves ordering. ".repeat(10).trim(),
   ["Moreover, scanner validates input tokens before every release review.", ...Array(7).fill("The scanner validates input tokens before every release review.")].join(" "),
+  "It’s not just fast — it’s reliable.",
+  "“It is worth noting that this is reliable.”",
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]
