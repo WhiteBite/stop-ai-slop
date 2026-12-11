@@ -23,9 +23,29 @@ export const EN_RHETORIC_PATTERNS = [
 ]
 
 export const RU_RHETORIC_PATTERNS = [
-  { tag: "ru-kancelyarit", re: /(?:стоит\s+отметить,\s+что\s+данн|в\s+рамках\s+реализации\s+данн|ключевым\s+аспектом\s+является|в\s+современном\s+мире\s+технологий|давайте\s+погрузимся\s+в|подводя\s+итоги,\s+можно\s+(?:отметить|сказать)|является\s+критически\s+важным\s+для)/i },
+  { tag: "ru-kancelyarit", re: /(?:стоит\s+отметить,\s+что\s+данн|в\s+рамках\s+реализации\s+данн|ключевым\s+аспектом\s+является|давайте\s+погрузимся\s+в|подводя\s+итоги,\s+можно\s+(?:отметить|сказать)|является\s+критически\s+важным\s+для|данный\s+(?:модуль|подход|метод|инструмент|механизм)\s+позволяет|широкий\s+спектр\s+возможностей)/i },
   { tag: "ru-triad-negation", re: /(?:это\s+не\s+просто\s+[^.!?\n]{3,60}\s*(?:—|--|–)\s*это\s+)/i },
+  { tag: "ru-calque", re: /(?:адресу[а-яё]*\s+(?:проблем|вопрос|задач)|на\s+ежедневной\s+основе|(?:^|[\s(«"'])это\s+про\s+[а-яё]|(?:^|[\s(«"'])в\s+моменте(?:[^а-яёa-z]|$)|базирован[а-яё]*\s+на\s)/i },
+  { tag: "ru-hollow", re: /(?:таким\s+образом,?\s+можно\s+сделать\s+вывод|знаменует\s+новую\s+эру|открывает\s+новые\s+возможности|в\s+современном\s+мире|играет\s+ключевую\s+роль|важно\s+(?:понимать|помнить|отметить)|как\s+мы\s+видим)/i },
+  { tag: "ru-unsourced-weasel", re: /(?:исследования\s+показывают|эксперты\s+считают|уч[её]ные\s+доказали)/i },
 ]
+
+export const RU_DENSITY_PATTERNS = [
+  { tag: "ru-yavlyaetsya", re: /явля(?:ется|ются)/gi, threshold: 3, per: 200 },
+  { tag: "ru-pozvolyaet", re: /позволя(?:ет|ют)/gi, threshold: 3, per: 200 },
+  { tag: "ru-obespechivaet", re: /обеспечива(?:ет|ют)/gi, threshold: 3, per: 200 },
+  { tag: "ru-sposobstvuet", re: /способству(?:ет|ют)/gi, threshold: 3, per: 200 },
+  { tag: "ru-osushchestvlyaetsya", re: /осуществля(?:ется|ются)/gi, threshold: 3, per: 200 },
+  { tag: "ru-dannyy", re: /(?<![а-яё])данн(?:ый|ого|ым|ом|ая|ой|ую|ое)(?![а-яё])/gi, threshold: 4, per: 200 },
+  { tag: "ru-imeet-smysl", re: /име(?:ет|ют)\s+смысл/gi, threshold: 3, per: 200 },
+]
+
+export const DENSITY_MIN_WORDS = 30
+export const DENSITY_MIN_COUNT = 3
+
+export const RU_NOUN_CHAIN_SUFFIX_RE = /(?:ни[еяюи]|ци[яюи]|ост[ьи]|инг[аеу]?)$/u
+export const RU_NOUN_CHAIN_MIN_RUN = 4
+export const WORD_TOKEN_RE = /[\p{L}\p{N}]+/gu
 
 export const HYPE_WORDS_RE = /\b(?:seamless|seamlessly|robust|comprehensive|streamlined|elevate|empower|leverage|effortless|cutting-edge|game-changer)\b|(?:обеспечивает\s+максимальную|позволяет\s+эффективно|комплексный\s+подход|повышает\s+эффективность)/gi
 
@@ -139,6 +159,54 @@ function computeRhythmFindings(rel, proseLines) {
   return findings
 }
 
+function chainRunLength(tokens, start) {
+  let len = 0
+  while (start + len < tokens.length && RU_NOUN_CHAIN_SUFFIX_RE.test(tokens[start + len].toLowerCase())) len++
+  return len
+}
+
+export function computeDocumentFindings(rel, entries, lines, fileAllows) {
+  const findings = []
+  if (entries.length === 0) return findings
+  const text = entries.map((e) => e.masked).join("\n")
+  const words = text.match(WORD_TOKEN_RE) ?? []
+  const pushDoc = (rule, idx, reason) => {
+    if (isAllowedLine(lines, idx, rule, fileAllows, ALLOW_PROSE_RE)) return
+    findings.push({ rel, rule, severity: "warning", lineNo: idx + 1, lines: [lines[idx] ?? ""], reason })
+  }
+
+  if (words.length >= DENSITY_MIN_WORDS) {
+    for (const pat of RU_DENSITY_PATTERNS) {
+      const count = (text.match(pat.re) ?? []).length
+      if (count < DENSITY_MIN_COUNT || count * pat.per < pat.threshold * words.length) continue
+      const lineRe = new RegExp(pat.re.source, "i")
+      const first = entries.find((e) => lineRe.test(e.masked))
+      if (first) {
+        pushDoc("prose/ai-density", first.idx, `${pat.tag}: ${count} occurrences in ${words.length} words (>= ${pat.threshold} per ${pat.per})`)
+      }
+    }
+  }
+
+  for (const e of entries) {
+    const tokens = e.masked.match(WORD_TOKEN_RE) ?? []
+    let best = 0
+    let bestStart = 0
+    for (let t = 0; t < tokens.length; t++) {
+      const len = chainRunLength(tokens, t)
+      if (len > best) {
+        best = len
+        bestStart = t
+      }
+      if (len > 0) t += len - 1
+    }
+    if (best >= RU_NOUN_CHAIN_MIN_RUN) {
+      const chain = tokens.slice(bestStart, bestStart + best).join(" ")
+      pushDoc("prose/noun-chain", e.idx, `ru-noun-chain: ${best} chained verbal nouns: ${chain.slice(0, 80)}`)
+    }
+  }
+  return findings
+}
+
 export function checkProseText(rel, text, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const lines = text.replaceAll("\r\n", "\n").split("\n")
@@ -162,6 +230,7 @@ export function checkProseText(rel, text, opts = {}) {
 
   const bodyState = createMarkdownBodyState(lines)
   const proseBodyLines = []
+  const proseBodyEntries = []
   const scissorsIndex = opts.commitMsg ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
   const isCommitArtifactLine = (idx) => !opts.commitMsg || ((scissorsIndex === -1 || idx < scissorsIndex) && !(lines[idx] ?? "").trim().startsWith("#"))
   let boldRun = []
@@ -191,6 +260,7 @@ export function checkProseText(rel, text, opts = {}) {
     const masked = maskProseLine(raw, protectTerms)
     if (!trimmed.startsWith("#") && !trimmed.startsWith("|")) {
       proseBodyLines.push(masked)
+      proseBodyEntries.push({ idx: i, masked })
     }
 
     if (/^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]/.test(raw)) {
@@ -276,6 +346,8 @@ export function checkProseText(rel, text, opts = {}) {
       if (!fileAllows.has("*") && !fileAllows.has(rf.rule)) findings.push(rf)
     }
   }
+
+  findings.push(...computeDocumentFindings(normRel, proseBodyEntries, lines, fileAllows))
 
   return findings
 }
