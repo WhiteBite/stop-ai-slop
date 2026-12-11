@@ -20,6 +20,9 @@ export const EN_RHETORIC_PATTERNS = [
   { tag: "throat-clearing", re: /\b(?:it\s+is\s+worth\s+noting\s+that|in\s+today'?s\s+fast-paced\s+\w+|let'?s\s+(?:dive|delve)\s+into|let\s+us\s+(?:dive|delve)\s+into)\b/i },
   { tag: "fake-profound-closer", re: /\b(?:in\s+conclusion,\s+this\s+paves\s+the\s+way|only\s+time\s+will\s+tell|represents\s+a\s+paradigm\s+shift|stands\s+as\s+a\s+testament\s+to)\b/i },
   { tag: "unsourced-weasel", re: /\b(?:experts\s+agree\s+that|industry\s+leaders\s+(?:agree|note)\s+that|studies\s+have\s+shown\s+that)\b/i },
+  { tag: "en-measured-strong:not-because-because", re: /\bnot\s+because\s+[^.!?\n]{2,60}[.…]\s*(?:but\s+)?because\b/i },
+  { tag: "en-measured-strong:heres-what", re: /\bhere'?s\s+(?:what|why|the\s+thing)\b/i },
+  { tag: "en-measured-strong:worth-mentioning", re: /\bworth\s+(?:noting|mentioning)\b/i, aggregateOnly: true },
   { tag: "en-measured-strong:feels-like", re: /\b(?:it|this|that)\s+feels\s+like\b/i, aggregateOnly: true },
   { tag: "en-measured-strong:real-reframe", re: /\bthe\s+real\s+(?:question|problem|challenge)\s+is\b/i },
   { tag: "en-measured-strong:genuinely", re: /\bgenuinely\b/i, aggregateOnly: true },
@@ -342,6 +345,7 @@ export function computeAggregateProseScoreFromEntries(entries) {
     if (!signalWeights.has(tag)) signalWeights.set(tag, weight)
   }
   for (const pat of [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS]) {
+    if (pat.tag === "en-measured-strong:worth-mentioning" && signalWeights.has("throat-clearing")) continue
     if (maskedLines.some((line) => regexTest(pat.re, line))) addSignal(pat.tag)
   }
   for (const pat of [...EN_DENSITY_PATTERNS, ...RU_DENSITY_PATTERNS]) {

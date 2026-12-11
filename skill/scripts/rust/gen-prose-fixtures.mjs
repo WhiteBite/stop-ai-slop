@@ -109,6 +109,9 @@ const samples = [
   "It is worth noting\n# Title\nthat cache validation is deterministic.",
   "The implementation is not just\na convenience, but a foundation. The implementation is not just\nautomation, but a catalyst. The implementation is not just\na dashboard, but a lever. Operators validate ownership, rollback, evidence, and rollout state before release.",
   "Важно помнить, что кэш инвалидируется после записи.",
+  "Not because the parser is done. Because the format finally stabilized.",
+  "Here's what actually happened: the cache expired before the write.",
+  "It is also worth noting that rollback remains safe.",
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]

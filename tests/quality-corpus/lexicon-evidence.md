@@ -61,6 +61,9 @@ Curated source lists repeat `multifaceted` in multiple tiers; it is counted once
 | `one of those X` | sloptells x6.9, with run-level specificity reported much higher | false-familiarity frame is more marked than a lone intensifier | remains standalone binary |
 | `not merely X, but Y` | narrow structural contrast rather than a lexical tell | no measured human hit in the committed corpus | remains standalone binary |
 | RU `важно помнить` | no external measured ratio; Russian human negatives are absent | ordinary cautionary documentation uses the frame without hollow conclusion rhetoric | aggregate contribution only |
+| `Not because X. Because Y.` | sloptells reports repeated only-in-AI runs, with zero matched-human and canon hits; pooled current rate is low (0.08/10k) and LinkedIn-heavy | fragment-pair grammar is marked outside ordinary technical documentation; corpus hits are 0/0 in both cohorts | standalone binary |
+| `here's what/why/the thing` | sloptells x17 peak and repeated only-in-AI runs; matched humans 0.00/10k, canon 0.06/10k; LinkedIn-heavy | broad opener can appear in human documentation, but the measured frame is the payoff-promising opener rather than bare `here is` | standalone binary |
+| bare `worth noting/mentioning` | sloptells x9.5-x18 depending on run; matched humans 0.12/10k and canon 0.34/10k | collateral evidence is nonzero and the full `it is worth noting that` frame is already binary | aggregate contribution only; deduplicated when the full frame is present |
 
 This is the measured-vs-practical tension: a high model-vs-human ratio does not by itself make a single ordinary sentence a usable binary finding. Aggregate-only terms still count as construct evidence when independent signals co-occur.
 
