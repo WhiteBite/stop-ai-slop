@@ -89,8 +89,12 @@ const samples = [
   "The first migration is destructive. That said, rollback is tested.",
   "This is one of those tradeoffs that depends on workload.",
   "It is not merely a cache, but a coordination layer.",
+  "This feels like the right boundary.\nThe real question is whether rollback remains safe.\nThe actual problem is ownership.\nThat said, one of those tradeoffs appears whenever retries hide state.\nThe design is genuinely boring.",
   "Release validation is explicit. Moreover, the loader validates schema versions before rollout. Furthermore, the coordinator compares desired state with active deployment. Additionally, the reporter preserves evidence for review. Operators verify the error rate, rollback owner, and exact command output before approval.",
   "In today's platform landscape, the control plane is not just a convenience, but a foundation. In today's operational reality, the workflow is not just automation, but a catalyst. In today's engineering environment, the interface is not just a dashboard, but a lever. The implementation remains ordinary and direct.",
+  "It is worth noting that the parser is stable. The real question is whether rollback is safe.",
+  "It is worth noting that the gate remains deterministic. The scanner reads each file before comparing artifacts. The parser records every finding with stable ordering. The runner writes reports after checking input paths. The fixture preserves examples for later review. The harness compares output before accepting changes. The module tracks failures inside bounded worker batches. The operator confirms rollback before promoting builds. The appendix lists inputs without hidden runtime state.",
+  "The scanner reads each file before comparing artifacts. The parser records every finding with stable ordering. The runner writes reports after checking input paths. The fixture preserves examples for later review. The harness compares output before accepting changes. The module tracks failures inside bounded worker batches. The operator confirms rollback before promoting builds. The appendix lists inputs without hidden runtime state.",
 ]
 const paths = ["README.md", "docs/GUIDE.ru.md", "CHANGELOG.md", "ChangeLog-notes.txt", "doc.rst", "<pr-body>"]
 const rows = ["# path(hex)\ttext(hex)\tpr-body\tcommit-message\tprotect(hex)\tline~rule~severity~reason(hex)~fingerprint"]

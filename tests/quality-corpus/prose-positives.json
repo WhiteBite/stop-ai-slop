@@ -2930,5 +2930,43 @@
   "prose": {
    "rhythm": false
   }
+ },
+ {
+  "id": "prose-pos-en-measured-001",
+  "kind": "prose",
+  "file": "docs/design-notes.md",
+  "lines": [
+   "## Design notes",
+   "",
+   "This feels like the right boundary at first glance.",
+   "The real question is whether rollback remains safe under partial failure.",
+   "The actual problem is not throughput but ownership.",
+   "That said, one of those tradeoffs appears whenever retries hide state.",
+   "The design is genuinely boring, which is exactly why operators trust it.",
+   "",
+   "The implementation stores intent explicitly, workers report completion, and the operator compares evidence before promotion."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "slop",
+   "prose/diff-anchored-doc": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "patterns": [
+   "en-measured-strong:feels-like",
+   "en-measured-strong:real-reframe",
+   "en-measured-strong:actual-emphatic",
+   "en-measured-strong:that-said",
+   "en-measured-strong:false-familiarity",
+   "en-measured-strong:genuinely"
+  ],
+  "lang": "en",
+  "register": "docs",
+  "provenance": "author-generated-ai",
+  "note": "AI-written English measured-construct positive composed for the corpus; pattern labels are manual.",
+  "prose": {
+   "rhythm": false
+  }
  }
 ]

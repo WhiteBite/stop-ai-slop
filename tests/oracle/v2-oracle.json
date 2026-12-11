@@ -1883,6 +1883,12 @@
         {
           "rel": "GUIDE.ru.md",
           "line": 1,
+          "rule": "prose/ai-aggregate",
+          "severity": "warning"
+        },
+        {
+          "rel": "GUIDE.ru.md",
+          "line": 1,
           "rule": "prose/ai-rhetoric",
           "severity": "warning"
         },

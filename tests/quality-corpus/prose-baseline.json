@@ -1,11 +1,20 @@
 {
  "baselineMeaning": "measured baseline, not a target",
  "documents": {
-  "total": 150,
-  "aiPositives": 86,
+  "total": 151,
+  "aiPositives": 87,
   "humanNegatives": 64
  },
  "rules": {
+  "prose/ai-aggregate": {
+   "tp": 56,
+   "fn": 31,
+   "fp": 0,
+   "tn": 64,
+   "precision": 1,
+   "recall": 0.6436781609195402,
+   "fpr": 0
+  },
   "prose/ai-density": {
    "tp": 14,
    "fn": 0,
@@ -19,25 +28,25 @@
    "tp": 7,
    "fn": 0,
    "fp": 0,
-   "tn": 143,
+   "tn": 144,
    "precision": 1,
    "recall": 1,
    "fpr": 0
   },
   "prose/ai-rhetoric": {
-   "tp": 52,
+   "tp": 53,
    "fn": 2,
    "fp": 0,
    "tn": 96,
    "precision": 1,
-   "recall": 0.9629629629629629,
+   "recall": 0.9636363636363636,
    "fpr": 0
   },
   "prose/chat-artifact": {
    "tp": 5,
    "fn": 0,
    "fp": 0,
-   "tn": 145,
+   "tn": 146,
    "precision": 1,
    "recall": 1,
    "fpr": 0
@@ -46,7 +55,7 @@
    "tp": 10,
    "fn": 0,
    "fp": 0,
-   "tn": 140,
+   "tn": 141,
    "precision": 1,
    "recall": 1,
    "fpr": 0
@@ -73,10 +82,10 @@
    "tp": 16,
    "fn": 0,
    "fp": 1,
-   "tn": 79,
+   "tn": 80,
    "precision": 0.9411764705882353,
    "recall": 1,
-   "fpr": 0.0125
+   "fpr": 0.012345679012345678
   }
  },
  "rhythm": {
@@ -156,7 +165,219 @@
    "aucLowerAiSlopVsHuman": 1
   }
  },
+ "aggregate": {
+  "threshold": 1.5,
+  "uniformityWeight": 0.5,
+  "ai": {
+   "n": 87,
+   "mean": 1.65863788333106,
+   "median": 1.7071067811865475,
+   "p25": 0,
+   "p75": 2.784457050376173,
+   "max": 3.639918936339994,
+   "scores": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    1.7071067811865475,
+    2.2071067811865475,
+    2.2071067811865475,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    2.784457050376173,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.231670645876131,
+    3.284457050376173,
+    3.284457050376173,
+    3.284457050376173,
+    3.284457050376173,
+    3.284457050376173,
+    3.284457050376173,
+    3.284457050376173,
+    3.284457050376173,
+    3.639918936339994
+   ]
+  },
+  "human": {
+   "n": 64,
+   "mean": 0.015625,
+   "median": 0,
+   "p25": 0,
+   "p75": 0,
+   "max": 1,
+   "scores": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "truePositivesAtThreshold": 56,
+  "falsePositivesAtThreshold": 0
+ },
  "disagreements": [
+  {
+   "id": "prose-pos-en-007",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-011",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-025",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-026",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-027",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
   {
    "id": "prose-pos-en-028",
    "rule": "prose/ai-rhetoric",
@@ -165,8 +386,190 @@
    "reason": null
   },
   {
+   "id": "prose-pos-en-028",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-029",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-030",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-031",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-032",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-025",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-026",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-027",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
    "id": "prose-pos-ru-028",
    "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-028",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-029",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-030",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-031",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-032",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-en-001",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-en-002",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-en-003",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-en-004",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-en-005",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-en-006",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-ru-001",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-ru-002",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-ru-003",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-ru-004",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-ru-005",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-artifact-ru-006",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-density-001",
+   "rule": "prose/ai-aggregate",
    "label": "slop",
    "fired": false,
    "reason": null

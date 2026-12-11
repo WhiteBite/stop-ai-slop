@@ -125,6 +125,10 @@ fn matches(re: &Regex, text: &str) -> bool {
         .next()
         .is_some()
 }
+fn count_matches(re: &Regex, text: &str) -> usize {
+    re.find_from_ucs2(&text.encode_utf16().collect::<Vec<_>>(), 0)
+        .count()
+}
 fn matched(re: &Regex, text: &str) -> Option<String> {
     let units: Vec<_> = text.encode_utf16().collect();
     let m = re.find_from_ucs2(&units, 0).next()?;
@@ -191,7 +195,14 @@ fn push(
     reason: String,
 ) {
     push_severity(
-        findings, rel, lines, file, rule, idx, reason, Severity::Warning,
+        findings,
+        rel,
+        lines,
+        file,
+        rule,
+        idx,
+        reason,
+        Severity::Warning,
     )
 }
 #[allow(clippy::too_many_arguments)]
@@ -244,6 +255,148 @@ fn flush_bullets(
         }
     }
     run.clear();
+}
+
+fn add_signal(signals: &mut Vec<String>, tag: &str) {
+    if !signals.iter().any(|seen| seen == tag) {
+        signals.push(tag.to_owned());
+    }
+}
+fn tokens(text: &str) -> Vec<String> {
+    let units: Vec<_> = text.encode_utf16().collect();
+    word_tokens()
+        .find_from_ucs2(&units, 0)
+        .map(|m| String::from_utf16_lossy(&units[m.range]))
+        .collect()
+}
+fn split_sentences(text: &str) -> Vec<&str> {
+    let chars: Vec<_> = text.char_indices().collect();
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < chars.len() {
+        if !matches!(chars[i].1, '.' | '!' | '?') {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < chars.len() && matches!(chars[j].1, '.' | '!' | '?') {
+            j += 1;
+        }
+        let mut k = j;
+        while k < chars.len() && chars[k].1.is_whitespace() {
+            k += 1;
+        }
+        if k > j || j == chars.len() {
+            out.push(&text[start..chars[i].0]);
+            start = if k < chars.len() {
+                chars[k].0
+            } else {
+                text.len()
+            };
+            i = k;
+        } else {
+            i = j;
+        }
+    }
+    out.push(&text[start..]);
+    out
+}
+fn best_noun_chain(tokens: &[String]) -> (usize, usize) {
+    let suffix = noun_chain_suffix();
+    let mut best = 0usize;
+    let mut best_start = 0usize;
+    let mut t = 0usize;
+    while t < tokens.len() {
+        let mut len = 0usize;
+        while t + len < tokens.len() && matches(suffix, &tokens[t + len].to_lowercase()) {
+            len += 1;
+        }
+        if len > best {
+            best = len;
+            best_start = t;
+        }
+        if len > 0 {
+            t += len;
+        } else {
+            t += 1;
+        }
+    }
+    (best, best_start)
+}
+struct AggregateScore {
+    score: f64,
+    construct_count: usize,
+    uniformity_count: usize,
+    parts: Vec<String>,
+}
+fn aggregate_score(masked_lines: &[String]) -> AggregateScore {
+    let doc = masked_lines.join("\n");
+    let mut signals = Vec::new();
+    for (tag, re) in rhetoric() {
+        if masked_lines.iter().any(|line| matches(re, line)) {
+            add_signal(&mut signals, tag);
+        }
+    }
+    for (tag, re, _, _) in density_patterns() {
+        if count_matches(re, &doc) > 0 {
+            add_signal(&mut signals, tag);
+        }
+    }
+    if count_matches(hype(), &doc) >= 2 {
+        add_signal(&mut signals, "hype-density");
+    }
+    if masked_lines
+        .iter()
+        .any(|line| best_noun_chain(&tokens(line)).0 >= patterns::RU_NOUN_CHAIN_MIN_RUN)
+    {
+        add_signal(&mut signals, "ru-noun-chain");
+    }
+
+    let construct_score: f64 = (1..=signals.len()).map(|i| 1.0 / (i as f64).sqrt()).sum();
+    let mut uniformity = Vec::new();
+    let words = tokens(&doc);
+    let sentence_lengths: Vec<_> = split_sentences(&doc)
+        .into_iter()
+        .map(|sentence| tokens(sentence).len())
+        .filter(|len| *len >= 4)
+        .collect();
+    if sentence_lengths.len() >= 8 {
+        let mean = sentence_lengths.iter().sum::<usize>() as f64 / sentence_lengths.len() as f64;
+        let variance = sentence_lengths
+            .iter()
+            .map(|len| (*len as f64 - mean).powi(2))
+            .sum::<f64>()
+            / sentence_lengths.len() as f64;
+        let cv = if mean > 0.0 {
+            variance.sqrt() / mean
+        } else {
+            1.0
+        };
+        if cv < patterns::AGGREGATE_CV_MAX {
+            uniformity.push("cv".to_owned());
+        }
+    }
+    let lower: Vec<_> = words.iter().map(|word| word.to_lowercase()).collect();
+    let win = 50usize;
+    if lower.len() >= win * 2 {
+        let windows = lower.len() - win + 1;
+        let sum_ttr: f64 = (0..windows)
+            .map(|i| lower[i..i + win].iter().collect::<HashSet<_>>().len() as f64 / win as f64)
+            .sum();
+        if sum_ttr / (windows as f64) < patterns::AGGREGATE_MATTR_MAX {
+            uniformity.push("mattr".to_owned());
+        }
+    }
+
+    let mut parts = signals.clone();
+    parts.extend(uniformity.iter().cloned());
+    AggregateScore {
+        score: construct_score + uniformity.len() as f64 * patterns::AGGREGATE_UNIFORMITY_WEIGHT,
+        construct_count: signals.len(),
+        uniformity_count: uniformity.len(),
+        parts,
+    }
 }
 
 #[derive(Default)]
@@ -488,10 +641,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 {
                     continue;
                 }
-                if let Some((idx, _)) = prose_entries
-                    .iter()
-                    .find(|(_, m)| matches(re, m))
-                {
+                if let Some((idx, _)) = prose_entries.iter().find(|(_, m)| matches(re, m)) {
                     push(
                         &mut findings,
                         &rel,
@@ -506,35 +656,11 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 }
             }
         }
-        let suffix = noun_chain_suffix();
         for (idx, masked) in &prose_entries {
-            let units: Vec<_> = masked.encode_utf16().collect();
-            let tokens: Vec<String> = word_tokens()
-                .find_from_ucs2(&units, 0)
-                .map(|m| String::from_utf16_lossy(&units[m.range]))
-                .collect();
-            let mut best = 0usize;
-            let mut best_start = 0usize;
-            let mut t = 0usize;
-            while t < tokens.len() {
-                let mut len = 0usize;
-                while t + len < tokens.len()
-                    && matches(suffix, &tokens[t + len].to_lowercase())
-                {
-                    len += 1;
-                }
-                if len > best {
-                    best = len;
-                    best_start = t;
-                }
-                if len > 0 {
-                    t += len;
-                } else {
-                    t += 1;
-                }
-            }
+            let line_tokens = tokens(masked);
+            let (best, best_start) = best_noun_chain(&line_tokens);
             if best >= patterns::RU_NOUN_CHAIN_MIN_RUN {
-                let chain = tokens[best_start..best_start + best].join(" ");
+                let chain = line_tokens[best_start..best_start + best].join(" ");
                 let chain_units: Vec<_> = chain.encode_utf16().take(80).collect();
                 let snippet = String::from_utf16_lossy(&chain_units);
                 push(
@@ -547,6 +673,30 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     format!("ru-noun-chain: {best} chained verbal nouns: {snippet}"),
                 );
             }
+        }
+        let masked_lines: Vec<_> = prose_entries
+            .iter()
+            .map(|(_, masked)| masked.clone())
+            .collect();
+        let aggregate = aggregate_score(&masked_lines);
+        if aggregate.construct_count >= 1 && aggregate.score >= patterns::AGGREGATE_SCORE_THRESHOLD
+        {
+            push(
+                &mut findings,
+                &rel,
+                &lines,
+                &file,
+                "prose/ai-aggregate",
+                prose_entries[0].0,
+                format!(
+                    "aggregate score {:.2} >= {:.2} ({} constructs, {} uniformity): {}",
+                    aggregate.score,
+                    patterns::AGGREGATE_SCORE_THRESHOLD,
+                    aggregate.construct_count,
+                    aggregate.uniformity_count,
+                    aggregate.parts.join(",")
+                ),
+            );
         }
     }
     findings

@@ -40,7 +40,10 @@ is labeled only where rhythm analysis is enabled, and the RU density rules are
 labeled primarily on Russian prose. `patterns` records the finer-grained slop
 patterns the author intentionally included; it is documentation, not detector
 input. `prose` passes `prBody`, `commitMsg`, `rhythm` and `protectTerms` to
-`checkProseText`.
+`checkProseText`. `build-corpus.mjs` derives `prose/ai-aggregate` labels from
+provenance because that rule scores document-level AI likelihood: every
+author-generated AI prose document is positive and every pinned pre-2022 human
+document is negative.
 
 `split` is `"train"` or `"holdout"`, assigned deterministically by
 `build-corpus.mjs`. Comment entries are split every third entry per rule;
@@ -76,7 +79,7 @@ a Kotlin regex) — suspected false positives kept as probes.
 
 ## Prose coverage
 
-Current prose corpus: **148 documents** — **84 AI positives** (38 EN, 46 RU)
+Current prose corpus: **151 documents** — **87 AI positives** (41 EN, 46 RU)
 and **64 human negatives** (48 documentation excerpts, 16 commit messages).
 Positive registers cover README sections, documentation paragraphs, blog-like
 text, PR descriptions and commit messages. Negative documentation comes from
@@ -90,14 +93,15 @@ detector. These numbers are a measured baseline, **not a target**.
 
 | rule | TP | FN | FP | TN | precision | recall | FPR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| prose/ai-density | 12 | 0 | 0 | 26 | 100.0% | 100.0% | 0.0% |
-| prose/ai-fingerprint | 7 | 0 | 0 | 141 | 100.0% | 100.0% | 0.0% |
-| prose/ai-rhetoric | 48 | 6 | 0 | 94 | 100.0% | 88.9% | 0.0% |
-| prose/chat-artifact | 5 | 0 | 0 | 143 | 100.0% | 100.0% | 0.0% |
-| prose/diff-anchored-doc | 10 | 0 | 0 | 138 | 100.0% | 100.0% | 0.0% |
-| prose/noun-chain | 4 | 0 | 0 | 34 | 100.0% | 100.0% | 0.0% |
-| prose/pr-slop | 10 | 6 | 0 | 16 | 100.0% | 62.5% | 0.0% |
-| prose/rhythm-monotony | 16 | 0 | 1 | 79 | 94.1% | 100.0% | 1.3% |
+| prose/ai-aggregate | 56 | 31 | 0 | 64 | 100.0% | 64.4% | 0.0% |
+| prose/ai-density | 14 | 0 | 0 | 90 | 100.0% | 100.0% | 0.0% |
+| prose/ai-fingerprint | 7 | 0 | 0 | 144 | 100.0% | 100.0% | 0.0% |
+| prose/ai-rhetoric | 53 | 2 | 0 | 96 | 100.0% | 96.4% | 0.0% |
+| prose/chat-artifact | 5 | 0 | 0 | 146 | 100.0% | 100.0% | 0.0% |
+| prose/diff-anchored-doc | 10 | 0 | 0 | 141 | 100.0% | 100.0% | 0.0% |
+| prose/noun-chain | 4 | 0 | 0 | 36 | 100.0% | 100.0% | 0.0% |
+| prose/pr-slop | 16 | 0 | 0 | 16 | 100.0% | 100.0% | 0.0% |
+| prose/rhythm-monotony | 16 | 0 | 1 | 80 | 94.1% | 100.0% | 1.2% |
 
 Rhythm-signal separation, lower values treated as AI-like:
 
@@ -112,6 +116,38 @@ positive batch. The more informative all-AI comparison is weaker: MATTR is
 essentially random (0.519), DEFLATE is modest (0.714), and CV looks strong but
 is inflated by templated positive generation. One human Gin README excerpt is
 a rhythm false positive.
+
+## Aggregate prose scoring calibration
+
+`prose/ai-aggregate` is document scoring rather than a single hard pattern.
+Distinct construct signals (rhetoric tags, density-construct presence even below
+the hard density threshold, repeated hype lexis, and RU noun chains) receive
+saturating weights `sum(1/sqrt(rank))`. Low sentence-length CV and low MATTR-50
+add 0.5 each, but a finding requires at least one construct signal; stylometry
+alone cannot cross the threshold.
+
+Calibrated threshold: **1.50**. Score distributions on the committed corpus:
+
+| cohort | 0.00 | 1.00 | 1.50 | 1.71 | 2.21 | 2.78 | 3.23 | 3.28 | 3.64 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AI positives (n=87) | 27 | 4 | 10 | 11 | 2 | 12 | 12 | 8 | 1 |
+| human negatives (n=64) | 63 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+At threshold 1.50 the corpus result is TP=56, FN=31, FP=0, TN=64. The only
+nonzero human score is 1.00 (one `not just ... but` occurrence in the Redis
+README), so the threshold leaves a 0.50 margin above the measured human maximum.
+The 31 FN are mostly documents written to exercise a different single mechanism
+(PR filler, chat residue, fingerprints, or diff anchoring), not independent
+co-occurring prose rhetoric.
+
+EN density design measurement: `it is worth noting that` remains a binary
+rhetoric hit because the corpus has 11 positive occurrences and zero human hits;
+density gating would only lose recall. The hard `not just X, but Y` form has a
+measured human-negative occurrence, so it is density-gated rather than binary.
+Sentence-opening `moreover/furthermore/additionally` and broad `in today's` are
+weak connectives and are also density-gated. Rejected measured folklore:
+em-dash density (stale), typographic quotes, and lexical `delve`/`tapestry`
+tells (trained out); `rather than` is too common in human technical writing.
 
 ## CI gate
 
@@ -162,6 +198,9 @@ same commit.
   but it is still provenance metadata rather than direct authorship evidence.
 - PR negative coverage uses real commit messages, not historical PR bodies;
   unverified-test and template-placeholder precision may differ in real PRs.
+- Aggregate-rule labels measure provenance separation, not a proof that every
+  AI positive contains the same construct mixture; its recall is therefore a
+  coverage measure for composite prose signals.
 - Borderline labels are marked in `note`; disagreements are printed, not hidden.
 - The comment corpus covers L1 comment rules; prose entries cover only the
   prose layer. Hooks, config, diff routing, native parity and other layers need

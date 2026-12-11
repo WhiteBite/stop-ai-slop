@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { dirname, join } from "node:path"
 import { deflateRawSync } from "node:zlib"
-import { checkProseText } from "../../skill/scripts/src/layers/prose/checks.mjs"
+import { AGGREGATE_SCORE_THRESHOLD, AGGREGATE_UNIFORMITY_WEIGHT, checkProseText, collectMaskedProseEntries, computeAggregateProseScore } from "../../skill/scripts/src/layers/prose/checks.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CORPUS_PATH = join(HERE, "corpus.json")
@@ -115,10 +115,14 @@ function measure() {
   const stats = new Map()
   const disagreements = []
   const rhythmRows = []
+  const aggregateRows = []
   for (const en of prose) {
     const opts = { ...(en.prose ?? {}) }
     if (opts.rhythm !== false) opts.rhythm = true
     const hits = checkProseText(en.file, en.lines.join("\n"), opts)
+    const maskedEntries = collectMaskedProseEntries(en.lines, opts)
+    const aggregate = computeAggregateProseScore(maskedEntries.map((entry) => entry.masked))
+    aggregateRows.push({ id: en.id, cohort: en.provenance === "author-generated-ai" ? "ai" : "human", ...aggregate })
     for (const [rule, label] of Object.entries(en.labels ?? {})) {
       if (!stats.has(rule)) stats.set(rule, blank())
       const fired = hits.some((h) => h.rule === rule)
@@ -156,11 +160,23 @@ function measure() {
   }
   const positives = prose.filter((en) => en.provenance === "author-generated-ai").length
   const negatives = prose.filter((en) => en.provenance?.startsWith("git-pre2022:")).length
+  const aiScores = aggregateRows.filter((row) => row.cohort === "ai").map((row) => row.score).sort((a, b) => a - b)
+  const humanScores = aggregateRows.filter((row) => row.cohort === "human").map((row) => row.score).sort((a, b) => a - b)
+  const aggregate = {
+    threshold: AGGREGATE_SCORE_THRESHOLD,
+    uniformityWeight: AGGREGATE_UNIFORMITY_WEIGHT,
+    ai: { ...summarize(aiScores), max: aiScores.at(-1) ?? null, scores: aiScores },
+    human: { ...summarize(humanScores), max: humanScores.at(-1) ?? null, scores: humanScores },
+    truePositivesAtThreshold: aiScores.filter((score) => score >= AGGREGATE_SCORE_THRESHOLD).length,
+    falsePositivesAtThreshold: humanScores.filter((score) => score >= AGGREGATE_SCORE_THRESHOLD).length,
+    maxZeroFpTruePositives: aiScores.filter((score) => score > (humanScores.at(-1) ?? Number.NEGATIVE_INFINITY)).length,
+  }
   return {
     baselineMeaning: "measured baseline, not a target",
     documents: { total: prose.length, aiPositives: positives, humanNegatives: negatives },
     rules,
     rhythm,
+    aggregate,
     disagreements,
   }
 }
@@ -179,6 +195,11 @@ function printReport(m) {
   for (const [metric, r] of Object.entries(m.rhythm)) {
     console.log(`${metric}: aiAll mean=${r.aiAll.mean?.toFixed(3) ?? "n/a"} aiSlop mean=${r.aiSlop.mean?.toFixed(3) ?? "n/a"} human mean=${r.human.mean?.toFixed(3) ?? "n/a"} AUC(all)=${r.aucLowerAiAllVsHuman?.toFixed(3) ?? "n/a"} AUC(slop)=${r.aucLowerAiSlopVsHuman?.toFixed(3) ?? "n/a"}`)
   }
+  const ag = m.aggregate
+  console.log(`\n== aggregate score (threshold ${ag.threshold.toFixed(2)}) ==`)
+  console.log(`AI scores: ${ag.ai.scores.map((v) => v.toFixed(2)).join(" ")}`)
+  console.log(`human scores: ${ag.human.scores.map((v) => v.toFixed(2)).join(" ")}`)
+  console.log(`AI median=${ag.ai.median?.toFixed(2) ?? "n/a"} human max=${ag.human.max?.toFixed(2) ?? "n/a"} TP=${ag.truePositivesAtThreshold} FP=${ag.falsePositivesAtThreshold} max-zero-FP-TP=${ag.maxZeroFpTruePositives}`)
   console.log(`\n${m.disagreements.length} label disagreements`)
 }
 

@@ -55,6 +55,10 @@ export const RU_DENSITY_PATTERNS = [
 
 export const DENSITY_MIN_WORDS = 30
 export const DENSITY_MIN_COUNT = 3
+export const AGGREGATE_SCORE_THRESHOLD = 1.5
+export const AGGREGATE_UNIFORMITY_WEIGHT = 0.5
+export const AGGREGATE_CV_MAX = 0.22
+export const AGGREGATE_MATTR_MAX = 0.55
 
 export const RU_NOUN_CHAIN_SUFFIX_RE = /(?:ни[еяюи]|ци[яюи]|ост[ьи]|инг[аеу]?)$/u
 export const RU_NOUN_CHAIN_MIN_RUN = 4
@@ -178,6 +182,71 @@ function chainRunLength(tokens, start) {
   return len
 }
 
+function regexCount(re, text) {
+  const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`
+  return (text.match(new RegExp(re.source, flags)) ?? []).length
+}
+
+function regexTest(re, text) {
+  return new RegExp(re.source, re.flags.replaceAll("g", "")).test(text)
+}
+
+function hasNounChain(line) {
+  const tokens = line.match(WORD_TOKEN_RE) ?? []
+  for (let t = 0; t < tokens.length; t++) {
+    const len = chainRunLength(tokens, t)
+    if (len >= RU_NOUN_CHAIN_MIN_RUN) return true
+    if (len > 0) t += len - 1
+  }
+  return false
+}
+
+export function computeAggregateProseScore(maskedLines) {
+  const text = maskedLines.join("\n")
+  const signals = new Set()
+  for (const pat of [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS]) {
+    if (maskedLines.some((line) => regexTest(pat.re, line))) signals.add(pat.tag)
+  }
+  for (const pat of [...EN_DENSITY_PATTERNS, ...RU_DENSITY_PATTERNS]) {
+    if (regexCount(pat.re, text) > 0) signals.add(pat.tag)
+  }
+  if (regexCount(HYPE_WORDS_RE, text) >= 2) signals.add("hype-density")
+  if (maskedLines.some(hasNounChain)) signals.add("ru-noun-chain")
+
+  let constructScore = 0
+  for (let i = 1; i <= signals.size; i++) constructScore += 1 / Math.sqrt(i)
+
+  const uniformity = []
+  const words = text.match(WORD_TOKEN_RE) ?? []
+  const sentences = text
+    .split(/[.!?]+(?:\s+|$)/)
+    .map((s) => (s.match(WORD_TOKEN_RE) ?? []).length)
+    .filter((n) => n >= 4)
+  if (sentences.length >= 8) {
+    const mean = sentences.reduce((a, b) => a + b, 0) / sentences.length
+    const variance = sentences.reduce((a, b) => a + (b - mean) ** 2, 0) / sentences.length
+    const cv = mean > 0 ? Math.sqrt(variance) / mean : 1
+    if (cv < AGGREGATE_CV_MAX) uniformity.push("cv")
+  }
+  const lowerWords = words.map((w) => w.toLowerCase())
+  const win = 50
+  if (lowerWords.length >= win * 2) {
+    let sumTtr = 0
+    const windows = lowerWords.length - win + 1
+    for (let i = 0; i < windows; i++) sumTtr += new Set(lowerWords.slice(i, i + win)).size / win
+    if (sumTtr / windows < AGGREGATE_MATTR_MAX) uniformity.push("mattr")
+  }
+
+  return {
+    score: constructScore + uniformity.length * AGGREGATE_UNIFORMITY_WEIGHT,
+    constructScore,
+    constructCount: signals.size,
+    uniformityCount: uniformity.length,
+    signals: [...signals],
+    uniformity,
+  }
+}
+
 export function computeDocumentFindings(rel, entries, lines, fileAllows) {
   const findings = []
   if (entries.length === 0) return findings
@@ -217,7 +286,31 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
       pushDoc("prose/noun-chain", e.idx, `ru-noun-chain: ${best} chained verbal nouns: ${chain.slice(0, 80)}`)
     }
   }
+
+  const aggregate = computeAggregateProseScore(entries.map((e) => e.masked))
+  if (aggregate.constructCount >= 1 && aggregate.score >= AGGREGATE_SCORE_THRESHOLD) {
+    const parts = [...aggregate.signals, ...aggregate.uniformity].join(",")
+    pushDoc(
+      "prose/ai-aggregate",
+      entries[0].idx,
+      `aggregate score ${aggregate.score.toFixed(2)} >= ${AGGREGATE_SCORE_THRESHOLD.toFixed(2)} (${aggregate.constructCount} constructs, ${aggregate.uniformityCount} uniformity): ${parts}`,
+    )
+  }
   return findings
+}
+
+export function collectMaskedProseEntries(lines, opts = {}) {
+  const bodyState = createMarkdownBodyState(lines)
+  const entries = []
+  const scissorsIndex = opts.commitMsg ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i] ?? ""
+    const trimmed = raw.trim()
+    if (markdownBodyStep(bodyState, i, trimmed) !== "body") continue
+    if (opts.commitMsg && !((scissorsIndex === -1 || i < scissorsIndex) && !trimmed.startsWith("#"))) continue
+    if (!trimmed.startsWith("#") && !trimmed.startsWith("|")) entries.push({ idx: i, masked: maskProseLine(raw, opts.protectTerms ?? []) })
+  }
+  return entries
 }
 
 export function checkProseText(rel, text, opts = {}) {
@@ -244,6 +337,7 @@ export function checkProseText(rel, text, opts = {}) {
   const bodyState = createMarkdownBodyState(lines)
   const proseBodyLines = []
   const proseBodyEntries = []
+  const proseEntryIndexes = new Set(collectMaskedProseEntries(lines, opts).map((entry) => entry.idx))
   const scissorsIndex = opts.commitMsg ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
   const isCommitArtifactLine = (idx) => !opts.commitMsg || ((scissorsIndex === -1 || idx < scissorsIndex) && !(lines[idx] ?? "").trim().startsWith("#"))
   let boldRun = []
@@ -271,7 +365,7 @@ export function checkProseText(rel, text, opts = {}) {
     }
 
     const masked = maskProseLine(raw, protectTerms)
-    if (!trimmed.startsWith("#") && !trimmed.startsWith("|")) {
+    if (proseEntryIndexes.has(i)) {
       proseBodyLines.push(masked)
       proseBodyEntries.push({ idx: i, masked })
     }

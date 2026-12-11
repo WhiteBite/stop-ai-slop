@@ -1593,12 +1593,20 @@ fn prose_scan(
         if let Some(path) = &options.input {
             let data = fs::read(root.join(path)).map_err(|e| e.to_string())?;
             let text = String::from_utf8_lossy(&data);
-            return Ok(Some(config.apply(prose_text(
+            let mut findings = prose_text(
                 path,
                 &text,
                 &prose_options,
                 options.rhythm || config.prose_rhythm,
-            )?)));
+            )?;
+            if options.commit_message {
+                findings.extend(slop_drift::meta::check_meta_artifact_text(
+                    path,
+                    &text,
+                    Some("commit"),
+                ));
+            }
+            return Ok(Some(config.apply(findings)));
         }
         if options.paths.len() == 1 && options.paths[0] == "." {
             let mut bytes = Vec::new();
@@ -1610,12 +1618,21 @@ fn prose_scan(
             } else {
                 "<commit-msg>"
             };
-            return Ok(Some(config.apply(prose_text(
+            let text = String::from_utf8_lossy(&bytes);
+            let mut findings = prose_text(
                 name,
-                &String::from_utf8_lossy(&bytes),
+                &text,
                 &prose_options,
                 options.rhythm || config.prose_rhythm,
-            )?)));
+            )?;
+            if options.commit_message {
+                findings.extend(slop_drift::meta::check_meta_artifact_text(
+                    name,
+                    &text,
+                    Some("commit"),
+                ));
+            }
+            return Ok(Some(config.apply(findings)));
         }
     }
     let mut files = BTreeSet::new();

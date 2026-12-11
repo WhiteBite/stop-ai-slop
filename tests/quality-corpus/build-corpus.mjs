@@ -36,6 +36,8 @@ function build() {
     ids.add(en.id)
     if (!Array.isArray(en.lines) || typeof en.file !== "string") throw new Error(`${en.id}: bad shape`)
     if (en.kind === "prose") {
+      if (en.provenance === "author-generated-ai") en.labels["prose/ai-aggregate"] = "slop"
+      if (en.provenance?.startsWith("git-pre2022:")) en.labels["prose/ai-aggregate"] = "clean"
       validateProse(en)
     } else {
       if (en.kind !== undefined) throw new Error(`${en.id}: unknown kind`)
