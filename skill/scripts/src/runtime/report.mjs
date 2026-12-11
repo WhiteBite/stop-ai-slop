@@ -95,6 +95,26 @@ function ruleMessageRaw(ruleId) {
   return hr !== null ? hr.message : ruleId
 }
 
+function transformInfo(ruleId, finding) {
+  const hr = findHarnessRule(ruleId)
+  if (hr === null) return null
+  const ruleTier = harnessRuleField(hr, "tier")
+  const recipes = harnessRuleField(hr, "transform")
+  if (!Array.isArray(recipes) || recipes.length === 0) return typeof ruleTier === "string" ? { tier: ruleTier } : null
+  const reason = String(finding.reason ?? "")
+  const tag = reason.split(":", 1)[0].trim()
+  const lower = reason.toLowerCase()
+  const matched = recipes.find((recipe) =>
+    (recipe.tags ?? []).some((candidate) =>
+      candidate === tag || (candidate.endsWith(":") && tag.startsWith(candidate)) || (candidate.length >= 8 && lower.includes(candidate.toLowerCase())),
+    ),
+  )
+  const recipe = matched ?? (recipes.length === 1 ? recipes[0] : null)
+  const tier = recipe?.tier ?? ruleTier
+  if (typeof tier !== "string" && recipe === null) return null
+  return { ...(recipe ?? {}), tier }
+}
+
 export function artifactUri(rel) {
   return String(rel)
     .replaceAll("\\", "/")
@@ -273,7 +293,10 @@ export function toAgentFormat(findings, opts = {}) {
       const tag = f.severity === "error" ? "E" : f.severity === "warning" ? "W" : "A"
       const reason = f.reason ? ` | ${sanitizeQuotedSnippet(f.reason, 60)}` : ""
       const fix = sanitizeQuotedSnippet(f.fixHint ?? ruleField(f.rule, "instead"), 70)
-      lines.push(`${i + 1}. ${tag} [${f.rule}] ${f.rel}:${f.lineNo}${reason}${fix ? ` -> ${fix}` : ""}`)
+      const transform = transformInfo(f.rule, f)
+      const tierTag = transform?.tier === undefined ? "" : ` tier=${transform.tier}`
+      const actionTag = transform?.action === undefined ? "" : ` action=${transform.action}`
+      lines.push(`${i + 1}. ${tag} [${f.rule}] ${f.rel}:${f.lineNo}${reason}${tierTag}${actionTag}${fix ? ` -> ${fix}` : ""}`)
     }
     const hidden = ordered.length - shown.length
     if (hidden > 0) lines.push(`+${hidden} more`)
@@ -303,6 +326,10 @@ T("agentDefaultIfBlocked")
     }
     if (why) out.push(T("agentWhyLabel", why))
     if (fix) out.push(T("agentFixLabel", fix))
+    const transform = transformInfo(f.rule, f)
+    if (typeof transform?.tier === "string") out.push(T("agentTierLabel", transform.tier))
+    if (typeof transform?.action === "string" && typeof transform?.guidance === "string") out.push(T("agentTransformLabel", transform.action, transform.guidance))
+    if (typeof transform?.before === "string" && typeof transform?.after === "string") out.push(T("agentExampleLabel", transform.before, transform.after))
     out.push(T("agentDoNotLabel", doNot))
     out.push(T("agentIfBlockedLabel", ifBlocked))
   }

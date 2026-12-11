@@ -85,6 +85,24 @@ fn formatting_matches_node() {
             "empty" => vec![],
             "sample" => sample.clone(),
             "warnings" => vec![sample[2].clone(), sample[4].clone()],
+            "prose" => vec![
+                Finding::new(
+                    "README.md",
+                    "prose/chat-artifact",
+                    Severity::Error,
+                    7,
+                    vec!["As an AI language model, I cannot guarantee this configuration.".into()],
+                )
+                .with_reason("en-as-ai-model: As an AI language model"),
+                Finding::new(
+                    "README.md",
+                    "prose/ai-rhetoric",
+                    Severity::Warning,
+                    3,
+                    vec!["It is worth noting that cache invalidation happens after writes.".into()],
+                )
+                .with_reason("throat-clearing: It is worth noting that"),
+            ],
             _ => panic!("unknown case"),
         };
         let lang = if f[2] == "en" {
@@ -119,7 +137,7 @@ fn formatting_matches_node() {
         );
         count += 1;
     }
-    assert_eq!(count, 42);
+    assert_eq!(count, 56);
 }
 
 #[test]

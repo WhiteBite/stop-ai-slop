@@ -209,7 +209,7 @@ const PROSE_TIER_RECIPES_RU = {
     tier: "agent",
     transform: [
       {
-        tags: ["throat-clearing", "ru-hollow"],
+        tags: ["throat-clearing", "ru-hollow", "ru-kancelyarit"],
         tier: "autofix",
         action: "delete-frame-keep-claim",
         frames: [
@@ -374,7 +374,7 @@ const PROSE_TIER_RECIPES_EN = {
     tier: "agent",
     transform: [
       {
-        tags: ["throat-clearing", "ru-hollow"],
+        tags: ["throat-clearing", "ru-hollow", "ru-kancelyarit"],
         tier: "autofix",
         action: "delete-frame-keep-claim",
         frames: [

@@ -9,6 +9,15 @@ pub use crate::sarif::to_sarif;
 use slop_core::{cmp_js_strings, Finding, Severity};
 use std::cmp::Ordering;
 
+pub struct TransformRecipe {
+    tags: &'static [&'static str],
+    tier: &'static str,
+    action: &'static str,
+    before: &'static str,
+    after: &'static str,
+    guidance: &'static str,
+}
+
 pub struct TextFields {
     message: &'static str,
     why: &'static str,
@@ -17,6 +26,8 @@ pub struct TextFields {
     ignore_when: &'static str,
     do_not: &'static str,
     if_blocked: &'static str,
+    tier: &'static str,
+    transform: &'static [TransformRecipe],
 }
 
 pub struct RuleText {
@@ -47,6 +58,34 @@ fn fields(id: &str, lang: Language) -> Option<&'static TextFields> {
         Language::En => &r.en,
         Language::Ru => &r.ru,
     })
+}
+
+fn transform_info<'a>(meta: Option<&'a TextFields>, finding: &Finding) -> Option<(&'a str, Option<&'a TransformRecipe>)> {
+    let meta = meta?;
+    if meta.tier.is_empty() && meta.transform.is_empty() {
+        return None;
+    }
+    let reason = finding.reason.as_deref().unwrap_or("");
+    let tag = reason.split(':').next().unwrap_or("").trim();
+    let lower = reason.to_lowercase();
+    let matched = meta.transform.iter().find(|recipe| {
+        recipe.tags.iter().any(|candidate| {
+            tag == *candidate
+                || (candidate.ends_with(':') && tag.starts_with(candidate))
+                || (candidate.len() >= 8 && lower.contains(&candidate.to_lowercase()))
+        })
+    });
+    let recipe = matched.or(if meta.transform.len() == 1 {
+        meta.transform.first()
+    } else {
+        None
+    });
+    let tier = recipe.map_or(meta.tier, |recipe| recipe.tier);
+    if tier.is_empty() && recipe.is_none() {
+        None
+    } else {
+        Some((tier, recipe))
+    }
 }
 
 /// Formats the documented rule, including Node-compatible unqualified IDs.
@@ -448,8 +487,15 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             } else {
                 format!(" -> {fix}")
             };
+            let transform = transform_info(meta, f);
+            let tier_tag = transform.map_or_else(String::new, |(tier, _)| {
+                if tier.is_empty() { String::new() } else { format!(" tier={tier}") }
+            });
+            let action_tag = transform.and_then(|(_, recipe)| recipe).map_or_else(String::new, |recipe| {
+                if recipe.action.is_empty() { String::new() } else { format!(" action={}", recipe.action) }
+            });
             out.push(format!(
-                "{}. {tag} [{}] {}:{}{reason}{fix}",
+                "{}. {tag} [{}] {}:{}{reason}{tier_tag}{action_tag}{fix}",
                 i + 1,
                 f.rule,
                 f.rel,
@@ -486,6 +532,19 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
         }
         if !fix.is_empty() {
             out.push(format!("FIX: {fix}"));
+        }
+        if let Some((tier, recipe)) = transform_info(meta, f) {
+            if !tier.is_empty() {
+                out.push(format!("TIER: {tier}"));
+            }
+            if let Some(recipe) = recipe {
+                if !recipe.action.is_empty() && !recipe.guidance.is_empty() {
+                    out.push(format!("TRANSFORM: {} — {}", recipe.action, recipe.guidance));
+                }
+                if !recipe.before.is_empty() && !recipe.after.is_empty() {
+                    out.push(format!("EXAMPLE: {} → {}", recipe.before, recipe.after));
+                }
+            }
         }
         let no = meta.filter(|m| !m.do_not.is_empty()).map_or_else(|| match opts.language {
             Language::En => "Do not rephrase the slop comment or add a blind ignore directive to bypass this rule.",

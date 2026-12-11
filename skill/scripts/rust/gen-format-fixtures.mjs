@@ -16,7 +16,11 @@ const sample = [
   { rel: "z.ts", lineNo: 7, rule: "ui/wcag-contrast", severity: "error", lines: ["color"], reason: "a".repeat(83) },
   { rel: "zz.ts", lineNo: 8, rule: "integrity/stub-todo", severity: "error", lines: [], reason: "a".repeat(76) + "😀abc", fixHint: "b".repeat(66) + "😀xyz" },
 ]
-const cases = [["empty", []], ["sample", sample], ["warnings", [sample[2], sample[4]]]]
+const prose = [
+  { rel: "README.md", lineNo: 7, rule: "prose/chat-artifact", severity: "error", lines: ["As an AI language model, I cannot guarantee this configuration."], reason: "en-as-ai-model: As an AI language model" },
+  { rel: "README.md", lineNo: 3, rule: "prose/ai-rhetoric", severity: "warning", lines: ["It is worth noting that cache invalidation happens after writes."], reason: "throat-clearing: It is worth noting that" },
+]
+const cases = [["empty", []], ["sample", sample], ["warnings", [sample[2], sample[4]]], ["prose", prose]]
 function generate() {
   const rows = ["# name\tformat\tlanguage\toptions\thex(Node output)"]
   for (const [name, findings] of cases) {
