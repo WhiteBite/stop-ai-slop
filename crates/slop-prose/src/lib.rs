@@ -52,6 +52,7 @@ local!(html_comment, r"<!--[\s\S]*?-->");
 local!(guillemet, r"«[^»]{1,120}»");
 local!(quotes, r#""[^"\n]{1,120}""#);
 local!(bold_bullet, r"^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]");
+local!(commit_scissors, r"^\s*#\s*-{8,}\s*>8\s*-{8,}");
 
 fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, Regex)> {
     data.iter()
@@ -469,6 +470,15 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
     let mut frontmatter = js_trim(lines[0]) == "---";
     let mut bullets = Vec::new();
     let mut prose_entries: Vec<(usize, String)> = Vec::new();
+    let scissors = if opts.commit_message {
+        lines.iter().position(|line| matches(commit_scissors(), line))
+    } else {
+        None
+    };
+    let commit_artifact_line = |i: usize, line: &str| {
+        !opts.commit_message
+            || (scissors.map_or(true, |cut| i < cut) && !js_trim(line).starts_with('#'))
+    };
     for (i, raw) in lines.iter().enumerate() {
         let trimmed = js_trim(raw);
         if frontmatter {
@@ -494,6 +504,10 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             continue;
         }
         if fence.is_some() {
+            continue;
+        }
+        if !commit_artifact_line(i, raw) {
+            flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
             continue;
         }
         let masked = mask(raw, opts.protect_terms);
@@ -640,13 +654,24 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
         }
     }
     flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
+    let artifact_entries: Vec<_> = lines
+        .iter()
+        .enumerate()
+        .filter(|(i, line)| commit_artifact_line(*i, line))
+        .collect();
+    let artifact_text = artifact_entries
+        .iter()
+        .map(|(_, line)| **line)
+        .collect::<Vec<_>>()
+        .join("\n");
     if (opts.pr_body || opts.commit_message)
-        && matches(pr_unverified(), text)
-        && !matches(pr_evidence(), text)
+        && matches(pr_unverified(), &artifact_text)
+        && !matches(pr_evidence(), &artifact_text)
     {
-        let idx = lines
+        let idx = artifact_entries
             .iter()
-            .position(|line| matches(pr_unverified(), line))
+            .find(|(_, line)| matches(pr_unverified(), line))
+            .map(|(i, _)| *i)
             .unwrap_or(0);
         push(
             &mut findings,
