@@ -67,7 +67,7 @@ fn has_independent_claim(rest: &str) -> bool {
             in_word = false;
         }
     }
-    if words < 2 {
+    if words < 3 {
         return false;
     }
     let lower = text.to_lowercase();

@@ -67,6 +67,24 @@
       "after": "The migration order:"
     },
     {
+      "id": "throat-en-emphasis-loss-documented",
+      "rule": "prose/ai-rhetoric",
+      "before": "It is worth noting that the rollback path is only tested on Linux.",
+      "after": "The rollback path is only tested on Linux."
+    },
+    {
+      "id": "adversarial-throat-two-word-rest",
+      "rule": "prose/ai-rhetoric",
+      "before": "It is worth noting that caching matters.",
+      "after": null
+    },
+    {
+      "id": "adversarial-sure-frame-two-words",
+      "rule": "prose/chat-artifact",
+      "before": "Sure, here is the output:",
+      "after": null
+    },
+    {
       "id": "policy-noautofix-copy-wrapper",
       "rule": "prose/ai-fingerprint",
       "before": "ChatGPT said: The gateway validates tokens.",

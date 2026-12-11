@@ -2617,7 +2617,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
                     action: "delete-frame-keep-claim",
                     before: "Стоит отметить, что кэш инвалидируется после записи.",
                     after: "Кэш инвалидируется после записи.",
-                    guidance: "Удалите только вводную рамку и сохраните предметное утверждение без переписывания; если после рамки нет самостоятельного утверждения, не исправляйте автоматически.",
+                    guidance: "Удалите только вводную рамку и сохраните предметное утверждение без переписывания; если после рамки нет самостоятельного утверждения, не исправляйте автоматически. Удаление рамки ослабляет эмфазу: если «важно/стоит отметить» несёт осмысленное предупреждение (риск, ограничение платформы), перепишите фразу вручную с явной маркировкой предостережения вместо механического вычитания.",
                 },
                 TransformRecipe {
                     tags: &["binary-contrast", "not-only-but-also", "ru-triad-negation", "not-merely"],
@@ -2653,7 +2653,7 @@ pub static RULE_TEXTS: &[RuleText] = &[
                     action: "delete-frame-keep-claim",
                     before: "It is worth noting that the cache is invalidated after writes.",
                     after: "The cache is invalidated after writes.",
-                    guidance: "Delete only the stock lead-in and preserve the substantive claim verbatim; if the frame carries the whole sentence, do not autofix it.",
+                    guidance: "Delete only the stock lead-in and preserve the substantive claim verbatim; if the frame carries the whole sentence, do not autofix it. Excision weakens emphasis: when the lead-in carries intentional caution (risk, platform limitation), rewrite the sentence by hand with an explicit warning marker instead of mechanical subtraction.",
                 },
                 TransformRecipe {
                     tags: &["binary-contrast", "not-only-but-also", "ru-triad-negation", "not-merely"],

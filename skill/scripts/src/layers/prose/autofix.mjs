@@ -65,7 +65,7 @@ function hasIndependentClaim(rest) {
   const text = rest.trim().replace(/^[)\]}"'»]+|[(\[{"'«]+$/g, "").trim()
   if (!/[.!?…]/.test(text) && !/[;:]\s*$/.test(text)) return false
   const words = text.match(/[\p{L}\p{N}]+/gu) ?? []
-  if (words.length < 2) return false
+  if (words.length < 3) return false
   if (/^(?:this\s+is\s+important|it\s+is\s+important|this\s+matters|это\s+(?:очень\s+)?важно)(?=$|[^\p{L}\p{N}_])/iu.test(text)) return false
   return true
 }
