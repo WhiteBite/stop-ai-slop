@@ -13,6 +13,7 @@ const NON_TESTS = new Map([
   ["tests/native-mcp/sdk-smoke.mjs", "manual smoke requiring <binary> and <sdk dir> arguments"],
   ["tests/quality-corpus/mine.mjs", "manual corpus rebuild; output mined.json is not committed"],
   ["tests/quality-corpus/extract-real.mjs", "manual corpus rebuild step requiring mined.json"],
+  ["tests/quality-corpus/extract-prose-negatives.mjs", "manual network refresh of pinned human-prose excerpts"],
   ["tests/quality-corpus/synthetic.mjs", "data module imported by build-corpus.mjs"],
 ])
 

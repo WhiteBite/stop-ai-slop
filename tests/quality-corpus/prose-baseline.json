@@ -1,0 +1,280 @@
+{
+ "baselineMeaning": "measured baseline, not a target",
+ "documents": {
+  "total": 148,
+  "aiPositives": 84,
+  "humanNegatives": 64
+ },
+ "rules": {
+  "prose/ai-density": {
+   "tp": 12,
+   "fn": 0,
+   "fp": 0,
+   "tn": 26,
+   "precision": 1,
+   "recall": 1,
+   "fpr": 0
+  },
+  "prose/ai-fingerprint": {
+   "tp": 7,
+   "fn": 0,
+   "fp": 0,
+   "tn": 141,
+   "precision": 1,
+   "recall": 1,
+   "fpr": 0
+  },
+  "prose/ai-rhetoric": {
+   "tp": 48,
+   "fn": 10,
+   "fp": 0,
+   "tn": 90,
+   "precision": 1,
+   "recall": 0.8275862068965517,
+   "fpr": 0
+  },
+  "prose/chat-artifact": {
+   "tp": 5,
+   "fn": 0,
+   "fp": 0,
+   "tn": 143,
+   "precision": 1,
+   "recall": 1,
+   "fpr": 0
+  },
+  "prose/diff-anchored-doc": {
+   "tp": 10,
+   "fn": 0,
+   "fp": 0,
+   "tn": 138,
+   "precision": 1,
+   "recall": 1,
+   "fpr": 0
+  },
+  "prose/noun-chain": {
+   "tp": 4,
+   "fn": 0,
+   "fp": 0,
+   "tn": 34,
+   "precision": 1,
+   "recall": 1,
+   "fpr": 0
+  },
+  "prose/pr-slop": {
+   "tp": 10,
+   "fn": 6,
+   "fp": 0,
+   "tn": 16,
+   "precision": 1,
+   "recall": 0.625,
+   "fpr": 0
+  },
+  "prose/rhythm-monotony": {
+   "tp": 16,
+   "fn": 0,
+   "fp": 1,
+   "tn": 87,
+   "precision": 0.9411764705882353,
+   "recall": 1,
+   "fpr": 0.011363636363636364
+  }
+ },
+ "rhythm": {
+  "cv": {
+   "aiAll": {
+    "n": 32,
+    "mean": 0.1869868190441923,
+    "median": 0.07554559565576033,
+    "p25": 0.07235357535631576,
+    "p75": 0.3037542866638538
+   },
+   "aiSlop": {
+    "n": 16,
+    "mean": 0.07394958550603804,
+    "median": 0.07235357535631576,
+    "p25": 0.07235357535631576,
+    "p75": 0.07554559565576033
+   },
+   "human": {
+    "n": 40,
+    "mean": 0.45428831808494197,
+    "median": 0.45590884432875073,
+    "p25": 0.3601123817155708,
+    "p75": 0.5267066096311517
+   },
+   "aucLowerAiAllVsHuman": 0.93046875,
+   "aucLowerAiSlopVsHuman": 1
+  },
+  "mattr": {
+   "aiAll": {
+    "n": 31,
+    "mean": 0.7273641016561647,
+    "median": 0.6056973293768513,
+    "p25": 0.48503816793893245,
+    "p75": 0.9207894736842107
+   },
+   "aiSlop": {
+    "n": 16,
+    "mean": 0.5453677486578918,
+    "median": 0.48503816793893245,
+    "p25": 0.48503816793893245,
+    "p75": 0.6056973293768513
+   },
+   "human": {
+    "n": 48,
+    "mean": 0.7734436403220816,
+    "median": 0.7749707602339179,
+    "p25": 0.7431292517006802,
+    "p75": 0.802906976744187
+   },
+   "aucLowerAiAllVsHuman": 0.519489247311828,
+   "aucLowerAiSlopVsHuman": 1
+  },
+  "deflate": {
+   "aiAll": {
+    "n": 56,
+    "mean": 0.3579167642901781,
+    "median": 0.41691616766467066,
+    "p25": 0.07818679647094615,
+    "p75": 0.5343228200371057
+   },
+   "aiSlop": {
+    "n": 16,
+    "mean": 0.073689400524899,
+    "median": 0.06948465547191662,
+    "p25": 0.06942053930005737,
+    "p75": 0.07792207792207792
+   },
+   "human": {
+    "n": 48,
+    "mean": 0.502528563102371,
+    "median": 0.5112847222222222,
+    "p25": 0.4856439704675964,
+    "p75": 0.532347504621072
+   },
+   "aucLowerAiAllVsHuman": 0.7142857142857143,
+   "aucLowerAiSlopVsHuman": 1
+  }
+ },
+ "disagreements": [
+  {
+   "id": "prose-pos-en-004",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-008",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-012",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-016",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-028",
+   "rule": "prose/pr-slop",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-en-028",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-025",
+   "rule": "prose/pr-slop",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-027",
+   "rule": "prose/pr-slop",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-028",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-029",
+   "rule": "prose/pr-slop",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-030",
+   "rule": "prose/pr-slop",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-031",
+   "rule": "prose/pr-slop",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-001",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-002",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-003",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-004",
+   "rule": "prose/ai-rhetoric",
+   "label": "slop",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-neg-doc-007",
+   "rule": "prose/rhythm-monotony",
+   "label": "clean",
+   "fired": true,
+   "reason": "high prose repetitiveness (DEFLATE ratio=0.30 < 0.36)"
+  }
+ ]
+}

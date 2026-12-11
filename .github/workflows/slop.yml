@@ -131,6 +131,7 @@ jobs:
       - run: node skill/scripts/gen-schema.mjs --check
       - run: node tests/quality-corpus/build-corpus.mjs --check
       - run: node skill/scripts/ci-annotate.mjs node tests/quality-corpus/score.mjs --check
+      - run: node skill/scripts/ci-annotate.mjs node tests/quality-corpus/score-prose.mjs --check
       - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/backlog-inventory.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/windows-paths.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/reference-links/ci-annotate.mjs
