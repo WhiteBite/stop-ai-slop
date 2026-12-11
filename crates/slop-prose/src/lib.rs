@@ -163,7 +163,15 @@ fn mask(line: &str, protect_terms: &[String]) -> String {
     }
     out
 }
-fn parse_allow(line: &str) -> Option<HashSet<String>> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AllowKind {
+    Alias,
+    Line,
+    Next,
+    File,
+}
+
+fn parse_allow(line: &str) -> Option<(HashSet<String>, AllowKind)> {
     let units: Vec<_> = line.encode_utf16().collect();
     let m = allow().find_from_ucs2(&units, 0).next()?;
     let body = m
@@ -173,23 +181,43 @@ fn parse_allow(line: &str) -> Option<HashSet<String>> {
         .next()
         .map(|r| String::from_utf16_lossy(&units[r]))
         .unwrap_or_default();
+    let lower = line.to_lowercase();
+    let kind = if lower.contains("stop-ai-slop-ignore-next-line") {
+        AllowKind::Next
+    } else if lower.contains("stop-ai-slop-ignore-line") {
+        AllowKind::Line
+    } else if lower.contains("stop-ai-slop-ignore-file") {
+        AllowKind::File
+    } else {
+        AllowKind::Alias
+    };
     let body = js_trim(&body).split("--").next().unwrap_or_default();
     let body = js_trim(body);
     if body.is_empty() {
-        return Some(HashSet::from(["*".to_owned()]));
+        return None;
     }
-    Some(
+    Some((
         body.split(|ch| js_whitespace(ch) || ch == ',')
             .filter(|v| !v.is_empty())
             .map(str::to_owned)
             .collect(),
-    )
+        kind,
+    ))
 }
 fn allowed(lines: &[&str], i: usize, rule: &str, file: &HashSet<String>) -> bool {
     let includes = |set: &HashSet<String>| set.contains("*") || set.contains(rule);
-    includes(file)
-        || parse_allow(lines[i]).is_some_and(|set| includes(&set))
-        || (i > 0 && parse_allow(lines[i - 1]).is_some_and(|set| includes(&set)))
+    if includes(file) {
+        return true;
+    }
+    if parse_allow(lines[i]).is_some_and(|(set, kind)| {
+        matches!(kind, AllowKind::Line | AllowKind::Alias) && includes(&set)
+    }) {
+        return true;
+    }
+    i > 0
+        && parse_allow(lines[i - 1]).is_some_and(|(set, kind)| {
+            matches!(kind, AllowKind::Next | AllowKind::Alias) && includes(&set)
+        })
 }
 fn push(
     findings: &mut Vec<Finding>,
@@ -461,7 +489,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             .to_ascii_lowercase()
             .contains("stop-ai-slop-ignore-file")
         {
-            if let Some(tokens) = parse_allow(line) {
+            if let Some((tokens, _)) = parse_allow(line) {
                 file.extend(tokens);
             }
         }

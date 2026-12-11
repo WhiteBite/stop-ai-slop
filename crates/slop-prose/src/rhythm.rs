@@ -82,7 +82,7 @@ fn is_exempt(rel: &str, text: &str) -> bool {
         line.to_ascii_lowercase()
             .contains("stop-ai-slop-ignore-file")
             && super::parse_allow(line)
-                .is_some_and(|s| s.contains("*") || s.contains("prose/rhythm-monotony"))
+                .is_some_and(|(s, _)| s.contains("*") || s.contains("prose/rhythm-monotony"))
     })
 }
 /// Runs rhythm checks with an injected raw-DEFLATE length provider.
