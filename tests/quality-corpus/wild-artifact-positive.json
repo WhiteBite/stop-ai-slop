@@ -1434,7 +1434,7 @@
   "labels": {
    "prose/ai-aggregate": "slop"
   },
-  "lang": "en",
+  "lang": "other",
   "register": "markdown-doc",
   "prose": {
    "rhythm": true
@@ -3450,7 +3450,7 @@
   "labels": {
    "prose/ai-aggregate": "slop"
   },
-  "lang": "en",
+  "lang": "other",
   "register": "readme",
   "prose": {
    "rhythm": true
