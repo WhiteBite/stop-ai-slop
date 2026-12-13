@@ -174,14 +174,21 @@ fn replace_matches(re: &JsRegex, text: &str) -> String {
     out.extend_from_slice(&units[offset..]);
     String::from_utf16_lossy(&out)
 }
+// smart typography is canonicalized only in the masked matching copy; reporting lines stay original
+fn normalize_prose_typography(line: &str) -> String {
+    line.replace(['‘', '’', 'ʼ', '＇'], "'")
+        .replace(['“', '”', '„', '‟'], "\"")
+        .replace(['‒', '―'], "—")
+}
+
 fn mask(line: &str, protect_terms: &[String]) -> String {
-    let mut out = line.to_owned();
+    let mut out = normalize_prose_typography(line);
     for re in [inline_code(), url(), html_comment(), guillemet(), quotes()] {
         out = replace_matches(re, &out);
     }
     for term in protect_terms {
         if !term.is_empty() {
-            out = out.replace(term, " ");
+            out = out.replace(&normalize_prose_typography(term), " ");
         }
     }
     out
@@ -330,9 +337,9 @@ fn flush_bullets(
     run.clear();
 }
 
-fn add_signal(signals: &mut Vec<String>, tag: &str) {
-    if !signals.iter().any(|seen| seen == tag) {
-        signals.push(tag.to_owned());
+fn add_signal(signals: &mut Vec<(String, f64)>, tag: &str, weight: f64) {
+    if !signals.iter().any(|(seen, _)| seen == tag) {
+        signals.push((tag.to_owned(), weight));
     }
 }
 fn tokens(text: &str) -> Vec<String> {
@@ -431,41 +438,171 @@ struct AggregateScore {
     uniformity_count: usize,
     parts: Vec<String>,
 }
-fn aggregate_score(masked_lines: &[String]) -> AggregateScore {
-    let doc = masked_lines.join("\n");
-    let mut signals = Vec::new();
-    for (tag, re) in rhetoric() {
-        if masked_lines.iter().any(|line| matches(re, line)) {
-            add_signal(&mut signals, tag);
+fn is_soft_wrappable_prose_line(masked: &str) -> bool {
+    let trimmed = js_trim(masked);
+    if trimmed.is_empty() {
+        return false;
+    }
+    let chars: Vec<char> = trimmed.chars().collect();
+    if chars[0] == '>' {
+        return false;
+    }
+    if matches!(chars[0], '-' | '*' | '+') && chars.get(1).is_some_and(|c| js_whitespace(*c)) {
+        return false;
+    }
+    if chars[0].is_ascii_digit() {
+        let mut i = 0;
+        while i < chars.len() && chars[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i < chars.len() && matches!(chars[i], '.' | ')') && chars.get(i + 1).is_some_and(|c| js_whitespace(*c)) {
+            return false;
         }
     }
-    for (tag, re, _, _) in density_patterns() {
-        if count_matches(re, &doc) > 0 {
-            add_signal(&mut signals, tag);
+    true
+}
+
+struct LogicalEntry {
+    idx: usize,
+    end_idx: usize,
+    masked: String,
+    // (line idx, start, end) in utf16 units within the joined text
+    segments: Vec<(usize, usize, usize)>,
+}
+
+// plain soft-wrapped Markdown lines join into one logical paragraph; findings keep the first physical line
+fn join_soft_wrapped_prose_entries(entries: &[(usize, String)]) -> Vec<LogicalEntry> {
+    let mut groups = Vec::new();
+    let mut current: Option<LogicalEntry> = None;
+    let utf16_len = |s: &str| s.encode_utf16().count();
+    for (idx, masked) in entries {
+        let piece = js_trim(masked);
+        let wrappable = is_soft_wrappable_prose_line(masked);
+        let contiguous = current.as_ref().is_some_and(|cur| *idx == cur.end_idx + 1);
+        if !wrappable || !contiguous {
+            if let Some(cur) = current.take() {
+                groups.push(cur);
+            }
+            if !wrappable {
+                continue;
+            }
+        }
+        if current.is_none() {
+            current = Some(LogicalEntry {
+                idx: *idx,
+                end_idx: *idx,
+                masked: String::new(),
+                segments: Vec::new(),
+            });
+        }
+        let cur = current.as_mut().expect("current entry");
+        let start = if cur.masked.is_empty() { 0 } else { utf16_len(&cur.masked) + 1 };
+        if start > 0 {
+            cur.masked.push(' ');
+        }
+        cur.masked.push_str(piece);
+        cur.segments.push((*idx, start, start + utf16_len(piece)));
+        cur.end_idx = *idx;
+    }
+    if let Some(cur) = current.take() {
+        groups.push(cur);
+    }
+    groups
+}
+
+fn soft_wrapped_rhetoric_hits(entries: &[(usize, String)], direct_hit_lines: &HashSet<usize>) -> Vec<(usize, String, String)> {
+    let mut hits = Vec::new();
+    for entry in join_soft_wrapped_prose_entries(entries) {
+        for (tag, re) in rhetoric() {
+            if patterns::AGGREGATE_ONLY_RHETORIC_TAGS.contains(&tag.as_str()) {
+                continue;
+            }
+            let units: Vec<u16> = entry.masked.encode_utf16().collect();
+            let Some(m) = re.first(&units) else {
+                continue;
+            };
+            let start = m.range.start;
+            let end = m.range.end;
+            let involved: Vec<_> = entry
+                .segments
+                .iter()
+                .filter(|(_, s, e)| start < *e && end > *s)
+                .collect();
+            if involved.len() < 2 || involved.iter().any(|(li, _, _)| direct_hit_lines.contains(li)) {
+                continue;
+            }
+            let first = entry
+                .segments
+                .iter()
+                .find(|(_, s, e)| start >= *s && start < *e)
+                .unwrap_or(involved[0]);
+            let matched_text = String::from_utf16_lossy(&units[m.range.clone()]);
+            hits.push((first.0, tag.clone(), matched_text));
+            break;
+        }
+    }
+    hits
+}
+
+fn density_signal_weight(count: usize, threshold: u32, per: u32, word_count: usize) -> f64 {
+    if count == 0 || word_count == 0 {
+        return 0.0;
+    }
+    let rate_intensity = (count as f64 * f64::from(per)) / (f64::from(threshold) * word_count as f64);
+    let count_intensity = count as f64 / patterns::DENSITY_MIN_COUNT as f64;
+    rate_intensity
+        .min(count_intensity)
+        .min(patterns::AGGREGATE_DENSITY_MAX_WEIGHT)
+}
+
+fn aggregate_score(masked_lines: &[String]) -> AggregateScore {
+    let doc = masked_lines.join("\n");
+    let words = tokens(&doc);
+    let mut signals: Vec<(String, f64)> = Vec::new();
+    for (tag, re) in rhetoric() {
+        // worth-mentioning overlaps throat-clearing on the same match; counting both double-scores one construct
+        if tag == "en-measured-strong:worth-mentioning"
+            && signals.iter().any(|(seen, _)| seen == "throat-clearing")
+        {
+            continue;
+        }
+        if masked_lines.iter().any(|line| matches(re, line)) {
+            add_signal(&mut signals, tag, 1.0);
+        }
+    }
+    for (tag, re, threshold, per) in density_patterns() {
+        let weight = density_signal_weight(count_matches(re, &doc), *threshold, *per, words.len());
+        if weight > 0.0 {
+            add_signal(&mut signals, tag, weight);
         }
     }
     if lexical_density(masked_lines).fired {
-        add_signal(&mut signals, "en-lexical-density");
+        add_signal(&mut signals, "en-lexical-density", 1.0);
     }
     if count_matches(hype(), &doc) >= 2 {
-        add_signal(&mut signals, "hype-density");
+        add_signal(&mut signals, "hype-density", 1.0);
     }
     if masked_lines
         .iter()
         .any(|line| best_noun_chain(&tokens(line)).0 >= patterns::RU_NOUN_CHAIN_MIN_RUN)
     {
-        add_signal(&mut signals, "ru-noun-chain");
+        add_signal(&mut signals, "ru-noun-chain", 1.0);
     }
 
-    let construct_score: f64 = (1..=signals.len()).map(|i| 1.0 / (i as f64).sqrt()).sum();
+    let mut ranked: Vec<f64> = signals.iter().map(|(_, weight)| *weight).collect();
+    ranked.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+    let construct_score: f64 = ranked
+        .iter()
+        .enumerate()
+        .map(|(i, weight)| weight / ((i + 1) as f64).sqrt())
+        .sum();
     let mut uniformity = Vec::new();
-    let words = tokens(&doc);
     let sentence_lengths: Vec<_> = split_sentences(&doc)
         .into_iter()
         .map(|sentence| tokens(sentence).len())
         .filter(|len| *len >= 4)
         .collect();
-    if sentence_lengths.len() >= 8 {
+    if words.len() >= patterns::PROSE_RHYTHM_MIN_WORDS && sentence_lengths.len() >= 8 {
         let mean = sentence_lengths.iter().sum::<usize>() as f64 / sentence_lengths.len() as f64;
         let variance = sentence_lengths
             .iter()
@@ -493,7 +630,7 @@ fn aggregate_score(masked_lines: &[String]) -> AggregateScore {
         }
     }
 
-    let mut parts = signals.clone();
+    let mut parts: Vec<String> = signals.iter().map(|(tag, _)| tag.clone()).collect();
     parts.extend(uniformity.iter().cloned());
     AggregateScore {
         score: construct_score + uniformity.len() as f64 * patterns::AGGREGATE_UNIFORMITY_WEIGHT,
@@ -540,6 +677,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
     let mut frontmatter = js_trim(lines[0]) == "---";
     let mut bullets = Vec::new();
     let mut prose_entries: Vec<(usize, String)> = Vec::new();
+    let mut direct_rhetoric_hit_lines = HashSet::new();
     let scissors = if opts.commit_message {
         lines
             .iter()
@@ -605,6 +743,10 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             }
         }
         for (tag, re) in rhetoric() {
+            // aggregate-only tells are too weak alone: they feed prose/ai-aggregate but never fire directly
+            if patterns::AGGREGATE_ONLY_RHETORIC_TAGS.contains(&tag.as_str()) {
+                continue;
+            }
             if let Some(hit) = matched(re, &masked) {
                 let snippet = String::from_utf16_lossy(
                     &js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>(),
@@ -618,6 +760,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     i,
                     format!("{tag}: {snippet}"),
                 );
+                direct_rhetoric_hit_lines.insert(i);
                 break;
             }
         }
@@ -726,6 +869,18 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
         }
     }
     flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
+    for (idx, tag, hit) in soft_wrapped_rhetoric_hits(&prose_entries, &direct_rhetoric_hit_lines) {
+        let snippet = String::from_utf16_lossy(&js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>());
+        push(
+            &mut findings,
+            &rel,
+            &lines,
+            &file,
+            "prose/ai-rhetoric",
+            idx,
+            format!("{tag}: {snippet}"),
+        );
+    }
     let artifact_entries: Vec<_> = lines
         .iter()
         .enumerate()
@@ -760,7 +915,9 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             .iter()
             .map(|(_, masked)| masked.clone())
             .collect();
-        let doc = masked_lines.join("\n");
+        let logical_entries = join_soft_wrapped_prose_entries(&prose_entries);
+        let logical_masked: Vec<_> = logical_entries.iter().map(|entry| entry.masked.clone()).collect();
+        let doc = logical_masked.join("\n");
         let doc_units: Vec<_> = doc.encode_utf16().collect();
         let word_count = word_tokens().ranges(&doc_units).len();
         if word_count >= patterns::DENSITY_MIN_WORDS {
@@ -771,14 +928,18 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 {
                     continue;
                 }
-                if let Some((idx, _)) = prose_entries.iter().find(|(_, m)| matches(re, m)) {
+                if let Some(idx) = logical_entries
+                    .iter()
+                    .find(|entry| matches(re, &entry.masked))
+                    .map(|entry| entry.idx)
+                {
                     push(
                         &mut findings,
                         &rel,
                         &lines,
                         &file,
                         "prose/ai-density",
-                        *idx,
+                        idx,
                         format!(
                             "{tag}: {count} occurrences in {word_count} words (>= {threshold} per {per})"
                         ),
@@ -841,7 +1002,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 );
             }
         }
-        let aggregate = aggregate_score(&masked_lines);
+        let aggregate = aggregate_score(&logical_masked);
         if aggregate.construct_count >= 1 && aggregate.score >= patterns::AGGREGATE_SCORE_THRESHOLD
         {
             push(
