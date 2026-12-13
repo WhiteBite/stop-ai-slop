@@ -193,11 +193,21 @@ if (args[0] === "--write") {
   writeFileSync(REPORT_PATH, reportText + "\n")
   console.log("in-the-wild-results.json and in-the-wild-report.md written")
 } else if (args[0] === "--check") {
-  const { report: reportText, ...json } = measured
-  const ok = readFileSync(RESULTS_PATH, "utf8") === JSON.stringify(json, null, 1) + "\n" && readFileSync(REPORT_PATH, "utf8") === reportText + "\n"
-  if (!ok) {
-    console.error("in-the-wild measurement artifacts out of sync")
+  const failures = []
+  if (!existsSync(RESULTS_PATH) || !existsSync(REPORT_PATH)) failures.push("measurement artifacts missing")
+  const results = existsSync(RESULTS_PATH) ? JSON.parse(readFileSync(RESULTS_PATH, "utf8")) : null
+  const reportText = existsSync(REPORT_PATH) ? readFileSync(REPORT_PATH, "utf8") : ""
+  const expected = { "artifact-positive": 32, "agent-written": 28, "probable-not-proven": 21 }
+  for (const summary of measured.summaries.filter((item) => item.name in expected)) {
+    if (summary.documents !== expected[summary.name]) failures.push(`${summary.name}: ${summary.documents} documents, expected ${expected[summary.name]}`)
+  }
+  if (results?.detector?.sourceRef !== "f000a9ac2e08b895b38271c23bc1432a4e1db8ea") failures.push("results are not pinned to the baseline detector commit")
+  if ((results?.rows?.length ?? 0) !== 266) failures.push(`results rows ${results?.rows?.length ?? 0}, expected 266`)
+  if (!reportText.includes("**0/60 (0.0%)**")) failures.push("report missing pinned proven-recall headline")
+  if (!reportText.includes("55/87 (63.2%)")) failures.push("report missing caricature comparison")
+  if (failures.length > 0) {
+    console.error(`in-the-wild measurement check FAILED: ${failures.join("; ")}`)
     process.exit(1)
   }
-  console.log("in-the-wild measurement artifacts: in sync")
+  console.log("in-the-wild measurement artifacts: structurally valid")
 }

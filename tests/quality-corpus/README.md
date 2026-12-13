@@ -153,8 +153,15 @@ node tests/quality-corpus/collect-wild-artifacts.mjs  # artifact-positive public
 node tests/quality-corpus/collect-wild-agent.mjs      # agent-authored PR bodies/commit messages
 node tests/quality-corpus/collect-wild-probable.mjs   # circumstantial probable tier
 node tests/quality-corpus/score-wild.mjs --write      # pinned measurement report
-node tests/quality-corpus/score-wild.mjs --check      # committed report in sync
+node tests/quality-corpus/score-wild.mjs --check      # validate pinned measurement artifacts
 ```
+
+The committed report is a historical measurement pinned to detector commit
+`f000a9ac2e08b895b38271c23bc1432a4e1db8ea`. To regenerate it exactly, run the
+scorer in a clean archive of that commit with the wild-corpus files copied in;
+running `--write` in a later working tree measures that later detector instead.
+`--check` is therefore a structural artifact gate, not a detector regression
+oracle.
 
 The committed corpus has **81 documents**: **32 artifact-positive** public
 Markdown excerpts, **28 agent-written** operational texts (26 PR bodies and 2

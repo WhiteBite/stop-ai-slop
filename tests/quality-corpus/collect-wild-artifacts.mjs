@@ -128,7 +128,12 @@ async function main() {
         failures.push(`${blob.repo}:${blob.path}: too little prose`)
         return
       }
-      const evidence = artifacts.slice(0, 4).map((artifact) => ({ type: artifact.type, line: artifact.line, excerpt: artifact.excerpt }))
+      const evidence = artifacts.slice(0, 4).map((artifact) => ({
+        type: artifact.type,
+        line: artifact.line,
+        excerpt: artifact.excerpt,
+        occurrences: artifact.type === "chatgpt-share-url" ? (text.match(/utm_source=chatgpt\.com/gi) ?? []).length : artifacts.filter((item) => item.type === artifact.type).length,
+      }))
       selected.push({
         id: `wild-artifact-${String(selected.length + 1).padStart(3, "0")}`,
         kind: "prose",
