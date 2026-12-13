@@ -24,6 +24,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: node skill/scripts/ci-annotate.mjs node skill/scripts/scan.mjs --self-test
       - run: node skill/scripts/gen-oracle.mjs --check
+      - run: node skill/scripts/ci-annotate.mjs node tests/oracle/adversarial-prose.mjs
       - run: node skill/scripts/rust/gen-skill-version.mjs --check
       - run: node skill/scripts/ci-annotate.mjs node tests/skill-install/test.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/harness-install/test.mjs
