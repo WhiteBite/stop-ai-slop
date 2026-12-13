@@ -102,43 +102,118 @@ a Kotlin regex) — suspected false positives kept as probes.
 
 ## Prose coverage
 
-Current prose corpus: **151 documents** — **87 AI positives** (41 EN, 46 RU)
-and **64 human negatives** (48 documentation excerpts, 16 commit messages).
-Positive registers cover README sections, documentation paragraphs, blog-like
-text, PR descriptions and commit messages. Negative documentation comes from
-Express, Flask, Gin, Tokio, Redis and Vue pre-2022 documentation; negative
-commit messages come from the same pinned repository histories.
+Current prose corpus: **185 documents** — **87 AI positives** (41 EN, 46 RU)
+and **98 human negatives** (88 EN, 10 RU). Positive registers cover README
+sections, documentation paragraphs, blog-like text, PR descriptions and commit
+messages. Negative registers cover documentation, README files, commit
+messages, international project documentation, marketing pages, tutorials,
+Russian reference prose and GitHub issue bodies.
 
-## Measured prose baseline (Node engine)
+The diverse-negative batch contributes 34 pre-2022 documents: 7 international
+project documentation excerpts, 8 marketing excerpts, 2 conversational tutorial
+excerpts, 10 Russian reference excerpts and 7 issue bodies. Provenance makes AI
+authorship unlikely; it is not direct authorship proof.
+
+## External validation headline
+
+`score-external.mjs` is the least circular prose measurement in this repository.
+It evaluates only the composite `prose/ai-aggregate` rule on externally labeled
+RAID train rows (`attack=none`) and HC3 English comparison answers. The RAID
+extractor queries all eight train domains, but the Hugging Face dataset-viewer
+filter API indexes only the first part of train. In the current conversion the
+available rows cover abstracts, books, news and poetry; reviews, reddit, recipes
+and wiki return zero rows although they exist in the full source dataset. HC3 is
+QA-style ChatGPT-era text, and RAID is a detector benchmark rather than
+documentation prose. Read recall here as a weak lower bound for this
+repository's prose surface, not as a production recall estimate.
+
+| slice | AI docs | human docs | TP | FN | FP | TN | recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| overall | 294 | 220 | 2 | 292 | 0 | 220 | 0.7% |
+| RAID | 234 | 160 | 2 | 232 | 0 | 160 | 0.9% |
+| HC3 | 60 | 60 | 0 | 60 | 0 | 60 | 0.0% |
+
+Both composite alarms were correct RAID rows, so the 2/2 alarm count is not a
+stable precision estimate. The useful precision evidence is narrower: no
+composite alarm appeared in 220 externally labeled human documents. That is an
+observed zero on a clustered benchmark sample, not proof that the production
+false-positive rate is zero. Detailed rows are in
+`external-validation-results.json`. Re-running the pinned extraction currently
+reproduces the 514-document corpus byte-for-byte, but the live dataset-viewer
+API is not an immutable mirror and future regeneration must review the diff.
+
+## Internal prose corpus measurement
 
 Baseline artifact: `prose-baseline.json`, generated from the committed Node
-detector. These numbers are a measured baseline, **not a target**.
+detector. These numbers are a measured baseline, **not a target**. Per-construct
+rows measure agreement with labels that were written to exercise those
+constructs; they validate the oracle and regression behavior, not independent
+real-world detection. TN cells include AI-written documents that are negative
+for the named construct, so the corpus FPR in scorer output is not a pure
+human-text false-positive rate.
 
-| rule | TP | FN | FP | TN | precision | recall | FPR |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| prose/ai-aggregate | 59 | 28 | 0 | 64 | 100.0% | 67.8% | 0.0% |
-| prose/ai-density | 30 | 0 | 0 | 113 | 100.0% | 100.0% | 0.0% |
-| prose/ai-fingerprint | 7 | 0 | 0 | 144 | 100.0% | 100.0% | 0.0% |
-| prose/ai-rhetoric | 53 | 2 | 0 | 96 | 100.0% | 96.4% | 0.0% |
-| prose/chat-artifact | 5 | 0 | 0 | 146 | 100.0% | 100.0% | 0.0% |
-| prose/diff-anchored-doc | 10 | 0 | 0 | 141 | 100.0% | 100.0% | 0.0% |
-| prose/noun-chain | 4 | 0 | 0 | 36 | 100.0% | 100.0% | 0.0% |
-| prose/pr-slop | 16 | 0 | 0 | 16 | 100.0% | 100.0% | 0.0% |
-| prose/rhythm-monotony | 16 | 0 | 1 | 80 | 94.1% | 100.0% | 1.2% |
+| construct rule | TP | FN | FP | TN |
+| --- | ---: | ---: | ---: | ---: |
+| prose/ai-density | 30 | 0 | 1 | 146 |
+| prose/ai-fingerprint | 7 | 0 | 0 | 178 |
+| prose/ai-rhetoric | 53 | 2 | 0 | 130 |
+| prose/chat-artifact | 5 | 0 | 0 | 180 |
+| prose/diff-anchored-doc | 10 | 0 | 0 | 175 |
+| prose/noun-chain | 4 | 0 | 0 | 46 |
+| prose/pr-slop | 16 | 0 | 0 | 16 |
+| prose/rhythm-monotony | 16 | 0 | 2 | 113 |
 
-Rhythm-signal separation, lower values treated as AI-like:
+`prose/diff-anchored-doc` has no positive document in the current holdout cell;
+small per-split cells are visible in `score-prose.mjs` output and should not be
+read as stable rates.
+
+### Composite separation on the internal corpus
+
+`prose/ai-aggregate` labels derive from provenance. This table therefore
+measures separation between curator-written AI documents and pinned human
+documents; it is not independent authorship-detection evidence.
+
+| split | AI docs | human docs | TP | FN | FP | TN | recall | human max score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| all | 87 | 98 | 55 | 32 | 0 | 98 | 63.2% | 1.47 |
+| dev | 58 | 66 | 37 | 21 | 0 | 66 | 63.8% | 1.47 |
+| holdout | 29 | 32 | 18 | 11 | 0 | 32 | 62.1% | 0.33 |
+
+The 32 misses are mostly documents written to exercise one other mechanism:
+PR filler, chat residue, fingerprints, diff anchoring, or RU noun chains. The
+composite rule is designed for co-occurring prose evidence, so those misses are
+coverage limits rather than contradictions of the per-construct labels.
+
+### Diverse-negative false positives
+
+The 34-document diverse batch has **zero composite false positives** at
+threshold 1.50. It has two labeled rule false positives, both on the same
+Russian Wikipedia Python excerpt (`prose-neg-diverse-022`):
+
+- `prose/ai-density`: five occurrences of `является/являются` in 216 words.
+- `prose/rhythm-monotony`: DEFLATE ratio 0.36 at the boundary.
+
+That excerpt reaches composite score 1.47, only 0.03 below threshold. Two other
+Russian reference excerpts score 1.33 and 0.90 through ordinary reference verbs
+such as `является`, `позволяет` and `обеспечивает`. This is the clearest
+current precision risk: encyclopedic Russian prose can resemble the composite
+signal even when no alarm fires.
+
+### Rhythm-signal separation
+
+Lower values are treated as AI-like:
 
 | signal | AI-all mean | AI-slop mean | human mean | AUC all-AI vs human | AUC rhythm-slop vs human |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sentence-length CV | 0.187 | 0.074 | 0.454 | 0.930 | 1.000 |
-| MATTR-50 | 0.727 | 0.545 | 0.773 | 0.519 | 1.000 |
-| DEFLATE ratio | 0.346 | 0.074 | 0.503 | 0.680 | 1.000 |
+| sentence-length CV | 0.187 | 0.074 | 0.451 | 0.928 | 1.000 |
+| MATTR-50 | 0.727 | 0.545 | 0.798 | 0.530 | 1.000 |
+| DEFLATE ratio | 0.346 | 0.074 | 0.502 | 0.697 | 1.000 |
 
 The perfect rhythm-slop AUC is an artifact of the intentionally repetitive
 positive batch. The more informative all-AI comparison is weaker: MATTR is
-essentially random (0.519), DEFLATE is modest (0.714), and CV looks strong but
-is inflated by templated positive generation. One human Gin README excerpt is
-a rhythm false positive.
+essentially random (0.530), DEFLATE is modest (0.697), and CV is inflated by
+templated positive generation. One human Gin README excerpt and one Russian
+reference excerpt are rhythm false positives.
 
 ## Aggregate prose scoring calibration
 
@@ -149,21 +224,16 @@ saturating weights `sum(1/sqrt(rank))`. Low sentence-length CV and low MATTR-50
 add 0.5 each, but a finding requires at least one construct signal; stylometry
 alone cannot cross the threshold.
 
-Calibrated threshold: **1.50**. Score distributions on the committed corpus:
+Calibrated threshold: **1.50**. Internal score distribution:
 
-| cohort | 0.00 | 1.00 | 1.50 | 1.71 | 2.21 | 2.28 | 2.78 | 3.23 | 3.28 | 3.64 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| AI positives (n=87) | 27 | 1 | 8 | 8 | 2 | 6 | 10 | 16 | 8 | 1 |
-| human negatives (n=64) | 63 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+- AI positives: 27 at 0.00, 1 at 1.00, 4 at 1.24, and 55 at or above 1.50.
+- Human negatives: 90 at 0.00, 5 at 0.33, 1 at 0.90, 1 at 1.33, and 1 at 1.47.
 
-At threshold 1.50 the corpus result is TP=59, FN=28, FP=0, TN=64. The only
-nonzero human score is 1.00 (one `not just ... but` occurrence in the Redis
-README), so the threshold leaves a 0.50 margin above the measured human maximum.
-The 28 FN are mostly documents written to exercise a different single mechanism
-(PR filler, chat residue, fingerprints, or diff anchoring), not independent
-co-occurring prose rhetoric. The measured lexical-density tier added three
-aggregate true positives (`prose-pos-en-007`, `prose-pos-en-011`, and
-`prose-pos-en-density-001`) without adding a human false positive.
+The human maximum is close to threshold because ordinary Russian reference
+verbs receive density weight. The older 0.50 margin claim applied to a smaller,
+English-heavy corpus and is no longer valid. External validation humans reached
+a lower maximum of 1.00, but that sample does not include Russian reference
+prose.
 
 Density families are weighted evidence in the aggregate, not binary presence:
 an occurrence contributes the lesser of its normalized rate intensity, its count
@@ -208,7 +278,7 @@ tells (trained out); `rather than` is too common in human technical writing.
 Lexical staleness audit on the committed masked prose corpus: `delve`,
 `tapestry`, `testament`, the `let's delve into` alternation and the
 `stands as a testament to` alternation all have zero hits in both the 87 AI
-positives and the 64 human negatives. They therefore contribute no measured
+positives and the 98 human negatives. They therefore contribute no measured
 recall. Current external evidence classifies the three lexical items as
 retired for current models; they remain visible with `lifecycle: "retired"`
 metadata but do not count in the active lexical-density tier. Legacy
@@ -221,7 +291,7 @@ Measured lexical-density design: the active tier has 29 validated entries
 (15 core, 14 support). It counts distinct entries once per document and fires
 only at 30+ words, at least three distinct entries, and at least three distinct
 entries per 200 words. The lexical component fires in 17 of 87 AI documents and
-zero of 64 human negatives. Firing AI positives span 6.78-15.05 distinct terms
+zero of 98 human negatives. Firing AI positives span 6.78-15.05 distinct terms
 per 200 words; the repetitive cadence batch has three sparse terms in 386 words
 (1.55 per 200) and stays below threshold. No human negative contains more than
 one distinct active term. The threshold therefore keeps roughly twofold margin
@@ -229,20 +299,13 @@ above the sparse-AI cluster and below the weakest validated positive cluster.
 Counting distinct terms rather than occurrences also prevents repetition of one
 ordinary word from qualifying.
 
-The direct `prose/ai-density` TP increase from 14 to 30 is corpus-label
-completion: sixteen pre-existing EN buzzword-density documents were previously
-unlabeled for the rule. The lexical tier does fire those documents, but the old
-unlabeled baseline cannot measure that as a recall delta. The detector delta
-attributable to the lexical tier is the three additional aggregate true
-positives described above.
-
 Current hype-inventory corpus incidence (AI documents/hits, human
 documents/hits): `seamless` 8/8 vs 0/0, `robust` 10/10 vs 0/0,
 `comprehensive` 27/35 vs 0/0, `streamlined` 5/5 vs 0/0, `elevate` 4/4 vs
-0/0, `effortless` 8/8 vs 0/0, `empower` 4/4 vs 1/1, and `leverage` 4/4 vs
+0/0, `effortless` 8/8 vs 1/1, `empower` 4/4 vs 1/1, and `leverage` 4/4 vs
 1/1. `cutting-edge` and `game-changer` are 0/0 in both cohorts, so they are
 legacy-unmeasured rather than validated active lexical evidence. The isolated
-human `empower`/`leverage` hits are why single-word binary detection is
+human `effortless`/`empower`/`leverage` hits are why single-word binary detection is
 rejected; only distinct-term density or co-occurrence is admissible for this
 class. The source ratios, tier assignments and rejected candidates are recorded in
 `lexicon-evidence.md`.
@@ -264,41 +327,63 @@ same commit.
 
 1. Edit `prose-positives.json` manually. Keep `patterns` specific and label
    every prose rule that is meaningful in the entry context.
-2. Refresh human negatives with `node tests/quality-corpus/extract-prose-negatives.mjs`.
-   This uses the GitHub API and raw pinned content, so run it manually rather
-   than in CI. Review the diff for bad extraction chunks and license-sensitive
-   content before committing.
-3. Run `node tests/quality-corpus/build-corpus.mjs`, inspect the split counts,
-   then run both scorers without `--check` and review disagreements.
-4. Regenerate the prose baseline only after intended detector or corpus
+2. Refresh human negatives with `extract-prose-negatives.mjs` and
+   `extract-diverse-negatives.mjs`. Both use network sources, so run them
+   manually rather than in CI. Review the diff for bad extraction chunks and
+   license-sensitive content before committing.
+3. Optionally refresh the external sample with `extract-external-validation.mjs`,
+   then run `score-external.mjs --write`. The committed files are compact
+   samples; do not commit downloaded source datasets or temporary caches.
+4. Run `node tests/quality-corpus/build-corpus.mjs`, inspect the split counts,
+   then run both corpus scorers without `--check` and review disagreements.
+5. Regenerate the prose baseline only after intended detector or corpus
    changes are committed: use a clean checkout or clean archive of `HEAD`, run
    `node tests/quality-corpus/score-prose.mjs --write` there, copy back
    `prose-baseline.json`, and record material baseline changes in the commit
    body or README.
-5. Run `build-corpus.mjs --check`, `score.mjs --check` and
+6. Run `build-corpus.mjs --check`, `score.mjs --check` and
    `score-prose.mjs --check` before committing.
 
-## Methodology limits
+## Methodology limits and non-claims
 
-- Not a random sample of production code or prose. Precision/recall/FPR measure
-  agreement with the author's labels, not production rates.
+- Not a random sample of production code or prose. Corpus precision, recall and
+  FPR measure agreement with the author's labels, not production rates.
+- Construct positives are circular evidence: many were written to contain the
+  construct being measured. High per-construct agreement shows that the
+  detector implements its specification; it does not independently validate
+  that the construct identifies AI authorship.
 - AI positives were written for the corpus. They are model-written but not
   observed in the wild; registers and pattern frequencies are curator-chosen.
+- The dev/holdout split is positional and was introduced after substantial
+  detector iteration. It is useful regression discipline, not a preserved blind
+  benchmark.
 - Rhythm positives include deliberately uniform generated text. That is useful
   for recall but inflates separation quality; do not read the perfect AUC as
   evidence that rhythm separates real AI prose from human prose.
 - Rule-level TN counts mix human negatives with AI-written documents that are
   negative for that particular rule. FPR is therefore a specificity measure on
   the labeled corpus, not a pure human-text false-positive rate.
-- Human negatives are English-heavy. Russian human-prose negatives are absent,
-  so RU density/noun-chain false-positive rates are not meaningfully measured.
+- Human negatives now include 10 Russian reference excerpts, but that remains a
+  small and register-specific sample. The observed RU density and rhythm false
+  positives are meaningful warnings, while absence elsewhere is weak evidence.
 - Pre-2022 provenance is a strong practical guarantee for these pinned texts,
   but it is still provenance metadata rather than direct authorship evidence.
 - PR negative coverage uses real commit messages, not historical PR bodies;
   unverified-test and template-placeholder precision may differ in real PRs.
-- Aggregate-rule labels measure provenance separation, not a proof that every
-  AI positive contains the same construct mixture; its recall is therefore a
-  coverage measure for composite prose signals.
+- Aggregate-rule labels measure provenance separation, not proof that every AI
+  positive contains the same construct mixture; recall is coverage of composite
+  prose signals.
+- RAID/HC3 validation is external and independent of corpus construction, but
+  it covers benchmark generations with `attack=none`, much of it QA-style or
+  ChatGPT-era text. It does not measure current documentation-writing models.
+- No production prevalence estimate exists here. Even externally measured alarm
+  counts cannot be converted into real-world precision without that prevalence
+  and a representative document sample.
+- This evidence does not support claims about hybrid human/AI documents,
+  paraphrased or humanized text, adversarial RAID attacks, or real-time
+  authorship attribution.
+- Prose recall evidence is limited to English and Russian. External recall is
+  English-only; other languages are unmeasured rather than known safe.
 - Borderline labels are marked in `note`; disagreements are printed, not hidden.
 - The comment corpus covers L1 comment rules; prose entries cover only the
   prose layer. Hooks, config, diff routing, native parity and other layers need

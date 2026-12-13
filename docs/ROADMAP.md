@@ -132,7 +132,7 @@
 Расширение текущего zero-dep Node-движка:
 
 - **L2a — Артефакты чата и усиленный Anti-Reward-Hacking (`skill/scripts/src/integrity/checks.mjs`):**
-  - `integrity/elision-comment` (`error`): `// ... rest unchanged`, `// ... existing code ...` (0% FPR).
+  - `integrity/elision-comment` (`error`): `// ... rest unchanged`, `// ... existing code ...` (корпусный FP=0, не production-оценка).
   - `integrity/chat-leak` (`error`): утекший preamble чат-ассистента и голые ```` ``` ```` фенсы в файлах кода.
   - `integrity/placeholder-secret` (`error`): `YOUR_API_KEY`, `REPLACE_ME_SECRET`, `sk-...`-заглушки вне тест-фикстур.
   - `integrity/baseline-growth` (`error` в `--diff`/`--staged`): рост чужих baseline-файлов (`stop-ai-slop.baseline.txt`, `.eslint-baseline*`, `phpstan-baseline.neon`, `mypy-baseline*`, `detekt-baseline.xml`) в одном диффе с продуктовым кодом.

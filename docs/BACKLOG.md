@@ -52,7 +52,8 @@
   BOM/CRLF паритет config/pre_tool). QUAL-02 — orphan-sweep
   mutation-workspace (owner-файл pid 0600, dead-pid-only; Node+Rust,
   tests/mutation/orphans.mjs). QUAL-01 — tests/quality-corpus: 166
-  размеченных записей, train/holdout, P=93.5% R=100% FPR=7.5% на Node;
+  размеченных записей, train/holdout, корпусное согласие P=93.5% R=100%
+  FPR=7.5% на Node (не production-метрики);
   найден и исправлен FN section-divider в <!-- -->. Остаток —
   production key custody (SEC-01), INT-01/MCP-01 клиенты, REL-02
   платформы, PERF-01 холодные машины.
