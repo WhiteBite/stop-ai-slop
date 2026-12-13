@@ -1,73 +1,213 @@
 {
  "baselineMeaning": "measured baseline, not a target",
  "documents": {
-  "total": 151,
+  "total": 185,
   "aiPositives": 87,
-  "humanNegatives": 64
+  "humanNegatives": 98
  },
  "rules": {
   "prose/ai-aggregate": {
-   "tp": 59,
-   "fn": 28,
+   "tp": 55,
+   "fn": 32,
    "fp": 0,
-   "tn": 64,
+   "tn": 98,
    "precision": 1,
-   "recall": 0.6781609195402298,
-   "fpr": 0
+   "recall": 0.632183908045977,
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 37,
+     "fn": 21,
+     "fp": 0,
+     "tn": 66,
+     "precision": 1,
+     "recall": 0.6379310344827587,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 18,
+     "fn": 11,
+     "fp": 0,
+     "tn": 32,
+     "precision": 1,
+     "recall": 0.6206896551724138,
+     "fpr": 0
+    }
+   }
   },
   "prose/ai-density": {
    "tp": 30,
    "fn": 0,
-   "fp": 0,
-   "tn": 113,
-   "precision": 1,
+   "fp": 1,
+   "tn": 146,
+   "precision": 0.967741935483871,
    "recall": 1,
-   "fpr": 0
+   "fpr": 0.006802721088435374,
+   "splits": {
+    "dev": {
+     "tp": 19,
+     "fn": 0,
+     "fp": 1,
+     "tn": 99,
+     "precision": 0.95,
+     "recall": 1,
+     "fpr": 0.01
+    },
+    "holdout": {
+     "tp": 11,
+     "fn": 0,
+     "fp": 0,
+     "tn": 47,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    }
+   }
   },
   "prose/ai-fingerprint": {
    "tp": 7,
    "fn": 0,
    "fp": 0,
-   "tn": 144,
+   "tn": 178,
    "precision": 1,
    "recall": 1,
-   "fpr": 0
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 5,
+     "fn": 0,
+     "fp": 0,
+     "tn": 119,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 2,
+     "fn": 0,
+     "fp": 0,
+     "tn": 59,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    }
+   }
   },
   "prose/ai-rhetoric": {
    "tp": 53,
    "fn": 2,
    "fp": 0,
-   "tn": 96,
+   "tn": 130,
    "precision": 1,
    "recall": 0.9636363636363636,
-   "fpr": 0
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 36,
+     "fn": 1,
+     "fp": 0,
+     "tn": 87,
+     "precision": 1,
+     "recall": 0.972972972972973,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 17,
+     "fn": 1,
+     "fp": 0,
+     "tn": 43,
+     "precision": 1,
+     "recall": 0.9444444444444444,
+     "fpr": 0
+    }
+   }
   },
   "prose/chat-artifact": {
    "tp": 5,
    "fn": 0,
    "fp": 0,
-   "tn": 146,
+   "tn": 180,
    "precision": 1,
    "recall": 1,
-   "fpr": 0
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 3,
+     "fn": 0,
+     "fp": 0,
+     "tn": 121,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 2,
+     "fn": 0,
+     "fp": 0,
+     "tn": 59,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    }
+   }
   },
   "prose/diff-anchored-doc": {
    "tp": 10,
    "fn": 0,
    "fp": 0,
-   "tn": 141,
+   "tn": 175,
    "precision": 1,
    "recall": 1,
-   "fpr": 0
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 10,
+     "fn": 0,
+     "fp": 0,
+     "tn": 114,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "tn": 61,
+     "precision": null,
+     "recall": null,
+     "fpr": 0
+    }
+   }
   },
   "prose/noun-chain": {
    "tp": 4,
    "fn": 0,
    "fp": 0,
-   "tn": 36,
+   "tn": 46,
    "precision": 1,
    "recall": 1,
-   "fpr": 0
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 3,
+     "fn": 0,
+     "fp": 0,
+     "tn": 31,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 1,
+     "fn": 0,
+     "fp": 0,
+     "tn": 15,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    }
+   }
   },
   "prose/pr-slop": {
    "tp": 16,
@@ -76,16 +216,56 @@
    "tn": 16,
    "precision": 1,
    "recall": 1,
-   "fpr": 0
+   "fpr": 0,
+   "splits": {
+    "dev": {
+     "tp": 10,
+     "fn": 0,
+     "fp": 0,
+     "tn": 11,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    },
+    "holdout": {
+     "tp": 6,
+     "fn": 0,
+     "fp": 0,
+     "tn": 5,
+     "precision": 1,
+     "recall": 1,
+     "fpr": 0
+    }
+   }
   },
   "prose/rhythm-monotony": {
    "tp": 16,
    "fn": 0,
-   "fp": 1,
-   "tn": 80,
-   "precision": 0.9411764705882353,
+   "fp": 2,
+   "tn": 113,
+   "precision": 0.8888888888888888,
    "recall": 1,
-   "fpr": 0.012345679012345678
+   "fpr": 0.017391304347826087,
+   "splits": {
+    "dev": {
+     "tp": 11,
+     "fn": 0,
+     "fp": 1,
+     "tn": 76,
+     "precision": 0.9166666666666666,
+     "recall": 1,
+     "fpr": 0.012987012987012988
+    },
+    "holdout": {
+     "tp": 5,
+     "fn": 0,
+     "fp": 1,
+     "tn": 37,
+     "precision": 0.8333333333333334,
+     "recall": 1,
+     "fpr": 0.02631578947368421
+    }
+   }
   }
  },
  "rhythm": {
@@ -105,13 +285,13 @@
     "p75": 0.07554559565576033
    },
    "human": {
-    "n": 40,
-    "mean": 0.45428831808494197,
-    "median": 0.45590884432875073,
-    "p25": 0.3601123817155708,
+    "n": 60,
+    "mean": 0.4509452063224633,
+    "median": 0.4514661183864803,
+    "p25": 0.3591839078620631,
     "p75": 0.5267066096311517
    },
-   "aucLowerAiAllVsHuman": 0.93046875,
+   "aucLowerAiAllVsHuman": 0.928125,
    "aucLowerAiSlopVsHuman": 1
   },
   "mattr": {
@@ -130,13 +310,13 @@
     "p75": 0.6056973293768513
    },
    "human": {
-    "n": 48,
-    "mean": 0.7734436403220816,
-    "median": 0.7749707602339179,
-    "p25": 0.7431292517006802,
-    "p75": 0.802906976744187
+    "n": 78,
+    "mean": 0.7975631303491826,
+    "median": 0.7914754098360658,
+    "p25": 0.76103448275862,
+    "p75": 0.8383098591549294
    },
-   "aucLowerAiAllVsHuman": 0.519489247311828,
+   "aucLowerAiAllVsHuman": 0.5301902398676592,
    "aucLowerAiSlopVsHuman": 1
   },
   "deflate": {
@@ -155,13 +335,13 @@
     "p75": 0.07792207792207792
    },
    "human": {
-    "n": 48,
-    "mean": 0.502528563102371,
+    "n": 78,
+    "mean": 0.5018308694488613,
     "median": 0.5112847222222222,
-    "p25": 0.4856439704675964,
-    "p75": 0.532347504621072
+    "p25": 0.4785388127853881,
+    "p75": 0.5358490566037736
    },
-   "aucLowerAiAllVsHuman": 0.6801215277777778,
+   "aucLowerAiAllVsHuman": 0.6971153846153846,
    "aucLowerAiSlopVsHuman": 1
   }
  },
@@ -170,10 +350,10 @@
   "uniformityWeight": 0.5,
   "ai": {
    "n": 87,
-   "mean": 1.7729274286350787,
+   "mean": 1.5600321247831213,
    "median": 1.7071067811865475,
    "p25": 0,
-   "p75": 3.231670645876131,
+   "p75": 2.4077448258129506,
    "max": 3.639918936339994,
    "scores": [
     0,
@@ -204,6 +384,10 @@
     0,
     0,
     1,
+    1.235702260395516,
+    1.235702260395516,
+    1.235702260395516,
+    1.235702260395516,
     1.5,
     1.5,
     1.5,
@@ -218,60 +402,56 @@
     1.7071067811865475,
     1.7071067811865475,
     1.7071067811865475,
-    1.7071067811865475,
-    1.7071067811865475,
-    2.2071067811865475,
-    2.2071067811865475,
+    2.0662235375830895,
+    2.0662235375830895,
+    2.0662235375830895,
+    2.0662235375830895,
+    2.2152947360830755,
+    2.2152947360830755,
+    2.2152947360830755,
+    2.2152947360830755,
     2.284457050376173,
     2.284457050376173,
     2.284457050376173,
     2.284457050376173,
     2.284457050376173,
     2.284457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
-    2.784457050376173,
+    2.284457050376173,
+    2.284457050376173,
+    2.4077448258129506,
+    2.4077448258129506,
+    2.4077448258129506,
+    2.4077448258129506,
+    2.4511237170428397,
+    2.4511237170428397,
+    2.4511237170428397,
+    2.4511237170428397,
+    2.933528248876159,
+    2.933528248876159,
+    2.933528248876159,
+    2.933528248876159,
+    3.0499283678729823,
+    3.0499283678729823,
+    3.0499283678729823,
+    3.0499283678729823,
+    3.0499283678729823,
+    3.0499283678729823,
+    3.0499283678729823,
+    3.0499283678729823,
     3.231670645876131,
     3.231670645876131,
     3.231670645876131,
     3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.231670645876131,
-    3.284457050376173,
-    3.284457050376173,
-    3.284457050376173,
-    3.284457050376173,
-    3.284457050376173,
-    3.284457050376173,
-    3.284457050376173,
-    3.284457050376173,
     3.639918936339994
    ]
   },
   "human": {
-   "n": 64,
-   "mean": 0.015625,
+   "n": 98,
+   "mean": 0.05477346637363239,
    "median": 0,
    "p25": 0,
    "p75": 0,
-   "max": 1,
+   "max": 1.4682428336995517,
    "scores": [
     0,
     0,
@@ -336,18 +516,89 @@
     0,
     0,
     0,
-    1
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.9023689270621824,
+    1.3305212771875736,
+    1.4682428336995517
    ]
   },
-  "truePositivesAtThreshold": 59,
+  "truePositivesAtThreshold": 55,
   "falsePositivesAtThreshold": 0,
-  "maxZeroFpTruePositives": 59
+  "maxZeroFpTruePositives": 55,
+  "splits": {
+   "dev": {
+    "aiCount": 58,
+    "humanCount": 66,
+    "truePositivesAtThreshold": 37,
+    "falsePositivesAtThreshold": 0,
+    "humanMax": 1.4682428336995517
+   },
+   "holdout": {
+    "aiCount": 29,
+    "humanCount": 32,
+    "truePositivesAtThreshold": 18,
+    "falsePositivesAtThreshold": 0,
+    "humanMax": 0.3333333333333333
+   }
+  }
+ },
+ "diverseNegatives": {
+  "documents": 34,
+  "aggregateFalsePositivesAtThreshold": 0,
+  "ruleFalsePositives": [
+   {
+    "id": "prose-neg-diverse-022",
+    "register": "russian-reference",
+    "lang": "ru",
+    "rule": "prose/ai-density",
+    "reason": "ru-yavlyaetsya: 5 occurrences in 216 words (>= 3 per 200)"
+   },
+   {
+    "id": "prose-neg-diverse-022",
+    "register": "russian-reference",
+    "lang": "ru",
+    "rule": "prose/rhythm-monotony",
+    "reason": "high prose repetitiveness (DEFLATE ratio=0.36 < 0.36)"
+   }
+  ]
  },
  "disagreements": [
   {
    "id": "prose-pos-en-025",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -355,6 +606,7 @@
    "id": "prose-pos-en-026",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -362,6 +614,7 @@
    "id": "prose-pos-en-027",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -369,6 +622,7 @@
    "id": "prose-pos-en-028",
    "rule": "prose/ai-rhetoric",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -376,6 +630,7 @@
    "id": "prose-pos-en-028",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -383,6 +638,7 @@
    "id": "prose-pos-en-029",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -390,6 +646,7 @@
    "id": "prose-pos-en-030",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -397,6 +654,7 @@
    "id": "prose-pos-en-031",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -404,6 +662,7 @@
    "id": "prose-pos-en-032",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -411,6 +670,7 @@
    "id": "prose-pos-ru-025",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -418,6 +678,7 @@
    "id": "prose-pos-ru-026",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -425,6 +686,7 @@
    "id": "prose-pos-ru-027",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -432,6 +694,7 @@
    "id": "prose-pos-ru-028",
    "rule": "prose/ai-rhetoric",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -439,6 +702,7 @@
    "id": "prose-pos-ru-028",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -446,6 +710,7 @@
    "id": "prose-pos-ru-029",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -453,6 +718,7 @@
    "id": "prose-pos-ru-030",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -460,6 +726,7 @@
    "id": "prose-pos-ru-031",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -467,6 +734,7 @@
    "id": "prose-pos-ru-032",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -474,6 +742,7 @@
    "id": "prose-pos-artifact-en-001",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -481,6 +750,7 @@
    "id": "prose-pos-artifact-en-002",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -488,6 +758,7 @@
    "id": "prose-pos-artifact-en-003",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -495,6 +766,7 @@
    "id": "prose-pos-artifact-en-004",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -502,6 +774,7 @@
    "id": "prose-pos-artifact-en-005",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -509,6 +782,7 @@
    "id": "prose-pos-artifact-en-006",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -516,6 +790,7 @@
    "id": "prose-pos-artifact-ru-001",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -523,6 +798,7 @@
    "id": "prose-pos-artifact-ru-002",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -530,6 +806,7 @@
    "id": "prose-pos-artifact-ru-003",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -537,6 +814,7 @@
    "id": "prose-pos-artifact-ru-004",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "holdout",
    "fired": false,
    "reason": null
   },
@@ -544,6 +822,7 @@
    "id": "prose-pos-artifact-ru-005",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -551,6 +830,39 @@
    "id": "prose-pos-artifact-ru-006",
    "rule": "prose/ai-aggregate",
    "label": "slop",
+   "split": "dev",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-001",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "split": "dev",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-002",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "split": "holdout",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-003",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "split": "dev",
+   "fired": false,
+   "reason": null
+  },
+  {
+   "id": "prose-pos-ru-noun-004",
+   "rule": "prose/ai-aggregate",
+   "label": "slop",
+   "split": "dev",
    "fired": false,
    "reason": null
   },
@@ -558,8 +870,25 @@
    "id": "prose-neg-doc-007",
    "rule": "prose/rhythm-monotony",
    "label": "clean",
+   "split": "holdout",
    "fired": true,
    "reason": "high prose repetitiveness (DEFLATE ratio=0.30 < 0.36)"
+  },
+  {
+   "id": "prose-neg-diverse-022",
+   "rule": "prose/ai-density",
+   "label": "clean",
+   "split": "dev",
+   "fired": true,
+   "reason": "ru-yavlyaetsya: 5 occurrences in 216 words (>= 3 per 200)"
+  },
+  {
+   "id": "prose-neg-diverse-022",
+   "rule": "prose/rhythm-monotony",
+   "label": "clean",
+   "split": "dev",
+   "fired": true,
+   "reason": "high prose repetitiveness (DEFLATE ratio=0.36 < 0.36)"
   }
  ]
 }

@@ -13,7 +13,7 @@ node tests/quality-corpus/extract-prose-negatives.mjs  # network refresh of pinn
 node tests/quality-corpus/extract-diverse-negatives.mjs # network refresh of diverse pre-2022 prose
 node tests/quality-corpus/build-corpus.mjs  # merge fragments + synthetic.mjs -> corpus.json
 node tests/quality-corpus/score.mjs         # report comment and prose metrics
-node tests/quality-corpus/score-prose.mjs   # prose report: rules + rhythm separation
+node tests/quality-corpus/score-prose.mjs   # prose report: rules, splits, rhythm and diverse negatives
 node tests/quality-corpus/extract-external-validation.mjs  # network refresh of compact RAID/HC3 sample
 node tests/quality-corpus/score-external.mjs --write       # external validation measurement
 node tests/quality-corpus/build-corpus.mjs --check  # corpus.json in sync with sources
@@ -52,6 +52,16 @@ document is negative.
 `build-corpus.mjs`. Comment entries are split every third entry per rule;
 prose documents are split every third document so multi-rule labels stay
 together.
+
+## Split discipline
+
+`score-prose.mjs` reports the non-holdout portion as `dev`; in `corpus.json`
+that portion keeps the legacy value `train`. Use dev metrics when choosing
+patterns, weights or thresholds. Treat holdout metrics as a final regression
+check rather than a tuning loop. If a holdout case motivates a detector change,
+disclose that boundary break in the commit or corpus documentation. Because
+assignment is positional, corpus expansion can move examples between dev and
+holdout; the split is a regression discipline, not a preserved blind benchmark.
 
 ## Provenance
 
