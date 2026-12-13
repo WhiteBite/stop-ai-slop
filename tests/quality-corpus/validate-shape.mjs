@@ -60,8 +60,13 @@ PR_SIGNALS.push({
 const DOC_SIGNALS = [
   {
     id: "doc-colon-dense-scaffold",
-    note: "scaffold ratio at least 0.5 and colon density at least 2.5/100 words",
+    note: "scaffold ratio at least 0.5 and colon density at least 2.5/100 words; not shipped as-is because broad scaffold-plus-colon shape overgeneralizes to intentional reference documents",
     test: (f) => f.scaffold_ratio >= 0.5 && f.colon_density >= 2.5,
+  },
+  {
+    id: "doc-compact-colon-scaffold",
+    note: "at least 100 words, scaffold ratio at least 0.5, colon density at least 4.5/100 words, at least 10 bullets, mean bullet length at most 15 words; conservative production slice",
+    test: (f) => f.words >= 100 && f.scaffold_ratio >= 0.5 && f.colon_density >= 4.5 && f.bullet_count >= 10 && f.bullet_mean_words <= 15,
   },
   {
     id: "doc-structured-bullet-document",
@@ -92,7 +97,7 @@ const DOC_SIGNALS = [
 DOC_SIGNALS.push({
   id: "doc-exploratory-union-upper-bound",
   note: "same-cohort union upper bound, not a production rule",
-  test: (f) => [DOC_SIGNALS[0], DOC_SIGNALS[1], DOC_SIGNALS[2], DOC_SIGNALS[4]].some((signal) => signal.test(f)),
+  test: (f) => [DOC_SIGNALS[0], DOC_SIGNALS[2], DOC_SIGNALS[3], DOC_SIGNALS[5]].some((signal) => signal.test(f)),
 })
 
 function pct(value) {
@@ -194,7 +199,7 @@ function report(model) {
   const actorHeaders = ["signal", ...Object.keys(model.prProduction["prose/pr-shape"].positiveActors).sort().flatMap((actor) => [`${actor} dev`, `${actor} holdout`])]
   const actorRows = actorTableRows({ "production: prose/pr-shape": model.prProduction["prose/pr-shape"] })
   return `# Structural shape validation\n\n`
-    + `Frozen candidate definitions are measured against deterministic strata-aware dev/holdout assignments (seed \`${model.seed}\`). This is validation of frozen candidates on the same discovery cohorts, not a freshly collected independent cohort; it can falsify overfit rules but cannot prove production precision.\n\n`
+    + `Versioned candidate definitions are measured against deterministic strata-aware dev/holdout assignments (seed \`${model.seed}\`). This is validation on the same discovery cohorts, not a freshly collected independent cohort; it can falsify overfit rules but cannot prove production precision.\n\n`
     + `## Cohorts\n\n`
     + table(["cohort", "dev", "holdout", "total"], Object.entries(model.cohorts).map(([name, counts]) => [name, counts.dev, counts.holdout, counts.dev + counts.holdout]))
     + `\n\n## PR signals\n\nPositive rows are agent-written PR bodies; matched negatives are pre-2022 human PR bodies. Canon98 is supporting evidence only because it is not register-matched.\n\n`
@@ -202,9 +207,10 @@ function report(model) {
     + `\n\n## Production PR actor split\n\n`
     + table(actorHeaders, actorRows)
     + `\n\n## Artifact document signals\n\nPositive rows are artifact-positive documents after production-visible text is measured as-is; matched negatives are full pre-2022 human documents. The small negative cohort is the dominant validity threat.\n\n`
-    + table(["signal", "AI dev", "AI holdout", "human doc dev", "human doc holdout", "canon dev", "canon holdout", "definition / note"], docRows)
+    + table(["signal", "artifact+ dev", "artifact+ holdout", "human doc dev", "human doc holdout", "canon dev", "canon holdout", "definition / note"], docRows)
     + `\n\n## Validation discipline\n\n`
     + `- Production shape rules are advisory/flag evidence only and do not feed \`prose/ai-aggregate\`.\n`
+    + `- The production document rule is a narrower high-specificity slice of the broad colon/scaffold candidate; the broad candidate is retained only for comparison.\n`
     + `- Exploratory unions are upper bounds, not production rules.\n`
     + `- Candidates with any observed negative-cohort FP are not shipped as standalone boolean evidence unless a later frozen composite explicitly accounts for that FP.\n`
     + `- A zero FP result here is weak evidence: the discovery cohorts are small, template-confounded, and not newly collected after feature selection.\n`

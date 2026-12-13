@@ -237,6 +237,7 @@ pub const LAYERED_RULE_IDS: &[&str] = &[
     "prose/ai-rhetoric",
     "prose/chat-artifact",
     "prose/diff-anchored-doc",
+    "prose/doc-shape",
     "prose/noun-chain",
     "prose/pr-shape",
     "prose/pr-slop",

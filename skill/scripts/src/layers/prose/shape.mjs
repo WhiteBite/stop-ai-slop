@@ -70,8 +70,14 @@ function classifyShapeLines(lines) {
   return rows
 }
 
+function blankShapeFrontmatterLines(lines) {
+  if (lines[0]?.trim() !== "---") return lines
+  const end = lines.findIndex((line, idx) => idx > 0 && line.trim() === "---")
+  return lines.map((line, idx) => ((end === -1 || idx <= end) ? "" : line))
+}
+
 export function computeProseShapeFeatures(inputLines) {
-  const lines = stripShapeAttributionLines(inputLines)
+  const lines = blankShapeFrontmatterLines(stripShapeAttributionLines(inputLines))
   const rows = classifyShapeLines(lines)
   const contentRows = rows.filter((row) => row.kind !== "blank" && row.kind !== "fence" && row.kind !== "code")
   const nonblank = rows.filter((row) => row.line.trim() !== "")
@@ -166,5 +172,11 @@ export function evaluatePrShape(features) {
   if (features.bullet_count >= 3 && features.semicolon_density >= 1) signals.push("semicolon-dense-bullets")
   if (features.bold_label_bullet_ratio > 0) signals.push("bold-label-bullets")
   if (features.bullet_count >= 4 && features.bullet_terminal_period_ratio >= 0.8 && features.bullet_parallel_start_ratio >= 0.3) signals.push("terminal-parallel-bullets")
+  return signals
+}
+
+export function evaluateDocShape(features) {
+  const signals = []
+  if (features.words >= 100 && features.scaffold_ratio >= 0.5 && features.colon_density >= 4.5 && features.bullet_count >= 10 && features.bullet_mean_words <= 15) signals.push("compact-colon-scaffold")
   return signals
 }

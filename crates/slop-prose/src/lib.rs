@@ -141,6 +141,8 @@ local_flags!(shape_devin_session, r"^\s*link to devin session\s*:", "i");
 local_flags!(shape_devin_desktop, r"^\s*open in devin desktop\s*:", "i");
 local_flags!(shape_requested_by, r"^\s*requested by\s*:", "i");
 local_flags!(shape_devin_trailer, r"devin review found nothing|devin is fixing|follow devin'?s work|findings?\]\([^\n]*app\.devin\.ai/review|for you to triage", "i");
+local_flags!(doc_shape_file, r"\.(?:md|mdx)$", "i");
+local_flags!(doc_shape_template, r"(?:^|/)\.github/(?:(?:issue_template|pull_request_template)(?:[/.]))", "i");
 
 fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, JsRegex)> {
     data.iter()
@@ -646,6 +648,23 @@ fn strip_shape_attribution_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     kept
 }
 
+fn blank_shape_frontmatter_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    if lines.first().map_or(true, |line| js_trim(line) != "---") {
+        return lines.to_vec();
+    }
+    let end = lines
+        .iter()
+        .enumerate()
+        .skip(1)
+        .find(|(_, line)| js_trim(line) == "---")
+        .map(|(idx, _)| idx);
+    lines
+        .iter()
+        .enumerate()
+        .map(|(idx, line)| if end.map_or(true, |cut| idx <= cut) { "" } else { *line })
+        .collect()
+}
+
 fn shape_markdown_text(line: &str) -> String {
     let mut out = replace_matches_with(shape_image(), line, " ");
     out = replace_capture_group(shape_link(), &out, 1);
@@ -714,6 +733,7 @@ fn shape_density(count: usize, words: usize) -> f64 {
 }
 
 struct ShapeFeatures {
+    words: usize,
     heading_count: usize,
     canonical_pr_heading_count: usize,
     bullet_count: usize,
@@ -737,7 +757,7 @@ struct ShapeFeatures {
 }
 
 fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
-    let lines = strip_shape_attribution_lines(input_lines);
+    let lines = blank_shape_frontmatter_lines(&strip_shape_attribution_lines(input_lines));
     let rows = classify_shape_lines(&lines);
     let content_rows: Vec<_> = rows
         .iter()
@@ -822,6 +842,7 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
         .find(|row| matches!(row.kind, ShapeLineKind::Heading | ShapeLineKind::Bullet | ShapeLineKind::Table));
     let first_canonical = headings.iter().find(|(_, text)| canonical_match(text));
     ShapeFeatures {
+        words,
         heading_count,
         canonical_pr_heading_count,
         bullet_count,
@@ -858,6 +879,14 @@ fn evaluate_pr_shape(features: &ShapeFeatures) -> Vec<&'static str> {
     }
     if features.bullet_count >= 4 && features.bullet_terminal_period_ratio >= 0.8 && features.bullet_parallel_start_ratio >= 0.3 {
         signals.push("terminal-parallel-bullets");
+    }
+    signals
+}
+
+fn evaluate_doc_shape(features: &ShapeFeatures) -> Vec<&'static str> {
+    let mut signals = Vec::new();
+    if features.words >= 100 && features.scaffold_ratio >= 0.5 && features.colon_density >= 4.5 && features.bullet_count >= 10 && features.bullet_mean_words <= 15.0 {
+        signals.push("compact-colon-scaffold");
     }
     signals
 }
@@ -1463,6 +1492,29 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     shape.canonical_pr_heading_count,
                     shape.specificity_density,
                     shape.pronoun_density
+                ),
+                Severity::Advisory,
+            );
+        }
+    }
+    if !(opts.pr_body || opts.commit_message) && matches(doc_shape_file(), &rel) && !is_changelog && !matches(doc_shape_template(), &rel) {
+        let shape = compute_shape_features(&lines);
+        let shape_signals = evaluate_doc_shape(&shape);
+        if !shape_signals.is_empty() {
+            push_severity(
+                &mut findings,
+                &rel,
+                &lines,
+                &file,
+                "prose/doc-shape",
+                shape.first_shape_line,
+                format!(
+                    "structural document-shape signals: {} (scaffold {:.2}, colons {:.1}/100w, {} bullets, mean bullet {:.1} words)",
+                    shape_signals.join(","),
+                    shape.scaffold_ratio,
+                    shape.colon_density,
+                    shape.bullet_count,
+                    shape.bullet_mean_words
                 ),
                 Severity::Advisory,
             );

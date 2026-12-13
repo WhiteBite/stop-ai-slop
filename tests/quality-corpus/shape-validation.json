@@ -1588,7 +1588,7 @@
  },
  "docSignals": {
   "doc-colon-dense-scaffold": {
-   "note": "scaffold ratio at least 0.5 and colon density at least 2.5/100 words",
+   "note": "scaffold ratio at least 0.5 and colon density at least 2.5/100 words; not shipped as-is because broad scaffold-plus-colon shape overgeneralizes to intentional reference documents",
    "positives": {
     "all": {
      "hits": 18,
@@ -1705,6 +1705,137 @@
        "wild-artifact-017",
        "wild-artifact-021",
        "wild-artifact-032"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 20,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 11,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-compact-colon-scaffold": {
+   "note": "at least 100 words, scaffold ratio at least 0.5, colon density at least 4.5/100 words, at least 10 bullets, mean bullet length at most 15 words; conservative production slice",
+   "positives": {
+    "all": {
+     "hits": 10,
+     "total": 32,
+     "rate": 0.3125,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-009",
+      "wild-artifact-010",
+      "wild-artifact-013",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-018",
+      "wild-artifact-021",
+      "wild-artifact-028",
+      "wild-artifact-030"
+     ]
+    },
+    "dev": {
+     "hits": 6,
+     "total": 17,
+     "rate": 0.35294117647058826,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-009",
+      "wild-artifact-013",
+      "wild-artifact-018",
+      "wild-artifact-028",
+      "wild-artifact-030"
+     ]
+    },
+    "holdout": {
+     "hits": 4,
+     "total": 15,
+     "rate": 0.26666666666666666,
+     "hitIds": [
+      "wild-artifact-010",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-021"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 10,
+      "total": 32,
+      "rate": 0.3125,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-018",
+       "wild-artifact-021",
+       "wild-artifact-028",
+       "wild-artifact-030"
+      ]
+     },
+     "dev": {
+      "hits": 6,
+      "total": 17,
+      "rate": 0.35294117647058826,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-009",
+       "wild-artifact-013",
+       "wild-artifact-018",
+       "wild-artifact-028",
+       "wild-artifact-030"
+      ]
+     },
+     "holdout": {
+      "hits": 4,
+      "total": 15,
+      "rate": 0.26666666666666666,
+      "hitIds": [
+       "wild-artifact-010",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-021"
       ]
      }
     }
@@ -2567,43 +2698,89 @@
   "prose/doc-shape": {
    "positives": {
     "all": {
-     "hits": 0,
+     "hits": 10,
      "total": 32,
-     "rate": 0,
-     "hitIds": []
+     "rate": 0.3125,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-009",
+      "wild-artifact-010",
+      "wild-artifact-013",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-018",
+      "wild-artifact-021",
+      "wild-artifact-028",
+      "wild-artifact-030"
+     ]
     },
     "dev": {
-     "hits": 0,
+     "hits": 6,
      "total": 17,
-     "rate": 0,
-     "hitIds": []
+     "rate": 0.35294117647058826,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-009",
+      "wild-artifact-013",
+      "wild-artifact-018",
+      "wild-artifact-028",
+      "wild-artifact-030"
+     ]
     },
     "holdout": {
-     "hits": 0,
+     "hits": 4,
      "total": 15,
-     "rate": 0,
-     "hitIds": []
+     "rate": 0.26666666666666666,
+     "hitIds": [
+      "wild-artifact-010",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-021"
+     ]
     }
    },
    "positiveActors": {
     "unknown": {
      "all": {
-      "hits": 0,
+      "hits": 10,
       "total": 32,
-      "rate": 0,
-      "hitIds": []
+      "rate": 0.3125,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-018",
+       "wild-artifact-021",
+       "wild-artifact-028",
+       "wild-artifact-030"
+      ]
      },
      "dev": {
-      "hits": 0,
+      "hits": 6,
       "total": 17,
-      "rate": 0,
-      "hitIds": []
+      "rate": 0.35294117647058826,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-009",
+       "wild-artifact-013",
+       "wild-artifact-018",
+       "wild-artifact-028",
+       "wild-artifact-030"
+      ]
      },
      "holdout": {
-      "hits": 0,
+      "hits": 4,
       "total": 15,
-      "rate": 0,
-      "hitIds": []
+      "rate": 0.26666666666666666,
+      "hitIds": [
+       "wild-artifact-010",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-021"
+      ]
      }
     }
    },

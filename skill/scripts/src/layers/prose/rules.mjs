@@ -96,6 +96,18 @@ export const PROSE_RULES = [
     ifBlocked: "Если это обязательный человеческий template репозитория, подавите находку через `<!-- slop-allow: prose/pr-shape -->` или понизьте правило в harnessRules.",
   },
   {
+    id: "prose/doc-shape",
+    layer: "prose",
+    severity: "advisory",
+    message: "структурная сигнатура агентского документа: плотный scaffold с компактными colon-label буллетами",
+    why: "В wild-корпусе часть агентских документов превращает почти весь текст в headings/bullets/tables и повторяет короткие конструкции с двоеточием. Правило срабатывает только на узком сочетании порогов; это статистическая форма с низким recall, а не доказательство авторства.",
+    instead: "не размывать структуру косметически: убрать пустые секции, объединить однообразные label-буллеты в предметную прозу и сохранить реальную конкретику",
+    write: "документ, где структура следует за материалом: headings только для реальных разделов, буллеты для genuine enumerations, остальное — связной технической прозой",
+    ignoreWhen: "это намеренный reference catalog, security policy, spec, PRD или mandated template с реально независимыми пунктами",
+    doNot: "Не удаляйте полезные списки и не переписывайте текст синонимами ради обхода детектора.",
+    ifBlocked: "Если такая scaffold-форма является проектным стандартом, подавите находку через `<!-- slop-allow: prose/doc-shape -->` или понизьте правило в harnessRules.",
+  },
+  {
     id: "prose/chat-artifact",
     layer: "prose",
     severity: "error",
@@ -205,6 +217,15 @@ export const PROSE_RULES_EN = {
     ignoreWhen: "the repository mandates a filled PR template and the bullets carry real reviewer-facing information",
     doNot: "Do not blur the structure cosmetically or delete useful evidence merely to evade the detector.",
     ifBlocked: "If this is a mandated human template, suppress the finding with `<!-- slop-allow: prose/pr-shape -->` or downgrade it in harnessRules.",
+  },
+  "prose/doc-shape": {
+    message: "structural agent-document signature: dense scaffold with compact colon-label bullets",
+    why: "In the wild corpus some agent-written documents turn most of the text into headings, bullets, and tables while repeating short colon-labelled constructions. The rule fires only on a narrow conjunction of thresholds; it is low-recall statistical shape evidence, not proof of authorship.",
+    instead: "do not blur the structure cosmetically: remove empty sections, merge uniform label bullets into substantive prose, and preserve real specifics",
+    write: "a document whose structure follows the material: headings only for real sections, bullets for genuine enumerations, and connected technical prose elsewhere",
+    ignoreWhen: "an intentional reference catalog, security policy, spec, PRD, or mandated template with genuinely independent entries",
+    doNot: "Do not delete useful lists or rewrite text with synonyms merely to evade the detector.",
+    ifBlocked: "If this scaffold form is a project standard, suppress the finding with `<!-- slop-allow: prose/doc-shape -->` or downgrade it in harnessRules.",
   },
   "prose/chat-artifact": {
     message: "chat-correspondence artifact in a document ('I hope this helps', 'Great question', 'отличный вопрос', 'надеюсь, это поможет')",
@@ -349,6 +370,17 @@ const PROSE_TIER_RECIPES_RU = {
       before: "PR состоит из канонического scaffold и одинаково отполированных безличных буллетов.",
       after: "PR отвечает на вопросы ревьюера конкретными изменениями, мотивацией и честно запущенной проверкой без пустых секций.",
       guidance: "Это документный сигнал формы, а не текст для механической замены: проверьте, какие секции и буллеты несут реальную информацию, удалите пустые части шаблона и сохраните полезную конкретику.",
+    }],
+  },
+  "prose/doc-shape": {
+    tier: "flag",
+    transform: [{
+      tags: ["compact-colon-scaffold"],
+      tier: "flag",
+      action: "flag-template-shape",
+      before: "Документ почти целиком состоит из scaffold-секций и коротких буллетов с двоеточиями.",
+      after: "Документ использует headings и списки только там, где они нужны читателю, а остальное излагает связной предметной прозой.",
+      guidance: "Это сигнал документной формы, а не текст для механической замены: проверьте, какие секции и пункты несут реальную информацию, уберите пустой scaffold и сохраните полезные перечисления.",
     }],
   },
   "prose/chat-artifact": {
@@ -562,6 +594,17 @@ const PROSE_TIER_RECIPES_EN = {
       before: "A PR built from a canonical scaffold and uniformly polished impersonal bullets.",
       after: "A PR answering reviewer questions with concrete changes, motivation, and honestly run verification without empty sections.",
       guidance: "This is document-level shape evidence, not text for mechanical replacement: check which sections and bullets carry real information, remove empty template parts, and preserve useful specifics.",
+    }],
+  },
+  "prose/doc-shape": {
+    tier: "flag",
+    transform: [{
+      tags: ["compact-colon-scaffold"],
+      tier: "flag",
+      action: "flag-template-shape",
+      before: "A document consisting almost entirely of scaffold sections and short colon-labelled bullets.",
+      after: "A document using headings and lists only where they help the reader, with the rest written as connected substantive prose.",
+      guidance: "This is document-level shape evidence, not text for mechanical replacement: check which sections and entries carry real information, remove empty scaffolding, and preserve useful enumerations.",
     }],
   },
   "prose/chat-artifact": {

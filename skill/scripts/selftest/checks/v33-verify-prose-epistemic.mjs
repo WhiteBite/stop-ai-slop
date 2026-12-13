@@ -139,6 +139,35 @@ export default async function run(ctx) {
     const cleanPr = "## Summary\nFix contrast threshold for bold 19px headings.\nVerified with `npm test`.\nAll tests pass.\n"
     check("v33 prose/pr-slop accepts concrete PR with command evidence", checkProseText("PR.md", cleanPr, { prBody: true }).length === 0)
 
+    const shapedDoc = [
+      "# Operations Guide",
+      "",
+      "## Runtime checks",
+      "",
+      "The operations guide summarizes the runtime checks operators use before promoting a build, and each entry names the exact control enforced by the service.",
+      "The list stays intentionally short because every control maps to a production failure mode observed during rollout.",
+      "",
+      ...Array.from({ length: 10 }, (_, i) => `- Control ${i + 1}: runtime validation rejects unsafe input.`),
+    ].join("\n")
+    check("v33 prose/doc-shape fires on compact colon scaffold", checkProseText("docs/guide.md", shapedDoc).some((f) => f.rule === "prose/doc-shape"))
+    check(
+      "v33 prose/doc-shape respects register and template gates",
+      !checkProseText("CHANGELOG.md", shapedDoc).some((f) => f.rule === "prose/doc-shape") &&
+        !checkProseText(".github/ISSUE_TEMPLATE/bug_report.md", shapedDoc).some((f) => f.rule === "prose/doc-shape") &&
+        !checkProseText("docs/guide.md", shapedDoc, { prBody: true }).some((f) => f.rule === "prose/doc-shape"),
+    )
+    const frontmatterDoc = [
+      "---",
+      "title: Example operations guide",
+      "tags:",
+      ...Array.from({ length: 10 }, (_, i) => `- tag${i + 1}: metadata`),
+      "---",
+      "# Operations Guide",
+      "",
+      "The parser validates input before execution. Operators review output before publishing.",
+    ].join("\n")
+    check("v33 prose/doc-shape ignores frontmatter metadata", !checkProseText("docs/guide.md", frontmatterDoc).some((f) => f.rule === "prose/doc-shape"))
+
     const repoProse = checkProse(["README.md", "README.ru.md", "docs", "skill/companions"], selfRoot)
     check("v33 dogfood --prose returns 0 findings on README*, docs/, skill/companions/", repoProse.length === 0, JSON.stringify(repoProse))
 

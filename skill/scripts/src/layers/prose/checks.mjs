@@ -6,10 +6,12 @@ import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
 import { isAllowedLine, parseAllowTokens } from "../shared/allow.mjs"
 import { createMarkdownBodyState, markdownBodyStep } from "../shared/markdown-body.mjs"
-import { computeProseShapeFeatures, evaluatePrShape } from "./shape.mjs"
+import { computeProseShapeFeatures, evaluateDocShape, evaluatePrShape } from "./shape.mjs"
 
 export const PROSE_EXT_RE = /\.(?:md|mdx|txt|rst)$/i
 export const CHANGELOG_FILE_RE = /(?:^|\/)(?:changelog|history|releases)(?:\.[a-z]+)?\.md$/i
+export const DOC_SHAPE_FILE_RE = /\.(?:md|mdx)$/i
+const DOC_SHAPE_TEMPLATE_RE = /(?:^|\/)\.github\/(?:(?:issue_template|pull_request_template)(?:[/.]))/i
 
 export const ALLOW_PROSE_RE = /(?:slop-allow\s*:\s*([^->*\n]+)|stop-ai-slop-ignore-(?:line|next-line|file)(?:\s+([a-z0-9_/, -]+))?)/i
 
@@ -800,6 +802,20 @@ export function checkProseText(rel, text, opts = {}) {
         "prose/pr-shape",
         Math.max(0, shapeIdx),
         `structural PR-shape signals: ${shapeSignals.join(",")} (${shape.bullet_count} bullets, ${shape.canonical_pr_heading_count} canonical headings, specificity ${shape.specificity_density.toFixed(1)}/100w, pronouns ${shape.pronoun_density.toFixed(1)}/100w)`,
+        "advisory",
+      )
+    }
+  }
+
+  const docShapeRegister = !prShapeRegister && DOC_SHAPE_FILE_RE.test(normRel) && !isChangelog && !DOC_SHAPE_TEMPLATE_RE.test(normRel)
+  if (docShapeRegister) {
+    const shape = computeProseShapeFeatures(lines)
+    const shapeSignals = evaluateDocShape(shape)
+    if (shapeSignals.length > 0) {
+      push(
+        "prose/doc-shape",
+        Math.max(0, shape.first_shape_line),
+        `structural document-shape signals: ${shapeSignals.join(",")} (scaffold ${shape.scaffold_ratio.toFixed(2)}, colons ${shape.colon_density.toFixed(1)}/100w, ${shape.bullet_count} bullets, mean bullet ${shape.bullet_mean_words.toFixed(1)} words)`,
         "advisory",
       )
     }
