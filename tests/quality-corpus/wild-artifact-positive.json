@@ -276,7 +276,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -803,7 +803,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -905,7 +905,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -1276,7 +1276,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -1435,7 +1435,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "other",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -1587,7 +1587,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -2041,7 +2041,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -2298,7 +2298,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -2445,7 +2445,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -2594,7 +2594,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -2886,7 +2886,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -3175,7 +3175,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },
@@ -3620,7 +3620,7 @@
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "markdown-doc",
+  "register": "docs-page",
   "prose": {
    "rhythm": true
   },

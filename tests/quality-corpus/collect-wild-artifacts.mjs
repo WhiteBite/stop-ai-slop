@@ -25,6 +25,7 @@ function registerFor(path) {
   const name = basename(path).toLowerCase()
   if (name.startsWith("readme")) return "readme"
   if (/^(docs?|documentation|wiki)\//i.test(path)) return "docs-page"
+  if (/^(contributing|security|install|building|design|spec|specification|prd|faq|learn|debug|qa|tips|doc|guide)/.test(name)) return "docs-page"
   if (name.includes("support")) return "support-doc"
   return "markdown-doc"
 }

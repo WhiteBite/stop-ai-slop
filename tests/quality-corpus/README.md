@@ -142,6 +142,44 @@ false-positive rate is zero. Detailed rows are in
 reproduces the 514-document corpus byte-for-byte, but the live dataset-viewer
 API is not an immutable mirror and future regeneration must review the diff.
 
+## In-the-wild prose corpus
+
+Three manually refreshed fragments form a separate non-oracle evaluation corpus;
+they are not merged into `corpus.json` because their ground-truth semantics differ
+from the per-construct regression corpus:
+
+```
+node tests/quality-corpus/collect-wild-artifacts.mjs  # artifact-positive public Markdown
+node tests/quality-corpus/collect-wild-agent.mjs      # agent-authored PR bodies/commit messages
+node tests/quality-corpus/collect-wild-probable.mjs   # circumstantial probable tier
+node tests/quality-corpus/score-wild.mjs --write      # pinned measurement report
+node tests/quality-corpus/score-wild.mjs --check      # committed report in sync
+```
+
+The committed corpus has **81 documents**: **32 artifact-positive** public
+Markdown excerpts, **28 agent-written** operational texts (26 PR bodies and 2
+commit messages), and **21 probable-not-proven** README excerpts from post-2024
+repositories with agent-tooling files. Artifact entries use pinned commit URLs
+and visible provenance evidence: direct chat residue, repeated ChatGPT citation
+artifacts, or self-referential AI-authorship claims. Agent entries use GitHub
+App authorship. The probable tier is selected partly by measured slop signals,
+so it is circular and never counted as ground truth.
+
+Language coverage is 76 EN, 2 RU, and 3 other-language documents. Russian
+artifact queries were run, but high-ranking artifact hits were mostly prompt or
+anti-slop meta-documentation and were rejected; the two RU positives are Devin
+PR bodies. CJK search hits are retained only as explicit `other`-language
+composition data and excluded from the EN/RU recall subtotal.
+
+The baseline-detector measurement is in `in-the-wild-report.md`; detailed rows
+are in `in-the-wild-results.json`. Headline: at detector commit
+`f000a9ac2e08b895b38271c23bc1432a4e1db8ea`, `prose/ai-aggregate` recall is
+**0/60 (0.0%)** on proven in-the-wild positives, versus **55/87 (63.2%)**
+document-level incidence on the author-generated caricature corpus. Agent
+operational text is the cleanest sample and has **0/28** aggregate hits with no
+rule hits at all. Artifact-tier direct-rule incidence is partly tautological
+because artifacts were selection evidence.
+
 ## Internal prose corpus measurement
 
 Baseline artifact: `prose-baseline.json`, generated from the committed Node

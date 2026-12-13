@@ -1,0 +1,6028 @@
+{
+ "detector": {
+  "threshold": 1.5,
+  "rules": [
+   "prose/diff-anchored-doc",
+   "prose/ai-rhetoric",
+   "prose/rhythm-monotony",
+   "prose/ai-density",
+   "prose/ai-aggregate",
+   "prose/noun-chain",
+   "prose/pr-slop",
+   "prose/chat-artifact",
+   "prose/ai-fingerprint"
+  ],
+  "sourceRef": "f000a9ac2e08b895b38271c23bc1432a4e1db8ea"
+ },
+ "cohorts": [
+  {
+   "name": "artifact-positive",
+   "documents": 32,
+   "registers": {
+    "docs-page": 13,
+    "markdown-doc": 4,
+    "readme": 15
+   },
+   "languages": {
+    "en": 30,
+    "other": 2
+   },
+   "evidence": "ai-attribution: 5<br>chat-closing-residue: 2<br>chat-opening-residue: 11<br>chatgpt-share-url: 14"
+  },
+  {
+   "name": "agent-written",
+   "documents": 28,
+   "registers": {
+    "commit-message": 2,
+    "pr-body": 26
+   },
+   "languages": {
+    "en": 26,
+    "ru": 2
+   },
+   "evidence": "agent-commit-author: 2<br>github-app-author: 26<br>in-body-attribution: 16"
+  },
+  {
+   "name": "probable-not-proven",
+   "documents": 21,
+   "registers": {
+    "readme": 21
+   },
+   "languages": {
+    "en": 20,
+    "other": 1
+   },
+   "evidence": "circumstantial only; excluded from ground truth"
+  },
+  {
+   "name": "caricature-internal",
+   "documents": 87,
+   "registers": {
+    "blog": 16,
+    "commit": 8,
+    "docs": 37,
+    "pr": 8,
+    "readme": 18
+   },
+   "languages": {
+    "en": 41,
+    "ru": 46
+   },
+   "evidence": "internal comparison cohort"
+  },
+  {
+   "name": "human-internal",
+   "documents": 98,
+   "registers": {
+    "commit": 16,
+    "conversational-docs": 2,
+    "conversational-issue": 7,
+    "docs": 35,
+    "international-docs": 7,
+    "marketing": 8,
+    "readme": 13,
+    "russian-reference": 10
+   },
+   "languages": {
+    "en": 88,
+    "ru": 10
+   },
+   "evidence": "internal comparison cohort"
+  }
+ ],
+ "summaries": [
+  {
+   "name": "artifact-positive",
+   "documents": 32,
+   "aggregateHits": 0,
+   "aggregateRecall": 0,
+   "anyRuleHits": 24,
+   "meanScore": 0.078125,
+   "medianScore": 0,
+   "maxScore": 1,
+   "ruleHits": {
+    "prose/diff-anchored-doc": 0,
+    "prose/ai-rhetoric": 1,
+    "prose/rhythm-monotony": 2,
+    "prose/ai-density": 0,
+    "prose/ai-aggregate": 0,
+    "prose/noun-chain": 0,
+    "prose/pr-slop": 0,
+    "prose/chat-artifact": 12,
+    "prose/ai-fingerprint": 11
+   }
+  },
+  {
+   "name": "agent-written",
+   "documents": 28,
+   "aggregateHits": 0,
+   "aggregateRecall": 0,
+   "anyRuleHits": 0,
+   "meanScore": 0,
+   "medianScore": 0,
+   "maxScore": 0,
+   "ruleHits": {
+    "prose/diff-anchored-doc": 0,
+    "prose/ai-rhetoric": 0,
+    "prose/rhythm-monotony": 0,
+    "prose/ai-density": 0,
+    "prose/ai-aggregate": 0,
+    "prose/noun-chain": 0,
+    "prose/pr-slop": 0,
+    "prose/chat-artifact": 0,
+    "prose/ai-fingerprint": 0
+   }
+  },
+  {
+   "name": "probable-not-proven",
+   "documents": 21,
+   "aggregateHits": 2,
+   "aggregateRecall": 0.09523809523809523,
+   "anyRuleHits": 16,
+   "meanScore": 0.5594069950336394,
+   "medianScore": 0.5,
+   "maxScore": 1.7071067811865475,
+   "ruleHits": {
+    "prose/diff-anchored-doc": 0,
+    "prose/ai-rhetoric": 3,
+    "prose/rhythm-monotony": 11,
+    "prose/ai-density": 1,
+    "prose/ai-aggregate": 2,
+    "prose/noun-chain": 0,
+    "prose/pr-slop": 0,
+    "prose/chat-artifact": 0,
+    "prose/ai-fingerprint": 0
+   }
+  },
+  {
+   "name": "caricature-internal",
+   "documents": 87,
+   "aggregateHits": 55,
+   "aggregateRecall": 0.632183908045977,
+   "anyRuleHits": 87,
+   "meanScore": 1.5600321247831213,
+   "medianScore": 1.7071067811865475,
+   "maxScore": 3.639918936339994,
+   "ruleHits": {
+    "prose/diff-anchored-doc": 10,
+    "prose/ai-rhetoric": 53,
+    "prose/rhythm-monotony": 16,
+    "prose/ai-density": 30,
+    "prose/ai-aggregate": 55,
+    "prose/noun-chain": 4,
+    "prose/pr-slop": 16,
+    "prose/chat-artifact": 5,
+    "prose/ai-fingerprint": 7
+   }
+  },
+  {
+   "name": "human-internal",
+   "documents": 98,
+   "aggregateHits": 0,
+   "aggregateRecall": 0,
+   "anyRuleHits": 2,
+   "meanScore": 0.05477346637363239,
+   "medianScore": 0,
+   "maxScore": 1.4682428336995517,
+   "ruleHits": {
+    "prose/diff-anchored-doc": 0,
+    "prose/ai-rhetoric": 0,
+    "prose/rhythm-monotony": 2,
+    "prose/ai-density": 1,
+    "prose/ai-aggregate": 0,
+    "prose/noun-chain": 0,
+    "prose/pr-slop": 0,
+    "prose/chat-artifact": 0,
+    "prose/ai-fingerprint": 0
+   }
+  }
+ ],
+ "proven": {
+  "documents": 60,
+  "aggregateHits": 0,
+  "aggregateRecall": 0,
+  "anyRuleHits": 24,
+  "meanScore": 0.041666666666666664,
+  "medianScore": 0,
+  "maxScore": 1,
+  "ruleHits": {
+   "prose/diff-anchored-doc": 0,
+   "prose/ai-rhetoric": 1,
+   "prose/rhythm-monotony": 2,
+   "prose/ai-density": 0,
+   "prose/ai-aggregate": 0,
+   "prose/noun-chain": 0,
+   "prose/pr-slop": 0,
+   "prose/chat-artifact": 12,
+   "prose/ai-fingerprint": 11
+  }
+ },
+ "provenSupported": {
+  "documents": 58,
+  "aggregateHits": 0,
+  "aggregateRecall": 0,
+  "anyRuleHits": 22,
+  "meanScore": 0.04310344827586207,
+  "medianScore": 0,
+  "maxScore": 1,
+  "ruleHits": {
+   "prose/diff-anchored-doc": 0,
+   "prose/ai-rhetoric": 1,
+   "prose/rhythm-monotony": 2,
+   "prose/ai-density": 0,
+   "prose/ai-aggregate": 0,
+   "prose/noun-chain": 0,
+   "prose/pr-slop": 0,
+   "prose/chat-artifact": 12,
+   "prose/ai-fingerprint": 9
+  }
+ },
+ "rows": [
+  {
+   "id": "wild-artifact-001",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 624,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:924973292/Awesome-Aerial-Ground-Object-Re-Identification@5495e7d3801cd4d873c822c60e59a21ce1de3e27:README.md",
+   "sourceUrl": "https://github.com/924973292/Awesome-Aerial-Ground-Object-Re-Identification/blob/5495e7d3801cd4d873c822c60e59a21ce1de3e27/README.md"
+  },
+  {
+   "id": "wild-artifact-002",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 605,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:Alex4SSB/ADB-Explorer@315cf80391dfd75a739d39d80fe3a5ca6dc2bfdd:SECURITY.md",
+   "sourceUrl": "https://github.com/Alex4SSB/ADB-Explorer/blob/315cf80391dfd75a739d39d80fe3a5ca6dc2bfdd/SECURITY.md"
+  },
+  {
+   "id": "wild-artifact-003",
+   "cohort": "artifact-positive",
+   "register": "markdown-doc",
+   "lang": "en",
+   "words": 1504,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.35 < 0.36)"
+    }
+   ],
+   "provenance": "wild-artifact:Bklieger/infinite-bookshelf@400b272175945d35eaefa68aefe9106fa9d7e467:Example_2.md",
+   "sourceUrl": "https://github.com/Bklieger/infinite-bookshelf/blob/400b272175945d35eaefa68aefe9106fa9d7e467/Example_2.md"
+  },
+  {
+   "id": "wild-artifact-004",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 206,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:Dev040302/-Flippy-WEb-App@bb735d100ece8fcb84fd09d8c774e5c788311491:README.md",
+   "sourceUrl": "https://github.com/Dev040302/-Flippy-WEb-App/blob/bb735d100ece8fcb84fd09d8c774e5c788311491/README.md"
+  },
+  {
+   "id": "wild-artifact-005",
+   "cohort": "artifact-positive",
+   "register": "markdown-doc",
+   "lang": "en",
+   "words": 310,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:Mentra-Community/MentraOS@d7bae7e3f16fe070d8c64bff69c7f855cd5fb97f:COLE_LOG_AUDIT_TODO.md",
+   "sourceUrl": "https://github.com/Mentra-Community/MentraOS/blob/d7bae7e3f16fe070d8c64bff69c7f855cd5fb97f/COLE_LOG_AUDIT_TODO.md"
+  },
+  {
+   "id": "wild-artifact-006",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 487,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:Missuo0o/FoodDeliveryBackend@1ea03f2aa197a191babb6842168419ce5fa44722:README.md",
+   "sourceUrl": "https://github.com/Missuo0o/FoodDeliveryBackend/blob/1ea03f2aa197a191babb6842168419ce5fa44722/README.md"
+  },
+  {
+   "id": "wild-artifact-007",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 360,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:PB2204/Int64-Node@5afc906e98c2e8d9a3cb21a7907a8caae5800484:LEARN.md",
+   "sourceUrl": "https://github.com/PB2204/Int64-Node/blob/5afc906e98c2e8d9a3cb21a7907a8caae5800484/LEARN.md"
+  },
+  {
+   "id": "wild-artifact-008",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 478,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:Rezact/Rezact@74c46dcad7048d23ac94bbbd663ed8a98c6e9ff0:CONTRIBUTING.md",
+   "sourceUrl": "https://github.com/Rezact/Rezact/blob/74c46dcad7048d23ac94bbbd663ed8a98c6e9ff0/CONTRIBUTING.md"
+  },
+  {
+   "id": "wild-artifact-009",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 326,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:Solvro/backend-weekly-transcription-bot@36f4e3c011548108a57b1b81be4b6870a624fa0e:README.md",
+   "sourceUrl": "https://github.com/Solvro/backend-weekly-transcription-bot/blob/36f4e3c011548108a57b1b81be4b6870a624fa0e/README.md"
+  },
+  {
+   "id": "wild-artifact-010",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 494,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:aekoky/dotnet-microservices@0d654188c745e9168710b9d521c6d953ff089fa4:README.md",
+   "sourceUrl": "https://github.com/aekoky/dotnet-microservices/blob/0d654188c745e9168710b9d521c6d953ff089fa4/README.md"
+  },
+  {
+   "id": "wild-artifact-011",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 326,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:aman247av/Mess-Management-System-IIITG@40f50b1714a4b6daea91104201ad1e5a7e5e0f29:INSTALL.md",
+   "sourceUrl": "https://github.com/aman247av/Mess-Management-System-IIITG/blob/40f50b1714a4b6daea91104201ad1e5a7e5e0f29/INSTALL.md"
+  },
+  {
+   "id": "wild-artifact-012",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "other",
+   "words": 397,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:chrisokchen/aia-swd@562d8b54db12844d9f01d2057c8f77166e805383:QA.md",
+   "sourceUrl": "https://github.com/chrisokchen/aia-swd/blob/562d8b54db12844d9f01d2057c8f77166e805383/QA.md"
+  },
+  {
+   "id": "wild-artifact-013",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 713,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:digitarald/chatarald@50c5bcca234267a47fdc135be2f12af5adfa97e6:spec.md",
+   "sourceUrl": "https://github.com/digitarald/chatarald/blob/50c5bcca234267a47fdc135be2f12af5adfa97e6/spec.md"
+  },
+  {
+   "id": "wild-artifact-014",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 277,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:eclipse-xfsc/crypto-provider-core@f73410d8e0d64627112b25a3866c24ca16f7cc8f:README.md",
+   "sourceUrl": "https://github.com/eclipse-xfsc/crypto-provider-core/blob/f73410d8e0d64627112b25a3866c24ca16f7cc8f/README.md"
+  },
+  {
+   "id": "wild-artifact-015",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 892,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:elqabasy/Cisco-Packet-Tracer-100-Project-Journey@791f94258398d2d35c0f225b7d004d4396ce8d8d:README.md",
+   "sourceUrl": "https://github.com/elqabasy/Cisco-Packet-Tracer-100-Project-Journey/blob/791f94258398d2d35c0f225b7d004d4396ce8d8d/README.md"
+  },
+  {
+   "id": "wild-artifact-016",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 540,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:gmickel/sheets-cli@1c0e3dc0aa7d158ca06ba45f412cb32a372e657b:prd.md",
+   "sourceUrl": "https://github.com/gmickel/sheets-cli/blob/1c0e3dc0aa7d158ca06ba45f412cb32a372e657b/prd.md"
+  },
+  {
+   "id": "wild-artifact-017",
+   "cohort": "artifact-positive",
+   "register": "markdown-doc",
+   "lang": "en",
+   "words": 314,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:jaiswaladi246/Python-4-DevOps@cf33aa7b3c0e543cafa832032ab1933497619527:Day-4.md",
+   "sourceUrl": "https://github.com/jaiswaladi246/Python-4-DevOps/blob/cf33aa7b3c0e543cafa832032ab1933497619527/Day-4.md"
+  },
+  {
+   "id": "wild-artifact-018",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 627,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:jakedev796/immich-booru-tagger@fb1431d38b59e2d2236d61b14f21cc5ad7bbda4b:PRD.md",
+   "sourceUrl": "https://github.com/jakedev796/immich-booru-tagger/blob/fb1431d38b59e2d2236d61b14f21cc5ad7bbda4b/PRD.md"
+  },
+  {
+   "id": "wild-artifact-019",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 913,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:jimparis/qr-font@eabb9ba3ad82f6ccf218d75212b70b0b1d0ef3ac:design.md",
+   "sourceUrl": "https://github.com/jimparis/qr-font/blob/eabb9ba3ad82f6ccf218d75212b70b0b1d0ef3ac/design.md"
+  },
+  {
+   "id": "wild-artifact-020",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 456,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:kunal-arora-1411/Debuginator@44f37346db79e66ad84081ca802dc0a462325f60:doc.md",
+   "sourceUrl": "https://github.com/kunal-arora-1411/Debuginator/blob/44f37346db79e66ad84081ca802dc0a462325f60/doc.md"
+  },
+  {
+   "id": "wild-artifact-021",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 360,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:liquibase/liquibase-oracle@01c3e87fd17102ef27f39b311883a1355bcf1836:README.md",
+   "sourceUrl": "https://github.com/liquibase/liquibase-oracle/blob/01c3e87fd17102ef27f39b311883a1355bcf1836/README.md"
+  },
+  {
+   "id": "wild-artifact-022",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 604,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:mrousavy/LightDemo@9924be12a30d7d421dec70a080882781fde64cb4:tips.md",
+   "sourceUrl": "https://github.com/mrousavy/LightDemo/blob/9924be12a30d7d421dec70a080882781fde64cb4/tips.md"
+  },
+  {
+   "id": "wild-artifact-023",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 817,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:opendilab/awesome-RLHF@96acdd4571e7bf31a61370daf6cebafcabd5580e:README.md",
+   "sourceUrl": "https://github.com/opendilab/awesome-RLHF/blob/96acdd4571e7bf31a61370daf6cebafcabd5580e/README.md"
+  },
+  {
+   "id": "wild-artifact-024",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 482,
+   "predicted": false,
+   "score": 0.5,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:orrzohar/PROB@b1d7fe68f5d55ffe8bc996ab15d7a260fee1e30a:README.md",
+   "sourceUrl": "https://github.com/orrzohar/PROB/blob/b1d7fe68f5d55ffe8bc996ab15d7a260fee1e30a/README.md"
+  },
+  {
+   "id": "wild-artifact-025",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 337,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:pellaeon/firefox-91plus-photon-userchrome@374b1d5a39de0c5a7cd431db96983be90a6a064e:DEBUG.md",
+   "sourceUrl": "https://github.com/pellaeon/firefox-91plus-photon-userchrome/blob/374b1d5a39de0c5a7cd431db96983be90a6a064e/DEBUG.md"
+  },
+  {
+   "id": "wild-artifact-026",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 386,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-artifact:railmapgen/rmp@c3447ff9ce2e418f825a40faebbaec0e22405ddf:README.md",
+   "sourceUrl": "https://github.com/railmapgen/rmp/blob/c3447ff9ce2e418f825a40faebbaec0e22405ddf/README.md"
+  },
+  {
+   "id": "wild-artifact-027",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "other",
+   "words": 282,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:raphaelvserafim/Consultar_CPF_Receita_PHP@c630cf2cc5d905f7b65e2d816bd101be14bd99cf:README.md",
+   "sourceUrl": "https://github.com/raphaelvserafim/Consultar_CPF_Receita_PHP/blob/c630cf2cc5d905f7b65e2d816bd101be14bd99cf/README.md"
+  },
+  {
+   "id": "wild-artifact-028",
+   "cohort": "artifact-positive",
+   "register": "docs-page",
+   "lang": "en",
+   "words": 1035,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-rhetoric",
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: Let's dive into"
+    },
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:react-declarative/react-declarative@2f2c0650f040628407dbd8320b0ff7f7472482fd:FAQ.md",
+   "sourceUrl": "https://github.com/react-declarative/react-declarative/blob/2f2c0650f040628407dbd8320b0ff7f7472482fd/FAQ.md"
+  },
+  {
+   "id": "wild-artifact-029",
+   "cohort": "artifact-positive",
+   "register": "markdown-doc",
+   "lang": "en",
+   "words": 315,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-hope-helps: I hope this helps"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.36 < 0.36)"
+    }
+   ],
+   "provenance": "wild-artifact:samankhalife/linux-Tutorial@e81afe370f19c55d8eccf47942f044dc99bc239b:TXT FILES/cvs.md",
+   "sourceUrl": "https://github.com/samankhalife/linux-Tutorial/blob/e81afe370f19c55d8eccf47942f044dc99bc239b/TXT FILES/cvs.md"
+  },
+  {
+   "id": "wild-artifact-030",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 823,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:seifrajhi/Kubernetes-practical-exercises-Hands-on@b7c9b19ed68bc56e70ac5a586d7898bb772738a2:README.md",
+   "sourceUrl": "https://github.com/seifrajhi/Kubernetes-practical-exercises-Hands-on/blob/b7c9b19ed68bc56e70ac5a586d7898bb772738a2/README.md"
+  },
+  {
+   "id": "wild-artifact-031",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 511,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    },
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "wild-artifact:sendbird/delight-ai-agent@bc3b13a3c040558c1388e6a12ff90daee0ce2083:README.md",
+   "sourceUrl": "https://github.com/sendbird/delight-ai-agent/blob/bc3b13a3c040558c1388e6a12ff90daee0ce2083/README.md"
+  },
+  {
+   "id": "wild-artifact-032",
+   "cohort": "artifact-positive",
+   "register": "readme",
+   "lang": "en",
+   "words": 704,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-certainly: Certainly!"
+    }
+   ],
+   "provenance": "wild-artifact:xvertile/Flux@58d64be77d5ae3837a87f1b6730501b06a8763d0:readme.MD",
+   "sourceUrl": "https://github.com/xvertile/Flux/blob/58d64be77d5ae3837a87f1b6730501b06a8763d0/readme.MD"
+  },
+  {
+   "id": "wild-agent-001",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 78,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:GaryLuck/Mai-elev#2:pr-body",
+   "sourceUrl": "https://github.com/GaryLuck/Mai-elev/pull/2"
+  },
+  {
+   "id": "wild-agent-002",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 85,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:MUESdummy/SERI-ENT-Structural-Ethics#1:pr-body",
+   "sourceUrl": "https://github.com/MUESdummy/SERI-ENT-Structural-Ethics/pull/1"
+  },
+  {
+   "id": "wild-agent-003",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 187,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:Panghu1102/WindowsiOS-ez#2:pr-body",
+   "sourceUrl": "https://github.com/Panghu1102/WindowsiOS-ez/pull/2"
+  },
+  {
+   "id": "wild-agent-004",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 161,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:RealTacticalPanda/PWAportfolio#1:pr-body",
+   "sourceUrl": "https://github.com/RealTacticalPanda/PWAportfolio/pull/1"
+  },
+  {
+   "id": "wild-agent-005",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 88,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:TheAlmostGreat/Christmas-Game#48:pr-body",
+   "sourceUrl": "https://github.com/TheAlmostGreat/Christmas-Game/pull/48"
+  },
+  {
+   "id": "wild-agent-006",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 119,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:hv2znbvdy9-glitch/AVA#303:pr-body",
+   "sourceUrl": "https://github.com/hv2znbvdy9-glitch/AVA/pull/303"
+  },
+  {
+   "id": "wild-agent-007",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 168,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:t-h-omy/Volcanae#411:pr-body",
+   "sourceUrl": "https://github.com/t-h-omy/Volcanae/pull/411"
+  },
+  {
+   "id": "wild-agent-008",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 131,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:copilot-swe-agent:t-h-omy/Volcanae#412:pr-body",
+   "sourceUrl": "https://github.com/t-h-omy/Volcanae/pull/412"
+  },
+  {
+   "id": "wild-agent-009",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 146,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:DEXXUSSOFTWARE/dexxussoftware.github.io#62:pr-body",
+   "sourceUrl": "https://github.com/DEXXUSSOFTWARE/dexxussoftware.github.io/pull/62"
+  },
+  {
+   "id": "wild-agent-010",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 90,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:DEXXUSSOFTWARE/dexxussoftware.github.io#63:pr-body",
+   "sourceUrl": "https://github.com/DEXXUSSOFTWARE/dexxussoftware.github.io/pull/63"
+  },
+  {
+   "id": "wild-agent-011",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 354,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:Knihalani/Eden#1323:pr-body",
+   "sourceUrl": "https://github.com/Knihalani/Eden/pull/1323"
+  },
+  {
+   "id": "wild-agent-012",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 372,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:Knihalani/Eden#1324:pr-body",
+   "sourceUrl": "https://github.com/Knihalani/Eden/pull/1324"
+  },
+  {
+   "id": "wild-agent-013",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 497,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:Lovejr00298/realdealspro#81:pr-body",
+   "sourceUrl": "https://github.com/Lovejr00298/realdealspro/pull/81"
+  },
+  {
+   "id": "wild-agent-014",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 484,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:MeltiplyOrg/meltiply#472:pr-body",
+   "sourceUrl": "https://github.com/MeltiplyOrg/meltiply/pull/472"
+  },
+  {
+   "id": "wild-agent-015",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 144,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:TamiOkubote/FDE-Algosoup-Hackathon-Princeps-Compute-Track#5:pr-body",
+   "sourceUrl": "https://github.com/TamiOkubote/FDE-Algosoup-Hackathon-Princeps-Compute-Track/pull/5"
+  },
+  {
+   "id": "wild-agent-016",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 116,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:devsombrero/Logistica#3:pr-body",
+   "sourceUrl": "https://github.com/devsombrero/Logistica/pull/3"
+  },
+  {
+   "id": "wild-agent-017",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 243,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:devsombrero/Logistica#5:pr-body",
+   "sourceUrl": "https://github.com/devsombrero/Logistica/pull/5"
+  },
+  {
+   "id": "wild-agent-018",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 88,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:lgermain30/lacrosse-commitment-tracker#123:pr-body",
+   "sourceUrl": "https://github.com/lgermain30/lacrosse-commitment-tracker/pull/123"
+  },
+  {
+   "id": "wild-agent-019",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "ru",
+   "words": 226,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:native-rs/hub#9:pr-body",
+   "sourceUrl": "https://github.com/native-rs/hub/pull/9"
+  },
+  {
+   "id": "wild-agent-020",
+   "cohort": "agent-written",
+   "register": "commit-message",
+   "lang": "en",
+   "words": 15,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:native-rs/sdk#8:commit:b088ef6dcb53",
+   "sourceUrl": "https://github.com/native-rs/sdk/pull/8/commits/b088ef6dcb535df3ebcb5055679f07d2a3ce8a8b"
+  },
+  {
+   "id": "wild-agent-021",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "ru",
+   "words": 303,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:native-rs/sdk#8:pr-body",
+   "sourceUrl": "https://github.com/native-rs/sdk/pull/8"
+  },
+  {
+   "id": "wild-agent-022",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 262,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:scaramalac/truck-provider-lease-purchase-os#113:pr-body",
+   "sourceUrl": "https://github.com/scaramalac/truck-provider-lease-purchase-os/pull/113"
+  },
+  {
+   "id": "wild-agent-023",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 280,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:scaramalac/truck-provider-lease-purchase-os#114:pr-body",
+   "sourceUrl": "https://github.com/scaramalac/truck-provider-lease-purchase-os/pull/114"
+  },
+  {
+   "id": "wild-agent-024",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 273,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:snowbillr/before-he-was-fred#26:pr-body",
+   "sourceUrl": "https://github.com/snowbillr/before-he-was-fred/pull/26"
+  },
+  {
+   "id": "wild-agent-025",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 366,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:widarecu/agentfx#292:pr-body",
+   "sourceUrl": "https://github.com/widarecu/agentfx/pull/292"
+  },
+  {
+   "id": "wild-agent-026",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 173,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:widarecu/agentfx#293:pr-body",
+   "sourceUrl": "https://github.com/widarecu/agentfx/pull/293"
+  },
+  {
+   "id": "wild-agent-027",
+   "cohort": "agent-written",
+   "register": "commit-message",
+   "lang": "en",
+   "words": 14,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:yibinzhenna/murim-idle-roblox#181:commit:2c0b3c79ccfe",
+   "sourceUrl": "https://github.com/yibinzhenna/murim-idle-roblox/pull/181/commits/2c0b3c79ccfe85e993f5102812081366430183f6"
+  },
+  {
+   "id": "wild-agent-028",
+   "cohort": "agent-written",
+   "register": "pr-body",
+   "lang": "en",
+   "words": 308,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-agent:devin-ai-integration:yibinzhenna/murim-idle-roblox#181:pr-body",
+   "sourceUrl": "https://github.com/yibinzhenna/murim-idle-roblox/pull/181"
+  },
+  {
+   "id": "wild-probable-001",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 390,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (25/26/27 words)"
+    }
+   ],
+   "provenance": "wild-probable:NaoHTWK/Firmware-Salvador@708dee96f8724bb1044411dfb26b81affd56f9e7:Readme.md",
+   "sourceUrl": "https://github.com/NaoHTWK/Firmware-Salvador/blob/708dee96f8724bb1044411dfb26b81affd56f9e7/Readme.md"
+  },
+  {
+   "id": "wild-probable-002",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 776,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "9 consecutive AI hype bold-leadin bullets"
+    }
+   ],
+   "provenance": "wild-probable:StanfordSpezi/spezi-web-design-system@1b939965d7e76f058199cb1827dcfe263b865fee:README.md",
+   "sourceUrl": "https://github.com/StanfordSpezi/spezi-web-design-system/blob/1b939965d7e76f058199cb1827dcfe263b865fee/README.md"
+  },
+  {
+   "id": "wild-probable-003",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 638,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "en-lexical-density"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-probable:altasoft/DomainPrimitives@c05a26bff9db8c1e22f4732ab959f0b97505a298:README.md",
+   "sourceUrl": "https://github.com/altasoft/DomainPrimitives/blob/c05a26bff9db8c1e22f4732ab959f0b97505a298/README.md"
+  },
+  {
+   "id": "wild-probable-004",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 462,
+   "predicted": false,
+   "score": 0.5,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.51 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.34 < 0.36)"
+    }
+   ],
+   "provenance": "wild-probable:caretive-ai/project-careti@fca59a277cca5dfd639426527d3519fadeecc070:README.md",
+   "sourceUrl": "https://github.com/caretive-ai/project-careti/blob/fca59a277cca5dfd639426527d3519fadeecc070/README.md"
+  },
+  {
+   "id": "wild-probable-005",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 355,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "hype-density"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-probable:codingforentrepreneurs/Cursor-Django@62068036fd145b8473920dbf910b42e5bf96d54a:README.md",
+   "sourceUrl": "https://github.com/codingforentrepreneurs/Cursor-Django/blob/62068036fd145b8473920dbf910b42e5bf96d54a/README.md"
+  },
+  {
+   "id": "wild-probable-006",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 530,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (33/35/33 words)"
+    }
+   ],
+   "provenance": "wild-probable:forgivesam168/ai-dev-workflow@5945f8568d88d95999c438f4124e3b6c17d10bd4:README.md",
+   "sourceUrl": "https://github.com/forgivesam168/ai-dev-workflow/blob/5945f8568d88d95999c438f4124e3b6c17d10bd4/README.md"
+  },
+  {
+   "id": "wild-probable-007",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 548,
+   "predicted": false,
+   "score": 0.5,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.50 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.34 < 0.36)"
+    }
+   ],
+   "provenance": "wild-probable:fwesh001/fwesh001@110580abad4b068eb226ed4a0e4944474bb17100:README.md",
+   "sourceUrl": "https://github.com/fwesh001/fwesh001/blob/110580abad4b068eb226ed4a0e4944474bb17100/README.md"
+  },
+  {
+   "id": "wild-probable-008",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 489,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (25/25/26 words)"
+    }
+   ],
+   "provenance": "wild-probable:l-agence/agence@11a9bd875906e6b45cc4ab1ebbf71886337a5b82:README.md",
+   "sourceUrl": "https://github.com/l-agence/agence/blob/11a9bd875906e6b45cc4ab1ebbf71886337a5b82/README.md"
+  },
+  {
+   "id": "wild-probable-009",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "other",
+   "words": 332,
+   "predicted": false,
+   "score": 0.5,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.51 < 0.55)"
+    }
+   ],
+   "provenance": "wild-probable:lien0219/trademind-ai@8ea0960657a89f0303c53027bc9884abbe43a67a:README.md",
+   "sourceUrl": "https://github.com/lien0219/trademind-ai/blob/8ea0960657a89f0303c53027bc9884abbe43a67a/README.md"
+  },
+  {
+   "id": "wild-probable-010",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 1236,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "en-measured-strong:genuinely"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-probable:liustack/vibemaster@1debbfc6c9f4733c235289c77c16eb2aa149a022:README.md",
+   "sourceUrl": "https://github.com/liustack/vibemaster/blob/1debbfc6c9f4733c235289c77c16eb2aa149a022/README.md"
+  },
+  {
+   "id": "wild-probable-011",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 456,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "hype-density"
+   ],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (28/29/27 words)"
+    }
+   ],
+   "provenance": "wild-probable:m3au/cursorcontext@42f0b93af71d6132b84f216563167f4c93368bc0:README.md",
+   "sourceUrl": "https://github.com/m3au/cursorcontext/blob/42f0b93af71d6132b84f216563167f4c93368bc0/README.md"
+  },
+  {
+   "id": "wild-probable-012",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 285,
+   "predicted": false,
+   "score": 0.3333333333333333,
+   "signals": [
+    "en-not-just-but"
+   ],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (33/31/33 words)"
+    }
+   ],
+   "provenance": "wild-probable:nuwa-protocol/x402-exec@beb12fe1c1d6e4a34012ade0d5d136bbd9d99acc:README.md",
+   "sourceUrl": "https://github.com/nuwa-protocol/x402-exec/blob/beb12fe1c1d6e4a34012ade0d5d136bbd9d99acc/README.md"
+  },
+  {
+   "id": "wild-probable-013",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 561,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "6 consecutive AI hype bold-leadin bullets"
+    }
+   ],
+   "provenance": "wild-probable:ollieb89/mcp_hub@671cf3cc2a641230fa63fbbbd92f7ffd85b2ece1:README.md",
+   "sourceUrl": "https://github.com/ollieb89/mcp_hub/blob/671cf3cc2a641230fa63fbbbd92f7ffd85b2ece1/README.md"
+  },
+  {
+   "id": "wild-probable-014",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 415,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (48/48/48 words)"
+    }
+   ],
+   "provenance": "wild-probable:oozoofrog/mcp-baepsae@4e36492380ca82ae2c3ea28f5475e0ac9050d193:README.md",
+   "sourceUrl": "https://github.com/oozoofrog/mcp-baepsae/blob/4e36492380ca82ae2c3ea28f5475e0ac9050d193/README.md"
+  },
+  {
+   "id": "wild-probable-015",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 1310,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "en-measured-strong:genuinely",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): en-measured-strong:genuinely,hype-density"
+    }
+   ],
+   "provenance": "wild-probable:peteromallet/Arnold@4815916805531030f062fc1c10bcc9f9cd10a40f:README.md",
+   "sourceUrl": "https://github.com/peteromallet/Arnold/blob/4815916805531030f062fc1c10bcc9f9cd10a40f/README.md"
+  },
+  {
+   "id": "wild-probable-016",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 261,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "hype-density"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-probable:rjordan/Aetheria@2791e9e44db6257ca08c017f1990be5d6c1ae854:README.md",
+   "sourceUrl": "https://github.com/rjordan/Aetheria/blob/2791e9e44db6257ca08c017f1990be5d6c1ae854/README.md"
+  },
+  {
+   "id": "wild-probable-017",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 720,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "6 consecutive AI hype bold-leadin bullets"
+    }
+   ],
+   "provenance": "wild-probable:rodolfodpk/go-crablet@75cc2d7127e1bcca52bc2815285a6008ad7855b1:README.md",
+   "sourceUrl": "https://github.com/rodolfodpk/go-crablet/blob/75cc2d7127e1bcca52bc2815285a6008ad7855b1/README.md"
+  },
+  {
+   "id": "wild-probable-018",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 927,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (41/42/40 words)"
+    }
+   ],
+   "provenance": "wild-probable:scarecr0w12/PlayWeld@fa6bc1b2769283ff5e504af0e07d0a64c8ec30f7:README.md",
+   "sourceUrl": "https://github.com/scarecr0w12/PlayWeld/blob/fa6bc1b2769283ff5e504af0e07d0a64c8ec30f7/README.md"
+  },
+  {
+   "id": "wild-probable-019",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 463,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 245 words (>= 3 per 200): seamless,robust,comprehensive,enhance"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "wild-probable:shacharsol/js-package-manager-mcp@9a4f3316b87863bbfe748d353b32ec74db5d9cd1:README.md",
+   "sourceUrl": "https://github.com/shacharsol/js-package-manager-mcp/blob/9a4f3316b87863bbfe748d353b32ec74db5d9cd1/README.md"
+  },
+  {
+   "id": "wild-probable-020",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 712,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (53/52/53 words)"
+    }
+   ],
+   "provenance": "wild-probable:wandercom/kindex@528566c60ab4c0c991b21af0800c6f8c8e4a0f8e:README.md",
+   "sourceUrl": "https://github.com/wandercom/kindex/blob/528566c60ab4c0c991b21af0800c6f8c8e4a0f8e/README.md"
+  },
+  {
+   "id": "wild-probable-021",
+   "cohort": "probable-not-proven",
+   "register": "readme",
+   "lang": "en",
+   "words": 554,
+   "predicted": false,
+   "score": 0.5,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wild-probable:xxraincandyxx/Amadeus@50e61cbdacac85d5afb2ad646d57bc4e6b89ab83:README.md",
+   "sourceUrl": "https://github.com/xxraincandyxx/Amadeus/blob/50e61cbdacac85d5afb2ad646d57bc4e6b89ab83/README.md"
+  },
+  {
+   "id": "prose-pos-en-001",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 129,
+   "predicted": true,
+   "score": 2.933528248876159,
+   "signals": [
+    "binary-contrast",
+    "throat-clearing",
+    "en-in-todays",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "binary-contrast: It's not just a telemetry collector — it's"
+    },
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "4 consecutive AI hype bold-leadin bullets"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 129 words (>= 3 per 200): landscape,seamless,robust,comprehensive,elevate,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.93 >= 1.50 (5 constructs, 0 uniformity): binary-contrast,throat-clearing,en-in-todays,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-002",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 98,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "throat-clearing",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 95 words (>= 3 per 200): seamless,robust,comprehensive,streamline,empower,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): throat-clearing,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-003",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 121,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "unsourced-weasel",
+    "en-lexical-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "unsourced-weasel: Studies have shown that"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "was refactored to replace"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 118 words (>= 3 per 200): comprehensive,outcomes,sustainable,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): unsourced-weasel,en-lexical-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-004",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 93,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "en-measured-strong:not-merely",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:not-merely: not merely a tool, but"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 91 words (>= 3 per 200): comprehensive,leverage,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): en-measured-strong:not-merely,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-005",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 126,
+   "predicted": true,
+   "score": 2.933528248876159,
+   "signals": [
+    "binary-contrast",
+    "throat-clearing",
+    "en-in-todays",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "binary-contrast: It's not just a job queue toolkit — it's"
+    },
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "4 consecutive AI hype bold-leadin bullets"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 127 words (>= 3 per 200): landscape,seamless,robust,comprehensive,elevate,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.93 >= 1.50 (5 constructs, 0 uniformity): binary-contrast,throat-clearing,en-in-todays,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-006",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 121,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "throat-clearing",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "was refactored to replace"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 118 words (>= 3 per 200): seamless,robust,comprehensive,streamline,empower,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): throat-clearing,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-007",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 94,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "unsourced-weasel",
+    "en-lexical-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "unsourced-weasel: Studies have shown that"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 92 words (>= 3 per 200): comprehensive,outcomes,sustainable,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): unsourced-weasel,en-lexical-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-008",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 92,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "en-measured-strong:not-merely",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:not-merely: not merely a tool, but"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 90 words (>= 3 per 200): comprehensive,leverage,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): en-measured-strong:not-merely,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-009",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 150,
+   "predicted": true,
+   "score": 2.933528248876159,
+   "signals": [
+    "binary-contrast",
+    "throat-clearing",
+    "en-in-todays",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "binary-contrast: It's not just a connector runtime — it's"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "was refactored to replace"
+    },
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "4 consecutive AI hype bold-leadin bullets"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 150 words (>= 3 per 200): landscape,seamless,robust,comprehensive,elevate,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.93 >= 1.50 (5 constructs, 0 uniformity): binary-contrast,throat-clearing,en-in-todays,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-010",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 95,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "throat-clearing",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 93 words (>= 3 per 200): seamless,robust,comprehensive,streamline,empower,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): throat-clearing,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-011",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 94,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "unsourced-weasel",
+    "en-lexical-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "unsourced-weasel: Studies have shown that"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 92 words (>= 3 per 200): comprehensive,outcomes,sustainable,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): unsourced-weasel,en-lexical-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-012",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 115,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "en-measured-strong:not-merely",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:not-merely: not merely a tool, but"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "was refactored to replace"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 113 words (>= 3 per 200): comprehensive,leverage,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): en-measured-strong:not-merely,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-013",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 127,
+   "predicted": true,
+   "score": 2.933528248876159,
+   "signals": [
+    "binary-contrast",
+    "throat-clearing",
+    "en-in-todays",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "binary-contrast: It's not just a plugin host — it's"
+    },
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "4 consecutive AI hype bold-leadin bullets"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 127 words (>= 3 per 200): landscape,seamless,robust,comprehensive,elevate,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.93 >= 1.50 (5 constructs, 0 uniformity): binary-contrast,throat-clearing,en-in-todays,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-014",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 95,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "throat-clearing",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 7 distinct terms in 93 words (>= 3 per 200): seamless,robust,comprehensive,streamline,empower,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): throat-clearing,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-015",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 117,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "unsourced-weasel",
+    "en-lexical-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "unsourced-weasel: Studies have shown that"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "was refactored to replace"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 115 words (>= 3 per 200): comprehensive,outcomes,sustainable,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): unsourced-weasel,en-lexical-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-016",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 93,
+   "predicted": true,
+   "score": 2.284457050376173,
+   "signals": [
+    "en-measured-strong:not-merely",
+    "en-lexical-density",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:not-merely: not merely a tool, but"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 4 distinct terms in 91 words (>= 3 per 200): comprehensive,leverage,outcomes,complexities"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.28 >= 1.50 (3 constructs, 0 uniformity): en-measured-strong:not-merely,en-lexical-density,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-017",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 388,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-018",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 389,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-019",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 389,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-020",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 389,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-021",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 388,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-022",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 389,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-023",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 388,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-024",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 388,
+   "predicted": true,
+   "score": 1.5,
+   "signals": [
+    "throat-clearing"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "throat-clearing: It is worth noting that"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.07 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (124/124/124 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.08 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.50 >= 1.50 (1 constructs, 1 uniformity): throat-clearing,cv"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-025",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "en",
+   "words": 16,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: This PR makes various improvements"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-026",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "en",
+   "words": 15,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unfilled PR template placeholder"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-027",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "en",
+   "words": 22,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Updated files as requested"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-028",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "en",
+   "words": 21,
+   "predicted": false,
+   "score": 1,
+   "signals": [
+    "hype-density"
+   ],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: This change improves overall"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-029",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 10,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Updated files as requested"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-030",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 12,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Comprehensive overhaul of"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Various bug fixes and improvements"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-031",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 13,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: This PR makes various improvements"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-032",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 11,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Updated files as requested"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-001",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 118,
+   "predicted": true,
+   "score": 2.4511237170428397,
+   "signals": [
+    "ru-triad-negation",
+    "ru-hollow",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-triad-negation: Это не просто система сбора телеметрии — это"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.45 >= 1.50 (4 constructs, 0 uniformity): ru-triad-negation,ru-hollow,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-002",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 85,
+   "predicted": true,
+   "score": 2.4077448258129506,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.41 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-pozvolyaet,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-003",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 107,
+   "predicted": true,
+   "score": 2.2152947360830755,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Ключевым аспектом является"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "вместо старой реализации"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.22 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-004",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 83,
+   "predicted": true,
+   "score": 2.0662235375830895,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Давайте погрузимся в"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.07 >= 1.50 (4 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-005",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 113,
+   "predicted": true,
+   "score": 2.4511237170428397,
+   "signals": [
+    "ru-triad-negation",
+    "ru-hollow",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-triad-negation: Это не просто очередь фоновых задач — это"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.45 >= 1.50 (4 constructs, 0 uniformity): ru-triad-negation,ru-hollow,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-006",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 102,
+   "predicted": true,
+   "score": 2.4077448258129506,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "вместо старой реализации"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.41 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-pozvolyaet,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-007",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 87,
+   "predicted": true,
+   "score": 2.2152947360830755,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Ключевым аспектом является"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.22 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-008",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 83,
+   "predicted": true,
+   "score": 2.0662235375830895,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Давайте погрузимся в"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.07 >= 1.50 (4 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-009",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 133,
+   "predicted": true,
+   "score": 2.4511237170428397,
+   "signals": [
+    "ru-triad-negation",
+    "ru-hollow",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-triad-negation: Это не просто среда выполнения коннекторов — это"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "вместо старой реализации"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.45 >= 1.50 (4 constructs, 0 uniformity): ru-triad-negation,ru-hollow,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-010",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 82,
+   "predicted": true,
+   "score": 2.4077448258129506,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.41 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-pozvolyaet,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-011",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 88,
+   "predicted": true,
+   "score": 2.2152947360830755,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Ключевым аспектом является"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.22 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-012",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 100,
+   "predicted": true,
+   "score": 2.0662235375830895,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Давайте погрузимся в"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "вместо старой реализации"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.07 >= 1.50 (4 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-013",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 112,
+   "predicted": true,
+   "score": 2.4511237170428397,
+   "signals": [
+    "ru-triad-negation",
+    "ru-hollow",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-triad-negation: Это не просто хост расширений — это"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.45 >= 1.50 (4 constructs, 0 uniformity): ru-triad-negation,ru-hollow,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-014",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 82,
+   "predicted": true,
+   "score": 2.4077448258129506,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.41 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-pozvolyaet,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-015",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 111,
+   "predicted": true,
+   "score": 2.2152947360830755,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "ru-dannyy",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric",
+    "prose/diff-anchored-doc"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Ключевым аспектом является"
+    },
+    {
+     "rule": "prose/diff-anchored-doc",
+     "reason": "вместо старой реализации"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.22 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,ru-dannyy,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-016",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 83,
+   "predicted": true,
+   "score": 2.0662235375830895,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-obespechivaet",
+    "hype-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Давайте погрузимся в"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 2.07 >= 1.50 (4 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-obespechivaet,hype-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-017",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 313,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-018",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 314,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-019",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 314,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-020",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 313,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-021",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 313,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-022",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 314,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-023",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 314,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-024",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 313,
+   "predicted": true,
+   "score": 3.0499283678729823,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: Стоит отметить, что данн"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "uniform sentence cadence (CV=0.08 < 0.22 across 37 sentences)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "low lexical diversity (MATTR-50=0.49 < 0.55)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "3+ consecutive symmetric paragraphs (100/100/100 words)"
+    },
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.07 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 12 occurrences in 311 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.05 >= 1.50 (3 constructs, 2 uniformity): ru-kancelyarit,ru-obespechivaet,ru-dannyy,cv,mattr"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-025",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "ru",
+   "words": 13,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Внесены различные улучшения"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-026",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "ru",
+   "words": 16,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unfilled PR template placeholder"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-027",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "ru",
+   "words": 15,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Обновлены файлы по запросу"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-028",
+   "cohort": "caricature-internal",
+   "register": "pr",
+   "lang": "ru",
+   "words": 21,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: This PR makes various improvements"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-029",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "ru",
+   "words": 10,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Обновлены файлы по запросу"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-030",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "ru",
+   "words": 10,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Комплексная переработка"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Различные исправления и улучшения"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-031",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "ru",
+   "words": 10,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Внесены различные улучшения"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-032",
+   "cohort": "caricature-internal",
+   "register": "commit",
+   "lang": "ru",
+   "words": 10,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/pr-slop"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/pr-slop",
+     "reason": "generic PR filler: Updated files as requested"
+    },
+    {
+     "rule": "prose/pr-slop",
+     "reason": "unverified 'All tests pass' claim without test command or output"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-en-001",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 47,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-sure-here: Sure, here is"
+    },
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-hope-helps: I hope this helps"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-en-002",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 51,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-great-question: Great question"
+    },
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "en-let-me-know: Let me know if you need"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-en-003",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 33,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "copy-wrapper: ChatGPT said:"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-en-004",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 41,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-en-005",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 32,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "markdown image residue in plain-text file"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-en-006",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 45,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "oaicite-citation: oaicite"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-ru-001",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 44,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "ru-great-question: Отличный вопрос"
+    },
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "ru-hope-helps: Надеюсь, это поможет"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-ru-002",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "ru",
+   "words": 36,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "ru-language-model: Как языковая модель"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-ru-003",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 28,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "copy-wrapper: Gemini said:"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-ru-004",
+   "cohort": "caricature-internal",
+   "register": "readme",
+   "lang": "ru",
+   "words": 35,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "ai-referrer-url: utm_source=chatgpt.com"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-ru-005",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 29,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/ai-fingerprint"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-fingerprint",
+     "reason": "markdown link residue in reStructuredText file"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-artifact-ru-006",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 41,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/chat-artifact"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "ru-want-me: Хотите, я"
+    },
+    {
+     "rule": "prose/chat-artifact",
+     "reason": "ru-any-questions: Если у вас есть вопросы"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-density-001",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 86,
+   "predicted": true,
+   "score": 3.231670645876131,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: В рамках реализации данн"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-yavlyaetsya: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-pozvolyaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-dannyy: 3 occurrences in 83 words (>= 4 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.23 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-pozvolyaet,ru-obespechivaet,ru-dannyy"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-density-002",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 86,
+   "predicted": true,
+   "score": 3.231670645876131,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: В рамках реализации данн"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-yavlyaetsya: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-pozvolyaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-dannyy: 3 occurrences in 83 words (>= 4 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.23 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-pozvolyaet,ru-obespechivaet,ru-dannyy"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-density-003",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 86,
+   "predicted": true,
+   "score": 3.231670645876131,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: В рамках реализации данн"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-yavlyaetsya: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-pozvolyaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-dannyy: 3 occurrences in 83 words (>= 4 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.23 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-pozvolyaet,ru-obespechivaet,ru-dannyy"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-density-004",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 86,
+   "predicted": true,
+   "score": 3.231670645876131,
+   "signals": [
+    "ru-kancelyarit",
+    "ru-yavlyaetsya",
+    "ru-pozvolyaet",
+    "ru-obespechivaet",
+    "ru-dannyy"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "ru-kancelyarit: В рамках реализации данн"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-yavlyaetsya: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-pozvolyaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-obespechivaet: 3 occurrences in 83 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-dannyy: 3 occurrences in 83 words (>= 4 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.23 >= 1.50 (5 constructs, 0 uniformity): ru-kancelyarit,ru-yavlyaetsya,ru-pozvolyaet,ru-obespechivaet,ru-dannyy"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-noun-001",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 80,
+   "predicted": false,
+   "score": 1.235702260395516,
+   "signals": [
+    "ru-pozvolyaet",
+    "ru-noun-chain"
+   ],
+   "rules": [
+    "prose/noun-chain"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/noun-chain",
+     "reason": "ru-noun-chain: 5 chained verbal nouns: обеспечение повышения эффективности проведения мониторинга"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-noun-002",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 80,
+   "predicted": false,
+   "score": 1.235702260395516,
+   "signals": [
+    "ru-pozvolyaet",
+    "ru-noun-chain"
+   ],
+   "rules": [
+    "prose/noun-chain"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/noun-chain",
+     "reason": "ru-noun-chain: 5 chained verbal nouns: формирование ускорения повышения точности прогнозирования"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-noun-003",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 80,
+   "predicted": false,
+   "score": 1.235702260395516,
+   "signals": [
+    "ru-pozvolyaet",
+    "ru-noun-chain"
+   ],
+   "rules": [
+    "prose/noun-chain"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/noun-chain",
+     "reason": "ru-noun-chain: 5 chained verbal nouns: осуществление улучшения эффективности выполнения администрирования"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-ru-noun-004",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "ru",
+   "words": 80,
+   "predicted": false,
+   "score": 1.235702260395516,
+   "signals": [
+    "ru-pozvolyaet",
+    "ru-noun-chain"
+   ],
+   "rules": [
+    "prose/noun-chain"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/noun-chain",
+     "reason": "ru-noun-chain: 5 chained verbal nouns: обеспечение повышения устойчивости выполнения масштабирования"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-density-001",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 76,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "en-transition-stacking",
+    "en-lexical-density"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-transition-stacking: 3 occurrences in 74 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-lexical-density: 3 distinct terms in 74 words (>= 3 per 200): additionally,furthermore,moreover"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): en-transition-stacking,en-lexical-density"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-density-002",
+   "cohort": "caricature-internal",
+   "register": "blog",
+   "lang": "en",
+   "words": 72,
+   "predicted": true,
+   "score": 1.7071067811865475,
+   "signals": [
+    "en-in-todays",
+    "en-not-just-but"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-density"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-in-todays: 3 occurrences in 73 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "en-not-just-but: 3 occurrences in 73 words (>= 3 per 200)"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 1.71 >= 1.50 (2 constructs, 0 uniformity): en-in-todays,en-not-just-but"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-pos-en-measured-001",
+   "cohort": "caricature-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 68,
+   "predicted": true,
+   "score": 3.639918936339994,
+   "signals": [
+    "en-measured-strong:feels-like",
+    "en-measured-strong:real-reframe",
+    "en-measured-strong:genuinely",
+    "en-measured-strong:actual-emphatic",
+    "en-measured-strong:that-said",
+    "en-measured-strong:false-familiarity"
+   ],
+   "rules": [
+    "prose/ai-aggregate",
+    "prose/ai-rhetoric"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:real-reframe: The real question is"
+    },
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:actual-emphatic: The actual problem"
+    },
+    {
+     "rule": "prose/ai-rhetoric",
+     "reason": "en-measured-strong:false-familiarity: one of those tradeoffs"
+    },
+    {
+     "rule": "prose/ai-aggregate",
+     "reason": "aggregate score 3.64 >= 1.50 (6 constructs, 0 uniformity): en-measured-strong:feels-like,en-measured-strong:real-reframe,en-measured-strong:genuinely,en-measured-strong:actual-emphatic,en-measured-strong:that-said,en-measured-strong:false-familiarity"
+    }
+   ],
+   "provenance": "author-generated-ai"
+  },
+  {
+   "id": "prose-neg-doc-001",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 213,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst"
+  },
+  {
+   "id": "prose-neg-doc-002",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 171,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Contributing.md"
+  },
+  {
+   "id": "prose-neg-doc-003",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 178,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md"
+  },
+  {
+   "id": "prose-neg-doc-004",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 186,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst"
+  },
+  {
+   "id": "prose-neg-doc-005",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 178,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst"
+  },
+  {
+   "id": "prose-neg-doc-006",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 187,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst"
+  },
+  {
+   "id": "prose-neg-doc-007",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 225,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.30 < 0.36)"
+    }
+   ],
+   "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md"
+  },
+  {
+   "id": "prose-neg-doc-008",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 168,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:README.md"
+  },
+  {
+   "id": "prose-neg-doc-009",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 195,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md"
+  },
+  {
+   "id": "prose-neg-doc-010",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 194,
+   "predicted": false,
+   "score": 0.3333333333333333,
+   "signals": [
+    "en-not-just-but"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md"
+  },
+  {
+   "id": "prose-neg-doc-011",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 161,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:TLS.md"
+  },
+  {
+   "id": "prose-neg-doc-012",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 194,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:vuejs/vue@bb253db0b3e17124b6d1fe93fbf2db35470a1347:.github/CONTRIBUTING.md"
+  },
+  {
+   "id": "prose-neg-doc-013",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 171,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst"
+  },
+  {
+   "id": "prose-neg-doc-014",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 202,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Contributing.md"
+  },
+  {
+   "id": "prose-neg-doc-015",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 172,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md"
+  },
+  {
+   "id": "prose-neg-doc-016",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 178,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst"
+  },
+  {
+   "id": "prose-neg-doc-017",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 196,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst"
+  },
+  {
+   "id": "prose-neg-doc-018",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 179,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst"
+  },
+  {
+   "id": "prose-neg-doc-019",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 292,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md"
+  },
+  {
+   "id": "prose-neg-doc-020",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 169,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:README.md"
+  },
+  {
+   "id": "prose-neg-doc-021",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 216,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md"
+  },
+  {
+   "id": "prose-neg-doc-022",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 168,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md"
+  },
+  {
+   "id": "prose-neg-doc-023",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 203,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:TLS.md"
+  },
+  {
+   "id": "prose-neg-doc-024",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 172,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst"
+  },
+  {
+   "id": "prose-neg-doc-025",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 198,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Contributing.md"
+  },
+  {
+   "id": "prose-neg-doc-026",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 191,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md"
+  },
+  {
+   "id": "prose-neg-doc-027",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 202,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst"
+  },
+  {
+   "id": "prose-neg-doc-028",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 179,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst"
+  },
+  {
+   "id": "prose-neg-doc-029",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 177,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst"
+  },
+  {
+   "id": "prose-neg-doc-030",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 174,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md"
+  },
+  {
+   "id": "prose-neg-doc-031",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 173,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:README.md"
+  },
+  {
+   "id": "prose-neg-doc-032",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 246,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md"
+  },
+  {
+   "id": "prose-neg-doc-033",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 175,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md"
+  },
+  {
+   "id": "prose-neg-doc-034",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 178,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst"
+  },
+  {
+   "id": "prose-neg-doc-035",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 170,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@e1b45ebd050b6f06aa38cda5aaf0c21708b0c71e:Release-Process.md"
+  },
+  {
+   "id": "prose-neg-doc-036",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 193,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst"
+  },
+  {
+   "id": "prose-neg-doc-037",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 220,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst"
+  },
+  {
+   "id": "prose-neg-doc-038",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 202,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst"
+  },
+  {
+   "id": "prose-neg-doc-039",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 177,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md"
+  },
+  {
+   "id": "prose-neg-doc-040",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 185,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md"
+  },
+  {
+   "id": "prose-neg-doc-041",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 178,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md"
+  },
+  {
+   "id": "prose-neg-doc-042",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 194,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/api.rst"
+  },
+  {
+   "id": "prose-neg-doc-043",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 178,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/quickstart.rst"
+  },
+  {
+   "id": "prose-neg-doc-044",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 193,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/config.rst"
+  },
+  {
+   "id": "prose-neg-doc-045",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 169,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@93dd1709d05a1cf0e886df6223377bdab3b077fb:docs/testing.rst"
+  },
+  {
+   "id": "prose-neg-doc-046",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 207,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@6a8b8b6651a228590bbc42145483ff864f4f6e89:README.md"
+  },
+  {
+   "id": "prose-neg-doc-047",
+   "cohort": "human-internal",
+   "register": "docs",
+   "lang": "en",
+   "words": 175,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:CONTRIBUTING.md"
+  },
+  {
+   "id": "prose-neg-doc-048",
+   "cohort": "human-internal",
+   "register": "readme",
+   "lang": "en",
+   "words": 263,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@25214bd7dc2f4c995d76020e95180eb4e6d51672:README.md"
+  },
+  {
+   "id": "prose-neg-commit-001",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 3,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@4024a4a89c18a1048b7496cf223c0b8c1e63c485:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-002",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 5,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@eed05a1464485edc5154ce989a679ba602f11ed8:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-003",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 9,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@16c91a8057ac2dc0005aa5ae34b29e873de51ec3:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-004",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 7,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@a66017f04985f5e7b7cb981e370e78a7291a5537:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-005",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 100,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@3cc673bdd87d7d31bae0b4288b29e1c163981416:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-006",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 5,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:vuejs/vue@bb253db0b3e17124b6d1fe93fbf2db35470a1347:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-007",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 8,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@4548e00dba81a5e60024d76b35bcfe2a7be8e675:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-008",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 4,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@9dadca2c64ae717063b0e9071143065896ebb676:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-009",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 11,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@724a883f24bca13c79c51ccd81be6f7eeee1519e:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-010",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 10,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@aa6597ba66b10fa9175ccd7b3c0335f4a49b91c5:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-011",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 100,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:redis/redis@de0919cd621766932f88fd4463b05cb1fa9addf9:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-012",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 5,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:vuejs/vue@60a71ea0e4d2e0a856390f5db85de711842a68d1:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-013",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 5,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:pallets/flask@c6a619af833416160475c25aa3d11ef14ed74618:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-014",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 4,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:expressjs/express@b8e50568af9c73ef1ade434e92c60d389868361d:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-015",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 28,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:gin-gonic/gin@298ebca69107001096eaf81c4b4977b14ffa0e6d:commit-message"
+  },
+  {
+   "id": "prose-neg-commit-016",
+   "cohort": "human-internal",
+   "register": "commit",
+   "lang": "en",
+   "words": 15,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:tokio-rs/tokio@ce0e9c67cfe61c7a91a284331ecc53fa01c32879:commit-message"
+  },
+  {
+   "id": "prose-neg-diverse-001",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 139,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:apache/dubbo@0be2a1bbbf9168490acecaf1eed1bd16cb8db402:README.md"
+  },
+  {
+   "id": "prose-neg-diverse-002",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 147,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:ElemeFE/element@7f54540b6b9d11d2a854c5f9669b4a307c2fff5e:README.md"
+  },
+  {
+   "id": "prose-neg-diverse-003",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 166,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:nestjs/nest@8b9b0dfe7b6eef7491e4146b04d4caf1a7d25030:Readme.md"
+  },
+  {
+   "id": "prose-neg-diverse-004",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 109,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:nestjs/nest@8b9b0dfe7b6eef7491e4146b04d4caf1a7d25030:Readme.md"
+  },
+  {
+   "id": "prose-neg-diverse-005",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 171,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:opencv/opencv@dad26339a975b49cfb6c7dbe4bd5276c9dcb36e2:doc/tutorials/introduction/linux_install/linux_install.markdown"
+  },
+  {
+   "id": "prose-neg-diverse-006",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 175,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:opencv/opencv@dad26339a975b49cfb6c7dbe4bd5276c9dcb36e2:doc/tutorials/introduction/linux_install/linux_install.markdown"
+  },
+  {
+   "id": "prose-neg-diverse-007",
+   "cohort": "human-internal",
+   "register": "international-docs",
+   "lang": "en",
+   "words": 167,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:yandex/gixy@6f68624a7540ee51316651bda656894dc14c9a3e:README.md"
+  },
+  {
+   "id": "prose-neg-diverse-008",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 161,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:README.md"
+  },
+  {
+   "id": "prose-neg-diverse-009",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 115,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:README.md"
+  },
+  {
+   "id": "prose-neg-diverse-010",
+   "cohort": "human-internal",
+   "register": "conversational-docs",
+   "lang": "en",
+   "words": 160,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/tutorial/01-introduction/01-basics/text.md"
+  },
+  {
+   "id": "prose-neg-diverse-011",
+   "cohort": "human-internal",
+   "register": "conversational-docs",
+   "lang": "en",
+   "words": 159,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/tutorial/01-introduction/01-basics/text.md"
+  },
+  {
+   "id": "prose-neg-diverse-012",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 185,
+   "predicted": false,
+   "score": 0.3333333333333333,
+   "signals": [
+    "en-not-just-but"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2016-11-26-frameworks-without-the-framework.md"
+  },
+  {
+   "id": "prose-neg-diverse-013",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 154,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2016-11-26-frameworks-without-the-framework.md"
+  },
+  {
+   "id": "prose-neg-diverse-014",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 206,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2016-11-26-frameworks-without-the-framework.md"
+  },
+  {
+   "id": "prose-neg-diverse-015",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 148,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2019-04-20-write-less-code.md"
+  },
+  {
+   "id": "prose-neg-diverse-016",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 171,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2019-04-20-write-less-code.md"
+  },
+  {
+   "id": "prose-neg-diverse-017",
+   "cohort": "human-internal",
+   "register": "marketing",
+   "lang": "en",
+   "words": 211,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2019-04-20-write-less-code.md"
+  },
+  {
+   "id": "prose-neg-diverse-018",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 245,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@117673612:Git"
+  },
+  {
+   "id": "prose-neg-diverse-019",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 137,
+   "predicted": false,
+   "score": 1.3305212771875736,
+   "signals": [
+    "ru-yavlyaetsya",
+    "ru-pozvolyaet",
+    "ru-obespechivaet"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@117673612:Git"
+  },
+  {
+   "id": "prose-neg-diverse-020",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 149,
+   "predicted": false,
+   "score": 0.3333333333333333,
+   "signals": [
+    "ru-yavlyaetsya"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118812879:Linux"
+  },
+  {
+   "id": "prose-neg-diverse-021",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 196,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118812879:Linux"
+  },
+  {
+   "id": "prose-neg-diverse-022",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 213,
+   "predicted": false,
+   "score": 1.4682428336995517,
+   "signals": [
+    "ru-yavlyaetsya",
+    "ru-obespechivaet"
+   ],
+   "rules": [
+    "prose/ai-density",
+    "prose/rhythm-monotony"
+   ],
+   "hitDetails": [
+    {
+     "rule": "prose/rhythm-monotony",
+     "reason": "high prose repetitiveness (DEFLATE ratio=0.36 < 0.36)"
+    },
+    {
+     "rule": "prose/ai-density",
+     "reason": "ru-yavlyaetsya: 5 occurrences in 216 words (>= 3 per 200)"
+    }
+   ],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118955738:Python"
+  },
+  {
+   "id": "prose-neg-diverse-023",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 134,
+   "predicted": false,
+   "score": 0.3333333333333333,
+   "signals": [
+    "ru-yavlyaetsya"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118955738:Python"
+  },
+  {
+   "id": "prose-neg-diverse-024",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 129,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118841535:PostgreSQL"
+  },
+  {
+   "id": "prose-neg-diverse-025",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 156,
+   "predicted": false,
+   "score": 0.9023689270621824,
+   "signals": [
+    "ru-yavlyaetsya",
+    "ru-pozvolyaet"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118841535:PostgreSQL"
+  },
+  {
+   "id": "prose-neg-diverse-026",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 195,
+   "predicted": false,
+   "score": 0.3333333333333333,
+   "signals": [
+    "ru-pozvolyaet"
+   ],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118653776:Docker"
+  },
+  {
+   "id": "prose-neg-diverse-027",
+   "cohort": "human-internal",
+   "register": "russian-reference",
+   "lang": "ru",
+   "words": 156,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "wikimedia-pre2022:ru.wikipedia.org@118653776:Docker"
+  },
+  {
+   "id": "prose-neg-diverse-028",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 78,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:expressjs/express#2844:issue-body"
+  },
+  {
+   "id": "prose-neg-diverse-029",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 300,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:expressjs/express#3367:issue-body"
+  },
+  {
+   "id": "prose-neg-diverse-030",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 182,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:expressjs/express#2755:issue-body"
+  },
+  {
+   "id": "prose-neg-diverse-031",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 411,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:vuejs/vue#11666:issue-body"
+  },
+  {
+   "id": "prose-neg-diverse-032",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 203,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:vuejs/vue#5117:issue-body"
+  },
+  {
+   "id": "prose-neg-diverse-033",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 401,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:pallets/flask#1102:issue-body"
+  },
+  {
+   "id": "prose-neg-diverse-034",
+   "cohort": "human-internal",
+   "register": "conversational-issue",
+   "lang": "en",
+   "words": 185,
+   "predicted": false,
+   "score": 0,
+   "signals": [],
+   "rules": [],
+   "hitDetails": [],
+   "provenance": "github-pre2022:rails/rails#20133:issue-body"
+  }
+ ]
+}
