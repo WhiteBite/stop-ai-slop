@@ -6,6 +6,7 @@ import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
 import { isAllowedLine, parseAllowTokens } from "../shared/allow.mjs"
 import { createMarkdownBodyState, markdownBodyStep } from "../shared/markdown-body.mjs"
+import { computeProseShapeFeatures, evaluatePrShape } from "./shape.mjs"
 
 export const PROSE_EXT_RE = /\.(?:md|mdx|txt|rst)$/i
 export const CHANGELOG_FILE_RE = /(?:^|\/)(?:changelog|history|releases)(?:\.[a-z]+)?\.md$/i
@@ -786,6 +787,22 @@ export function checkProseText(rel, text, opts = {}) {
   if ((opts.prBody || opts.commitMsg) && PR_UNVERIFIED_PASS_RE.test(artifactText) && !PR_CMD_EVIDENCE_RE.test(artifactText)) {
     const idx = artifactEntries.find(({ line }) => PR_UNVERIFIED_PASS_RE.test(line))?.idx ?? 0
     push("prose/pr-slop", Math.max(0, idx), "unverified 'All tests pass' claim without test command or output")
+  }
+
+  const prShapeRegister = opts.prBody === true || opts.commitMsg === true
+  if (prShapeRegister) {
+    const shapeInput = lines.map((line, idx) => (isCommitArtifactLine(idx) ? line : ""))
+    const shape = computeProseShapeFeatures(shapeInput)
+    const shapeSignals = evaluatePrShape(shape)
+    if (shapeSignals.length > 0) {
+      const shapeIdx = shapeSignals.includes("scaffolded-impersonal-bullets") ? shape.canonical_heading_line : shape.first_shape_line
+      push(
+        "prose/pr-shape",
+        Math.max(0, shapeIdx),
+        `structural PR-shape signals: ${shapeSignals.join(",")} (${shape.bullet_count} bullets, ${shape.canonical_pr_heading_count} canonical headings, specificity ${shape.specificity_density.toFixed(1)}/100w, pronouns ${shape.pronoun_density.toFixed(1)}/100w)`,
+        "advisory",
+      )
+    }
   }
 
   if (opts.rhythm === true && !isChangelog) {

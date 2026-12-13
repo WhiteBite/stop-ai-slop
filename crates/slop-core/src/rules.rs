@@ -238,6 +238,7 @@ pub const LAYERED_RULE_IDS: &[&str] = &[
     "prose/chat-artifact",
     "prose/diff-anchored-doc",
     "prose/noun-chain",
+    "prose/pr-shape",
     "prose/pr-slop",
     "prose/rhythm-monotony",
     "prose/ru-typography",

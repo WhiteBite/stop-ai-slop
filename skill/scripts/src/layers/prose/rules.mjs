@@ -84,6 +84,18 @@ export const PROSE_RULES = [
     ifBlocked: "Укажите реальную команду и её вывод (или честно отметьте, что тесты не запускались).",
   },
   {
+    id: "prose/pr-shape",
+    layer: "prose",
+    severity: "advisory",
+    message: "структурная сигнатура агентского PR: канонический scaffold и ровные безличные буллеты",
+    why: "В wild-корпусе агентские PR часто воспроизводят узкий шаблон ревью-артефакта: канонические Summary/What/Why/Validation секции плюс ровные безличные буллеты. Это статистическая форма, а не доказательство авторства.",
+    instead: "не маскировать форму: оставить только пункты, которые описывают реальное изменение и проверку, а шаблонные секции без содержания удалить",
+    write: "короткий предметный PR: мотивация, конкретные изменения, честная проверка с командой и ограничениями",
+    ignoreWhen: "репозиторий предписывает заполненный PR template, а буллеты содержат реальную reviewer-информацию",
+    doNot: "Не размывайте структуру косметически и не удаляйте полезную evidence-конкретику ради обхода детектора.",
+    ifBlocked: "Если это обязательный человеческий template репозитория, подавите находку через `<!-- slop-allow: prose/pr-shape -->` или понизьте правило в harnessRules.",
+  },
+  {
     id: "prose/chat-artifact",
     layer: "prose",
     severity: "error",
@@ -184,6 +196,15 @@ export const PROSE_RULES_EN = {
     ignoreWhen: "automated release bump commits",
     doNot: "Do not claim 'All tests pass' without naming the actual command run.",
     ifBlocked: "Include the real command output or state clearly what was not run.",
+  },
+  "prose/pr-shape": {
+    message: "structural agent-PR signature: canonical scaffold with uniformly impersonal bullets",
+    why: "Wild agent-authored PRs often reproduce a narrow review-artifact template: canonical Summary/What/Why/Validation sections plus uniform impersonal bullets. This is statistical shape evidence, not proof of authorship.",
+    instead: "do not camouflage the form: keep only bullets that describe real changes and verification, and remove template sections that carry no content",
+    write: "a concise substantive PR: motivation, concrete changes, and honest verification with commands and limitations",
+    ignoreWhen: "the repository mandates a filled PR template and the bullets carry real reviewer-facing information",
+    doNot: "Do not blur the structure cosmetically or delete useful evidence merely to evade the detector.",
+    ifBlocked: "If this is a mandated human template, suppress the finding with `<!-- slop-allow: prose/pr-shape -->` or downgrade it in harnessRules.",
   },
   "prose/chat-artifact": {
     message: "chat-correspondence artifact in a document ('I hope this helps', 'Great question', 'отличный вопрос', 'надеюсь, это поможет')",
@@ -317,6 +338,17 @@ const PROSE_TIER_RECIPES_RU = {
       before: "Various bug fixes and improvements. All tests pass.",
       after: "Исправлена регрессия повторной отправки webhook. Проверка: `npm test`.",
       guidance: "Замените отписку конкретным изменением, мотивацией и реально запущенной командой проверки; если проверка не запускалась, скажите это прямо.",
+    }],
+  },
+  "prose/pr-shape": {
+    tier: "flag",
+    transform: [{
+      tags: ["structural-pr-shape"],
+      tier: "flag",
+      action: "flag-template-shape",
+      before: "PR состоит из канонического scaffold и одинаково отполированных безличных буллетов.",
+      after: "PR отвечает на вопросы ревьюера конкретными изменениями, мотивацией и честно запущенной проверкой без пустых секций.",
+      guidance: "Это документный сигнал формы, а не текст для механической замены: проверьте, какие секции и буллеты несут реальную информацию, удалите пустые части шаблона и сохраните полезную конкретику.",
     }],
   },
   "prose/chat-artifact": {
@@ -519,6 +551,17 @@ const PROSE_TIER_RECIPES_EN = {
       before: "Various bug fixes and improvements. All tests pass.",
       after: "Fixed duplicate webhook delivery. Verified with `npm test`.",
       guidance: "Replace filler with the concrete change, motivation, and verification command actually run; if verification was not run, say so plainly.",
+    }],
+  },
+  "prose/pr-shape": {
+    tier: "flag",
+    transform: [{
+      tags: ["structural-pr-shape"],
+      tier: "flag",
+      action: "flag-template-shape",
+      before: "A PR built from a canonical scaffold and uniformly polished impersonal bullets.",
+      after: "A PR answering reviewer questions with concrete changes, motivation, and honestly run verification without empty sections.",
+      guidance: "This is document-level shape evidence, not text for mechanical replacement: check which sections and bullets carry real information, remove empty template parts, and preserve useful specifics.",
     }],
   },
   "prose/chat-artifact": {

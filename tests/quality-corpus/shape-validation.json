@@ -1,0 +1,2627 @@
+{
+ "seed": "wild-shape-v1",
+ "cohorts": {
+  "agentPrPositive": {
+   "dev": 13,
+   "holdout": 13
+  },
+  "humanPrNegative": {
+   "dev": 21,
+   "holdout": 21
+  },
+  "artifactDocPositive": {
+   "dev": 17,
+   "holdout": 15
+  },
+  "humanDocNegative": {
+   "dev": 11,
+   "holdout": 9
+  },
+  "canonNegative": {
+   "dev": 51,
+   "holdout": 47
+  }
+ },
+ "prSignals": {
+  "pr-scaffolded-impersonal-bullets": {
+   "note": "canonical heading + at least 4 bullets + fewer than 1 first/second-person pronoun per 100 words",
+   "positives": {
+    "all": {
+     "hits": 17,
+     "total": 26,
+     "rate": 0.6538461538461539,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-006",
+      "wild-agent-009",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-017",
+      "wild-agent-019",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-023",
+      "wild-agent-024",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 8,
+     "total": 13,
+     "rate": 0.6153846153846154,
+     "hitIds": [
+      "wild-agent-009",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-017",
+      "wild-agent-019",
+      "wild-agent-023",
+      "wild-agent-024"
+     ]
+    },
+    "holdout": {
+     "hits": 9,
+     "total": 13,
+     "rate": 0.6923076923076923,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-006",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 2,
+      "total": 8,
+      "rate": 0.25,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     },
+     "dev": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0,
+      "hitIds": []
+     },
+     "holdout": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 15,
+      "total": 18,
+      "rate": 0.8333333333333334,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 8,
+      "total": 9,
+      "rate": 0.8888888888888888,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-023",
+       "wild-agent-024"
+      ]
+     },
+     "holdout": {
+      "hits": 7,
+      "total": 9,
+      "rate": 0.7777777777777778,
+      "hitIds": [
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "pr-bold-label-bullet": {
+   "note": "any non-checkbox bullet starting with a bold label ending in a colon",
+   "positives": {
+    "all": {
+     "hits": 8,
+     "total": 26,
+     "rate": 0.3076923076923077,
+     "hitIds": [
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-005",
+      "wild-agent-007",
+      "wild-agent-008",
+      "wild-agent-018",
+      "wild-agent-025",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 4,
+     "total": 13,
+     "rate": 0.3076923076923077,
+     "hitIds": [
+      "wild-agent-005",
+      "wild-agent-007",
+      "wild-agent-008",
+      "wild-agent-018"
+     ]
+    },
+    "holdout": {
+     "hits": 4,
+     "total": 13,
+     "rate": 0.3076923076923077,
+     "hitIds": [
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-025",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 5,
+      "total": 8,
+      "rate": 0.625,
+      "hitIds": [
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "dev": {
+      "hits": 3,
+      "total": 4,
+      "rate": 0.75,
+      "hitIds": [
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "holdout": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5,
+      "hitIds": [
+       "wild-agent-002",
+       "wild-agent-003"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 3,
+      "total": 18,
+      "rate": 0.16666666666666666,
+      "hitIds": [
+       "wild-agent-018",
+       "wild-agent-025",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 1,
+      "total": 9,
+      "rate": 0.1111111111111111,
+      "hitIds": [
+       "wild-agent-018"
+      ]
+     },
+     "holdout": {
+      "hits": 2,
+      "total": 9,
+      "rate": 0.2222222222222222,
+      "hitIds": [
+       "wild-agent-025",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "pr-semicolon-bullet-density": {
+   "note": "at least 3 bullets and at least 1 semicolon per 100 words",
+   "positives": {
+    "all": {
+     "hits": 10,
+     "total": 26,
+     "rate": 0.38461538461538464,
+     "hitIds": [
+      "wild-agent-003",
+      "wild-agent-005",
+      "wild-agent-008",
+      "wild-agent-011",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-023",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 4,
+     "total": 13,
+     "rate": 0.3076923076923077,
+     "hitIds": [
+      "wild-agent-005",
+      "wild-agent-008",
+      "wild-agent-011",
+      "wild-agent-023"
+     ]
+    },
+    "holdout": {
+     "hits": 6,
+     "total": 13,
+     "rate": 0.46153846153846156,
+     "hitIds": [
+      "wild-agent-003",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 3,
+      "total": 8,
+      "rate": 0.375,
+      "hitIds": [
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-008"
+      ]
+     },
+     "dev": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5,
+      "hitIds": [
+       "wild-agent-005",
+       "wild-agent-008"
+      ]
+     },
+     "holdout": {
+      "hits": 1,
+      "total": 4,
+      "rate": 0.25,
+      "hitIds": [
+       "wild-agent-003"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 7,
+      "total": 18,
+      "rate": 0.3888888888888889,
+      "hitIds": [
+       "wild-agent-011",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-023",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 2,
+      "total": 9,
+      "rate": 0.2222222222222222,
+      "hitIds": [
+       "wild-agent-011",
+       "wild-agent-023"
+      ]
+     },
+     "holdout": {
+      "hits": 5,
+      "total": 9,
+      "rate": 0.5555555555555556,
+      "hitIds": [
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "pr-terminal-parallel-bullets": {
+   "note": "at least 4 bullets, 80% terminal punctuation, most common first token covers 30%",
+   "positives": {
+    "all": {
+     "hits": 5,
+     "total": 26,
+     "rate": 0.19230769230769232,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-006",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-014"
+     ]
+    },
+    "dev": {
+     "hits": 2,
+     "total": 13,
+     "rate": 0.15384615384615385,
+     "hitIds": [
+      "wild-agent-012",
+      "wild-agent-013"
+     ]
+    },
+    "holdout": {
+     "hits": 3,
+     "total": 13,
+     "rate": 0.23076923076923078,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-006",
+      "wild-agent-014"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 2,
+      "total": 8,
+      "rate": 0.25,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     },
+     "dev": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0,
+      "hitIds": []
+     },
+     "holdout": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 3,
+      "total": 18,
+      "rate": 0.16666666666666666,
+      "hitIds": [
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014"
+      ]
+     },
+     "dev": {
+      "hits": 2,
+      "total": 9,
+      "rate": 0.2222222222222222,
+      "hitIds": [
+       "wild-agent-012",
+       "wild-agent-013"
+      ]
+     },
+     "holdout": {
+      "hits": 1,
+      "total": 9,
+      "rate": 0.1111111111111111,
+      "hitIds": [
+       "wild-agent-014"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "pr-long-substantive-bullets": {
+   "note": "at least 4 bullets with mean length at least 20 words; not shipped because canon FP exists",
+   "positives": {
+    "all": {
+     "hits": 8,
+     "total": 26,
+     "rate": 0.3076923076923077,
+     "hitIds": [
+      "wild-agent-009",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-014",
+      "wild-agent-021",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 3,
+     "total": 13,
+     "rate": 0.23076923076923078,
+     "hitIds": [
+      "wild-agent-009",
+      "wild-agent-012",
+      "wild-agent-013"
+     ]
+    },
+    "holdout": {
+     "hits": 5,
+     "total": 13,
+     "rate": 0.38461538461538464,
+     "hitIds": [
+      "wild-agent-014",
+      "wild-agent-021",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 0,
+      "total": 8,
+      "rate": 0,
+      "hitIds": []
+     },
+     "dev": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0,
+      "hitIds": []
+     },
+     "holdout": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0,
+      "hitIds": []
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 8,
+      "total": 18,
+      "rate": 0.4444444444444444,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-021",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 3,
+      "total": 9,
+      "rate": 0.3333333333333333,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-012",
+       "wild-agent-013"
+      ]
+     },
+     "holdout": {
+      "hits": 5,
+      "total": 9,
+      "rate": 0.5555555555555556,
+      "hitIds": [
+       "wild-agent-014",
+       "wild-agent-021",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 2,
+     "total": 98,
+     "rate": 0.02040816326530612,
+     "hitIds": [
+      "prose-neg-doc-019",
+      "prose-neg-diverse-034"
+     ]
+    },
+    "dev": {
+     "hits": 1,
+     "total": 51,
+     "rate": 0.0196078431372549,
+     "hitIds": [
+      "prose-neg-doc-019"
+     ]
+    },
+    "holdout": {
+     "hits": 1,
+     "total": 47,
+     "rate": 0.02127659574468085,
+     "hitIds": [
+      "prose-neg-diverse-034"
+     ]
+    }
+   }
+  },
+  "pr-evidence-specificity": {
+   "note": "evidence lexicon at least 0.5/100 words plus specificity at least 5/100 words; not shipped because human PR FP exists",
+   "positives": {
+    "all": {
+     "hits": 10,
+     "total": 26,
+     "rate": 0.38461538461538464,
+     "hitIds": [
+      "wild-agent-003",
+      "wild-agent-006",
+      "wild-agent-011",
+      "wild-agent-017",
+      "wild-agent-019",
+      "wild-agent-022",
+      "wild-agent-023",
+      "wild-agent-024",
+      "wild-agent-025",
+      "wild-agent-026"
+     ]
+    },
+    "dev": {
+     "hits": 5,
+     "total": 13,
+     "rate": 0.38461538461538464,
+     "hitIds": [
+      "wild-agent-011",
+      "wild-agent-017",
+      "wild-agent-019",
+      "wild-agent-023",
+      "wild-agent-024"
+     ]
+    },
+    "holdout": {
+     "hits": 5,
+     "total": 13,
+     "rate": 0.38461538461538464,
+     "hitIds": [
+      "wild-agent-003",
+      "wild-agent-006",
+      "wild-agent-022",
+      "wild-agent-025",
+      "wild-agent-026"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 2,
+      "total": 8,
+      "rate": 0.25,
+      "hitIds": [
+       "wild-agent-003",
+       "wild-agent-006"
+      ]
+     },
+     "dev": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0,
+      "hitIds": []
+     },
+     "holdout": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5,
+      "hitIds": [
+       "wild-agent-003",
+       "wild-agent-006"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 8,
+      "total": 18,
+      "rate": 0.4444444444444444,
+      "hitIds": [
+       "wild-agent-011",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026"
+      ]
+     },
+     "dev": {
+      "hits": 5,
+      "total": 9,
+      "rate": 0.5555555555555556,
+      "hitIds": [
+       "wild-agent-011",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-023",
+       "wild-agent-024"
+      ]
+     },
+     "holdout": {
+      "hits": 3,
+      "total": 9,
+      "rate": 0.3333333333333333,
+      "hitIds": [
+       "wild-agent-022",
+       "wild-agent-025",
+       "wild-agent-026"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 2,
+     "total": 42,
+     "rate": 0.047619047619047616,
+     "hitIds": [
+      "human-pr-011",
+      "human-pr-029"
+     ]
+    },
+    "dev": {
+     "hits": 1,
+     "total": 21,
+     "rate": 0.047619047619047616,
+     "hitIds": [
+      "human-pr-011"
+     ]
+    },
+    "holdout": {
+     "hits": 1,
+     "total": 21,
+     "rate": 0.047619047619047616,
+     "hitIds": [
+      "human-pr-029"
+     ]
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "pr-agent-shape-score": {
+   "note": "canonical headings + bold-label ratio + terminal-bullet ratio + half evidence density, threshold 2; rejected for human PR FP",
+   "positives": {
+    "all": {
+     "hits": 22,
+     "total": 26,
+     "rate": 0.8461538461538461,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-005",
+      "wild-agent-006",
+      "wild-agent-007",
+      "wild-agent-008",
+      "wild-agent-010",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-014",
+      "wild-agent-015",
+      "wild-agent-018",
+      "wild-agent-019",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-023",
+      "wild-agent-024",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 10,
+     "total": 13,
+     "rate": 0.7692307692307693,
+     "hitIds": [
+      "wild-agent-005",
+      "wild-agent-007",
+      "wild-agent-008",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-018",
+      "wild-agent-019",
+      "wild-agent-023",
+      "wild-agent-024"
+     ]
+    },
+    "holdout": {
+     "hits": 12,
+     "total": 13,
+     "rate": 0.9230769230769231,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-006",
+      "wild-agent-010",
+      "wild-agent-014",
+      "wild-agent-015",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 7,
+      "total": 8,
+      "rate": 0.875,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "dev": {
+      "hits": 3,
+      "total": 4,
+      "rate": 0.75,
+      "hitIds": [
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "holdout": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-006"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 15,
+      "total": 18,
+      "rate": 0.8333333333333334,
+      "hitIds": [
+       "wild-agent-010",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-015",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 7,
+      "total": 9,
+      "rate": 0.7777777777777778,
+      "hitIds": [
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-023",
+       "wild-agent-024"
+      ]
+     },
+     "holdout": {
+      "hits": 8,
+      "total": 9,
+      "rate": 0.8888888888888888,
+      "hitIds": [
+       "wild-agent-010",
+       "wild-agent-014",
+       "wild-agent-015",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 8,
+     "total": 42,
+     "rate": 0.19047619047619047,
+     "hitIds": [
+      "human-pr-001",
+      "human-pr-002",
+      "human-pr-009",
+      "human-pr-010",
+      "human-pr-013",
+      "human-pr-014",
+      "human-pr-015",
+      "human-pr-016"
+     ]
+    },
+    "dev": {
+     "hits": 6,
+     "total": 21,
+     "rate": 0.2857142857142857,
+     "hitIds": [
+      "human-pr-001",
+      "human-pr-002",
+      "human-pr-013",
+      "human-pr-014",
+      "human-pr-015",
+      "human-pr-016"
+     ]
+    },
+    "holdout": {
+     "hits": 2,
+     "total": 21,
+     "rate": 0.09523809523809523,
+     "hitIds": [
+      "human-pr-009",
+      "human-pr-010"
+     ]
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 1,
+     "total": 98,
+     "rate": 0.01020408163265306,
+     "hitIds": [
+      "prose-neg-diverse-031"
+     ]
+    },
+    "dev": {
+     "hits": 1,
+     "total": 51,
+     "rate": 0.0196078431372549,
+     "hitIds": [
+      "prose-neg-diverse-031"
+     ]
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "pr-exploratory-union-upper-bound": {
+   "note": "same-cohort union upper bound, not a production rule",
+   "positives": {
+    "all": {
+     "hits": 23,
+     "total": 26,
+     "rate": 0.8846153846153846,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-005",
+      "wild-agent-006",
+      "wild-agent-007",
+      "wild-agent-008",
+      "wild-agent-009",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-017",
+      "wild-agent-018",
+      "wild-agent-019",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-023",
+      "wild-agent-024",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 12,
+     "total": 13,
+     "rate": 0.9230769230769231,
+     "hitIds": [
+      "wild-agent-005",
+      "wild-agent-007",
+      "wild-agent-008",
+      "wild-agent-009",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-017",
+      "wild-agent-018",
+      "wild-agent-019",
+      "wild-agent-023",
+      "wild-agent-024"
+     ]
+    },
+    "holdout": {
+     "hits": 11,
+     "total": 13,
+     "rate": 0.8461538461538461,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-006",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 7,
+      "total": 8,
+      "rate": 0.875,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "dev": {
+      "hits": 3,
+      "total": 4,
+      "rate": 0.75,
+      "hitIds": [
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "holdout": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-006"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 16,
+      "total": 18,
+      "rate": 0.8888888888888888,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 9,
+      "total": 9,
+      "rate": 1,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-017",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-023",
+       "wild-agent-024"
+      ]
+     },
+     "holdout": {
+      "hits": 7,
+      "total": 9,
+      "rate": 0.7777777777777778,
+      "hitIds": [
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  }
+ },
+ "prProduction": {
+  "prose/pr-shape": {
+   "positives": {
+    "all": {
+     "hits": 17,
+     "total": 26,
+     "rate": 0.6538461538461539,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-006",
+      "wild-agent-009",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-017",
+      "wild-agent-019",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-023",
+      "wild-agent-024",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    },
+    "dev": {
+     "hits": 8,
+     "total": 13,
+     "rate": 0.6153846153846154,
+     "hitIds": [
+      "wild-agent-009",
+      "wild-agent-011",
+      "wild-agent-012",
+      "wild-agent-013",
+      "wild-agent-017",
+      "wild-agent-019",
+      "wild-agent-023",
+      "wild-agent-024"
+     ]
+    },
+    "holdout": {
+     "hits": 9,
+     "total": 13,
+     "rate": 0.6923076923076923,
+     "hitIds": [
+      "wild-agent-001",
+      "wild-agent-006",
+      "wild-agent-014",
+      "wild-agent-016",
+      "wild-agent-021",
+      "wild-agent-022",
+      "wild-agent-025",
+      "wild-agent-026",
+      "wild-agent-028"
+     ]
+    }
+   },
+   "positiveActors": {
+    "copilot-swe-agent": {
+     "all": {
+      "hits": 2,
+      "total": 8,
+      "rate": 0.25,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     },
+     "dev": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0,
+      "hitIds": []
+     },
+     "holdout": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5,
+      "hitIds": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     }
+    },
+    "devin-ai-integration": {
+     "all": {
+      "hits": 15,
+      "total": 18,
+      "rate": 0.8333333333333334,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "dev": {
+      "hits": 8,
+      "total": 9,
+      "rate": 0.8888888888888888,
+      "hitIds": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-023",
+       "wild-agent-024"
+      ]
+     },
+     "holdout": {
+      "hits": 7,
+      "total": 9,
+      "rate": 0.7777777777777778,
+      "hitIds": [
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 42,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 21,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  }
+ },
+ "docSignals": {
+  "doc-colon-dense-scaffold": {
+   "note": "scaffold ratio at least 0.5 and colon density at least 2.5/100 words",
+   "positives": {
+    "all": {
+     "hits": 18,
+     "total": 32,
+     "rate": 0.5625,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-003",
+      "wild-artifact-005",
+      "wild-artifact-008",
+      "wild-artifact-009",
+      "wild-artifact-010",
+      "wild-artifact-013",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-017",
+      "wild-artifact-018",
+      "wild-artifact-021",
+      "wild-artifact-025",
+      "wild-artifact-027",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-031",
+      "wild-artifact-032"
+     ]
+    },
+    "dev": {
+     "hits": 10,
+     "total": 17,
+     "rate": 0.5882352941176471,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-003",
+      "wild-artifact-009",
+      "wild-artifact-013",
+      "wild-artifact-018",
+      "wild-artifact-025",
+      "wild-artifact-027",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-031"
+     ]
+    },
+    "holdout": {
+     "hits": 8,
+     "total": 15,
+     "rate": 0.5333333333333333,
+     "hitIds": [
+      "wild-artifact-005",
+      "wild-artifact-008",
+      "wild-artifact-010",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-017",
+      "wild-artifact-021",
+      "wild-artifact-032"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 18,
+      "total": 32,
+      "rate": 0.5625,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-005",
+       "wild-artifact-008",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-018",
+       "wild-artifact-021",
+       "wild-artifact-025",
+       "wild-artifact-027",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031",
+       "wild-artifact-032"
+      ]
+     },
+     "dev": {
+      "hits": 10,
+      "total": 17,
+      "rate": 0.5882352941176471,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-009",
+       "wild-artifact-013",
+       "wild-artifact-018",
+       "wild-artifact-025",
+       "wild-artifact-027",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031"
+      ]
+     },
+     "holdout": {
+      "hits": 8,
+      "total": 15,
+      "rate": 0.5333333333333333,
+      "hitIds": [
+       "wild-artifact-005",
+       "wild-artifact-008",
+       "wild-artifact-010",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-021",
+       "wild-artifact-032"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 20,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 11,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-structured-bullet-document": {
+   "note": "at least 40% bullet lines, at least 4 headings, at least 2 colons/100 words",
+   "positives": {
+    "all": {
+     "hits": 12,
+     "total": 32,
+     "rate": 0.375,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-005",
+      "wild-artifact-006",
+      "wild-artifact-009",
+      "wild-artifact-010",
+      "wild-artifact-013",
+      "wild-artifact-015",
+      "wild-artifact-018",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-031",
+      "wild-artifact-032"
+     ]
+    },
+    "dev": {
+     "hits": 8,
+     "total": 17,
+     "rate": 0.47058823529411764,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-006",
+      "wild-artifact-009",
+      "wild-artifact-013",
+      "wild-artifact-018",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-031"
+     ]
+    },
+    "holdout": {
+     "hits": 4,
+     "total": 15,
+     "rate": 0.26666666666666666,
+     "hitIds": [
+      "wild-artifact-005",
+      "wild-artifact-010",
+      "wild-artifact-015",
+      "wild-artifact-032"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 12,
+      "total": 32,
+      "rate": 0.375,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-005",
+       "wild-artifact-006",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-018",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031",
+       "wild-artifact-032"
+      ]
+     },
+     "dev": {
+      "hits": 8,
+      "total": 17,
+      "rate": 0.47058823529411764,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-006",
+       "wild-artifact-009",
+       "wild-artifact-013",
+       "wild-artifact-018",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031"
+      ]
+     },
+     "holdout": {
+      "hits": 4,
+      "total": 15,
+      "rate": 0.26666666666666666,
+      "hitIds": [
+       "wild-artifact-005",
+       "wild-artifact-010",
+       "wild-artifact-015",
+       "wild-artifact-032"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 20,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 11,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-many-bullets": {
+   "note": "at least 25 bullet lines; not shipped because full-document human FP exists",
+   "positives": {
+    "all": {
+     "hits": 11,
+     "total": 32,
+     "rate": 0.34375,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-012",
+      "wild-artifact-013",
+      "wild-artifact-014",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-018",
+      "wild-artifact-023",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-032"
+     ]
+    },
+    "dev": {
+     "hits": 8,
+     "total": 17,
+     "rate": 0.47058823529411764,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-012",
+      "wild-artifact-013",
+      "wild-artifact-014",
+      "wild-artifact-018",
+      "wild-artifact-023",
+      "wild-artifact-028",
+      "wild-artifact-030"
+     ]
+    },
+    "holdout": {
+     "hits": 3,
+     "total": 15,
+     "rate": 0.2,
+     "hitIds": [
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-032"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 11,
+      "total": 32,
+      "rate": 0.34375,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-018",
+       "wild-artifact-023",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-032"
+      ]
+     },
+     "dev": {
+      "hits": 8,
+      "total": 17,
+      "rate": 0.47058823529411764,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-018",
+       "wild-artifact-023",
+       "wild-artifact-028",
+       "wild-artifact-030"
+      ]
+     },
+     "holdout": {
+      "hits": 3,
+      "total": 15,
+      "rate": 0.2,
+      "hitIds": [
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-032"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 1,
+     "total": 20,
+     "rate": 0.05,
+     "hitIds": [
+      "human-doc-006"
+     ]
+    },
+    "dev": {
+     "hits": 1,
+     "total": 11,
+     "rate": 0.09090909090909091,
+     "hitIds": [
+      "human-doc-006"
+     ]
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-specific-scaffold": {
+   "note": "scaffold ratio at least 0.5, specificity at least 4/100 words, contractions below 0.3/100 words",
+   "positives": {
+    "all": {
+     "hits": 9,
+     "total": 32,
+     "rate": 0.28125,
+     "hitIds": [
+      "wild-artifact-005",
+      "wild-artifact-010",
+      "wild-artifact-012",
+      "wild-artifact-013",
+      "wild-artifact-014",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-018",
+      "wild-artifact-025"
+     ]
+    },
+    "dev": {
+     "hits": 5,
+     "total": 17,
+     "rate": 0.29411764705882354,
+     "hitIds": [
+      "wild-artifact-012",
+      "wild-artifact-013",
+      "wild-artifact-014",
+      "wild-artifact-018",
+      "wild-artifact-025"
+     ]
+    },
+    "holdout": {
+     "hits": 4,
+     "total": 15,
+     "rate": 0.26666666666666666,
+     "hitIds": [
+      "wild-artifact-005",
+      "wild-artifact-010",
+      "wild-artifact-015",
+      "wild-artifact-016"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 9,
+      "total": 32,
+      "rate": 0.28125,
+      "hitIds": [
+       "wild-artifact-005",
+       "wild-artifact-010",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-018",
+       "wild-artifact-025"
+      ]
+     },
+     "dev": {
+      "hits": 5,
+      "total": 17,
+      "rate": 0.29411764705882354,
+      "hitIds": [
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-018",
+       "wild-artifact-025"
+      ]
+     },
+     "holdout": {
+      "hits": 4,
+      "total": 15,
+      "rate": 0.26666666666666666,
+      "hitIds": [
+       "wild-artifact-005",
+       "wild-artifact-010",
+       "wild-artifact-015",
+       "wild-artifact-016"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 20,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 11,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-bold-label-bullet": {
+   "note": "any non-checkbox bullet matching a bold label followed by a colon",
+   "positives": {
+    "all": {
+     "hits": 5,
+     "total": 32,
+     "rate": 0.15625,
+     "hitIds": [
+      "wild-artifact-015",
+      "wild-artifact-019",
+      "wild-artifact-024",
+      "wild-artifact-025",
+      "wild-artifact-032"
+     ]
+    },
+    "dev": {
+     "hits": 2,
+     "total": 17,
+     "rate": 0.11764705882352941,
+     "hitIds": [
+      "wild-artifact-024",
+      "wild-artifact-025"
+     ]
+    },
+    "holdout": {
+     "hits": 3,
+     "total": 15,
+     "rate": 0.2,
+     "hitIds": [
+      "wild-artifact-015",
+      "wild-artifact-019",
+      "wild-artifact-032"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 5,
+      "total": 32,
+      "rate": 0.15625,
+      "hitIds": [
+       "wild-artifact-015",
+       "wild-artifact-019",
+       "wild-artifact-024",
+       "wild-artifact-025",
+       "wild-artifact-032"
+      ]
+     },
+     "dev": {
+      "hits": 2,
+      "total": 17,
+      "rate": 0.11764705882352941,
+      "hitIds": [
+       "wild-artifact-024",
+       "wild-artifact-025"
+      ]
+     },
+     "holdout": {
+      "hits": 3,
+      "total": 15,
+      "rate": 0.2,
+      "hitIds": [
+       "wild-artifact-015",
+       "wild-artifact-019",
+       "wild-artifact-032"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 20,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 11,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-numbered-instructions": {
+   "note": "at least 5 bullets with at least 30% numbered; not shipped because full-document human FP exists",
+   "positives": {
+    "all": {
+     "hits": 3,
+     "total": 32,
+     "rate": 0.09375,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-003",
+      "wild-artifact-009"
+     ]
+    },
+    "dev": {
+     "hits": 3,
+     "total": 17,
+     "rate": 0.17647058823529413,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-003",
+      "wild-artifact-009"
+     ]
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 15,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 3,
+      "total": 32,
+      "rate": 0.09375,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-009"
+      ]
+     },
+     "dev": {
+      "hits": 3,
+      "total": 17,
+      "rate": 0.17647058823529413,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-009"
+      ]
+     },
+     "holdout": {
+      "hits": 0,
+      "total": 15,
+      "rate": 0,
+      "hitIds": []
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 1,
+     "total": 20,
+     "rate": 0.05,
+     "hitIds": [
+      "human-doc-011"
+     ]
+    },
+    "dev": {
+     "hits": 1,
+     "total": 11,
+     "rate": 0.09090909090909091,
+     "hitIds": [
+      "human-doc-011"
+     ]
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  },
+  "doc-exploratory-union-upper-bound": {
+   "note": "same-cohort union upper bound, not a production rule",
+   "positives": {
+    "all": {
+     "hits": 24,
+     "total": 32,
+     "rate": 0.75,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-003",
+      "wild-artifact-005",
+      "wild-artifact-006",
+      "wild-artifact-008",
+      "wild-artifact-009",
+      "wild-artifact-010",
+      "wild-artifact-012",
+      "wild-artifact-013",
+      "wild-artifact-014",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-017",
+      "wild-artifact-018",
+      "wild-artifact-019",
+      "wild-artifact-021",
+      "wild-artifact-023",
+      "wild-artifact-024",
+      "wild-artifact-025",
+      "wild-artifact-027",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-031",
+      "wild-artifact-032"
+     ]
+    },
+    "dev": {
+     "hits": 15,
+     "total": 17,
+     "rate": 0.8823529411764706,
+     "hitIds": [
+      "wild-artifact-002",
+      "wild-artifact-003",
+      "wild-artifact-006",
+      "wild-artifact-009",
+      "wild-artifact-012",
+      "wild-artifact-013",
+      "wild-artifact-014",
+      "wild-artifact-018",
+      "wild-artifact-023",
+      "wild-artifact-024",
+      "wild-artifact-025",
+      "wild-artifact-027",
+      "wild-artifact-028",
+      "wild-artifact-030",
+      "wild-artifact-031"
+     ]
+    },
+    "holdout": {
+     "hits": 9,
+     "total": 15,
+     "rate": 0.6,
+     "hitIds": [
+      "wild-artifact-005",
+      "wild-artifact-008",
+      "wild-artifact-010",
+      "wild-artifact-015",
+      "wild-artifact-016",
+      "wild-artifact-017",
+      "wild-artifact-019",
+      "wild-artifact-021",
+      "wild-artifact-032"
+     ]
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 24,
+      "total": 32,
+      "rate": 0.75,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-005",
+       "wild-artifact-006",
+       "wild-artifact-008",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-018",
+       "wild-artifact-019",
+       "wild-artifact-021",
+       "wild-artifact-023",
+       "wild-artifact-024",
+       "wild-artifact-025",
+       "wild-artifact-027",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031",
+       "wild-artifact-032"
+      ]
+     },
+     "dev": {
+      "hits": 15,
+      "total": 17,
+      "rate": 0.8823529411764706,
+      "hitIds": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-006",
+       "wild-artifact-009",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-018",
+       "wild-artifact-023",
+       "wild-artifact-024",
+       "wild-artifact-025",
+       "wild-artifact-027",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031"
+      ]
+     },
+     "holdout": {
+      "hits": 9,
+      "total": 15,
+      "rate": 0.6,
+      "hitIds": [
+       "wild-artifact-005",
+       "wild-artifact-008",
+       "wild-artifact-010",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-019",
+       "wild-artifact-021",
+       "wild-artifact-032"
+      ]
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 1,
+     "total": 20,
+     "rate": 0.05,
+     "hitIds": [
+      "human-doc-006"
+     ]
+    },
+    "dev": {
+     "hits": 1,
+     "total": 11,
+     "rate": 0.09090909090909091,
+     "hitIds": [
+      "human-doc-006"
+     ]
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  }
+ },
+ "docProduction": {
+  "prose/doc-shape": {
+   "positives": {
+    "all": {
+     "hits": 0,
+     "total": 32,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 17,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 15,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "positiveActors": {
+    "unknown": {
+     "all": {
+      "hits": 0,
+      "total": 32,
+      "rate": 0,
+      "hitIds": []
+     },
+     "dev": {
+      "hits": 0,
+      "total": 17,
+      "rate": 0,
+      "hitIds": []
+     },
+     "holdout": {
+      "hits": 0,
+      "total": 15,
+      "rate": 0,
+      "hitIds": []
+     }
+    }
+   },
+   "matchedHumanNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 20,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 11,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 9,
+     "rate": 0,
+     "hitIds": []
+    }
+   },
+   "canonNegatives": {
+    "all": {
+     "hits": 0,
+     "total": 98,
+     "rate": 0,
+     "hitIds": []
+    },
+    "dev": {
+     "hits": 0,
+     "total": 51,
+     "rate": 0,
+     "hitIds": []
+    },
+    "holdout": {
+     "hits": 0,
+     "total": 47,
+     "rate": 0,
+     "hitIds": []
+    }
+   }
+  }
+ }
+}

@@ -32,7 +32,7 @@ impl JsRegex {
         }
     }
 
-    fn ranges(&self, units: &[u16]) -> Vec<Range> {
+    fn all(&self, units: &[u16]) -> Vec<Match> {
         let mut out = Vec::new();
         let mut offset = 0usize;
         while offset <= units.len() {
@@ -44,18 +44,23 @@ impl JsRegex {
             let Some(m) = found else {
                 break;
             };
-            let range = m.range;
-            if range.end == range.start {
-                if range.end >= units.len() {
+            let end = m.range.end;
+            let empty = m.range.end == m.range.start;
+            out.push(m);
+            if empty {
+                if end >= units.len() {
                     break;
                 }
-                offset = range.end + 1;
+                offset = end + 1;
             } else {
-                offset = range.end;
+                offset = end;
             }
-            out.push(range);
         }
         out
+    }
+
+    fn ranges(&self, units: &[u16]) -> Vec<Range> {
+        self.all(units).into_iter().map(|m| m.range).collect()
     }
 }
 
@@ -103,6 +108,39 @@ local!(guillemet, r"«[^»]{1,120}»");
 local!(quotes, r#""[^"\n]{1,120}""#);
 local!(bold_bullet, r"^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]");
 local!(commit_scissors, r"^\s*#\s*-{8,}\s*>8\s*-{8,}");
+local!(shape_image, r"!\[[^\]\n]*\]\([^)\n]*\)");
+local!(shape_link, r"\[([^\]\n]+)\]\([^)\n]*\)");
+local!(shape_leading_bullet, r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?");
+local!(shape_heading_prefix, r"^\s*#{1,6}\s+");
+local!(shape_quote_prefix, r"^\s*>\s?");
+local!(shape_backtick, r"`([^`\n]*)`");
+local!(shape_bold, r"(\*\*|__)(.*?)\1");
+local!(shape_italic, r"(\*|_)(.*?)\1");
+local!(shape_html, r"<[^>\n]+>");
+local!(shape_url, r"https?://\S+");
+local!(shape_path, r"(?:^|\s)(?:[\w.-]+/)+[\w.-]+");
+local!(shape_issue_ref, r"#\d+\b");
+local!(shape_bold_label, r"^\s*[-*+]\s+\*\*[^*\n]{1,70}:\*\*");
+local!(shape_checkbox, r"^\s*[-*+]\s+\[[ xX]\]\s+");
+local!(shape_bullet_body, r"^\s*(?:(?:[-*+])|(?:\d+[.)]))\s+(.*)$");
+local!(shape_numbered, r"^\s*\d+[.)]");
+local!(shape_terminal, r#"[.!?]["'`)\]]*\s*$"#);
+local!(shape_contraction, r"\b\w+(?:n't|'(?:re|ve|ll|d|m|s|t))\b");
+
+macro_rules! local_flags {
+    ($name:ident, $source:literal, $flags:literal) => {
+        fn $name() -> &'static JsRegex {
+            static RE: OnceLock<JsRegex> = OnceLock::new();
+            RE.get_or_init(|| JsRegex::new($source, $flags))
+        }
+    };
+}
+local_flags!(shape_word, r"[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*", "u");
+local_flags!(shape_ext_path, r"[\w.-]+\.(?:js|ts|tsx|jsx|py|rb|go|rs|java|kt|cs|cpp|c|h|md|json|ya?ml|toml|sql|html|css)\b", "i");
+local_flags!(shape_devin_session, r"^\s*link to devin session\s*:", "i");
+local_flags!(shape_devin_desktop, r"^\s*open in devin desktop\s*:", "i");
+local_flags!(shape_requested_by, r"^\s*requested by\s*:", "i");
+local_flags!(shape_devin_trailer, r"devin review found nothing|devin is fixing|follow devin'?s work|findings?\]\([^\n]*app\.devin\.ai/review|for you to triage", "i");
 
 fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, JsRegex)> {
     data.iter()
@@ -523,6 +561,296 @@ fn flush_bullets(
         }
     }
     run.clear();
+}
+
+fn replace_matches_with(re: &JsRegex, text: &str, replacement: &str) -> String {
+    let units: Vec<_> = text.encode_utf16().collect();
+    let replacement_units: Vec<_> = replacement.encode_utf16().collect();
+    let mut out = Vec::new();
+    let mut offset = 0usize;
+    for m in re.all(&units) {
+        out.extend_from_slice(&units[offset..m.range.start]);
+        out.extend_from_slice(&replacement_units);
+        offset = m.range.end;
+    }
+    out.extend_from_slice(&units[offset..]);
+    String::from_utf16_lossy(&out)
+}
+
+fn replace_capture_group(re: &JsRegex, text: &str, group: usize) -> String {
+    let units: Vec<_> = text.encode_utf16().collect();
+    let mut out = Vec::new();
+    let mut offset = 0usize;
+    for m in re.all(&units) {
+        out.extend_from_slice(&units[offset..m.range.start]);
+        if let Some(Some(range)) = m.captures.get(group.saturating_sub(1)) {
+            out.extend_from_slice(&units[range.clone()]);
+        }
+        offset = m.range.end;
+    }
+    out.extend_from_slice(&units[offset..]);
+    String::from_utf16_lossy(&out)
+}
+
+fn capture_group(re: &JsRegex, text: &str, group: usize) -> Option<String> {
+    let units: Vec<_> = text.encode_utf16().collect();
+    let m = re.first(&units)?;
+    let range = m.captures.get(group.saturating_sub(1)).and_then(|range| range.clone())?;
+    Some(String::from_utf16_lossy(&units[range]))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShapeLineKind {
+    Blank,
+    Heading,
+    Table,
+    Bullet,
+    Quote,
+    Rule,
+    Fence,
+    Code,
+    Prose,
+}
+
+struct ShapeRow<'a> {
+    idx: usize,
+    line: &'a str,
+    kind: ShapeLineKind,
+}
+
+struct ShapeBullet {
+    numbered: bool,
+    checkbox: bool,
+    bold_label: bool,
+    words: usize,
+    first: String,
+    terminal: bool,
+}
+
+fn strip_shape_attribution_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    let mut kept: Vec<_> = lines
+        .iter()
+        .copied()
+        .filter(|line| {
+            !matches(shape_devin_session(), line)
+                && !matches(shape_devin_desktop(), line)
+                && !matches(shape_requested_by(), line)
+                && !matches(shape_devin_trailer(), line)
+        })
+        .collect();
+    while kept.last().is_some_and(|line| {
+        js_trim(line).is_empty() || (js_trim(line).len() >= 3 && js_trim(line).chars().all(|ch| ch == '-'))
+    }) {
+        kept.pop();
+    }
+    kept
+}
+
+fn shape_markdown_text(line: &str) -> String {
+    let mut out = replace_matches_with(shape_image(), line, " ");
+    out = replace_capture_group(shape_link(), &out, 1);
+    out = replace_matches_with(shape_leading_bullet(), &out, "");
+    out = replace_matches_with(shape_heading_prefix(), &out, "");
+    out = replace_matches_with(shape_quote_prefix(), &out, "");
+    out = replace_capture_group(shape_backtick(), &out, 1);
+    out = replace_capture_group(shape_bold(), &out, 2);
+    out = replace_capture_group(shape_italic(), &out, 2);
+    out = replace_matches_with(shape_html(), &out, " ");
+    out = replace_matches_with(shape_url(), &out, " ");
+    js_trim(&out).to_owned()
+}
+
+fn shape_words(text: &str) -> Vec<String> {
+    let normalized = text.to_lowercase().replace(['’', '‘'], "'");
+    let units: Vec<_> = normalized.encode_utf16().collect();
+    shape_word()
+        .ranges(&units)
+        .into_iter()
+        .map(|range| String::from_utf16_lossy(&units[range]))
+        .collect()
+}
+
+fn classify_shape_lines<'a>(lines: &[&'a str]) -> Vec<ShapeRow<'a>> {
+    let mut rows = Vec::new();
+    let mut in_fence = false;
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = js_trim(line);
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            rows.push(ShapeRow { idx, line, kind: ShapeLineKind::Fence });
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            rows.push(ShapeRow { idx, line, kind: ShapeLineKind::Code });
+            continue;
+        }
+        let mut kind = ShapeLineKind::Prose;
+        if trimmed.is_empty() {
+            kind = ShapeLineKind::Blank;
+        } else if matches(shape_heading_prefix(), line) {
+            kind = ShapeLineKind::Heading;
+        } else if line.trim_start().starts_with('|') {
+            kind = ShapeLineKind::Table;
+        } else if matches(shape_bullet_body(), line) {
+            kind = ShapeLineKind::Bullet;
+        } else if trimmed.starts_with('>') {
+            kind = ShapeLineKind::Quote;
+        } else if trimmed.len() >= 3
+            && (trimmed.chars().all(|ch| ch == '-') || trimmed.chars().all(|ch| ch == '*') || trimmed.chars().all(|ch| ch == '_'))
+        {
+            kind = ShapeLineKind::Rule;
+        }
+        rows.push(ShapeRow { idx, line, kind });
+    }
+    rows
+}
+
+fn shape_mean(values: &[f64]) -> f64 {
+    if values.is_empty() { 0.0 } else { values.iter().sum::<f64>() / values.len() as f64 }
+}
+
+fn shape_density(count: usize, words: usize) -> f64 {
+    if words == 0 { 0.0 } else { count as f64 * 100.0 / words as f64 }
+}
+
+struct ShapeFeatures {
+    heading_count: usize,
+    canonical_pr_heading_count: usize,
+    bullet_count: usize,
+    bullet_line_ratio: f64,
+    heading_line_ratio: f64,
+    table_line_ratio: f64,
+    scaffold_ratio: f64,
+    bold_label_bullet_ratio: f64,
+    bullet_terminal_period_ratio: f64,
+    bullet_mean_words: f64,
+    bullet_parallel_start_ratio: f64,
+    numbered_bullet_ratio: f64,
+    colon_density: f64,
+    semicolon_density: f64,
+    specificity_density: f64,
+    evidence_noun_density: f64,
+    pronoun_density: f64,
+    contraction_density: f64,
+    first_shape_line: usize,
+    canonical_heading_line: usize,
+}
+
+fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
+    let lines = strip_shape_attribution_lines(input_lines);
+    let rows = classify_shape_lines(&lines);
+    let content_rows: Vec<_> = rows
+        .iter()
+        .filter(|row| !matches!(row.kind, ShapeLineKind::Blank | ShapeLineKind::Fence | ShapeLineKind::Code))
+        .collect();
+    let nonblank_count = rows.iter().filter(|row| !js_trim(row.line).is_empty()).count();
+    let mut bullets = Vec::new();
+    for row in content_rows.iter().filter(|row| row.kind == ShapeLineKind::Bullet) {
+        let raw = row.line;
+        let body = capture_group(shape_bullet_body(), raw, 1).unwrap_or_else(|| raw.to_owned());
+        let text = shape_markdown_text(&body);
+        let tokens = shape_words(&text);
+        bullets.push(ShapeBullet {
+            numbered: matches(shape_numbered(), raw),
+            checkbox: matches(shape_checkbox(), raw),
+            bold_label: matches(shape_bold_label(), raw),
+            words: tokens.len(),
+            first: tokens.first().cloned().unwrap_or_default(),
+            terminal: matches(shape_terminal(), raw),
+        });
+    }
+    let headings: Vec<_> = content_rows
+        .iter()
+        .filter(|row| row.kind == ShapeLineKind::Heading)
+        .map(|row| (row.idx, shape_markdown_text(row.line).to_lowercase()))
+        .collect();
+    let natural_text = content_rows
+        .iter()
+        .filter(|row| row.kind != ShapeLineKind::Table)
+        .map(|row| shape_markdown_text(row.line))
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let tokens = shape_words(&natural_text);
+    let words = tokens.len();
+    let numeric_tokens = tokens
+        .iter()
+        .filter(|token| {
+            let mut parts = token.split('.');
+            let first = parts.next().unwrap_or("");
+            let second = parts.next();
+            !first.is_empty()
+                && first.chars().all(|ch| ch.is_ascii_digit())
+                && parts.next().is_none()
+                && second.map_or(true, |part| !part.is_empty() && part.chars().all(|ch| ch.is_ascii_digit()))
+        })
+        .count();
+    let joined_lines = lines.join("\n");
+    let inline_code = count_matches(inline_code_nonempty(), &joined_lines);
+    let path_like = count_matches(shape_path(), &natural_text) + count_matches(shape_ext_path(), &natural_text);
+    let issue_refs = count_matches(shape_issue_ref(), &joined_lines);
+    let count_token = |needles: &[&str]| tokens.iter().filter(|token| needles.iter().any(|needle| token == needle)).count();
+    let first_person = count_token(&["i", "we", "me", "my", "mine", "our", "ours", "us"]);
+    let second_person = count_token(&["you", "your", "yours", "yourself"]);
+    let contractions = count_matches(shape_contraction(), &natural_text.to_lowercase());
+    let evidence_nouns = count_token(&[
+        "evidence", "measured", "measurement", "exact", "exactly", "locally", "reproducible", "inventory", "ratchet", "boundary", "boundaries",
+    ]);
+    let canonical_names = ["summary", "what", "why", "changes", "validation", "tests", "test plan", "impact"];
+    let canonical_match = |text: &str| canonical_names.iter().any(|name| text == *name || text.starts_with(&format!("{name} ")));
+    let canonical_pr_heading_count = headings.iter().filter(|(_, text)| canonical_match(text)).count();
+    let non_checkbox: Vec<_> = bullets.iter().filter(|bullet| !bullet.checkbox).collect();
+    let mut bullet_start_counts = std::collections::HashMap::new();
+    for bullet in &non_checkbox {
+        if !bullet.first.is_empty() {
+            *bullet_start_counts.entry(bullet.first.clone()).or_insert(0usize) += 1;
+        }
+    }
+    let max_bullet_start = bullet_start_counts.values().copied().max().unwrap_or(0);
+    let bullet_count = bullets.len();
+    let content_line_count = content_rows.len().max(1);
+    let lines_total = nonblank_count.max(1);
+    let table_count = rows.iter().filter(|row| row.kind == ShapeLineKind::Table).count();
+    let heading_count = headings.len();
+    let heading_line_ratio = heading_count as f64 / content_line_count as f64;
+    let bullet_line_ratio = bullet_count as f64 / content_line_count as f64;
+    let table_line_ratio = table_count as f64 / lines_total as f64;
+    let bullet_words: Vec<_> = bullets.iter().map(|bullet| bullet.words as f64).collect();
+    let specificity_count = numeric_tokens + inline_code + path_like + issue_refs;
+    let first_structural = content_rows
+        .iter()
+        .find(|row| matches!(row.kind, ShapeLineKind::Heading | ShapeLineKind::Bullet | ShapeLineKind::Table));
+    let first_canonical = headings.iter().find(|(_, text)| canonical_match(text));
+    ShapeFeatures {
+        heading_count,
+        canonical_pr_heading_count,
+        bullet_count,
+        bullet_line_ratio,
+        heading_line_ratio,
+        table_line_ratio,
+        scaffold_ratio: heading_line_ratio + bullet_line_ratio + table_line_ratio,
+        bold_label_bullet_ratio: if non_checkbox.is_empty() { 0.0 } else { non_checkbox.iter().filter(|bullet| bullet.bold_label).count() as f64 / non_checkbox.len() as f64 },
+        bullet_terminal_period_ratio: if non_checkbox.is_empty() { 0.0 } else { non_checkbox.iter().filter(|bullet| bullet.terminal).count() as f64 / non_checkbox.len() as f64 },
+        bullet_mean_words: shape_mean(&bullet_words),
+        bullet_parallel_start_ratio: if non_checkbox.is_empty() { 0.0 } else { max_bullet_start as f64 / non_checkbox.len() as f64 },
+        numbered_bullet_ratio: if bullet_count == 0 { 0.0 } else { bullets.iter().filter(|bullet| bullet.numbered).count() as f64 / bullet_count as f64 },
+        colon_density: shape_density(natural_text.matches(':').count(), words),
+        semicolon_density: shape_density(natural_text.matches(';').count(), words),
+        specificity_density: shape_density(specificity_count, words),
+        evidence_noun_density: shape_density(evidence_nouns, words),
+        pronoun_density: shape_density(first_person + second_person, words),
+        contraction_density: shape_density(contractions, words),
+        first_shape_line: first_structural.map_or(0, |row| row.idx),
+        canonical_heading_line: first_canonical.map_or_else(|| first_structural.map_or(0, |row| row.idx), |(idx, _)| *idx),
+    }
+}
+
+fn evaluate_pr_shape(features: &ShapeFeatures) -> Vec<&'static str> {
+    let mut signals = Vec::new();
+    if features.canonical_pr_heading_count >= 1 && features.bullet_count >= 4 && features.pronoun_density < 1.0 {
+        signals.push("scaffolded-impersonal-bullets");
+    }
+    signals
 }
 
 fn add_signal(signals: &mut Vec<(String, f64)>, tag: &str, weight: f64) {
@@ -1097,6 +1425,39 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             idx,
             "unverified 'All tests pass' claim without test command or output".into(),
         );
+    }
+    if opts.pr_body || opts.commit_message {
+        let shape_input: Vec<_> = lines
+            .iter()
+            .enumerate()
+            .map(|(i, line)| if commit_artifact_line(i, line) { *line } else { "" })
+            .collect();
+        let shape = compute_shape_features(&shape_input);
+        let shape_signals = evaluate_pr_shape(&shape);
+        if !shape_signals.is_empty() {
+            let shape_idx = if shape_signals.contains(&"scaffolded-impersonal-bullets") {
+                shape.canonical_heading_line
+            } else {
+                shape.first_shape_line
+            };
+            push_severity(
+                &mut findings,
+                &rel,
+                &lines,
+                &file,
+                "prose/pr-shape",
+                shape_idx,
+                format!(
+                    "structural PR-shape signals: {} ({} bullets, {} canonical headings, specificity {:.1}/100w, pronouns {:.1}/100w)",
+                    shape_signals.join(","),
+                    shape.bullet_count,
+                    shape.canonical_pr_heading_count,
+                    shape.specificity_density,
+                    shape.pronoun_density
+                ),
+                Severity::Advisory,
+            );
+        }
     }
     if !prose_entries.is_empty() {
         let masked_lines: Vec<_> = prose_entries
