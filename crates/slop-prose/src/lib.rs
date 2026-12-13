@@ -92,6 +92,8 @@ pattern!(plain_residue_file, PLAIN_RESIDUE_FILE_RE);
 pattern!(rst_file, RST_FILE_RE);
 pattern!(ru_typography_quote_span, RU_TYPOGRAPHY_QUOTE_SPAN_RE);
 pattern!(ru_typography_dash, RU_TYPOGRAPHY_DASH_RE);
+pattern!(ru_typography_decimal, RU_TYPOGRAPHY_DECIMAL_RE);
+pattern!(ru_typography_decimal_unit, RU_TYPOGRAPHY_DECIMAL_UNIT_RE);
 local!(inline_code, r"`[^`]*`");
 local!(inline_code_nonempty, r"`[^`]+`");
 local!(url, r"https?://\S+");
@@ -311,6 +313,34 @@ fn compute_ru_spaced_dash_typography(entries: &[(usize, String)], lines: &[&str]
         }
     }
     if count < patterns::RU_TYPOGRAPHY_MIN_DASHES || dash_lines.len() < patterns::RU_TYPOGRAPHY_MIN_DASH_LINES {
+        return None;
+    }
+    first_idx.map(|idx| (idx, count))
+}
+fn compute_ru_decimal_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize)> {
+    let typ_entries = ru_typography_input(entries, lines)?;
+    let mut count = 0usize;
+    let mut first_idx = None;
+    let mut decimal_lines = HashSet::new();
+    for (idx, masked) in &typ_entries {
+        let units: Vec<_> = masked.encode_utf16().collect();
+        let mut line_count = 0usize;
+        for range in ru_typography_decimal().ranges(&units) {
+            let suffix = String::from_utf16_lossy(&units[range.end..]);
+            if matches(ru_typography_decimal_unit(), &suffix) {
+                line_count += 1;
+            }
+        }
+        if line_count == 0 {
+            continue;
+        }
+        count += line_count;
+        decimal_lines.insert(*idx);
+        if first_idx.is_none() {
+            first_idx = Some(*idx);
+        }
+    }
+    if count < patterns::RU_TYPOGRAPHY_MIN_DECIMALS || decimal_lines.len() < patterns::RU_TYPOGRAPHY_MIN_DECIMAL_LINES {
         return None;
     }
     first_idx.map(|idx| (idx, count))
@@ -1151,6 +1181,21 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     "ru-hyphen-dashes: {count} spaced hyphens used as dashes in Russian prose (>= {} across {} lines); use «—»",
                     patterns::RU_TYPOGRAPHY_MIN_DASHES,
                     patterns::RU_TYPOGRAPHY_MIN_DASH_LINES
+                ),
+            );
+        }
+        if let Some((idx, count)) = compute_ru_decimal_typography(&prose_entries, &lines) {
+            push(
+                &mut findings,
+                &rel,
+                &lines,
+                &file,
+                "prose/ru-typography",
+                idx,
+                format!(
+                    "ru-decimal-points: {count} decimal points before Cyrillic units in Russian prose (>= {} across {} lines); use decimal comma",
+                    patterns::RU_TYPOGRAPHY_MIN_DECIMALS,
+                    patterns::RU_TYPOGRAPHY_MIN_DECIMAL_LINES
                 ),
             );
         }

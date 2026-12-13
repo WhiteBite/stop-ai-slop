@@ -61,11 +61,15 @@ export const RU_DENSITY_PATTERNS = [
 
 export const RU_TYPOGRAPHY_QUOTE_SPAN_RE = /"[^"\n]{1,120}"/g
 export const RU_TYPOGRAPHY_DASH_RE = /[а-яё]\s+-\s+(?=[а-яё])/g
+export const RU_TYPOGRAPHY_DECIMAL_RE = /(?<![\w.])\d+\.\d+(?![\w.])/g
+export const RU_TYPOGRAPHY_DECIMAL_UNIT_RE = /^\s*(?:%|(?:кило|мега|гига|тера)?байт[а-яё]*|мс|мм|см|м|км|г|кг|т|секунд[а-яё]*|минут[а-яё]*|час[а-яё]*|дн[еяй][а-яё]*|недел[а-яё]*|месяц[а-яё]*|год[а-яё]*|лет|раза?|процент[а-яё]*|тысяч[а-яё]*|миллион[а-яё]*|миллиард[а-яё]*)(?![а-яёa-z0-9_])/i
 export const RU_TYPOGRAPHY_MIN_CYRILLIC_WORDS = 8
 export const RU_TYPOGRAPHY_MIN_QUOTE_SPANS = 3
 export const RU_TYPOGRAPHY_MIN_QUOTE_LINES = 2
 export const RU_TYPOGRAPHY_MIN_DASHES = 3
 export const RU_TYPOGRAPHY_MIN_DASH_LINES = 2
+export const RU_TYPOGRAPHY_MIN_DECIMALS = 3
+export const RU_TYPOGRAPHY_MIN_DECIMAL_LINES = 2
 
 export const LEXICON_VALIDATED_AT = "2026-12-12"
 export const EN_LEXICAL_VOCABULARY = [
@@ -499,6 +503,26 @@ function computeRuSpacedDashTypography(entries, lines) {
   return { count, firstIdx }
 }
 
+function computeRuDecimalTypography(entries, lines) {
+  const input = computeRuTypographyInput(entries, lines)
+  if (input === null) return null
+  let count = 0
+  let firstIdx = null
+  const decimalLines = new Set()
+  for (const entry of input.typEntries) {
+    let lineCount = 0
+    for (const match of entry.masked.matchAll(RU_TYPOGRAPHY_DECIMAL_RE)) {
+      if (RU_TYPOGRAPHY_DECIMAL_UNIT_RE.test(entry.masked.slice(match.index + match[0].length))) lineCount++
+    }
+    if (lineCount === 0) continue
+    count += lineCount
+    decimalLines.add(entry.idx)
+    if (firstIdx === null) firstIdx = entry.idx
+  }
+  if (count < RU_TYPOGRAPHY_MIN_DECIMALS || decimalLines.size < RU_TYPOGRAPHY_MIN_DECIMAL_LINES) return null
+  return { count, firstIdx }
+}
+
 export function computeDocumentFindings(rel, entries, lines, fileAllows) {
   const findings = []
   if (entries.length === 0) return findings
@@ -552,6 +576,14 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
       "prose/ru-typography",
       spacedDashes.firstIdx,
       `ru-hyphen-dashes: ${spacedDashes.count} spaced hyphens used as dashes in Russian prose (>= ${RU_TYPOGRAPHY_MIN_DASHES} across ${RU_TYPOGRAPHY_MIN_DASH_LINES} lines); use «—»`,
+    )
+  }
+  const decimals = computeRuDecimalTypography(entries, lines)
+  if (decimals !== null) {
+    pushDoc(
+      "prose/ru-typography",
+      decimals.firstIdx,
+      `ru-decimal-points: ${decimals.count} decimal points before Cyrillic units in Russian prose (>= ${RU_TYPOGRAPHY_MIN_DECIMALS} across ${RU_TYPOGRAPHY_MIN_DECIMAL_LINES} lines); use decimal comma`,
     )
   }
 
