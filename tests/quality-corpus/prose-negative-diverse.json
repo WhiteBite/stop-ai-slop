@@ -1,0 +1,1063 @@
+[
+ {
+  "id": "prose-neg-diverse-001",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "Apache Dubbo is a high-performance, Java based open source RPC framework. Please visit [official site](http://dubbo.apache.org) for quick start and documentations, as well as [Wiki](https://github.com/apache/dubbo/wiki) for news, FAQ, and release notes.",
+   "",
+   "We are now collecting dubbo user info in order to help us to improve Dubbo better, pls. kindly help us by providing yours on [issue#1012: Wanted: who's using dubbo](https://github.com/apache/dubbo/issues/1012), thanks :)",
+   "",
+   "The following code snippet comes from [Dubbo Samples](https://github.com/apache/dubbo-samples/tree/master/java/dubbo-samples-api). You may clone the sample project and step into `dubbo-samples-api` sub directory before read on.",
+   "",
+   "There's a [README](https://github.com/apache/dubbo-samples/tree/master/java/dubbo-samples-api/README.md) file under `dubbo-samples-api` directory. Read it and try this sample out by following the instructions."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:apache/dubbo@0be2a1bbbf9168490acecaf1eed1bd16cb8db402:README.md",
+  "note": "Excerpt from dubbo-2.7.8; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-002",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "For Vue 3.0, we recommend using [Element Plus](https://github.com/element-plus/element-plus) from the same team",
+   "",
+   "For those who are interested in contributing to Element, please refer to our contributing guide ([中文](https://github.com/ElemeFE/element/blob/master/.github/CONTRIBUTING.zh-CN.md) | [English](https://github.com/ElemeFE/element/blob/master/.github/CONTRIBUTING.en-US.md) | [Español](https://github.com/ElemeFE/element/blob/master/.github/CONTRIBUTING.es.md) | [Français](https://github.com/ElemeFE/element/blob/master/.github/CONTRIBUTING.fr-FR.md)) to see how to run this project.",
+   "",
+   "Spanish documentation is made possible by these community developers:",
+   "- [adavie1](https://github.com/adavie1)",
+   "- [carmencitaqiu](https://github.com/carmencitaqiu)",
+   "- [coderdiaz](https://github.com/coderdiaz)",
+   "- [fedegar33](https://github.com/fedegar33)",
+   "- [Gonzalo2310](https://github.com/Gonzalo2310)",
+   "- [lesterbx](https://github.com/lesterbx)",
+   "- [ProgramerGuy](https://github.com/ProgramerGuy)",
+   "- [SantiagoGdaR](https://github.com/SantiagoGdaR)",
+   "- [sigfriedCub1990](https://github.com/sigfriedCub1990)",
+   "- [thechosenjuan](https://github.com/thechosenjuan)"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:ElemeFE/element@7f54540b6b9d11d2a854c5f9669b4a307c2fff5e:README.md",
+  "note": "Excerpt from v2.15.7; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-003",
+  "kind": "prose",
+  "file": "Readme.md",
+  "lines": [
+   "<p>In recent years, thanks to Node.js, JavaScript has become the “lingua franca” of the web for both front and backend applications, giving rise to awesome projects like <a href=\"https://angular.io/\" target=\"_blank\">Angular</a>, <a href=\"https://github.com/facebook/react\" target=\"_blank\">React</a> and <a href=\"https://github.com/vuejs/vue\" target=\"_blank\">Vue</a> which improve developer productivity and enable the construction of fast, testable, extensible frontend applications. However, on the server-side, while there are a lot of superb libraries, helpers and tools for Node, none of them effectively solve the main problem - the architecture.</p>",
+   "<p>Nest aims to provide an application architecture out of the box which allows for effortless creation of highly testable, scalable, loosely coupled and easily maintainable applications. The architecture is heavily inspired by Angular.</p>",
+   "",
+   "For questions and support please use the official [Discord channel](https://discord.gg/G7Qnnhy). The issue list of this repo is **exclusively** for bug reports and feature requests."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:nestjs/nest@8b9b0dfe7b6eef7491e4146b04d4caf1a7d25030:Readme.md",
+  "note": "Excerpt from v8.0.0; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-004",
+  "kind": "prose",
+  "file": "Readme.md",
+  "lines": [
+   "Please make sure to read the [Issue Reporting Checklist](https://github.com/nestjs/nest/blob/master/CONTRIBUTING.md#-submitting-an-issue) before opening an issue. Issues not conforming to the guidelines may be closed immediately.",
+   "",
+   "With official support, you can get expert help straight from Nest core team. We provide dedicated technical support, migration strategies, advice on best practices (and design decisions), PR reviews, and team augmentation. Read more about [support here](https://enterprise.nestjs.com).",
+   "",
+   "Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support)."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:nestjs/nest@8b9b0dfe7b6eef7491e4146b04d4caf1a7d25030:Readme.md",
+  "note": "Excerpt from v8.0.0; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-005",
+  "kind": "prose",
+  "file": "doc/tutorials/introduction/linux_install/linux_install.markdown",
+  "lines": [
+   "This section provides more details of the build process and describes alternative methods and tools. Please refer to the @ref tutorial_general_install tutorial for general installation details and to the @ref tutorial_config_reference for configuration options documentation.",
+   "",
+   "- OpenCV uses CMake build configuration tool:",
+   "@snippet linux_install_a.sh cmake",
+   "",
+   "- Download snapshot of repository using web browser or any download tool (~80-90Mb) and unpack it...",
+   "@snippet linux_install_a.sh download",
+   "- ... or clone repository to local machine using _git_ to get full change history (>470Mb):",
+   "@snippet linux_install_b.sh download",
+   "",
+   "@note",
+   "Snapshots of other branches, releases or commits can be found on the [GitHub](https://github.com/opencv/opencv) and the [official download page](https://opencv.org/releases.html).",
+   "",
+   "@note",
+   "_Configure_ process can download some files from the internet to satisfy library dependencies, connection failures can cause some of modules or functionalities to be turned off or behave differently. Refer to the @ref tutorial_general_install and @ref tutorial_config_reference tutorials for details and full configuration options reference."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:opencv/opencv@dad26339a975b49cfb6c7dbe4bd5276c9dcb36e2:doc/tutorials/introduction/linux_install/linux_install.markdown",
+  "note": "Excerpt from 4.5.5; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-006",
+  "kind": "prose",
+  "file": "doc/tutorials/introduction/linux_install/linux_install.markdown",
+  "lines": [
+   "@note",
+   "If you experience problems with the build process, try to clean or recreate the build directory. Changes in the configuration like disabling a dependency, modifying build scripts or switching sources to another branch are not handled very well and can result in broken workspace.",
+   "",
+   "@note",
+   "_Make_ can run multiple compilation processes in parallel, `-j<NUM>` option means \"run <NUM> jobs simultaneously\". _Ninja_ will automatically detect number of available processor cores and does not need `-j` option.",
+   "",
+   "After successful build you will find libraries in the `build/lib` directory and executables (test, samples, apps) in the `build/bin` directory:",
+   "@snippet linux_install_a.sh check",
+   "",
+   "CMake package files will be located in the build root:",
+   "@snippet linux_install_a.sh check cmake",
+   "",
+   "@warning",
+   "The installation process only copies files to predefined locations and does minor patching. Installing using this method does not integrate opencv into the system package registry and thus, for example, opencv can not be uninstalled automatically. We do not recommend system-wide installation to regular users due to possible conflicts with system packages."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:opencv/opencv@dad26339a975b49cfb6c7dbe4bd5276c9dcb36e2:doc/tutorials/introduction/linux_install/linux_install.markdown",
+  "note": "Excerpt from 4.5.5; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-007",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "Gixy is a tool to analyze Nginx configuration.",
+   "The main goal of Gixy is to prevent security misconfiguration and automate flaw detection.",
+   "",
+   "Currently supported Python versions are 2.7, 3.5, 3.6 and 3.7.",
+   "",
+   "Disclaimer: Gixy is well tested only on GNU/Linux, other OSs may have some issues.",
+   "",
+   "You can find things that Gixy is learning to detect at [Issues labeled with \"new plugin\"](https://github.com/yandex/gixy/issues?q=is%3Aissue+is%3Aopen+label%3A%22new+plugin%22)",
+   "",
+   "Or something else, you can find all other `gixy` arguments with the help command: `gixy --help`",
+   "",
+   "Gixy is available as a Docker image [from the Docker hub](https://hub.docker.com/r/yandex/gixy/). To",
+   "use it, mount the configuration that you want to analyse as a volume and provide the path to the",
+   "configuration file when running the Gixy image.",
+   "",
+   "If you have an image that already contains your nginx configuration, you can share the configuration",
+   "with the Gixy container as a volume."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "international-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:yandex/gixy@6f68624a7540ee51316651bda656894dc14c9a3e:README.md",
+  "note": "Excerpt from v0.1.21; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-008",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "Svelte is a new way to build web applications. It's a compiler that takes your declarative components and converts them into efficient JavaScript that surgically updates the DOM.",
+   "",
+   "Svelte is an MIT-licensed open source project with its ongoing development made possible entirely by fantastic volunteers. If you'd like to support their efforts, please consider:",
+   "",
+   "Funds donated via Open Collective will be used for compensating expenses related to Svelte's development such as hosting costs. If sufficient donations are received, funds may also be used to support Svelte's development more directly.",
+   "",
+   "Pull requests are encouraged and always welcome. [Pick an issue](https://github.com/sveltejs/svelte/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc) and help us out!",
+   "",
+   "To build the compiler and all the other modules included in the package:",
+   "",
+   "To watch for changes and continually rebuild the package (this is useful if you're using [npm link](https://docs.npmjs.com/cli/link.html) to test out changes in a project locally):"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:README.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-009",
+  "kind": "prose",
+  "file": "README.md",
+  "lines": [
+   "The compiler is written in [TypeScript](https://www.typescriptlang.org/), but don't let that put you off — it's basically just JavaScript with type annotations. You'll pick it up in no time. If you're using an editor other than [Visual Studio Code](https://code.visualstudio.com/), you may need to install a plugin in order to get syntax highlighting and code hints, etc.",
+   "",
+   "The source code for https://svelte.dev, including all the documentation, lives in the [site](site) directory. The site is built with [SvelteKit](https://kit.svelte.dev).",
+   "",
+   "Probably not, but it's possible. If you can't seem to access any `.dev` sites, check out [this SuperUser question and answer](https://superuser.com/q/1413402)."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:README.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-010",
+  "kind": "prose",
+  "file": "site/content/tutorial/01-introduction/01-basics/text.md",
+  "lines": [
+   "Welcome to the Svelte tutorial. This will teach you everything you need to know to build fast, small web applications easily.",
+   "",
+   "You can also consult the [API docs](/docs) and the [examples](/examples), or — if you're impatient to start hacking on your machine locally — the [60-second quickstart](/blog/the-easiest-way-to-get-started).",
+   "",
+   "It is similar to JavaScript frameworks such as React and Vue, which share a goal of making it easy to build slick interactive user interfaces.",
+   "",
+   "But there's a crucial difference: Svelte converts your app into ideal JavaScript at *build time*, rather than interpreting your application code at *run time*. This means you don't pay the performance cost of the framework's abstractions, and you don't incur a penalty when your app first loads.",
+   "",
+   "You can build your entire app with Svelte, or you can add it incrementally to an existing codebase. You can also ship components as standalone packages that work anywhere, without the overhead of a dependency on a conventional framework."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/tutorial/01-introduction/01-basics/text.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-011",
+  "kind": "prose",
+  "file": "site/content/tutorial/01-introduction/01-basics/text.md",
+  "lines": [
+   "You'll need to have basic familiarity with HTML, CSS and JavaScript to understand Svelte.",
+   "",
+   "As you progress through the tutorial, you'll be presented with mini exercises designed to illustrate new features. Later chapters build on the knowledge gained in earlier ones, so it's recommended that you go from start to finish. If necessary, you can navigate via the dropdown above (click 'Introduction / Basics').",
+   "",
+   "Each tutorial chapter will have a 'Show me' button that you can click if you get stuck following the instructions. Try not to rely on it too much; you will learn faster by figuring out where to put each suggested code block and manually typing it in to the editor.",
+   "",
+   "In Svelte, an application is composed from one or more *components*. A component is a reusable self-contained block of code that encapsulates HTML, CSS and JavaScript that belong together, written into a `.svelte` file. The 'hello world' example in the code editor is a simple component."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-docs",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/tutorial/01-introduction/01-basics/text.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-012",
+  "kind": "prose",
+  "file": "site/content/blog/2016-11-26-frameworks-without-the-framework.md",
+  "lines": [
+   "We're shipping too much code to our users. Like a lot of front end developers, I've been in denial about that fact, thinking that it was fine to serve 100kb of JavaScript on page load – just use [one less .jpg!](https://twitter.com/miketaylr/status/227056824275333120) – and that what *really* mattered was performance once your app was already interactive.",
+   "",
+   "But I was wrong. 100kb of .js isn't equivalent to 100kb of .jpg. It's not just the network time that'll kill your app's startup performance, but the time spent parsing and evaluating your script, during which time the browser becomes completely unresponsive. On mobile, those milliseconds rack up very quickly.",
+   "",
+   "If you're not convinced that this is a problem, follow [Alex Russell](https://twitter.com/slightlylate) on Twitter. Alex [hasn't been making many friends in the framework community lately](https://twitter.com/slightlylate/status/728355959022587905), but he's not wrong. But the proposed alternative to using frameworks like Angular, React and Ember – [Polymer](https://www.polymer-project.org/1.0/) – hasn't yet gained traction in the front end world, and it's certainly not for a lack of marketing."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2016-11-26-frameworks-without-the-framework.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-013",
+  "kind": "prose",
+  "file": "site/content/blog/2016-11-26-frameworks-without-the-framework.md",
+  "lines": [
+   "The common view is that frameworks make it easier to manage the complexity of your code: the framework abstracts away all the fussy implementation details with techniques like virtual DOM diffing. But that's not really true. At best, frameworks *move the complexity around*, away from code that you had to write and into code you didn't.",
+   "",
+   "Instead, the reason that ideas like React are so wildly and deservedly successful is that they make it easier to manage the complexity of your *concepts*. Frameworks are primarily a tool for structuring your thoughts, not your code.",
+   "",
+   "Given that, what if the framework *didn't actually run in the browser*? What if, instead, it converted your application into pure vanilla JavaScript, just like Babel converts ES2016+ to ES5? You'd pay no upfront cost of shipping a hefty runtime, and your app would get seriously fast, because there'd be no layers of abstraction between your app and the browser."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2016-11-26-frameworks-without-the-framework.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-014",
+  "kind": "prose",
+  "file": "site/content/blog/2016-11-26-frameworks-without-the-framework.md",
+  "lines": [
+   "Svelte is a new framework that does exactly that. You write your components using HTML, CSS and JavaScript (plus a few extra bits you can [learn in under 5 minutes](https://v2.svelte.dev/guide)), and during your build process Svelte compiles them into tiny standalone JavaScript modules. By statically analysing the component template, we can make sure that the browser does as little work as possible.",
+   "",
+   "The [Svelte implementation of TodoMVC](https://svelte-todomvc.surge.sh/) weighs 3.6kb zipped. For comparison, React plus ReactDOM *without any app code* weighs about 45kb zipped. It takes about 10x as long for the browser just to evaluate React as it does for Svelte to be up and running with an interactive TodoMVC.",
+   "",
+   "And once your app *is* up and running, according to [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) **Svelte is fast as heck**. It's faster than React. It's faster than Vue. It's faster than Angular, or Ember, or Ractive, or Preact, or Riot, or Mithril. It's competitive with Inferno, which is probably the fastest UI framework in the world, for now, because [Dominic Gannaway](https://twitter.com/trueadm) is a wizard. (Svelte is slower at removing elements. We're [working on it](https://github.com/sveltejs/svelte/issues/26).)"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2016-11-26-frameworks-without-the-framework.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-015",
+  "kind": "prose",
+  "file": "site/content/blog/2019-04-20-write-less-code.md",
+  "lines": [
+   "All code is buggy. It stands to reason, therefore, that the more code you have to write the buggier your apps will be.",
+   "",
+   "Writing more code also takes more time, leaving less time for other things like optimisation, nice-to-have features, or being outdoors instead of hunched over a laptop.",
+   "",
+   "In fact it's widely acknowledged that [project development time](https://blog.codinghorror.com/diseconomies-of-scale-and-lines-of-code/) and [bug count](https://www.mayerdan.com/ruby/2012/11/11/bugs-per-line-of-code-ratio) grow *quadratically*, not linearly, with the size of a codebase. That tracks with our intuitions: a ten-line pull request will get a level of scrutiny rarely applied to a 100-line one. And once a given module becomes too big to fit on a single screen, the cognitive effort required to understand it increases significantly. We compensate by refactoring and adding comments — activities that almost always result in *more* code. It's a vicious cycle."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2019-04-20-write-less-code.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-016",
+  "kind": "prose",
+  "file": "site/content/blog/2019-04-20-write-less-code.md",
+  "lines": [
+   "Yet while we obsess — rightly! — over performance numbers, bundle size and anything else we can measure, we rarely pay attention to the amount of code we're writing.",
+   "",
+   "I'm certainly not claiming that we should use clever tricks to scrunch our code into the most compact form possible at the expense of readability. Nor am I claiming that reducing *lines* of code is necessarily a worthwhile goal, since it encourages turning readable code like this...",
+   "",
+   "Instead, I'm claiming that we should favour languages and patterns that allow us to naturally write less code.",
+   "",
+   "Reducing the amount of code you have to write is an explicit goal of Svelte. To illustrate, let's look at a very simple component implemented in React, Vue and Svelte. First, the Svelte version:",
+   "",
+   "How would we build this in React? It would probably look something like this:",
+   "",
+   "In other words, it takes 442 characters in React, and 263 characters in Vue, to achieve something that takes 145 characters in Svelte. The React version is literally three times larger!"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2019-04-20-write-less-code.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-017",
+  "kind": "prose",
+  "file": "site/content/blog/2019-04-20-write-less-code.md",
+  "lines": [
+   "It's unusual for the difference to be *quite* so obvious — in my experience, a React component is typically around 40% larger than its Svelte equivalent. Let's look at the features of Svelte's design that enable you to express ideas more concisely:",
+   "",
+   "In Svelte, a component can have as many top-level elements as you like. In React and Vue, a component must have a single top-level element — in React's case, trying to return two top-level elements from a component function would result in syntactically invalid code. (You can use a fragment — `<>` — instead of a `<div>`, but it's the same basic idea, and still results in an extra level of indentation).",
+   "",
+   "In Vue, your markup must be wrapped in a `<template>` element, which I'd argue is redundant.",
+   "",
+   "This isn't just boring plumbing that takes up extra space on the screen, it's also extra surface area for bugs. Conceptually, the value of the input is bound to the value of `a` and vice versa, but that relationship isn't cleanly expressed — instead we have two tightly-coupled but physically separate chunks of code (the event handler and the `value={a}` prop). Not only that, but we have to remember to coerce the string value with the `+` operator, otherwise `2 + 2` will equal `22` instead of `4`."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "marketing",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "git-pre2022:sveltejs/svelte@e4a3a875f364a1562916625f419fe9501e223d71:site/content/blog/2019-04-20-write-less-code.md",
+  "note": "Excerpt from v3.46.2; international/marketing register addition, pre-2022 text treated as human-written by provenance."
+ },
+ {
+  "id": "prose-neg-diverse-018",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Разработка ядра Linux велась на проприетарной системе BitKeeper , которую автор — Ларри Маквой , сам разработчик Linux — предоставил проекту по бесплатной лицензии. Разработчики, высококлассные программисты, написали несколько утилит, и для одной Эндрю Триджелл произвёл реверс-инжиниринг формата передачи данных BitKeeper. В ответ Маквой обвинил разработчиков в нарушении соглашения и отозвал лицензию, и Торвальдс взялся за новую систему: ни одна из открытых систем не позволяла тысячам программистов кооперировать свои усилия (тот же конфликт привёл к написанию Mercurial ). Идеология была проста: взять подход CVS и перевернуть с ног на голову , и заодно добавить надёжности.",
+   "",
+   "Начальная разработка велась меньше, чем неделю: 3 апреля 2005 года разработка началась, и уже 7 апреля код Git управлялся неготовой системой. 16 июня Linux был переведён на Git, а 25 июля Торвальдс отказался от обязанностей ведущего разработчика.",
+   "",
+   "Торвальдс так саркастически отозвался о выбранном им названии git (что на английском сленге означает «мерзавец»): {{cite web|url= https://git.wiki.kernel.org/index.php/GitFaq#Why_the_.27Git.27_name.3F|title= GitFaq: Why the 'Git' name}}</ref><ref>{{cite web|url=http://www.pcworld.idg.com.au/article/129776/after_controversy_torvalds_begins_work_git_/|title= After controversy, Torvalds begins work on 'git'|publisher= PC World}}{{oq|en|When asked why he called the new software, \\\"git,\\\" British slang meaning \\\"a rotten person,\\\" he said. \\\"I'm an egotistical bastard, so I name all my projects after myself. First Linux, now git.\\\"}}</ref>\"}},\"i\":0}}]}' data-mw-i18n='{\"title\":{\"lang\":\"x-page\",\"key\":\"red-link-title\",\"params\":[\"Шаблон:Цитата2\"]}}' id=\"mweA\">Шаблон:Цитата2"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@117673612:Git",
+  "note": "Russian Wikipedia revision 117673612 from 2021-11-04; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-019",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Система спроектирована как набор программ, специально разработанных с учётом их использования в сценариях . Это позволяет удобно создавать специализированные системы контроля версий на базе Git или пользовательские интерфейсы. Например, Cogito является именно таким примером оболочки к репозиториям Git, а StGit использует Git для управления коллекцией исправлений ( патчей ).",
+   "",
+   "Git поддерживает быстрое разделение и слияние версий, включает инструменты для визуализации и навигации по нелинейной истории разработки. Как и Darcs , BitKeeper , Mercurial , Bazaar и Monotone , Git предоставляет каждому разработчику локальную копию всей истории разработки, изменения копируются из одного репозитория в другой.",
+   "",
+   "Удалённый доступ к репозиториям Git обеспечивается git- демоном , SSH - или HTTP -сервером. TCP-сервис git-daemon входит в дистрибутив Git и является наряду с SSH наиболее распространённым и надёжным методом доступа. Метод доступа по HTTP, несмотря на ряд ограничений, очень популярен в контролируемых сетях, потому что позволяет использовать существующие конфигурации сетевых фильтров."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@117673612:Git",
+  "note": "Russian Wikipedia revision 117673612 from 2021-11-04; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-020",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Linux ( / ˈ l ɪ n ə k s / [ ˈ l ɪ n ə k s ] или [ ˈ l ɪ n ʊ k s ] , Ли́нукс ; в части случаев GNU/Linux ) — семейство Unix-подобных операционных систем на базе ядра Linux , включающих тот или иной набор утилит и программ проекта GNU , и, возможно, другие компоненты. Как и ядро Linux, системы на его основе, как правило, создаются и распространяются в соответствии с моделью разработки свободного и открытого программного обеспечения . Linux-системы распространяются в основном бесплатно в виде различных дистрибутивов — в форме, готовой для установки и удобной для сопровождения и обновлений, — и имеющих свой набор системных и прикладных компонентов, как свободных, так и проприетарных (собственнических).",
+   "",
+   "Появившись как решения вокруг созданного в начале 1990-х годов ядра, уже с начала 2000-х годов системы Linux являются основными для суперкомпьютеров и серверов , расширяется применение их для встраиваемых систем и мобильных устройств , некоторое распространение системы получили и для персональных компьютеров ."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118812879:Linux",
+  "note": "Russian Wikipedia revision 118812879 from 2021-12-23; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-021",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "За счёт использования свободного программного обеспечения и привлечения волонтёров каждая из систем Linux обладает значительными программными возможностями, трудно реализуемыми в прочих моделях разработки: например, в 2008 году расчёты показывали, что для того, чтобы «с нуля» разработать систему, аналогичную Fedora 9, потребовалось бы затратить 10,8 млрд $ , а совокупная себестоимость только ядра Linux оценивалась в сумму более 1,4 млрд $, притом только за 2008 год она увеличилась на 315 млн $, совокупный труд оценён в размере 73 тыс. человеко-лет .",
+   "",
+   "Семейство систем, включающих в качестве компонентов основные программы проекта GNU , такие как bash , gcc , glibc , coreutils , GNOME и ряд других, иногда идентифицируется как GNU/Linux . Так как традиционно большинство систем было именно таким, под «Linux» обычно подразумеваются именно они; притом существует спор об именовании GNU/Linux . Существует проект стандартизации внутренней структуры Linux-систем — Linux Standard Base , часть документов которого зарегистрирована в качестве стандартов ISO ; но далеко не все системы сертифицируются по нему, и в целом для Linux-систем не существует какой-либо общепризнанной стандартной комплектации или формальных условий включения в семейство. Однако есть ряд систем на базе ядра Linux, но не имеющих в основе зависимости от программ GNU, которые поэтому \"GNU/Linux\" не называют, в частности, таковы мобильные системы Android и FirefoxOS ."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118812879:Linux",
+  "note": "Russian Wikipedia revision 118812879 from 2021-12-23; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-022",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Python ( МФА : [ˈpʌɪθ(ə)n] ; в русском языке встречаются названия пито́н или па́йтон ) — высокоуровневый язык программирования общего назначения с динамической строгой типизацией и автоматическим управлением памятью , ориентированный на повышение производительности разработчика, читаемости кода и его качества, а также на обеспечение переносимости написанных на нём программ . Язык является полностью объектно-ориентированным в том плане, что всё является объектами . Необычной особенностью языка является выделение блоков кода пробельными отступами . Синтаксис ядра языка минималистичен, за счёт чего на практике редко возникает необходимость обращаться к документации . Сам же язык известен как интерпретируемый и используется в том числе для написания скриптов . Недостатками языка являются зачастую более низкая скорость работы и более высокое потребление памяти написанных на нём программ по сравнению с аналогичным кодом, написанным на компилируемых языках, таких как Си или C++ .",
+   "",
+   "Python является мультипарадигмальным языком программирования , поддерживающим императивное , процедурное , структурное , объектно-ориентированное программирование , метапрограммирование и функциональное программирование . Задачи обобщённого программирования решаются за счёт динамической типизации . Аспектно-ориентированное программирование частично поддерживается через декораторы , более полноценная поддержка обеспечивается дополнительными фреймворками . Такие методики как контрактное и логическое программирование можно реализовать с помощью библиотек или расширений . Основные архитектурные черты — динамическая типизация , автоматическое управление памятью , полная интроспекция , механизм обработки исключений , поддержка многопоточных вычислений с глобальной блокировкой интерпретатора ( GIL ) , высокоуровневые структуры данных . Поддерживается разбиение программ на модули , которые, в свою очередь, могут объединяться в пакеты ."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118955738:Python",
+  "note": "Russian Wikipedia revision 118955738 from 2021-12-28; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-023",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Эталонной реализацией Python является интерпретатор CPython , поддерживающий большинство активно используемых платформ и являющийся стандартом де-факто языка . Он распространяется под свободной лицензией Python Software Foundation License , позволяющей использовать его без ограничений в любых приложениях, включая проприетарные . CPython компилирует исходные тексты в высокоуровневый байт-код , который исполняется в стековой виртуальной машине . К другим трём основным реализациям языка относятся Jython (для JVM ), IronPython (для CLR / .NET ) и PyPy . PyPy написан на подмножестве языка Python (RPython) и разрабатывался как альтернатива CPython с целью повышения скорости исполнения программ, в том числе за счёт использования JIT-компиляции . Поддержка версии Python 2 закончилась в 2020 году . На текущий момент активно развивается версия языка Python 3 . Разработка языка ведётся через предложения по расширению языка PEP ( англ. Python Enhancement Proposal ), в которых описываются нововведения, делаются корректировки согласно обратной связи от сообщества и документируются итоговые решения ."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118955738:Python",
+  "note": "Russian Wikipedia revision 118955738 from 2021-12-28; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-024",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "PostgreSQL создана на основе некоммерческой СУБД Postgres, разработанной как open-source проект в Калифорнийском университете в Беркли . К разработке Postgres, начавшейся в 1986 году, имел непосредственное отношение Майкл Стоунбрейкер , руководитель более раннего проекта Ingres , на тот момент уже приобретённого компанией Computer Associates . Название расшифровывалось как « Post In gres », и при создании Postgres были применены многие ранние наработки.",
+   "",
+   "Стоунбрейкер и его студенты разрабатывали новую СУБД в течение восьми лет с 1986 по 1994 год . За этот период в синтаксис были введены процедуры, правила, пользовательские типы и другие компоненты. В 1995 году разработка снова разделилась: Стоунбрейкер использовал полученный опыт в создании коммерческой СУБД Illustra , продвигаемой его собственной одноимённой компанией (приобретённой впоследствии компанией Informix ), а его студенты разработали новую версию Postgres — Postgres95, в которой язык запросов POSTQUEL — наследие Ingres — был заменен на SQL."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118841535:PostgreSQL",
+  "note": "Russian Wikipedia revision 118841535 from 2021-12-24; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-025",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Функции являются блоками кода, исполняемыми на сервере, а не на клиенте БД. Хотя они могут писаться на чистом SQL, реализация дополнительной логики, например, условных переходов и циклов , выходит за рамки SQL и требует использования некоторых языковых расширений. Функции могут писаться с использованием одного из следующих языков:",
+   "",
+   "Механизм правил ( англ. rules ) представляет собой механизм создания пользовательских обработчиков не только DML -операций, но и операции выборки. Основное отличие от механизма триггеров заключается в том, что правила срабатывают на этапе разбора запроса, до выбора оптимального плана выполнения и самого процесса выполнения. Правила позволяют переопределять поведение системы при выполнении SQL-операции к таблице. Хорошим примером является реализация механизма представлений ( англ. views ): при создании представления создается правило, которое определяет, что вместо выполнения операции выборки к представлению система должна выполнять операцию выборки к базовой таблице/таблицам с учётом условий выборки, лежащих в основе определения представления. Для создания представлений, поддерживающих операции обновления, правила для операций вставки, изменения и удаления строк должны быть определены пользователем."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118841535:PostgreSQL",
+  "note": "Russian Wikipedia revision 118841535 from 2021-12-24; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-026",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "Docker — программное обеспечение для автоматизации развёртывания и управления приложениями в средах с поддержкой контейнеризации , контейнеризатор приложений. Позволяет «упаковать» приложение со всем его окружением и зависимостями в контейнер, который может быть развёрнут на любой Linux -системе с поддержкой контрольных групп в ядре , а также предоставляет набор команд для управления этими контейнерами. Изначально использовал возможности LXC , с 2015 года начал использовать собственную библиотеку, абстрагирующую виртуализационные возможности ядра Linux — libcontainer . С появлением Open Container Initiative начался переход от монолитной к модульной архитектуре.",
+   "",
+   "Проект начат как внутренняя собственническая разработка компании dotCloud, основанной Соломоном Хайксом ( Solomon Hykes ) в 2008 году с целью построения публичной PaaS -платформы с поддержкой различных языков программирования . Наряду с Хайксом в первоначальной разработке значительное участие приняли инженеры dotCloud Андреа Лудзарди ( Andrea Luzzardi ) и Франсуа-Ксавье Бурле ( François-Xavier Bourlet ).",
+   "",
+   "В марте 2013 года код Docker был опубликован под лицензией Apache 2.0 . В июне 2013 года генеральным директором в dotCloud приглашён Бен Голуб ( англ. Ben Golub ) , ранее руководивший фирмой Gluster (разрабатывавшей технологию распределённого хранения GlusterFS и поглощённой за $136 млн Red Hat в 2011 году) . В октябре 2013 года, подчёркивая смещение фокуса к новой ключевой технологии, dotCloud переименована в Docker (при этом PaaS-платформа сохранена под прежним названием — dotCloud)."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118653776:Docker",
+  "note": "Russian Wikipedia revision 118653776 from 2021-12-15; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-027",
+  "kind": "prose",
+  "file": "russian-encyclopedia.md",
+  "lines": [
+   "В октябре 2013 года выпущен релиз Havana тиражируемой IaaS -платформы OpenStack , в котором реализована поддержка Docker (как драйвер для OpenStack Nova). С ноября 2013 года частичная поддержка Docker включена в дистрибутив Red Hat Enterprise Linux версии 6.5 и полная — в 20-ю версию дистрибутива Fedora , ранее было достигнуто соглашение с Red Hat о включении с 2014 года Docker в тиражируемую PaaS -платформу OpenShift . В декабре 2013 года объявлено о поддержке развёртывания Docker-контейнеров в среде Google Compute Engine .",
+   "",
+   "С 2014 года ведутся работы по включению поддержки Docker в среду управления фреймворка распределённых приложений Hadoop ; по результатам тестирования вариантов платформы виртуализации для Hadoop, проведённом в мае 2014 года, Docker показал на основных операциях (по массовому созданию, перезапуску и уничтожению виртуальных узлов) существенно более высокую производительность, нежели KVM , в частности, на тесте массового создания виртуальных вычислительных узлов прирост потребления процессорных ресурсов в Docker зафиксирован в 26 раз ниже, чем в KVM, а прирост потребления ресурсов оперативной памяти — втрое ниже ."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/noun-chain": "clean"
+  },
+  "lang": "ru",
+  "register": "russian-reference",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "wikimedia-pre2022:ru.wikipedia.org@118653776:Docker",
+  "note": "Russian Wikipedia revision 118653776 from 2021-12-15; open pre-2022 human reference prose."
+ },
+ {
+  "id": "prose-neg-diverse-028",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "Since TJ left the project and it became \"property\" of StrongLoop the project is slowly dying.",
+   "I guess you (StrongLoop) promised TJ and thus a community to continue to maintain the code.",
+   "Sure you want to push part of express users to use yours solutions and to make money on support.",
+   "But open-source gave a start to your company and if you don't want to share back your code and time, just give a control back to community"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:expressjs/express#2844:issue-body",
+  "note": "GitHub issue body from 2016-01-10; conversational human register, created before 2022."
+ },
+ {
+  "id": "prose-neg-diverse-029",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "Apologies if this has been already requested, if it has I've been unable to find it in the issues or elsewhere on this project page. If this is completely contradictory to the intended design of express and I'm an utter moron, then for that, I also profusely apologise\r",
+   "\r",
+   "As per the documentation (https://expressjs.com/en/guide/error-handling.html), it's recommended or suggested practice to place error handlers after middleware to pick up any errors that get passed on. \r",
+   "\r",
+   "However, when I am working on projects containing a lot of middleware, it is a little bit of an eyesore to keep pasting in error handlers after middleware, and also some middleware doesn't properly implement errors or doesn't catch some errors, it becomes a pain (and yes, I am raising those instances with the middleware I encounter, too). \r",
+   "\r",
+   "This means that an error handler at the bottom of the middleware calls, which could be called, for want of a better phrase, a global error catcher, doesn't always work. For example, when using body-parser among other middlewares, and receiving invalid JSON, an error handler needs to be put specifically after body-parser to catch the invalid JSON.\r",
+   "\r",
+   "Now, is it not possible for Express to pass back any errors it encounters iterating over middleware, back to one single function/class/whatever that the developer supplies (as a promise or whatever is desired) and cut off the chain of passing down middleware when it does that? That way, you can have all your error handling implemented in one place, and not have to copy-paste your error handler after every piece of middleware to make sure it catches the error you're looking for? \r",
+   "\r",
+   "It'd still be an option to use the iterative approach, of course, but is this not a possibility in future versions? \r",
+   "\r",
+   "Cheers,"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:expressjs/express#3367:issue-body",
+  "note": "GitHub issue body from 2017-07-17; conversational human register, created before 2022."
+ },
+ {
+  "id": "prose-neg-diverse-030",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "This is a discussion regarding having Express 5.0 drop support for Node.js 0.10. One of the reasons for the delay in Express 5.0 was the announcement of the official merging of Node.js and io.js, and we were looking forward to it's outcome to determine what we should do with Express 5.0.",
+   "",
+   "Here at Express, we value very long-lived major versions, allowing users to confidentially build their new server on Express and not have to worry about needing to upgrade across a major, breaking change for years. Express 4.0 has been out for over a year now and Express 3.0 was supported for over 3 years !!",
+   "",
+   "When Express 5.0 comes out, Express 4.x line will continue to be fully supported, delivering our users bug fixes, new features, and more!",
+   "",
+   "To this end, we have been carefully watching io.js/Node.js in relation to Express 5.0 such that we can continue this great support history without accidentally locking us into the past for a long time.",
+   "",
+   "Please share your thoughts here."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:expressjs/express#2755:issue-body",
+  "note": "GitHub issue body from 2015-09-12; conversational human register, created before 2022."
+ },
+ {
+  "id": "prose-neg-diverse-031",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "### What problem does this feature solve?\r",
+   "Currently all warnings are suppressed when Vue is built with `process.env.NODE_ENV === production`. However,  many warnings are more severe than a warning - they break functionality. Duplicate keys are a good example. These are hard to filter out in a development environment because the production data could be different. \r",
+   "\r",
+   "I'm currently working on a project where parts of the API and corresponding data are over 15 years old.\r",
+   "\r",
+   "This means that when a user triggers an error, we're flying blind. No errors are reported. We recently implemented Sentry (which we already ran for Laravel) but again, no errorHandler or warningHandler is triggered.\r",
+   "\r",
+   "What I would have liked was a way for us to see the error in production, but not show it to the user in their console. The error and warning handlers are perfect for this purpose, but lack this feature.\r",
+   "\r",
+   "After extensively digging through the code and making alterations I've been able to create a production build that outputs warnings and errors. Without activating development features (like devtools, perf traces etc.) - just the warnings. No loss in performance. But it took tweaking both the Vue core files and the `component-compiler-utils`.\r",
+   "\r",
+   "Still, it's possible, and for us, running Vue at scale, with many unknown variables - it's a must have. With these Sentries (or whatever bug tracker someone would choose) it's easy to quickly zero in on production bugs. So I'd love to improve on our solution, push it to the main repo and give back to your awesome framework :-)\r",
+   "\r",
+   "\r",
+   "\r",
+   "### What does the proposed API look like?\r",
+   "My proposal is to add a new `process.env` variable called `DEBUG_LEVEL`, `WARN_LEVEL` or something along those lines. Maybe a config setting. Something simple. With it you can pick your desired verbosity. When set to FULL, it's identical to the development build. When set to HANDLER it will only trigger custom handlers (which would then be where you'd call the Sentry / error tracker). This allows for more granular control over what is triggered, and how it's shown. And then the final setting would be NONE. Which would be identical to the current production build.\r",
+   "\r",
+   "Currently the `process.env.NODE_ENV` controls both the warnings _and_ the debug tools. My proposal is to separate the two. \r",
+   "\r",
+   "I've already done most of the leg-work. With your thumbs-up I will clean things up, write tests and push it to the dev branch.\r",
+   "\r",
+   "<!-- generated by vue-issues. DO NOT REMOVE -->"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:vuejs/vue#11666:issue-body",
+  "note": "GitHub issue body from 2020-09-16; conversational human register, created before 2022."
+ },
+ {
+  "id": "prose-neg-diverse-032",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "I have been working on an [infinite scroll list plugin](https://github.com/xtongs/vue-recyclist) for Vue.js 2.1+. \r",
+   "It basically use 'v-if' to implement DOM recycling, meaning that when the list gets long enough,\r",
+   "there will still only be limited DOMs exists so that scrolling performance remains good.\r",
+   "\r",
+   "The idea comes from this article [Complexities of an Infinite Scroller](https://developers.google.com/web/updates/2016/07/infinite-scroller),\r",
+   "I found it will be useful if the idea can be implemented with Vue, so there comes out this plugin.\r",
+   "\r",
+   "So far it works pretty well, with scoped slots, it's highly customizable.\r",
+   "But there is this tiny problem, empty VNode will be rendered to this `<!---->` html comment string. \r",
+   "This is definitely not a bug, and I found the empty comment string is used for Vue unit test.\r",
+   "\r",
+   "However, when developing and inspecting elements, the developer tools panel is full of `<!---->`s.\r",
+   "![image](https://cloud.githubusercontent.com/assets/512685/23645532/8c73a144-0347-11e7-8a56-48d57538da16.png)\r",
+   "Check out the [repo](https://github.com/xtongs/vue-recyclist) and [example page](https://xtongs.github.io/vue-recyclist).\r",
+   "\r",
+   "It seems have no influence on performance, only a little annoying to developers.\r",
+   "So is there any way to get rid of these empty comments?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:vuejs/vue#5117:issue-body",
+  "note": "GitHub issue body from 2017-03-07; conversational human register, created before 2022."
+ },
+ {
+  "id": "prose-neg-diverse-033",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "In order to run a Flask application during development we have the `.run()` method or with 1.0 `flask run`. While both are convenient they are a bad idea.",
+   "",
+   "First of all their naming implies that, they are used for running a Flask application, they aren't. They are for running a Flask application during development, a subtle but important difference that causes significant confusion. Apart from that though, running a Flask application is never what you want.",
+   "",
+   "Instead you want to _develop_, _test_ or _deploy_ an application. While development and testing can imply running a web server, running a web server during development means something different than running a web server during testing. In deployment you don't actually want to run your application at all, you should let a web server do that.",
+   "",
+   "So far we kind of allow people to signal their intent with DEBUG and TESTING, but this needs to be explicitly configured by every user and issues such as #1049, show that this is not without issues.",
+   "",
+   "Therefore what I would like to propose is to create three commands `develop`, `test` and `deploy`. These commands should be extendable through extensions and users. It should be easily possible to use different configurations for these scenarios.  Extensions that are only helpful during development like Flask-Debugtoolbar could activate/deactivate themselves based on intent, Flask-Migrate could perform migrations during development and extensions dealing with assets could start background threads monitoring the file system for changes during development. It would further simply clear up a lot of confusion for newcomers.",
+   "",
+   "Running flask with either of these commands should by default set `DEVELOPMENT` (for backwards compatibilty also DEBUG but let's remove that, the name is awful), `TESTING` or `DEPLOYMENT` respectively and issue a signal. Furthermore `develop` should run the development server as `run` does now. `test` and `deployment` shouldn't actually test or deploy the application as we don't want to enforce a specific test runner or deployment solution. Instead the user should be implement these, if so desired. Nevertheless they would be useful as they establish convention extensions can rely on.",
+   "",
+   "I realize that such a change is probably somewhat controversial (which is why this is not a pull request), it would also distinguish us significantly from Django, which works like Flask does now. Nevertheless I think it would be a great idea and I'm curious what others think of this idea. So, thoughts?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:pallets/flask#1102:issue-body",
+  "note": "GitHub issue body from 2014-07-04; conversational human register, created before 2022."
+ },
+ {
+  "id": "prose-neg-diverse-034",
+  "kind": "prose",
+  "file": "github-issue.md",
+  "lines": [
+   "With this commit https://github.com/rails/rails/commit/47316feee0f061f80e26c51fb0d41f537407ab9c , `SecureRandom.hex` is replaced with `SecureRandom.base58` but I'd point out problems with it.",
+   "- By default, MySQL uses case-insensitive collation like `utf8_general_ci`. Which means, `4kUgL2pdQMSCQtjE` and `4KUGL2PDQMSCQTJE` are considered **the same token** even with a unique index.",
+   "  - Which not only means that added entropy by case-sensitivity is useless (it is now equivalent to base35), but that could potentially bring in an attack vector.",
+   "  - If we want to support any case-sensitive encodings (base58, base62, etc.), we need to specify `t.column  :token, 'VARCHAR(24) CHARACTER SET utf8 COLLATE utf8_bin'` in migrations, which I don't think is realistic.",
+   "- Base58 works best when it is a \"public\" address that can be read by human and orally spelled. I don't think secure_token is or should be. If the goal is to make the best use of string length, there are less controversial options like Base62 or Base64, but I don't think Base58 makes sense.",
+   "",
+   "I would revert to `SecureRandom.hex` for compatibility with MySQL.",
+   "",
+   "Let me know if I should create a PR for this."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/ai-aggregate": "clean",
+   "prose/rhythm-monotony": "clean"
+  },
+  "lang": "en",
+  "register": "conversational-issue",
+  "prose": {
+   "rhythm": true
+  },
+  "provenance": "github-pre2022:rails/rails#20133:issue-body",
+  "note": "GitHub issue body from 2015-05-13; conversational human register, created before 2022."
+ }
+]

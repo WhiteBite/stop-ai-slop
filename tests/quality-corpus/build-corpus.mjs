@@ -28,7 +28,7 @@ function validateProse(en) {
 }
 
 function build() {
-  const entries = [...load("real-positives.json"), ...load("real-negatives.json"), ...SYNTHETIC, ...load("prose-positives.json"), ...load("prose-negatives.json")]
+  const entries = [...load("real-positives.json"), ...load("real-negatives.json"), ...SYNTHETIC, ...load("prose-positives.json"), ...load("prose-negatives.json"), ...load("prose-negative-diverse.json")]
 
   const ids = new Set()
   for (const en of entries) {

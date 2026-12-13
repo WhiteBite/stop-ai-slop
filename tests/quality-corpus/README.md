@@ -10,6 +10,7 @@ comment rules and the prose layer.
 node tests/quality-corpus/mine.mjs          # optional: rebuild mined.json from git history
 node tests/quality-corpus/extract-real.mjs  # mined.json -> real-positives/real-negatives.json
 node tests/quality-corpus/extract-prose-negatives.mjs  # network refresh of pinned pre-2022 prose
+node tests/quality-corpus/extract-diverse-negatives.mjs # network refresh of diverse pre-2022 prose
 node tests/quality-corpus/build-corpus.mjs  # merge fragments + synthetic.mjs -> corpus.json
 node tests/quality-corpus/score.mjs         # report comment and prose metrics
 node tests/quality-corpus/score-prose.mjs   # prose report: rules + rhythm separation
@@ -74,6 +75,10 @@ together.
   for use as a human-prose negative, though provenance is not authorship proof.
   The normal bench SHAs are late-2024 snapshots, so the prose extractor uses
   older tags in the same repositories rather than the bench SHAs themselves.
+- `wikimedia-pre2022:ru.wikipedia.org@<revision>:<title>` — Russian reference
+  prose from a pinned revision no later than 2021.
+- `github-pre2022:<repo>#<issue>:issue-body` — a pinned pre-2022 GitHub issue
+  body used as conversational human prose.
 - `external:raid-train:<id>` — a compact stratified sample from RAID train
   (`liamdugan/raid`, MIT), attack=`none`, fetched through the Hugging Face
   dataset-viewer API. The committed 514-document external corpus also uses HC3.
