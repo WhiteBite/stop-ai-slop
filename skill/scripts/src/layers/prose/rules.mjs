@@ -107,6 +107,18 @@ export const PROSE_RULES = [
     doNot: "Не оставляйте часть отпечатка «для верности» — след удаляется целиком.",
     ifBlocked: "Если отпечаток — предмет документации, подавите строку через `<!-- slop-allow: prose/ai-fingerprint -->`.",
   },
+  {
+    id: "prose/ru-typography",
+    layer: "prose",
+    severity: "warning",
+    message: "английская типографика в русской прозе (прямые кавычки вместо «ёлочек»)",
+    why: "Модель часто набирает русский текст по английской типографской норме. Одиночные прямые кавычки бывают осознанным проектным соглашением, поэтому сигнал срабатывает только на повторяющемся паттерне в явно русской прозе.",
+    instead: "заменить парные прямые кавычки на «ёлочки» в бегущем русском тексте, сохранив код, команды и машинные значения как есть",
+    write: "русская проза с «парными кавычками»; технические значения остаются в бэктиках или кодовых блоках",
+    ignoreWhen: "проект сознательно требует straight quotes, цитируется машинный вывод или значение живёт в коде/бэктиках",
+    doNot: "Не заменяйте кавычки внутри команд, кодовых блоков, URL и machine-readable значений.",
+    ifBlocked: "Если straight quotes — зафиксированное соглашение проекта, подавите правило через `<!-- slop-allow: prose/ru-typography -->`.",
+  },
 ]
 
 export const PROSE_RULES_EN = {
@@ -190,6 +202,15 @@ export const PROSE_RULES_EN = {
     ignoreWhen: "a quoted artifact under discussion in quotes/backticks (the utm check only fires inside real URLs)",
     doNot: "Do not leave part of the fingerprint behind — remove the trace completely.",
     ifBlocked: "If the fingerprint is the subject of the documentation, suppress the line via `<!-- slop-allow: prose/ai-fingerprint -->`.",
+  },
+  "prose/ru-typography": {
+    message: "English typography in Russian prose (straight quotes instead of «ёлочки»)",
+    why: "Models often typeset Russian text with English conventions. Isolated straight quotes can be a deliberate project convention, so the signal fires only on a repeated pattern in clearly Russian prose.",
+    instead: "replace paired straight quotes with «ёлочки» in running Russian text while keeping code, commands, and machine values unchanged",
+    write: "Russian prose with «paired quotes»; technical values stay in backticks or code blocks",
+    ignoreWhen: "the project deliberately mandates straight quotes, machine output is quoted, or the value lives in code/backticks",
+    doNot: "Do not replace quotes inside commands, code blocks, URLs, or machine-readable values.",
+    ifBlocked: "If straight quotes are the documented project convention, suppress the rule via `<!-- slop-allow: prose/ru-typography -->`.",
   },
 }
 
@@ -356,6 +377,17 @@ const PROSE_TIER_RECIPES_RU = {
       },
     ],
   },
+  "prose/ru-typography": {
+    tier: "agent",
+    transform: [{
+      tags: ["ru-straight-quotes"],
+      tier: "agent",
+      action: "substitute-closed-world",
+      before: "Параметр \"быстрый запуск\" включает проверку.",
+      after: "Параметр «быстрый запуск» включает проверку.",
+      guidance: "Замените только парные кавычки в бегущей русской прозе; не трогайте код, бэктики, URL, машинные значения и проектные соглашения о straight quotes.",
+    }],
+  },
 }
 
 const PROSE_TIER_RECIPES_EN = {
@@ -520,6 +552,17 @@ const PROSE_TIER_RECIPES_EN = {
         guidance: "Rewrite markdown residue into neutral plain-text form without losing the URL or link text.",
       },
     ],
+  },
+  "prose/ru-typography": {
+    tier: "agent",
+    transform: [{
+      tags: ["ru-straight-quotes"],
+      tier: "agent",
+      action: "substitute-closed-world",
+      before: "Параметр \"быстрый запуск\" включает проверку.",
+      after: "Параметр «быстрый запуск» включает проверку.",
+      guidance: "Replace only paired quotes in running Russian prose; leave code, backticks, URLs, machine values, and documented straight-quote conventions unchanged.",
+    }],
   },
 }
 

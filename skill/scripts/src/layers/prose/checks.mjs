@@ -59,6 +59,11 @@ export const RU_DENSITY_PATTERNS = [
   { tag: "ru-imeet-smysl", re: /име(?:ет|ют)\s+смысл/gi, threshold: 3, per: 200 },
 ]
 
+export const RU_TYPOGRAPHY_QUOTE_SPAN_RE = /"[^"\n]{1,120}"/g
+export const RU_TYPOGRAPHY_MIN_CYRILLIC_WORDS = 8
+export const RU_TYPOGRAPHY_MIN_QUOTE_SPANS = 3
+export const RU_TYPOGRAPHY_MIN_QUOTE_LINES = 2
+
 export const LEXICON_VALIDATED_AT = "2026-12-12"
 export const EN_LEXICAL_VOCABULARY = [
   { tag: "en-lex:additionally", re: /\badditionally\b/gi, ratio: 52.6, ratioSource: "paech-forensics-median", lifecycle: "active", tier: "support", validatedAt: LEXICON_VALIDATED_AT },
@@ -396,6 +401,77 @@ export function computeAggregateProseScore(maskedLines) {
   return computeAggregateProseScoreFromEntries(maskedLines.map((masked, idx) => ({ idx, masked })))
 }
 
+const CYRILLIC_CHAR_RE = /[А-Яа-яЁё]/
+const LATIN_CHAR_RE = /[A-Za-z]/
+const CODEISH_QUOTE_CHAR_RE = /[\\/_=<>{}[\]]/
+
+function maskTypographyProseLine(line) {
+  return line
+    .replace(/\x60[^\x60]*\x60/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+}
+
+function countWordScripts(text) {
+  let cyrillic = 0
+  let latin = 0
+  for (const token of text.match(WORD_TOKEN_RE) ?? []) {
+    if (CYRILLIC_CHAR_RE.test(token)) cyrillic++
+    if (LATIN_CHAR_RE.test(token)) latin++
+  }
+  return { cyrillic, latin }
+}
+
+function straightQuoteCandidates(masked) {
+  const candidates = []
+  for (const match of masked.matchAll(RU_TYPOGRAPHY_QUOTE_SPAN_RE)) {
+    const inner = match[0].slice(1, -1)
+    if (!CYRILLIC_CHAR_RE.test(inner) || CODEISH_QUOTE_CHAR_RE.test(inner)) continue
+    const cyrillicWords = (inner.match(WORD_TOKEN_RE) ?? []).filter((token) => CYRILLIC_CHAR_RE.test(token)).length
+    candidates.push({ multiword: cyrillicWords >= 2 })
+  }
+  return candidates
+}
+
+function computeRuNounChainHits(entries) {
+  const hits = []
+  for (const e of entries) {
+    const tokens = e.masked.match(WORD_TOKEN_RE) ?? []
+    let best = 0
+    let bestStart = 0
+    for (let t = 0; t < tokens.length; t++) {
+      const len = chainRunLength(tokens, t)
+      if (len > best) {
+        best = len
+        bestStart = t
+      }
+      if (len > 0) t += len - 1
+    }
+    if (best >= RU_NOUN_CHAIN_MIN_RUN) hits.push({ idx: e.idx, best, chain: tokens.slice(bestStart, bestStart + best).join(" ") })
+  }
+  return hits
+}
+
+function computeRuStraightQuoteTypography(entries, lines) {
+  const typEntries = entries.map((entry) => ({ idx: entry.idx, masked: maskTypographyProseLine(lines[entry.idx] ?? "") }))
+  const scripts = countWordScripts(typEntries.map((entry) => entry.masked).join("\n"))
+  if (scripts.cyrillic < RU_TYPOGRAPHY_MIN_CYRILLIC_WORDS || scripts.cyrillic < scripts.latin) return null
+  let count = 0
+  let firstIdx = null
+  let hasMultiword = false
+  const quoteLines = new Set()
+  for (const entry of typEntries) {
+    const candidates = straightQuoteCandidates(entry.masked)
+    if (candidates.length === 0) continue
+    count += candidates.length
+    quoteLines.add(entry.idx)
+    if (firstIdx === null) firstIdx = entry.idx
+    if (candidates.some((candidate) => candidate.multiword)) hasMultiword = true
+  }
+  if (count < RU_TYPOGRAPHY_MIN_QUOTE_SPANS || quoteLines.size < RU_TYPOGRAPHY_MIN_QUOTE_LINES || !hasMultiword) return null
+  return { count, firstIdx, cyrillic: scripts.cyrillic, latin: scripts.latin }
+}
+
 export function computeDocumentFindings(rel, entries, lines, fileAllows) {
   const findings = []
   if (entries.length === 0) return findings
@@ -431,22 +507,17 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
     }
   }
 
-  for (const e of entries) {
-    const tokens = e.masked.match(WORD_TOKEN_RE) ?? []
-    let best = 0
-    let bestStart = 0
-    for (let t = 0; t < tokens.length; t++) {
-      const len = chainRunLength(tokens, t)
-      if (len > best) {
-        best = len
-        bestStart = t
-      }
-      if (len > 0) t += len - 1
-    }
-    if (best >= RU_NOUN_CHAIN_MIN_RUN) {
-      const chain = tokens.slice(bestStart, bestStart + best).join(" ")
-      pushDoc("prose/noun-chain", e.idx, `ru-noun-chain: ${best} chained verbal nouns: ${chain.slice(0, 80)}`)
-    }
+  for (const hit of computeRuNounChainHits(entries)) {
+    pushDoc("prose/noun-chain", hit.idx, `ru-noun-chain: ${hit.best} chained verbal nouns: ${hit.chain.slice(0, 80)}`)
+  }
+
+  const straightQuotes = computeRuStraightQuoteTypography(entries, lines)
+  if (straightQuotes !== null) {
+    pushDoc(
+      "prose/ru-typography",
+      straightQuotes.firstIdx,
+      `ru-straight-quotes: ${straightQuotes.count} straight-quoted Cyrillic spans in Russian prose (>= ${RU_TYPOGRAPHY_MIN_QUOTE_SPANS} across ${RU_TYPOGRAPHY_MIN_QUOTE_LINES} lines); use «ёлочки»`,
+    )
   }
 
   const aggregate = computeAggregateProseScoreFromEntries(entries)

@@ -90,6 +90,7 @@ pattern!(md_image_residue, MD_IMAGE_RESIDUE_RE);
 pattern!(md_link_residue, MD_LINK_RESIDUE_RE);
 pattern!(plain_residue_file, PLAIN_RESIDUE_FILE_RE);
 pattern!(rst_file, RST_FILE_RE);
+pattern!(ru_typography_quote_span, RU_TYPOGRAPHY_QUOTE_SPAN_RE);
 local!(inline_code, r"`[^`]*`");
 local!(inline_code_nonempty, r"`[^`]+`");
 local!(url, r"https?://\S+");
@@ -192,6 +193,100 @@ fn mask(line: &str, protect_terms: &[String]) -> String {
         }
     }
     out
+}
+
+fn mask_typography_prose_line(line: &str) -> String {
+    let mut out = line.to_owned();
+    for re in [inline_code(), url(), html_comment()] {
+        out = replace_matches(re, &out);
+    }
+    out
+}
+fn contains_cyrillic(text: &str) -> bool {
+    text.chars()
+        .any(|ch| matches!(ch, 'А'..='Я' | 'а'..='я' | 'Ё' | 'ё'))
+}
+fn contains_latin(text: &str) -> bool {
+    text.chars().any(|ch| ch.is_ascii_alphabetic())
+}
+fn contains_codeish_quote_char(text: &str) -> bool {
+    text.chars()
+        .any(|ch| matches!(ch, '\\' | '/' | '_' | '=' | '<' | '>' | '{' | '}' | '[' | ']'))
+}
+fn word_script_counts(text: &str) -> (usize, usize) {
+    let mut cyrillic = 0usize;
+    let mut latin = 0usize;
+    for token in tokens(text) {
+        if contains_cyrillic(&token) {
+            cyrillic += 1;
+        }
+        if contains_latin(&token) {
+            latin += 1;
+        }
+    }
+    (cyrillic, latin)
+}
+fn straight_quote_candidates(masked: &str) -> (usize, bool) {
+    let units: Vec<_> = masked.encode_utf16().collect();
+    let mut count = 0usize;
+    let mut multiword = false;
+    for range in ru_typography_quote_span().ranges(&units) {
+        let span = &units[range];
+        if span.len() < 2 {
+            continue;
+        }
+        let inner = String::from_utf16_lossy(&span[1..span.len() - 1]);
+        if !contains_cyrillic(&inner) || contains_codeish_quote_char(&inner) {
+            continue;
+        }
+        let cyrillic_words = tokens(&inner)
+            .iter()
+            .filter(|token| contains_cyrillic(token))
+            .count();
+        count += 1;
+        if cyrillic_words >= 2 {
+            multiword = true;
+        }
+    }
+    (count, multiword)
+}
+fn compute_ru_straight_quote_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize)> {
+    let typ_entries: Vec<_> = entries
+        .iter()
+        .map(|(idx, _)| (*idx, mask_typography_prose_line(lines[*idx])))
+        .collect();
+    let text = typ_entries
+        .iter()
+        .map(|(_, masked)| masked.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let (cyrillic, latin) = word_script_counts(&text);
+    if cyrillic < patterns::RU_TYPOGRAPHY_MIN_CYRILLIC_WORDS || cyrillic < latin {
+        return None;
+    }
+    let mut count = 0usize;
+    let mut first_idx = None;
+    let mut has_multiword = false;
+    let mut quote_lines = HashSet::new();
+    for (idx, masked) in &typ_entries {
+        let (line_count, line_multiword) = straight_quote_candidates(masked);
+        if line_count == 0 {
+            continue;
+        }
+        count += line_count;
+        quote_lines.insert(*idx);
+        if first_idx.is_none() {
+            first_idx = Some(*idx);
+        }
+        has_multiword |= line_multiword;
+    }
+    if count < patterns::RU_TYPOGRAPHY_MIN_QUOTE_SPANS
+        || quote_lines.len() < patterns::RU_TYPOGRAPHY_MIN_QUOTE_LINES
+        || !has_multiword
+    {
+        return None;
+    }
+    first_idx.map(|idx| (idx, count))
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AllowKind {
@@ -1001,6 +1096,21 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     format!("ru-noun-chain: {best} chained verbal nouns: {snippet}"),
                 );
             }
+        }
+        if let Some((idx, count)) = compute_ru_straight_quote_typography(&prose_entries, &lines) {
+            push(
+                &mut findings,
+                &rel,
+                &lines,
+                &file,
+                "prose/ru-typography",
+                idx,
+                format!(
+                    "ru-straight-quotes: {count} straight-quoted Cyrillic spans in Russian prose (>= {} across {} lines); use «ёлочки»",
+                    patterns::RU_TYPOGRAPHY_MIN_QUOTE_SPANS,
+                    patterns::RU_TYPOGRAPHY_MIN_QUOTE_LINES
+                ),
+            );
         }
         let aggregate = aggregate_score(&logical_masked);
         if aggregate.construct_count >= 1 && aggregate.score >= patterns::AGGREGATE_SCORE_THRESHOLD

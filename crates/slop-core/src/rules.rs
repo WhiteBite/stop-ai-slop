@@ -240,6 +240,7 @@ pub const LAYERED_RULE_IDS: &[&str] = &[
     "prose/noun-chain",
     "prose/pr-slop",
     "prose/rhythm-monotony",
+    "prose/ru-typography",
     "ui/a11y-basics",
     "ui/ai-visual-tells",
     "ui/boolean-prop-hell",
