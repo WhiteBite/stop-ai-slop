@@ -370,9 +370,12 @@
   "file": "PR.md",
   "lines": [
    "## Summary",
-   "- Fügt die 4 Seitenstufen & das neue **Team-3-Paket (3 User × je bis 2'500 Seiten · CHF 590.– / EUR 590.– / USD 620)** in `sales-support-optimizer.html` und `app-sales-support/index.html` hinzu (Basis 50 Seiten inkl., Pro 200 Seiten +95.–, Business 800 Seiten +198.–, Team-3 590.–, KI-Live-Übersetzer +79.–).",
-   "- Ergänzt einen sichtbaren Seitenzähler (`x / 50 Seiten`) mit 1-Klick-Upgrade-Dialog ab Überschreitung in Webseite & Mobile-App.",
-   "- Behebt die 3 Review-Restpunkte aus PR #57: deckungsgleiche USD-Preise zwischen Upgrade-Karten & Payrexx-Checkout, scrollbares `.pay-modal` auf kleinen Smartphones (`max-height: 92vh; overflow-y: auto`) und `try/catch` rund um `localStorage` in `applyLicenseState()`.",
+   "- Baut die **Mobile-Variante (iPhone & Android)** auf `sales-support-optimizer.html` 1:1 als **3-iPhone-Showcase** im Stil von `job-interview-optimizer.html` um:",
+   "  1. **App Store / Mobile Startseite** (Slogan, CHF 180.– / EUR 180.– / USD 189 Aktions-Button mit dynamischem Datum, Gratis-Start `iOS` & `Android` → `./app-sales-support/`).",
+   "  2. **Vorschau-Modus nach Gratis-Download** (5 gesperrte Cockpit-Bereiche, Aktivieren-CTA, `www.dexxus.ch`).",
+   "  3. **Live-Gespräch (kompakter Split-Screen)** mit den **aktuellen Personen/Bildern**, neutraler Frage (*«Wie schnell können Sie liefern und einrichten?»*) und Sofort-Antworten.",
+   "- Ergänzt `Mobile-App` in der oberen Navigation und verknüpft die `iOS`/`Android`-Hero-Buttons direkt auf `#mobile-app`.",
+   "- Komplett in allen 5 Sprachen (DE / EN / FR / IT / ES) mit automatischer CH/EUR/USD-Umschaltung geprüft (0 JS-Fehler).",
    "",
    "Link to Devin session: https://app.devin.ai/sessions/05d521a085f24807ad330d559d589d28",
    "Open in Devin Desktop: https://app.devin.ai/desktop/session/05d521a085f24807ad330d559d589d28?variant=devin",
@@ -380,7 +383,7 @@
    "",
    "---",
    "",
-   "👀 3 [findings](https://app.devin.ai/review/dexxussoftware/dexxussoftware.github.io/pull/58) for you to triage"
+   "👀 3 [findings](https://app.devin.ai/review/dexxussoftware/dexxussoftware.github.io/pull/62) for you to triage"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
@@ -391,11 +394,11 @@
    "rhythm": true,
    "prBody": true
   },
-  "provenance": "wild-agent:devin-ai-integration:DEXXUSSOFTWARE/dexxussoftware.github.io#58:pr-body",
+  "provenance": "wild-agent:devin-ai-integration:DEXXUSSOFTWARE/dexxussoftware.github.io#62:pr-body",
   "wild": {
    "tier": "agent-written",
    "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/DEXXUSSOFTWARE/dexxussoftware.github.io/pull/58",
+   "sourceUrl": "https://github.com/DEXXUSSOFTWARE/dexxussoftware.github.io/pull/62",
    "evidence": [
     {
      "type": "github-app-author",
@@ -412,8 +415,8 @@
      "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/05d521a085f24807ad330d559d589d28?variant=devin"
     }
    ],
-   "title": "SALES & SUPPORT OPTIMIZER: Seitenstufen (50/200/800) + Team-3-Paket (3×2'500 Seiten) & Seitenzähler",
-   "createdAt": "2026-12-13T12:00:09Z"
+   "title": "SALES & SUPPORT OPTIMIZER: 3-iPhone Mobile-Variante (1:1 wie Job Interview Optimizer, 5 Sprachen & aktuelle Bilder)",
+   "createdAt": "2026-12-13T12:20:33Z"
   },
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
@@ -423,8 +426,8 @@
   "file": "PR.md",
   "lines": [
    "## Summary",
-   "- Ergänzt in `agb.html` (Ziffer 6 & 7) die **Versionsbindung auf die gekaufte Hauptversion (v1.x)**, die unterstützten **Betriebssystem- & Hardware-Voraussetzungen** (Windows 10/11, macOS 11–15, Chrome/Edge v114+, iOS 14+, Android 9+, mind. 4 GB RAM / 50 MB) sowie den **Gewährleistungsausschluss bei System-, Browser- oder Store-Änderungen durch Apple, Microsoft oder Google**.",
-   "- Ergänzt den sichtbaren Link **`www.dexxus.ch`** in der Mobile-App (`app-sales-support/index.html`) und im Footer von `sales-support-optimizer.html`.",
+   "- Passt das Video-Fenster im 3. Smartphone auf `sales-support-optimizer.html` an (`height: 168px`, `object-position: center 38%`), damit das Gesicht der Frau komplett ungeschnitten sichtbar ist.",
+   "- Entfernt alle gelblichen Töne (`#fff7ed` / `#fdba74`) aus der Mobile-Leiste (`Live`-Tab jetzt reines Weiss mit klarem Orange-Rahmen) und dem Aktions-Badge.",
    "",
    "Link to Devin session: https://app.devin.ai/sessions/05d521a085f24807ad330d559d589d28",
    "Open in Devin Desktop: https://app.devin.ai/desktop/session/05d521a085f24807ad330d559d589d28?variant=devin",
@@ -432,7 +435,7 @@
    "",
    "---",
    "",
-   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/dexxussoftware/dexxussoftware.github.io/pull/59)"
+   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/dexxussoftware/dexxussoftware.github.io/pull/63)"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
@@ -443,11 +446,11 @@
    "rhythm": true,
    "prBody": true
   },
-  "provenance": "wild-agent:devin-ai-integration:DEXXUSSOFTWARE/dexxussoftware.github.io#59:pr-body",
+  "provenance": "wild-agent:devin-ai-integration:DEXXUSSOFTWARE/dexxussoftware.github.io#63:pr-body",
   "wild": {
    "tier": "agent-written",
    "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/DEXXUSSOFTWARE/dexxussoftware.github.io/pull/59",
+   "sourceUrl": "https://github.com/DEXXUSSOFTWARE/dexxussoftware.github.io/pull/63",
    "evidence": [
     {
      "type": "github-app-author",
@@ -464,8 +467,8 @@
      "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/05d521a085f24807ad330d559d589d28?variant=devin"
     }
    ],
-   "title": "AGB: Systemvoraussetzungen, Versionsbindung (v1.x) & Apple/Microsoft-Ausschluss + www.dexxus.ch in App",
-   "createdAt": "2026-12-13T12:03:18Z"
+   "title": "SALES & SUPPORT OPTIMIZER: Bildausschnitt Phone 3 korrigieren & gelbe Töne entfernen",
+   "createdAt": "2026-12-13T12:25:23Z"
   },
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
@@ -543,6 +546,150 @@
  },
  {
   "id": "wild-agent-012",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## What",
+   "",
+   "Two coupled fixes for the same seam:",
+   "",
+   "1. A push whose message matches the first-person contact shape (\"find X … cut any I've reached out to\") now expands its retrieval the way question-shaped pushes already did — the shape reads as ask-shaped however it is phrased.",
+   "2. The contact lane's scanned items now feed the roster of the push's frames too (composition and candidate alike), not only the explicit-ask render — a review catch: the lane scan was computed but never reached the push packet's roster pool.",
+   "",
+   "## Why",
+   "",
+   "The contact enumeration lane (D2318) and everything built on it (the topic scoping of D2323, the scan-driven roster of D2324) only fire when retrieval builds stem-family groups, and groups are only built under `expand`. The push path expanded only when the message was grammatically question-shaped — but contact enumerations in real use are imperatives inside composite instructions. Measured live end-to-end through the agent stack: the composite push's roster carried 4 names where the same cue's ask path carried 24. Every live measurement of the lane had gone through the ask path while real use is push-driven — the arc's reach depended on this seam.",
+   "",
+   "The conservative reading (D2248) is untouched for every other instruction shape: a statement or instruction that is not the first-person contact shape stays on the exact-word path exactly as before. The implicit-ask composition re-runs the ask pipeline, so the scan-driven roster reaches these packets through the frame channel; the maxItems keying (line 327) already treated the shape uniformly, confirming the design intent.",
+   "",
+   "## Checks",
+   "",
+   "- [x] `CHECK_COLD=1 bun run check` passes on the final tree (passed in 124s before the review fix; partner/push-ask/render suites re-passed after it)",
+   "- [x] `bun run eval` JSON pasted below, if engine behaviour changed (re-run after the review fix)",
+   "",
+   "```json",
+   "{\"precision\": 0.9811320754716981, \"recall\": 1, \"falseFireRate\": 0}",
+   "```",
+   "",
+   "- [x] `docs/` updated (and `bun run decisions:index` re-run if DECISIONS.md changed)",
+   "- [x] No secrets, `.env` or real user data committed",
+   "",
+   "Link to Devin session: https://app.devin.ai/sessions/d8055c54a3b04d1fb777ccad9adacf79",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/d8055c54a3b04d1fb777ccad9adacf79?variant=devin",
+   "Requested by: @Knihalani",
+   "",
+   "---",
+   "",
+   "🔄 Devin is fixing 2 [findings](https://app.devin.ai/review/knihalani/eden/pull/1324) · [Follow Devin's work](https://app.devin.ai/sessions/d8055c54a3b04d1fb777ccad9adacf79)"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:Knihalani/Eden#1324:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/Knihalani/Eden/pull/1324",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/d8055c54a3b04d1fb777ccad9adacf79"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/d8055c54a3b04d1fb777ccad9adacf79?variant=devin"
+    }
+   ],
+   "title": "Read the contact enumeration's instruction shape as ask-shaped for expansion (D2325)",
+   "createdAt": "2026-12-13T12:21:39Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-013",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "**Comparison table:** a 3-column \"RealDealsPro™ vs. other platforms\" table (Feature | Other Tools | RealDealsPro™) now sits above the pricing tiers on `pricing.html` and in Settings → Subscription & billing. It covers 5 rows comparing against PropStream/Propwire and GoHighLevel snapshots. The table uses `table-layout:fixed` with `overflow-wrap:anywhere`, so it doesn't scroll sideways at 320–414 px. It replaces the older \"How it compares\" table at the bottom of the pricing page.",
+   "",
+   "**State voting:** stays free, one vote per account, using the existing `state_expansion_votes` table. The leaderboard adds a progress bar reading \"N of 100 votes toward next Wave unlock\" (`WAVE_GOAL`). It counts votes for states that aren't ACTIVE yet and names the leading state.",
+   "",
+   "**Expansion add-ons ($39 / $97 monthly):** both are hidden unless `active_expansion_states()` returns a state outside FL, GA, NC and SC with an ACTIVE county in `us_counties_ref`. Production returns none today, so nothing shows.",
+   "- The client (`addonOffers()` in `expansion-addons.mjs`) returns `null` when there are no such states, and `#addonBox` stays empty.",
+   "- The server enforces the same rule. `addonProblem()` in `billing` returns 403 until a state qualifies, 403 without a live base plan, 400 for a state that isn't active, and 409 for a duplicate pack or when the pass is already held.",
+   "- `addonParams()` creates a Stripe subscription Checkout session with the price set inline: 3900 or 9700 cents a month, no setup fee and no trial. Its metadata carries `{addon, addon_state}`.",
+   "- `stripe-webhook` sends add-on subscriptions (`metadata.addon`) to the new `subscription_addons` table. This keeps them from overwriting the base plan row in `subscriptions`, which is keyed by `user_id`.",
+   "- The $97 card lists the active expansion states and shows the exact required sentence (`PASS_NOTE`).",
+   "",
+   "**Migration** `20261213180000_block2_expansion_addons.sql`:",
+   "- `active_expansion_states()`, which anon can call.",
+   "- `subscription_addons`, with RLS so owners can only read their own rows and only the service role can write. A State Pack must have a `state_code`.",
+   "",
+   "**Not enforced yet:** turning on per-state scrapers, alerts and contracts for add-on buyers. No expansion state has feeds yet, so the add-ons record the entitlement for that later work.",
+   "",
+   "**Tests**",
+   "- Node and PGlite: `tests/block2-addons.test.mjs`.",
+   "- Deno: tests for the add-ons in `billing` and `stripe-webhook`, now part of the v7-controls job.",
+   "- Playwright: the new `block2-addons.yml` at 320, 375 and 414 px. It checks there's no overflow, the add-ons stay hidden with no active expansion state, appear when one exists, the checkout request body is correct, and the progress bar works.",
+   "",
+   "![Comparison at 375px](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMzRkYTU3NmYwZWE0NDZkYzg2ODdlOWY2MzU5MmZkNjMvNTc5NDRmZjgtMTZmZS00YTBmLWE2MzAtMjMzOWMxYjY1ZDU1IiwiaWF0IjoxNzk3MTY0NDMxLCJvcmdfaWQiOiJvcmctMzRkYTU3NmYwZWE0NDZkYzg2ODdlOWY2MzU5MmZkNjMiLCJmaWxlbmFtZSI6InByaWNpbmctY29tcGFyZS0zNzUucG5nIn0._1vnkNpOJ4WTXhajuO9Q2CWEIbuQHnEFetiPLwQwxT8)",
+   "![Add-ons once a state outside the base 4 is active (mocked)](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMzRkYTU3NmYwZWE0NDZkYzg2ODdlOWY2MzU5MmZkNjMvYjllYTQ1MDEtMTNlZi00YTE4LTk2NjItMzVmYmEzNGQ3OThlIiwiaWF0IjoxNzk3MTY0NDMxLCJvcmdfaWQiOiJvcmctMzRkYTU3NmYwZWE0NDZkYzg2ODdlOWY2MzU5MmZkNjMiLCJmaWxlbmFtZSI6ImFkZG9ucy13aGVuLWFjdGl2ZS0zNzUucG5nIn0.32rmiPRc_PWKFHclE3KPlqzsqAQzEiF6X0F6ap7b_OY)",
+   "![Vote progress](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMzRkYTU3NmYwZWE0NDZkYzg2ODdlOWY2MzU5MmZkNjMvODRhM2E4NDctYjU1MS00YzFiLWI0NTAtYmVkODMwMzE2ZGJlIiwiaWF0IjoxNzk3MTY0NDMxLCJvcmdfaWQiOiJvcmctMzRkYTU3NmYwZWE0NDZkYzg2ODdlOWY2MzU5MmZkNjMiLCJmaWxlbmFtZSI6IndhdmUtcHJvZ3Jlc3MtMzc1LnBuZyJ9.kxstLXDeLUuA3EM-f6U0pMp1p5v8JQM--cNTcBeMHoo)",
+   "",
+   "Link to Devin session: https://app.devin.ai/sessions/606707804ce9480db78b06e32b9bdc57",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/606707804ce9480db78b06e32b9bdc57?variant=devin",
+   "Requested by: @Lovejr00298"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:Lovejr00298/realdealspro#81:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/Lovejr00298/realdealspro/pull/81",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "![Comparison at 375px](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMzRkYTU3NmYwZWE0N"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "![Add-ons once a state outside the base 4 is active (mocked)](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobW"
+    }
+   ],
+   "title": "Block 2: competitor comparison table, free state-vote progress bar, gated $39/$97 expansion add-ons",
+   "createdAt": "2026-12-13T12:20:32Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-014",
   "kind": "prose",
   "file": "PR.md",
   "lines": [
@@ -632,171 +779,25 @@
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
  {
-  "id": "wild-agent-013",
-  "kind": "prose",
-  "file": "PR.md",
-  "lines": [
-   "## What and why",
-   "",
-   "A user on \"Aitum 1.2.6\" saw \"Aitum Multistream 1.0.9 or newer is required on this OBS.\" Version 1.2.6 is Aitum **Stream Suite**, not standalone Multistream, whose latest release is 1.0.10. Stream Suite registers the obs-websocket vendor `aitum-stream-suite`. NOALBS only called `aitum-multistream`, got OBS error `600` (no such vendor), and treated that as the plugin being missing.",
-   "",
-   "- `crates/obs-actions/src/aitum.rs`: when `aitum-multistream` returns `600`, NOALBS falls back to `aitum-stream-suite`. It uses Stream Suite's destination list and start payload, and skips recording and other non-stream outputs. Named streams are still stopped directly through OBS `StopOutput`, without the popup. Standalone Multistream 1.0.9+ works as before.",
-   "- `connect/core/src/relay.rs`: Stream Suite version and destination queries no longer count as OBS activity. Start and stop still count as changes.",
-   "",
-   "**Tested:** on stock OBS with Stream Suite 1.2.6, real OBS returned version `1.2.6` from `aitum-stream-suite` and error `600` from `aitum-multistream`. Destination discovery, start, stop and stats against Stream Suite are covered by mocked OBS responses only, because the test profile had no destinations. The dashboard was not checked visually.",
-   "",
-   "## Checklist",
-   "",
-   "- [x] The checks in [CONTRIBUTING.md](https://github.com/NOALBS/noalbs-cloud/blob/main/CONTRIBUTING.md) pass locally. They ran outside the Nix shell.",
-   "- [ ] A schema change is a new migration that works with the previous release. (n/a)",
-   "- [ ] Changed API routes or DTOs: `openapi.json` and `schema.d.ts` are regenerated. (n/a)",
-   "- [ ] Changed what users see or can set: the [docs](https://github.com/NOALBS/noalbs-cloud-docs) need an update. Note: the Aitum guide should mention Stream Suite.",
-   "- [x] Mostly AI-generated? Yes, written by Devin.",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/c8f3f3bad12c440db3e3c84bd58f5fd4",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/c8f3f3bad12c440db3e3c84bd58f5fd4?variant=devin",
-   "Requested by: @715209",
-   "",
-   "---",
-   "",
-   "🔄 Devin is fixing 2 [findings](https://app.devin.ai/review/noalbs/noalbs-cloud/pull/111) · [Follow Devin's work](https://app.devin.ai/sessions/c8f3f3bad12c440db3e3c84bd58f5fd4)"
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "pr-body",
-  "prose": {
-   "rhythm": true,
-   "prBody": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:NOALBS/noalbs-cloud#111:pr-body",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/NOALBS/noalbs-cloud/pull/111",
-   "evidence": [
-    {
-     "type": "github-app-author",
-     "login": "devin-ai-integration[bot]",
-     "authorType": "Bot",
-     "appUrl": "https://github.com/apps/devin-ai-integration"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/c8f3f3bad12c440db3e3c84bd58f5fd4"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/c8f3f3bad12c440db3e3c84bd58f5fd4?variant=devin"
-    }
-   ],
-   "title": "Aitum: support Aitum Stream Suite",
-   "createdAt": "2026-12-13T11:59:13Z"
-  },
-  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
- },
- {
-  "id": "wild-agent-014",
-  "kind": "prose",
-  "file": "PR.md",
-  "lines": [
-   "## What",
-   "Adds a bounded (256-entry LRU), tenant-scoped, 90-second TTL cache with concurrent in-flight request deduplication for verified read-only remote MCP tool calls, wired into `InstalledConnectorsProvider`.",
-   "",
-   "## Why",
-   "Follow-up and concurrent Slack queries repeatedly invoke the same read-only Zernio/PostHog/Drive MCP calls across multi-second network round trips. Coalescing identical concurrent reads and caching warm reads yields >100× faster repeat tool execution while preserving strict tenant isolation and immediate cache invalidation on any mutating call.",
-   "",
-   "## Changes",
-   "- Added `packages/adapters/src/integrations/read-only-mcp-cache.ts` (`ReadOnlyMcpCache`, `stableSerializeArgs`, `sharedReadOnlyMcpCache`).",
-   "- Wired `sharedReadOnlyMcpCache.execute` into `packages/adapters/src/integrations/installed-connectors.ts` for `install.kind === \"mcp\"`.",
-   "- Added unit, invariant, and speedup benchmark tests in `read-only-mcp-cache.test.ts`.",
-   "",
-   "## Tested",
-   "- `vitest`: 3/3 tests passing (verified >100× warm speedup, concurrent dedup, tenant isolation, write invalidation, error bypass, and LRU bound).",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/541054028f7a4073a1fec6b9e73ce703",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/541054028f7a4073a1fec6b9e73ce703?variant=devin",
-   "Requested by: @thedavidquan01",
-   "",
-   "<!-- codesmith:footer -->",
-   "---",
-   "<sup>Open in [code]smith · Need help on this PR? Tag <code>@codesmith-bot</code> with what you need.</sup>",
-   "",
-   "<!-- codesmith:autofix:disabled -->",
-   "<!-- /codesmith:footer -->",
-   "",
-   "---",
-   "",
-   "👀 2 [findings](https://app.devin.ai/review/anvil-studios-mvp/andria-v2/pull/27) for you to triage"
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "pr-body",
-  "prose": {
-   "rhythm": true,
-   "prBody": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:anvil-studios-mvp/andria-v2#27:pr-body",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/anvil-studios-mvp/andria-v2/pull/27",
-   "evidence": [
-    {
-     "type": "github-app-author",
-     "login": "devin-ai-integration[bot]",
-     "authorType": "Bot",
-     "appUrl": "https://github.com/apps/devin-ai-integration"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/541054028f7a4073a1fec6b9e73ce703"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/541054028f7a4073a1fec6b9e73ce703?variant=devin"
-    }
-   ],
-   "title": "Add bounded tenant-scoped read-only MCP cache with in-flight dedup and write invalidation",
-   "createdAt": "2026-12-13T12:02:11Z"
-  },
-  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
- },
- {
   "id": "wild-agent-015",
   "kind": "prose",
   "file": "PR.md",
   "lines": [
-   "## What",
-   "Removes the four unused Rakazo app surfaces (`apps/mobile`, `apps/desktop`, `apps/exact`, `apps/www`), their three testkit screenshot/desktop-perf references, and five Expo/Electron-only dependency patches, trimming ~282,600 lines (-18.6% of the monorepo) without affecting `apps/api`, `apps/worker`, `apps/web`, or Railway deployment.",
+   "## Summary",
+   "Adds a \"Demo\" section at the top of `README.md` with a captioned walkthrough of ComputeShield.",
    "",
-   "## Why",
-   "Andria v2 runs exclusively on `apps/api`, `apps/worker`, and `apps/web`. Keeping 282K lines of unused Expo mobile, Electron desktop, Rust alpha, and marketing-site code slows installs, indexing, and maintenance.",
+   "- `docs/demo.mp4`: 2 min 36 s, 1080p, 21 scenes covering all eight tabs, with zooms, labelled highlights and a subtitle per scene.",
+   "- `docs/demo.gif`: 800px, 5 fps preview of the same video (9.4 MB). GitHub does not play repo-hosted MP4s inline in a README, so the README shows the GIF and links it to the MP4.",
    "",
-   "## Changes",
-   "- Deleted `apps/mobile`, `apps/desktop`, `apps/exact`, `apps/www`.",
-   "- Deleted unused testkit scripts referencing those apps (`desktop-performance.ts`, `onboarding-gallery.ts`, `ios-app-screenshots.ts`).",
-   "- Removed five unused Expo/desktop patches from `pnpm-workspace.yaml` and `patches/`, and refreshed `pnpm-lock.yaml`.",
+   "The video was recorded from the running app at the default inputs (95% hedge selected; 4.500% / 4.612% breach rates). No application code changes.",
    "",
-   "## Tested",
-   "- `pnpm --filter @rakazo/db generate && pnpm --filter @rakazo/api --filter @rakazo/worker build`: passed.",
-   "- `vitest`: 45/45 focused tests passing.",
+   "Link to Devin session: https://app.devin.ai/sessions/ccb518ebba3b4c7f847a53d89030acb3",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/ccb518ebba3b4c7f847a53d89030acb3?variant=devin",
+   "Requested by: @TamiOkubote",
    "",
-   "Link to Devin session: https://app.devin.ai/sessions/541054028f7a4073a1fec6b9e73ce703",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/541054028f7a4073a1fec6b9e73ce703?variant=devin",
-   "Requested by: @thedavidquan01",
-   "",
-   "<!-- codesmith:footer -->",
    "---",
-   "<sup>Open in [code]smith · Need help on this PR? Tag <code>@codesmith-bot</code> with what you need.</sup>",
    "",
-   "<!-- codesmith:autofix:disabled -->",
-   "<!-- /codesmith:footer -->",
-   "",
-   "---"
+   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/tamiokubote/fde-algosoup-hackathon-princeps-compute-track/pull/5)"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
@@ -807,11 +808,11 @@
    "rhythm": true,
    "prBody": true
   },
-  "provenance": "wild-agent:devin-ai-integration:anvil-studios-mvp/andria-v2#28:pr-body",
+  "provenance": "wild-agent:devin-ai-integration:TamiOkubote/FDE-Algosoup-Hackathon-Princeps-Compute-Track#5:pr-body",
   "wild": {
    "tier": "agent-written",
    "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/anvil-studios-mvp/andria-v2/pull/28",
+   "sourceUrl": "https://github.com/TamiOkubote/FDE-Algosoup-Hackathon-Princeps-Compute-Track/pull/5",
    "evidence": [
     {
      "type": "github-app-author",
@@ -821,15 +822,15 @@
     },
     {
      "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/541054028f7a4073a1fec6b9e73ce703"
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/ccb518ebba3b4c7f847a53d89030acb3"
     },
     {
      "type": "in-body-attribution",
-     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/541054028f7a4073a1fec6b9e73ce703?variant=devin"
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/ccb518ebba3b4c7f847a53d89030acb3?variant=devin"
     }
    ],
-   "title": "Prune unused mobile, desktop, exact, and www app surfaces (-282K LOC)",
-   "createdAt": "2026-12-13T12:03:57Z"
+   "title": "Add captioned demo walkthrough to the README",
+   "createdAt": "2026-12-13T12:18:53Z"
   },
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
@@ -839,24 +840,23 @@
   "file": "PR.md",
   "lines": [
    "## Summary",
+   "Adds the **Pedido** module under `/v1/pedidos`:",
    "",
-   "Removes or bounds stale/currentness-confusing public-artifact text in the README, submission text, agent-facing orientation, publisher templates, and local Gradio source. Historical corpus/publication snapshots are now labelled as historical rather than current HEAD evidence; unsigned probe/card wording no longer claims signing; stale boolq/miss and hardcoded margin-provenance statements are removed rather than retyped.",
+   "- `POST` create (status `PENDENTE`; product name/price snapshotted into `ItemPedido`, `valorTotal` computed from items)",
+   "- `PATCH /{id}` edit observação/itens (only while `PENDENTE`, total recalculated)",
+   "- `PATCH /{id}/cancelar` (only `PENDENTE`/`APROVADO`, else 422)",
+   "- `GET /{id}`, `GET` paginated, `GET /cliente/{clienteId}`, `GET /status/{status}`",
+   "- `@EnableMongoAuditing` in `MongoConfig` (`@CreatedDate` / `@LastModifiedDate`)",
+   "- Seed updated with pedidos and entregas; unit tests",
    "",
-   "This is a subtractive publication-source correction only. It does not upload, redeploy, publish, measure, change evidence, alter scientific semantics, repair repository-wide documentation consistency, or make hosted artifacts current.",
+   "Stacked on #04 (Veículo). The branch already existed; this PR only opens it for review.",
    "",
-   "Exact verified head: `fdb3d2d243868d19dc77db49fff7b22c53327e94`, an immutable integration child of `70b642bacb4110b966c3b9282f14d431700094fb`. Evidence:",
+   "Link to Devin session: https://app.devin.ai/sessions/ef588fcca0444964a2bb6d6bba5f3bb1",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/ef588fcca0444964a2bb6d6bba5f3bb1?variant=devin",
    "",
-   "- exact parent/topology and six-file integration-child containment independently verified;",
-   "- focused publication/readme/static gates passed;",
-   "- no-push demo staging passed; staged Gradio bytes were inspected but staging still exits 1 on a pre-existing out-of-scope 65/60-character `short_description` publisher gate;",
-   "- final exact-head `UV_NO_SYNC=1 make validate` passed (ruff/format/mypy/full pytest);",
-   "- independent exact-head adversarial verification: ACCEPT (`round94-implementation-wave1/assay-public-artifact-integration-verification.md`).",
+   "---",
    "",
-   "Known residual nonclaims: the hosted demo/dataset/collection/video are not updated or synchronized; the publisher is not certified safe/deployable; broader boolq/documentation inconsistencies outside the enumerated public-artifact sources remain open; staged demo boilerplate outside the adjudicated source-literal scope still requires separate future governance. No scientific, comparator, custody, external-validation, deployable-floor, or publication-readiness evidence is claimed.",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/225e13ea622d479dbca752637697b2e5",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/225e13ea622d479dbca752637697b2e5?variant=devin",
-   "Requested by: @caiotheodoro"
+   "👀 9 [findings](https://app.devin.ai/review/devsombrero/logistica/pull/3) for you to triage"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
@@ -867,11 +867,11 @@
    "rhythm": true,
    "prBody": true
   },
-  "provenance": "wild-agent:devin-ai-integration:caiotheodoro/assay#46:pr-body",
+  "provenance": "wild-agent:devin-ai-integration:devsombrero/Logistica#3:pr-body",
   "wild": {
    "tier": "agent-written",
    "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/caiotheodoro/assay/pull/46",
+   "sourceUrl": "https://github.com/devsombrero/Logistica/pull/3",
    "evidence": [
     {
      "type": "github-app-author",
@@ -881,52 +881,86 @@
     },
     {
      "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/225e13ea622d479dbca752637697b2e5"
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/ef588fcca0444964a2bb6d6bba5f3bb1"
     },
     {
      "type": "in-body-attribution",
-     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/225e13ea622d479dbca752637697b2e5?variant=devin"
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/ef588fcca0444964a2bb6d6bba5f3bb1?variant=devin"
     }
    ],
-   "title": "Bound historical public artifact text",
-   "createdAt": "2026-12-13T11:56:44Z"
+   "title": "[feature/05-modulo-pedido] Módulo Pedido",
+   "createdAt": "2026-12-13T12:16:15Z"
   },
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
  {
   "id": "wild-agent-017",
   "kind": "prose",
-  "file": "commit-message.txt",
+  "file": "PR.md",
   "lines": [
-   "Provide the PBIR version metadata Power BI Desktop needs to open Second-Source"
+   "## Summary",
+   "Adds the **Entrega** module under `/v1/entregas`, mapped 1:1 to the `entregas` collection already defined in `database/seed.js` (same field names, statuses `AGUARDANDO` / `EM_TRANSITO` / `ENTREGUE` / `CANCELADA`, unique `pedidoId`). It follows the same hexagonal layout as Pedido (ports, use cases, `EntregaService`, Mongo adapter, Swagger interface + thin controller).",
+   "",
+   "Endpoints:",
+   "- `POST` create → `AGUARDANDO`. If `enderecoEntrega` is blank, it uses the address, city and state of the order's Cliente.",
+   "- `PATCH /{id}` edit motorista / veículo / endereço / observação (only while `AGUARDANDO`)",
+   "- `PATCH /{id}/iniciar` → `EM_TRANSITO`, sets `dataSaida`, sets the veículo to `EM_USO`",
+   "- `PATCH /{id}/concluir` → `ENTREGUE`, sets `dataEntrega`, sets the veículo back to `DISPONIVEL`",
+   "- `PATCH /{id}/cancelar` → `CANCELADA` (from `AGUARDANDO`/`EM_TRANSITO`; frees the veículo if it was in transit)",
+   "- `GET /{id}`, `GET /pedido/{pedidoId}`, `GET` paginated, `GET /motorista/{motoristaId}`, `GET /status/{status}`",
+   "",
+   "Business rules (from the module description in `SwaggerConfig`):",
+   "```",
+   "cadastrar: pedido exists && !CANCELADO && no other entrega for pedidoId   -> else 404/422",
+   "           motorista.status == ATIVO                                        -> else 422",
+   "           veiculo.status not in (MANUTENCAO, INATIVO)                     -> else 422",
+   "iniciar:   veiculo.status == DISPONIVEL                                     -> else 422",
+   "```",
+   "The only change outside the module is `Veiculo.comStatus(StatusVeiculo)`, used to update the veículo status.",
+   "",
+   "`mvn verify` passes locally, including the 100% JaCoCo check.",
+   "",
+   "Link to Devin session: https://app.devin.ai/sessions/ef588fcca0444964a2bb6d6bba5f3bb1",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/ef588fcca0444964a2bb6d6bba5f3bb1?variant=devin",
+   "",
+   "---",
+   "",
+   "🔄 Devin is fixing 8 [findings](https://app.devin.ai/review/devsombrero/logistica/pull/5) · [Follow Devin's work](https://app.devin.ai/sessions/ef588fcca0444964a2bb6d6bba5f3bb1)"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
   },
   "lang": "en",
-  "register": "commit-message",
+  "register": "pr-body",
   "prose": {
    "rhythm": true,
-   "commitMsg": true
+   "prBody": true
   },
-  "provenance": "wild-agent:devin-ai-integration:himanshu748/Second-Source#2:commit:97df644365b0",
+  "provenance": "wild-agent:devin-ai-integration:devsombrero/Logistica#5:pr-body",
   "wild": {
    "tier": "agent-written",
    "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/himanshu748/Second-Source/pull/2/commits/97df644365b04d67e581436e3705c7d2378dc11f",
+   "sourceUrl": "https://github.com/devsombrero/Logistica/pull/5",
    "evidence": [
     {
-     "type": "agent-commit-author",
+     "type": "github-app-author",
      "login": "devin-ai-integration[bot]",
-     "committer": "devin-ai-integration[bot]",
-     "sha": "97df644365b04d67e581436e3705c7d2378dc11f"
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/ef588fcca0444964a2bb6d6bba5f3bb1"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/ef588fcca0444964a2bb6d6bba5f3bb1?variant=devin"
     }
    ],
-   "pullRequest": "https://github.com/himanshu748/Second-Source/pull/2",
-   "title": "Fix Second-Source failing to open in Power BI Desktop",
-   "createdAt": "2026-12-13T12:01:10Z"
+   "title": "[feature/06-modulo-entrega] Módulo Entrega",
+   "createdAt": "2026-12-13T12:22:43Z"
   },
-  "note": "Public commit message whose author and committer are the same GitHub agent app."
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
  {
   "id": "wild-agent-018",
@@ -934,26 +968,16 @@
   "file": "PR.md",
   "lines": [
    "## Summary",
+   "Adds 5 verified Inside Lacrosse commitments from Dec 10-12, 2026 to `manual_recruits.json` that were missed by the daily clublacrosse.org scrape:",
+   "- **Boys (4):** Brendan Sommer (Middlebury, D3), Kaleb Shaw (Sacred Heart, D1), Dylan McCarthy (Queens, D1), Jackson Cairl (Sacred Heart, D1)",
+   "- **Girls (1):** Kiley Barry (Lindenwood, D1)",
    "",
-   "Power BI Desktop rejected the published project with “Cannot find file 'version.json'.” Add the required PBIR version metadata and check it in the existing report contract test.",
-   "",
-   "## Verification",
-   "",
-   "The regression check failed on the original tree. The added file passes Microsoft's version metadata schema. All seven live SCO tests passed.",
-   "",
-   "On Windows Server 2022, Desktop 2.160.1233.0 loaded all five tables from captured Linux SCO responses. One refresh of a locally patched copy reported cyclic references. A retry succeeded. A clean checkout of this PR at `97df644` opened and refreshed on the first attempt using default loading settings.",
-   "",
-   "The DAX total was $6,487.10. Selecting Susquehanna Artisanal Bakes filtered six recommendations to two totaling $2,883.70. Clearing the filter restored all six.",
-   "",
-   "![Power BI Desktop filtered to Susquehanna Artisanal Bakes](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmdfMjZ3STVTekpIT0o4MDZZUS8zZTg3YjVlMi04OWRhLTRkMjItYjU5YS05YzEwY2NlOWEzODYiLCJpYXQiOjE3OTcxNjM2MjcsIm9yZ19pZCI6Im9yZ18yNndJNVN6SkhPSjgwNllRIiwiZmlsZW5hbWUiOiJzc19iY2Y4YjMyMy5wbmcifQ.zbtC7oLngU0hUFUvjjZZ62SJ_fFvjir-AGurMRsAhCo)",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/44e9d96cd80b4db097994f757cfbd467",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/44e9d96cd80b4db097994f757cfbd467?variant=devin",
-   "Requested by: @himanshu748",
+   "Link to Devin session: https://app.devin.ai/sessions/24a2302ff4fc4b9bbf3c7e35645a7ba4",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/24a2302ff4fc4b9bbf3c7e35645a7ba4?variant=devin",
    "",
    "---",
    "",
-   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/himanshu748/second-source/pull/2)"
+   "👀 1 [finding](https://app.devin.ai/review/lgermain30/lacrosse-commitment-tracker/pull/123) for you to triage"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
@@ -964,11 +988,11 @@
    "rhythm": true,
    "prBody": true
   },
-  "provenance": "wild-agent:devin-ai-integration:himanshu748/Second-Source#2:pr-body",
+  "provenance": "wild-agent:devin-ai-integration:lgermain30/lacrosse-commitment-tracker#123:pr-body",
   "wild": {
    "tier": "agent-written",
    "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/himanshu748/Second-Source/pull/2",
+   "sourceUrl": "https://github.com/lgermain30/lacrosse-commitment-tracker/pull/123",
    "evidence": [
     {
      "type": "github-app-author",
@@ -978,281 +1002,20 @@
     },
     {
      "type": "in-body-attribution",
-     "excerpt": "![Power BI Desktop filtered to Susquehanna Artisanal Bakes](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVu"
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/24a2302ff4fc4b9bbf3c7e35645a7ba4"
     },
     {
      "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/44e9d96cd80b4db097994f757cfbd467"
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/24a2302ff4fc4b9bbf3c7e35645a7ba4?variant=devin"
     }
    ],
-   "title": "Fix Second-Source failing to open in Power BI Desktop",
-   "createdAt": "2026-12-13T12:01:10Z"
+   "title": "Daily commitments: add 4 boys, 1 girls (Dec 10-12, 2026)",
+   "createdAt": "2026-12-13T12:19:52Z"
   },
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
  {
   "id": "wild-agent-019",
-  "kind": "prose",
-  "file": "commit-message.txt",
-  "lines": [
-   "Display exact purchase values in DryShift Power BI and document the Windows checks"
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "commit-message",
-  "prose": {
-   "rhythm": true,
-   "commitMsg": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:himanshu748/dryshift#2:commit:518ddc3a0d8e",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/himanshu748/dryshift/pull/2/commits/518ddc3a0d8e7ab37b0603f916c071330fbdc9a5",
-   "evidence": [
-    {
-     "type": "agent-commit-author",
-     "login": "devin-ai-integration[bot]",
-     "committer": "devin-ai-integration[bot]",
-     "sha": "518ddc3a0d8e7ab37b0603f916c071330fbdc9a5"
-    }
-   ],
-   "pullRequest": "https://github.com/himanshu748/dryshift/pull/2",
-   "title": "Show cents in DryShift Power BI purchase values",
-   "createdAt": "2026-12-13T12:03:57Z"
-  },
-  "note": "Public commit message whose author and committer are the same GitHub agent app."
- },
- {
-  "id": "wild-agent-020",
-  "kind": "prose",
-  "file": "PR.md",
-  "lines": [
-   "## Summary",
-   "",
-   "The Power BI table rounded rack B's remaining stock to $56,560, which made the total hard to reconcile with the $56,560.25 example. Show two decimal places on the Stock value measure and document the Windows Desktop refresh and filtering checks.",
-   "",
-   "## Verification",
-   "",
-   "All five tests passed. The six exposed bins on rack B sum to 5,656,025 cents in the live SCO response. Desktop 2.160.1233.0 on Windows refreshed a clean copy of `518ddc3` against that captured response. The filtered table and tooltip showed $56,560.25. Clearing the rack selection and choosing Move showed $66,203.00.",
-   "",
-   "![Still exposed stock on rack B, with cents](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmdfMjZ3STVTekpIT0o4MDZZUS8xOTlhMTJmZi00ZDRmLTQwM2UtOWYyZi02ZjYzMDgzMTBlZjAiLCJpYXQiOjE3OTcxNjM2NTUsIm9yZ19pZCI6Im9yZ18yNndJNVN6SkhPSjgwNllRIiwiZmlsZW5hbWUiOiJkcnlzaGlmdC1jZW50cy1yYWNrLWItZmlsdGVyZWQucG5nIn0._7ja9K8Ed9DINMrR_OJ697XN8piLpxeSaBcb_yb2Js8)",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/44e9d96cd80b4db097994f757cfbd467",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/44e9d96cd80b4db097994f757cfbd467?variant=devin",
-   "Requested by: @himanshu748",
-   "",
-   "---",
-   "",
-   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/himanshu748/dryshift/pull/2)"
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "pr-body",
-  "prose": {
-   "rhythm": true,
-   "prBody": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:himanshu748/dryshift#2:pr-body",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/himanshu748/dryshift/pull/2",
-   "evidence": [
-    {
-     "type": "github-app-author",
-     "login": "devin-ai-integration[bot]",
-     "authorType": "Bot",
-     "appUrl": "https://github.com/apps/devin-ai-integration"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "![Still exposed stock on rack B, with cents](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/44e9d96cd80b4db097994f757cfbd467"
-    }
-   ],
-   "title": "Show cents in DryShift Power BI purchase values",
-   "createdAt": "2026-12-13T12:03:57Z"
-  },
-  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
- },
- {
-  "id": "wild-agent-021",
-  "kind": "prose",
-  "file": "PR.md",
-  "lines": [
-   "## Summary",
-   "",
-   "Power BI Desktop showed the weather summary cards but left the hourly chart blank. Bind the Y axis and its query to the existing `Peak Humidity %` measure grouped by `startsAt`. The model has one reading per hour in the SCO capture, so this reproduces every reading.",
-   "",
-   "## Verification",
-   "",
-   "All 18 tests passed. The regression check failed on the original chart. All five live feeds matched the model fields.",
-   "",
-   "Desktop 2.160.1233.0 on Windows Server 2022 refreshed the captured Linux SCO responses and rendered all three pages. Verified supplier filtering and clearing, eight swap proposals, and chronological humidity tooltips from December 13 at 11:00 through December 19 at 22:00.",
-   "",
-   "![Hourly humidity in Windows Power BI Desktop](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmdfMjZ3STVTekpIT0o4MDZZUS9iODRhODNlMi01Nzk3LTQ1MDAtYTA2NS0wZmMwMWQ2OGZhZjQiLCJpYXQiOjE3OTcxNjM1NjIsIm9yZ19pZCI6Im9yZ18yNndJNVN6SkhPSjgwNllRIiwiZmlsZW5hbWUiOiJyZXZpc2VkLTAxLXdhcmVob3VzZS1odW1pZGl0eS1jaGFydC5wbmcifQ.q1-NCYOthBwvXFaqd9YR2MWcAopzPGNf_sc5R1KfONw)",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/44e9d96cd80b4db097994f757cfbd467",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/44e9d96cd80b4db097994f757cfbd467?variant=devin",
-   "Requested by: @himanshu748",
-   "",
-   "---",
-   "",
-   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/himanshu748/giftline-command/pull/3)"
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "pr-body",
-  "prose": {
-   "rhythm": true,
-   "prBody": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:himanshu748/giftline-command#3:pr-body",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/himanshu748/giftline-command/pull/3",
-   "evidence": [
-    {
-     "type": "github-app-author",
-     "login": "devin-ai-integration[bot]",
-     "authorType": "Bot",
-     "appUrl": "https://github.com/apps/devin-ai-integration"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "![Hourly humidity in Windows Power BI Desktop](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0Z"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/44e9d96cd80b4db097994f757cfbd467"
-    }
-   ],
-   "title": "Restore the hourly humidity chart in Power BI Desktop",
-   "createdAt": "2026-12-13T12:06:03Z"
-  },
-  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
- },
- {
-  "id": "wild-agent-022",
-  "kind": "prose",
-  "file": "commit-message.txt",
-  "lines": [
-   "LEDs: send on/off with every colour and drive every LED of every compiled button",
-   "",
-   "On the device a colour alone leaves an LED that is off dark, and LEDs HA did not drive kept",
-   "old retained colours (the nav buttons' wall LEDs)."
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "commit-message",
-  "prose": {
-   "rhythm": true,
-   "commitMsg": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:kuch4r/ha-buttonplus#86:commit:20f837d53ca1",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/kuch4r/ha-buttonplus/pull/86/commits/20f837d53ca1769957599841614cd3e2692a5630",
-   "evidence": [
-    {
-     "type": "agent-commit-author",
-     "login": "devin-ai-integration[bot]",
-     "committer": "devin-ai-integration[bot]",
-     "sha": "20f837d53ca1769957599841614cd3e2692a5630"
-    }
-   ],
-   "pullRequest": "https://github.com/kuch4r/ha-buttonplus/pull/86",
-   "title": "LEDs: send on/off with every colour; drive every LED of every compiled button",
-   "createdAt": "2026-12-13T12:03:44Z"
-  },
-  "note": "Public commit message whose author and committer are the same GitHub agent app."
- },
- {
-  "id": "wild-agent-023",
-  "kind": "prose",
-  "file": "PR.md",
-  "lines": [
-   "## Summary",
-   "Two LED bugs, both seen on the reference device (firmware 3.1.9-V2):",
-   "",
-   "1. **A colour alone doesn't light an LED.** Publishing `.../led/front/rgb/set #1100FF` updates `rgb/state` to `17,0,255`, but `on/state` stays `false`, so the LED stays dark. An indicator only lit up when some old retained `on/set` happened to exist for it. `led_payloads` now sends both topics, using the new `Topics.led_on_set`:",
-   "   ```",
-   "   .../button/5-1/led/front/rgb/set  #FFBF00",
-   "   .../button/5-1/led/front/on/set   1        # \"0\" when the colour is OFF",
-   "   ```",
-   "   Verified on the device: `on/set 1` lights the LED, and `on/set 0` turns it off.",
-   "",
-   "2. **LEDs HA didn't drive kept old retained colours.** Without notification rules, `_button_output` only drove indicator LEDs. So, for example, the nav buttons' wall LEDs stayed red and white from old retained `3-0/led/wall/rgb/set` and `4-0/led/wall/on/set` messages. HA now drives every LED of every compiled button, including the page-0 nav buttons, and turns unlit ones off. The filter is removed:",
-   "   ```diff",
-   "   - if not rules:",
-   "   -     positions = {(i.button, HOME_PAGE) for i in shown}",
-   "   -     slots = {key: button for key, button in slots.items() if key in positions}",
-   "   ```",
-   "",
-   "Tests:",
-   "- **Display-only render and clock tests:** these compare outputs through the new `tests.common.without_leds`.",
-   "- **Indicator tests:** they compare the 5-1 colours. New tests cover the on/off topics and the nav LEDs being driven off.",
-   "- **Preview fixture:** regenerated. The nav buttons now carry `leds` with both sides set to `#000000`.",
-   "",
-   "Link to Devin session: https://app.devin.ai/sessions/16f60584cec0455693fb7015728c57fb",
-   "Open in Devin Desktop: https://app.devin.ai/desktop/session/16f60584cec0455693fb7015728c57fb?variant=devin",
-   "Requested by: @kuch4r",
-   "",
-   "---",
-   "",
-   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/kuch4r/ha-buttonplus/pull/86)"
-  ],
-  "labels": {
-   "prose/ai-aggregate": "slop"
-  },
-  "lang": "en",
-  "register": "pr-body",
-  "prose": {
-   "rhythm": true,
-   "prBody": true
-  },
-  "provenance": "wild-agent:devin-ai-integration:kuch4r/ha-buttonplus#86:pr-body",
-  "wild": {
-   "tier": "agent-written",
-   "agent": "devin-ai-integration",
-   "sourceUrl": "https://github.com/kuch4r/ha-buttonplus/pull/86",
-   "evidence": [
-    {
-     "type": "github-app-author",
-     "login": "devin-ai-integration[bot]",
-     "authorType": "Bot",
-     "appUrl": "https://github.com/apps/devin-ai-integration"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/16f60584cec0455693fb7015728c57fb"
-    },
-    {
-     "type": "in-body-attribution",
-     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/16f60584cec0455693fb7015728c57fb?variant=devin"
-    }
-   ],
-   "title": "LEDs: send on/off with every colour; drive every LED of every compiled button",
-   "createdAt": "2026-12-13T12:03:44Z"
-  },
-  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
- },
- {
-  "id": "wild-agent-024",
   "kind": "prose",
   "file": "PR.md",
   "lines": [
@@ -1275,7 +1038,9 @@
    "Open in Devin Desktop: https://app.devin.ai/desktop/session/5b3094b756444a75ac06414b10c4f6ea?variant=devin",
    "Requested by: @svlktv",
    "",
-   "---"
+   "---",
+   "",
+   "🟢 Devin fixed all 2 [findings](https://app.devin.ai/review/native-rs/hub/pull/9) · [Follow Devin's work](https://app.devin.ai/sessions/5b3094b756444a75ac06414b10c4f6ea)"
   ],
   "labels": {
    "prose/ai-aggregate": "slop"
@@ -1313,7 +1078,113 @@
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
  {
-  "id": "wild-agent-025",
+  "id": "wild-agent-020",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Remove files of the earlier version before placing new ones and compare names without case"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "commit-message",
+  "prose": {
+   "rhythm": true,
+   "commitMsg": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:native-rs/sdk#8:commit:b088ef6dcb53",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/native-rs/sdk/pull/8/commits/b088ef6dcb535df3ebcb5055679f07d2a3ce8a8b",
+   "evidence": [
+    {
+     "type": "agent-commit-author",
+     "login": "devin-ai-integration[bot]",
+     "committer": "devin-ai-integration[bot]",
+     "sha": "b088ef6dcb535df3ebcb5055679f07d2a3ce8a8b"
+    }
+   ],
+   "pullRequest": "https://github.com/native-rs/sdk/pull/8",
+   "title": "Добавить native-setup: один установщик для всех приложений native.",
+   "createdAt": "2026-12-13T12:20:50Z"
+  },
+  "note": "Public commit message whose author and committer are the same GitHub agent app."
+ },
+ {
+  "id": "wild-agent-021",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "",
+   "Сейчас у приложений три вида штатных мастеров (NSIS, Inno Setup, WiX) с синей картинкой и битой кириллицей, и ни один не закрывает работающее приложение при обновлении. `native-setup` заменяет их одним установщиком на `native-ui`.",
+   "",
+   "- **Формат** (`crates/native-setup/src/lib.rs`): `[программа][zstd(файлы)][манифест JSON][длины][SHA-256][magic]`. `Package::open` проверяет SHA-256 до любых действий, пути из манифеста и архива принимаются только относительные (`relative`).",
+   "- **Окно** (`ui.rs`): один экран без страниц — знак native., имя, «версия → версия», папка, одна основная кнопка. Дальше полоса прогресса и «Открыть». Работа идёт в потоке, тема берётся из системы.",
+   "- **Установка** (`install.rs`): файлы распаковываются в `.native-setup` внутри папки, затем работающие из этой папки программы закрываются (`WM_CLOSE`, через 4 с `TerminateProcess`), файлы заменяются, лишние файлы прошлой версии удаляются по списку из прежнего `Uninstall.exe`. Запись в `HKCU\\...\\Uninstall` под прежним ключом (`arp`), чтобы обновление заменяло установки старых мастеров; ярлык в «Пуск».",
+   "- **Удаление**: `Uninstall.exe` — та же программа с манифестом и списком файлов; удаляет только файлы из списка, данные пользователя остаются.",
+   "- **Для Hub**: `/silent` (также `/verysilent`, `/S`) ставит без окна, код возврата 0/1, приложение перезапускается, если работало.",
+   "- В `gpui_kit` добавлен `NativeTheme::mark` — знак native. из токенов.",
+   "",
+   "```",
+   "native-setup pack --manifest app.json --payload папка --out App-Setup.exe",
+   "```",
+   "",
+   "## Проверка",
+   "",
+   "- Linux: `cargo test -p native-setup`, clippy `-D warnings` для Linux и `x86_64-pc-windows-gnu`.",
+   "- Windows: новый шаг CI `scripts/check-setup.ps1` ставит пример, обновляет его при работающем приложении, удаляет и сохраняет снимки трёх окон в артефакт.",
+   "- Вручную на Windows 11 окно не открывалось.",
+   "",
+   "Перевод приложений на этот установщик — отдельными PR в их репозиториях.",
+   "",
+   "Link to Devin session: https://app.devin.ai/sessions/5b3094b756444a75ac06414b10c4f6ea",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/5b3094b756444a75ac06414b10c4f6ea?variant=devin",
+   "Requested by: @svlktv",
+   "",
+   "---",
+   "",
+   "🔄 Devin is fixing 6 [findings](https://app.devin.ai/review/native-rs/sdk/pull/8) · [Follow Devin's work](https://app.devin.ai/sessions/5b3094b756444a75ac06414b10c4f6ea)"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "ru",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:native-rs/sdk#8:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/native-rs/sdk/pull/8",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/5b3094b756444a75ac06414b10c4f6ea"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/5b3094b756444a75ac06414b10c4f6ea?variant=devin"
+    }
+   ],
+   "title": "Добавить native-setup: один установщик для всех приложений native.",
+   "createdAt": "2026-12-13T12:20:50Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-022",
   "kind": "prose",
   "file": "PR.md",
   "lines": [
@@ -1381,7 +1252,7 @@
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  },
  {
-  "id": "wild-agent-026",
+  "id": "wild-agent-023",
   "kind": "prose",
   "file": "PR.md",
   "lines": [
@@ -1438,6 +1309,276 @@
    ],
    "title": "Add forced RLS prerequisite for auth control plane",
    "createdAt": "2026-12-13T12:08:35Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-024",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "First slice of plan PR 2: removes the \"Evidence\" name from the UI and the model so later PRs (2b+) can add Field Notes entries on top.",
+   "",
+   "- Trigger button text: `Evidence: {entry.title}` → `{entry.title}`. Drawer header is the entry title, with a small \"Field Notes\" eyebrow as the only category label.",
+   "- Model renames (`src/story/model.ts`):",
+   "  - `EvidenceEntry` → `FieldNoteEntry`, `EvidenceRef` → `FieldNoteRef`",
+   "  - `chapter.evidenceEntries` → `fieldNoteEntries`, `step.evidenceRefs` → `fieldNoteRefs`",
+   "  - `resolveEvidence`/`stepEvidence` → `resolveFieldNote`/`stepFieldNotes`",
+   "- Other renames: `EvidenceBody.tsx` → `FieldNoteBody.tsx`, `scripts/evidence.mjs` → `scripts/fieldNotes.mjs`, `.story-evidence*` CSS → `.story-field-notes*`. Validators and tests are updated to match.",
+   "- No style declarations changed. The single drawer, the cross-chapter `{ chapterId, entryId }` refs, and focus/scroll restoration are unchanged. A browser check confirmed restoration across entry → letter citation → entry and on dismissal, on both desktop and mobile. Added a test that the trigger renders the bare entry title.",
+   "- No new entries. To add one: define it once in the owning chapter's `fieldNoteEntries` (it can include an optional rights-attributed `figure`), then link it from steps in any chapter with `fieldNoteRefs: [{ chapterId, entryId }]`.",
+   "",
+   "### Desktop",
+   "![Desktop trigger](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDcvOTdlMmRlMTktN2E5Ny00MDYzLWJhZTItNjVmNmM1ODU0Yzg3IiwiaWF0IjoxNzk3MTY0NjQ1LCJvcmdfaWQiOiJvcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDciLCJmaWxlbmFtZSI6ImZpZWxkLW5vdGVzLWRlc2t0b3AtdHJpZ2dlci5wbmcifQ.uYYv6XaXbl7I789fAL6uVpVBD-cbtg6gkVSLjSkaRjo)",
+   "![Desktop drawer](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDcvN2RhMjQ0MzMtNTc1MS00NWQxLTg4NmMtMGM3N2I4MjlkOTYzIiwiaWF0IjoxNzk3MTY0NjQ1LCJvcmdfaWQiOiJvcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDciLCJmaWxlbmFtZSI6ImZpZWxkLW5vdGVzLWRlc2t0b3AtZHJhd2VyLnBuZyJ9.6tG2BrfG89gZ_BLVqm-CE2KsONyx0kZlk8IC0b-6y1c)",
+   "",
+   "### Mobile",
+   "![Mobile trigger](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDcvMTBlODBiZDktYzZjNy00MTZhLWJjYjYtMDE5ZDdlNGJjOTZmIiwiaWF0IjoxNzk3MTY0NjQ1LCJvcmdfaWQiOiJvcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDciLCJmaWxlbmFtZSI6ImZpZWxkLW5vdGVzLW1vYmlsZS10cmlnZ2VyLnBuZyJ9.EPZs5XFsktlWotL1knCWEoUKUx3qBz8i67RKHpSh-_s)",
+   "![Mobile drawer](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDcvNjFkNWM1OTktZmVkNy00MzgxLWFhMDAtYTY3MmMwZjYzYzJkIiwiaWF0IjoxNzk3MTY0NjQ1LCJvcmdfaWQiOiJvcmctMTEyZDFjNGU1YmIyNGExODhiYjBmZDk5YjcwYjVhZDciLCJmaWxlbmFtZSI6ImZpZWxkLW5vdGVzLW1vYmlsZS1kcmF3ZXIucG5nIn0.2IkYrQ3BLAvFFqPfPmBd90_4qVgvEpnH_EOXXPPV58M)",
+   "",
+   "Link to Devin session: https://app.devin.ai/sessions/b5e96cb47acf4890a7ea29646a988f7f",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/b5e96cb47acf4890a7ea29646a988f7f?variant=devin",
+   "",
+   "---",
+   "",
+   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/snowbillr/before-he-was-fred/pull/26)"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:snowbillr/before-he-was-fred#26:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/snowbillr/before-he-was-fred/pull/26",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "![Desktop trigger](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTEyZDFjNGU1YmIyNGExO"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "![Desktop drawer](https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTEyZDFjNGU1YmIyNGExOD"
+    }
+   ],
+   "title": "Rename Evidence drawer entries to Field Notes and label triggers with entry titles (PR 2a)",
+   "createdAt": "2026-12-13T12:24:07Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-025",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "",
+   "Closes AFX-254. Docs only, not Money-path.",
+   "",
+   "The only written rule for agents' Railway access was one line in `EVIDENCE_SERVICE.md`, and `cloud-agent-setup.md` said agents get no Railway token, which is wrong: Devin holds a staging project token (`MCP_RAILWAY_TOKEN`). This PR writes the rule down where every agent reads it and makes the docs match.",
+   "",
+   "- **`CLAUDE.md` hard rule 12:** Railway is for logs and deployment status only. Agents never read service variables to get a credential, connect to a staging DB from their own machine, write staging data by hand, or change Railway settings, variables, domains or network options. What to do instead: use the evidence service (`afx.py evidence`), ask on the ticket for a one-off job run inside staging by Wilson (or the laptop orchestrator on his instruction), or `afx.py block`. It links to `EVIDENCE_SERVICE.md` §2 and does not copy its table.",
+   "- **`cloud-agent-setup.md`:** the `RAILWAY_TOKEN` row now says it only withholds the deploy token from a cloud Claude session. A new table lists the agents that do have Railway access today (Devin's project token, the hosted PE's read-only connector), what each is for, and that both go before live (AFX-190).",
+   "- **`identities.md`:** a `MCP_RAILWAY_TOKEN` row with holder, scope (the whole staging project), purpose, and the known risk that it can read every staging variable and change settings.",
+   "- **`work-issue` skill and the PE instructions copy:** one line each pointing to rule 12. Wilson needs to make the PE change in the Console (changelog entry added). The PE already reads `CLAUDE.md` at step 2, so the rule reaches it before then.",
+   "- **`bug.md` / `finding.md` templates:** under \"Done when\", a line saying how to check something on staging (evidence service or asking on the ticket), never Railway variables or the DB. Linear only picks this up after `scripts/linear/bootstrap.py` is re-run. Headings are unchanged, so the QA template tests still pass.",
+   "",
+   "Tested: `make lint` and `make test-unit` pass (4001 backend, 437 frontend).",
+   "",
+   "<!-- devin-bot-banner-begin -->",
+   "---",
+   "",
+   "Implemented in session Document agents Railway access rule in docs<br>",
+   "Review&nbsp;with&nbsp;Devin · Open&nbsp;in&nbsp;Devin&nbsp;Desktop</p>",
+   "<br clear=\"left\">",
+   "<!-- devin-bot-banner-end -->"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:widarecu/agentfx#292:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/widarecu/agentfx/pull/292",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    }
+   ],
+   "title": "AFX-254: write down the rule for agents' Railway access",
+   "createdAt": "2026-12-13T12:20:27Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-026",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "Fixes AFX-227. Docs-only: adds \"How the reviewer decides a finding is fixed\" to section 4 of `planning/runbooks/delivery-pipeline.md`, written from current `src/agentfx/agents/fleet/pr_reviewer.py` on `main`:",
+   "",
+   "- Open findings from earlier reviews are carried forward and re-judged against the commit comparison as fixed / not fixed / withdrawn.",
+   "- For medium+ findings the code requires evidence in the comparison: cited file removed, a line change within 10 lines of the cited line (or anywhere in the file if no line), or a change in the fix file named in the first report (AFX-226); otherwise it stays not fixed.",
+   "- High/critical can't be withdrawn or downgraded while open; overrides surface as a **Code check** notice (plus the separate \"Done when\" Code check notice).",
+   "- Three rejections stop automated review and hand to Wilson.",
+   "",
+   "`make lint` and `make test-unit` pass (4001 backend, 437 frontend).",
+   "",
+   "<!-- devin-bot-banner-begin -->",
+   "---",
+   "",
+   "Implemented in session Document reviewer fix acceptance rules in runbook<br>",
+   "Review&nbsp;with&nbsp;Devin · Open&nbsp;in&nbsp;Devin&nbsp;Desktop</p>",
+   "<br clear=\"left\">",
+   "<!-- devin-bot-banner-end -->"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:widarecu/agentfx#293:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/widarecu/agentfx/pull/293",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    }
+   ],
+   "title": "AFX-227: document how the pipeline reviewer decides a finding is fixed",
+   "createdAt": "2026-12-13T12:23:04Z"
+  },
+  "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
+ },
+ {
+  "id": "wild-agent-027",
+  "kind": "prose",
+  "file": "commit-message.txt",
+  "lines": [
+   "Feats: weekly tasks and season points for the Secret Realm and the Inner Demon"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "commit-message",
+  "prose": {
+   "rhythm": true,
+   "commitMsg": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:yibinzhenna/murim-idle-roblox#181:commit:2c0b3c79ccfe",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/yibinzhenna/murim-idle-roblox/pull/181/commits/2c0b3c79ccfe85e993f5102812081366430183f6",
+   "evidence": [
+    {
+     "type": "agent-commit-author",
+     "login": "devin-ai-integration[bot]",
+     "committer": "devin-ai-integration[bot]",
+     "sha": "2c0b3c79ccfe85e993f5102812081366430183f6"
+    }
+   ],
+   "pullRequest": "https://github.com/yibinzhenna/murim-idle-roblox/pull/181",
+   "title": "Feats: weekly tasks and season points for the Secret Realm and the Inner Demon [no save change]",
+   "createdAt": "2026-12-13T12:17:42Z"
+  },
+  "note": "Public commit message whose author and committer are the same GitHub agent app."
+ },
+ {
+  "id": "wild-agent-028",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "",
+   "The Secret Realm and the Inner Demon were added after the weekly tasks and the season, so neither counted toward them. Both now do.",
+   "",
+   "- **Weekly tasks** (`FeatConfig.Tasks`, inserted before the chest, which must stay last):",
+   "  - `realm`: \"Clear 12 Secret Realm floors\", 30 Gems (a run is 9 floors every 2 days, so two runs).",
+   "  - `demon`: \"Defeat your Inner Demon 4 times\", 30 Gems (one win a day).",
+   "  - The chest still asks for 4 tasks, now out of 8. A full week pays 290 Gems, up from 230; the verifier's weekly budget is raised from 250 to 300.",
+   "- **Season sources** (`FeatConfig.SeasonSources`): `realm` +3 a floor, `demon` +5 a win. The day's cap of 100 points is unchanged, so the season does not pay more, only fills from more modes.",
+   "- **Hooks:** `Realm.server` calls `FeatProgress.add(player, \"realm\", 1)` on a cleared floor; `Duels.server` calls `FeatProgress.add(player, \"demon\", 1)` after the Inner Demon's Gems are paid. Neither id is in `AllianceConfig.POINTS`, so alliance points are unchanged.",
+   "",
+   "No save change: weekly progress is keyed by task id inside the existing `feats.week`. No Robux.",
+   "",
+   "**Not playtested in Studio.** The This Week tab now has 9 rows and the Season tab 4 source rows; both fit the board's existing 10 row slots, but have not been seen on screen. The task sizes and the 30 Gems each are a judgment call.",
+   "",
+   "Checks: `tools/verify/feats.luau` (1088 checks, including one hook per task and source, both tasks finishable in four days, and capped modes alone not filling a season day); strict verifier and `rojo build` pass.",
+   "",
+   "Link to Devin session: https://app.devin.ai/sessions/c0bae9d17f24488096031e10f2a4bfa2",
+   "Open in Devin Desktop: https://app.devin.ai/desktop/session/c0bae9d17f24488096031e10f2a4bfa2?variant=devin",
+   "",
+   "---",
+   "",
+   "🟢 Devin Review found nothing to fix · [View findings](https://app.devin.ai/review/yibinzhenna/murim-idle-roblox/pull/181)"
+  ],
+  "labels": {
+   "prose/ai-aggregate": "slop"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "wild-agent:devin-ai-integration:yibinzhenna/murim-idle-roblox#181:pr-body",
+  "wild": {
+   "tier": "agent-written",
+   "agent": "devin-ai-integration",
+   "sourceUrl": "https://github.com/yibinzhenna/murim-idle-roblox/pull/181",
+   "evidence": [
+    {
+     "type": "github-app-author",
+     "login": "devin-ai-integration[bot]",
+     "authorType": "Bot",
+     "appUrl": "https://github.com/apps/devin-ai-integration"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Link to Devin session: https://app.devin.ai/sessions/c0bae9d17f24488096031e10f2a4bfa2"
+    },
+    {
+     "type": "in-body-attribution",
+     "excerpt": "Open in Devin Desktop: https://app.devin.ai/desktop/session/c0bae9d17f24488096031e10f2a4bfa2?variant=devin"
+    }
+   ],
+   "title": "Feats: weekly tasks and season points for the Secret Realm and the Inner Demon [no save change]",
+   "createdAt": "2026-12-13T12:17:42Z"
   },
   "note": "Public pull-request body authored by a GitHub agent app; app authorship is the provenance evidence."
  }

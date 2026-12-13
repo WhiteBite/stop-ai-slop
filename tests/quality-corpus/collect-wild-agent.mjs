@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT_PATH = join(HERE, "wild-agent-written.json")
 const AGENTS = [
   { key: "copilot-swe-agent", author: "app/copilot-swe-agent", limit: 24, wanted: 15 },
-  { key: "devin-ai-integration", author: "app/devin-ai-integration", limit: 24, wanted: 15 },
+  { key: "devin-ai-integration", author: "app/devin-ai-integration", limit: 24, wanted: 18 },
 ]
 
 async function searchPrs(agent) {
