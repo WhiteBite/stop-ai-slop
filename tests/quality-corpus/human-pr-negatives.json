@@ -1,0 +1,2073 @@
+[
+ {
+  "id": "human-pr-001",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "ngOnChange respond when Angular sets or resets data-bound @input properties and description of the ngOnChanges should be `When an [input](#input) binding value changes` instead of `When an [input](#input)/[output](#output) binding value changes`",
+   "",
+   "resolves angular#44559",
+   "",
+   "## PR Checklist",
+   "Please check if your PR fulfills the following requirements:",
+   "",
+   "- [x] The commit message follows our guidelines: https://github.com/angular/angular/blob/master/CONTRIBUTING.md#commit",
+   "- [ ] Tests for the changes have been added (for bug fixes / features)",
+   "- [ ] Docs have been added / updated (for bug fixes / features)",
+   "",
+   "## PR Type",
+   "What kind of change does this PR introduce?",
+   "",
+   "- [ ] Bugfix",
+   "- [ ] Feature",
+   "- [ ] Code style update (formatting, local variables)",
+   "- [x] Refactoring (no functional changes, no api changes)",
+   "- [ ] Build related changes",
+   "- [ ] CI related changes",
+   "- [ ] Documentation content changes",
+   "- [ ] angular.io application / infrastructure changes",
+   "- [ ] Other... Please describe:",
+   "",
+   "## What is the current behavior?",
+   "",
+   "Issue Number: N/A",
+   "",
+   "## What is the new behavior?",
+   "",
+   "## Does this PR introduce a breaking change?",
+   "",
+   "- [ ] Yes",
+   "- [x] No",
+   "",
+   "## Other information"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:angular/angular#44582:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/angular/angular/pull/44582",
+   "author": "AlirezaEbrahimkhani",
+   "authorType": "User",
+   "title": "docs: fix ngOnChange description issue",
+   "createdAt": "2021-12-30T14:26:42Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-002",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## PR Checklist",
+   "Please check if your PR fulfills the following requirements:",
+   "",
+   "- [x] The commit message follows our guidelines: https://github.com/angular/angular/blob/master/CONTRIBUTING.md#commit",
+   "- [ ] Tests for the changes have been added (for bug fixes / features)",
+   "- [x] Docs have been added / updated (for bug fixes / features)",
+   "",
+   "## PR Type",
+   "What kind of change does this PR introduce?",
+   "",
+   "- [ ] Bugfix",
+   "- [ ] Feature",
+   "- [ ] Code style update (formatting, local variables)",
+   "- [ ] Refactoring (no functional changes, no api changes)",
+   "- [ ] Build related changes",
+   "- [ ] CI related changes",
+   "- [x] Documentation content changes",
+   "- [ ] angular.io application / infrastructure changes",
+   "- [ ] Other... Please describe:",
+   "",
+   "## What is the current behavior?",
+   "",
+   "Meetup URL contains a quotation mark at the end.",
+   "",
+   "## What is the new behavior?",
+   "",
+   "The redundant extra quotation mark is removed from meetup URL.",
+   "",
+   "## Does this PR introduce a breaking change?",
+   "",
+   "- [ ] Yes",
+   "- [x] No",
+   "",
+   "## Other information"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:angular/angular#44585:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/angular/angular/pull/44585",
+   "author": "SerheyDolgushev",
+   "authorType": "User",
+   "title": "docs: fixed meetup URL",
+   "createdAt": "2021-12-30T15:34:45Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-003",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "| Q                        | A",
+   "| ------------------------ | ---",
+   "| Fixed Issues?            | Fixes [#13786](https://github.com/babel/babel/issues/13786)",
+   "| Patch: Bug Fix?          | Yes",
+   "| Major: Breaking Change?  |",
+   "| Minor: New Feature?      |",
+   "| Tests Added + Pass?      | No",
+   "| Documentation PR Link    |",
+   "| Any Dependency Changes?  |",
+   "| License                  | MIT",
+   "",
+   "**Context**",
+   "",
+   "When a helper depends on another helper which is not explicitly imported (see code snippet below), the `babel-plugin-transform-runtime` will inject the helper at the top but it will not inject it in the proper module format version.",
+   "",
+   "Let's take the `possibleConstructorReturn` as an example. The helper itself does not \"explicitly\" depend on `typeof`:",
+   "https://github.com/babel/babel/blob/89cab4311ce6dea0090d5819a721a1269765d6ec/packages/babel-helpers/src/helpers.ts#L618-L630",
+   "",
+   "When building `possibleConstructorReturn` ([build-dist#247](https://github.com/babel/babel/blob/89cab4311ce6dea0090d5819a721a1269765d6ec/packages/babel-plugin-transform-runtime/scripts/build-dist.js#L246-L249)) the `babel-plugin-transform-runtime` plugin will run over it and inject the unimported `typeof` at the very top as follows:",
+   "",
+   "```diff",
+   "+ import _typeof from \"@babel/runtime/helpers/typeof\";",
+   "import assertThisInitialized from \"./assertThisInitialized.js\";",
+   "```",
+   "",
+   "The issue is that the injected module format is CJS instead of being picked up by the context. The desired output should be the following:",
+   "",
+   "```diff",
+   "- import _typeof from \"@babel/runtime/helpers/typeof\";",
+   "+ import _typeof from \"./typeof.js\";",
+   "import assertThisInitialized from \"./assertThisInitialized.js\";",
+   "```",
+   "",
+   "**The solution**",
+   "To fix the issue I updated the [adjustImportPath](https://github.com/babel/babel/blob/89cab4311ce6dea0090d5819a721a1269765d6ec/packages/babel-plugin-transform-runtime/scripts/build-dist.js#L268) function to rewrite the imports generated from the `babel-plugin-transform-runtime` as relative path imports.",
+   "",
+   "I realize that this PR is just patching the problem rather than making the transform runtime plugin import the proper module format in the first place. Doing that, however, would require us to do some rethinking of the build-dist file, which considering the issue was marked as \"good first issue\", I deemed it was out of scope. Let me know if I should proceed otherwise.",
+   "",
+   "**Testing**",
+   "~Guidance on testing the `build-dist` file is appreciated.~",
+   "Updated: Commited the helper generated code to avoid regressions."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:babel/babel#14081:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/babel/babel/pull/14081",
+   "author": "exb",
+   "authorType": "User",
+   "title": "Import the correct `./typeof.js` helper in `@babel/runtime`",
+   "createdAt": "2021-12-28T15:55:39Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-004",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "| Q                        | A",
+   "| ------------------------ | ---",
+   "| Fixed Issues?            |",
+   "| Patch: Bug Fix?          |",
+   "| Major: Breaking Change?  |",
+   "| Minor: New Feature?      | Yes",
+   "| Tests Added + Pass?      | Yes",
+   "| Documentation PR Link    |",
+   "| Any Dependency Changes?  |",
+   "| License                  | MIT",
+   "",
+   "Follow up to https://github.com/babel/babel/pull/14025",
+   "",
+   "This exposes the new implementation so that it can be tested in Babel 7. It fixes the Jest Babel 8 e2e failure, but we can keep that failure until we are ready for the next minor (because it's just about Babel 8, it doesn't affect Babel 7 releases)."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:babel/babel#14087:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/babel/babel/pull/14087",
+   "author": "nicolo-ribaudo",
+   "authorType": "User",
+   "title": "Expose `@babel/register/experimental-worker`",
+   "createdAt": "2021-12-30T23:54:46Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-005",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Regression in 269a76714616fd7ad166a14113f3354bab8d9b65.",
+   "Noticed when checking #15247.",
+   "",
+   "`title` was added in 2f587737d7acffbd67cb8f427c5fbc5c42ae60c8 to help with displaying long choices:",
+   "",
+   "![3 1 filter](https://user-images.githubusercontent.com/2865885/147561114-96ade201-eca6-434c-9d27-1acf17f06259.png)",
+   "",
+   "however `text-overflow: ellipsis; overflow-x: hidden;` doesn't work anymore because we use CSS flex properties for `changelist` filter since 269a76714616fd7ad166a14113f3354bab8d9b65:",
+   "![3 2 filter](https://user-images.githubusercontent.com/2865885/147561240-a3548312-d020-4d5f-a319-7f13b9f1622c.png)",
+   "",
+   "I fixed this regression by wrapping long words in choices:",
+   "![with_fix](https://user-images.githubusercontent.com/2865885/147561313-137299a5-db1e-4e6c-9d05-5532089f66ae.png)"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:django/django#15251:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/django/django/pull/15251",
+   "author": "felixxm",
+   "authorType": "User",
+   "title": "Refs #26872 -- Fixed wrapping of long choices in ModelAdmin.list_filter.",
+   "createdAt": "2021-12-28T11:23:14Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-006",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "As coincidence would have it (given #15251 proposes the same fix elsewhere), I've just opened up a project and noted I had a looooong horizontal scrollbar  (4.0 and 3.2 both exhibit it) because of some env var shenanigans (thanks, [direnv](https://direnv.net/) :)). Here's a quick proposed fix for that.",
+   "",
+   "Unlike that PR, I don't have a ticket to reference.",
+   "",
+   "Before:",
+   "<img width=\"1424\" alt=\"Screenshot 2021-12-28 at 20 44 16\" src=\"https://user-images.githubusercontent.com/118377/147607310-5c9341b9-ea18-4575-89e2-434c5944a6d5.png\">",
+   "",
+   "After:",
+   "<img width=\"1435\" alt=\"Screenshot 2021-12-28 at 20 45 12\" src=\"https://user-images.githubusercontent.com/118377/147607328-40814662-2f5a-4d7d-87dc-fc9796b11c52.png\">"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:django/django#15253:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/django/django/pull/15253",
+   "author": "kezabelle",
+   "authorType": "User",
+   "title": "Fixed wrapping of long values in technical 500 debug page.",
+   "createdAt": "2021-12-28T21:10:55Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-007",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "Resolves https://github.com/elastic/kibana/issues/112823",
+   "",
+   "Sometimes the tooltips make it hard to drag a dimension button to a drop area above where it's at. This PR hides the tooltips when a drag begins.",
+   "",
+   "https://user-images.githubusercontent.com/315764/147840113-cf3555d3-60b5-43b0-b9c8-ad1998950366.mov",
+   "",
+   "### Checklist",
+   "",
+   "Delete any items that are not applicable to this PR.",
+   "",
+   "- [x] Any UI touched in this PR is usable by keyboard only (learn more about [keyboard accessibility](https://webaim.org/techniques/keyboard/))",
+   "- [x] Any UI touched in this PR does not create any new axe failures (run axe in browser: [FF](https://addons.mozilla.org/en-US/firefox/addon/axe-devtools/), [Chrome](https://chrome.google.com/webstore/detail/axe-web-accessibility-tes/lhdoppojpmngadmnindnejefpokejbdd?hl=en-US))"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:elastic/kibana#122198:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/elastic/kibana/pull/122198",
+   "author": "drewdaemon",
+   "authorType": "User",
+   "title": "[Lens] Hide tooltips while dragging dimensions",
+   "createdAt": "2021-12-31T22:20:56Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-008",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Closes https://github.com/elastic/kibana/issues/118178",
+   "",
+   "## Summary",
+   "",
+   "Before this change, all cloned embeddables retained the by value or by reference status of the original embeddable - for example, cloning a by reference embeddable would create a new library reference for the clone. However, upon further consideration, it was decided that this behaviour is undesirable and could easily cause clutter in the visualization library - therefore, this PR introduces cloning by value (when applicable) as the new default behaviour.",
+   "",
+   "Note that, for saved search embeddables (i.e. `type=\"search\"`), the `isReferenceOrValueEmbeddable` check will return false - therefore, these panels should still be cloned by reference and *not* by value.",
+   "",
+   "### Video of Fix in Action",
+   "",
+   "General example:",
+   "",
+   "https://user-images.githubusercontent.com/8698078/148298593-1d14aee7-3419-4713-b60e-1f40e8c61618.mp4",
+   "",
+   "Saved search example:",
+   "",
+   "https://user-images.githubusercontent.com/8698078/148299144-0ef728c3-7adf-4e9e-a119-1c83c62f3440.mp4",
+   "",
+   "### Checklist",
+   "",
+   "- [x] [Unit or functional tests](https://www.elastic.co/guide/en/kibana/master/development-tests.html) were updated or added to match the most common scenarios",
+   "- [x] This was checked for [cross-browser compatibility](https://www.elastic.co/support/matrix#matrix_browsers)",
+   "",
+   "### For maintainers",
+   "",
+   "- [ ] This was checked for breaking API changes and was [labeled appropriately](https://www.elastic.co/guide/en/kibana/master/contributing.html#kibana-release-notes-process)"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:elastic/kibana#122199:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/elastic/kibana/pull/122199",
+   "author": "Heenawter",
+   "authorType": "User",
+   "title": "[Dashboard] Clone ReferenceOrValueEmbeddables by value.",
+   "createdAt": "2021-12-31T22:51:57Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-009",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Fixes #14972",
+   "",
+   "Some interest to make a PR was given by others in the past in the linked issue, but there hasn't been any activity from the original poster there after being asked for an update, so I decided to take a stab at fixing it. My apologies if that's considered inappropriate.",
+   "",
+   "#### Prerequisites checklist",
+   "",
+   "- [X] I have read the [contributing guidelines](https://github.com/eslint/eslint/blob/HEAD/CONTRIBUTING.md).",
+   "",
+   "#### What is the purpose of this pull request? (put an \"X\" next to an item)",
+   "",
+   "[X] Documentation update",
+   "[ ] Bug fix ([template](https://raw.githubusercontent.com/eslint/eslint/HEAD/templates/bug-report.md))",
+   "[ ] New rule ([template](https://raw.githubusercontent.com/eslint/eslint/HEAD/templates/rule-proposal.md))",
+   "[ ] Changes an existing rule ([template](https://raw.githubusercontent.com/eslint/eslint/HEAD/templates/rule-change-proposal.md))",
+   "[ ] Add autofix to a rule",
+   "[ ] Add a CLI option",
+   "[ ] Add something to the core",
+   "[ ] Other, please explain:",
+   "",
+   "#### What changes did you make? (Give an overview)",
+   "",
+   "Added some wording that when searching for configuration files the `~/` directory is also considered a root and searching will stop there. It also mentions that configuration files present in that directory will be ignored with the removal of support for Personal Configuration files.",
+   "",
+   "#### Is there anything you'd like reviewers to focus on?",
+   "",
+   "Nothing specific."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:eslint/eslint#15469:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/eslint/eslint/pull/15469",
+   "author": "BBosman",
+   "authorType": "User",
+   "title": "docs: Document homedir is a configuration root",
+   "createdAt": "2021-12-30T21:39:50Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-010",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "#### Prerequisites checklist",
+   "",
+   "- [x] I have read the [contributing guidelines](https://github.com/eslint/eslint/blob/HEAD/CONTRIBUTING.md).",
+   "",
+   "#### What is the purpose of this pull request? (put an \"X\" next to an item)",
+   "",
+   "[ ] Documentation update",
+   "[ ] Bug fix ([template](https://raw.githubusercontent.com/eslint/eslint/HEAD/templates/bug-report.md))",
+   "[ ] New rule ([template](https://raw.githubusercontent.com/eslint/eslint/HEAD/templates/rule-proposal.md))",
+   "[ ] Changes an existing rule ([template](https://raw.githubusercontent.com/eslint/eslint/HEAD/templates/rule-change-proposal.md))",
+   "[ ] Add autofix to a rule",
+   "[ ] Add a CLI option",
+   "[ ] Add something to the core",
+   "[x] Other, please explain: Upgrade Espree",
+   "",
+   "#### What changes did you make? (Give an overview)",
+   "",
+   "I just released [Espree v9.3.0](https://github.com/eslint/espree/releases/tag/v9.3.0), and this PR upgrades to the new version.",
+   "",
+   "#### Is there anything you'd like reviewers to focus on?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:eslint/eslint#15473:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/eslint/eslint/pull/15473",
+   "author": "btmills",
+   "authorType": "User",
+   "title": "chore: Upgrade espree to 9.3.0",
+   "createdAt": "2021-12-31T23:19:50Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-011",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "> This is a continuation from https://github.com/expressjs/express/pull/4321 - needed to move forward with the [`express@5.0` release](https://github.com/expressjs/express/pull/2237).",
+   "",
+   "* Bumps `router` to latest `beta.1` version.",
+   "* Fixes and accommodates all tests.",
+   "",
+   "Some remarks:",
+   "",
+   "* I based my changes entirely off of what's documented in [`pillarjs/router` changelog](https://github.com/pillarjs/router/blob/v2.0.0-beta.1/HISTORY.md#200-beta1--2020-03-29) as I'm not familiar with the internals, so unsure if it's 100% correct - but tests do pass.",
+   "* Some unrelated tests were randomly failing locally for me with a `socket hang up` error, which seem to go away after re-running them (macOS 11.6). Is this expected behaviour?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:expressjs/express#4752:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/expressjs/express/pull/4752",
+   "author": "nfantone",
+   "authorType": "User",
+   "title": "feat: bump router to beta.1",
+   "createdAt": "2021-11-14T18:48:45Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-012",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Hi,",
+   "",
+   "I know it is not a very standard header to support to, but it has been very hard to patch expressjs every time we need to use CloudFront in front of a bare express app. I am not sure why AWS does not stick to the standard headers in the first place.",
+   "",
+   "Would it be possible to add support for the `CloudFront-Forwarded-Proto` header as I have demonstrated in this pull request?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:expressjs/express#4754:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/expressjs/express/pull/4754",
+   "author": "touzoku",
+   "authorType": "User",
+   "title": "Add CloudFront-Forwarded-Proto support",
+   "createdAt": "2021-11-15T07:16:31Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-013",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "## Summary",
+   "",
+   "Should unblock #12198",
+   "",
+   "Looks like `tsd` is trying to make sure that `index.d.ts` file exist in the `rootDir` or that it can be resolved looking at `main` or `types` fields of `packages.json`. The resolved file is not anyhow consumed later. https://github.com/SamVerschueren/tsd/blob/0fb92456b929e71bf6266101cb11d6cc90a241a5/source/lib/index.ts#L16-L30",
+   "",
+   "Currently the runner is simply passing `rootDir` to `tsd`. This is tricky with mono-repo, because `.d.ts` files cannot be resolve from the root of the repo.",
+   "",
+   "Might be it is possible to improve the runner to be smarter with mono-repos. Perhaps at the moment it is enough to set `rootDir` explicitly for each package which has `tsd` tests.",
+   "",
+   "## Test plan",
+   "",
+   "All tests must pass."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:jestjs/jest#12199:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/jestjs/jest/pull/12199",
+   "author": "mrazauskas",
+   "authorType": "User",
+   "title": "chore: improve `tsd` runner setup",
+   "createdAt": "2021-12-30T10:38:16Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-014",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "## Summary",
+   "",
+   "Currently, to my knowledge Jest does not support logging errors before a retry event happens. This makes it difficult to debug why a test failed, especially if the code the test is testing is not deterministic (it will fail once, but will pass during the first retry), and thus no error will be visible as why it failed during the first time.",
+   "",
+   "The need for visibility is a big driver here as I'd like to know if the reason that the retry occurred was due to a `Jest.setTimeout` error or an error that occurred in the test itself.",
+   "",
+   "## Test plan",
+   "",
+   "## Visuals",
+   "<img width=\"852\" alt=\"Screen Shot 2022-02-14 at 10 20 58 PM\" src=\"https://user-images.githubusercontent.com/20049128/153987582-73ae8e7f-3a14-4764-91a3-93a14dcfde09.png\">"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:jestjs/jest#12201:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/jestjs/jest/pull/12201",
+   "author": "zackasaurus",
+   "authorType": "User",
+   "title": "Support error logging before jest retry",
+   "createdAt": "2021-12-30T15:13:35Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-015",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "#### What type of PR is this?",
+   "/kind flake",
+   "",
+   "#### What this PR does / why we need it:",
+   "A flake issue. It looks like APF is sometimes sending 429 responses, which is what is disrupting the initial discovery (and generally making the test take ~3 times as long as necessary).",
+   "",
+   "We should update the test to run the quota controller and API requests with a user that APF will not throttle",
+   "",
+   "#### Which issue(s) this PR fixes:",
+   "",
+   "Fixes #107273",
+   "",
+   "#### Special notes for your reviewer:",
+   "The flake issue can be reproduced easily with stress command on my local environment.",
+   "",
+   "#### Does this PR introduce a user-facing change?",
+   "",
+   "```release-note",
+   "NONE",
+   "```",
+   "",
+   "#### Additional documentation e.g., KEPs (Kubernetes Enhancement Proposals), usage docs, etc.:",
+   "",
+   "```docs",
+   "NONE",
+   "```"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:kubernetes/kubernetes#107276:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/kubernetes/kubernetes/pull/107276",
+   "author": "jlsong01",
+   "authorType": "User",
+   "title": "Fix flake on TestQuotaLimitService",
+   "createdAt": "2021-12-31T13:43:40Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-016",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "Signed-off-by: Harsimran Singh Maan <maan.harry@gmail.com>",
+   "",
+   "#### What type of PR is this?",
+   "",
+   "/kind bug",
+   "",
+   "#### What this PR does / why we need it:",
+   "Adds ability to mock the continue and other metadata fields in the fake dynamic client",
+   "#### Which issue(s) this PR fixes:",
+   "",
+   "Fixes #107277",
+   "",
+   "#### Special notes for your reviewer:",
+   "",
+   "#### Does this PR introduce a user-facing change?",
+   "",
+   "```release-note",
+   "NONE",
+   "```",
+   "",
+   "#### Additional documentation e.g., KEPs (Kubernetes Enhancement Proposals), usage docs, etc.:",
+   "",
+   "```docs",
+   "",
+   "```"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:kubernetes/kubernetes#107278:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/kubernetes/kubernetes/pull/107278",
+   "author": "harsimranmaan",
+   "authorType": "User",
+   "title": "Preserve metadata for fake dynamic client unstructured lists",
+   "createdAt": "2021-12-31T23:17:39Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-017",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "This PR helps with #3562, fixing the problem of view zone position calculation in diff editor with hidden areas on both sides.",
+   "",
+   "---",
+   "",
+   "To achieve the goal of collapsing unchanged areas in diff editor, a possible solution is hiding the same lines' area by using `setHiddenAreas` api in diff editor and then using view zone widget to control the uncollapse behavior:",
+   "",
+   "![image](https://user-images.githubusercontent.com/13199771/147443568-88602f42-17b5-404b-8cc9-e45cf6c810b2.png)",
+   "",
+   "![image](https://user-images.githubusercontent.com/13199771/147444006-a206bdee-62ef-4f64-9f7f-2d28936543af.png)",
+   "",
+   "VS Code (monaco) produces view zones on the other side by using the relative line-number of original/modified editor view zones. When we call `setHiddenAreas` on the editors, the line-number used to place the generated view zones would be inaccurate, which will cause mismatch of whitespaces and view zones:",
+   "",
+   "![image](https://user-images.githubusercontent.com/13199771/147445050-666a2e9e-caa4-43fd-8ed9-4c52a0a65309.png)",
+   "",
+   "This PR calculates the actual line number from the relative line-number and hidden area info, fixing the mismatch problem."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:microsoft/vscode#139785:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/microsoft/vscode/pull/139785",
+   "author": "ensorrow",
+   "authorType": "User",
+   "title": "fix: view zone position in diffEditor with hidden area",
+   "createdAt": "2021-12-27T07:14:19Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-018",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "This takes part of `mime.ts` and moves it closer to editor languages instead of sitting in `base`.",
+   "",
+   "Overall it seems to me that the concept of \"mime types\" is outdated and goes back all the way to the beginning of Monaco. We now seem to have a weird indirection where:",
+   "* language registry registers languages to the mime registry (with a mime type and other properties)",
+   "* language registry asks for mime types in `guessLanguageIdByFilepathOrFirstLine` only to then get the language out again from a `_mimeTypesMap`",
+   "",
+   "I wonder if the languages registry should get rid of its dependency to a \"mime type\" and operate purely on the associations itself. For those places outside of the language registry that need a mime type, we can probably provide a utility method still that returns the same result."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:microsoft/vscode#139921:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/microsoft/vscode/pull/139921",
+   "author": "bpasero",
+   "authorType": "User",
+   "title": "Revisit mime types for languages",
+   "createdAt": "2021-12-30T11:04:38Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-019",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Resolves https://github.com/nodejs/node/issues/40920#issuecomment-977074130.",
+   "",
+   "This PR refactors the ESM tests that are currently in `test/message` to instead be with the rest of the ESM tests in `test/es-module`. This meant rewriting them from the `.out` style to instead spawn child processes. This has two benefits:",
+   "",
+   "1. Running `tools/test.py -J es-module` now does, in fact, run all the ESM tests.",
+   "2. Refactors to the ESM loader and associated files that change the call stack no longer require updating a bunch of `.out` files’ stack traces.",
+   "",
+   "In addition, there were some duplicated import assertion tests that I removed; and I slimmed down a few fixtures that we could do without.",
+   "",
+   "cc @nodejs/modules @nodejs/loaders"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:nodejs/node#41352:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/nodejs/node/pull/41352",
+   "author": "GeoffreyBooth",
+   "authorType": "User",
+   "title": "esm: refactor esm tests out of test/message",
+   "createdAt": "2021-12-30T04:49:36Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-020",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Fixes: #41346",
+   "",
+   "Or at least, it's one of the possible approaches. There are two we can do:",
+   "",
+   "1. Keep current behavior, document as `undefined`.",
+   "2. Throw an exception and document as such.",
+   "",
+   "`v8.writeHeapSnapshot()` calls the following code:",
+   "",
+   "https://github.com/nodejs/node/blob/0de6a6341a566f990d0058b28a0a3cb5b052c6b3/src/heap_utils.cc#L369-L390",
+   "",
+   "As we can see, the lack of `args.GetReturnValue().Set(...)` when `WriteSnapshot(isolate, *name)` returns false (lines 377 and 387) makes the function always return `undefined` when the file fails to write.",
+   "",
+   "It does seem that the upstream module sets an error, which can be a lot more useful: https://github.com/bnoordhuis/node-heapdump/blob/3537b67cebdbd602d8572fcc533f223ed25e5cbc/src/heapdump.cc#L93-L96",
+   "",
+   "I believe `node-heapdump`'s approach is more sensible, as there are several reasons why a file write can fail (out of space, missing permissions...) and said error helps us determine the cause, where an `undefined` only tells us that the write failed.",
+   "",
+   "The usage of `v8.writeHeapSnapshot()` is quite small in the ecosystem (according to GitHub's Code Search, 16 usages in JavaScript and 5 in TypeScript outside of Node.js forks) all of them rely on it returning a string or to write a file successfully, none of the matches seem to compare against `undefined` or a falsy/truthy value.",
+   "",
+   "I don't know what would be the exact implication of defining the error state as an error being thrown rather than silently erroring with `undefined`, however, one of the matches was from DefinitelyTyped, a file used in CI:",
+   "",
+   "https://github.com/DefinitelyTyped/DefinitelyTyped/blob/2aae4db6bbe2e078c0cbc84cc9cd43cb1e01d8fd/types/node/v14/test/v8.ts#L13",
+   "",
+   "I believe we are still able to change this behavior to throw an exception because:",
+   "",
+   "- Low adoption in the (open-source) ecosystem* despite the function existing for three years.",
+   "- Developers seem to assume the write never fails or that it always returns a string*.",
+   "- The error state is not documented (and typically, changes in undocumented features usually don't fall into semantic versioning), if we merge this PR, changing the behavior to throwing an exception would result on a breaking change, which we are not allowed to do if we want to keep upwards compatibility.",
+   "",
+   "*: According to cs.github.com's data.",
+   "",
+   "---",
+   "",
+   "As recommended by @RaisinTen in the aforementioned issue, I'm opening a docs PR. ~~I would have opted in for making a PR for **Approach 2** (throw an exception) instead if I had more availability and I was more confident to contribute in the code.~~",
+   "",
+   "~~I'll be more than happy if somebody else can make the PR if the team decides to take the second approach, otherwise this PR should have everything for the first one. I checked all other heap snapshot methods, and none seems to have this behavior-documentation mismatch.~~"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:nodejs/node#41365:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/nodejs/node/pull/41365",
+   "author": "kyranet",
+   "authorType": "User",
+   "title": "doc,v8: clarify `v8.writeHeapSnapshot` may return `undefined`",
+   "createdAt": "2021-12-31T10:04:52Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-021",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "With this change numpy holds a reference to the PyCapsule by which the",
+   "PyArrayInterface is returned in addition to the object which supplied",
+   "it. This lets numpy signal (via the PyCapsule destructor) when it is",
+   "finished with the data, which may not be managed by the object which",
+   "provided the PyCapsule instance. The old behavior of holding a reference",
+   "only to the object which provided the PyCapsule is kept to ensure backward",
+   "compatibility.",
+   "",
+   "closes gh-20673"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:numpy/numpy#20674:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/numpy/numpy/pull/20674",
+   "author": "burlen",
+   "authorType": "User",
+   "title": "BUG: array interface PyCapsule reference",
+   "createdAt": "2021-12-29T04:11:24Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-022",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Closes #14613. Supersedes and invalidates #20686.",
+   "",
+   "Out of the two solutions (this and #20686), this one is clearly preferable. While this part of the C API is \"soon\" to be deprecated, it appears prominently in the tutorial, so may as well be correct.",
+   "",
+   "I am not very familiar with the C-API, so the changes you see may be incomplete. My methodology was to run `grep -rnH -- '->data\\>'` on the main repository, and update anything that looked like a reference to a ufunc's `data` field. I also ran `grep -rnH -- '.data\\>'` and `grep -rnHF loopdata` for good measure, but that yielded no meaningful results, as expected.",
+   "",
+   "This PR is not marked as WIP, but someone that actually knows what they are doing should probably look at it."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:numpy/numpy#20689:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/numpy/numpy/pull/20689",
+   "author": "madphysicist",
+   "authorType": "User",
+   "title": "BUG: Added check for NULL data in ufuncs",
+   "createdAt": "2021-12-31T23:51:27Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-023",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "per the function name.",
+   "Otherwise you get an error.",
+   "\"werkzeug.routing.BuildError: Could not build url for endpoint 'download_file' with values ['name']. Did you mean 'upload_file' instead?\"",
+   "",
+   "- fixes #<issue number>",
+   "",
+   "Checklist:",
+   "",
+   "- [ ] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.",
+   "- [ ] Add or update relevant docs, in the docs folder and in code.",
+   "- [ ] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.",
+   "- [ ] Add `.. versionchanged::` entries in any relevant code docs.",
+   "- [ ] Run `pre-commit` hooks and fix any issues.",
+   "- [ ] Run `pytest` and `tox`, no tests failed."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:pallets/flask#4377:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/pallets/flask/pull/4377",
+   "author": "eyalsela",
+   "authorType": "User",
+   "title": "\"download_file\" should be \"upload_file\"",
+   "createdAt": "2021-12-10T23:04:49Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-024",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "According to [caniuse.com](https://caniuse.com/?search=X-XSS-Protection), this header is not supported by all major browsers except Safari and MDN includes this warning in their [documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection):",
+   "",
+   "> Warning: Even though this feature can protect users of older web browsers that don't yet support CSP, in some cases, XSS protection can create XSS vulnerabilities in otherwise safe websites. See the section below for more information.",
+   "",
+   "This pull request addresses #4392"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:pallets/flask#4397:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/pallets/flask/pull/4397",
+   "author": "cameronthecoder",
+   "authorType": "User",
+   "title": "Remove X-XSS-Protection suggestion",
+   "createdAt": "2021-12-31T05:19:48Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-025",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "- [x] closes #34966",
+   "- [x] tests added / passed (all tests passed except those which were auto-cancelled for taking too long)",
+   "- [x] Ensure all linting tests pass, see [here](https://pandas.pydata.org/pandas-docs/dev/development/contributing_codebase.html#pre-commit) for how to run them",
+   "- [x] whatsnew entry",
+   "",
+   "Allows default resolvers to be used with input resolvers in `pandas.dataframe.eval`. Previously cases such as this would break:",
+   "```python",
+   "import pandas as pd",
+   "",
+   "df = pd.DataFrame({'a':[0,1,2], 'b':[7,8,9]})",
+   "d = {'c': 5}",
+   "df.eval('a+b*c', resolvers=[d])",
+   "```",
+   "with `pandas.core.computation.ops.UndefinedVariableError: name 'a' is not defined` as explained in #34966. Following this update, the above works as expected.",
+   "Added a test similar to the above: `tests.frame.test_query_eval.TestDataFrameEval.test_eval_resolvers_combined`"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:pandas-dev/pandas#45134:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/pandas-dev/pandas/pull/45134",
+   "author": "bubblingoak",
+   "authorType": "User",
+   "title": "BUG: allow use of both default+input resolvers in df.eval, GH34966",
+   "createdAt": "2021-12-30T22:06:04Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-026",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "- [x] closes #21673",
+   "",
+   "This allows `Styler.to_latex` to also render `\\cline` to separate sparse MultiIndex rows according to user input. Tests are also included to demonstrate functionality with hidden rows and hidden index levels.",
+   "",
+   "Note that DataFrame.to_latex also uses `\\cline` but it is forced in certain cases without options.",
+   "",
+   "```",
+   "midx = pd.MultiIndex.from_product([[\"A\", \"-\", \"B\"], [0], [\"X\", \"Y\"]], names=[\"lvl 0\", \"lvl 1\", \"last lvl\"])",
+   "df = pd.DataFrame([[1, \"pig\"], [2, \"coin\"], [99, \"\"], [99, \"\"], [3, \"sky\"], [4, \"pie\"]],",
+   "                  index=midx, columns=[\"int\", \"str\"])",
+   "styler = df.style",
+   "styler.hide([(\"-\", 0, \"X\"), (\"-\", 0, \"Y\")])",
+   "styler.hide(level=[1,3])",
+   "print(styler.to_latex(clines=\"all;index\", hrules=True, multirow_align=\"t\"))",
+   "```",
+   "",
+   "| | `all` | `skip-last` |",
+   "--- | --- | --- |",
+   "**`index`** | <img width=\"236\" alt=\"Screenshot 2021-12-31 at 14 49 53\" src=\"https://user-images.githubusercontent.com/24256554/147826613-bedb3728-738b-4c06-ac52-93caf4e3e652.png\"> | <img width=\"227\" alt=\"Screenshot 2021-12-31 at 14 55 22\" src=\"https://user-images.githubusercontent.com/24256554/147826866-c58219a5-fef2-4e26-a769-4b0ea8277b56.png\">",
+   "**`data`** | <img width=\"233\" alt=\"Screenshot 2021-12-31 at 14 51 30\" src=\"https://user-images.githubusercontent.com/24256554/147826673-d91875ab-512e-46ef-971f-621f595bf0bb.png\"> | <img width=\"237\" alt=\"Screenshot 2021-12-31 at 14 52 59\" src=\"https://user-images.githubusercontent.com/24256554/147826752-664ad7de-092f-4b48-bfbb-7e1b654b6b34.png\"> |",
+   "",
+   "Default render without ``clines``:",
+   "",
+   "<img width=\"218\" alt=\"Screenshot 2021-12-31 at 15 03 14\" src=\"https://user-images.githubusercontent.com/24256554/147827219-f604fdea-35e9-4394-8fd7-9b75b3fba351.png\">"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:pandas-dev/pandas#45138:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/pandas-dev/pandas/pull/45138",
+   "author": "attack68",
+   "authorType": "User",
+   "title": "ENH: add `cline` to `Styler.to_latex`",
+   "createdAt": "2021-12-31T13:59:47Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-027",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "### Summary",
+   "",
+   "Using the same database in two different shard definitions on the same model results in LockWaitTimeout errors. I spent about a week's worth of work trying to figure out why I kept getting the errors in my tests, until I realized I had used the same DB is two different shard definitions on my ApplicationRecord class.",
+   "",
+   "I figured if we made a note of it, it might save others a ton of time if they run into it.",
+   "",
+   "Aside from this, would it be acceptable to add a check in `ActiveRecord::Base.connects_to` to raise an error if someone were to do this?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:rails/rails#44031:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/rails/rails/pull/44031",
+   "author": "codeodor",
+   "authorType": "User",
+   "title": "Add a note to multi-DB documentation to save debug time",
+   "createdAt": "2021-12-30T14:29:04Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-028",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "There is still some confusion about how contributors should communicate versioned default values.  Now that each configuration setting has its own heading (since #43138), it seems appropriate that each setting's section be self-contained.  Therefore, this commit moves each versioned default value into its respective section.",
+   "",
+   "This also adds a few configuration setting descriptions and baseline default values that were missing.",
+   "",
+   "---",
+   "",
+   "Looking for some feedback on this new format before I convert everything.  This is how it would look:",
+   "",
+   "![After](https://user-images.githubusercontent.com/771968/147836533-bb145839-dd0c-43be-a75e-e70a9f4a686e.png)"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:rails/rails#44038:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/rails/rails/pull/44038",
+   "author": "jonathanhefner",
+   "authorType": "User",
+   "title": "Reorganize versioned default values [ci-skip]",
+   "createdAt": "2021-12-31T19:10:24Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-029",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Successful merges:",
+   "",
+   " - #90383 (Extend check for UnsafeCell in consts to cover unions)",
+   " - #91375 (config.rs: Add support for a per-target default_linker option.)",
+   " - #91480 (rustdoc: use smaller number of colors to distinguish items)",
+   " - #92338 (Add try_reserve and  try_reserve_exact for OsString)",
+   " - #92405 (Add a couple needs-asm-support headers to tests)",
+   " - #92435 (Sync rustc_codegen_cranelift)",
+   " - #92440 (Fix mobile toggles position)",
+   "",
+   "Failed merges:",
+   "",
+   "r? @ghost",
+   "@rustbot modify labels: rollup",
+   "",
+   "[Create a similar rollup](https://bors.rust-lang.org/queue/rust?prs=90383,91375,91480,92338,92405,92435,92440)"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:rust-lang/rust#92465:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/rust-lang/rust/pull/92465",
+   "author": "matthiaskrgr",
+   "authorType": "User",
+   "title": "Rollup of 7 pull requests",
+   "createdAt": "2021-12-31T22:14:50Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-030",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "During borrowchecking, we treat any free (early-bound) regions on",
+   "the 'defining type' as `RegionClassification::External`. According",
+   "to the doc comments, we should only have 'external' regions when",
+   "checking a closure/generator.",
+   "",
+   "However, a plain function can also have some if its regions",
+   "be considered 'early bound' - this occurs when the region is",
+   "constrained by an argument, appears in a `where` clause, or",
+   "in an opaque type. This was causing us to incorrectly mark these",
+   "regions as 'external', which caused some diagnostic code",
+   "to act as if we were referring to a 'parent' region from inside",
+   "a closure.",
+   "",
+   "This PR marks all instantiated region variables as 'local'",
+   "when we're borrow-checking something other than a",
+   "closure/generator/inline-const."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:rust-lang/rust#92467:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/rust-lang/rust/pull/92467",
+   "author": "Aaron1011",
+   "authorType": "User",
+   "title": "Ensure that early-bound function lifetimes are always 'local'",
+   "createdAt": "2021-12-31T23:19:01Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-031",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "#### Reference Issues/PRs",
+   "",
+   "Fixes #22055",
+   "",
+   "#### What does this implement/fix? Explain your changes.",
+   "",
+   "As explained in the issue description, pickling an estimator saves the sklearn version with which it was last pickled but not the one with which it was first pickled.",
+   "",
+   "This PR adds this information to the state dictionnary of BaseEstimator under the key `_sklearn_pickle_version` as suggested in the issue description. The value associated with this key is either the current version of sklearn if the key is not already present in the previous state dictionnary (i.e : if it has not been pickled before), or the previous value of that element if the key was present in the dictionnary (which allows us to \"propagate\" the version number of the first pickle in every other subsequent pickle)",
+   "",
+   "#### Any other comments?",
+   "",
+   "This PR was realized as part of the APPC course at INSA Rouen."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:scikit-learn/scikit-learn#22094:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/scikit-learn/scikit-learn/pull/22094",
+   "author": "Edern76",
+   "authorType": "User",
+   "title": "ENH added original version of pickled estimator in state dict",
+   "createdAt": "2021-12-29T17:20:31Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-032",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "#### Reference Issues/PRs",
+   "Fixes #22087",
+   "",
+   "#### What does this implement/fix? Explain your changes.",
+   "Passing the forest adds considerable overhead when parallelizing the `_parralel_build_trees` function across multiple processes when used in combination with warm-starting, though the actual trees in the forest are never used. Measurements are reported in the referenced issue.",
+   "",
+   "#### Any other comments?",
+   "I was unable to setup local testing, and I don't have time to do so until I'm back in my regular work environment. Given the change is small and easily verifiable by eye, I hope that running CI will be allowed/sufficient.",
+   "The issue was not labeled as `enhancement` and `bug`  was explicitly removed so I wasn't sure if an additional unit test is desired. If it is, I would appreciate some additional advice on how to best structure a test for this type of improvement. My best bet is comparing `threading` backend and `loky` backend with `warm_start` (similar to how it was discovered in the first place), though that would be a relatively demanding test setup as differences need to be reliably and significantly measurable."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:scikit-learn/scikit-learn#22106:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/scikit-learn/scikit-learn/pull/22106",
+   "author": "PGijsbers",
+   "authorType": "User",
+   "title": "ENH Pass only bootstrap to `_parallel_build_trees`",
+   "createdAt": "2021-12-31T11:41:08Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-033",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Fix link to updated hash",
+   "",
+   "### Before submitting the PR, please make sure you do the following",
+   "- [ ] It's really useful if your PR references an issue where it is discussed ahead of time. In many cases, features are absent for a reason. For large changes, please create an RFC: https://github.com/sveltejs/rfcs",
+   "- [x] Prefix your PR title with `[feat]`, `[fix]`, `[chore]`, or `[docs]`.",
+   "- [x] This message body should clearly illustrate what problems it solves.",
+   "- [ ] Ideally, include a test that fails without this PR but passes with it.",
+   "",
+   "### Tests",
+   "-  [ ] Run the tests with `npm test` and lint the project with `npm run lint`"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:sveltejs/svelte#7080:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/sveltejs/svelte/pull/7080",
+   "author": "ignatiusmb",
+   "authorType": "User",
+   "title": "[fix] foreign namespace hash link",
+   "createdAt": "2021-12-30T16:56:28Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-034",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "This PR addresses a single task listed in #820: _click-events-have-key-events_.",
+   "",
+   "### Before submitting the PR, please make sure you do the following",
+   "- [x] It's really useful if your PR references an issue where it is discussed ahead of time. In many cases, features are absent for a reason. For large changes, please create an RFC: https://github.com/sveltejs/rfcs",
+   "- [x] Prefix your PR title with `[feat]`, `[fix]`, `[chore]`, or `[docs]`.",
+   "- [x] This message body should clearly illustrate what problems it solves.",
+   "- [x] Ideally, include a test that fails without this PR but passes with it.",
+   "",
+   "### Tests",
+   "-  [x] Run the tests with `npm test` and lint the project with `npm run lint`"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:sveltejs/svelte#7081:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/sveltejs/svelte/pull/7081",
+   "author": "jamesb93",
+   "authorType": "User",
+   "title": "[feat] a11y click events have key events",
+   "createdAt": "2021-12-30T18:26:56Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-035",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Closes #53566",
+   "",
+   "I have custom docstring parsers that is reading in your codebase to make changes down the track (like automatically inferring types and adding them as annotations)… but this line of your codebase it's hiccuping on because it's on a new line and has a colon in it and lower indentation then the line above (indicating same scope as that arg); but doesn't actually refer to a new argument. This PR moves it to the same line as above; so it refers to that arg."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:tensorflow/tensorflow#53576:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/tensorflow/tensorflow/pull/53576",
+   "author": "SamuelMarks",
+   "authorType": "User",
+   "title": "[tensorflow/lite/schema/upgrade_schema.py] Move `(see :schema.fbs).` up to `operator_type` arg descriptor",
+   "createdAt": "2021-12-29T15:53:18Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-036",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "This change moves the conversion function for the \"Einsum\" operation and all associated helper functions to a separate translation unit `tf2tensorrt/convert/ops/einsum.cc`. A small amount of refactoring is applied to eliminate functions which duplicate the functionality found in `TRTNetworkBuilder`. Functions which exceed a certain \"cognitive complexity\" calculated by clang are refactored to be below the threshold. Tests are updated to reflect the fact that certain error messages changed when updating the converter to use the `OpConverterBase` class."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:tensorflow/tensorflow#53591:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/tensorflow/tensorflow/pull/53591",
+   "author": "christopherbate",
+   "authorType": "User",
+   "title": "[TF:TRT] refactor einsum converter",
+   "createdAt": "2021-12-31T00:11:39Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-037",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "Since the config file is now typed with TypeScript types we can add JSDoc to the config to make it a better DX.",
+   "",
+   "I'm not sure how this is the right approach. There is a lot of copy-pasting from the documentation files. I wonder if it's worth building an automation pipeline for printing those documentations into the JSDoc.",
+   "",
+   "Before completing this work I would like to see what everyone thinks about this?"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:vercel/next.js#32915:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/vercel/next.js/pull/32915",
+   "author": "mohsen1",
+   "authorType": "User",
+   "title": "Add JSDoc to config options",
+   "createdAt": "2021-12-31T01:48:18Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-038",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "Noscript is not required for Image that are loaded immediately",
+   "",
+   "## Bug",
+   "",
+   "- [ ] Related issues linked using `fixes #number`",
+   "- [ ] Integration tests added",
+   "- [ ] Errors have helpful link attached, see `contributing.md`",
+   "",
+   "## Feature",
+   "",
+   "- [ ] Implements an existing feature request or RFC. Make sure the feature request has been accepted for implementation before opening a PR.",
+   "- [ ] Related issues linked using `fixes #number`",
+   "- [x] Integration tests added",
+   "- [ ] Documentation added",
+   "- [ ] Telemetry added. In case of a feature if it's used or not.",
+   "- [ ] Errors have helpful link attached, see `contributing.md`",
+   "",
+   "## Documentation / Examples",
+   "",
+   "- [ ] Make sure the linting passes by running `yarn lint`"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:vercel/next.js#32918:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/vercel/next.js/pull/32918",
+   "author": "Ryuurock",
+   "authorType": "User",
+   "title": "Fix `next/image` noscript tag to only render when lazy",
+   "createdAt": "2021-12-31T05:39:51Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-039",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "This duplicates https://github.com/vuejs/vue/pull/12402 due to a branch deletion mistake.",
+   "",
+   "Tom from Codecov here. The original intent of the build was to only run Codecov on non-PRs. But it seems like every commit has an associated PR now. The [Codecov page](https://app.codecov.io/gh/vuejs/vue) shows no commits for the past year, and viewing any build of a commit in that timeframe (e.g. [6e22f770](https://app.circleci.com/pipelines/github/vuejs/vue/784/workflows/dd6d5796-ada9-44ff-9b4b-27dd8bb9558a/jobs/18103)) will show that `CIRCLE_PULL_REQUEST` and `CI_PULL_REQUEST` are set.",
+   "",
+   "In any case, no coverage report has been uploaded in quite some time. I realize that this will change the PR experience for users, so happy to change this to whatever makes the most sense for Vue.",
+   "",
+   "**What kind of change does this PR introduce?** (check at least one)",
+   "",
+   "- [ ] Bugfix",
+   "- [ ] Feature",
+   "- [ ] Code style update",
+   "- [ ] Refactor",
+   "- [x] Build-related changes",
+   "- [ ] Other, please describe:",
+   "",
+   "**Does this PR introduce a breaking change?** (check one)",
+   "",
+   "- [ ] Yes",
+   "- [x] No",
+   "",
+   "If yes, please describe the impact and migration path for existing applications:",
+   "",
+   "**The PR fulfills these requirements:**",
+   "",
+   "- [x] It's submitted to the `dev` branch for v2.x (or to a previous version branch), _not_ the `master` branch",
+   "- [ ] When resolving a specific issue, it's referenced in the PR's title (e.g. `fix #xxx[,#xxx]`, where \"xxx\" is the issue number)",
+   "- [x] All tests are passing: https://github.com/vuejs/vue/blob/dev/.github/CONTRIBUTING.md#development-setup",
+   "- [ ] New/updated tests are included",
+   "",
+   "If adding a **new feature**, the PR's description includes:",
+   "- [ ] A convincing reason for adding this feature (to avoid wasting your time, it's best to open a suggestion issue first and wait for approval before working on it)",
+   "",
+   "**Other information:**",
+   "The npm version of the uploader is being deprecated in favor of the new universal uploader. Also, `CI_PULL_REQUEST` has been deprecated in favor of `CIRCLE_PULL_REQUEST`."
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:vuejs/vue#12403:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/vuejs/vue/pull/12403",
+   "author": "thomasrockhu-codecov",
+   "authorType": "User",
+   "title": "ci: Update CircleCI pipeline to run Codecov",
+   "createdAt": "2021-12-28T18:15:57Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-040",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "",
+   "**What kind of change does this PR introduce?** (check at least one)",
+   "",
+   "- [ ] Bugfix",
+   "- [ ] Feature",
+   "- [ ] Code style update",
+   "- [ ] Refactor",
+   "- [ ] Build-related changes",
+   "- [ ] Other, please describe:",
+   "",
+   "**Does this PR introduce a breaking change?** (check one)",
+   "",
+   "- [ ] Yes",
+   "- [ ] No",
+   "",
+   "If yes, please describe the impact and migration path for existing applications:",
+   "",
+   "**The PR fulfills these requirements:**",
+   "",
+   "- [ ] It's submitted to the `dev` branch for v2.x (or to a previous version branch), _not_ the `master` branch",
+   "- [ ] When resolving a specific issue, it's referenced in the PR's title (e.g. `fix #xxx[,#xxx]`, where \"xxx\" is the issue number)",
+   "- [ ] All tests are passing: https://github.com/vuejs/vue/blob/dev/.github/CONTRIBUTING.md#development-setup",
+   "- [ ] New/updated tests are included",
+   "",
+   "If adding a **new feature**, the PR's description includes:",
+   "- [ ] A convincing reason for adding this feature (to avoid wasting your time, it's best to open a suggestion issue first and wait for approval before working on it)",
+   "",
+   "**Other information:**"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:vuejs/vue#12404:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/vuejs/vue/pull/12404",
+   "author": "ted31539",
+   "authorType": "User",
+   "title": "update README",
+   "createdAt": "2021-12-30T08:38:37Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-041",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "One of the projects I'm on at work has such a large number of outputs (currently 1400 and growing) and that is causing webpack to crash during compilation. You can [see in the stack trace](https://gist.github.com/dtanders/b244f9d58757b2ad57486a2981a88097#file-webpack_stack_trace-txt-L7942) starting here that the same 6 lines repeat a little over 1200 times until the stack is exhausted. This is because the MultiItemCache in lib/CacheFacade.js uses recursion to iterate over it's item list when you call get().  This implementation prevents stack exhaustion both in the included unit test and in my testing with our project. I'm sure it could be more elegantly written but I've taken care to avoid behavioral changes other than preventing our use case from blowing the stack.",
+   "",
+   "**What kind of change does this PR introduce?**",
+   "",
+   "This is a bugfix for a probably-rare case in which a large number of outputs causes compilation to exhaust the interpreter stack.",
+   "",
+   "**Did you add tests for your changes?**",
+   "",
+   "Yes",
+   "",
+   "**Does this PR introduce a breaking change?**",
+   "",
+   "No",
+   "",
+   "**What needs to be documented once your changes are merged?**",
+   "",
+   "Nothing that I'm aware of"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:webpack/webpack#15047:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/webpack/webpack/pull/15047",
+   "author": "dtanders",
+   "authorType": "User",
+   "title": "Change the Implementation of get() in MultiItemCache to Prevent Stack Exhaustion",
+   "createdAt": "2021-12-23T16:51:58Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ },
+ {
+  "id": "human-pr-042",
+  "kind": "prose",
+  "file": "PR.md",
+  "lines": [
+   "### Describe Bug",
+   "See #15029",
+   "",
+   "### Current problem",
+   "The type of err in the callback of most functions in /lib are `Error | undefined` or `WebpackError | undefined`. If the compilation is successful, the actual value of err is `null`.",
+   "",
+   "### Solution",
+   "Compare the callback of functions in /lib, and find out those which should be corrected to `Error | null` or `WebpackError | null` then run `special-lint-fix` to update [`type.d.ts`](https://github.com/webpack/webpack/blob/main/types.d.ts).",
+   "",
+   "**What kind of change does this PR introduce?**",
+   "type declaration fix",
+   "",
+   "**Did you add tests for your changes?**",
+   "No tests were added but the changes pass `typings-test`",
+   "",
+   "**Does this PR introduce a breaking change?**",
+   "No"
+  ],
+  "labels": {
+   "prose/ai-rhetoric": "clean",
+   "prose/chat-artifact": "clean",
+   "prose/ai-fingerprint": "clean",
+   "prose/diff-anchored-doc": "clean",
+   "prose/ai-density": "clean",
+   "prose/rhythm-monotony": "clean",
+   "prose/pr-slop": "clean",
+   "prose/ai-aggregate": "clean"
+  },
+  "lang": "en",
+  "register": "pr-body",
+  "prose": {
+   "rhythm": true,
+   "prBody": true
+  },
+  "provenance": "github-pre2022:webpack/webpack#15050:pr-body",
+  "humanComparison": {
+   "sourceUrl": "https://github.com/webpack/webpack/pull/15050",
+   "author": "luffy84217",
+   "authorType": "User",
+   "title": "fix callback err type should include null",
+   "createdAt": "2021-12-24T12:36:57Z",
+   "cutoff": "2022-01-01"
+  },
+  "note": "Public pull-request body created before 2022; human authorship is inferred from the pre-generative-AI date and non-bot author type."
+ }
+]
