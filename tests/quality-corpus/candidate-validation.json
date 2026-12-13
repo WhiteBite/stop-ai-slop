@@ -1,0 +1,1832 @@
+{
+ "generatedBy": "node tests/quality-corpus/validate-candidates.mjs",
+ "caveat": "Candidates and thresholds were selected after inspecting the same small cohorts; same-cohort unions are exploratory upper bounds, not validated production recall.",
+ "prResults": [
+  {
+   "id": "pr-bold-label-bullet",
+   "kind": "structural",
+   "implementable": "regex markdown parse",
+   "aucFeature": "bold_label_bullet_ratio",
+   "sketch": "any non-checkbox bullet whose text starts with a bold label ending in a colon",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 8,
+      "total": 26,
+      "rate": 0.308,
+      "ids": [
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008",
+       "wild-agent-018",
+       "wild-agent-025",
+       "wild-agent-028"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 5,
+      "total": 8,
+      "rate": 0.625,
+      "ids": [
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 3,
+      "total": 18,
+      "rate": 0.167,
+      "ids": [
+       "wild-agent-018",
+       "wild-agent-025",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.654,
+    "cliffsDelta": 0.308
+   },
+   "univariate": {
+    "feature": "bold_label_bullet_ratio",
+    "positiveMean": 0.2756,
+    "negativeMean": 0,
+    "positiveMedian": 0,
+    "negativeMedian": 0,
+    "rawAuc": 0.6538,
+    "orientedAuc": 0.6538,
+    "aucCiLow": 0.5769,
+    "aucCiHigh": 0.7308,
+    "direction": "higher",
+    "cliffsDelta": 0.3077,
+    "cohenD": 1.016,
+    "bestYouden": {
+     "threshold": 0.1667,
+     "tpr": 0.3077,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr2": {
+     "threshold": 0.1667,
+     "tpr": 0.3077,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0.1667,
+     "tpr": 0.3077,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr10": {
+     "threshold": 0.1667,
+     "tpr": 0.3077,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    }
+   }
+  },
+  {
+   "id": "pr-scaffolded-impersonal-bullets",
+   "kind": "composite",
+   "implementable": "markdown parse + token count",
+   "aucFeature": "canonical_pr_heading_count",
+   "sketch": "canonical heading (Summary/What/Why/Changes/Validation/Tests/Test plan/Impact) + at least 4 bullets + fewer than 1 first/second-person pronoun per 100 words",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 17,
+      "total": 26,
+      "rate": 0.654,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-006",
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 2,
+      "total": 8,
+      "rate": 0.25,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 15,
+      "total": 18,
+      "rate": 0.833,
+      "ids": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.827,
+    "cliffsDelta": 0.654
+   },
+   "univariate": {
+    "feature": "canonical_pr_heading_count",
+    "positiveMean": 0.9231,
+    "negativeMean": 0.5476,
+    "positiveMedian": 1,
+    "negativeMedian": 0,
+    "rawAuc": 0.6603,
+    "orientedAuc": 0.6603,
+    "aucCiLow": 0.5412,
+    "aucCiHigh": 0.7816,
+    "direction": "higher",
+    "cliffsDelta": 0.3205,
+    "cohenD": 0.514,
+    "bestYouden": {
+     "threshold": 1,
+     "tpr": 0.7692,
+     "fpr": 0.3571,
+     "canonFp": 0.0102,
+     "canonFpCount": 1
+    },
+    "atFpr2": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr10": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    }
+   }
+  },
+  {
+   "id": "pr-semicolon-bullet-density",
+   "kind": "composite",
+   "implementable": "zero-dep counts",
+   "aucFeature": "semicolon_density",
+   "sketch": "at least 3 bullets and at least 1 semicolon per 100 words",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 10,
+      "total": 26,
+      "rate": 0.385,
+      "ids": [
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-008",
+       "wild-agent-011",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-023",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 3,
+      "total": 8,
+      "rate": 0.375,
+      "ids": [
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-008"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 7,
+      "total": 18,
+      "rate": 0.389,
+      "ids": [
+       "wild-agent-011",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-023",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.693,
+    "cliffsDelta": 0.385
+   },
+   "univariate": {
+    "feature": "semicolon_density",
+    "positiveMean": 0.9266,
+    "negativeMean": 0.1736,
+    "positiveMedian": 0.7767,
+    "negativeMedian": 0,
+    "rawAuc": 0.7798,
+    "orientedAuc": 0.7798,
+    "aucCiLow": 0.6649,
+    "aucCiHigh": 0.8837,
+    "direction": "higher",
+    "cliffsDelta": 0.5595,
+    "cohenD": 0.875,
+    "bestYouden": {
+     "threshold": 0.5464,
+     "tpr": 0.6538,
+     "fpr": 0.0714,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    },
+    "atFpr2": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0.9804,
+     "tpr": 0.4231,
+     "fpr": 0.0476,
+     "canonFp": 0.0102,
+     "canonFpCount": 1
+    },
+    "atFpr10": {
+     "threshold": 0.5464,
+     "tpr": 0.6538,
+     "fpr": 0.0714,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    }
+   }
+  },
+  {
+   "id": "pr-terminal-parallel-bullets",
+   "kind": "composite",
+   "implementable": "markdown parse",
+   "aucFeature": "bullet_terminal_period_ratio",
+   "sketch": "at least 4 bullets, 80% terminal punctuation, and the most common first token covers 30% of bullets",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 5,
+      "total": 26,
+      "rate": 0.192,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-006",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 2,
+      "total": 8,
+      "rate": 0.25,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-006"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 3,
+      "total": 18,
+      "rate": 0.167,
+      "ids": [
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.596,
+    "cliffsDelta": 0.192
+   },
+   "univariate": {
+    "feature": "bullet_terminal_period_ratio",
+    "positiveMean": 0.7191,
+    "negativeMean": 0.0748,
+    "positiveMedian": 1,
+    "negativeMedian": 0,
+    "rawAuc": 0.859,
+    "orientedAuc": 0.859,
+    "aucCiLow": 0.7618,
+    "aucCiHigh": 0.9516,
+    "direction": "higher",
+    "cliffsDelta": 0.7179,
+    "cohenD": 1.992,
+    "bestYouden": {
+     "threshold": 0.1667,
+     "tpr": 0.8077,
+     "fpr": 0.0714,
+     "canonFp": 0.0816,
+     "canonFpCount": 8
+    },
+    "atFpr2": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr10": {
+     "threshold": 0.1667,
+     "tpr": 0.8077,
+     "fpr": 0.0714,
+     "canonFp": 0.0816,
+     "canonFpCount": 8
+    }
+   }
+  },
+  {
+   "id": "pr-long-substantive-bullets",
+   "kind": "composite",
+   "implementable": "markdown parse",
+   "aucFeature": "bullet_mean_words",
+   "sketch": "at least 4 bullets with mean length at least 20 words",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 8,
+      "total": 26,
+      "rate": 0.308,
+      "ids": [
+       "wild-agent-009",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-021",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 0,
+      "total": 8,
+      "rate": 0,
+      "ids": []
+     },
+     "agentPrAllDevin": {
+      "count": 8,
+      "total": 18,
+      "rate": 0.444,
+      "ids": [
+       "wild-agent-009",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-021",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 2,
+     "total": 98,
+     "rate": 0.02,
+     "ids": [
+      "prose-neg-doc-019",
+      "prose-neg-diverse-034"
+     ]
+    },
+    "binaryAuc": 0.654,
+    "cliffsDelta": 0.308
+   },
+   "univariate": {
+    "feature": "bullet_mean_words",
+    "positiveMean": 21.9339,
+    "negativeMean": 5.0388,
+    "positiveMedian": 21.7222,
+    "negativeMedian": 0,
+    "rawAuc": 0.9258,
+    "orientedAuc": 0.9258,
+    "aucCiLow": 0.8663,
+    "aucCiHigh": 0.973,
+    "direction": "higher",
+    "cliffsDelta": 0.8516,
+    "cohenD": 1.987,
+    "bestYouden": {
+     "threshold": 8.4545,
+     "tpr": 0.9615,
+     "fpr": 0.2381,
+     "canonFp": 0.1224,
+     "canonFpCount": 12
+    },
+    "atFpr2": {
+     "threshold": 20.3333,
+     "tpr": 0.5385,
+     "fpr": 0,
+     "canonFp": 0.0204,
+     "canonFpCount": 2
+    },
+    "atFpr5": {
+     "threshold": 19,
+     "tpr": 0.6154,
+     "fpr": 0.0238,
+     "canonFp": 0.0204,
+     "canonFpCount": 2
+    },
+    "atFpr10": {
+     "threshold": 18,
+     "tpr": 0.6538,
+     "fpr": 0.0952,
+     "canonFp": 0.0204,
+     "canonFpCount": 2
+    }
+   }
+  },
+  {
+   "id": "pr-evidence-specificity",
+   "kind": "composite",
+   "implementable": "small lexicon + specificity counters",
+   "aucFeature": "evidence_noun_density",
+   "sketch": "evidence lexicon (evidence/measured/measurement/exact/exactly/locally/reproducible/inventory/ratchet/boundary/boundaries) at least 0.5/100 words plus numbers/paths/inline code/issue refs at least 5/100 words",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 10,
+      "total": 26,
+      "rate": 0.385,
+      "ids": [
+       "wild-agent-003",
+       "wild-agent-006",
+       "wild-agent-011",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 2,
+      "total": 8,
+      "rate": 0.25,
+      "ids": [
+       "wild-agent-003",
+       "wild-agent-006"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 8,
+      "total": 18,
+      "rate": 0.444,
+      "ids": [
+       "wild-agent-011",
+       "wild-agent-017",
+       "wild-agent-019",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 2,
+     "total": 42,
+     "rate": 0.048,
+     "ids": [
+      "human-pr-011",
+      "human-pr-029"
+     ]
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.669,
+    "cliffsDelta": 0.337
+   },
+   "univariate": {
+    "feature": "evidence_noun_density",
+    "positiveMean": 0.8756,
+    "negativeMean": 0.0653,
+    "positiveMedian": 0.389,
+    "negativeMedian": 0,
+    "rawAuc": 0.7381,
+    "orientedAuc": 0.7381,
+    "aucCiLow": 0.6327,
+    "aucCiHigh": 0.8386,
+    "direction": "higher",
+    "cliffsDelta": 0.4762,
+    "cohenD": 0.912,
+    "bestYouden": {
+     "threshold": 0.2375,
+     "tpr": 0.5385,
+     "fpr": 0.0714,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    },
+    "atFpr2": {
+     "threshold": 1.4706,
+     "tpr": 0.1923,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0.5405,
+     "tpr": 0.5,
+     "fpr": 0.0476,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    },
+    "atFpr10": {
+     "threshold": 0.2375,
+     "tpr": 0.5385,
+     "fpr": 0.0714,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    }
+   }
+  },
+  {
+   "id": "pr-agent-shape-score",
+   "kind": "composite",
+   "implementable": "deterministic weighted sum",
+   "aucFeature": "pr_agent_shape",
+   "sketch": "canonical PR headings + bold-label ratio + terminal-bullet ratio + half evidence density, threshold 2",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 22,
+      "total": 26,
+      "rate": 0.846,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008",
+       "wild-agent-010",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-015",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 7,
+      "total": 8,
+      "rate": 0.875,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 15,
+      "total": 18,
+      "rate": 0.833,
+      "ids": [
+       "wild-agent-010",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-015",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 8,
+     "total": 42,
+     "rate": 0.19,
+     "ids": [
+      "human-pr-001",
+      "human-pr-002",
+      "human-pr-009",
+      "human-pr-010",
+      "human-pr-013",
+      "human-pr-014",
+      "human-pr-015",
+      "human-pr-016"
+     ]
+    },
+    "canon98": {
+     "count": 1,
+     "total": 98,
+     "rate": 0.01,
+     "ids": [
+      "prose-neg-diverse-031"
+     ]
+    },
+    "binaryAuc": 0.828,
+    "cliffsDelta": 0.656
+   },
+   "univariate": {
+    "feature": "pr_agent_shape",
+    "positiveMean": 2.3557,
+    "negativeMean": 0.6551,
+    "positiveMedian": 2.0594,
+    "negativeMedian": 0,
+    "rawAuc": 0.9212,
+    "orientedAuc": 0.9212,
+    "aucCiLow": 0.8633,
+    "aucCiHigh": 0.9732,
+    "direction": "higher",
+    "cliffsDelta": 0.8425,
+    "cohenD": 2.021,
+    "bestYouden": {
+     "threshold": 1.4715,
+     "tpr": 0.9231,
+     "fpr": 0.2143,
+     "canonFp": 0.0102,
+     "canonFpCount": 1
+    },
+    "atFpr2": {
+     "threshold": 2.1188,
+     "tpr": 0.5,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 2.1188,
+     "tpr": 0.5,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr10": {
+     "threshold": 2.1188,
+     "tpr": 0.5,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    }
+   }
+  },
+  {
+   "id": "pr-exploratory-union-upper-bound",
+   "kind": "upper-bound",
+   "implementable": "union of three deterministic rules",
+   "aucFeature": null,
+   "sketch": "union of scaffolded impersonal bullets, bold-label bullets, and semicolon-dense bullets; same-data upper bound, not a validated production rule",
+   "evaluation": {
+    "positive": {
+     "agentPrAll": {
+      "count": 23,
+      "total": 26,
+      "rate": 0.885,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008",
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     },
+     "agentPrAllCopilot": {
+      "count": 7,
+      "total": 8,
+      "rate": 0.875,
+      "ids": [
+       "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
+     },
+     "agentPrAllDevin": {
+      "count": 16,
+      "total": 18,
+      "rate": 0.889,
+      "ids": [
+       "wild-agent-009",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-018",
+       "wild-agent-019",
+       "wild-agent-021",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.943,
+    "cliffsDelta": 0.885
+   },
+   "univariate": null
+  }
+ ],
+ "artifactResults": [
+  {
+   "id": "doc-colon-dense-scaffold",
+   "kind": "composite",
+   "implementable": "markdown parse + punctuation count",
+   "aucFeature": "colon_density",
+   "sketch": "headings+bullets+tables cover at least half of content lines and colons occur at least 2.5/100 words",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 17,
+      "total": 32,
+      "rate": 0.531,
+      "ids": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-005",
+       "wild-artifact-008",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-018",
+       "wild-artifact-021",
+       "wild-artifact-025",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 20,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.766,
+    "cliffsDelta": 0.531
+   },
+   "univariate": {
+    "feature": "colon_density",
+    "positiveMean": 3.5646,
+    "negativeMean": 1.9724,
+    "positiveMedian": 3.2877,
+    "negativeMedian": 1.7907,
+    "rawAuc": 0.7734,
+    "orientedAuc": 0.7734,
+    "aucCiLow": 0.623,
+    "aucCiHigh": 0.884,
+    "direction": "higher",
+    "cliffsDelta": 0.5469,
+    "cohenD": 0.816,
+    "bestYouden": {
+     "threshold": 2.4735,
+     "tpr": 0.7188,
+     "fpr": 0.2,
+     "canonFp": 0.3776,
+     "canonFpCount": 37
+    },
+    "atFpr2": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 2.9703,
+     "tpr": 0.5625,
+     "fpr": 0.05,
+     "canonFp": 0.3367,
+     "canonFpCount": 33
+    },
+    "atFpr10": {
+     "threshold": 2.9703,
+     "tpr": 0.5625,
+     "fpr": 0.05,
+     "canonFp": 0.3367,
+     "canonFpCount": 33
+    }
+   }
+  },
+  {
+   "id": "doc-structured-bullet-document",
+   "kind": "composite",
+   "implementable": "markdown parse",
+   "aucFeature": "bullet_line_ratio",
+   "sketch": "at least 40% bullet lines, at least 4 headings, and at least 2 colons/100 words",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 13,
+      "total": 32,
+      "rate": 0.406,
+      "ids": [
+       "wild-artifact-002",
+       "wild-artifact-005",
+       "wild-artifact-006",
+       "wild-artifact-008",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-018",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 20,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.703,
+    "cliffsDelta": 0.406
+   },
+   "univariate": {
+    "feature": "bullet_line_ratio",
+    "positiveMean": 0.3984,
+    "negativeMean": 0.2069,
+    "positiveMedian": 0.4208,
+    "negativeMedian": 0.153,
+    "rawAuc": 0.7492,
+    "orientedAuc": 0.7492,
+    "aucCiLow": 0.5831,
+    "aucCiHigh": 0.8946,
+    "direction": "higher",
+    "cliffsDelta": 0.4984,
+    "cohenD": 0.894,
+    "bestYouden": {
+     "threshold": 0.35,
+     "tpr": 0.6875,
+     "fpr": 0.1,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    },
+    "atFpr2": {
+     "threshold": 0.8592,
+     "tpr": 0.0313,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0.5769,
+     "tpr": 0.2188,
+     "fpr": 0.05,
+     "canonFp": 0.0102,
+     "canonFpCount": 1
+    },
+    "atFpr10": {
+     "threshold": 0.35,
+     "tpr": 0.6875,
+     "fpr": 0.1,
+     "canonFp": 0.0612,
+     "canonFpCount": 6
+    }
+   }
+  },
+  {
+   "id": "doc-many-bullets",
+   "kind": "structural",
+   "implementable": "markdown parse",
+   "aucFeature": "bullet_count",
+   "sketch": "at least 25 bullet lines",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 11,
+      "total": 32,
+      "rate": 0.344,
+      "ids": [
+       "wild-artifact-002",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-018",
+       "wild-artifact-023",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 1,
+     "total": 20,
+     "rate": 0.05,
+     "ids": [
+      "human-doc-006"
+     ]
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.647,
+    "cliffsDelta": 0.294
+   },
+   "univariate": {
+    "feature": "bullet_count",
+    "positiveMean": 21.8438,
+    "negativeMean": 10.6,
+    "positiveMedian": 19,
+    "negativeMedian": 7,
+    "rawAuc": 0.7141,
+    "orientedAuc": 0.7141,
+    "aucCiLow": 0.5582,
+    "aucCiHigh": 0.8539,
+    "direction": "higher",
+    "cliffsDelta": 0.4281,
+    "cohenD": 0.748,
+    "bestYouden": {
+     "threshold": 16,
+     "tpr": 0.625,
+     "fpr": 0.2,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr2": {
+     "threshold": 54,
+     "tpr": 0.0625,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 28,
+     "tpr": 0.3438,
+     "fpr": 0.05,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr10": {
+     "threshold": 28,
+     "tpr": 0.3438,
+     "fpr": 0.05,
+     "canonFp": 0,
+     "canonFpCount": 0
+    }
+   }
+  },
+  {
+   "id": "doc-specific-scaffold",
+   "kind": "composite",
+   "implementable": "markdown parse + specificity counters",
+   "aucFeature": "specificity_density",
+   "sketch": "scaffold ratio at least 0.5, specificity at least 4/100 words, contractions below 0.3/100 words",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 9,
+      "total": 32,
+      "rate": 0.281,
+      "ids": [
+       "wild-artifact-005",
+       "wild-artifact-010",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-018",
+       "wild-artifact-021",
+       "wild-artifact-025"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 20,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.641,
+    "cliffsDelta": 0.281
+   },
+   "univariate": {
+    "feature": "specificity_density",
+    "positiveMean": 6.4721,
+    "negativeMean": 2.6299,
+    "positiveMedian": 4.9799,
+    "negativeMedian": 1.5228,
+    "rawAuc": 0.7484,
+    "orientedAuc": 0.7484,
+    "aucCiLow": 0.6077,
+    "aucCiHigh": 0.8688,
+    "direction": "higher",
+    "cliffsDelta": 0.4969,
+    "cohenD": 0.902,
+    "bestYouden": {
+     "threshold": 5.0607,
+     "tpr": 0.5,
+     "fpr": 0.1,
+     "canonFp": 0.2653,
+     "canonFpCount": 26
+    },
+    "atFpr2": {
+     "threshold": 10.9615,
+     "tpr": 0.25,
+     "fpr": 0,
+     "canonFp": 0.102,
+     "canonFpCount": 10
+    },
+    "atFpr5": {
+     "threshold": 7.1856,
+     "tpr": 0.4063,
+     "fpr": 0.05,
+     "canonFp": 0.1633,
+     "canonFpCount": 16
+    },
+    "atFpr10": {
+     "threshold": 5.0607,
+     "tpr": 0.5,
+     "fpr": 0.1,
+     "canonFp": 0.2653,
+     "canonFpCount": 26
+    }
+   }
+  },
+  {
+   "id": "doc-bold-label-bullet",
+   "kind": "structural",
+   "implementable": "regex markdown parse",
+   "aucFeature": "bold_label_bullet_ratio",
+   "sketch": "any non-checkbox bullet matching a bold label followed by a colon",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 5,
+      "total": 32,
+      "rate": 0.156,
+      "ids": [
+       "wild-artifact-015",
+       "wild-artifact-019",
+       "wild-artifact-024",
+       "wild-artifact-025",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 20,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.578,
+    "cliffsDelta": 0.156
+   },
+   "univariate": {
+    "feature": "bold_label_bullet_ratio",
+    "positiveMean": 0.0884,
+    "negativeMean": 0,
+    "positiveMedian": 0,
+    "negativeMedian": 0,
+    "rawAuc": 0.5781,
+    "orientedAuc": 0.5781,
+    "aucCiLow": 0.5313,
+    "aucCiHigh": 0.6488,
+    "direction": "higher",
+    "cliffsDelta": 0.1563,
+    "cohenD": 0.476,
+    "bestYouden": {
+     "threshold": 0.2353,
+     "tpr": 0.1563,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr2": {
+     "threshold": 0.2353,
+     "tpr": 0.1563,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 0.2353,
+     "tpr": 0.1563,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr10": {
+     "threshold": 0.2353,
+     "tpr": 0.1563,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    }
+   }
+  },
+  {
+   "id": "doc-numbered-instructions",
+   "kind": "composite",
+   "implementable": "markdown parse",
+   "aucFeature": "numbered_bullet_ratio",
+   "sketch": "at least 5 bullets with at least 30% numbered",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 3,
+      "total": 32,
+      "rate": 0.094,
+      "ids": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-009"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 1,
+     "total": 20,
+     "rate": 0.05,
+     "ids": [
+      "human-doc-011"
+     ]
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.522,
+    "cliffsDelta": 0.044
+   },
+   "univariate": {
+    "feature": "numbered_bullet_ratio",
+    "positiveMean": 0.1584,
+    "negativeMean": 0.0875,
+    "positiveMedian": 0,
+    "negativeMedian": 0,
+    "rawAuc": 0.6656,
+    "orientedAuc": 0.6656,
+    "aucCiLow": 0.553,
+    "aucCiHigh": 0.7805,
+    "direction": "higher",
+    "cliffsDelta": 0.3313,
+    "cohenD": 0.271,
+    "bestYouden": {
+     "threshold": 0.0833,
+     "tpr": 0.4688,
+     "fpr": 0.1,
+     "canonFp": 0.0408,
+     "canonFpCount": 4
+    },
+    "atFpr2": {
+     "threshold": 0,
+     "tpr": 0,
+     "fpr": 0,
+     "canonFp": 0,
+     "canonFpCount": 0
+    },
+    "atFpr5": {
+     "threshold": 1,
+     "tpr": 0.0625,
+     "fpr": 0.05,
+     "canonFp": 0.0408,
+     "canonFpCount": 4
+    },
+    "atFpr10": {
+     "threshold": 0.0833,
+     "tpr": 0.4688,
+     "fpr": 0.1,
+     "canonFp": 0.0408,
+     "canonFpCount": 4
+    }
+   }
+  },
+  {
+   "id": "doc-exploratory-union-upper-bound",
+   "kind": "upper-bound",
+   "implementable": "union of deterministic rules",
+   "aucFeature": null,
+   "sketch": "union of colon-dense scaffold, structured bullets, many bullets, and bold labels; same-data upper bound, not a validated production rule",
+   "evaluation": {
+    "positive": {
+     "artifactDocsAll": {
+      "count": 23,
+      "total": 32,
+      "rate": 0.719,
+      "ids": [
+       "wild-artifact-002",
+       "wild-artifact-003",
+       "wild-artifact-005",
+       "wild-artifact-006",
+       "wild-artifact-008",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-012",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-018",
+       "wild-artifact-019",
+       "wild-artifact-021",
+       "wild-artifact-023",
+       "wild-artifact-024",
+       "wild-artifact-025",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-031",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 1,
+     "total": 20,
+     "rate": 0.05,
+     "ids": [
+      "human-doc-006"
+     ]
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.835,
+    "cliffsDelta": 0.669
+   },
+   "univariate": null
+  }
+ ],
+ "lexicalCandidates": [
+  {
+   "id": "lexical-evidence",
+   "kind": "lexical",
+   "term": "evidence",
+   "comparison": "pr",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "agentPr": {
+      "count": 7,
+      "total": 22,
+      "rate": 0.318,
+      "ids": [
+       "wild-agent-002",
+       "wild-agent-006",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 42,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.659,
+    "cliffsDelta": 0.318
+   }
+  },
+  {
+   "id": "lexical-already",
+   "kind": "lexical",
+   "term": "already",
+   "comparison": "pr",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "agentPr": {
+      "count": 8,
+      "total": 22,
+      "rate": 0.364,
+      "ids": [
+       "wild-agent-003",
+       "wild-agent-011",
+       "wild-agent-012",
+       "wild-agent-013",
+       "wild-agent-014",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-025"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 1,
+     "total": 42,
+     "rate": 0.024,
+     "ids": [
+      "human-pr-031"
+     ]
+    },
+    "canon98": {
+     "count": 10,
+     "total": 98,
+     "rate": 0.102,
+     "ids": [
+      "prose-neg-doc-004",
+      "prose-neg-doc-017",
+      "prose-neg-doc-019",
+      "prose-neg-doc-024",
+      "prose-neg-doc-029",
+      "prose-neg-doc-035",
+      "prose-neg-diverse-007",
+      "prose-neg-diverse-012",
+      "prose-neg-diverse-029",
+      "prose-neg-diverse-031"
+     ]
+    },
+    "binaryAuc": 0.67,
+    "cliffsDelta": 0.34
+   }
+  },
+  {
+   "id": "lexical-summary",
+   "kind": "lexical",
+   "term": "summary",
+   "comparison": "pr",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "agentPr": {
+      "count": 11,
+      "total": 22,
+      "rate": 0.5,
+      "ids": [
+       "wild-agent-013",
+       "wild-agent-015",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-018",
+       "wild-agent-022",
+       "wild-agent-023",
+       "wild-agent-024",
+       "wild-agent-025",
+       "wild-agent-026",
+       "wild-agent-028"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 5,
+     "total": 42,
+     "rate": 0.119,
+     "ids": [
+      "human-pr-007",
+      "human-pr-008",
+      "human-pr-013",
+      "human-pr-014",
+      "human-pr-027"
+     ]
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.691,
+    "cliffsDelta": 0.381
+   }
+  },
+  {
+   "id": "lexical-adds",
+   "kind": "lexical",
+   "term": "adds",
+   "comparison": "pr",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "agentPr": {
+      "count": 10,
+      "total": 22,
+      "rate": 0.455,
+      "ids": [
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008",
+       "wild-agent-013",
+       "wild-agent-015",
+       "wild-agent-016",
+       "wild-agent-017",
+       "wild-agent-018",
+       "wild-agent-023",
+       "wild-agent-026"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 4,
+     "total": 42,
+     "rate": 0.095,
+     "ids": [
+      "human-pr-016",
+      "human-pr-028",
+      "human-pr-031",
+      "human-pr-032"
+     ]
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.68,
+    "cliffsDelta": 0.36
+   }
+  },
+  {
+   "id": "lexical-based",
+   "kind": "lexical",
+   "term": "based",
+   "comparison": "doc",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "artifactDocs": {
+      "count": 15,
+      "total": 30,
+      "rate": 0.5,
+      "ids": [
+       "wild-artifact-001",
+       "wild-artifact-003",
+       "wild-artifact-004",
+       "wild-artifact-005",
+       "wild-artifact-006",
+       "wild-artifact-013",
+       "wild-artifact-014",
+       "wild-artifact-015",
+       "wild-artifact-016",
+       "wild-artifact-017",
+       "wild-artifact-022",
+       "wild-artifact-023",
+       "wild-artifact-024",
+       "wild-artifact-028",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 2,
+     "total": 20,
+     "rate": 0.1,
+     "ids": [
+      "human-doc-003",
+      "human-doc-018"
+     ]
+    },
+    "canon98": {
+     "count": 7,
+     "total": 98,
+     "rate": 0.071,
+     "ids": [
+      "prose-neg-doc-008",
+      "prose-neg-doc-017",
+      "prose-neg-doc-018",
+      "prose-neg-doc-026",
+      "prose-neg-doc-044",
+      "prose-neg-diverse-001",
+      "prose-neg-diverse-033"
+     ]
+    },
+    "binaryAuc": 0.7,
+    "cliffsDelta": 0.4
+   }
+  },
+  {
+   "id": "lexical-the-repository",
+   "kind": "lexical",
+   "term": "the repository",
+   "comparison": "doc",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "artifactDocs": {
+      "count": 10,
+      "total": 30,
+      "rate": 0.333,
+      "ids": [
+       "wild-artifact-002",
+       "wild-artifact-004",
+       "wild-artifact-006",
+       "wild-artifact-008",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-011",
+       "wild-artifact-023",
+       "wild-artifact-029",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 1,
+     "total": 20,
+     "rate": 0.05,
+     "ids": [
+      "human-doc-004"
+     ]
+    },
+    "canon98": {
+     "count": 2,
+     "total": 98,
+     "rate": 0.02,
+     "ids": [
+      "prose-neg-doc-002",
+      "prose-neg-doc-025"
+     ]
+    },
+    "binaryAuc": 0.642,
+    "cliffsDelta": 0.283
+   }
+  },
+  {
+   "id": "lexical-management",
+   "kind": "lexical",
+   "term": "management",
+   "comparison": "doc",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "artifactDocs": {
+      "count": 10,
+      "total": 30,
+      "rate": 0.333,
+      "ids": [
+       "wild-artifact-005",
+       "wild-artifact-006",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-011",
+       "wild-artifact-014",
+       "wild-artifact-022",
+       "wild-artifact-028",
+       "wild-artifact-030",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 20,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.667,
+    "cliffsDelta": 0.333
+   }
+  },
+  {
+   "id": "lexical-clone-the-repository",
+   "kind": "lexical",
+   "term": "clone the repository",
+   "comparison": "doc",
+   "implementable": "zero-dep regex",
+   "evaluation": {
+    "positive": {
+     "artifactDocs": {
+      "count": 6,
+      "total": 30,
+      "rate": 0.2,
+      "ids": [
+       "wild-artifact-004",
+       "wild-artifact-006",
+       "wild-artifact-009",
+       "wild-artifact-010",
+       "wild-artifact-011",
+       "wild-artifact-032"
+      ]
+     }
+    },
+    "matchedNegative": {
+     "count": 0,
+     "total": 20,
+     "rate": 0,
+     "ids": []
+    },
+    "canon98": {
+     "count": 0,
+     "total": 98,
+     "rate": 0,
+     "ids": []
+    },
+    "binaryAuc": 0.6,
+    "cliffsDelta": 0.2
+   }
+  }
+ ]
+}

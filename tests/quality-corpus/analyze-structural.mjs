@@ -6,6 +6,7 @@ import { dirname, join } from "node:path"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT_JSON = join(HERE, "structural-analysis.json")
+const OUT_FEATURES = join(HERE, "structural-document-features.json")
 const OUT_MD = join(HERE, "structural-analysis.md")
 const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu
 const ASCII_WORD_RE = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g
@@ -26,7 +27,9 @@ function stripAgentAttribution(entry) {
     if (/devin review found nothing|devin is fixing|follow devin'?s work|findings?\]\([^\n]*app\.devin\.ai\/review|for you to triage/i.test(line)) return false
     return true
   })
-  return { ...entry, lines }
+  const cleaned = [...lines]
+  while (cleaned.length > 0 && (/^\s*$/.test(cleaned.at(-1)) || /^\s*-{3,}\s*$/.test(cleaned.at(-1)))) cleaned.pop()
+  return { ...entry, lines: cleaned }
 }
 
 function stripArtifactEvidence(entry) {
@@ -511,7 +514,9 @@ function loadCohorts() {
   const docRegisters = new Set(["docs", "readme", "international-docs", "marketing", "conversational-docs"])
   const englishPr = (entry) => entry.register === "pr-body" && entry.lang === "en" && englishFunctionRatio(entry) >= 0.07
   const humanPr = humanPrs.filter((entry) => entry.lang === "en")
+  const agentPrAll = agent.filter((entry) => entry.register === "pr-body")
   const agentPr = agent.filter(englishPr)
+  const artifactDocsAll = artifacts
   const artifactDocs = artifacts.filter((entry) => entry.lang === "en")
   const humanDocs = humanDocuments.filter((entry) => entry.lang === "en")
   const humanDocExcerpts = negatives.filter((entry) => entry.lang === "en" && docRegisters.has(entry.register))
@@ -522,11 +527,15 @@ function loadCohorts() {
   }
   const strictTemplate = (entry) => /what kind of change does this pr|pr checklist|\|\s*q\s*\|/i.test(entry.lines.join("\n"))
   return {
+    agentPrAll,
     agentPr,
+    agentPrAllCopilot: agentPrAll.filter((entry) => entry.wild.agent === "copilot-swe-agent"),
+    agentPrAllDevin: agentPrAll.filter((entry) => entry.wild.agent === "devin-ai-integration"),
     agentPrCopilot: agentPr.filter((entry) => entry.wild?.agent === "copilot-swe-agent"),
     agentPrDevin: agentPr.filter((entry) => entry.wild?.agent === "devin-ai-integration"),
     humanPr,
     humanPrTemplateLight: humanPr.filter((entry) => !strictTemplate(entry)),
+    artifactDocsAll,
     artifactDocs,
     humanDocs,
     humanDocExcerpts,
@@ -556,11 +565,13 @@ function main() {
   const cohorts = loadCohorts()
   const comparisons = {
     prBody: [cohorts.agentPr, cohorts.humanPr],
+    prBodyAllLanguages: [cohorts.agentPrAll, cohorts.humanPr],
     prBodyCopilot: [cohorts.agentPrCopilot, cohorts.humanPr],
     prBodyDevin: [cohorts.agentPrDevin, cohorts.humanPr],
     prBodyTemplateLightHuman: [cohorts.agentPr, cohorts.humanPrTemplateLight],
     prBodyLengthOverlap: [cohorts.prLengthPositive, cohorts.prLengthNegative],
     artifactDocs: [cohorts.artifactDocs, cohorts.humanDocs],
+    artifactDocsAllLanguages: [cohorts.artifactDocsAll, cohorts.humanDocs],
     artifactDocsExcerptNegatives: [cohorts.artifactDocs, cohorts.humanDocExcerpts],
     artifactDocsLengthOverlap: [cohorts.artifactLengthPositive, cohorts.artifactLengthNegative],
   }
@@ -572,8 +583,13 @@ function main() {
     rankings,
   }
   writeFileSync(OUT_JSON, JSON.stringify(out, null, 1) + "\n")
+  const featureCohorts = {}
+  for (const name of ["agentPrAll", "agentPr", "agentPrAllCopilot", "agentPrAllDevin", "agentPrCopilot", "agentPrDevin", "humanPr", "humanPrTemplateLight", "artifactDocsAll", "artifactDocs", "humanDocs", "humanDocExcerpts", "canon98"]) {
+    featureCohorts[name] = cohorts[name].map((entry) => ({ id: entry.id, register: entry.register, provenance: entry.provenance, features: analyzeEntry(entry) }))
+  }
+  writeFileSync(OUT_FEATURES, JSON.stringify({ generatedBy: out.generatedBy, cohorts: featureCohorts }, null, 1) + "\n")
   writeFileSync(OUT_MD, markdown(out) + "\n")
-  console.log(`structural-analysis.json/md written; cohorts ${JSON.stringify(out.cohortCounts)}`)
+  console.log(`structural-analysis.json/md/features written; cohorts ${JSON.stringify(out.cohortCounts)}`)
 }
 
 main()

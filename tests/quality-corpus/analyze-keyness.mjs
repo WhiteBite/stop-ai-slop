@@ -46,7 +46,9 @@ function stripAgentAttribution(entry) {
     if (/devin review found nothing|devin is fixing|follow devin'?s work|findings?\]\([^\n]*app\.devin\.ai\/review|for you to triage/i.test(line)) return false
     return true
   })
-  return { ...entry, lines }
+  const cleaned = [...lines]
+  while (cleaned.length > 0 && (/^\s*$/.test(cleaned.at(-1)) || /^\s*-{3,}\s*$/.test(cleaned.at(-1)))) cleaned.pop()
+  return { ...entry, lines: cleaned }
 }
 
 function stripArtifactEvidence(entry) {
