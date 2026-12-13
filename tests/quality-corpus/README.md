@@ -13,6 +13,8 @@ node tests/quality-corpus/extract-prose-negatives.mjs  # network refresh of pinn
 node tests/quality-corpus/build-corpus.mjs  # merge fragments + synthetic.mjs -> corpus.json
 node tests/quality-corpus/score.mjs         # report comment and prose metrics
 node tests/quality-corpus/score-prose.mjs   # prose report: rules + rhythm separation
+node tests/quality-corpus/extract-external-validation.mjs  # network refresh of compact RAID/HC3 sample
+node tests/quality-corpus/score-external.mjs --write       # external validation measurement
 node tests/quality-corpus/build-corpus.mjs --check  # corpus.json in sync with sources
 node tests/quality-corpus/score.mjs --check         # comment-corpus gate
 node tests/quality-corpus/score-prose.mjs --check   # prose regression gate
@@ -72,6 +74,12 @@ together.
   for use as a human-prose negative, though provenance is not authorship proof.
   The normal bench SHAs are late-2024 snapshots, so the prose extractor uses
   older tags in the same repositories rather than the bench SHAs themselves.
+- `external:raid-train:<id>` — a compact stratified sample from RAID train
+  (`liamdugan/raid`, MIT), attack=`none`, fetched through the Hugging Face
+  dataset-viewer API. The committed 514-document external corpus also uses HC3.
+- `external:hc3:<domain>:<line>:<cohort>` — English human/ChatGPT comparison
+  answers from `Hello-SimpleAI/HC3` (CC-BY-SA-4.0). Extraction keeps only the
+  sampled answers, not the multi-megabyte source JSONL files.
 
 Two committed files are labeled `clean` for `vend/bidi-controls` on purpose:
 `\u`-escape or char-class text inside string literals (a fixture generator and
