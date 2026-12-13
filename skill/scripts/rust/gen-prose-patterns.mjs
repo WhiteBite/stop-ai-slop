@@ -4,7 +4,7 @@ import * as prose from "../src/layers/prose/checks.mjs"
 import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../crates/slop-prose/src/patterns.rs", import.meta.url))
-const names = ["PROSE_EXT_RE", "CHANGELOG_FILE_RE", "ALLOW_PROSE_RE", "DIFF_ANCHORED_RE", "HYPE_WORDS_RE", "PR_TEMPLATE_RE", "PR_FILLER_RE", "PR_UNVERIFIED_PASS_RE", "PR_CMD_EVIDENCE_RE", "AI_URL_RE", "AI_UTM_RE", "MD_IMAGE_RESIDUE_RE", "MD_LINK_RESIDUE_RE", "PLAIN_RESIDUE_FILE_RE", "RST_FILE_RE", "RU_NOUN_CHAIN_SUFFIX_RE", "WORD_TOKEN_RE", "RU_TYPOGRAPHY_QUOTE_SPAN_RE", "RU_TYPOGRAPHY_DASH_RE", "RU_TYPOGRAPHY_DECIMAL_RE", "RU_TYPOGRAPHY_DECIMAL_UNIT_RE"]
+const names = ["PROSE_EXT_RE", "CHANGELOG_FILE_RE", "ALLOW_PROSE_RE", "DIFF_ANCHORED_RE", "HYPE_WORDS_RE", "PR_TEMPLATE_RE", "PR_FILLER_RE", "PR_UNVERIFIED_PASS_RE", "PR_CMD_EVIDENCE_RE", "AI_URL_RE", "AI_UTM_RE", "MD_IMAGE_RESIDUE_RE", "MD_LINK_RESIDUE_RE", "PLAIN_RESIDUE_FILE_RE", "RST_FILE_RE", "RU_NOUN_CHAIN_SUFFIX_RE", "WORD_TOKEN_RE", "RU_TYPOGRAPHY_QUOTE_SPAN_RE", "RU_TYPOGRAPHY_DASH_RE", "RU_TYPOGRAPHY_DECIMAL_RE", "RU_TYPOGRAPHY_DECIMAL_UNIT_RE", "RU_TYPOGRAPHY_UNIT_TOKEN_RE"]
 const item = (re) => `(${JSON.stringify(re.source)}, ${JSON.stringify(re.flags)})`
 const single = names.map((name) => `#[rustfmt::skip]\npub const ${name}: (&str, &str) = ${item(prose[name])};`)
 const arrays = ["EN_RHETORIC_PATTERNS", "RU_RHETORIC_PATTERNS", "CHAT_ARTIFACT_PATTERNS", "AI_FINGERPRINT_PATTERNS"].map((name) => `#[rustfmt::skip]\npub const ${name}: &[(&str, &str, &str)] = &[${prose[name].map(({ tag, re }) => `(${JSON.stringify(tag)}, ${JSON.stringify(re.source)}, ${JSON.stringify(re.flags)})`).join(", ")}];`)

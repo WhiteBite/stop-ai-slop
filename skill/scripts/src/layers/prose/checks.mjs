@@ -410,6 +410,8 @@ export function computeAggregateProseScore(maskedLines) {
 
 const CYRILLIC_CHAR_RE = /[А-Яа-яЁё]/
 const LATIN_CHAR_RE = /[A-Za-z]/
+const LATIN_HOMOGLYPH_RE = /[AaBCcEeHhKkMmOoPpTXxYy]/
+export const RU_TYPOGRAPHY_UNIT_TOKEN_RE = /^(?:[mмkкMМGГ]?[AА][hч]?|[mмkкMМGГ]?[PР][aа]|[mмkк]?[TТ]л|[mмkк]?[OО]м|[mмkк]?[HН]|[kк]?W[hч]|[kк]?[VВ][AА]|[kк]?[VВ][aа][rр])$/u
 const CODEISH_QUOTE_CHAR_RE = /[\\/_=<>{}[\]]/
 
 function maskTypographyProseLine(line) {
@@ -523,6 +525,27 @@ function computeRuDecimalTypography(entries, lines) {
   return { count, firstIdx }
 }
 
+function computeRuLatinHomoglyphTypography(entries, lines) {
+  if (computeRuTypographyInput(entries, lines) === null) return null
+  let count = 0
+  let firstIdx = null
+  const examples = []
+  const seen = new Set()
+  for (const entry of entries) {
+    for (const token of entry.masked.match(WORD_TOKEN_RE) ?? []) {
+      if (!CYRILLIC_CHAR_RE.test(token) || !LATIN_HOMOGLYPH_RE.test(token) || RU_TYPOGRAPHY_UNIT_TOKEN_RE.test(token)) continue
+      count++
+      if (firstIdx === null) firstIdx = entry.idx
+      if (!seen.has(token) && examples.length < 3) {
+        seen.add(token)
+        examples.push(token)
+      }
+    }
+  }
+  if (count === 0) return null
+  return { count, firstIdx, examples }
+}
+
 export function computeDocumentFindings(rel, entries, lines, fileAllows) {
   const findings = []
   if (entries.length === 0) return findings
@@ -584,6 +607,14 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
       "prose/ru-typography",
       decimals.firstIdx,
       `ru-decimal-points: ${decimals.count} decimal points before Cyrillic units in Russian prose (>= ${RU_TYPOGRAPHY_MIN_DECIMALS} across ${RU_TYPOGRAPHY_MIN_DECIMAL_LINES} lines); use decimal comma`,
+    )
+  }
+  const homoglyphs = computeRuLatinHomoglyphTypography(entries, lines)
+  if (homoglyphs !== null) {
+    pushDoc(
+      "prose/ru-typography",
+      homoglyphs.firstIdx,
+      `ru-latin-homoglyphs: ${homoglyphs.count} mixed Cyrillic/Latin tokens in Russian prose: ${homoglyphs.examples.join(",")}`,
     )
   }
 

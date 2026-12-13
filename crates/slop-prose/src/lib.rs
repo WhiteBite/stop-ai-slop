@@ -94,6 +94,7 @@ pattern!(ru_typography_quote_span, RU_TYPOGRAPHY_QUOTE_SPAN_RE);
 pattern!(ru_typography_dash, RU_TYPOGRAPHY_DASH_RE);
 pattern!(ru_typography_decimal, RU_TYPOGRAPHY_DECIMAL_RE);
 pattern!(ru_typography_decimal_unit, RU_TYPOGRAPHY_DECIMAL_UNIT_RE);
+pattern!(ru_typography_unit_token, RU_TYPOGRAPHY_UNIT_TOKEN_RE);
 local!(inline_code, r"`[^`]*`");
 local!(inline_code_nonempty, r"`[^`]+`");
 local!(url, r"https?://\S+");
@@ -211,6 +212,15 @@ fn contains_cyrillic(text: &str) -> bool {
 }
 fn contains_latin(text: &str) -> bool {
     text.chars().any(|ch| ch.is_ascii_alphabetic())
+}
+fn contains_latin_homoglyph(text: &str) -> bool {
+    text.chars().any(|ch| {
+        matches!(
+            ch,
+            'A' | 'a' | 'B' | 'C' | 'c' | 'E' | 'e' | 'H' | 'h' | 'K' | 'k' | 'M' | 'm' | 'O'
+                | 'o' | 'P' | 'p' | 'T' | 'X' | 'x' | 'Y' | 'y'
+        )
+    })
 }
 fn contains_codeish_quote_char(text: &str) -> bool {
     text.chars()
@@ -344,6 +354,32 @@ fn compute_ru_decimal_typography(entries: &[(usize, String)], lines: &[&str]) ->
         return None;
     }
     first_idx.map(|idx| (idx, count))
+}
+fn compute_ru_latin_homoglyph_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize, Vec<String>)> {
+    ru_typography_input(entries, lines)?;
+    let mut count = 0usize;
+    let mut first_idx = None;
+    let mut examples = Vec::new();
+    let mut seen = HashSet::new();
+    for (idx, masked) in entries {
+        for token in tokens(masked) {
+            if !contains_cyrillic(&token) || !contains_latin_homoglyph(&token) || matches(ru_typography_unit_token(), &token) {
+                continue;
+            }
+            count += 1;
+            if first_idx.is_none() {
+                first_idx = Some(*idx);
+            }
+            if !seen.contains(&token) && examples.len() < 3 {
+                seen.insert(token.clone());
+                examples.push(token);
+            }
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    first_idx.map(|idx| (idx, count, examples))
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AllowKind {
@@ -1196,6 +1232,20 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                     "ru-decimal-points: {count} decimal points before Cyrillic units in Russian prose (>= {} across {} lines); use decimal comma",
                     patterns::RU_TYPOGRAPHY_MIN_DECIMALS,
                     patterns::RU_TYPOGRAPHY_MIN_DECIMAL_LINES
+                ),
+            );
+        }
+        if let Some((idx, count, examples)) = compute_ru_latin_homoglyph_typography(&prose_entries, &lines) {
+            push(
+                &mut findings,
+                &rel,
+                &lines,
+                &file,
+                "prose/ru-typography",
+                idx,
+                format!(
+                    "ru-latin-homoglyphs: {count} mixed Cyrillic/Latin tokens in Russian prose: {}",
+                    examples.join(",")
                 ),
             );
         }

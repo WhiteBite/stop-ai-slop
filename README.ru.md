@@ -493,7 +493,7 @@ on: pull_request:
             base: ${{ github.base_ref }}
 ```
 
-Action сам подтягивает базовый реф, поэтому стандартного shallow checkout достаточно; `strict: "true"` включает режим warnings-as-errors; `format: "json"` или `format: "sarif"` переключает вывод action на машиночитаемый формат (см. «Форматы вывода»). Action падает с явной ошибкой, когда базовый реф не резолвится (push-событие без входa base), вместо скана пустого диффа — используйте `pull_request` или передавайте base явно. Вход `annotations` (по умолчанию `"true"`) добавляет `--annotations` к скану в text-формате: каждая находка дополнительно печатается workflow-командой GitHub Actions (`::error file=<rel>,line=<n>::…` / `::warning …`) и подсвечивается прямо в диффе PR; при `format: "json"` или `"sarif"` флаг ничего не меняет.
+Action сам подтягивает базовый реф, поэтому стандартного shallow checkout достаточно; `strict: "true"` включает режим warnings-as-errors; `format: "json"` или `format: "sarif"` переключает вывод action на машиночитаемый формат (см. «Форматы вывода»). Action падает с явной ошибкой, когда базовый реф не резолвится (push-событие без входа base), вместо скана пустого диффа — используйте `pull_request` или передавайте base явно. Вход `annotations` (по умолчанию `"true"`) добавляет `--annotations` к скану в text-формате: каждая находка дополнительно печатается workflow-командой GitHub Actions (`::error file=<rel>,line=<n>::…` / `::warning …`) и подсвечивается прямо в диффе PR; при `format: "json"` или `"sarif"` флаг ничего не меняет.
 
 ## Установка agent-скилла
 
