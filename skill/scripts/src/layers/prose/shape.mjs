@@ -163,5 +163,8 @@ export function computeProseShapeFeatures(inputLines) {
 export function evaluatePrShape(features) {
   const signals = []
   if (features.canonical_pr_heading_count >= 1 && features.bullet_count >= 4 && features.pronoun_density < 1) signals.push("scaffolded-impersonal-bullets")
+  if (features.bullet_count >= 3 && features.semicolon_density >= 1) signals.push("semicolon-dense-bullets")
+  if (features.bold_label_bullet_ratio > 0) signals.push("bold-label-bullets")
+  if (features.bullet_count >= 4 && features.bullet_terminal_period_ratio >= 0.8 && features.bullet_parallel_start_ratio >= 0.3) signals.push("terminal-parallel-bullets")
   return signals
 }

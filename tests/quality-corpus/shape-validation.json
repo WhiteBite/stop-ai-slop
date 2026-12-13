@@ -1383,12 +1383,17 @@
   "prose/pr-shape": {
    "positives": {
     "all": {
-     "hits": 17,
+     "hits": 23,
      "total": 26,
-     "rate": 0.6538461538461539,
+     "rate": 0.8846153846153846,
      "hitIds": [
       "wild-agent-001",
+      "wild-agent-002",
+      "wild-agent-003",
+      "wild-agent-005",
       "wild-agent-006",
+      "wild-agent-007",
+      "wild-agent-008",
       "wild-agent-009",
       "wild-agent-011",
       "wild-agent-012",
@@ -1396,6 +1401,7 @@
       "wild-agent-014",
       "wild-agent-016",
       "wild-agent-017",
+      "wild-agent-018",
       "wild-agent-019",
       "wild-agent-021",
       "wild-agent-022",
@@ -1407,26 +1413,32 @@
      ]
     },
     "dev": {
-     "hits": 8,
+     "hits": 12,
      "total": 13,
-     "rate": 0.6153846153846154,
+     "rate": 0.9230769230769231,
      "hitIds": [
+      "wild-agent-005",
+      "wild-agent-007",
+      "wild-agent-008",
       "wild-agent-009",
       "wild-agent-011",
       "wild-agent-012",
       "wild-agent-013",
       "wild-agent-017",
+      "wild-agent-018",
       "wild-agent-019",
       "wild-agent-023",
       "wild-agent-024"
      ]
     },
     "holdout": {
-     "hits": 9,
+     "hits": 11,
      "total": 13,
-     "rate": 0.6923076923076923,
+     "rate": 0.8461538461538461,
      "hitIds": [
       "wild-agent-001",
+      "wild-agent-002",
+      "wild-agent-003",
       "wild-agent-006",
       "wild-agent-014",
       "wild-agent-016",
@@ -1441,35 +1453,46 @@
    "positiveActors": {
     "copilot-swe-agent": {
      "all": {
-      "hits": 2,
+      "hits": 7,
       "total": 8,
-      "rate": 0.25,
+      "rate": 0.875,
       "hitIds": [
        "wild-agent-001",
-       "wild-agent-006"
+       "wild-agent-002",
+       "wild-agent-003",
+       "wild-agent-005",
+       "wild-agent-006",
+       "wild-agent-007",
+       "wild-agent-008"
       ]
      },
      "dev": {
-      "hits": 0,
+      "hits": 3,
       "total": 4,
-      "rate": 0,
-      "hitIds": []
+      "rate": 0.75,
+      "hitIds": [
+       "wild-agent-005",
+       "wild-agent-007",
+       "wild-agent-008"
+      ]
      },
      "holdout": {
-      "hits": 2,
+      "hits": 4,
       "total": 4,
-      "rate": 0.5,
+      "rate": 1,
       "hitIds": [
        "wild-agent-001",
+       "wild-agent-002",
+       "wild-agent-003",
        "wild-agent-006"
       ]
      }
     },
     "devin-ai-integration": {
      "all": {
-      "hits": 15,
+      "hits": 16,
       "total": 18,
-      "rate": 0.8333333333333334,
+      "rate": 0.8888888888888888,
       "hitIds": [
        "wild-agent-009",
        "wild-agent-011",
@@ -1478,6 +1501,7 @@
        "wild-agent-014",
        "wild-agent-016",
        "wild-agent-017",
+       "wild-agent-018",
        "wild-agent-019",
        "wild-agent-021",
        "wild-agent-022",
@@ -1489,15 +1513,16 @@
       ]
      },
      "dev": {
-      "hits": 8,
+      "hits": 9,
       "total": 9,
-      "rate": 0.8888888888888888,
+      "rate": 1,
       "hitIds": [
        "wild-agent-009",
        "wild-agent-011",
        "wild-agent-012",
        "wild-agent-013",
        "wild-agent-017",
+       "wild-agent-018",
        "wild-agent-019",
        "wild-agent-023",
        "wild-agent-024"

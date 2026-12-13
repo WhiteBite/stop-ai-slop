@@ -26,13 +26,13 @@ Positive rows are agent-written PR bodies; matched negatives are pre-2022 human 
 | pr-evidence-specificity | 5/13 (38.5%) | 5/13 (38.5%) | 1/21 (4.8%) | 1/21 (4.8%) | 0/51 (0.0%) | 0/47 (0.0%) | evidence lexicon at least 0.5/100 words plus specificity at least 5/100 words; not shipped because human PR FP exists |
 | pr-agent-shape-score | 10/13 (76.9%) | 12/13 (92.3%) | 6/21 (28.6%) | 2/21 (9.5%) | 1/51 (2.0%) | 0/47 (0.0%) | canonical headings + bold-label ratio + terminal-bullet ratio + half evidence density, threshold 2; rejected for human PR FP |
 | pr-exploratory-union-upper-bound | 12/13 (92.3%) | 11/13 (84.6%) | 0/21 (0.0%) | 0/21 (0.0%) | 0/51 (0.0%) | 0/47 (0.0%) | same-cohort union upper bound, not a production rule |
-| production: prose/pr-shape | 8/13 (61.5%) | 9/13 (69.2%) | 0/21 (0.0%) | 0/21 (0.0%) | 0/51 (0.0%) | 0/47 (0.0%) | production advisory rule |
+| production: prose/pr-shape | 12/13 (92.3%) | 11/13 (84.6%) | 0/21 (0.0%) | 0/21 (0.0%) | 0/51 (0.0%) | 0/47 (0.0%) | production advisory rule |
 
 ## Production PR actor split
 
 | signal | copilot-swe-agent dev | copilot-swe-agent holdout | devin-ai-integration dev | devin-ai-integration holdout |
 | --- | --- | --- | --- | --- |
-| production: prose/pr-shape | 0/4 (0.0%) | 2/4 (50.0%) | 8/9 (88.9%) | 7/9 (77.8%) |
+| production: prose/pr-shape | 3/4 (75.0%) | 4/4 (100.0%) | 9/9 (100.0%) | 7/9 (77.8%) |
 
 ## Artifact document signals
 

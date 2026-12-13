@@ -2910,8 +2910,8 @@ pub static RULE_TEXTS: &[RuleText] = &[
         harness: true,
         diff_only: false,
         ru: TextFields {
-            message: "структурная сигнатура агентского PR: канонический scaffold и ровные безличные буллеты",
-            why: "В wild-корпусе агентские PR часто воспроизводят узкий шаблон ревью-артефакта: канонические Summary/What/Why/Validation секции плюс ровные безличные буллеты. Это статистическая форма, а не доказательство авторства.",
+            message: "структурная сигнатура агентского PR: scaffold, безличные параллельные буллеты, semicolon-compaction или bold-label таксономия",
+            why: "В wild-корпусе Copilot чаще воспроизводит bold-label и одинаково завершённые буллеты, а Devin — канонический scaffold и плотные конструкции с точкой с запятой. Это статистическая форма, а не доказательство авторства.",
             instead: "не маскировать форму: оставить только пункты, которые описывают реальное изменение и проверку, а шаблонные секции без содержания удалить",
             write: "короткий предметный PR: мотивация, конкретные изменения, честная проверка с командой и ограничениями",
             ignore_when: "репозиторий предписывает заполненный PR template, а буллеты содержат реальную reviewer-информацию",
@@ -2930,8 +2930,8 @@ pub static RULE_TEXTS: &[RuleText] = &[
             ],
         },
         en: TextFields {
-            message: "structural agent-PR signature: canonical scaffold with uniformly impersonal bullets",
-            why: "Wild agent-authored PRs often reproduce a narrow review-artifact template: canonical Summary/What/Why/Validation sections plus uniform impersonal bullets. This is statistical shape evidence, not proof of authorship.",
+            message: "structural agent-PR signature: scaffold, impersonal parallel bullets, semicolon compaction, or bold-label taxonomy",
+            why: "In the wild corpus Copilot more often reproduces bold-label and uniformly terminated bullets, while Devin reproduces canonical scaffolds and semicolon-dense compaction. This is statistical shape evidence, not proof of authorship.",
             instead: "do not camouflage the form: keep only bullets that describe real changes and verification, and remove template sections that carry no content",
             write: "a concise substantive PR: motivation, concrete changes, and honest verification with commands and limitations",
             ignore_when: "the repository mandates a filled PR template and the bullets carry real reviewer-facing information",
