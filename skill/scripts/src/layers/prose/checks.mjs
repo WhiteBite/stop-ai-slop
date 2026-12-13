@@ -60,9 +60,12 @@ export const RU_DENSITY_PATTERNS = [
 ]
 
 export const RU_TYPOGRAPHY_QUOTE_SPAN_RE = /"[^"\n]{1,120}"/g
+export const RU_TYPOGRAPHY_DASH_RE = /[а-яё]\s+-\s+(?=[а-яё])/g
 export const RU_TYPOGRAPHY_MIN_CYRILLIC_WORDS = 8
 export const RU_TYPOGRAPHY_MIN_QUOTE_SPANS = 3
 export const RU_TYPOGRAPHY_MIN_QUOTE_LINES = 2
+export const RU_TYPOGRAPHY_MIN_DASHES = 3
+export const RU_TYPOGRAPHY_MIN_DASH_LINES = 2
 
 export const LEXICON_VALIDATED_AT = "2026-12-12"
 export const EN_LEXICAL_VOCABULARY = [
@@ -452,10 +455,17 @@ function computeRuNounChainHits(entries) {
   return hits
 }
 
-function computeRuStraightQuoteTypography(entries, lines) {
+function computeRuTypographyInput(entries, lines) {
   const typEntries = entries.map((entry) => ({ idx: entry.idx, masked: maskTypographyProseLine(lines[entry.idx] ?? "") }))
   const scripts = countWordScripts(typEntries.map((entry) => entry.masked).join("\n"))
   if (scripts.cyrillic < RU_TYPOGRAPHY_MIN_CYRILLIC_WORDS || scripts.cyrillic < scripts.latin) return null
+  return { typEntries, scripts }
+}
+
+function computeRuStraightQuoteTypography(entries, lines) {
+  const input = computeRuTypographyInput(entries, lines)
+  if (input === null) return null
+  const { typEntries } = input
   let count = 0
   let firstIdx = null
   let hasMultiword = false
@@ -469,7 +479,24 @@ function computeRuStraightQuoteTypography(entries, lines) {
     if (candidates.some((candidate) => candidate.multiword)) hasMultiword = true
   }
   if (count < RU_TYPOGRAPHY_MIN_QUOTE_SPANS || quoteLines.size < RU_TYPOGRAPHY_MIN_QUOTE_LINES || !hasMultiword) return null
-  return { count, firstIdx, cyrillic: scripts.cyrillic, latin: scripts.latin }
+  return { count, firstIdx, cyrillic: input.scripts.cyrillic, latin: input.scripts.latin }
+}
+
+function computeRuSpacedDashTypography(entries, lines) {
+  const input = computeRuTypographyInput(entries, lines)
+  if (input === null) return null
+  let count = 0
+  let firstIdx = null
+  const dashLines = new Set()
+  for (const entry of input.typEntries) {
+    const lineCount = (entry.masked.match(RU_TYPOGRAPHY_DASH_RE) ?? []).length
+    if (lineCount === 0) continue
+    count += lineCount
+    dashLines.add(entry.idx)
+    if (firstIdx === null) firstIdx = entry.idx
+  }
+  if (count < RU_TYPOGRAPHY_MIN_DASHES || dashLines.size < RU_TYPOGRAPHY_MIN_DASH_LINES) return null
+  return { count, firstIdx }
 }
 
 export function computeDocumentFindings(rel, entries, lines, fileAllows) {
@@ -517,6 +544,14 @@ export function computeDocumentFindings(rel, entries, lines, fileAllows) {
       "prose/ru-typography",
       straightQuotes.firstIdx,
       `ru-straight-quotes: ${straightQuotes.count} straight-quoted Cyrillic spans in Russian prose (>= ${RU_TYPOGRAPHY_MIN_QUOTE_SPANS} across ${RU_TYPOGRAPHY_MIN_QUOTE_LINES} lines); use «ёлочки»`,
+    )
+  }
+  const spacedDashes = computeRuSpacedDashTypography(entries, lines)
+  if (spacedDashes !== null) {
+    pushDoc(
+      "prose/ru-typography",
+      spacedDashes.firstIdx,
+      `ru-hyphen-dashes: ${spacedDashes.count} spaced hyphens used as dashes in Russian prose (>= ${RU_TYPOGRAPHY_MIN_DASHES} across ${RU_TYPOGRAPHY_MIN_DASH_LINES} lines); use «—»`,
     )
   }
 

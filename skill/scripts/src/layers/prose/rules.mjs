@@ -111,13 +111,13 @@ export const PROSE_RULES = [
     id: "prose/ru-typography",
     layer: "prose",
     severity: "warning",
-    message: "английская типографика в русской прозе (прямые кавычки вместо «ёлочек»)",
-    why: "Модель часто набирает русский текст по английской типографской норме. Одиночные прямые кавычки бывают осознанным проектным соглашением, поэтому сигнал срабатывает только на повторяющемся паттерне в явно русской прозе.",
-    instead: "заменить парные прямые кавычки на «ёлочки» в бегущем русском тексте, сохранив код, команды и машинные значения как есть",
-    write: "русская проза с «парными кавычками»; технические значения остаются в бэктиках или кодовых блоках",
-    ignoreWhen: "проект сознательно требует straight quotes, цитируется машинный вывод или значение живёт в коде/бэктиках",
-    doNot: "Не заменяйте кавычки внутри команд, кодовых блоков, URL и machine-readable значений.",
-    ifBlocked: "Если straight quotes — зафиксированное соглашение проекта, подавите правило через `<!-- slop-allow: prose/ru-typography -->`.",
+    message: "английская типографика в русской прозе (прямые кавычки вместо «ёлочек», дефис вместо тире)",
+    why: "Модель часто набирает русский текст по английской типографской норме. Одиночные прямые кавычки или дефисы бывают осознанным проектным соглашением и неформальным авторским стилем, поэтому сигнал срабатывает только на повторяющемся паттерне в явно русской прозе.",
+    instead: "заменить парные прямые кавычки на «ёлочки», а дефис между частями предложения на тире в бегущем русском тексте, сохранив код, команды и машинные значения как есть",
+    write: "русская проза с «парными кавычками» и тире; технические значения остаются в бэктиках или кодовых блоках",
+    ignoreWhen: "проект сознательно требует straight quotes или hyphen-as-dash, цитируется машинный вывод или значение живёт в коде/бэктиках",
+    doNot: "Не заменяйте кавычки или дефисы внутри команд, кодовых блоков, URL, machine-readable значений, диапазонов и арифметики.",
+    ifBlocked: "Если straight quotes или hyphen-as-dash — зафиксированное соглашение проекта, подавите правило через `<!-- slop-allow: prose/ru-typography -->`.",
   },
 ]
 
@@ -204,13 +204,13 @@ export const PROSE_RULES_EN = {
     ifBlocked: "If the fingerprint is the subject of the documentation, suppress the line via `<!-- slop-allow: prose/ai-fingerprint -->`.",
   },
   "prose/ru-typography": {
-    message: "English typography in Russian prose (straight quotes instead of «ёлочки»)",
-    why: "Models often typeset Russian text with English conventions. Isolated straight quotes can be a deliberate project convention, so the signal fires only on a repeated pattern in clearly Russian prose.",
-    instead: "replace paired straight quotes with «ёлочки» in running Russian text while keeping code, commands, and machine values unchanged",
-    write: "Russian prose with «paired quotes»; technical values stay in backticks or code blocks",
-    ignoreWhen: "the project deliberately mandates straight quotes, machine output is quoted, or the value lives in code/backticks",
-    doNot: "Do not replace quotes inside commands, code blocks, URLs, or machine-readable values.",
-    ifBlocked: "If straight quotes are the documented project convention, suppress the rule via `<!-- slop-allow: prose/ru-typography -->`.",
+    message: "English typography in Russian prose (straight quotes instead of «ёлочки», hyphen instead of dash)",
+    why: "Models often typeset Russian text with English conventions. Isolated straight quotes or hyphens can be a deliberate project convention or informal authorial style, so the signal fires only on a repeated pattern in clearly Russian prose.",
+    instead: "replace paired straight quotes with «ёлочки» and a hyphen between clause parts with a dash in running Russian text while keeping code, commands, and machine values unchanged",
+    write: "Russian prose with «paired quotes» and dashes; technical values stay in backticks or code blocks",
+    ignoreWhen: "the project deliberately mandates straight quotes or hyphen-as-dash, machine output is quoted, or the value lives in code/backticks",
+    doNot: "Do not replace quotes or hyphens inside commands, code blocks, URLs, machine-readable values, ranges, or arithmetic.",
+    ifBlocked: "If straight quotes or hyphen-as-dash are the documented project convention, suppress the rule via `<!-- slop-allow: prose/ru-typography -->`.",
   },
 }
 
@@ -379,14 +379,24 @@ const PROSE_TIER_RECIPES_RU = {
   },
   "prose/ru-typography": {
     tier: "agent",
-    transform: [{
-      tags: ["ru-straight-quotes"],
-      tier: "agent",
-      action: "substitute-closed-world",
-      before: "Параметр \"быстрый запуск\" включает проверку.",
-      after: "Параметр «быстрый запуск» включает проверку.",
-      guidance: "Замените только парные кавычки в бегущей русской прозе; не трогайте код, бэктики, URL, машинные значения и проектные соглашения о straight quotes.",
-    }],
+    transform: [
+      {
+        tags: ["ru-straight-quotes"],
+        tier: "agent",
+        action: "substitute-closed-world",
+        before: "Параметр \"быстрый запуск\" включает проверку.",
+        after: "Параметр «быстрый запуск» включает проверку.",
+        guidance: "Замените только парные кавычки в бегущей русской прозе; не трогайте код, бэктики, URL, машинные значения и проектные соглашения о straight quotes.",
+      },
+      {
+        tags: ["ru-hyphen-dashes"],
+        tier: "agent",
+        action: "substitute-closed-world",
+        before: "Модуль читает конфигурацию - потом проверяет её перед запуском.",
+        after: "Модуль читает конфигурацию — потом проверяет её перед запуском.",
+        guidance: "Замените дефис на тире только когда он разделяет части русского предложения; диапазоны, арифметику, код и project convention не меняйте.",
+      },
+    ],
   },
 }
 
@@ -555,14 +565,24 @@ const PROSE_TIER_RECIPES_EN = {
   },
   "prose/ru-typography": {
     tier: "agent",
-    transform: [{
-      tags: ["ru-straight-quotes"],
-      tier: "agent",
-      action: "substitute-closed-world",
-      before: "Параметр \"быстрый запуск\" включает проверку.",
-      after: "Параметр «быстрый запуск» включает проверку.",
-      guidance: "Replace only paired quotes in running Russian prose; leave code, backticks, URLs, machine values, and documented straight-quote conventions unchanged.",
-    }],
+    transform: [
+      {
+        tags: ["ru-straight-quotes"],
+        tier: "agent",
+        action: "substitute-closed-world",
+        before: "Параметр \"быстрый запуск\" включает проверку.",
+        after: "Параметр «быстрый запуск» включает проверку.",
+        guidance: "Replace only paired quotes in running Russian prose; leave code, backticks, URLs, machine values, and documented straight-quote conventions unchanged.",
+      },
+      {
+        tags: ["ru-hyphen-dashes"],
+        tier: "agent",
+        action: "substitute-closed-world",
+        before: "Модуль читает конфигурацию - потом проверяет её перед запуском.",
+        after: "Модуль читает конфигурацию — потом проверяет её перед запуском.",
+        guidance: "Replace the hyphen with a dash only when it separates parts of a Russian sentence; leave ranges, arithmetic, code, and project conventions unchanged.",
+      },
+    ],
   },
 }
 
