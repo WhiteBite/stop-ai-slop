@@ -88,7 +88,8 @@ private val DOC_OPENERS = listOf(Regex("""^/\*\*""") to "*/", Regex("""^///""") 
 
 internal fun isCommentLine(line: String): Boolean {
     val t = line.trim()
-    if (LINE_PREFIXES.any { t.startsWith(it) }) return true
+    // `*` is a comment middle only before whitespace, `/` or EOL: `*ident` is a dereference
+    if (LINE_PREFIXES.any { t.startsWith(it) && (it != "*" || t.length == 1 || t[1].isWhitespace() || t[1] == '/') }) return true
     return t.endsWith("*/") && BLOCK_PAIRS.any { t.contains(it.first) }
 }
 

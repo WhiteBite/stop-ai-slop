@@ -160,7 +160,8 @@ export const CLI_SKIPPED_SEGMENTS = new Set([...SKIPPED_SEGMENTS, "coverage", ".
 export const MAX_COMMENT_LENGTH = 120
 export function isCommentLine(line, profile = PROFILES.legacy) {
   const t = line.trim()
-  if (profile.prefixes.some((p) => t.startsWith(p))) return true
+  // a `*`-middle counts as comment only before whitespace, `/`, or end of line: `*ident` is a dereference continuation
+  if (profile.prefixes.some((p) => t.startsWith(p) && (p !== "*" || t.length === 1 || /^[\s/]$/.test(t[1])))) return true
   // a bare `*/` suffix is a regex literal or stray code unless a block opener is on the line
   if (profile.suffixes.some((s) => t.endsWith(s)) && profile.blocks.some(([open]) => t.includes(open))) return true
   return profile.regexPrefixes.some((re) => re.test(t))

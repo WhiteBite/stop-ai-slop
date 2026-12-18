@@ -50,13 +50,13 @@ function cases() {
   const nameOf = (profile) => Object.entries(PROFILES).find(([, p]) => p === profile)?.[0] ?? "-"
   const paths = [...Object.keys(EXT_PROFILE).flatMap((ext) => [`dir/file${ext}`, `dir/FILE${ext.toUpperCase()}`]), ...Object.keys(FILENAME_PROFILE).flatMap((name) => [name, `dir/${name}.dev`]), "build.gradle", "README.UNKNOWN", ".hidden", "dir\\app.TS", "..py", "archive.x.ts", "README", ""]
   for (const path of paths) rows.push(["path", hex(path), "-", nameOf(profileFor(path))].join("\t"))
-  const lines = ["", "    // comment", "  /* block */", "  /* open", " * continuation", "  */", "# hi", "-- comment", "  rem comment", "remark", "' comment", "<!-- hi -->", '"""doc"""', "/// text", '/// <reference types="node" />', "value = x // comment", 'const s = "https://a" // trailing', "const t = `a ${x + 1}` // tail", "const t = `url // text`", 'x = "#not comment" # yes', "x = 4 // divide", "😀 x // marker", "x = `a ${`b ${c}`} end` // tail", "x = 'a\\'b' // tail", "x #first //second"]
+  const lines = ["", "    // comment", "  /* block */", "  /* open", " * continuation", "  */", " *starred", " **dbl", " *(paren)", " *ptr.field", " *", "# hi", "-- comment", "  rem comment", "remark", "' comment", "<!-- hi -->", '"""doc"""', "/// text", '/// <reference types="node" />', "value = x // comment", 'const s = "https://a" // trailing', "const t = `a ${x + 1}` // tail", "const t = `url // text`", 'x = "#not comment" # yes', "x = 4 // divide", "😀 x // marker", "x = `a ${`b ${c}`} end` // tail", "x = 'a\\'b' // tail", "x #first //second"]
   for (const [name, profile] of Object.entries(PROFILES)) for (const line of lines) {
     rows.push(["comment", hex(name), hex(line), isCommentLine(line, profile) ? "1" : "0"].join("\t"))
     const marker = inlineMarkerAt(line, profile)
     rows.push(["inline", hex(name), hex(line), marker === null ? "-" : `${marker.idx}:${hex(marker.marker)}`].join("\t"))
   }
-  const groups = ["/* start\nblank body\nend */\ncode", '"""doc\nbody\n"""\nx', "<#\ninside\n#>\nx", "<!--\ninside\n-->\ncode", "/// doc\n/// more\ncode", "// hi\ncode\n# comment", "### open\ninside\n###\ncode", "key: |\n  body line\n  # not a comment\nout: 1"]
+  const groups = ["for x {\n    *deref_chain\n        .method()\n}", "/* start\nblank body\nend */\ncode", '"""doc\nbody\n"""\nx', "<#\ninside\n#>\nx", "<!--\ninside\n-->\ncode", "/// doc\n/// more\ncode", "// hi\ncode\n# comment", "### open\ninside\n###\ncode", "key: |\n  body line\n  # not a comment\nout: 1"]
   for (const [name, profile] of Object.entries(PROFILES)) for (const group of groups) rows.push(["lines", hex(name), hex(group), (hex(commentLines(group.split("\n"), profile).join("\n")) || "-")].join("\t"))
   for (const [name, profile] of Object.entries(PROFILES)) for (const group of groups) {
     const classify = makeLineClassifier(profile)
