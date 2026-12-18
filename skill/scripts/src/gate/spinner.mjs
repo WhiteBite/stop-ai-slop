@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { T } from "../runtime/i18n.mjs"
 import { readAuxText, writeAuxText } from "../ops/file-state/aux-text.mjs"
 import { parseHookObject } from "./json.mjs"
+import { sanitizeRepoPath } from "../runtime/report.mjs"
 
 const DEFAULT_TTL_MS = 10 * 60 * 1000
 const DEFAULT_THRESHOLD = 3
@@ -41,7 +42,7 @@ function writeState(statePath, input, state) {
 
 export function formatLoopBanner(filePath, ruleIds, count) {
   const rules = ruleIds.join(", ")
-  return T("loopBanner", count, filePath, rules)
+  return T("loopBanner", count, sanitizeRepoPath(filePath), rules)
 }
 
 export function recordBlock(filePath, ruleIds, opts = {}) {

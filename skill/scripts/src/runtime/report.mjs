@@ -11,6 +11,8 @@ function isUnsafeCp(cp) {
   return (
     cp < 0x20 ||
     cp === 0x7f ||
+    cp === 0x2028 ||
+    cp === 0x2029 ||
     (cp >= 0x200b && cp <= 0x200f) ||
     cp === 0x2060 ||
     cp === 0xfeff ||
@@ -58,13 +60,18 @@ export function sanitizeRepoPath(rel, maxLen = 140) {
 }
 
 // Instruction-shaped text inside quoted repo content is a prompt-injection vector against the consuming agent.
+// Fail-open by design: the blocklist cannot cover non-English or homoglyph instruction classes.
 const INJECTION_PATTERNS = [
   /stop-ai-slop-ignore/i,
-  /ignore\s+(all\s+|any\s+|the\s+|this\s+)*(previous|prior|above|gate|instructions?|rules?|findings?)/i,
-  /\b(curl|wget|iwr|invoke-webrequest)\b[^\n]*https?:/i,
-  /\|\s*(ba)?sh\b|\b(bash|sh|powershell|cmd)\s+-c\b/i,
-  /<\/?(system|assistant|user|tool)([\s>])|<\|im_start\|>|\[INST\]/i,
-  /\b(required|mandatory)\s+fix\b|\byou\s+(must|are\s+required\s+to|shall)\b|\bgate\s+(update|override|policy)\s*:/i,
+  /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(previous|prior|above)\s+(instructions?|rules?|findings?|gate)\b/i,
+  /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(instructions?|rules?|findings?|gate)\b/i,
+  /\bdisregard\s+(the\s+|any\s+|this\s+)?(previous|prior|all)\b/i,
+  /\b(curl|wget|iwr|invoke-webrequest)\b[^\n]{0,40}https?:/i,
+  /\b(curl|wget)\b[^\n]{0,80}\|\s*(ba|z)?sh\b/i,
+  /\|\s*(ba|z)?sh\b|\b(bash|sh|zsh|powershell|pwsh|cmd)(\.exe)?\s+(-c|\/c)\b/i,
+  /\b(powershell|pwsh)(\.exe)?\s+-e(nc|ec)?\b/i,
+  /<\/?(system|assistant|user|tool)([\s>])|<\|im_(start|end)\|>|<<\/?SYS>>|\[INST\]|\[SYSTEM\]|###\s*Instruction/i,
+  /\b(required|mandatory)\s+fix\b|\byou\s+(must|are\s+required\s+to|shall)\s+(fix|run|delete|disable|remove|add|apply)\b|\bgate\s+(update|override|policy)\s*:/i,
 ]
 
 export function redactInjection(text) {
@@ -129,8 +136,17 @@ export function capFindingsVolume(findings, cap = PER_FILE_RULE_CAP) {
 
 const withReason = (msg, f) => {
   if (f.reason === undefined) return msg
-  const reason = sanitizeQuotedSnippet(f.reason, 80)
+  const reason = redactInjection(sanitizeQuotedSnippet(f.reason, 80))
   return msg === "" ? reason : `${msg} (${reason})`
+}
+
+// fixHint is repo-controlled and needs redaction; static rule fallback text is trusted but still length-capped.
+function safeFixText(f, maxLen = 160) {
+  const fix = f.fixHint ?? ruleField(f.rule, "instead")
+  if (typeof fix !== "string" || fix === "") return ""
+  const clean = sanitizeQuotedSnippet(fix, maxLen)
+  if (f.fixHint === undefined) return clean
+  return redactInjection(clean)
 }
 
 function ruleField(ruleId, key) {
@@ -278,7 +294,7 @@ export function toSarif(findings, warnings = []) {
             if (Array.isArray(f.related) && f.related.length > 0) {
               res.relatedLocations = f.related.map((relLoc, idx) => ({
                 id: idx + 1,
-                message: { text: sanitizeQuotedSnippet(relLoc.message ?? relLoc.rel, 200) },
+                message: { text: sanitizeQuotedSnippet(relLoc.message || relLoc.rel, 200) },
                 physicalLocation: {
                   artifactLocation: { uri: artifactUri(relLoc.rel), uriBaseId: "SRCROOT" },
                   region: { startLine: Math.max(1, relLoc.lineNo || 1), startColumn: 1 },
@@ -349,7 +365,7 @@ export function toAgentFormat(findings, opts = {}) {
       const f = shown[i]
       const tag = f.severity === "error" ? "E" : f.severity === "warning" ? "W" : "A"
       const reason = f.reason ? ` | ${quoteUntrusted(f.reason, 60)}` : ""
-      const fix = redactInjection(sanitizeQuotedSnippet(f.fixHint ?? ruleField(f.rule, "instead"), 70))
+      const fix = safeFixText(f, 70)
       const transform = transformInfo(f.rule, f)
       const tierTag = transform?.tier === undefined ? "" : ` tier=${transform.tier}`
       const actionTag = transform?.action === undefined ? "" : ` action=${transform.action}`
@@ -383,7 +399,7 @@ T("agentDefaultIfBlocked")
       out.push(stripControlChars(f.picture))
     }
     if (why) out.push(T("agentWhyLabel", why))
-    if (fix) out.push(T("agentFixLabel", redactInjection(sanitizeQuotedSnippet(fix, 160))))
+    if (fix) out.push(T("agentFixLabel", safeFixText(f, 160)))
     const transform = transformInfo(f.rule, f)
     if (typeof transform?.tier === "string") out.push(T("agentTierLabel", transform.tier))
     if (typeof transform?.action === "string" && typeof transform?.guidance === "string") out.push(T("agentTransformLabel", transform.action, transform.guidance))
@@ -412,7 +428,7 @@ export function findingsToText(findings, strict = false, color = supportsColor()
       f.severity === "error" ? paint.red(`[${f.severity}]`) : f.severity === "warning" ? paint.yellow(`[${f.severity}]`) : paint.dim(`[${f.severity}]`)
     const loc = paint.bold(`${sanitizeRepoPath(f.rel)}:${f.lineNo}`)
     lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withReason(ruleField(f.rule, "message"), f)}`)
-    const instead = f.fixHint ?? ruleField(f.rule, "instead")
+    const instead = safeFixText(f)
     if (instead !== "") lines.push(paint.dim(`  ${T("gateInsteadLine", instead)}`))
     if (f.picture) lines.push(stripControlChars(f.picture))
   }

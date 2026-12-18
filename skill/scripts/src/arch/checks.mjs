@@ -7,6 +7,7 @@ import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { collectFiles, GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { createPaint, drawBar, drawCircle } from "../runtime/picture.mjs"
+import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
 import { coversCycleKey, findSccs, shortestCycle } from "./graph.mjs"
 import { buildImportContext, detectBarrelTarget, extractRawImports, resolveLocalImport } from "./imports.mjs"
 import { checkForbiddenCapabilities, checkHotspotRot } from "./advanced.mjs"
@@ -14,6 +15,9 @@ import { checkForbiddenCapabilities, checkHotspotRot } from "./advanced.mjs"
 export const DEFAULT_MAX_FILE_SLOC = 1000
 export const DEFAULT_MAX_DIR_ENTRIES = 15
 export const DEFAULT_MAX_FUNCTION_SLOC = 150
+
+// Picture labels embed repo-controlled filenames/symbols; newlines must die here because stripControlChars preserves them for layout.
+const picLabel = (text) => sanitizeQuotedSnippet(text, 60)
 
 export function countSloc(lines, profile) {
   const classify = makeLineClassifier(profile)
@@ -293,7 +297,7 @@ function structureFindings(records, relFiles, changedFiles, paths, root, limits,
       lines: [],
       reason: `${item.sloc} SLOC (limit ${maxFileLines})`,
       fixHint: `split ${item.rel} (${item.sloc} SLOC) into cohesive modules under ${maxFileLines} SLOC`,
-      picture: drawBar([{ label: posix.basename(item.rel), value: item.sloc }], maxFileLines, paint),
+      picture: drawBar([{ label: picLabel(posix.basename(item.rel)), value: item.sloc }], maxFileLines, paint),
     })
   }
 
@@ -314,7 +318,7 @@ function structureFindings(records, relFiles, changedFiles, paths, root, limits,
       lines: [],
       reason: `${item.sloc} SLOC function (limit ${maxFunctionLines})`,
       fixHint: `split the function at ${item.rel}:${item.lineNo} (${item.sloc} SLOC) into smaller functions under ${maxFunctionLines} SLOC`,
-      picture: drawBar([{ label: `${posix.basename(item.rel)}:${item.lineNo}`, value: item.sloc }], maxFunctionLines, paint),
+      picture: drawBar([{ label: picLabel(`${posix.basename(item.rel)}:${item.lineNo}`), value: item.sloc }], maxFunctionLines, paint),
     })
   }
 
@@ -364,7 +368,7 @@ function structureFindings(records, relFiles, changedFiles, paths, root, limits,
         lines: [],
         reason: `${total} entries (${fileCount} source files, ${subCount} subdirs; limit ${maxDirEntries})`,
         fixHint: `group related files in ${dir} into domain subdirectories (<= ${maxDirEntries} entries)`,
-        picture: drawBar([{ label: dir === "." ? "./" : dir, value: total }], maxDirEntries, paint),
+        picture: drawBar([{ label: picLabel(dir === "." ? "./" : dir), value: total }], maxDirEntries, paint),
       })
     }
   }
@@ -465,8 +469,8 @@ export function checkArch(paths, root, opts = {}) {
     const first = cycle.steps[0]
     const cut = cycle.cut
     const drawSteps = cycle.steps.map((s) => ({
-      from: s.from,
-      note: s.symbols.length > 0 ? s.symbols.slice(0, 2).join(", ") : `${s.weight} import`,
+      from: picLabel(s.from),
+      note: picLabel(s.symbols.length > 0 ? s.symbols.slice(0, 2).join(", ") : `${s.weight} import`),
       cutHint: s.isCut ? `cheapest cut: ${s.weight} import${s.weight === 1 ? "" : "s"}` : "",
     }))
     const pic = drawCircle(drawSteps, cycle.rest, paint)

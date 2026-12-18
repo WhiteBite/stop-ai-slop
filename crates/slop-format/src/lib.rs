@@ -174,6 +174,8 @@ fn js_space(c: char) -> bool {
 fn is_unsafe_cp(cp: u32) -> bool {
     cp < 0x20
         || cp == 0x7f
+        || cp == 0x2028
+        || cp == 0x2029
         || (0x200b..=0x200f).contains(&cp)
         || cp == 0x2060
         || cp == 0xfeff
@@ -253,11 +255,15 @@ fn injection_patterns() -> &'static [slop_core::regress::Regex] {
     PATTERNS.get_or_init(|| {
         [
             r"stop-ai-slop-ignore",
-            r"ignore\s+(all\s+|any\s+|the\s+|this\s+)*(previous|prior|above|gate|instructions?|rules?|findings?)",
-            r"\b(curl|wget|iwr|invoke-webrequest)\b[^\n]*https?:",
-            r"\|\s*(ba)?sh\b|\b(bash|sh|powershell|cmd)\s+-c\b",
-            r"</?(system|assistant|user|tool)([\s>])|<\|im_start\|>|\[INST\]",
-            r"\b(required|mandatory)\s+fix\b|\byou\s+(must|are\s+required\s+to|shall)\b|\bgate\s+(update|override|policy)\s*:",
+            r"\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(previous|prior|above)\s+(instructions?|rules?|findings?|gate)\b",
+            r"\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(instructions?|rules?|findings?|gate)\b",
+            r"\bdisregard\s+(the\s+|any\s+|this\s+)?(previous|prior|all)\b",
+            r"\b(curl|wget|iwr|invoke-webrequest)\b[^\n]{0,40}https?:",
+            r"\b(curl|wget)\b[^\n]{0,80}\|\s*(ba|z)?sh\b",
+            r"\|\s*(ba|z)?sh\b|\b(bash|sh|zsh|powershell|pwsh|cmd)(\.exe)?\s+(-c|\/c)\b",
+            r"\b(powershell|pwsh)(\.exe)?\s+-e(nc|ec)?\b",
+            r"</?(system|assistant|user|tool)([\s>])|<\|im_(start|end)\|>|<<\/?SYS>>|\[INST\]|\[SYSTEM\]|###\s*Instruction",
+            r"\b(required|mandatory)\s+fix\b|\byou\s+(must|are\s+required\s+to|shall)\s+(fix|run|delete|disable|remove|add|apply)\b|\bgate\s+(update|override|policy)\s*:",
         ]
         .iter()
         .map(|pattern| {
@@ -321,7 +327,7 @@ pub fn quote_untrusted(text: &str, max_len: usize) -> String {
 fn message_json(f: &Finding, raw: &str) -> String {
     let mut units: Vec<u16> = raw.encode_utf16().collect();
     if let Some(reason) = &f.reason {
-        let reason = sanitize_units(reason, 80);
+        let reason = redact_injection_units(sanitize_units(reason, 80));
         if raw.is_empty() {
             units = reason;
         } else {
@@ -336,7 +342,7 @@ fn message_json(f: &Finding, raw: &str) -> String {
 fn message(f: &Finding, raw: &str) -> String {
     match &f.reason {
         Some(reason) => {
-            let reason = sanitize_snippet(reason, 80);
+            let reason = redact_injection(&sanitize_snippet(reason, 80));
             if raw.is_empty() {
                 reason
             } else {
@@ -599,10 +605,6 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
     };
     for (i, f) in ordered.iter().take(opts.max_items).enumerate() {
         let meta = fields(&f.rule, opts.language);
-        let fix = f
-            .fix_hint
-            .as_deref()
-            .unwrap_or_else(|| meta.map_or("", |m| m.instead));
         if opts.terse {
             let tag = match f.severity {
                 Severity::Error => "E",
@@ -614,7 +616,10 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
                 .as_ref()
                 .filter(|s| !s.is_empty())
                 .map_or_else(String::new, |s| format!(" | {}", quote_untrusted(s, 60)));
-            let fix = redacted_snippet(fix, 70);
+            let fix = match f.fix_hint.as_deref() {
+                Some(hint) => redacted_snippet(hint, 70),
+                None => sanitize_snippet(meta.map_or("", |m| m.instead), 70),
+            };
             let fix = if fix.is_empty() {
                 String::new()
             } else {
@@ -678,8 +683,12 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
         if let Some(m) = meta.filter(|m| !m.why.is_empty()) {
             out.push(format!("WHY: {}", m.why));
         }
-        if !fix.is_empty() {
-            out.push(format!("FIX: {}", redacted_snippet(fix, 160)));
+        let fix_text = match f.fix_hint.as_deref() {
+            Some(hint) => redacted_snippet(hint, 160),
+            None => sanitize_snippet(meta.map_or("", |m| m.instead), 160),
+        };
+        if !fix_text.is_empty() {
+            out.push(format!("FIX: {fix_text}"));
         }
         if let Some((tier, recipe)) = transform_info(meta, f) {
             if !tier.is_empty() {
@@ -745,7 +754,7 @@ pub fn annotations_to_text(findings: &[Finding], lang: Language) -> String {
         let raw = meta.map_or("", |m| m.message);
         let msg = match &f.reason {
             Some(reason) => {
-                let sanitized = sanitize_snippet(reason, 80);
+                let sanitized = redact_injection(&sanitize_snippet(reason, 80));
                 if raw.is_empty() {
                     sanitized
                 } else {
@@ -777,10 +786,10 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
             f.severity.as_str(),
             message(f, meta.map_or("", |m| m.message))
         ));
-        let instead = f
-            .fix_hint
-            .as_deref()
-            .unwrap_or_else(|| meta.map_or("", |m| m.instead));
+        let instead = match f.fix_hint.as_deref() {
+            Some(hint) => redacted_snippet(hint, 160),
+            None => sanitize_snippet(meta.map_or("", |m| m.instead), 160),
+        };
         if !instead.is_empty() {
             lines.push(format!("  instead: {instead}"));
         }
@@ -872,6 +881,7 @@ pub fn format_hook_findings(
 
 /// The caller supplies sorted, deduplicated rule IDs, as done by the Node breaker.
 pub fn format_loop_banner(file: &str, rules: &[String], count: i64, lang: Language) -> String {
+    let file = sanitize_repo_path(file);
     let rules = rules.join(", ");
     match lang {
         Language::En => format!("LOOP DETECTED ({count} consecutive blocks on {file} for [{rules}]):\n  STOP making cosmetic rewrites to bypass the gate.\n  FIX: Delete the offending comment/construct cleanly or redesign the code so no workaround is needed.\n  IF BLOCKED: Pause immediately and ask the user for clarification instead of retrying."),

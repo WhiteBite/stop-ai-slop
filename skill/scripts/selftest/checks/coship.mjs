@@ -109,6 +109,37 @@ export default async function ({ check, selfPath }) {
     const layOnly = runGate(["--staged"], repo)
     check("coship: только src/layers/** проходит [exit 0]", layOnly.status === 0, `exit ${layOnly.status}: ${layOnly.out.slice(0, 200)}`)
     git(repo, ["reset", "-q", "--hard"])
+    mkdirSync(join(repo, "src", "integrity"), { recursive: true })
+    mkdirSync(join(repo, "src", "runtime"), { recursive: true })
+    writeFileSync(join(repo, "src", "integrity", "checks.mjs"), "const i = 7\n")
+    writeFileSync(join(repo, "src", "runtime", "harness-rules.mjs"), "const h = 8\n")
+    git(repo, ["add", "."])
+    git(repo, ["commit", "-q", "-m", "wave1-dirs"])
+    writeFileSync(join(repo, "src", "integrity", "checks.mjs"), "const i = 77\n")
+    writeFileSync(join(repo, "src", "baseline.mjs"), "const b = 444\n")
+    git(repo, ["add", "."])
+    const intSab = runGate(["--staged"], repo)
+    check(
+      "coship: src/integrity/** + baseline → блок [exit 1]",
+      intSab.status === 1 && intSab.out.includes("src/integrity/checks.mjs") && intSab.out.includes("src/baseline.mjs"),
+      `exit ${intSab.status}: ${intSab.out.slice(0, 300)}`,
+    )
+    git(repo, ["reset", "-q", "--hard"])
+    writeFileSync(join(repo, "src", "runtime", "harness-rules.mjs"), "const h = 88\n")
+    writeFileSync(join(repo, "src", "baseline.mjs"), "const b = 555\n")
+    git(repo, ["add", "."])
+    const hrSab = runGate(["--staged"], repo)
+    check(
+      "coship: runtime/harness-rules.mjs + baseline → блок [exit 1]",
+      hrSab.status === 1 && hrSab.out.includes("harness-rules.mjs") && hrSab.out.includes("src/baseline.mjs"),
+      `exit ${hrSab.status}: ${hrSab.out.slice(0, 300)}`,
+    )
+    git(repo, ["reset", "-q", "--hard"])
+    writeFileSync(join(repo, "src", "integrity", "checks.mjs"), "const i = 99\n")
+    git(repo, ["add", "."])
+    const intOnly = runGate(["--staged"], repo)
+    check("coship: только src/integrity/** проходит [exit 0]", intOnly.status === 0, `exit ${intOnly.status}: ${intOnly.out.slice(0, 200)}`)
+    git(repo, ["reset", "-q", "--hard"])
     git(repo, ["checkout", "-q", "main"])
     const stagedClean = runGate(["--staged"], repo)
     check("coship: чистый staged [exit 0]", stagedClean.status === 0, `exit ${stagedClean.status}: ${stagedClean.out.slice(0, 200)}`)

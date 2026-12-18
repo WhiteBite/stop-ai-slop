@@ -217,3 +217,19 @@
 - Baseline format changes ship as separate PRs (never in the detector diff — co-ship gate), and the reader must keep reading older format versions; no flag-day migration.
 - Baseline entries are per-key (file + fingerprint), never scalar counts: a count cannot attribute which finding vanished when the detector moves.
 - `--baseline-prune` removes stale entries only; prune never adds entries. Anything that adds entries is a write, and writes are a separate explicit operation.
+
+## 2026-12 wave-1 review closures (config/coship/generators)
+
+- **RULES_VERSION is manual-bump with no drift guard** — known weakness: a forgotten bump means stale bench attribution (Rust/JS version parity checks compare the constant, not the content). A content-hash drift guard was considered and deferred: the hash would itself need a bump on every rule edit, doubling the manual step it tries to eliminate. Revisit if a stale-bump incident actually ships.
+- **Injection blocklist is inherently fail-open**: non-English instructions, homoglyphs and synonyms bypass redaction by design-acceptance. The mitigation is boundary marking (untrusted-content markers plus redaction at the trust boundary), never completeness of the pattern list. Do not respond to bypass reports by widening regexes beyond the precision budget — tighten only with an instruction-object requirement or proximity bound.
+- **F1 lesson: semantics must never depend on config-file presence.** `applyRuleConfig(findings, null)` previously skipped the experimental advisory remap entirely, so a repo without `.stop-ai-slop.yaml` reported experimental findings at declared severity while a repo with an empty config downgraded them. Null config is empty config, always. Any future severity/remap logic must be reviewed for the same shape: if the behaviour differs between "no file" and "empty file", that difference is a bug.
+
+## 2026-12 config-error injection residual (accepted)
+
+Config errors quote the offending key/value through cfgSan (control-strip + 80 cap).
+Residual: single-line printable instruction text survives quoting — accepted because
+(a) yaml keys cannot carry newlines/control structure, (b) the entire message is a
+self-discrediting error frame about the very file carrying the payload, (c) the scan
+fails closed, so there is no gate-confirmation amplification (unlike T1 class).
+Do not weaken cfgSan; if a harness forwards config errors to model context, it must
+treat them as data.

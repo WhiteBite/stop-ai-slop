@@ -7,10 +7,19 @@ const DETECTOR_SEMANTICS = [
   "skill/scripts/src/rules.mjs",
   "skill/scripts/src/profiles.mjs",
   "skill/scripts/src/generated.mjs",
+  "skill/scripts/src/runtime/harness-rules.mjs",
+  "skill/scripts/src/gate/diffgate.mjs",
 ]
 const BASELINE_SEMANTICS = ["skill/scripts/src/baseline.mjs"]
-// layers/arch trees are detector semantics as a whole: prefix match, no per-file list
-const DETECTOR_DIR_PREFIXES = ["skill/scripts/src/layers/", "skill/scripts/src/arch/"]
+// these trees are detector semantics as a whole: prefix match, no per-file list
+const DETECTOR_DIR_PREFIXES = [
+  "skill/scripts/src/layers/",
+  "skill/scripts/src/arch/",
+  "skill/scripts/src/integrity/",
+  "skill/scripts/src/drift/",
+  "skill/scripts/src/context/",
+  "skill/scripts/src/clone/",
+]
 
 const HELP = [
   "coship-gate: детектор и baseline нельзя менять в одном ченджсете (docs/TECH_DEBT.md)",
@@ -27,7 +36,7 @@ const HELP = [
   "  --help                      эта справка",
   "",
   "Группы путей:",
-  "  detector-semantics: skill/scripts/src/{markers,detect,rules,profiles,generated}.mjs, skill/scripts/src/layers/**, skill/scripts/src/arch/**",
+  "  detector-semantics: skill/scripts/src/{markers,detect,rules,profiles,generated}.mjs, skill/scripts/src/runtime/harness-rules.mjs, skill/scripts/src/gate/diffgate.mjs, skill/scripts/src/{layers,arch,integrity,drift,context,clone}/**",
   "  baseline-semantics: skill/scripts/src/baseline.mjs",
   "",
   "Правка обеих групп одним ченджсетом делает регресс маскинга неотличимым от намеренного",

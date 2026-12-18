@@ -8,7 +8,7 @@ import { readDisk, readScannable } from "../runtime/diskio.mjs"
 import { isUiFile } from "../layers/ui/checks.mjs"
 import { gitToplevel, scanRel } from "../runtime/git.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
-import { failsGate, findingsToText, printFindings } from "../runtime/report.mjs"
+import { failsGate, findingsToText, printFindings, sanitizeRepoPath, sanitizeQuotedSnippet } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { loadConfig } from "../runtime/config.mjs"
@@ -50,12 +50,12 @@ export async function cmdStdinPath(fixSuggestions = false) {
   const fileBase = payloadCwd ?? process.cwd()
   const diskPath = resolve(fileBase, filePath)
   if (lstatSync(diskPath, { throwIfNoEntry: false }) === undefined) {
-    process.stderr.write(`${T("hookNothingScanned", filePath, "file vanished before the scan")}\n`)
+    process.stderr.write(`${T("hookNothingScanned", sanitizeRepoPath(filePath), "file vanished before the scan")}\n`)
     return 0
   }
   const text = readScannable(diskPath)
   if (text === null) {
-    process.stderr.write(`${T("hookNothingScanned", filePath, "file is unreadable, oversize, or binary")}\n`)
+    process.stderr.write(`${T("hookNothingScanned", sanitizeRepoPath(filePath), "file is unreadable, oversize, or binary")}\n`)
     return 0
   }
   const loaded = configOrError(root)
@@ -105,7 +105,7 @@ export function preToolPatch(ti, cwd, copilotNative = false) {
   for (const { filePath } of deltas) {
     if (isUiFile(filePath) && !completeFiles.has(filePath)) uiUnevaluated.add(filePath)
   }
-  for (const filePath of uiUnevaluated) auditUnevaluated("apply_patch", filePath, T("hookUiUnevaluated", filePath))
+  for (const filePath of uiUnevaluated) auditUnevaluated("apply_patch", filePath, T("hookUiUnevaluated", sanitizeRepoPath(filePath)))
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
     const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath), config)
@@ -172,7 +172,7 @@ export async function cmdPreTool() {
   const shaped = shapeTool(envelope.toolName, ti)
   if (shaped === null) {
     if (!isReadOnlyToolName(envelope.toolName)) {
-      process.stderr.write(`${T("hookUnknownTool", String(envelope.toolName ?? "").slice(0, 80))}\n`)
+      process.stderr.write(`${T("hookUnknownTool", sanitizeQuotedSnippet(String(envelope.toolName ?? ""), 80))}\n`)
       appendAudit({ verdict: "unevaluated", tool: String(envelope.toolName ?? "").slice(0, 80), filePath: null })
     }
     return 0
@@ -193,7 +193,7 @@ export async function cmdPreTool() {
     const filePath = typeof normalized.filePath === "string" && normalized.filePath !== "" ? normalized.filePath : null
     if (filePath !== null && (isCodePath(filePath) || isSupplyChainTarget(filePath))) {
       const tool = String(envelope.toolName ?? shaped).slice(0, 80)
-      auditUnevaluated(tool, filePath, T("hookMutationUnevaluated", tool))
+      auditUnevaluated(tool, filePath, T("hookMutationUnevaluated", sanitizeQuotedSnippet(tool, 80)))
     }
     return 0
   }
@@ -203,7 +203,7 @@ export async function cmdPreTool() {
   const postEdit = isUiFile(extracted.filePath) ? postEditContent(shaped, normalized, (filePath) => readDisk(resolve(fileBase, filePath))) : null
   if (isUiFile(extracted.filePath) && postEdit?.filePath !== extracted.filePath) {
     const tool = String(envelope.toolName ?? shaped).slice(0, 80)
-    auditUnevaluated(tool, extracted.filePath, T("hookUiUnevaluated", extracted.filePath))
+    auditUnevaluated(tool, extracted.filePath, T("hookUiUnevaluated", sanitizeRepoPath(extracted.filePath)))
   }
   const uiErrors = uiFloorGateFindings(root, extracted.filePath, postEdit?.filePath === extracted.filePath ? postEdit.text : null, config)
   const rawViolations = [...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)]

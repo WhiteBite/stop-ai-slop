@@ -76,7 +76,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
     let mut results = Vec::new();
     for f in sorted {
         let end = if f.lines.len() > 1 {
-            format!(",\"endLine\":{}", f.line_no + f.lines.len() - 1)
+            format!(",\"endLine\":{}", f.line_no.max(1) + f.lines.len() - 1)
         } else {
             String::new()
         };
@@ -85,7 +85,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
         } else {
             let locs = f.related.iter().enumerate().map(|(i, r)| format!(
                 "{{\"id\":{},\"message\":{{\"text\":{}}},\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1}}}}}}",
-                i + 1, quote_utf16(&sanitize_units(&r.message, 200)), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
+                i + 1, quote_utf16(&sanitize_units(if r.message.is_empty() { &r.rel } else { &r.message }, 200)), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
             )).collect::<Vec<_>>().join(",");
             format!(",\"relatedLocations\":[{locs}]")
         };

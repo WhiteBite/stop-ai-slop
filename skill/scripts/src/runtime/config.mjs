@@ -3,6 +3,7 @@ import { RULE_BY_ID } from "../rules.mjs"
 import { HARNESS_RULE_MAP } from "./harness-rules.mjs"
 import { readOptionalUtf8File } from "../ops/file-state/text-snapshot.mjs"
 import { compileGlob } from "./paths.mjs"
+import { sanitizeQuotedSnippet } from "./report.mjs"
 import { ERROR_CODES, infraError, T } from "./i18n.mjs"
 import { emitScanWarning } from "./diskio.mjs"
 export const CONFIG_KEYS = [
@@ -157,10 +158,14 @@ function malformedConfig(path, lineNo) {
 function handleUnknownConfigKey(key, path, lineNo, legacy) {
   if (key.startsWith("x-")) return
   if (legacy) {
-    emitScanWarning("config-key-unknown", T("configLegacyUnknownKey", path, lineNo, key), key)
+    emitScanWarning("config-key-unknown", T("configLegacyUnknownKey", path, lineNo, cfgSan(key)), key)
     return
   }
-  throw infraError(ERROR_CODES.configKeyUnknown, T("configUnknownKey", path, lineNo, key, configKeyHint(key)))
+  throw infraError(ERROR_CODES.configKeyUnknown, T("configUnknownKey", path, lineNo, cfgSan(key), configKeyHint(key)))
+}
+// config text is repo-controlled and reaches the model via MCP/hook-stderr — strip+cap before interpolation
+function cfgSan(value) {
+  return sanitizeQuotedSnippet(String(value), 80)
 }
 function inlineListValues(rawValue) {
   return parseInlineConfigList(rawValue)
@@ -168,7 +173,7 @@ function inlineListValues(rawValue) {
 const CONFIG_SEVERITIES = new Set(["off", "warning", "error", "advisory"])
 function assertConfigSeverity(value, path, lineNo) {
   if (!CONFIG_SEVERITIES.has(value)) {
-    throw infraError(ERROR_CODES.configInvalid, T("configInvalidSeverity", path, lineNo, value))
+    throw infraError(ERROR_CODES.configInvalid, T("configInvalidSeverity", path, lineNo, cfgSan(value)))
   }
 }
 function consumeArchSectionLine(config, section, raw, t, st, path, i) {
@@ -214,7 +219,7 @@ function consumeRuleSeverityLine(config, section, t, path, i) {
   const known = isHarness ? HARNESS_RULE_MAP.has(id) : RULE_BY_ID.has(id)
   if (!known) {
     const kind = T(isHarness ? "configHarnessRuleKind" : "configRuleKind")
-    throw infraError(ERROR_CODES.configInvalid, T("configUnknownRuleId", path, i + 1, kind, id))
+    throw infraError(ERROR_CODES.configInvalid, T("configUnknownRuleId", path, i + 1, kind, cfgSan(id)))
   }
   ;(isHarness ? config.harnessRules : config.rules).set(id, sev)
 }
@@ -248,8 +253,9 @@ function consumeOverrideSectionLine(config, raw, t, st, path, i) {
         st.sub = "rules"
       } else {
         assertConfigSeverity(value, path, i + 1)
-        if (!RULE_BY_ID.has(key)) {
-          throw infraError(ERROR_CODES.configInvalid, T("configUnknownRuleId", path, i + 1, T("configRuleKind"), key))
+        // overrides accept harness ids too: experimental harness rules are otherwise impossible to opt into
+        if (!RULE_BY_ID.has(key) && !HARNESS_RULE_MAP.has(key)) {
+          throw infraError(ERROR_CODES.configInvalid, T("configUnknownRuleId", path, i + 1, T("configRuleKind"), cfgSan(key)))
         }
         st.entry.rules.set(key, value)
       }
@@ -261,7 +267,7 @@ function applyScalarConfigKey(config, key, value, path, i) {
   if (key === "maxCommentLength" || key === "archMaxFileLines" || key === "archMaxDirEntries" || key === "archMaxFunctionLines" || key === "contextTokenWarn" || key === "contextTokenError") {
     const n = Number(value)
     if (!Number.isInteger(n) || n <= 0) {
-      throw infraError(ERROR_CODES.configInvalid, T("configPositiveInteger", path, lineNo, key))
+      throw infraError(ERROR_CODES.configInvalid, T("configPositiveInteger", path, lineNo, cfgSan(key)))
     }
     config[key] = n
     return true
@@ -276,14 +282,14 @@ function applyScalarConfigKey(config, key, value, path, i) {
   }
   if (key === "scanGenerated" || key === "proseRhythm" || key === "experimentalRules") {
     if (value !== "true" && value !== "false") {
-      throw infraError(ERROR_CODES.configInvalid, T("configBoolean", path, lineNo, key))
+      throw infraError(ERROR_CODES.configInvalid, T("configBoolean", path, lineNo, cfgSan(key)))
     }
     config[key] = value === "true"
     return true
   }
   if (key === "suppressionModel") {
     if (value !== "legacy" && value !== "strict") {
-      throw infraError(ERROR_CODES.configInvalid, T("configSuppressionModel", path, lineNo, value))
+      throw infraError(ERROR_CODES.configInvalid, T("configSuppressionModel", path, lineNo, cfgSan(value)))
     }
     config.suppressionModel = value
     return true
@@ -296,7 +302,7 @@ function applyScalarConfigKey(config, key, value, path, i) {
       assertSafeRegexSource(value, "ticketPattern")
       config.ticketPattern = new RegExp(value).source
     } catch (error) {
-      throw infraError(ERROR_CODES.configInvalid, T("configTicketUnsafe", path, lineNo, String(error.message ?? error)))
+      throw infraError(ERROR_CODES.configInvalid, T("configTicketUnsafe", path, lineNo, cfgSan(String(error.message ?? error))))
     }
     return true
   }
@@ -454,7 +460,7 @@ export function parseConfigText(text, path) {
       st.entry = null
       st.sub = null
     } else if (RULE_BY_ID.has(key)) {
-      throw infraError(ERROR_CODES.configInvalid, T("configRuleAtTop", path, i + 1, key))
+      throw infraError(ERROR_CODES.configInvalid, T("configRuleAtTop", path, i + 1, cfgSan(key)))
     } else {
       handleUnknownConfigKey(key, path, i + 1, legacy)
       st.section = null
@@ -473,20 +479,27 @@ export function configOptions(config) {
 export function ruleIsExperimental(id) {
   return RULE_BY_ID.get(id)?.experimental === true || HARNESS_RULE_MAP.get(id)?.experimental === true
 }
-// when no rule is experimental the remap is a no-op, so the config-less fast path stays allocation-free
-const ANY_EXPERIMENTAL = [...RULE_BY_ID.values()].some((r) => r.experimental === true) || [...HARNESS_RULE_MAP.values()].some((r) => r.experimental === true)
+// dynamic scan, not a module-level const: tests and embedders may register experimental rules after load
+function anyExperimentalRule() {
+  for (const r of RULE_BY_ID.values()) if (r.experimental === true) return true
+  for (const r of HARNESS_RULE_MAP.values()) if (r.experimental === true) return true
+  return false
+}
 export function applyRuleConfig(findings, config) {
-  if (config === null) return findings
-  const hasRuleConfig = config.rules.size > 0 || config.overrides.length > 0 || (config.harnessRules?.size ?? 0) > 0
-  if (!hasRuleConfig && !ANY_EXPERIMENTAL) return findings
-  const experimentsOff = config.experimentalRules === false
+  // null config is an empty config: the experimental advisory remap must apply with or without a config file
+  const hasRuleConfig = config !== null && (config.rules.size > 0 || config.overrides.length > 0 || (config.harnessRules?.size ?? 0) > 0)
+  if (!hasRuleConfig && !anyExperimentalRule()) return findings
+  const experimentsOff = config?.experimentalRules === false
   const out = []
   for (const f of findings) {
-    let sev = config.rules.get(f.rule) ?? config.harnessRules?.get(f.rule)
-    for (const o of config.overrides) {
-      if (!o.paths.some((p) => pathMatches(f.rel, p))) continue
-      const oSev = o.rules.get(f.rule)
-      if (oSev !== undefined) sev = oSev
+    let sev
+    if (config !== null) {
+      sev = config.rules.get(f.rule) ?? config.harnessRules?.get(f.rule)
+      for (const o of config.overrides) {
+        if (!o.paths.some((p) => pathMatches(f.rel, p))) continue
+        const oSev = o.rules.get(f.rule)
+        if (oSev !== undefined) sev = oSev
+      }
     }
     if (sev !== undefined) {
       // an explicit per-rule severity is an opt-in: it wins over the experimental default and the wholesale off-switch
