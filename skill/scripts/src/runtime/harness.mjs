@@ -19,6 +19,7 @@ import { checkReceipt, runVerifyCommand } from "../layers/verify/receipt.mjs"
 import { runMutationTest } from "../layers/verify/mutate.mjs"
 import { selectMutationChanges } from "../layers/verify/mutation-diff.mjs"
 import { checkProse, checkProseText } from "../layers/prose/checks.mjs"
+import { checkTestFiles, emitTestCoverageWarning } from "../layers/test/checks.mjs"
 import { checkMetaArtifactText } from "../layers/meta/checks.mjs"
 import { evaluateStopCheck } from "../integrity/stop-check.mjs"
 import { T } from "./i18n.mjs"
@@ -397,6 +398,9 @@ export function cmdHarness(paths, opts = {}) {
       const commentRaw = applyRuleConfig(scanFiles(files, ctx.root, scanContext.detectOptions, ctx.genCtx, scanContext), ctx.config)
       findings.push(...maskBaselined(loadBaseline(ctx.root), commentRaw))
       findings.push(...checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext }))
+      const testLayer = checkTestFiles(files, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext })
+      findings.push(...testLayer.findings)
+      emitTestCoverageWarning(testLayer.coverage)
     }
     findings.push(...checkArch(paths, ctx.root, { ...archOptions(ctx, opts), scanContext }))
     findings.push(

@@ -1,0 +1,112 @@
+import { execFileSync } from "node:child_process"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { checkTestFile, analyzeTestFiles } from "../../src/layers/test/checks.mjs"
+import { extractTestBlocks, isTestFilePath } from "../../src/layers/test/extract.mjs"
+import { HARNESS_RULE_MAP } from "../../src/runtime/harness-rules.mjs"
+
+const FIXTURE_RULES = [
+  ["tautology", "test/tautology"],
+  ["focused-test", "test/focused-test"],
+]
+
+export default async function ({ check, runCli, selfRoot, dir }) {
+  for (const [fixtureName, ruleId] of FIXTURE_RULES) {
+    const path = join(selfRoot, "tests", "fixtures", "testlayer", `${fixtureName}.json`)
+    const cases = JSON.parse(readFileSync(path, "utf8"))
+    const positives = cases.filter((c) => c.positive)
+    const negatives = cases.filter((c) => !c.positive)
+    check(`testlayer/${fixtureName}: fixture contract >=3 positive, >=5 negative`, positives.length >= 3 && negatives.length >= 5, `pos=${positives.length} neg=${negatives.length}`)
+    for (const c of cases) {
+      const inScope = isTestFilePath(c.rel)
+      const findings = inScope ? checkTestFile(c.rel, c.text) : []
+      const hits = findings.filter((f) => f.rule === ruleId)
+      if (c.positive) {
+        check(`testlayer/${fixtureName}/${c.name}: positive case fires`, hits.length >= 1, JSON.stringify(findings.map((f) => f.rule)))
+      } else {
+        check(`testlayer/${fixtureName}/${c.name}: negative case stays clean`, hits.length === 0, JSON.stringify(hits))
+      }
+    }
+  }
+
+  {
+    const rule = HARNESS_RULE_MAP.get("test/tautology")
+    const focus = HARNESS_RULE_MAP.get("test/focused-test")
+    check(
+      "testlayer/metadata: both rules registered experimental+warning with full harness fields",
+      rule?.experimental === true && rule?.severity === "warning" && focus?.experimental === true &&
+        ["message", "why", "instead", "write", "ignoreWhen", "doNot", "ifBlocked"].every((k) => typeof rule[k] === "string" && typeof focus[k] === "string"),
+      JSON.stringify([rule?.experimental, rule?.severity]),
+    )
+  }
+
+  {
+    const text = 'describe("outer", () => {\n  describe("inner", () => {\n    it("deep", function () {\n      expect(true).toBe(true)\n    })\n  })\n})\n'
+    const ext = extractTestBlocks(text, "x.test.js")
+    const kinds = ext.blocks.map((b) => `${b.callee}:${b.kind}`)
+    check(
+      "testlayer/extract: nested describes and function bodies extract",
+      ext.blocks.length === 3 && kinds.includes("describe:suite") && ext.failed === 0,
+      JSON.stringify(kinds),
+    )
+    const broken = extractTestBlocks('it("open", () => {\n  expect(true).toBe(true)\n', "x.test.js")
+    check("testlayer/extract: unbalanced braces fail soft without throwing", broken.failed >= 1 && broken.blocks.length === 0, JSON.stringify({ failed: broken.failed, blocks: broken.blocks.length }))
+  }
+
+  {
+    const text = 'it("real", () => {\n  // stop-ai-slop-ignore-next-line test/tautology -- legacy fixture migration in progress\n  expect(true).toBe(true)\n})\n'
+    const hits = checkTestFile("x.test.js", text).filter((f) => f.rule === "test/tautology")
+    check("testlayer/suppression: valid ignore-next-line suppresses test/tautology", hits.length === 0, JSON.stringify(hits))
+  }
+
+  {
+    const repo = join(dir, "testlayer-e2e")
+    mkdirSync(repo, { recursive: true })
+    execFileSync("git", ["init", "-q"], { cwd: repo })
+    writeFileSync(join(repo, "x.test.js"), 'it.only("a", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "clean.test.js"), 'it("real", () => {\n  expect(cart.total()).toBe(42)\n})\n')
+    const scan = runCli([".", "--lang", "en"], repo)
+    const out = scan.out
+    check(
+      "testlayer/e2e-scan: full scan reports both rules at advisory level, exit 0",
+      scan.status === 0 && out.includes("test/tautology") && out.includes("test/focused-test") && out.includes("[advisory]"),
+      `exit ${scan.status}: ${out.slice(0, 300)}`,
+    )
+    check("testlayer/e2e-scan: legitimate test file produces no findings", !out.includes("clean.test.js"), out.slice(0, 300))
+    execFileSync("git", ["add", "."], { cwd: repo })
+    const staged = runCli(["--staged", "--lang", "en"], repo)
+    check(
+      "testlayer/e2e-staged: --staged reports both rules at advisory level",
+      staged.status === 0 && staged.out.includes("test/tautology") && staged.out.includes("test/focused-test"),
+      `exit ${staged.status}: ${staged.out.slice(0, 300)}`,
+    )
+    const strict = runCli([".", "--strict", "--lang", "en"], repo)
+    check("testlayer/e2e-strict: advisory findings never fail the gate even in strict", strict.status === 0, `exit ${strict.status}: ${strict.out.slice(0, 200)}`)
+    const json = runCli([".", "--format", "json", "--lang", "en"], repo)
+    let parsed = null
+    try { parsed = JSON.parse(json.out) } catch {}
+    check(
+      "testlayer/e2e-json: rdjson output carries both rule ids",
+      parsed !== null && parsed.diagnostics.some((d) => d.ruleId === "test/tautology") && parsed.diagnostics.some((d) => d.ruleId === "test/focused-test"),
+      json.out.slice(0, 200),
+    )
+  }
+
+  {
+    const repo = join(dir, "testlayer-coverage")
+    mkdirSync(repo, { recursive: true })
+    execFileSync("git", ["init", "-q"], { cwd: repo })
+    writeFileSync(join(repo, "broken.test.js"), 'it("open", () => {\n  expect(true).toBe(true)\n')
+    writeFileSync(join(repo, "emptyish.test.js"), 'export const helper = 1\n')
+    const scan = runCli([".", "--lang", "en"], repo)
+    const warned = scan.out.includes("test-unextracted")
+    check("testlayer/coverage: signal-bearing unextracted file surfaces scan warning", warned, scan.out.slice(0, 300))
+    check("testlayer/coverage: signal-free file does not warn", (scan.out.match(/test-unextracted/g) ?? []).length <= 2 && !scan.out.includes("emptyish"), scan.out.slice(0, 400))
+    const stats = analyzeTestFiles([join(repo, "broken.test.js"), join(repo, "emptyish.test.js")], repo, {})
+    check(
+      "testlayer/coverage-stats: counter shape testFiles/extractedBlocks/unextractedFiles",
+      stats.coverage.testFiles === 2 && stats.coverage.extractedBlocks === 0 && stats.coverage.unextractedFiles.length === 1,
+      JSON.stringify(stats.coverage),
+    )
+  }
+}

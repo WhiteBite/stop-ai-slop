@@ -1,0 +1,86 @@
+[
+  {
+    "name": "pos-expect-true-tobe-true",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"adds\", () => {\n  expect(true).toBe(true)\n})\n"
+  },
+  {
+    "name": "pos-expect-same-identifier",
+    "rel": "cart.spec.ts",
+    "positive": true,
+    "text": "it(\"total\", () => {\n  const x = compute()\n  expect(x).toBe(x)\n})\n"
+  },
+  {
+    "name": "pos-expect-same-string-literal",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"name\", () => {\n  expect(\"abc\").toEqual(\"abc\")\n})\n"
+  },
+  {
+    "name": "pos-py-assert-true",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_total():\n    assert True\n"
+  },
+  {
+    "name": "pos-py-assert-self-equality",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_total():\n    x = cart.total()\n    assert x == x\n"
+  },
+  {
+    "name": "neg-different-identifiers",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n  expect(x).toBe(y)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-negated-equality",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"differ\", () => {\n  expect(x).not.toBe(x)\n  expect(a).not.toEqual(a)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-string-whitespace-near-miss",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"strings\", () => {\n  expect(\"a b\").toBe(\"ab\")\n  expect(true).toBe(false)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-expect-assertions-try-pattern",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", async () => {\n  expect.assertions(1)\n  try {\n    await boom()\n  } catch (e) {\n    expect(e.message).toBe(\"boom\")\n  }\n})\n"
+  },
+  {
+    "name": "neg-adversarial-param-by-hand-for-of",
+    "rel": "params.test.js",
+    "positive": false,
+    "text": "it(\"table\", () => {\n  for (const [input, expected] of [[1, 2], [3, 4]]) {\n    expect(plusOne(input)).toBe(expected)\n  }\n})\n"
+  },
+  {
+    "name": "neg-member-expression-not-atom",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"member\", () => {\n  expect(a.b).toBe(a.b)\n})\n"
+  },
+  {
+    "name": "neg-py-real-equality",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    assert cart.total() == 42\n    assert items == expected\n"
+  },
+  {
+    "name": "neg-adversarial-pytest-raises-valid-assertion",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import pytest\n\ndef test_raises():\n    with pytest.raises(ValueError):\n        boom()\n"
+  },
+  {
+    "name": "neg-adversarial-benchmark-named-exemption",
+    "rel": "perf.test.js",
+    "positive": false,
+    "text": "it(\"bench: throughput of parser\", () => {\n  const out = parseBench(input)\n  expect(out.length).toBe(input.length)\n})\n"
+  }
+]

@@ -10,6 +10,7 @@ import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersionLine } from
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, emitInfraError, ERROR_CODES, infraError, resolveLang, setLang, T } from "./i18n.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
+import { checkTestFiles, emitTestCoverageWarning } from "../layers/test/checks.mjs"
 import { cmdAudit } from "../gate/audit.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
@@ -68,7 +69,11 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     }
     return 2
   }
-  const rawFindings = scanFiles(files, root, configOptions(config), genContext(root, config))
+  const genCtx = genContext(root, config)
+  const rawFindings = scanFiles(files, root, configOptions(config), genCtx)
+  const testLayer = checkTestFiles(files, root, { excludePaths: config?.excludePaths ?? [], genCtx })
+  rawFindings.push(...testLayer.findings)
+  emitTestCoverageWarning(testLayer.coverage)
   const findings = applyRuleConfig(rawFindings, config)
   if (writeBaseline || prune) {
     try {

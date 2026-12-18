@@ -12,6 +12,7 @@ import { consecutiveRuns, generatedVisible, parseUnifiedDiff, scanProfile } from
 import { loadMergedImportFindings } from "../ops/import.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { T } from "../runtime/i18n.mjs"
+import { checkTestFile, isTestFilePath } from "../layers/test/checks.mjs"
 
 const DIRECTIVE_TOKEN = "stop-ai-slop-ignore-"
 // counterfactual rescan neutralizes directive lines so nothing inside the run can suppress
@@ -89,6 +90,13 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     }
     for (const v of generatedVisible(visible, file, genText, genCtx)) {
       findings.push(v)
+    }
+    // test-layer rules evaluate the post-image file, scoped to lines this diff actually added
+    if (!generated && typeof disk === "string" && isTestFilePath(file)) {
+      const addedLines = new Set(lines.map((l) => l.lineNo))
+      for (const tf of checkTestFile(file, disk, { onlyLines: addedLines })) {
+        findings.push(tf)
+      }
     }
     if (!generated) {
       for (const x of suppressed) {
