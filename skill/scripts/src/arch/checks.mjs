@@ -7,7 +7,7 @@ import { readScannable } from "../runtime/diskio.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { collectFiles, GIT_OPTIONS, isProcessLimitError } from "../runtime/git.mjs"
 import { createPaint, drawBar, drawCircle } from "../runtime/picture.mjs"
-import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { sanitizeRepoPath } from "../runtime/report.mjs"
 import { coversCycleKey, findSccs, shortestCycle } from "./graph.mjs"
 import { buildImportContext, detectBarrelTarget, extractRawImports, resolveLocalImport } from "./imports.mjs"
 import { checkForbiddenCapabilities, checkHotspotRot } from "./advanced.mjs"
@@ -17,7 +17,7 @@ export const DEFAULT_MAX_DIR_ENTRIES = 15
 export const DEFAULT_MAX_FUNCTION_SLOC = 150
 
 // Picture labels embed repo-controlled filenames/symbols; newlines must die here because stripControlChars preserves them for layout.
-const picLabel = (text) => sanitizeQuotedSnippet(text, 60)
+const picLabel = (text) => sanitizeRepoPath(text, 60)
 
 export function countSloc(lines, profile) {
   const classify = makeLineClassifier(profile)
