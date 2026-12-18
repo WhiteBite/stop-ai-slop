@@ -1,6 +1,6 @@
 ---
 name: stop-ai-slop
-description: Comment-slop policy and mechanical gate (scan.mjs, pre-commit install). Use only when the user explicitly asks to check comment policy, scan or deslop comments, install the stop-ai-slop gate, or debug why the gate blocked a commit. Do not load for ordinary code edits, commits or delegated subtasks — comment-gate enforces the rules at write time.
+description: Comment-slop policy and mechanical gate against AI-generated comment slop — lazy AI comments, multi-line narrative, changelog-in-code, comment quality enforcement (scan.mjs, pre-commit install). Use when the user asks to check comment policy or quality, scan or deslop comments, remove AI slop from code comments, install the stop-ai-slop gate, or debug why the gate blocked a commit. Do not load for ordinary code edits, commits or delegated subtasks — comment-gate enforces the rules at write time.
 license: MIT
 compatibility: Node.js >= 18
 ---

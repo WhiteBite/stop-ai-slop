@@ -1,7 +1,7 @@
 {
   "name": "whitebite-plugins",
   "description": "Comment-slop policy and mechanical gate plugins by WhiteBite",
-  "owner": { "name": "WhiteBite" },
+  "owner": { "name": "WhiteBite", "url": "https://github.com/WhiteBite" },
   "plugins": [
     {
       "name": "stop-ai-slop",

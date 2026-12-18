@@ -3,6 +3,7 @@
   "version": "3.0.0",
   "description": "Zero-dependency rule-based linter that blocks AI-generated comment slop. Enforces a one-line, why-only comment policy via pre-commit hook, IDE plugin and CI.",
   "license": "MIT",
+  "mcpName": "io.github.whitebite/stop-ai-slop",
   "types": "./skill/scripts/scan.d.mts",
   "author": {
     "name": "WhiteBite",

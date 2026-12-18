@@ -3,8 +3,13 @@
   "version": "3.0.0",
   "description": "Comment-slop policy and mechanical gate — zero-dependency scanner that blocks multi-line narrative comments, changelog markers, and other AI-generated slop in code comments.",
   "author": {
-    "name": "WhiteBite"
+    "name": "WhiteBite",
+    "url": "https://github.com/WhiteBite"
   },
+  "homepage": "https://github.com/WhiteBite/stop-ai-slop#readme",
+  "repository": "https://github.com/WhiteBite/stop-ai-slop",
+  "license": "MIT",
+  "keywords": ["comments", "ai-slop", "lint", "code-quality", "pre-commit", "mcp"],
   "skills": [
     "./skill"
   ]

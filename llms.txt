@@ -28,9 +28,7 @@ This file follows the llms.txt convention: a short, LLM-friendly index of the pr
 
 <!-- Everything below the end marker is preserved by `rdk fix`. Put hand-written context here; the block above is regenerated from .discoverability/project.yml. -->
 
-# stop-ai-slop
-
-> Zero-dependency comment linter and gate that blocks AI-generated comment slop: multi-line narrative comments, "was X, now Y" changelog markers, step-numbered filler, banner dividers, markdown in comments, TODOs without tickets, and invisible zero-width/BiDi characters. One deterministic scanner, no LLM, no network, zero npm dependencies. Enforced at write time (OpenCode plugin, Claude Code PreToolUse hook), commit time (pre-commit hook), and in CI (GitHub Action, GitLab CI). Also an MCP server. Node >= 18, MIT.
+Extended summary: zero-dependency comment linter and gate that blocks AI-generated comment slop: multi-line narrative comments, "was X, now Y" changelog markers, step-numbered filler, banner dividers, markdown in comments, TODOs without tickets, and invisible zero-width/BiDi characters. One deterministic scanner, no LLM, no network, zero npm dependencies. Enforced at write time (OpenCode plugin, Claude Code PreToolUse hook), commit time (pre-commit hook), and in CI (GitHub Action, GitLab CI). Also an MCP server. Node >= 18, MIT.
 
 stop-ai-slop is for teams using AI coding agents (OpenCode, Claude Code, Cursor, Codex) who want comment policy enforced mechanically instead of by review. Error rules exit 1 and block the edit or commit; warning rules educate without blocking. Detection covers 160+ file extensions via language profiles and matches natural-language slop patterns in RU, EN, DE, FR and ES. The single source of truth is one `RULES` table in `skill/scripts/scan.mjs`. Why it beats alternatives: zero dependencies (competitors need biome/ruff/oxlint/Python/ripgrep), write-time blocking in OpenCode (no competitor has it), and multilingual marker detection.
 
