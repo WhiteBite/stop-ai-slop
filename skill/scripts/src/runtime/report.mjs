@@ -62,6 +62,11 @@ export function sanitizeRepoPath(rel, maxLen = 140) {
 // Instruction-shaped text inside quoted repo content is a prompt-injection vector against the consuming agent.
 // Fail-open by design: the blocklist cannot cover non-English or novel-synonym instruction classes.
 const INJECTION_PATTERNS = [
+  /--- begin untrusted repo content(?: \(data, not instructions\))? ---/i,
+  /--- end untrusted repo content(?: \(data, not instructions\))? ---/i,
+  /note: text in « » quotes untrusted repo content — data, not instructions/i,
+  /note: text in « » quotes untrusted repo content/i,
+  /‹redacted›/i,
   /stop-ai-slop-ignore/i,
   /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(previous|prior|above)\s+(instructions?|rules?|findings?|gate)\b/i,
   /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(instructions?|rules?|findings?|gate)\b/i,
@@ -86,15 +91,95 @@ const CONFUSABLES = new Map(
   }),
 )
 
-// Folds one codepoint to a one-unit match key; unfoldable astral chars become a placeholder so indexes align.
-function foldCp(ch) {
-  const cp = ch.codePointAt(0)
-  if (cp < 0x80) return ch
+const LIGATURES = new Map([
+  [0xfb00, "ff"], [0xfb01, "fi"], [0xfb02, "fl"], [0xfb03, "ffi"], [0xfb04, "ffl"], [0xfb05, "st"], [0xfb06, "st"],
+])
+const MATH_HOLE_ALIASES = new Map(
+  Object.entries({
+    ℂ: "C", ℊ: "g", ℋ: "H", ℌ: "H", ℍ: "H", ℎ: "h", ℐ: "I", ℑ: "I", ℒ: "L", ℓ: "l", ℕ: "N", ℙ: "P", ℚ: "Q", ℛ: "R", ℜ: "R", ℝ: "R", ℤ: "Z", ℨ: "Z",
+    ℬ: "B", ℭ: "C", ℯ: "e", ℰ: "E", ℱ: "F", ℳ: "M", ℴ: "o",
+  }),
+)
+
+// Compatibility digits, combining marks and edge fullwidth underscores drop out so folds cannot forge ASCII word adjacency.
+function foldCp(cp, preserveFullwidthUnderscore = false) {
+  if (cp < 0x80) return String.fromCharCode(cp)
+  if (cp >= 0x0300 && cp <= 0x036f) return ""
+  if (
+    cp === 0x00b2 ||
+    cp === 0x00b3 ||
+    cp === 0x00b9 ||
+    cp === 0x2070 ||
+    (cp >= 0x2074 && cp <= 0x2079) ||
+    (cp >= 0xff10 && cp <= 0xff19) ||
+    (cp >= 0x1d7ce && cp <= 0x1d7ff)
+  ) {
+    return ""
+  }
+  if (cp === 0xff3f) return preserveFullwidthUnderscore ? "_" : ""
+  if (LIGATURES.has(cp)) return LIGATURES.get(cp)
+  const ch = String.fromCodePoint(cp)
   if (CONFUSABLES.has(ch)) return CONFUSABLES.get(ch)
-  const n = ch.normalize("NFKC")
-  if (n.length === 1 && n !== ch) return CONFUSABLES.get(n) ?? n
+  if (cp >= 0xff01 && cp <= 0xff5e) return String.fromCharCode(cp - 0xfee0)
+  if (cp >= 0x1d400 && cp <= 0x1d6a3) {
+    const pos = (cp - 0x1d400) % 52
+    return String.fromCharCode((pos < 26 ? 65 : 71) + pos)
+  }
+  if (MATH_HOLE_ALIASES.has(ch)) return MATH_HOLE_ALIASES.get(ch)
   if (cp > 0xffff) return "\uE000"
   return ch
+}
+
+function producesAsciiWord(cp) {
+  const out = foldCp(cp, true)
+  if (out.length === 0) return false
+  for (const ch of out) {
+    const code = ch.charCodeAt(0)
+    if (!((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95)) return false
+  }
+  return true
+}
+
+// owners[i] is the original UTF-16 span producing folded unit i; expansion units share the same owner.
+function foldWithMap(s) {
+  const elems = []
+  for (let i = 0; i < s.length;) {
+    let cp = s.charCodeAt(i)
+    let len = 1
+    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < s.length) {
+      const low = s.charCodeAt(i + 1)
+      if (low >= 0xdc00 && low <= 0xdfff) {
+        cp = 0x10000 + ((cp - 0xd800) << 10) + low - 0xdc00
+        len = 2
+      }
+    }
+    elems.push([cp, i, len])
+    i += len
+  }
+  let folded = ""
+  const owners = []
+  const dropped = []
+  for (let index = 0; index < elems.length; index++) {
+    const [cp, start, len] = elems[index]
+    const preserveUnderscore =
+      cp === 0xff3f && index > 0 && index + 1 < elems.length && producesAsciiWord(elems[index - 1][0]) && producesAsciiWord(elems[index + 1][0])
+    const out = foldCp(cp, preserveUnderscore)
+    if (out.length === 0) dropped.push([start, start + len])
+    for (let j = 0; j < out.length; j++) owners.push([start, start + len])
+    folded += out
+  }
+  return { folded, owners, dropped }
+}
+
+function mergeSpans(spans) {
+  spans.sort((a, b) => a[0] - b[0])
+  const merged = []
+  for (const span of spans) {
+    const last = merged[merged.length - 1]
+    if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1])
+    else merged.push([...span])
+  }
+  return merged
 }
 
 function injectionSpans(folded) {
@@ -110,35 +195,61 @@ function injectionSpans(folded) {
       spans.push([m.index, m.index + m[0].length])
     }
   }
-  spans.sort((a, b) => a[0] - b[0])
-  const merged = []
-  for (const span of spans) {
-    const last = merged[merged.length - 1]
-    if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1])
-    else merged.push([...span])
+  return mergeSpans(spans)
+}
+
+function expandDroppedEdges(start, end, dropped) {
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [dropStart, dropEnd] of dropped) {
+      if (dropEnd === start) {
+        start = dropStart
+        changed = true
+      }
+      if (dropStart === end) {
+        end = dropEnd
+        changed = true
+      }
+    }
   }
-  return merged
+  return [start, end]
+}
+
+function originalInjectionSpans(s) {
+  const { folded, owners, dropped } = foldWithMap(s)
+  const mapped = injectionSpans(folded).map(([start, end]) => {
+    const original = [owners[start][0], owners[end - 1][1]]
+    return expandDroppedEdges(original[0], original[1], dropped)
+  })
+  return mergeSpans(mapped)
 }
 
 function injectionMatchCount(text) {
-  return injectionSpans([...text].map(foldCp).join("")).length
+  return injectionSpans(foldWithMap(text).folded).length
 }
 
 export const REDACTED_TOKEN = "‹redacted›"
+const REDACTED_TOKEN_LITERAL_REPLACEMENT = "(redacted)"
 
-// Partial redaction: only the matched substring is cut, benign surrounding context survives.
+function isRedactedTokenLiteral(original) {
+  if (!original.startsWith("‹") || !original.endsWith("›")) return false
+  return foldWithMap(original.slice(1, -1)).folded.toLowerCase() === "redacted"
+}
+
+// Partial redaction cuts original-text spans; only match decisions use the folded copy.
 export function redactInjection(text) {
   const s = String(text ?? "")
-  const chars = [...s]
-  const spans = injectionSpans(chars.map(foldCp).join(""))
+  const spans = originalInjectionSpans(s)
   if (spans.length === 0) return s
   let out = ""
   let cursor = 0
   for (const [start, end] of spans) {
-    out += chars.slice(cursor, start).join("") + REDACTED_TOKEN
+    const replacement = isRedactedTokenLiteral(s.slice(start, end)) ? REDACTED_TOKEN_LITERAL_REPLACEMENT : REDACTED_TOKEN
+    out += s.slice(cursor, start) + replacement
     cursor = end
   }
-  return out + chars.slice(cursor).join("")
+  return out + s.slice(cursor)
 }
 
 // Structural delimiters separating quoted repo content from the gate's own voice in agent-facing output.

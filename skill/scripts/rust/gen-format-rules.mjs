@@ -56,6 +56,11 @@ function generate() {
     out.push("    },")
   }
   out.push("];", "")
+  // experimental ids are known-but-inert in Rust: config validation accepts them, scanning ignores them (D3)
+  const experimental = [...new Set([...RULES, ...HARNESS_RULES].filter((r) => r.experimental === true).map((r) => r.id))].sort()
+  out.push("pub static EXPERIMENTAL_RULE_IDS: &[&str] = &[")
+  for (const id of experimental) out.push(`    ${rustString(id)},`)
+  out.push("];", "")
   out.push(`pub const RULES_VERSION: u32 = ${RULES_VERSION};`)
   for (const lang of ["en", "ru"]) out.push(`pub const POLICY_${lang.toUpperCase()}: &str = ${rustString(MESSAGES[lang].gatePolicy)};`)
   // generator-time guard: an experimental id in the artifact means the D3 filter above broke

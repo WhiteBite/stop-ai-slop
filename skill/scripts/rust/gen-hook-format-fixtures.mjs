@@ -10,6 +10,7 @@ import { formatLoopBanner } from "../src/gate/spinner.mjs"
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-hook-format.json", import.meta.url))
 const cases = []
 for (const rule of [...RULES, ...HARNESS_RULES]) {
+  if (rule.experimental === true) continue
   cases.push({ name: rule.id, file: "src/ёж.ts", patch: false, findings: [{ rule: rule.id, severity: rule.severity, lineNo: 4, lines: ["  // hello\tworld  "] }] })
 }
 cases.push(

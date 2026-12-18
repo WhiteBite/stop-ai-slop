@@ -42,3 +42,12 @@
 - R3-8 marker spoofing via unsanitized channels — closed by B1/B2 fixes transitively.
 - F9/F11/F12 low items: F9 accepted (both directions safe), F11 safe-direction FP,
   F12 documented as known weakness in TECH_DEBT by FIX-A.
+
+## Queue after FIX-4 (micro-waves)
+
+- Q1 Rust interop: experimental harness ids must emit as known-but-inert table
+  (EXPERIMENTAL_RULE_IDS) in generated metadata.rs; config.rs accepts-but-ignores them,
+  typos still hard-error. Files: gen-format-rules.mjs, metadata.rs (regen),
+  slop-cli/config.rs, possibly slop-format is_harness_rule surface.
+- Q2 Rust slop-arch valid_spec whitespace parity gap (from FIX-3 report).
+- Q3 P3 trust core wave (blocked on file ownership until FIX-4 lands).

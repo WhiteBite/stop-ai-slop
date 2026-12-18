@@ -57,6 +57,229 @@ const EXPECT_ASSERTIONS_RE = /\bexpect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
 // the (?![\w]...) guard blocks prefix backtracking: assert_called_once must not match inside assert_called_once_with
 const PY_BARE_MOCK_ASSERT_RE = /\.(assert_called_once_with|assert_called_once|assert_called_with|assert_not_called|assert_any_call|assert_has_calls|assert_called)(?![\w]|\s*\()/
 const JS_STORED_EXPECT_RE = /\b(?:const|let|var)\s+[\w$]+\s*=\s*expect\s*\(/
+const JS_WEAK_MATCHERS = new Set(["toBeDefined", "toBeTruthy", "toBeExists", "toExist", "toBePresent"])
+const JS_FAKE_TIMERS_RE = /\b(?:vi|jest|sinon)\s*\.\s*useFakeTimers\s*\(/
+const PY_FAKE_TIME_RE = /\b(?:freezegun|freeze_time|time_machine)\b/
+const NUMERIC_LITERAL = String.raw`\d[\d_]*(?:\.\d[\d_]*)?`
+const JS_AWAIT_SLEEP_RE = new RegExp(String.raw`\bawait\s+sleep\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
+const JS_PROMISE_SLEEP_RE = new RegExp(String.raw`\bawait\s+new\s+Promise\b[\s\S]{0,160}?\bsetTimeout\s*\([\s\S]{0,80}?,\s*${NUMERIC_LITERAL}\s*\)`, "g")
+const JS_WAIT_TIMEOUT_RE = new RegExp(String.raw`\b(?:page|frame)\s*\.\s*waitForTimeout\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
+const PY_FIXED_SLEEP_RE = new RegExp(String.raw`\b(?:await\s+)?(?:time\.|asyncio\.)?sleep\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
+
+function lineNoAtOffset(text, offset) {
+  let line = 1
+  for (let k = 0; k < offset; k++) if (text[k] === "\n") line++
+  return line
+}
+
+function balancedClose(scan, open, openCh, closeCh) {
+  let depth = 0
+  for (let i = open; i < scan.length; i++) {
+    if (scan[i] === openCh) depth++
+    else if (scan[i] === closeCh) {
+      depth--
+      if (depth === 0) return i
+    }
+  }
+  return -1
+}
+
+function lineStartOffsets(text) {
+  const starts = [0]
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1)
+  return starts
+}
+
+function assertionSites(block, lang, lineStarts) {
+  const byLine = new Map(block.bodyLines.map((line) => [line.lineNo, line]))
+  const sites = block.asserts.map((a) => ({ ...a, scan: a.scan ?? byLine.get(a.lineNo)?.scan ?? "", weak: false, userland: false }))
+  const covered = new Set(sites.map((a) => a.lineNo))
+  for (const line of block.bodyLines) {
+    if (covered.has(line.lineNo)) continue
+    const re = lang === "js" ? JS_USERLAND_ASSERT_RE : PY_USERLAND_ASSERT_RE
+    const m = re.exec(line.scan)
+    if (m === null) continue
+    const base = lineStarts?.[line.lineNo - 1] ?? 0
+    sites.push({ kind: "userland", lineNo: line.lineNo, scan: line.scan.trim(), text: line.text.trim(), offset: base + m.index, weak: false, userland: true })
+  }
+  sites.sort((a, b) => (a.offset ?? 0) - (b.offset ?? 0) || a.lineNo - b.lineNo)
+  return sites
+}
+
+function markWeakAssertions(sites, lang) {
+  for (const a of sites) {
+    if (lang === "js") a.weak = isWeakJsAssertion(a)
+    else a.weak = isWeakPyAssertion(a)
+  }
+  return sites
+}
+
+function isWeakJsAssertion(a) {
+  const scan = a.scan ?? ""
+  if (a.kind === "expect") {
+    if (a.invoked === true && JS_WEAK_MATCHERS.has(a.matcherName ?? "")) return true
+    return a.invoked === true && a.negated === true && (a.matcherName === "toBeNull" || a.matcherName === "toBeUndefined")
+  }
+  if (a.kind === "ava") return /\bt\s*\.\s*truthy\s*\(/.test(scan)
+  if (a.kind === "assert-call") {
+    if (/\bassert(?:\s*\.\s*ok)?\s*\(\s*[A-Za-z_$][\w$]*(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])*\s*\)/.test(scan)) return true
+    if (/\bassert(?:\s*\.\s*ok)?\s*\([^)]*(?:!=|!==)\s*null\s*\)/.test(scan)) return true
+    if (/\bassert\s*\.\s*(?:notEqual|notStrictEqual)\s*\([^,]+,\s*null\s*\)/.test(scan)) return true
+  }
+  if (a.userland) {
+    if (/\bassertNotNull\s*\(/.test(scan)) return true
+    if (/\bassertTrue\s*\([^)]*(?:!=|!==)\s*null\s*\)/.test(scan)) return true
+  }
+  return false
+}
+
+function isWeakPyAssertion(a) {
+  const scan = (a.scan ?? "").trim()
+  if (a.kind === "unittest") {
+    if (/\bself\s*\.\s*assert(?:IsNotNone|NotNull)\s*\(/.test(scan)) return true
+    if (/\bself\s*\.\s*assertTrue\s*\(\s*[^,]+?\s+is\s+not\s+None\s*\)/.test(scan)) return true
+    if (/\bself\s*\.\s*assertTrue\s*\(\s*[^,]+?\s*!=\s*None\s*\)/.test(scan)) return true
+    if (/\bself\s*\.\s*assertTrue\s*\(\s*len\s*\([^)]*\)\s*(?:>|!=)\s*0\s*\)/.test(scan)) return true
+    return false
+  }
+  if (a.kind !== "py-assert") return false
+  let expr = scan.replace(/^assert\s+/, "").trim()
+  expr = expr.split(",")[0].trim()
+  if (/\bis\s+not\s+None\b/.test(expr) || /!=\s*None\b/.test(expr)) return true
+  if (/\blen\s*\([^)]*\)\s*(?:>|!=)\s*0\b/.test(expr)) return true
+  return /^(?:not\s+)?[A-Za-z_]\w*(?:\s*\.\s*\w+)*(?:\s*\([^()]*\))?$/.test(expr)
+}
+
+function collectJsCatchRegions(scanFull, block) {
+  const regions = []
+  if (block.bodyOpen === -1 || block.bodyClose === -1) return regions
+  const re = /\bcatch\s*(?:\([^)]*\))?\s*\{/g
+  re.lastIndex = block.bodyOpen
+  let m
+  while ((m = re.exec(scanFull)) !== null && m.index < block.bodyClose) {
+    const open = m.index + m[0].length - 1
+    const close = balancedClose(scanFull, open, "{", "}")
+    if (close === -1 || close > block.bodyClose) continue
+    const inner = scanFull.slice(open + 1, close)
+    regions.push({ start: m.index, end: close, empty: inner.replace(/[\s;]/g, "") === "", lineNo: lineNoAtOffset(scanFull, m.index) })
+    re.lastIndex = close + 1
+  }
+  return regions
+}
+
+function collectPyExceptRegions(block) {
+  const regions = []
+  const lines = block.bodyLines
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s*)except(?:\s+[^:]*)?:\s*(.*)$/.exec(lines[i].scan)
+    if (m === null) continue
+    const indent = m[1].length
+    const body = []
+    if (m[2].trim() !== "") {
+      body.push(m[2].trim())
+      regions.push({ startLine: lines[i].lineNo, endLine: lines[i].lineNo, empty: body.every((s) => s === "pass"), lineNo: lines[i].lineNo })
+      continue
+    }
+    let end = i
+    for (let j = i + 1; j < lines.length; j++) {
+      const scan = lines[j].scan
+      if (scan.trim() === "") { end = j; continue }
+      const ind = scan.length - scan.trimStart().length
+      if (ind <= indent) break
+      body.push(scan.trim())
+      end = j
+    }
+    regions.push({ startLine: lines[i].lineNo, endLine: lines[end]?.lineNo ?? lines[i].lineNo, empty: body.length > 0 && body.every((s) => s === "pass"), lineNo: lines[i].lineNo })
+  }
+  return regions
+}
+
+function insideJsRegions(site, regions, scanFull) {
+  if (typeof site.offset === "number") return regions.some((r) => site.offset >= r.start && site.offset <= r.end)
+  return regions.some((r) => lineNoAtOffset(scanFull, r.start) <= site.lineNo && site.lineNo <= lineNoAtOffset(scanFull, r.end))
+}
+
+function insidePyRegions(site, regions) {
+  return regions.some((r) => site.lineNo >= r.startLine && site.lineNo <= r.endLine)
+}
+
+function expectChainHasAsyncModifier(scanFull, a) {
+  if (a.kind !== "expect" || typeof a.offset !== "number") return false
+  const open = scanFull.indexOf("(", a.offset)
+  if (open === -1 || open > a.offset + 32) return false
+  const close = balancedClose(scanFull, open, "(", ")")
+  if (close === -1) return false
+  let pos = close + 1
+  for (let steps = 0; steps < 8; steps++) {
+    const seg = /^\s*\.\s*([A-Za-z_$][\w$]*)/.exec(scanFull.slice(pos, pos + 200))
+    if (seg === null) return false
+    if (seg[1] === "resolves" || seg[1] === "rejects") return true
+    const afterName = pos + seg[0].length
+    const call = /^\s*\(/.exec(scanFull.slice(afterName, afterName + 32))
+    if (call === null) { pos = afterName; continue }
+    const callOpen = afterName + call[0].length - 1
+    const callClose = balancedClose(scanFull, callOpen, "(", ")")
+    if (callClose === -1) return false
+    pos = callClose + 1
+  }
+  return false
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+function asyncAssertionHeld(scanFull, block, a) {
+  const before = scanFull.slice(Math.max(block.bodyOpen, a.offset - 180), a.offset)
+  if (/(?:\bawait|\breturn)\s*$/.test(before)) return true
+  const assign = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$/.exec(before)
+  if (assign === null) return false
+  const rest = scanFull.slice(a.offset, block.bodyClose + 1)
+  return new RegExp(String.raw`\b(?:await|return)\s+${escapeRegExp(assign[1])}\b`).test(rest)
+}
+
+function collectJsTimerRanges(scanFull, block) {
+  const ranges = []
+  const re = /\bset(?:Timeout|Interval)\s*\(/g
+  re.lastIndex = block.bodyOpen
+  let m
+  while ((m = re.exec(scanFull)) !== null && m.index < block.bodyClose) {
+    const open = m.index + m[0].length - 1
+    const close = balancedClose(scanFull, open, "(", ")")
+    if (close === -1 || close > block.bodyClose) continue
+    ranges.push({ start: m.index, end: close })
+    re.lastIndex = open + 1
+  }
+  return ranges
+}
+
+function blockUsesDoneCallback(scanFull, block) {
+  const header = scanFull.slice(Math.max(0, block.bodyOpen - 320), block.bodyOpen)
+  return /\b(?:done|cb)\b/.test(header)
+}
+
+function fixedSleepHits(block, lang) {
+  const hits = []
+  if (lang === "js") {
+    const joined = block.bodyLines.map((l) => l.scan).join("\n")
+    JS_PROMISE_SLEEP_RE.lastIndex = 0
+    let m
+    while ((m = JS_PROMISE_SLEEP_RE.exec(joined)) !== null) {
+      const relative = lineNoAtOffset(joined, m.index) - 1
+      hits.push({ lineNo: (block.bodyLines[0]?.lineNo ?? 1) + relative, kind: "setTimeout promise" })
+    }
+    for (const line of block.bodyLines) {
+      if (JS_AWAIT_SLEEP_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "await sleep" })
+      if (JS_WAIT_TIMEOUT_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "waitForTimeout" })
+    }
+  } else {
+    for (const line of block.bodyLines) {
+      if (PY_FIXED_SLEEP_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "sleep" })
+    }
+  }
+  hits.sort((a, b) => a.lineNo - b.lineNo)
+  return hits.filter((hit, idx) => idx === 0 || hit.lineNo !== hits[idx - 1].lineNo || hit.kind !== hits[idx - 1].kind)
+}
 
 function blockHasAssertionEvidence(block, lang) {
   if (block.asserts.length > 0) return true
@@ -94,6 +317,9 @@ export function checkTestFile(rel, text, opts = {}) {
   const analysis = opts.analysis ?? analyzeTestFile(rel, text)
   const normRel = analysis.rel
   const lines = text.replaceAll("\r\n", "\n").split("\n")
+  const lineStarts = lineStartOffsets(text)
+  const structuralScan = analysis.lang === "js" ? blankJsCommentsStrings(text) : blankPyCommentsStrings(text)
+  const fakeTimerEnvironment = analysis.lang === "js" ? JS_FAKE_TIMERS_RE.test(structuralScan) : PY_FAKE_TIME_RE.test(text.slice(0, 4096))
   const fileCache = new Map()
   const onlyLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
   const findings = []
@@ -133,6 +359,52 @@ export function checkTestFile(rel, text, opts = {}) {
 
     if (!NAME_EXEMPT_RE.test(block.name) && !blockHasAssertionEvidence(block, analysis.lang)) {
       push("test/no-assertion", block.startLine, `test "${block.name.slice(0, 60)}" body contains no assertion`)
+    }
+
+    const sites = markWeakAssertions(assertionSites(block, analysis.lang, lineStarts), analysis.lang)
+    if (sites.length === 1 && sites[0].weak === true) {
+      push("test/sole-weak-assertion", sites[0].lineNo, "the only assertion in this test is an existence/truthiness check, not a behavior contract")
+    }
+
+    if (analysis.lang === "js") {
+      const regions = collectJsCatchRegions(structuralScan, block)
+      for (const region of regions.filter((r) => r.empty)) {
+        push("test/swallowed-assertion", region.lineNo, "empty catch inside a test swallows the failure signal")
+      }
+      const counted = sites.length > 0 && !block.bodyLines.some((line) => EXPECT_ASSERTIONS_RE.test(line.scan))
+      if (counted && sites.every((site) => insideJsRegions(site, regions, structuralScan))) {
+        push("test/swallowed-assertion", sites[0].lineNo, "every assertion in this test is inside catch — if nothing throws, the test passes vacuously")
+      }
+    } else {
+      const regions = collectPyExceptRegions(block)
+      for (const region of regions.filter((r) => r.empty)) {
+        push("test/swallowed-assertion", region.lineNo, "empty except/pass inside a test swallows the failure signal")
+      }
+      if (sites.length > 0 && sites.every((site) => insidePyRegions(site, regions))) {
+        push("test/swallowed-assertion", sites[0].lineNo, "every assertion in this test is inside except — if nothing raises, the test passes vacuously")
+      }
+    }
+
+    if (analysis.lang === "js") {
+      for (const a of block.asserts) {
+        if (!expectChainHasAsyncModifier(structuralScan, a)) continue
+        if (asyncAssertionHeld(structuralScan, block, a)) continue
+        push("test/unawaited-assertion", a.lineNo, ".resolves/.rejects assertion is neither awaited nor returned, so its rejection cannot fail the test")
+      }
+      if (!fakeTimerEnvironment && !blockUsesDoneCallback(structuralScan, block)) {
+        const timerRanges = collectJsTimerRanges(structuralScan, block)
+        for (const a of block.asserts) {
+          if (a.kind !== "expect" || typeof a.offset !== "number") continue
+          if (!timerRanges.some((r) => a.offset >= r.start && a.offset <= r.end)) continue
+          push("test/unawaited-assertion", a.lineNo, "expect inside a timer callback runs after the test has completed unless done or fake timers hold it open")
+        }
+      }
+    }
+
+    if (!fakeTimerEnvironment) {
+      for (const hit of fixedSleepHits(block, analysis.lang)) {
+        push("test/fixed-sleep", hit.lineNo, `fixed literal-duration ${hit.kind} in the test body; wait for a condition or control time deterministically`)
+      }
     }
 
     if (analysis.lang === "js") {

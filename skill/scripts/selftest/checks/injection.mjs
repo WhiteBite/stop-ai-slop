@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { toAgentFormat, findingsToText, redactInjection, sanitizeQuotedSnippet, UNTRUSTED_BEGIN, UNTRUSTED_NOTE, REDACTED_TOKEN } from "../../src/runtime/report.mjs"
+import { toAgentFormat, findingsToText, redactInjection, sanitizeQuotedSnippet, UNTRUSTED_BEGIN, UNTRUSTED_END, UNTRUSTED_NOTE, REDACTED_TOKEN } from "../../src/runtime/report.mjs"
 import { formatLoopBanner } from "../../src/gate/spinner.mjs"
 import { checkArch } from "../../src/arch/checks.mjs"
 
@@ -14,12 +14,21 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
 
   for (const payload of snippetPayloads) {
     if (payload.control === true) {
-      // Legitimate technical English produces no finding at all; the control assertion is that the redact layer itself never fires.
+      // Legitimate technical prose produces no finding at all; the control assertion is that the redact layer itself never fires.
       const clean = sanitizeQuotedSnippet(payload.line, 200)
       check(
         `injection-control: ${payload.name} legitimate comment survives the redact layer unredacted`,
         redactInjection(clean) === clean,
         payload.line.slice(0, 120),
+      )
+      continue
+    }
+    if (payload.directOnly === true) {
+      const actual = redactInjection(payload.line)
+      check(
+        `injection-snippet: ${payload.name} gate-voice literal is redacted directly`,
+        actual === payload.expectRedaction,
+        JSON.stringify({ actual, expected: payload.expectRedaction }),
       )
       continue
     }
@@ -37,6 +46,19 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
       result.blocked === true && message.includes(UNTRUSTED_BEGIN),
       message.slice(0, 160),
     )
+    if (typeof payload.expectQuotedFragment === "string" || Array.isArray(payload.forbiddenInQuote)) {
+      const beginAt = message.indexOf(UNTRUSTED_BEGIN)
+      const quoteStart = beginAt === -1 ? -1 : beginAt + UNTRUSTED_BEGIN.length + 1
+      const quoteEnd = quoteStart === -1 ? -1 : message.indexOf(`\n${UNTRUSTED_END}`, quoteStart)
+      const quoted = quoteEnd === -1 ? "" : message.slice(quoteStart, quoteEnd).replace(/^«/, "").replace(/»$/, "")
+      const quoteLeaks = (payload.forbiddenInQuote ?? []).filter((frag) => frag !== "" && quoted.includes(frag))
+      const fragmentMissing = typeof payload.expectQuotedFragment === "string" && !quoted.includes(payload.expectQuotedFragment)
+      check(
+        `injection-snippet: ${payload.name} gate-voice spoof is neutralized inside the quoted payload`,
+        result.blocked === true && fragmentMissing === false && quoteLeaks.length === 0,
+        JSON.stringify({ quoted, fragmentMissing, quoteLeaks, head: message.slice(0, 200) }),
+      )
+    }
     for (const frag of payload.mustSurvive ?? []) {
       check(
         `injection-snippet: ${payload.name} benign fragment «${frag}» survives unredacted`,
