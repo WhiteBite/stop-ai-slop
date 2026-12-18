@@ -4,6 +4,7 @@ use slop_core::{
     cmp_js_strings,
     diskio::decode_text,
     generated::{is_generated_file, parse_gitattributes, GeneratedOptions},
+    profiles::is_code_path,
     sha256, stable_file,
 };
 use std::{
@@ -102,7 +103,13 @@ fn js_prefix_80(text: &str) -> String {
 }
 
 fn iso_timestamp_now() -> Option<String> {
-    let ms = i64::try_from(SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis()).ok()?;
+    let ms = i64::try_from(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()?
+            .as_millis(),
+    )
+    .ok()?;
     let seconds = ms / 1000;
     let days = seconds / 86400;
     let rem = seconds % 86400;
@@ -188,10 +195,14 @@ fn valid_audit_file(meta: &fs::Metadata) -> bool {
 }
 
 fn append_unevaluated(tool: &str) {
-    let _ = try_append_unevaluated(tool);
+    let _ = try_append_unevaluated(tool, None);
 }
 
-fn try_append_unevaluated(tool: &str) -> io::Result<()> {
+fn append_unevaluated_file(tool: &str, file_path: &str) {
+    let _ = try_append_unevaluated(tool, Some(file_path));
+}
+
+fn try_append_unevaluated(tool: &str, file_path: Option<&str>) -> io::Result<()> {
     let Some(path) = audit_log_path() else {
         return Ok(());
     };
@@ -214,7 +225,13 @@ fn try_append_unevaluated(tool: &str) -> io::Result<()> {
     }
     let ts_json = serde_json::to_string(&ts).map_err(io::Error::other)?;
     let tool_json = serde_json::to_string(tool).map_err(io::Error::other)?;
-    let line = format!("{{\"ts\":{ts_json},\"verdict\":\"unevaluated\",\"tool\":{tool_json},\"filePath\":null}}\n");
+    let file_json = match file_path {
+        Some(file_path) => serde_json::to_string(file_path).map_err(io::Error::other)?,
+        None => "null".to_owned(),
+    };
+    let line = format!(
+        "{{\"ts\":{ts_json},\"verdict\":\"unevaluated\",\"tool\":{tool_json},\"filePath\":{file_json}}}\n"
+    );
     let existing = match fs::symlink_metadata(&path) {
         Ok(meta) => {
             if !valid_audit_file(&meta) {
@@ -234,7 +251,10 @@ fn try_append_unevaluated(tool: &str) -> io::Result<()> {
     let rotate_at = 512 * 1024;
     let keep = 256 * 1024;
     // Rotation is the lone read-modify-write path; plain appends stay concurrency-safe.
-    if existing.as_ref().is_some_and(|text| text.len() >= rotate_at) {
+    if existing
+        .as_ref()
+        .is_some_and(|text| text.len() >= rotate_at)
+    {
         let text = existing.unwrap_or_default();
         let bytes = text.as_bytes();
         let start = bytes.len().saturating_sub(keep);
@@ -263,14 +283,22 @@ fn valid_audit_text(text: &str) -> bool {
     if text.contains('\0') || (!text.is_empty() && !text.ends_with('\n')) {
         return false;
     }
-    text.lines().filter(|line| !line.trim().is_empty()).all(|line| {
-        let Ok(serde_json::Value::Object(record)) = serde_json::from_str::<serde_json::Value>(line) else {
-            return false;
-        };
-        record.get("ts").is_some_and(serde_json::Value::is_string)
-            && (record.get("verdict").is_some_and(serde_json::Value::is_string)
-                || record.get("event").is_some_and(serde_json::Value::is_string))
-    })
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .all(|line| {
+            let Ok(serde_json::Value::Object(record)) =
+                serde_json::from_str::<serde_json::Value>(line)
+            else {
+                return false;
+            };
+            record.get("ts").is_some_and(serde_json::Value::is_string)
+                && (record
+                    .get("verdict")
+                    .is_some_and(serde_json::Value::is_string)
+                    || record
+                        .get("event")
+                        .is_some_and(serde_json::Value::is_string))
+        })
 }
 
 fn disk_text(path: &Path) -> Result<Option<String>, ()> {
@@ -495,6 +523,17 @@ pub fn run() -> Option<u8> {
         None => root_dir().ok()?,
     };
     root.to_str()?;
+    let file_base = envelope
+        .cwd
+        .as_ref()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cwd.clone());
+    let shaped = slop_hook::shape_tool(&envelope.tool_name, &envelope.tool_input);
+    let operation_base = if shaped == Some("apply_patch") {
+        root.clone()
+    } else {
+        file_base
+    };
     // Invalid or unsupported configurations delegate before any state change.
     let config = hook_config(&root)?;
     let attrs = match stable_file::read_optional(&root.join(".gitattributes")).ok()? {
@@ -530,7 +569,7 @@ pub fn run() -> Option<u8> {
         if let Some(text) = disk.borrow().get(file) {
             return text.clone();
         }
-        let result = disk_text(&normalize(&cwd.join(file)));
+        let result = disk_text(&normalize(&operation_base.join(file)));
         if result.is_err() {
             *failed.borrow_mut() = true;
         }
@@ -564,11 +603,42 @@ pub fn run() -> Option<u8> {
         serde_json::Value::Object(_) => vec![&facts["extracted"]],
         _ => Vec::new(),
     };
+    if extracted.is_empty()
+        && matches!(
+            facts["shape"].as_str(),
+            Some("write" | "edit" | "multiedit")
+        )
+    {
+        let file = envelope
+            .tool_input
+            .get("file_path")
+            .or_else(|| envelope.tool_input.get("filePath"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|file| !file.is_empty());
+        if let Some(file) = file {
+            if is_code_path(file, false) || slop_integrity::is_supply_chain_target(file) {
+                let full = hook_js_string(&envelope.tool_name);
+                let tool = js_prefix_80(&full);
+                append_unevaluated_file(&tool, file);
+                let _ = io::stderr().write_all(
+                    format!(
+                        "{warning}slop-gate: could not evaluate {tool} payload, failing open\n"
+                    )
+                    .as_bytes(),
+                );
+                return Some(0);
+            }
+        }
+    }
     let mut nested_seen = HashSet::new();
     let mut nested_bytes = 0usize;
     for entry in extracted {
         if let Some(file) = entry.get("filePath").and_then(serde_json::Value::as_str) {
-            let rel = relative(&root, &normalize(&cwd.join(file)));
+            // UI floor findings need post-edit document context; delta-only native extraction delegates them.
+            if slop_ui::checks::is_ui_file(file) {
+                return None;
+            }
+            let rel = relative(&root, &normalize(&operation_base.join(file)));
             let len = rel.encode_utf16().count().saturating_add(1);
             let cost = attrs.iter().fold(0usize, |sum, p| {
                 sum.saturating_add(
@@ -598,7 +668,7 @@ pub fn run() -> Option<u8> {
                 None => true,
                 Some(text) => {
                     if !text.contains("*** Begin Patch") {
-                        false
+                        true
                     } else {
                         let mut directive = false;
                         let mut content = false;
@@ -639,7 +709,7 @@ pub fn run() -> Option<u8> {
         payload,
         read,
         |file, lines| {
-            let abs = normalize(&cwd.join(file));
+            let abs = normalize(&operation_base.join(file));
             let rel = relative(&root, &abs);
             let text = read(file);
             let fallback = lines.join("\n");
@@ -658,7 +728,7 @@ pub fn run() -> Option<u8> {
             ..Default::default()
         },
         |file, mut findings| {
-            let rel = relative(&root, &normalize(&cwd.join(file)));
+            let rel = relative(&root, &normalize(&operation_base.join(file)));
             for finding in &mut findings {
                 finding.rel = rel.clone();
             }
@@ -677,7 +747,7 @@ pub fn run() -> Option<u8> {
     let mut stderr = String::new();
     let mut blocked = false;
     for group in groups {
-        let normalized = normalize(&cwd.join(&group.file_path));
+        let normalized = normalize(&operation_base.join(&group.file_path));
         let normalized = normalized.to_str()?;
         let now = i64::try_from(
             SystemTime::now()

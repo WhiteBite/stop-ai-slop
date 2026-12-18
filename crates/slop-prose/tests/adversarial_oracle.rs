@@ -35,8 +35,18 @@ fn prose_adversarial_cases_match_pinned_expectations() {
         .map(|f| format!("{}:{}", f.line_no, f.rule))
         .collect::<Vec<_>>()
         .join(";");
-        let actual = if actual.is_empty() { "-".into() } else { actual };
-        assert_eq!(actual, parts[4], "case: {:?} ({})", text, parts.get(5).unwrap_or(&""));
+        let actual = if actual.is_empty() {
+            "-".into()
+        } else {
+            actual
+        };
+        assert_eq!(
+            actual,
+            parts[4],
+            "case: {:?} ({})",
+            text,
+            parts.get(5).unwrap_or(&"")
+        );
         count += 1;
     }
     assert!(count >= 25);

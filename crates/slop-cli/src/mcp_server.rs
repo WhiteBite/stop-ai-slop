@@ -34,16 +34,7 @@ fn path_and_root(args: Option<&Value>) -> Result<(String, PathBuf), String> {
     } else {
         return Err("path is not a file or directory".into());
     };
-    let root = match crate::git_process::run(&["rev-parse", "--show-toplevel"], start, 65536)? {
-        Some(output) if output.success => PathBuf::from(js_trim(
-            std::str::from_utf8(&output.stdout).map_err(|_| "non-UTF-8 git root")?,
-        )),
-        Some(_) => start.to_path_buf(),
-        None => return Err("git unavailable".into()),
-    };
-    if !root.is_absolute() {
-        return Err("git returned a non-absolute root".into());
-    }
+    let root = crate::root_dir_at(start).map_err(|e| e.to_string())?;
     #[cfg(windows)]
     let (abs, root) = {
         slop_core::stable_file::require_existing_path(&abs)?;
@@ -86,7 +77,7 @@ fn scanned(args: Option<&Value>, harness: bool, lang: Language) -> Result<String
         Some(Value::String(value)) => value,
         _ => return Err("format must be a string".into()),
     };
-    if !["all", "integrity", "arch", "drift", "clones"].contains(&layer) {
+    if !["all", "integrity", "arch", "drift", "clones", "ui"].contains(&layer) {
         return Err(format!("unsupported layer: {layer}"));
     }
     if !["agent", "text", "json"].contains(&format) {

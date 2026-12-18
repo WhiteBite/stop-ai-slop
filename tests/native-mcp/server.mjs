@@ -18,6 +18,7 @@ assert.equal(setup.status, 0, setup.stderr)
 const slop = "const x = 1\n// alpha beta\n// gamma delta\nconst y = 2\ntry { fetchData() } catch (e) {}\n"
 writeFileSync(join(nested, "slop.ts"), slop)
 writeFileSync(join(plain, "slop.ts"), slop)
+writeFileSync(join(plain, "App.tsx"), 'export default function App() {\n  return <img src="/x.png" />\n}\n')
 writeFileSync(join(repo, ".stop-ai-slop.yaml"), "rules:\n  multi-line-comment: off\n")
 writeFileSync(join(repo, "stop-ai-slop.baseline.txt"), "root.ts:1\nfp:abc\n")
 const child = spawn(native, ["--mcp"], { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] })
@@ -69,7 +70,10 @@ try {
   assert.match(text(await call("slop_harness", { path: plain, layer: "integrity" })), /integrity\/empty-catch/)
   const all = JSON.parse(text(await call("slop_harness", { path: plain, layer: "all", format: "json" })))
   assert.ok(all.diagnostics.some((item) => item.ruleId === "integrity/empty-catch"))
-  for (const layer of ["integrity", "arch", "drift", "clones"]) {
+  assert.ok(!all.diagnostics.some((item) => item.ruleId.startsWith("ui/")))
+  const ui = JSON.parse(text(await call("slop_harness", { path: plain, layer: "ui", format: "json" })))
+  assert.ok(ui.diagnostics.some((item) => item.ruleId === "ui/a11y-basics"))
+  for (const layer of ["integrity", "arch", "drift", "clones", "ui"]) {
     const result = await call("slop_harness", { path: plain, layer, format: "json" })
     assert.notEqual(result.isError, true, `${layer}: ${text(result)}`)
     assert.ok(Array.isArray(JSON.parse(text(result)).diagnostics))

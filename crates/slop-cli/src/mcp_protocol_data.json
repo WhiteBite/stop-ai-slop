@@ -52,7 +52,7 @@
     },
     {
       "name": "slop_harness",
-      "description": "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all) в компактном формате для агента",
+      "description": "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all; ui — opt-in и не входит в all) в компактном формате для агента",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -67,9 +67,10 @@
               "integrity",
               "arch",
               "drift",
-              "clones"
+              "clones",
+              "ui"
             ],
-            "description": "Слой проверки (по умолчанию all)"
+            "description": "Слой проверки (по умолчанию all; ui не входит в all)"
           },
           "format": {
             "type": "string",

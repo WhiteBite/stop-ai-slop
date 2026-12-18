@@ -1,5 +1,5 @@
 //! Read-only post-write hook for a path supplied in a JSON payload.
-use crate::{default_options, normalize, root_dir, scan_in};
+use crate::{default_options, normalize, scan_in};
 use serde_json::Value;
 use slop_core::profiles::profile_for;
 use slop_format::{fails_gate, findings_to_text, Language};
@@ -31,7 +31,15 @@ fn execute(lang: Language, fix_suggestions: bool) -> Result<u8, String> {
     if profile_for(path).is_none() {
         return Ok(0);
     }
-    let abs = normalize(&env::current_dir().map_err(|e| e.to_string())?.join(path));
+    let payload_cwd = payload
+        .get("cwd")
+        .and_then(Value::as_str)
+        .filter(|cwd| !cwd.is_empty());
+    let file_base = match payload_cwd {
+        Some(cwd) => std::path::PathBuf::from(cwd),
+        None => env::current_dir().map_err(|e| e.to_string())?,
+    };
+    let abs = normalize(&file_base.join(path));
     match fs::symlink_metadata(&abs) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             eprintln!("slop-gate: nothing scanned for {path}: file vanished before the scan");
@@ -61,7 +69,7 @@ fn execute(lang: Language, fix_suggestions: bool) -> Result<u8, String> {
             }
         }
     }
-    let root = root_dir().map_err(|e| e.to_string())?;
+    let root = crate::root_dir_at(&file_base).map_err(|e| e.to_string())?;
     let mut options = default_options();
     options.baseline_file_scope = true;
     options.paths = vec![abs.to_str().ok_or("non-UTF-8 path")?.into()];

@@ -12,28 +12,50 @@ import { runCdpRenderAudit } from "../../skill/scripts/src/layers/ui/render.mjs"
 const chrome = process.env.SLOP_TEST_CHROME
 if (!chrome) { console.log("real CDP browser: skipped (set SLOP_TEST_CHROME)"); process.exit(0) }
 const profile = mkdtempSync(join(tmpdir(), "slop-cdp-browser-"))
+const pageShell = (body, head = "") => `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Render fixture</title><style>a[href="#main"]{display:inline-block;min-width:44px;min-height:44px}</style>${head}</head><body><a href="#main">Skip to content</a><header>Fixture</header><main id="main">${body}</main><footer>Fixture footer</footer></body></html>`
 const server = createServer((request, response) => {
+  if (request.url === "/missing.js" || request.url === "/missing-image") {
+    response.writeHead(404, { "content-type": "text/plain", "cache-control": "no-store" })
+    response.end("missing")
+    return
+  }
   const bad = request.url === "/bad" || request.url === "/slow"
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
   if (request.url === "/hang") { response.write("<!doctype html><html><body>"); return }
   if (request.url === "/quality") {
-    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body { background: rgb(255,255,255) } h1 { font: 16px monospace; width: 170px; color: rgb(170,170,170) }</style></head><body><h1>alpha beta gamma delta</h1></body></html>')
+    response.end(pageShell('<h1>alpha beta gamma delta</h1>', '<style>body { background: rgb(255,255,255) } h1 { font: 16px monospace; width: 170px; color: rgb(170,170,170) }</style>'))
     return
   }
   if (request.url === "/complex") {
-    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body { background: rgb(255,255,255) } p { opacity: .5; color: #aaa } h1 { font: 16px monospace; width: 170px }</style></head><body><p>translucent text</p><h1>alpha beta <span>gamma</span> delta</h1></body></html>')
+    response.end(pageShell('<p>translucent text</p><h1>alpha beta <span>gamma</span> delta</h1>', '<style>body { background: rgb(255,255,255) } p { opacity: .5; color: #aaa } h1 { font: 16px monospace; width: 170px }</style>'))
+    return
+  }
+  if (request.url === "/audit") {
+    response.end(pageShell('<h1>Audit</h1><div id="dup"></div><div id="dup" role="notarole" aria-describedby="missing-ref" aria-expanded="yes">bad aria</div><div aria-hidden="true"><button>Hidden</button></div><input type="text"><div class="spin">moving</div><script>console.error("audit console");throw new Error("audit page")</script>', '<script src="/missing.js"></script><style>@keyframes turn { to { transform: rotate(1turn) } } .spin { animation: turn 1s infinite }</style>').replace('<a href="#main">Skip to content</a>', '<a id="skip" href="#main">Skip to content</a>'))
+    return
+  }
+  if (request.url === "/dark") {
+    response.end(pageShell('<p>dark contrast sample</p>', '<style>body { background: rgb(255,255,255); color: rgb(0,0,0) } @media (prefers-color-scheme: dark) { body { background: rgb(0,0,0); color: rgb(10,10,10) } }</style>'))
+    return
+  }
+  if (request.url === "/lazy") {
+    response.end(pageShell('<div style="height:2400px">spacer</div><img loading="lazy" src="/missing-image" alt="lazy missing" width="20" height="20">'))
+    return
+  }
+  if (request.url === "/structure") {
+    response.end('<!doctype html><html><body>no document structure</body></html>')
     return
   }
   const wide = /^\/wide(\d+)$/.exec(request.url ?? "")
   if (wide) {
-    response.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:rgb(255,255,255)}</style></head><body><div style="width:${wide[1]}px;height:5px"></div></body></html>`)
+    response.end(pageShell(`<div style="width:${wide[1]}px;height:5px"></div>`, '<style>body{background:rgb(255,255,255)}</style>'))
     return
   }
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+  const html = pageShell('<h1>Page heading</h1><button>OK</button><div class="content"></div>', `<style>
     body { margin: 0; } button { box-sizing: border-box; width: ${bad ? 20 : 60}px; height: ${bad ? 20 : 60}px; }
     .content { width: ${bad ? 1800 : 100}%; ${bad ? "width:1800px;" : ""} height: 1px; }
-    </style></head><body><h1>Page heading</h1><button>OK</button><div class="content"></div></body></html>`
-  if (request.url === "/slow") { response.write("<!doctype html><html><body>"); setTimeout(() => response.end('<button style="width:20px;height:20px">OK</button><div style="width:1800px;height:1px"></div></body></html>'), 1200) }
+    </style>`)
+  if (request.url === "/slow") { response.write('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Render fixture</title><style>body{margin:0}button{width:20px;height:20px}.content{width:1800px;height:1px}</style></head><body><a href="#main">Skip to content</a><header>Fixture</header><main id="main"><h1>Page heading</h1>'); setTimeout(() => response.end('<button style="width:20px;height:20px">OK</button><div class="content"></div></main><footer>Fixture footer</footer></body></html>'), 1200) }
   else response.end(html)
 })
 await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve) })
@@ -82,6 +104,17 @@ try {
   const complex = await runCdpRenderAudit(`${base}/complex`, { cdp: endpoint, widths: [375] })
   assert.ok(!complex.some((f) => f.rule === "ui/wcag-contrast"), "translucent composition is not treated as an opaque contrast sample")
   assert.ok(!complex.some((f) => f.rule === "ui/render-craft" && f.reason.includes("widow")), "nested markup is not approximated as a simple heading")
+  const audit = await runCdpRenderAudit(`${base}/audit`, { cdp: endpoint, widths: [375] })
+  for (const rule of ["ui/console-errors", "ui/failed-requests", "ui/duplicate-ids", "ui/invalid-aria", "ui/aria-hidden-focus", "ui/input-no-name-render", "ui/reduced-motion-render"]) {
+    assert.ok(audit.some((f) => f.rule === rule), `${rule} should fire on the render fixture`)
+  }
+  assert.ok(!audit.some((f) => f.rule === "ui/page-structure"), "structurally complete fixture must not emit structure findings")
+  const structure = await runCdpRenderAudit(`${base}/structure`, { cdp: endpoint, widths: [375] })
+  assert.ok(structure.filter((f) => f.rule === "ui/page-structure").length >= 5, "bare document should report title/lang/main/landmarks/skip link")
+  const dark = await runCdpRenderAudit(`${base}/dark`, { cdp: endpoint, widths: [375] })
+  assert.ok(dark.some((f) => f.rule === "ui/wcag-contrast" && f.reason.includes("dark")), "dark emulation should expose dark-only contrast")
+  const lazy = await runCdpRenderAudit(`${base}/lazy`, { cdp: endpoint, widths: [375] })
+  assert.ok(lazy.some((f) => f.rule === "ui/failed-requests" && f.reason.includes("missing-image")), "bounded scroll should trigger lazy network content")
   const slow = await runCdpRenderAudit(`${base}/slow`, { cdp: endpoint, widths: [375], timeoutMs: 5000 })
   assert.ok(slow.some((f) => f.rule === "ui/render-craft" && f.reason.includes("overflow")), "must wait for slow page load")
   assert.ok(slow.some((f) => f.rule === "ui/a11y-basics"), "must inspect late target")

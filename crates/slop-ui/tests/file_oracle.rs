@@ -31,6 +31,7 @@ fn ui_file_matches_node() {
         sources: vec!["tokens.css".into()],
         design_md: None,
         tokens: vec![],
+        problems: vec![],
     };
     let design = ProjectContext {
         css_vars: vec![],
@@ -38,6 +39,7 @@ fn ui_file_matches_node() {
         sources: vec!["DESIGN.md".into()],
         design_md: Some("DESIGN.md".into()),
         tokens: vec![],
+        problems: vec![],
     };
     let dtcg = |name: &str, value: &str, ty: &str, group: &str| {
         (
@@ -83,7 +85,18 @@ fn ui_file_matches_node() {
                     kind: "tailwind",
                 },
             ),
+            (
+                "tailwind.colors.brand.muted".to_string(),
+                DesignToken {
+                    value: "#9ca3af".into(),
+                    r#type: Some("color".into()),
+                    group: Some("tailwind.colors".into()),
+                    source: "tailwind.config.js".into(),
+                    kind: "tailwind",
+                },
+            ),
         ],
+        problems: vec![],
     };
     let mut count = 0;
     for row in include_str!("../../../tests/oracle/v2-ui-file.tsv")
@@ -134,6 +147,7 @@ fn unicode_svg_filenames_do_not_panic() {
         sources: vec!["tokens.css".into()],
         design_md: None,
         tokens: vec![],
+        problems: vec![],
     };
     for name in ["café.svg", "файл.svg", "\u{6587}\u{4ef6}.svg", "🚀.svg"] {
         let _ = check_ui_file(name, "<svg viewBox=\"0 0 1 1\"></svg>", Some(&project));

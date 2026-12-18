@@ -2,6 +2,8 @@
 use crate::{
     color::{contrast_ratio, parse_color},
     patterns,
+    routes::{extract_internal_hrefs, routable_href, RouteIndex},
+    tailwind::{resolve_tailwind_color_class, tailwind_font_size_px, tailwind_font_weight},
 };
 use regress::Regex;
 use slop_core::{
@@ -101,6 +103,28 @@ pattern!(token_style_attr, TOKEN_STYLE_ATTR_RE);
 pattern!(token_style_obj, TOKEN_STYLE_OBJ_RE);
 pattern!(token_style_pair, TOKEN_STYLE_PAIR_RE);
 pattern!(token_camel_prop, TOKEN_CAMEL_PROP_RE);
+pattern!(click_attr, CLICK_ATTR_RE);
+pattern!(keyboard_attr, KEYBOARD_ATTR_RE);
+pattern!(role_attr, ROLE_ATTR_RE);
+pattern!(tabindex_attr, TABINDEX_ATTR_RE);
+pattern!(autofocus_attr, AUTOFOCUS_RE);
+pattern!(paste_handler, PASTE_HANDLER_RE);
+pattern!(form_input_type, FORM_INPUT_TYPE_RE);
+pattern!(input_name_attr, INPUT_NAME_ATTR_RE);
+pattern!(image_width, IMAGE_WIDTH_RE);
+pattern!(image_height, IMAGE_HEIGHT_RE);
+pattern!(image_fill, IMAGE_FILL_RE);
+pattern!(image_class_sized, IMAGE_CLASS_SIZED_RE);
+pattern!(tag_open, TAG_OPEN_RE);
+pattern!(class_attr, CLASS_ATTR_RE);
+pattern!(card_exception, CARD_EXCEPTION_RE);
+pattern!(section_number_copy, SECTION_NUMBER_COPY_RE);
+pattern!(motion_long, MOTION_LONG_RE);
+pattern!(motion_exempt, MOTION_EXEMPT_RE);
+pattern!(ease_in, EASE_IN_RE);
+pattern!(ease_in_out, EASE_IN_OUT_RE);
+pattern!(motion_signal, MOTION_SIGNAL_RE);
+pattern!(reduced_motion, REDUCED_MOTION_RE);
 pattern!(css_var, CSS_VAR_DEF_RE);
 local!(css_ext, r"\.(?:css|scss)$", "i");
 local!(markup_ext, r"\.(?:html|htm|jsx|tsx|vue|svelte|astro)$", "i");
@@ -147,6 +171,67 @@ local!(label_close, r"</label", "i");
 local!(color_key, r"(?:color|text|fg|bg|surface|accent|brand)", "i");
 local!(radius_key, r"radius", "i");
 local!(token_dim_val, r"^(-?\d+(?:\.\d+)?)(px|rem)$", "i");
+local!(
+    display_selector,
+    r"(?:^|[\s,.])(?:h1|h2|h3|\.hero|\.display|\.headline)(?:[\s,.:]|$)",
+    "i"
+);
+local!(
+    h1_display_selector,
+    r"(?:^|[\s,.])(?:h1|\.hero|\.display)(?:[\s,.:]|$)",
+    "i"
+);
+local!(letter_spacing, r"^(-?\d+(?:\.\d+)?)(px|em|rem)$", "i");
+local!(rounded_class, r"^rounded(?:-|$)");
+local!(
+    surface_class,
+    r"^(?:shadow(?:-|$)|border(?:-|$)|bg-[a-z]+-(?:50|100|200|700|800|900)\b|bg-white\b|bg-black\b|bg-card\b)"
+);
+local!(eyebrow_class, r"\b(?:eyebrow|overline|kicker)\b", "i");
+local!(small_text_class, r"^text-(?:xs|sm)$");
+local!(uppercase_class, r"^uppercase$");
+local!(tracked_class, r"^tracking-(?:wider|widest|\[[^\]]+\])");
+local!(tinted_class, r"^(?:bg|from)-[a-z]+-(?:[1-9]00)\b");
+local!(boxed_class, r"^(?:size|w|h|p)-(?:\d|\[)");
+local!(font_serif_class, r"^font-serif\b");
+local!(
+    display_text_class,
+    r"^text-(?:[4-9]xl|\[(?:[3-9]\d|1\d\d)(?:\.\d+)?px\])"
+);
+local!(tight_tracking_class, r"^tracking-(?:tight|tighter|\[?-)");
+local!(
+    oversized_text_class,
+    r"^text-(?:8xl|9xl|\[(?:8[8-9]|9\d|1\d\d)(?:\.\d+)?px\])"
+);
+local!(nav_breadcrumb_class, r"\b(?:nav|breadcrumb)\b", "i");
+local!(prose_class, r"\bprose\b");
+local!(aria_hidden_true, r#"\baria-hidden\s*=\s*["']true["']"#, "i");
+local!(emailish_input, r"\b(?:email|e-mail)\b");
+local!(phoneish_input, r"\b(?:phone|tel|telephone)\b");
+local!(urlish_input, r"\b(?:url|website)\b");
+local!(numerish_input, r"\b(?:number|qty|quantity|zip|postal)\b");
+local!(inputmode_attr, r"(?:^|\s)inputmode\s*=", "i");
+local!(number_input_type, r#"\btype\s*=\s*["']number["']"#, "i");
+local!(
+    transition_word,
+    r"\btransition\b|\btransition-property\b|\btransition\s*:|transition-|\bduration-|\banimate-|\bease\s*:"
+);
+local!(ease_in_object, r#"\bease\s*:\s*["']easeIn["']"#);
+local!(ease_in_out_object, r#"\bease\s*:\s*["']easeInOut["']"#);
+local!(
+    exit_transition_word,
+    r"\b(?:leave|exit|fade-out|dismiss|closing)\b",
+    "i"
+);
+local!(motion_delay, r"(?:transition-delay|animation-delay)", "i");
+local!(h12_next, r"<h[12]\b", "i");
+local!(prevent_default_call, r"\bpreventDefault\s*\(");
+local!(
+    autofocus_false,
+    r#"(?:^|\s)autofocus\s*=\s*(?:\{\s*)?["']?false\b"#,
+    "i"
+);
+local!(link_target_attr, r"(?:^|\s)(?:href|to)\s*=", "i");
 
 #[derive(Debug)]
 struct Hit {
@@ -170,6 +255,23 @@ fn all(re: &Regex, text: &str) -> Vec<Hit> {
 }
 fn first(re: &Regex, text: &str) -> Option<Hit> {
     all(re, text).into_iter().next()
+}
+fn is_string_blanked_at(source: &str, blanked: &str, index: usize) -> bool {
+    source != blanked
+        && source
+            .encode_utf16()
+            .nth(index)
+            .zip(blanked.encode_utf16().nth(index))
+            .is_some_and(|(source_unit, blanked_unit)| source_unit != blanked_unit)
+}
+fn all_outside_blanked(re: &Regex, source: &str, blanked: &str) -> Vec<Hit> {
+    all(re, source)
+        .into_iter()
+        .filter(|hit| !is_string_blanked_at(source, blanked, hit.offset))
+        .collect()
+}
+fn first_outside_blanked(re: &Regex, source: &str, blanked: &str) -> Option<Hit> {
+    all_outside_blanked(re, source, blanked).into_iter().next()
 }
 fn test(re: &Regex, text: &str) -> bool {
     re.find_from_ucs2(&text.encode_utf16().collect::<Vec<_>>(), 0)
@@ -197,15 +299,43 @@ fn tokens(s: &str) -> HashSet<String> {
         .map(str::to_owned)
         .collect()
 }
+fn valid_rule_id(id: &str) -> bool {
+    let mut chars = id.chars();
+    if !chars
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    {
+        return false;
+    }
+    chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '/' | '-'))
+}
+fn known_rule(id: &str) -> bool {
+    slop_core::is_layered_known_rule(id)
+}
 fn allowed_tokens(line: &str) -> Option<HashSet<String>> {
     let hit = first(allow(), line)?;
     let body = hit.groups.into_iter().flatten().next().unwrap_or_default();
-    let body = js_trim(&body);
-    Some(if body.is_empty() {
-        HashSet::from(["*".into()])
-    } else {
-        tokens(body)
-    })
+    let body = js_trim(body.split("--").next().unwrap_or_default());
+    if body.is_empty() {
+        return None;
+    }
+    let mut ids = HashSet::new();
+    for token in body
+        .split(|c| js_whitespace(c) || c == ',')
+        .filter(|s| !s.is_empty())
+    {
+        if token == "*" {
+            ids.insert(token.to_owned());
+        } else if valid_rule_id(token) && known_rule(token) {
+            ids.insert(token.to_owned());
+        } else {
+            return None;
+        }
+    }
+    if ids.is_empty() || ids.len() > 3 {
+        return None;
+    }
+    Some(ids)
 }
 fn is_allowed(lines: &[&str], index: usize, rule: &str, file: &HashSet<String>) -> bool {
     let has = |set: &HashSet<String>| set.contains("*") || set.contains(rule);
@@ -230,6 +360,13 @@ pub struct DesignToken {
     pub kind: &'static str,
 }
 
+/// A design-token source that exists but could not be interpreted.
+#[derive(Clone, Debug)]
+pub struct ProjectProblem {
+    pub rel: String,
+    pub detail: String,
+}
+
 /// Ordered variables retain the project hint order used by the Node scanner.
 #[derive(Default)]
 pub struct ProjectContext {
@@ -238,6 +375,32 @@ pub struct ProjectContext {
     pub sources: Vec<String>,
     pub design_md: Option<String>,
     pub tokens: Vec<(String, DesignToken)>,
+    pub problems: Vec<ProjectProblem>,
+}
+
+pub fn token_problem_findings(project: &ProjectContext) -> Vec<Finding> {
+    project
+        .problems
+        .iter()
+        .map(|problem| {
+            let mut finding = Finding::new(
+                problem.rel.clone(),
+                "ui/token-file-unparseable",
+                Severity::Advisory,
+                1,
+                Vec::new(),
+            );
+            finding.reason = Some(format!(
+                "token file {} is not valid JSON ({}); its tokens are treated as absent",
+                problem.rel, problem.detail
+            ));
+            finding.fix_hint = Some(format!(
+                "fix the JSON syntax in {} or delete the file so token analysis matches reality",
+                problem.rel
+            ));
+            finding
+        })
+        .collect()
 }
 fn fix_hint(rule: &str, project: Option<&ProjectContext>) -> Option<String> {
     let project = project?;
@@ -477,7 +640,23 @@ fn blank_markup_comments(lines: &[&str]) -> Vec<String> {
                 continue;
             }
             let c1 = raw[pos..].find("<!--");
-            let c2 = raw[pos..].find("/*");
+            let mut c2 = None;
+            let mut search = pos;
+            while let Some(rel) = raw[search..].find("/*") {
+                let at = search + rel;
+                let valid = if at == 0 {
+                    true
+                } else {
+                    raw[..at].chars().next_back().is_some_and(|ch| {
+                        ch.is_whitespace() || matches!(ch, '(' | '{' | '[' | '=' | ';' | ':' | ',')
+                    })
+                };
+                if valid {
+                    c2 = Some(at - pos);
+                    break;
+                }
+                search = at + 2;
+            }
             let open = match (c1, c2) {
                 (None, None) => {
                     res.push_str(&raw[pos..]);
@@ -602,6 +781,7 @@ fn normalize_visible_copy(value: &str) -> String {
 }
 
 struct CopySegment {
+    copy: String,
     lower: String,
     line: usize,
 }
@@ -615,6 +795,7 @@ fn visible_copy_segments(text: &str) -> Vec<CopySegment> {
             continue;
         }
         out.push(CopySegment {
+            copy: copy.clone(),
             lower: copy.to_lowercase(),
             line: line_at(&cleaned, hit.offset + 1),
         });
@@ -645,6 +826,219 @@ fn trim_cta_noise(value: &str) -> &str {
 fn normalize_cta_text(inner: &str) -> String {
     let stripped = regex_replace_all(html_tag_strip(), inner, " ");
     trim_cta_noise(&normalize_visible_copy(&stripped).to_lowercase()).to_owned()
+}
+
+fn utf16_slice(text: &str, start: usize, end: usize) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let start = start.min(units.len());
+    let end = end.min(units.len()).max(start);
+    String::from_utf16_lossy(&units[start..end])
+}
+
+#[derive(Debug)]
+struct Element {
+    closing: bool,
+    tag: String,
+    raw_tag: String,
+    attrs: String,
+    index: usize,
+    end: usize,
+    self_closing: bool,
+}
+
+fn iter_elements(scan_text: &str, blanked_text: &str) -> Vec<Element> {
+    all(tag_open(), scan_text)
+        .into_iter()
+        .filter(|hit| !is_string_blanked_at(scan_text, blanked_text, hit.offset))
+        .map(|hit| {
+            let raw_len = hit.whole.encode_utf16().count();
+            Element {
+                closing: hit.groups[0].as_deref() == Some("/"),
+                tag: hit.groups[1].as_deref().unwrap_or("").to_lowercase(),
+                raw_tag: hit.groups[1].clone().unwrap_or_default(),
+                attrs: hit.groups[2].clone().unwrap_or_default(),
+                self_closing: hit
+                    .whole
+                    .trim_end()
+                    .strip_suffix('>')
+                    .is_some_and(|inner| inner.trim_end().ends_with('/')),
+                index: hit.offset,
+                end: hit.offset + raw_len,
+            }
+        })
+        .collect()
+}
+
+fn class_attr_value(attrs: &str) -> String {
+    first(class_attr(), attrs)
+        .and_then(|hit| hit.groups.into_iter().flatten().next())
+        .unwrap_or_default()
+}
+
+fn class_tokens(attrs: &str) -> Vec<String> {
+    class_attr_value(attrs)
+        .split(|c: char| js_whitespace(c))
+        .map(strip_class_variants)
+        .filter(|cls| !cls.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn has_spread(attrs: &str) -> bool {
+    test(spread(), attrs)
+}
+
+fn role_attr_value(attrs: &str) -> String {
+    first(role_attr(), attrs)
+        .and_then(|hit| hit.groups.into_iter().flatten().next())
+        .unwrap_or_default()
+}
+
+fn input_type_value(attrs: &str) -> String {
+    first(form_input_type(), attrs)
+        .and_then(|hit| hit.groups.into_iter().flatten().next())
+        .unwrap_or_default()
+        .to_lowercase()
+}
+
+fn is_cardish(attrs: &str) -> bool {
+    let cls = class_attr_value(attrs);
+    if cls.is_empty() || test(card_exception(), &cls) {
+        return false;
+    }
+    let tokens = class_tokens(attrs);
+    let rounded = tokens.iter().any(|cls| test(rounded_class(), cls));
+    let surface = tokens.iter().any(|cls| test(surface_class(), cls));
+    rounded && surface
+}
+
+fn is_eyebrow(attrs: &str) -> bool {
+    let cls = class_attr_value(attrs);
+    if test(eyebrow_class(), &cls) {
+        return true;
+    }
+    let tokens = class_tokens(attrs);
+    tokens.iter().any(|cls| test(small_text_class(), cls))
+        && tokens.iter().any(|cls| test(uppercase_class(), cls))
+        && tokens.iter().any(|cls| test(tracked_class(), cls))
+}
+
+fn starts_like_icon_content(following: &str) -> bool {
+    let trimmed = following.trim_start();
+    if trimmed.starts_with("<svg") {
+        return trimmed[4..]
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+    }
+    if let Some(rest) = trimmed.strip_prefix('<') {
+        let mut chars = rest.chars();
+        if chars.next().is_some_and(|c| c.is_ascii_uppercase()) {
+            let name: String = chars.take_while(|c| c.is_ascii_alphanumeric()).collect();
+            if name.ends_with("Icon") {
+                return true;
+            }
+        }
+    }
+    trimmed
+        .chars()
+        .next()
+        .is_some_and(|c| matches!(c as u32, 0x1F300..=0x1FAFF))
+}
+
+fn is_icon_tile(attrs: &str, following: &str) -> bool {
+    let tokens = class_tokens(attrs);
+    tokens.iter().any(|cls| test(rounded_class(), cls))
+        && tokens.iter().any(|cls| test(tinted_class(), cls))
+        && tokens.iter().any(|cls| test(boxed_class(), cls))
+        && starts_like_icon_content(following)
+}
+
+fn is_italic_serif(attrs: &str) -> bool {
+    let tokens = class_tokens(attrs);
+    tokens.iter().any(|cls| cls == "italic")
+        && tokens.iter().any(|cls| test(font_serif_class(), cls))
+}
+
+fn is_negative_display_tracking(attrs: &str) -> bool {
+    let tokens = class_tokens(attrs);
+    tokens.iter().any(|cls| test(display_text_class(), cls))
+        && tokens.iter().any(|cls| test(tight_tracking_class(), cls))
+}
+
+fn is_oversized_heading_class(attrs: &str) -> bool {
+    class_tokens(attrs)
+        .iter()
+        .any(|cls| test(oversized_text_class(), cls))
+}
+
+fn base_tailwind_class(raw: &str) -> Option<String> {
+    let cls = js_trim(raw).strip_prefix('!').unwrap_or(js_trim(raw));
+    if cls.is_empty() {
+        return None;
+    }
+    let lb = cls.find('[');
+    let colon = cls.rfind(':');
+    if colon.is_some_and(|c| lb.is_none_or(|b| c < b)) {
+        return None;
+    }
+    Some(cls.to_owned())
+}
+
+fn tailwind_tokens_from_value(value: &str) -> Vec<String> {
+    value
+        .split(|c: char| js_whitespace(c))
+        .filter_map(base_tailwind_class)
+        .collect()
+}
+
+fn single_tailwind_color(
+    tokens: &[String],
+    kind: &str,
+    project: Option<&ProjectContext>,
+    vars: &HashMap<String, String>,
+) -> Option<(String, crate::color::Color)> {
+    let mut hits = Vec::new();
+    let mut seen = HashSet::new();
+    for cls in tokens {
+        if seen.contains(cls) {
+            continue;
+        }
+        if let Some(color) = resolve_tailwind_color_class(cls, kind, project, vars) {
+            seen.insert(cls.clone());
+            hits.push((cls.clone(), color));
+        }
+    }
+    (hits.len() == 1).then(|| hits.remove(0))
+}
+
+fn tailwind_gradient_background(
+    tokens: &[String],
+    project: Option<&ProjectContext>,
+    vars: &HashMap<String, String>,
+) -> Option<(String, crate::color::Color)> {
+    for cls in tokens {
+        for prefix in ["from-", "via-", "to-"] {
+            let Some(suffix) = cls.strip_prefix(prefix) else {
+                continue;
+            };
+            if let Some(color) =
+                resolve_tailwind_color_class(&format!("bg-{suffix}"), "bg", project, vars)
+            {
+                return Some((cls.clone(), color));
+            }
+        }
+    }
+    None
+}
+
+fn tailwind_background(
+    tokens: &[String],
+    project: Option<&ProjectContext>,
+    vars: &HashMap<String, String>,
+) -> Option<(String, crate::color::Color)> {
+    single_tailwind_color(tokens, "bg", project, vars)
+        .or_else(|| tailwind_gradient_background(tokens, project, vars))
 }
 
 const VAGUE_CTA_WORDS: &[&str] = &[
@@ -901,8 +1295,29 @@ pub fn is_ui_file(rel: &str) -> bool {
     test(extension(), &rel.replace('\\', "/"))
 }
 
+pub struct UiScanOptions<'a> {
+    pub project: Option<&'a ProjectContext>,
+    pub route_index: Option<&'a RouteIndex>,
+}
+
 /// Runs static checks on one file. Callers supply any project-wide design context.
 pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) -> Vec<Finding> {
+    check_ui_file_with_options(
+        rel,
+        text,
+        UiScanOptions {
+            project,
+            route_index: None,
+        },
+    )
+}
+
+pub fn check_ui_file_with_options(
+    rel: &str,
+    text: &str,
+    options: UiScanOptions<'_>,
+) -> Vec<Finding> {
+    let project = options.project;
     let rel = rel.replace('\\', "/");
     let normalized = text.replace("\r\n", "\n");
     let lines: Vec<_> = normalized.split('\n').collect();
@@ -915,8 +1330,13 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 >= 3
             {
                 for id in tokens(hit.groups[0].as_deref().unwrap_or("")) {
-                    if ["ui/ai-visual-tells", "ui/copy-slop", "ui/boolean-prop-hell"]
-                        .contains(&id.as_str())
+                    if [
+                        "ui/ai-visual-tells",
+                        "ui/ai-layout-tells",
+                        "ui/copy-slop",
+                        "ui/boolean-prop-hell",
+                    ]
+                    .contains(&id.as_str())
                     {
                         file.insert(id);
                     }
@@ -960,12 +1380,75 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
     } else {
         vec![]
     };
+    let mut css_selector_by_line = HashMap::new();
     for (offset, segment) in segments.iter() {
         let offset = *offset;
         for block in css_blocks(segment, 0) {
             let props = declarations(&block.body);
             let idx = offset + block.line_no - 1;
+            let last_line = idx + block.body.bytes().filter(|b| *b == b'\n').count() + 1;
+            for line in idx..=last_line {
+                css_selector_by_line.insert(line, block.selector.clone());
+            }
             scan.contrast(&props, idx, &vars);
+            if test(display_selector(), &block.selector) {
+                let layout_fix = fix_hint("ui/ai-layout-tells", project);
+                let layout_has = |token| project.is_some_and(|p| p.allow_tokens.contains(token));
+                if let Some(ls) = first(
+                    letter_spacing(),
+                    js_trim(props.get("letter-spacing").map_or("", String::as_str)),
+                ) {
+                    let n = ls.groups[0]
+                        .as_deref()
+                        .unwrap_or("")
+                        .parse::<f64>()
+                        .unwrap_or(f64::NAN);
+                    let unit = ls.groups[1].as_deref().unwrap_or("").to_lowercase();
+                    if ((unit == "px" && n <= -0.5) || (unit != "px" && n <= -0.02))
+                        && !layout_has("negative-tracking")
+                    {
+                        scan.push(
+                            "ui/ai-layout-tells",
+                            Severity::Warning,
+                            idx,
+                            "extreme negative tracking on display-sized text".into(),
+                            layout_fix.clone(),
+                        );
+                    }
+                }
+                if !layout_has("serif-accent")
+                    && props
+                        .get("font-style")
+                        .is_some_and(|v| v.to_lowercase().contains("italic"))
+                    && props.get("font-family").is_some_and(|v| {
+                        let lower = v.to_lowercase();
+                        lower.contains("serif")
+                            || lower.contains("georgia")
+                            || lower.contains("playfair")
+                            || lower.contains("times")
+                    })
+                {
+                    scan.push(
+                        "ui/ai-layout-tells",
+                        Severity::Warning,
+                        idx,
+                        "italic serif accent typography cliché".into(),
+                        layout_fix.clone(),
+                    );
+                }
+                if !layout_has("oversized-h1")
+                    && test(h1_display_selector(), &block.selector)
+                    && px_value(props.get("font-size")).is_some_and(|fs| fs >= 88.0)
+                {
+                    scan.push(
+                        "ui/ai-layout-tells",
+                        Severity::Warning,
+                        idx,
+                        "oversized display H1 typography".into(),
+                        layout_fix,
+                    );
+                }
+            }
             if test(root_selector(), &block.selector) {
                 if let Some(size) = px_value(props.get("font-size")).filter(|v| *v < 11.0) {
                     scan.push(
@@ -1077,6 +1560,18 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                     None,
                 );
             }
+            if test(section_number_copy(), &segment.copy)
+                && segment.copy.encode_utf16().count() < 80
+                && !project.is_some_and(|p| p.allow_tokens.contains("numbered-section"))
+            {
+                scan.push(
+                    "ui/ai-layout-tells",
+                    Severity::Warning,
+                    segment.line,
+                    "numbered section label copy pattern".into(),
+                    fix_hint("ui/ai-layout-tells", project),
+                );
+            }
         }
         if exclamation_lines.len() >= 2 {
             scan.push(
@@ -1092,21 +1587,21 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
         }
     }
     if markup {
-        for hit in all(images(), &tag_scan_text) {
+        for hit in all_outside_blanked(images(), &taste_scan_text, &tag_scan_text) {
             let attrs = hit.groups[0].as_deref().unwrap_or("");
             if !test(alt(), attrs) && !test(spread(), attrs) && !test(aria_hidden(), attrs) {
                 scan.push(
                     "ui/a11y-basics",
                     Severity::Error,
-                    line_at(text, hit.offset),
+                    line_at(&taste_scan_text, hit.offset),
                     "<img> missing alt attribute".into(),
                     None,
                 );
             }
         }
-        if let Some(doc) = first(html_doc(), &tag_scan_text) {
+        if let Some(doc) = first_outside_blanked(html_doc(), &taste_scan_text, &tag_scan_text) {
             let mut viewport_seen = false;
-            for hit in all(meta_tag(), &tag_scan_text) {
+            for hit in all_outside_blanked(meta_tag(), &taste_scan_text, &tag_scan_text) {
                 let Some(nm) = first(meta_name_attr(), &hit.whole) else {
                     continue;
                 };
@@ -1117,7 +1612,7 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 let content = first(meta_content_attr(), &hit.whole)
                     .and_then(|c| c.groups.iter().flatten().next().cloned())
                     .unwrap_or_default();
-                let idx = line_at(text, hit.offset);
+                let idx = line_at(&taste_scan_text, hit.offset);
                 if test(vp_user_scalable(), &content) {
                     scan.push(
                         "ui/viewport-meta",
@@ -1143,13 +1638,13 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 scan.push(
                     "ui/viewport-meta",
                     Severity::Error,
-                    line_at(text, doc.offset),
+                    line_at(&taste_scan_text, doc.offset),
                     "full HTML document missing <meta name=\"viewport\">".into(),
                     None,
                 );
             }
         }
-        for hit in all(dead_link(), &tag_scan_text) {
+        for hit in all_outside_blanked(dead_link(), &taste_scan_text, &tag_scan_text) {
             let href = first(href_value(), &hit.whole)
                 .and_then(|h| h.groups[0].clone())
                 .unwrap_or_default();
@@ -1158,27 +1653,56 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             scan.push(
                 "ui/dead-link",
                 Severity::Warning,
-                line_at(text, hit.offset),
+                line_at(&taste_scan_text, hit.offset),
                 format!("dead link href=\"{href}\""),
                 None,
             );
         }
-        let label_fors: HashSet<String> = all(label_tag(), &tag_scan_text)
-            .iter()
-            .filter_map(|lm| first(label_for(), &lm.whole))
-            .flat_map(|fm| fm.groups.into_iter().flatten())
-            .collect();
-        let label_opens: Vec<usize> = all(label_open(), &tag_scan_text)
+        if let Some(route_index) = options.route_index.filter(|index| index.size() > 0) {
+            let mut missing = HashSet::new();
+            for link in extract_internal_hrefs(&taste_scan_text) {
+                if is_string_blanked_at(&taste_scan_text, &tag_scan_text, link.index) {
+                    continue;
+                }
+                let Some(path) = routable_href(&link.href) else {
+                    continue;
+                };
+                if route_index.has(&path) || missing.contains(&path) {
+                    continue;
+                }
+                missing.insert(path);
+                let href_units: Vec<u16> = link.href.encode_utf16().take(60).collect();
+                scan.push(
+                    "ui/dead-link",
+                    Severity::Warning,
+                    line_at(&taste_scan_text, link.index),
+                    format!(
+                        "internal href \"{}\" has no matching route in the scanned project",
+                        String::from_utf16_lossy(&href_units)
+                    ),
+                    None,
+                );
+            }
+        }
+        let label_fors: HashSet<String> =
+            all_outside_blanked(label_tag(), &taste_scan_text, &tag_scan_text)
+                .iter()
+                .filter_map(|lm| first(label_for(), &lm.whole))
+                .flat_map(|fm| fm.groups.into_iter().flatten())
+                .collect();
+        let label_opens: Vec<usize> = all(label_open(), &taste_scan_text)
             .into_iter()
             .map(|h| h.offset)
             .collect();
-        let label_closes: Vec<usize> = all(label_close(), &tag_scan_text)
+        let label_closes: Vec<usize> = all(label_close(), &taste_scan_text)
             .into_iter()
             .map(|h| h.offset)
             .collect();
-        let last_before =
-            |v: &[usize], off: usize| -> i64 { v.partition_point(|o| *o < off) as i64 - 1 };
-        for hit in all(input_tag(), &tag_scan_text) {
+        let last_before = |v: &[usize], off: usize| -> Option<usize> {
+            let pos = v.partition_point(|o| *o < off);
+            pos.checked_sub(1).map(|index| v[index])
+        };
+        for hit in all_outside_blanked(input_tag(), &taste_scan_text, &tag_scan_text) {
             let tag = &hit.whole;
             if !test(input_placeholder(), tag)
                 || test(input_type_hidden(), tag)
@@ -1199,12 +1723,12 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
             scan.push(
                 "ui/placeholder-as-label",
                 Severity::Error,
-                line_at(text, hit.offset),
+                line_at(&taste_scan_text, hit.offset),
                 "<input> relies on placeholder as its only label".into(),
                 None,
             );
         }
-        for hit in all(html_full(), &tag_scan_text) {
+        for hit in all_outside_blanked(html_full(), &taste_scan_text, &tag_scan_text) {
             if !test(lang(), hit.groups[0].as_deref().unwrap_or("")) {
                 scan.push(
                     "ui/a11y-basics",
@@ -1213,6 +1737,333 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                     "<html> missing lang attribute".into(),
                     None,
                 );
+            }
+        }
+    }
+    let elements = iter_elements(&taste_scan_text, &tag_scan_text);
+    let layout_fix = fix_hint("ui/ai-layout-tells", project);
+    let layout_has = |token| project.is_some_and(|p| p.allow_tokens.contains(token));
+    let mut card_stack: Vec<String> = Vec::new();
+    let mut interactive_stack: Vec<String> = Vec::new();
+    let mut background_stack: Vec<(String, (String, crate::color::Color))> = Vec::new();
+    let interactive_component_tags = ["Link", "NavLink", "NuxtLink", "RouterLink", "router-link"];
+    let mut form_depth = 0usize;
+    let mut nested_card_hits = 0usize;
+    for el in &elements {
+        if el.closing {
+            if el.tag == "form" && form_depth > 0 {
+                form_depth -= 1;
+            }
+            if let Some(pos) = card_stack.iter().rposition(|tag| *tag == el.tag) {
+                card_stack.truncate(pos);
+            }
+            if let Some(pos) = interactive_stack.iter().rposition(|tag| *tag == el.tag) {
+                interactive_stack.truncate(pos);
+            }
+            if let Some(pos) = background_stack.iter().rposition(|entry| entry.0 == el.tag) {
+                background_stack.truncate(pos);
+            }
+            continue;
+        }
+        let idx = line_at(&taste_scan_text, el.index);
+        let attrs = el.attrs.as_str();
+        let cls = class_attr_value(attrs);
+        let role = role_attr_value(attrs).to_lowercase();
+        let component_interactive = interactive_component_tags.contains(&el.raw_tag.as_str());
+        let native_interactive = el.tag == "a" || el.tag == "button";
+        let role_interactive = patterns::INTERACTIVE_ROLES.contains(&role.as_str());
+        let semantically_interactive =
+            native_interactive || component_interactive || role_interactive;
+        let has_keyboard = test(keyboard_attr(), attrs);
+        let has_click = test(click_attr(), attrs);
+        let aria_hidden = test(aria_hidden_true(), attrs);
+        if !layout_has("nested-card")
+            && is_cardish(attrs)
+            && !card_stack.is_empty()
+            && nested_card_hits < 3
+        {
+            nested_card_hits += 1;
+            scan.push(
+                "ui/ai-layout-tells",
+                Severity::Warning,
+                idx,
+                "card-in-card visual scaffolding".into(),
+                layout_fix.clone(),
+            );
+        }
+        if semantically_interactive && !interactive_stack.is_empty() {
+            scan.push(
+                "ui/nested-interactive",
+                Severity::Error,
+                idx,
+                format!(
+                    "{} nested inside {}",
+                    el.raw_tag,
+                    interactive_stack.last().map_or("", String::as_str)
+                ),
+                None,
+            );
+        }
+        let heading_follows = test(
+            h12_next(),
+            &utf16_slice(&taste_scan_text, el.end, el.end + 600),
+        );
+        if !layout_has("eyebrow")
+            && !layout_has("kicker")
+            && is_eyebrow(attrs)
+            && !test(nav_breadcrumb_class(), &cls)
+            && heading_follows
+        {
+            scan.push(
+                "ui/ai-layout-tells",
+                Severity::Warning,
+                idx,
+                "uppercase eyebrow/kicker label above heading".into(),
+                layout_fix.clone(),
+            );
+        }
+        if !layout_has("icon-tile")
+            && is_icon_tile(attrs, &utf16_slice(&taste_scan_text, el.end, el.end + 240))
+        {
+            scan.push(
+                "ui/ai-layout-tells",
+                Severity::Warning,
+                idx,
+                "icon centered in tinted rounded tile".into(),
+                layout_fix.clone(),
+            );
+        }
+        if !layout_has("serif-accent")
+            && is_italic_serif(attrs)
+            && !matches!(el.tag.as_str(), "blockquote" | "q" | "cite")
+            && !test(prose_class(), &cls)
+        {
+            scan.push(
+                "ui/ai-layout-tells",
+                Severity::Warning,
+                idx,
+                "italic serif accent typography cliché".into(),
+                layout_fix.clone(),
+            );
+        }
+        if !layout_has("negative-tracking") && is_negative_display_tracking(attrs) {
+            scan.push(
+                "ui/ai-layout-tells",
+                Severity::Warning,
+                idx,
+                "extreme negative tracking on display-sized text".into(),
+                layout_fix.clone(),
+            );
+        }
+        if !layout_has("oversized-h1") && el.tag == "h1" && is_oversized_heading_class(attrs) {
+            scan.push(
+                "ui/ai-layout-tells",
+                Severity::Warning,
+                idx,
+                "oversized display H1 typography".into(),
+                layout_fix.clone(),
+            );
+        }
+        if has_click && !aria_hidden && !has_spread(attrs) {
+            if patterns::NONINTERACTIVE_TAGS.contains(&el.tag.as_str()) {
+                if role_interactive {
+                    if !has_keyboard {
+                        scan.push(
+                            "ui/missing-keyboard-handler",
+                            Severity::Error,
+                            idx,
+                            format!("role=\"{role}\" click target has no keyboard handler"),
+                            None,
+                        );
+                    }
+                } else {
+                    let custom_role_with_keyboard = !role.is_empty()
+                        && role != "presentation"
+                        && role != "none"
+                        && has_keyboard;
+                    if !custom_role_with_keyboard {
+                        scan.push(
+                            "ui/noninteractive-click",
+                            Severity::Error,
+                            idx,
+                            format!(
+                                "<{}> uses click handler without interactive semantics",
+                                el.tag
+                            ),
+                            None,
+                        );
+                    }
+                }
+            }
+            let link_without_target =
+                (el.tag == "a" || component_interactive) && !test(link_target_attr(), attrs);
+            if link_without_target && !has_keyboard && !test(tabindex_attr(), attrs) {
+                scan.push(
+                    "ui/noninteractive-click",
+                    Severity::Error,
+                    idx,
+                    format!(
+                        "<{}> uses click handler without href/to or keyboard semantics",
+                        el.raw_tag
+                    ),
+                    None,
+                );
+            }
+            if role_interactive
+                && !patterns::NONINTERACTIVE_TAGS.contains(&el.tag.as_str())
+                && !has_keyboard
+            {
+                scan.push(
+                    "ui/missing-keyboard-handler",
+                    Severity::Error,
+                    idx,
+                    format!("role=\"{role}\" click target has no keyboard handler"),
+                    None,
+                );
+            }
+        }
+        if let Some(paste) = first(paste_handler(), attrs) {
+            if test(
+                prevent_default_call(),
+                paste.groups[0].as_deref().unwrap_or_default(),
+            ) {
+                scan.push(
+                    "ui/paste-blocked",
+                    Severity::Error,
+                    idx,
+                    "paste handler calls preventDefault and blocks user paste".into(),
+                    None,
+                );
+            }
+        }
+        if test(autofocus_attr(), attrs) && !test(autofocus_false(), attrs) {
+            scan.push(
+                "ui/autofocus-steal",
+                Severity::Advisory,
+                idx,
+                "autofocus moves focus without a user gesture".into(),
+                None,
+            );
+        }
+        if (el.tag == "img" || el.raw_tag == "Image") && !has_spread(attrs) {
+            let sized = test(image_width(), attrs) && test(image_height(), attrs);
+            let fill = test(image_fill(), attrs);
+            let class_sized = test(image_class_sized(), &cls);
+            if !sized && !fill && !class_sized {
+                scan.push(
+                    "ui/img-no-dimensions",
+                    Severity::Warning,
+                    idx,
+                    format!(
+                        "<{}> has no intrinsic dimensions or sizing contract",
+                        el.raw_tag
+                    ),
+                    None,
+                );
+            }
+        }
+        if el.tag == "input" && !has_spread(attrs) {
+            let input_type = input_type_value(attrs);
+            let passive = matches!(
+                input_type.as_str(),
+                "hidden" | "submit" | "button" | "reset" | "image"
+            );
+            if form_depth > 0 && !passive && !test(input_name_attr(), attrs) {
+                scan.push(
+                    "ui/input-no-name",
+                    Severity::Advisory,
+                    idx,
+                    "form input has no name attribute and will not serialize".into(),
+                    None,
+                );
+            }
+            let identity = attrs.to_lowercase();
+            if !passive && (input_type.is_empty() || input_type == "text") {
+                let reason = if test(emailish_input(), &identity) {
+                    Some("email-shaped input uses text type instead of type=email")
+                } else if test(phoneish_input(), &identity) {
+                    Some("phone-shaped input uses text type instead of type=tel")
+                } else if test(urlish_input(), &identity) {
+                    Some("url-shaped input uses text type instead of type=url")
+                } else {
+                    None
+                };
+                if let Some(reason) = reason {
+                    scan.push(
+                        "ui/form-contract",
+                        Severity::Warning,
+                        idx,
+                        reason.into(),
+                        None,
+                    );
+                }
+            }
+            if test(numerish_input(), &identity)
+                && !test(inputmode_attr(), attrs)
+                && !test(number_input_type(), attrs)
+            {
+                scan.push(
+                    "ui/form-contract",
+                    Severity::Warning,
+                    idx,
+                    "numeric-shaped input has no inputmode contract".into(),
+                    None,
+                );
+            }
+        }
+        let tw_tokens = tailwind_tokens_from_value(&cls);
+        if !tw_tokens.is_empty() {
+            let fg = single_tailwind_color(&tw_tokens, "text", project, &vars);
+            let own_bg = tailwind_background(&tw_tokens, project, &vars);
+            let effective_bg = own_bg
+                .clone()
+                .or_else(|| background_stack.last().map(|entry| entry.1.clone()));
+            if let (Some((fg_cls, fg_color)), Some((bg_cls, bg_color))) = (fg, effective_bg) {
+                if bg_color.a >= 1.0 {
+                    if let Some(ratio) = contrast_ratio(Some(fg_color), Some(bg_color)) {
+                        let font_size = tailwind_font_size_px(&tw_tokens);
+                        let font_weight = tailwind_font_weight(&tw_tokens);
+                        let threshold =
+                            if font_size >= 24.0 || (font_size >= 18.66 && font_weight >= 700.0) {
+                                3.0
+                            } else {
+                                4.5
+                            };
+                        if ratio < threshold {
+                            scan.push(
+                                "ui/wcag-contrast",
+                                Severity::Error,
+                                idx,
+                                format!(
+                                    "tailwind contrast {ratio:.2}:1 < {threshold}:1 ({fg_cls} on {bg_cls})"
+                                ),
+                                fix_hint("ui/wcag-contrast", project),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        if el.tag == "form" {
+            form_depth += 1;
+        }
+        let native_void = el.raw_tag == el.raw_tag.to_lowercase()
+            && patterns::VOID_TAGS.contains(&el.tag.as_str())
+            && !component_interactive;
+        let is_void = el.self_closing || native_void;
+        if !is_void {
+            if is_cardish(attrs) {
+                card_stack.push(el.tag.clone());
+            }
+            if semantically_interactive {
+                interactive_stack.push(el.tag.clone());
+            }
+            if !tw_tokens.is_empty() {
+                if let Some(bg) = tailwind_background(&tw_tokens, project, &vars) {
+                    if bg.1.a >= 1.0 {
+                        background_stack.push((el.tag.clone(), bg));
+                    }
+                }
             }
         }
     }
@@ -1262,6 +2113,30 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                 Severity::Error,
                 i,
                 "layout-thrashing property animated in transition".into(),
+                None,
+            );
+        }
+        if !test(motion_exempt(), raw) && test(motion_long(), raw) {
+            scan.push(
+                "ui/motion-duration",
+                Severity::Advisory,
+                i,
+                "UI motion duration reaches 500ms or more".into(),
+                None,
+            );
+        }
+        let exit_motion_context = test(exit_transition_word(), raw)
+            || css_selector_by_line
+                .get(&i)
+                .is_some_and(|selector| test(exit_transition_word(), selector));
+        let ease_in_hit = test(ease_in(), raw) || test(ease_in_object(), raw);
+        let ease_in_out_hit = test(ease_in_out(), raw) || test(ease_in_out_object(), raw);
+        if test(transition_word(), raw) && ease_in_hit && !ease_in_out_hit && !exit_motion_context {
+            scan.push(
+                "ui/motion-ease",
+                Severity::Advisory,
+                i,
+                "ease-in accelerates into the end state on a non-exit transition".into(),
                 None,
             );
         }
@@ -1374,6 +2249,29 @@ pub fn check_ui_file(rel: &str, text: &str, project: Option<&ProjectContext>) ->
                         None,
                     );
                 }
+            }
+        }
+    }
+    if (css || markup) && !test(reduced_motion(), text) {
+        let mut motion_signals = 0usize;
+        let mut first_motion_line = None;
+        for (i, line) in lines.iter().enumerate() {
+            if test(motion_signal(), line) && !test(motion_delay(), line) {
+                motion_signals += 1;
+                if first_motion_line.is_none() {
+                    first_motion_line = Some(i);
+                }
+            }
+        }
+        if motion_signals >= 2 {
+            if let Some(first) = first_motion_line {
+                scan.push(
+                    "ui/reduced-motion",
+                    Severity::Warning,
+                    first,
+                    format!("{motion_signals} motion signals without a prefers-reduced-motion alternative"),
+                    None,
+                );
             }
         }
     }

@@ -14,9 +14,10 @@ function installLocalPackage(dir) {
     join(dir, "node_modules", "stop-ai-slop", "package.json"),
     JSON.stringify({ name: "stop-ai-slop", version: "0.0.0", bin: { "stop-ai-slop": "cli.js" } }),
   )
-  writeFileSync(join(dir, "node_modules", "stop-ai-slop", "cli.js"), 'console.log("src/a.ts:12 changelog-marker [error] npx finding")\n')
+  const cli = join(dir, "node_modules", "stop-ai-slop", "cli.js")
+  writeFileSync(cli, 'console.log("src/a.ts:12 changelog-marker [error] npx finding")\n')
   if (win32) {
-    writeFileSync(join(dir, "node_modules", ".bin", "stop-ai-slop.cmd"), '@echo off\r\nnode "%~dp0..\\stop-ai-slop\\cli.js" %*\r\n')
+    writeFileSync(join(dir, "node_modules", ".bin", "stop-ai-slop.cmd"), `@echo off\r\nnode "${cli.replaceAll("\\", "/")}" %*\r\n`)
   } else {
     const sh = join(dir, "node_modules", ".bin", "stop-ai-slop")
     writeFileSync(sh, '#!/bin/sh\nexec node "$(dirname "$0")/../stop-ai-slop/cli.js" "$@"\n')

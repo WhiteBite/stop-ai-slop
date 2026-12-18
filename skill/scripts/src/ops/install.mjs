@@ -288,7 +288,11 @@ export function hooksDirFor(root) {
 }
 
 export function cmdInstall(strict = false, { allowLocalPaths = false, hookFailure = "closed" } = {}) {
-  const root = installRoot()
+  let root
+  try { root = installRoot() } catch (error) {
+    console.error(T("gitHooksPathLookupFailed", error instanceof Error ? error.message : String(error)))
+    return 2
+  }
   const abs = scannerPath()
   let scannerCommand
   try { scannerCommand = portableScannerCommand(root, { allowLocalPaths }) } catch (error) {

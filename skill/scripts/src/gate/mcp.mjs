@@ -13,6 +13,7 @@ import { checkIntegrityFiles } from "../integrity/checks.mjs"
 import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_FUNCTION_SLOC } from "../arch/checks.mjs"
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
+import { checkUi } from "../layers/ui/checks.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { createScanContext } from "../runtime/scan-context.mjs"
 
@@ -44,12 +45,12 @@ export const MCP_TOOLS = [
   },
   {
     name: "slop_harness",
-    description: "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all) в компактном формате для агента",
+    description: "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all; ui — opt-in и не входит в all) в компактном формате для агента",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" },
-        layer: { type: "string", enum: ["all", "integrity", "arch", "drift", "clones"], description: "Слой проверки (по умолчанию all)" },
+        layer: { type: "string", enum: ["all", "integrity", "arch", "drift", "clones", "ui"], description: "Слой проверки (по умолчанию all; ui не входит в all)" },
         format: { type: "string", enum: ["agent", "text", "json"], description: "Формат вывода (по умолчанию agent)" },
       },
       required: [],
@@ -88,7 +89,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     return mcpToolResult(T("mcpRuleIdNonEmpty"), true, protocolVersion)
   }
   if (name === "slop_harness") {
-    if (args?.layer !== undefined && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones"].includes(args.layer))) {
+    if (args?.layer !== undefined && (typeof args.layer !== "string" || !["all", "integrity", "arch", "drift", "clones", "ui"].includes(args.layer))) {
       return mcpToolResult(T("mcpUnsupportedLayer"), true, protocolVersion)
     }
     if (args?.format !== undefined && (typeof args.format !== "string" || !["agent", "text", "json"].includes(args.format))) {
@@ -149,12 +150,14 @@ export function mcpCallTool(name, args, protocolVersion) {
       allowCycles: config?.archAllowCycles ?? [],
       layers: config?.archLayers ?? [],
       minLines: config?.cloneMinLines ?? DEFAULT_CLONE_MIN_LINES,
+      uiAllowTokens: config?.uiAllowTokens ?? [],
     }
     const findings = []
     if (layer === "all" || layer === "integrity") findings.push(...checkIntegrityFiles([abs], root, opts))
     if (layer === "all" || layer === "arch") findings.push(...checkArch([abs], root, opts))
     if (layer === "all" || layer === "drift") findings.push(...checkDrift([abs], root, opts))
     if (layer === "all" || layer === "clones") findings.push(...checkClones([abs], root, opts))
+    if (layer === "ui") findings.push(...checkUi([abs], root, opts))
     const configured = applyRuleConfig(findings, config)
     const text = format === "json" ? toRdjson(configured, scanWarnings()) : format === "text" ? findingsToText(configured, false, false, scanWarnings()) : toAgentFormat(configured, { warnings: scanWarnings() })
     return mcpToolResult(text, false, protocolVersion)

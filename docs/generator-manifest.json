@@ -66,7 +66,13 @@
         "skill/scripts/src/drift/checks.mjs",
         "skill/scripts/src/integrity/checks.mjs",
         "skill/scripts/src/layers/prose/checks.mjs",
+        "skill/scripts/src/layers/ui/analysis-utils.mjs",
         "skill/scripts/src/layers/ui/checks.mjs",
+        "skill/scripts/src/layers/ui/patterns.mjs",
+        "skill/scripts/src/layers/ui/routes.mjs",
+        "skill/scripts/src/layers/ui/tailwind-colors.mjs",
+        "skill/scripts/src/layers/ui/tokens.mjs",
+        "skill/scripts/src/layers/ui/wcag.mjs",
         "skill/scripts/src/ops/fix.mjs",
         "skill/scripts/src/rules.mjs",
         "skill/scripts/src/runtime/report.mjs"
@@ -103,7 +109,8 @@
       "script": "skill/scripts/gen-rust-rules.mjs",
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",
-        "skill/scripts/src/rules.mjs"
+        "skill/scripts/src/rules.mjs",
+        "skill/scripts/src/runtime/harness-rules.mjs"
       ],
       "outputs": [
         "crates/slop-core/src/rules.rs"
@@ -678,7 +685,13 @@
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/baseline.mjs",
-        "skill/scripts/src/layers/ui/checks.mjs"
+        "skill/scripts/src/layers/ui/analysis-utils.mjs",
+        "skill/scripts/src/layers/ui/checks.mjs",
+        "skill/scripts/src/layers/ui/patterns.mjs",
+        "skill/scripts/src/layers/ui/routes.mjs",
+        "skill/scripts/src/layers/ui/tailwind-colors.mjs",
+        "skill/scripts/src/layers/ui/tokens.mjs",
+        "skill/scripts/src/layers/ui/wcag.mjs"
       ],
       "outputs": [
         "tests/oracle/v2-ui-file.tsv"
@@ -689,6 +702,8 @@
       "directInputs": [
         "skill/scripts/lib/run-generator.mjs",
         "skill/scripts/src/layers/ui/checks.mjs",
+        "skill/scripts/src/layers/ui/patterns.mjs",
+        "skill/scripts/src/layers/ui/routes.mjs",
         "skill/scripts/src/layers/ui/snapshot.mjs",
         "skill/scripts/src/layers/ui/tokens.mjs"
       ],

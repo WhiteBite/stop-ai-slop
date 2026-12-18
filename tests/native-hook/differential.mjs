@@ -57,6 +57,12 @@ try {
   assert.ok(compare("gitattributes", cwd, JSON.stringify({ tool_name: "Write", tool_input: { file_path: "special.ts", content: "// first\n// second" } })))
   writeFileSync(join(cwd, "old.ts"), "// @generated\nconst x = 1\n")
   assert.ok(compare("patch-existing-generated", cwd, JSON.stringify({ tool_name: "apply_patch", tool_input: { patch: "*** Update File: old.ts\n+// first\n+// second" } })))
+  const nested = join(cwd, "nested"); mkdirSync(nested)
+  writeFileSync(join(nested, "a.ts"), "const x = 1\nconst y = 2\n")
+  const nestedEdit = { tool_name: "Edit", tool_input: { file_path: "a.ts", old_string: "const y = 2", new_string: "const y = 2\n// first\n// second" }, cwd: nested }
+  assert.ok(compare("payload-cwd-relative", cwd, JSON.stringify(nestedEdit)))
+  const uiWrite = JSON.stringify({ tool_name: "Write", tool_input: { file_path: "App.tsx", content: "export default function App() { return <div /> }\n" } })
+  assert.equal(compare("ui-file-delegates", cwd, uiWrite), false)
   const negative = { tool_name: "MultiEdit", tool_input: { file_path: "a.ts", edits: [{ old_string: "a\nb\nc\nd", new_string: "a" }, { old_string: "a", new_string: "// first\n// second" }] } }
   writeFileSync(join(cwd, "a.ts"), "a\nb\nc\nd")
   assert.equal(compare("negative-position", cwd, JSON.stringify(negative)), false)

@@ -6,7 +6,6 @@ use slop_format::{explain_rule, Language};
 use std::{
     env,
     io::{self, Read, Write},
-    path::PathBuf,
 };
 
 #[cfg(not(any(unix, windows)))]
@@ -14,21 +13,7 @@ use std::fs;
 
 fn baseline_result() -> Result<String, String> {
     let cwd = env::current_dir().map_err(|e| e.to_string())?;
-    let root = match crate::git_process::run(&["rev-parse", "--show-toplevel"], &cwd, 65536)
-        .map_err(|e| e.to_string())?
-    {
-        Some(output) if output.success => {
-            let path =
-                std::str::from_utf8(&output.stdout).map_err(|_| "non-UTF-8 git root".to_owned())?;
-            let root = PathBuf::from(js_trim(path));
-            if !root.is_absolute() {
-                return Err("git returned a non-absolute root".into());
-            }
-            root
-        }
-        Some(_) => cwd,
-        None => return Err("git unavailable".into()),
-    };
+    let root = crate::root_dir_at(&cwd).map_err(|e| e.to_string())?;
     let path = root.join("stop-ai-slop.baseline.txt");
     #[cfg(any(unix, windows))]
     let bytes = match slop_core::stable_file::read_optional(&path)
@@ -117,7 +102,7 @@ pub(crate) fn validate_args(name: &str, args: Option<&Value>) -> Result<(), &'st
         if get("layer").is_some_and(|value| {
             value
                 .as_str()
-                .is_none_or(|s| !["all", "integrity", "arch", "drift", "clones"].contains(&s))
+                .is_none_or(|s| !["all", "integrity", "arch", "drift", "clones", "ui"].contains(&s))
         }) {
             return Err("unsupported layer");
         }
@@ -189,7 +174,8 @@ fn evaluate_mode(request: &Value, lang: Language, server: bool) -> Option<Value>
 pub fn run(lang: Language) -> Option<u8> {
     let mut bytes = Vec::new();
     io::stdin().read_to_end(&mut bytes).ok()?;
-    let request: Value = serde_json::from_slice(&bytes).ok()?;
+    let text = std::str::from_utf8(&bytes).ok()?;
+    let request: Value = slop_hook::strict_json::parse_object(text).ok()?;
     let result = evaluate(&request, lang)?;
     let mut out = io::stdout().lock();
     serde_json::to_writer(&mut out, &result).ok()?;

@@ -14,6 +14,14 @@
 - Монолит распилён: `scan.mjs` — фасад 43 строки (bin + реэкспорты), логика в 84 модулях `skill/scripts/src/` (9-758 строк); selftest — оркестратор `selftest.mjs` (67 строк: `cmdSelfTest` + авто-дискавери чеков) + `selftest/core-part{1,2,3}.mjs` + 53 файла `selftest/checks/`; messages.mjs 273. Счётчики пересчитаны по дереву при документационной правке SKILL/AGENTS.
 - Бэклог re-verified 2026-10-10 (после fix-кампании bd3758a..fa4464f): все deferred-триггеры не сработали, health checks green.
 
+## UI gate pack (коммит-сессия 2026-12-18)
+
+- Приземлён многосессионный UI-слой: статические правила `ui/*` (включая form-contract, noninteractive-click, paste-blocked, img-no-dimensions, reduced-motion), CDP-render аудит (emulation, scroll/lazy probes, contrast), tailwind/routes/tokens анализ, write-time floor в `--pre-tool`/MCP, полный Rust-паритет (slop-ui + slop-hook + slop-cli).
+- Ключевые fail-closed семантики, которые нельзя регрессировать: (1) `strict_json` живёт в `slop-core` (`crates/slop-core/src/strict_json.rs`), slop-hook реэкспортирует — `Value::Number` обязан отвергать non-finite как JS; (2) `root_dir_at` падает при ENOENT git-бинаря — fallback в cwd разрешён только когда git реально отработал и ответил «не репо» (паритет с `gitToplevel`/`isNotARepoError`: `error?.code !== "ENOENT"`); (3) token/aux-файлы UI читаются строго (NUL-байты, invalid UTF-8, oversize → ошибка, не silent-skip); (4) `multiedit` без `old_string`/`new_string` инвалидирует весь shape, а не пропускает edit; (5) render snapshot validation терпит вертикальный скроллбар: `width-20 <= emulatedWidth <= width+2` — иначе FP `invalid CDP snapshot` на lazy-страницах.
+- Известная флакинess: `tests/native-ui-render/test.mjs` иногда падает с `CDP timeout on Page.navigate` под нагрузкой — raw CDP replay той же последовательности проходит за ~7с, нода и нэйтив падают симметрично, так что это не регрессия паритета; при повторе расследовать взаимодействие headless Chrome с конкурентными процессами, не «чинить» таймаутами.
+- Windows-бокс операционка: cargo только по полному пути `/c/Users/Lord/.cargo/bin/cargo.exe +stable-x86_64-pc-windows-gnu` (GNU toolchain, не в PATH); python по умолчанию cp1251 — всегда `encoding="utf-8"` в heredoc-патчах, иначе CRLF/мусор в исходниках (`.gitattributes`: `* text=auto eol=lf`); MCP differential берёт probe-бинарь `target/debug/examples/mcp_protocol_probe.exe` аргументом, не main CLI; MSYS манглит `/simple`-подобные argv в `C:/Program Files/Git/...` — при ручных прогонах `MSYS2_ARG_CONV_EXCL`.
+- `package-lock.json` в корне — локальный артефакт `npm install` для typecheck, НЕ коммитить: CI ставит `--no-package-lock` осознанно.
+
 ## Dogfood: harness full-scan
 
 `node skill/scripts/scan.mjs harness .` на собственном дереве. Состояние до кампании (2026-12, после FP-калибровки): 148 находок, 34 error, exit 1. Стратегия по классам:

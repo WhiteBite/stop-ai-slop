@@ -12,6 +12,7 @@ function guard(tool: string, args: Record<string, unknown>) {
     if (result.reason === "unparsed" || result.reason === "patch-unparsed" || result.reason === "unknown-tool") appendAudit({ verdict: "unevaluated", tool, filePath: result.filePath })
     return
   }
+  for (const filePath of result.unevaluatedFiles ?? []) appendAudit({ verdict: "unevaluated", tool, filePath })
   if (!result.blocked) {
     appendAudit({ verdict: "passed", tool, filePath: result.filePath, added: result.addedCount })
     return

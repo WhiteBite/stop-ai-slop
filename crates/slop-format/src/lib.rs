@@ -656,12 +656,12 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
             }
         }
     }
-    let errors = findings
+    let errors = capped
         .iter()
         .filter(|f| f.severity == Severity::Error)
         .count();
-    let n = findings.len();
-    let has_warnings = findings.iter().any(|f| f.severity == Severity::Warning);
+    let n = capped.len();
+    let has_warnings = capped.iter().any(|f| f.severity == Severity::Warning);
     lines.push(match (lang, n, strict && errors == 0 && has_warnings) {
         (Language::En, 0, _) => "slop-gate: clean".to_owned(),
         (Language::Ru, 0, _) => "slop-gate: чисто".to_owned(),

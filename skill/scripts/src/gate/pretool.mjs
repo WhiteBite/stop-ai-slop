@@ -1,10 +1,11 @@
 import { lstatSync } from "node:fs"
 import { resolve } from "node:path"
 import { profileFor } from "../profiles.mjs"
-import { addedFromToolArgs, configFindings, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, preToolExtraErrors, shapeTool } from "./gate.mjs"
+import { addedFromToolArgs, configFindings, extractCompletePatchFiles, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, postEditContent, preToolExtraErrors, shapeTool, uiFloorGateFindings } from "./gate.mjs"
 import { appendAudit } from "./audit.mjs"
 import { isCodePath } from "../detect.mjs"
-import { readScannable } from "../runtime/diskio.mjs"
+import { readDisk, readScannable } from "../runtime/diskio.mjs"
+import { isUiFile } from "../layers/ui/checks.mjs"
 import { gitToplevel, scanRel } from "../runtime/git.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { failsGate, findingsToText, printFindings } from "../runtime/report.mjs"
@@ -14,6 +15,7 @@ import { loadConfig } from "../runtime/config.mjs"
 import { readInputStream } from "./input.mjs"
 import { parseHookObject } from "./json.mjs"
 import { T } from "../runtime/i18n.mjs"
+import { isSupplyChainTarget } from "../integrity/security.mjs"
 
 function configOrError(root) {
   try { return { config: loadConfig(root) } } catch (error) {
@@ -45,19 +47,21 @@ export async function cmdStdinPath(fixSuggestions = false) {
     return 2
   }
   if (profileFor(filePath) === null) return 0
-  if (lstatSync(filePath, { throwIfNoEntry: false }) === undefined) {
+  const fileBase = payloadCwd ?? process.cwd()
+  const diskPath = resolve(fileBase, filePath)
+  if (lstatSync(diskPath, { throwIfNoEntry: false }) === undefined) {
     process.stderr.write(`${T("hookNothingScanned", filePath, "file vanished before the scan")}\n`)
     return 0
   }
-  const text = readScannable(filePath)
+  const text = readScannable(diskPath)
   if (text === null) {
     process.stderr.write(`${T("hookNothingScanned", filePath, "file is unreadable, oversize, or binary")}\n`)
     return 0
   }
   const loaded = configOrError(root)
   if (loaded.error) return 2
-  const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loaded.config).map(
-    (f) => ({ ...f, rel: scanRel(root, resolve(filePath)) }),
+  const findings = configFindings(root, filePath, text.replaceAll("\r\n", "\n").split("\n"), false, loaded.config, diskPath).map(
+    (f) => ({ ...f, rel: scanRel(root, diskPath) }),
   )
   let baseline
   try { baseline = loadBaseline(root) } catch (error) {
@@ -96,12 +100,19 @@ export function preToolPatch(ti, cwd, copilotNative = false) {
   if (loaded.error) return 2
   const config = loaded.config
   const denyMessages = []
+  const completeFiles = extractCompletePatchFiles(text, (filePath) => readDisk(resolve(root, filePath)), isUiFile)
+  const uiUnevaluated = new Set()
+  for (const { filePath } of deltas) {
+    if (isUiFile(filePath) && !completeFiles.has(filePath)) uiUnevaluated.add(filePath)
+  }
+  for (const filePath of uiUnevaluated) auditUnevaluated("apply_patch", filePath, T("hookUiUnevaluated", filePath))
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
-    const violations = [...commentErrors, ...preToolExtraErrors(filePath, added)]
+    const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath), config)
+    const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors]
     if (violations.length > 0) {
-      // V4A patches carry no line numbers, so an index would be a false anchor
-      const msg = formatFindings(filePath, violations.map((v) => ({ ...v, lineNo: null })), "slop-gate")
+      // V4A deltas lack line numbers; reconstructed UI findings already carry post-edit lines.
+      const msg = formatFindings(filePath, violations.map((v) => uiErrors.includes(v) ? v : { ...v, lineNo: null }), "slop-gate")
       const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root })
       denyMessages.push(msg + (breaker.tripped ? "\n" + breaker.banner : ""))
     } else {
@@ -128,6 +139,12 @@ export function normalizeHookEnvelope(payload) {
 // Hook hosts do not pin the process cwd; the payload cwd is the session project dir per Copilot/Claude docs.
 function payloadRoot(cwd) {
   return gitToplevel(typeof cwd === "string" ? cwd : process.cwd())
+}
+
+function auditUnevaluated(tool, filePath, message) {
+  process.stderr.write(`${message}
+`)
+  appendAudit({ verdict: "unevaluated", tool, filePath })
 }
 
 // Copilot merges stdout deny-JSON with the exit-2 deny; snake_case stays stderr-only since Claude and PascalCase Copilot are indistinguishable.
@@ -165,16 +182,32 @@ export async function cmdPreTool() {
   const loaded = configOrError(root)
   if (loaded.error) return 2
   const config = loaded.config
-  const extracted = addedFromToolArgs(shaped, normalizeToolArgs(ti), {
+  const normalized = normalizeToolArgs(ti)
+  const fileBase = envelope.cwd ?? process.cwd()
+  const extracted = addedFromToolArgs(shaped, normalized, {
     includeGenerated: config?.scanGenerated === true,
     keepGenerated: true,
+    pathBase: fileBase,
   })
-  if (extracted === null) return 0
+  if (extracted === null) {
+    const filePath = typeof normalized.filePath === "string" && normalized.filePath !== "" ? normalized.filePath : null
+    if (filePath !== null && (isCodePath(filePath) || isSupplyChainTarget(filePath))) {
+      const tool = String(envelope.toolName ?? shaped).slice(0, 80)
+      auditUnevaluated(tool, filePath, T("hookMutationUnevaluated", tool))
+    }
+    return 0
+  }
   const commentErrors = isCodePath(extracted.filePath)
-    ? configFindings(root, extracted.filePath, extracted.added, true, config).filter((v) => v.severity === "error")
+    ? configFindings(root, extracted.filePath, extracted.added, true, config, resolve(fileBase, extracted.filePath)).filter((v) => v.severity === "error")
     : []
+  const postEdit = isUiFile(extracted.filePath) ? postEditContent(shaped, normalized, (filePath) => readDisk(resolve(fileBase, filePath))) : null
+  if (isUiFile(extracted.filePath) && postEdit?.filePath !== extracted.filePath) {
+    const tool = String(envelope.toolName ?? shaped).slice(0, 80)
+    auditUnevaluated(tool, extracted.filePath, T("hookUiUnevaluated", extracted.filePath))
+  }
+  const uiErrors = uiFloorGateFindings(root, extracted.filePath, postEdit?.filePath === extracted.filePath ? postEdit.text : null, config)
   const rawViolations = [...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)]
-  const violations = locateViolations(rawViolations, extracted.lineNos)
+  const violations = [...locateViolations(rawViolations, extracted.lineNos), ...uiErrors]
   if (violations.length === 0) {
     recordPass(extracted.filePath, { root })
     return 0

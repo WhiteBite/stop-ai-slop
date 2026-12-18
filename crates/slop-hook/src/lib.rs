@@ -1,6 +1,6 @@
 //! Experimental write-hook payload parsing and edit deltas. This is not an enforcing hook.
 pub mod breaker;
-pub mod strict_json;
+pub use slop_core::strict_json;
 
 pub use slop_format::{format_hook_findings, format_loop_banner};
 
@@ -222,7 +222,7 @@ where
                     });
                 json!({"filePath":file,"added":diff.lines,"lineNos":numbers})
             }),
-        "multiedit" => property(args, "edits").as_array().map(|edits| {
+        "multiedit" => property(args, "edits").as_array().and_then(|edits| {
             let mut added = Vec::new();
             let mut line_numbers = Vec::new();
             let mut known = disk.is_some();
@@ -233,7 +233,7 @@ where
                 let new_text =
                     coalesce(&[property(edit, "new_string"), property(edit, "newString")]).as_str();
                 let (Some(old_text), Some(new_text)) = (old_text, new_text) else {
-                    continue;
+                    return None;
                 };
                 let diff = multiset_diff_lines(old_text, new_text);
                 added.extend(diff.lines);
@@ -254,7 +254,7 @@ where
                 }
             }
             let numbers = (known && line_numbers.len() == added.len()).then_some(line_numbers);
-            json!({"filePath":file,"added":added,"lineNos":numbers})
+            Some(json!({"filePath":file,"added":added,"lineNos":numbers}))
         }),
         _ => None,
     };

@@ -164,6 +164,7 @@ name = "slop-core"
 version = "3.0.0"
 dependencies = [
  "regress",
+ "serde_json",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { contrastRatio, parseColor } from "../../src/layers/ui/wcag.mjs"
 import { checkUi, checkUiFile } from "../../src/layers/ui/checks.mjs"
+import { makeRouteIndex } from "../../src/layers/ui/routes.mjs"
 import { loadProjectDesignContext } from "../../src/layers/ui/tokens.mjs"
 import { compareUiSnapshots, captureUiSnapshot, loadUiSnapshot, writeUiSnapshot } from "../../src/layers/ui/snapshot.mjs"
 import { evaluateRenderAudit, validateRenderUrl } from "../../src/layers/ui/render.mjs"
@@ -75,7 +76,7 @@ export default function run(ctx) {
     check("ui/a11y-basics flags missing html lang and multiline img alt", htmlHits.filter((f) => f.rule === "ui/a11y-basics").length === 2)
     check("ui/placeholder-asset flags picsum, lorem, empty src", htmlHits.filter((f) => f.rule === "ui/placeholder-asset").length === 3)
 
-    const goodJsx = 'export const Pic = (props) => <img {...props} />;\nexport const Dec = () => <img src="/a.png" alt="" />;'
+    const goodJsx = 'export const Pic = (props) => <img {...props} />;\nexport const Dec = () => <img src="/a.png" alt="" width="24" height="24" />;'
     check("ui/a11y-basics allows JSX spread and decorative alt=''", checkUiFile("Pic.tsx", goodJsx).length === 0)
   }
 
@@ -112,6 +113,78 @@ export default function run(ctx) {
 
     const boolOk = "interface BtnProps { isLoading?: boolean; isDisabled?: boolean; label: string; }"
     check("ui/boolean-prop-hell allows < 5 boolean props", !checkUiFile("Btn.tsx", boolOk).some((f) => f.rule === "ui/boolean-prop-hell"))
+
+    const layoutCases = [
+      ['<div className="rounded-xl shadow bg-white p-4"><div className="rounded-lg border bg-white p-2">x</div></div>', "card-in-card"],
+      ['<span className="text-xs uppercase tracking-widest">Features</span><h1>Hello</h1>', "eyebrow/kicker"],
+      ['<div className="rounded-xl bg-indigo-100 p-3"><svg></svg></div>', "tinted rounded tile"],
+      ['<span className="italic font-serif">crafted</span>', "italic serif"],
+      ['<h1 className="text-6xl tracking-tighter">Big</h1>', "negative tracking"],
+      ['<h1 className="text-9xl">Huge</h1>', "oversized display H1"],
+      ['<section><span>01</span><h2>Feature</h2></section>', "numbered section"],
+    ]
+    check("ui/ai-layout-tells catches seven layout clichés", layoutCases.every(([src, needle]) => checkUiFile("Layout.tsx", src).some((f) => f.rule === "ui/ai-layout-tells" && f.reason.includes(needle))))
+    const layoutNeg = [
+      '<div className="rounded-xl shadow bg-white p-4"><p>plain content</p></div>',
+      '<h1 className="text-4xl tracking-normal">Readable</h1>',
+      '<blockquote className="italic font-serif">editorial quote</blockquote>',
+    ]
+    check("ui/ai-layout-tells negatives stay silent", layoutNeg.every((src) => !checkUiFile("LayoutClean.tsx", src).some((f) => f.rule === "ui/ai-layout-tells")))
+
+    const interactionCases = [
+      ['<div onClick={open}>Open</div>', "ui/noninteractive-click", "error"],
+      ['<div role="button" tabIndex={0} onClick={open}>Open</div>', "ui/missing-keyboard-handler", "error"],
+      ['<a href="/x"><button type="button">Open</button></a>', "ui/nested-interactive", "error"],
+      ['<input onPaste={(e)=>e.preventDefault()} />', "ui/paste-blocked", "error"],
+      ['<form><input name="email" type="text" /></form>', "ui/form-contract", "warning"],
+      ['<form><input type="text" /></form>', "ui/input-no-name", "advisory"],
+      ['<input autoFocus />', "ui/autofocus-steal", "advisory"],
+      ['<img src="/hero.png" alt="Hero" />', "ui/img-no-dimensions", "warning"],
+    ]
+    check("ui interaction/form/image rules fire with expected severities", interactionCases.every(([src, rule, severity]) => checkUiFile("Interactive.tsx", src).some((f) => f.rule === rule && f.severity === severity)))
+    const interactionNeg = [
+      ['<button type="button" onClick={open}>Open</button>', "ui/noninteractive-click"],
+      ['<div role="button" tabIndex={0} onClick={open} onKeyDown={onKey}>Open</div>', "ui/missing-keyboard-handler"],
+      ['<div><a href="/x">Open</a><button type="button">Save</button></div>', "ui/nested-interactive"],
+      ['<input onPaste={(e)=>console.log(e)} />', "ui/paste-blocked"],
+      ['<form><input name="email" type="email" /></form>', "ui/form-contract"],
+      ['<img src="/hero.png" alt="Hero" width="1200" height="630" />', "ui/img-no-dimensions"],
+    ]
+    check("ui interaction/form/image negatives stay silent", interactionNeg.every(([src, rule]) => !checkUiFile("InteractiveClean.tsx", src).some((f) => f.rule === rule)))
+    const arrowHandler = '<div onClick={() => go()} role="button" tabIndex={0} onKeyDown={onKey}>Open</div>'
+    check("ui JSX arrow handler does not truncate attributes", checkUiFile("Arrow.tsx", arrowHandler).length === 0)
+    const arrowBad = '<div onClick={() => go()} role="button" tabIndex={0}>Open</div>'
+    check("ui JSX arrow handler preserves missing keyboard detection", checkUiFile("ArrowBad.tsx", arrowBad).some((f) => f.rule === "ui/missing-keyboard-handler") && !checkUiFile("ArrowBad.tsx", arrowBad).some((f) => f.rule === "ui/noninteractive-click"))
+    const tsxLinks = '<a href="/pricing">ok</a><a href="#">bad</a>'
+    check("ui/dead-link does not blank normal TSX href values", checkUiFile("Links.tsx", tsxLinks).filter((f) => f.rule === "ui/dead-link").length === 1)
+    check("ui markup inside JS strings stays invisible", checkUiFile("Strings.tsx", 'const s = "<img src=\\"/x.png\\">"; const t = "<form>"').length === 0)
+    check("ui/nested-interactive catches Link wrapper", checkUiFile("NestedLink.tsx", '<Link to="/x"><button>Go</button></Link>').some((f) => f.rule === "ui/nested-interactive"))
+    check("ui/input-no-name is scoped to actual form elements", !checkUiFile("FormScope.tsx", '<form><input name="q"/></form><input type="search">').some((f) => f.rule === "ui/input-no-name"))
+    const pasteMulti = `<input onPaste={(e) => {
+  e.preventDefault()
+}} />`
+    const pasteCross = '<input onPaste={track} onKeyDown={(e) => e.preventDefault()} />'
+    check("ui/paste-blocked handles multiline handler but not other handlers", checkUiFile("Paste.tsx", pasteMulti).some((f) => f.rule === "ui/paste-blocked") && !checkUiFile("Paste.tsx", pasteCross).some((f) => f.rule === "ui/paste-blocked"))
+
+
+    const twContrast = '<p className="text-gray-400 bg-white">muted</p>'
+    const twGood = '<p className="text-gray-700 bg-white">muted</p>'
+    const twVariant = '<p className="hover:text-gray-400 bg-white text-gray-700">muted</p>'
+    check("ui/wcag-contrast catches low-contrast Tailwind utilities", checkUiFile("tw.tsx", twContrast).some((f) => f.rule === "ui/wcag-contrast" && f.reason.includes("text-gray-400 on bg-white")))
+    check("ui/wcag-contrast allows sufficient Tailwind contrast and skips variants", !checkUiFile("tw-good.tsx", twGood).some((f) => f.rule === "ui/wcag-contrast") && !checkUiFile("tw-variant.tsx", twVariant).some((f) => f.rule === "ui/wcag-contrast"))
+
+    const motionCases = [
+      [".card { transition: opacity 800ms ease-out; }", "ui/motion-duration", "advisory"],
+      [".card { transition: opacity 200ms ease-in; }", "ui/motion-ease", "advisory"],
+      ["@keyframes fade { from { opacity: 0 } }\n.card { transition: opacity 200ms ease-out; animation: fade 1s; }", "ui/reduced-motion", "warning"],
+    ]
+    check("ui motion correctness rules fire", motionCases.every(([src, rule, severity]) => checkUiFile("motion.css", src).some((f) => f.rule === rule && f.severity === severity)))
+    const motionNeg = [
+      [".card { transition: opacity 180ms ease-out; }", "ui/motion-duration"],
+      [".leave { transition: opacity 180ms ease-in; }", "ui/motion-ease"],
+      ["@media (prefers-reduced-motion: reduce) { .card { animation: none; } }\n.card { transition: opacity 180ms ease-out; animation: fade 1s; }", "ui/reduced-motion"],
+    ]
+    check("ui motion correctness negatives stay silent", motionNeg.every(([src, rule]) => !checkUiFile("motion-clean.css", src).some((f) => f.rule === rule)))
   }
 
   const dir = mkdtempSync(join(tmpdir(), "slop-v32-ui-"))
@@ -141,6 +214,36 @@ export default function run(ctx) {
     const contrastHit = dirFindings.find((f) => f.rule === "ui/wcag-contrast")
     check("ui project-aware FIX references DESIGN.md and CSS vars", contrastHit !== undefined && String(contrastHit.fixHint).includes("--brand-ink"), contrastHit?.fixHint)
     check("ui brand waiver from DESIGN.md allows purple wash in page.html", !dirFindings.some((f) => f.rel === "page.html" && f.rule === "ui/ai-visual-tells"))
+
+
+    writeFileSync(join(dir, "tailwind.config.js"), "export default { theme: { extend: { colors: { brand: { muted: '#9ca3af', strong: '#374151' } } } } }")
+    writeFileSync(join(dir, "tw.tsx"), '<p className="text-brand-muted bg-white">muted</p>')
+    const twProjectHits = checkUi(["tw.tsx"], dir).filter((f) => f.rel === "tw.tsx" && f.rule === "ui/wcag-contrast")
+    check("ui/wcag-contrast resolves project Tailwind color tokens", twProjectHits.length === 1 && twProjectHits[0].reason.includes("text-brand-muted on bg-white"), JSON.stringify(twProjectHits))
+
+    mkdirSync(join(dir, "app", "pricing"), { recursive: true })
+    writeFileSync(join(dir, "app", "pricing", "page.tsx"), "export default function Pricing() { return null }")
+    writeFileSync(join(dir, "links.html"), '<html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><a href="/pricing">ok</a><a href="/missing-route">missing</a></body></html>')
+    const routeHits = checkUi(["."], dir).filter((f) => f.rel === "links.html" && f.rule === "ui/dead-link")
+    check("ui/dead-link resolves framework routes and flags missing internal href", routeHits.length === 1 && routeHits[0].reason.includes("/missing-route"), JSON.stringify(routeHits.map((f) => f.reason)))
+
+    const splatIndex = makeRouteIndex()
+    splatIndex.addDeclared("/files/*")
+    check("ui router splat matches empty and deep remainders", splatIndex.has("/files") && splatIndex.has("/files/a") && splatIndex.has("/files/a/b") && !splatIndex.has("/other"))
+    const dynamicIndex = makeRouteIndex()
+    dynamicIndex.addDeclared("/files/:id")
+    check("ui router dynamic segment stays single-depth", dynamicIndex.has("/files/a") && !dynamicIndex.has("/files/a/b"))
+    const remixIndex = makeRouteIndex()
+    remixIndex.addFile("app/routes/files.$id.tsx")
+    const remixSplatIndex = makeRouteIndex()
+    remixSplatIndex.addFile("app/routes/files.$.tsx")
+    check("ui Remix dynamic and splat routes keep distinct depth", remixIndex.has("/files/a") && !remixIndex.has("/files/a/b") && remixSplatIndex.has("/files/a/b"))
+    const nextIndex = makeRouteIndex()
+    check("ui Next internal pages do not become routes", nextIndex.addFile("pages/_app.tsx") === null && nextIndex.size() === 0)
+
+    writeFileSync(join(dir, "routes.tsx"), '<Route path="/files/*" element={<Files/>}/><a href="/files/a/b">deep</a><a href="/definitely-missing">missing</a>')
+    const wildcardHits = checkUi(["routes.tsx"], dir).filter((f) => f.rel === "routes.tsx" && f.rule === "ui/dead-link")
+    check("ui router splat survives same-line JSX strings", wildcardHits.length === 1 && wildcardHits[0].reason.includes("/definitely-missing"), JSON.stringify(wildcardHits.map((f) => f.reason)))
 
     // Content & Wiring Lock (--before -> redesign -> --kept)
     const snapPath = join(dir, "before.json")
@@ -231,7 +334,7 @@ export default function run(ctx) {
       '<p>Launch 🚀</p><h1>Release notes</h1>',
     ]
     check("ui taste negatives stay silent", tasteNeg.every((t, i) => !checkUiFile("taste-clean.html", t).some((f) => f.rule === tasteRules[i])))
-    check("ui rules table has 25 rules across floor/reflex/finish/taste", UI_RULES.length === 25)
+    check("ui rules table has 46 rules across floor/reflex/finish/taste", UI_RULES.length === 46)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

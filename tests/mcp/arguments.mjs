@@ -32,9 +32,12 @@ const good = [
   { name: "slop_explain", arguments: { ruleId: "multi-line-comment" } },
   { name: "slop_scan", arguments: { path: "test.ts" } },
   { name: "slop_harness", arguments: { path: "test.ts", layer: "integrity", format: "text" } },
+  { name: "slop_harness", arguments: { path: "App.tsx", layer: "ui", format: "json" } },
+  { name: "slop_harness", arguments: { path: "App.tsx", layer: "all", format: "json" } },
 ]
 try {
   writeFileSync(join(dir, "test.ts"), "try { fetchData() } catch (e) {}\n")
+  writeFileSync(join(dir, "App.tsx"), 'export default function App() {\n  return <img src="/x.png" />\n}\n')
   for (const [exe, args, label] of engines) {
     const messages = [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } },
@@ -71,6 +74,8 @@ try {
     })
     good.forEach((params, i) => assert.notEqual(responses.get(3 + bad.length + i).result?.isError, true, `${label}: ${JSON.stringify(params)}`))
     assert.match(responses.get(3 + bad.length + 4).result.content[0].text, /integrity\/empty-catch/)
+    assert.match(responses.get(3 + bad.length + 5).result.content[0].text, /ui\/a11y-basics/)
+    assert.doesNotMatch(responses.get(3 + bad.length + 6).result.content[0].text, /ui\/a11y-basics/)
     console.log(`${label} MCP arguments: ${bad.length} invalid and ${good.length} valid calls`)
   }
 } finally { rmSync(dir, { recursive: true, force: true }) }

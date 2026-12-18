@@ -16,7 +16,7 @@ can itself be an input to another generator.
 | `skill/scripts/src/rules.mjs`, `skill/scripts/messages.mjs`, `skill/scripts/src/runtime/harness-rules.mjs` | `skill/scripts/rust/gen-format-rules.mjs` | `crates/slop-format/src/metadata.rs` |
 | `skill/scripts/src/profiles.mjs`, `skill/scripts/src/runtime/classify.mjs` | `skill/scripts/rust/gen-profiles.mjs` | `crates/slop-core/src/profile_data.rs`, `tests/oracle/v2-profiles.tsv` |
 | `skill/scripts/src/gate/mcp.mjs` | `skill/scripts/rust/gen-mcp-protocol-data.mjs` | `crates/slop-cli/src/mcp_protocol_data.json` |
-| `skill/scripts/src/layers/ui/checks.mjs`, `snapshot.mjs`, `tokens.mjs` | `skill/scripts/rust/gen-ui-patterns.mjs` | `crates/slop-ui/src/patterns.rs` |
+| `skill/scripts/src/layers/ui/checks.mjs`, `patterns.mjs`, `routes.mjs`, `snapshot.mjs`, `tokens.mjs` | `skill/scripts/rust/gen-ui-patterns.mjs` | `crates/slop-ui/src/patterns.rs` |
 | `skill/scripts/src/clone/checks.mjs` | `skill/scripts/rust/gen-clone-data.mjs` | `crates/slop-clone/src/data.rs` |
 | `skill/scripts/src/runtime/cli.mjs` | `skill/scripts/rust/gen-drift-flags.mjs` | `crates/slop-drift/src/flags.rs` |
 | `skill/scripts/src/layers/meta/checks.mjs` | `skill/scripts/rust/gen-meta-fixtures.mjs` | `tests/oracle/v2-meta.json` |

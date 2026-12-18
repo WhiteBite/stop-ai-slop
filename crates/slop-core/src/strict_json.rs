@@ -23,6 +23,13 @@ pub fn parse_value(text: &str) -> Result<Value, String> {
             return Err("JSON exceeds value limit".into());
         }
         match value {
+            Value::Number(n) => {
+                if let Some(f) = n.as_f64() {
+                    if !f.is_finite() {
+                        return Err("invalid JSON number".into());
+                    }
+                }
+            }
             Value::String(s) if s.contains('\0') => return Err("JSON string contains NUL".into()),
             Value::Array(items) => pending.extend(items),
             Value::Object(items) => {
@@ -107,6 +114,7 @@ mod tests {
             r#"{"x":1,"\u0078":2}"#,
             r#"{"x":"\u0000"}"#,
             r#"{"x":"\ud800"}"#,
+            r#"{"x":1e999}"#,
         ] {
             assert!(parse_object(input).is_err(), "{input}");
         }

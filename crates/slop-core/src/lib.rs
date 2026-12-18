@@ -18,6 +18,7 @@ pub mod security_scan;
 pub mod sha256;
 pub mod slop_classify;
 pub mod stable_file;
+pub mod strict_json;
 pub mod suppression;
 pub mod unicode;
 pub mod warn;

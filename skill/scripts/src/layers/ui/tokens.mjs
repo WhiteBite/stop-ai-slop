@@ -31,7 +31,7 @@ export function extractCssVarsFromText(text, targetMap = new Map()) {
 }
 
 // Waiver vocabulary consumed by ui/* rules; mirrored in crates/slop-ui via gen-ui-patterns.
-export const WAIVER_TOKENS = ["purple", "indigo", "violet", "gradient-text", "dark-glow", "bounce"]
+export const WAIVER_TOKENS = ["purple", "indigo", "violet", "gradient-text", "dark-glow", "bounce", "nested-card", "eyebrow", "kicker", "icon-tile", "serif-accent", "oversized-h1", "negative-tracking", "numbered-section"]
 
 // CSS Color 4 named colors; mirrored in crates/slop-ui via gen-ui-patterns.
 export const NAMED_COLORS = [
@@ -114,7 +114,7 @@ function colorLiteralsIn(text) {
   return out
 }
 
-const WAIVER_WORD_RE = /\b(?:purple|indigo|violet|gradient-text|dark-glow|bounce)\b/i
+const WAIVER_WORD_RE = /\b(?:purple|indigo|violet|gradient-text|dark-glow|bounce|nested-card|eyebrow|kicker|icon-tile|serif-accent|oversized-h1|negative-tracking|numbered-section)\b/i
 
 function hasColorSignal(text) {
   return ANY_COLOR_RE.test(text) || WAIVER_WORD_RE.test(text) || namedColorsIn(text).length > 0

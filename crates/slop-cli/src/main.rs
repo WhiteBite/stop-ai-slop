@@ -497,25 +497,25 @@ fn root_dir_at(start: &Path) -> io::Result<PathBuf> {
             Ok(path)
         }
         failure => {
-            // Fall back silently only for a verified non-repo: no .git marker in any ancestor.
-            // A repo whose git binary is missing, timed out or failed must not scan unscoped.
-            let mut verified_non_repo = true;
-            for ancestor in start.ancestors() {
-                if ancestor.join(".git").exists() {
-                    verified_non_repo = false;
-                    break;
+            // Fall back silently only for a verified non-repo git ran in: no .git marker in any ancestor.
+            // A missing git binary proves nothing either way, and a repo whose git failed must not scan unscoped.
+            if failure.is_some() {
+                let mut verified_non_repo = true;
+                for ancestor in start.ancestors() {
+                    if ancestor.join(".git").exists() {
+                        verified_non_repo = false;
+                        break;
+                    }
                 }
-            }
-            if verified_non_repo {
-                return Ok(start.to_path_buf());
+                if verified_non_repo {
+                    return Ok(start.to_path_buf());
+                }
             }
             let reason = match failure {
                 Some(out) => format!("git rev-parse exited with code {:?}", out.code),
                 None => "git binary not found".to_owned(),
             };
-            Err(io::Error::other(format!(
-                "root discovery failed inside a git worktree: {reason}"
-            )))
+            Err(io::Error::other(format!("root discovery failed: {reason}")))
         }
     }
 }
@@ -1485,6 +1485,36 @@ fn collect_ui(root: &Path, path: &Path, config: &config::Config, out: &mut BTree
     }
 }
 
+fn collect_ui_route_sources(
+    root: &Path,
+    path: &Path,
+    config: &config::Config,
+    out: &mut BTreeSet<PathBuf>,
+) {
+    let rel = relative(root, path);
+    if config.excluded(&rel) {
+        return;
+    }
+    if path.is_dir() {
+        let Ok(entries) = fs::read_dir(path) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let rel = relative(root, &path);
+            if entry.file_type().is_ok_and(|f| f.is_dir()) {
+                if is_code_path(&format!("{rel}/placeholder.ts"), true) {
+                    collect_ui_route_sources(root, &path, config, out);
+                }
+            } else if slop_ui::routes::is_route_source_file(&rel) && !config.excluded(&rel) {
+                out.insert(path);
+            }
+        }
+    } else if path.exists() && slop_ui::routes::is_route_source_file(&rel) {
+        out.insert(path.to_path_buf());
+    }
+}
+
 fn ui_scan(
     root: &Path,
     options: &Options,
@@ -1509,7 +1539,27 @@ fn ui_scan(
     }
     let mut files: Vec<_> = files.into_iter().collect();
     files.sort_by(|a, b| slop_core::cmp_js_strings(&a.to_string_lossy(), &b.to_string_lossy()));
-    let mut findings = Vec::new();
+    let mut route_files = BTreeSet::new();
+    collect_ui_route_sources(root, root, config, &mut route_files);
+    let route_inputs: Vec<_> = route_files
+        .iter()
+        .map(|path| {
+            let rel = relative(root, path);
+            let text = if slop_ui::routes::is_route_declaration_file(&rel) {
+                read_layer_scannable(path, &rel)
+            } else {
+                None
+            };
+            (rel, text)
+        })
+        .collect();
+    let route_scan = slop_ui::routes::build_ui_route_index(
+        route_inputs
+            .iter()
+            .map(|(rel, text)| (rel.as_str(), text.as_deref())),
+    );
+    let route_index = route_scan.reliable.then_some(route_scan.index);
+    let mut findings = slop_ui::checks::token_problem_findings(&project);
     for path in files {
         let rel = relative(root, &path);
         if changed.as_ref().is_some_and(|paths| !paths.contains(&rel)) {
@@ -1521,7 +1571,14 @@ fn ui_scan(
         if is_generated_file(&rel, &text, &generated)? {
             continue;
         }
-        findings.extend(slop_ui::checks::check_ui_file(&rel, &text, Some(&project)));
+        findings.extend(slop_ui::checks::check_ui_file_with_options(
+            &rel,
+            &text,
+            slop_ui::checks::UiScanOptions {
+                project: Some(&project),
+                route_index: route_index.as_ref(),
+            },
+        ));
     }
     if let Some(snapshot_path) = &options.ui_kept {
         let (before, after) = ui_snapshot::load_and_capture(root, snapshot_path, options, config)?;

@@ -1,6 +1,7 @@
 //! Unified native harness over the existing layer engines.
 use crate::{
-    arch_scan, clone_scan, config::Config, drift_scan, integrity_scan, scan_l1, Finding, Options,
+    arch_scan, clone_scan, config::Config, drift_scan, integrity_scan, scan_l1, ui_scan, Finding,
+    Options,
 };
 use std::path::Path;
 
@@ -55,6 +56,12 @@ pub(crate) fn scan_with_input(
             _ => unreachable!(),
         };
         let Some(items) = items else { return Ok(None) };
+        findings.extend(items);
+    }
+    if layer == "ui" {
+        let Some(items) = ui_scan(root, options, config, input)? else {
+            return Ok(None);
+        };
         findings.extend(items);
     }
     Ok(Some(findings))

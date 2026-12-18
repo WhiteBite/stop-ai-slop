@@ -19,7 +19,7 @@ const cases = [
   JSON.stringify(call(50)), JSON.stringify(init(51, MCP_PROTOCOLS[0])), JSON.stringify(call(52)),
   JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
   JSON.stringify({ id: "list", method: "tools/list" }), JSON.stringify(call(2)),
-  JSON.stringify(call(3, "error", { x: [true, null, 4] })), JSON.stringify(call(99, "throw")),
+  JSON.stringify(call(3, "error", { x: [true, null, 4] })), JSON.stringify(call(99, "slop_explain", { ruleId: "throw" })),
   ...MCP_PROTOCOLS.flatMap((p, i) => [JSON.stringify(init(i, p)), JSON.stringify(call(i, "slop_explain", { ruleId: "x" }))]),
   JSON.stringify(init(4, "unknown")), JSON.stringify(call(5)),
   JSON.stringify([{ ...init(6, MCP_PROTOCOLS[0]) }, call(7), init(8, MCP_PROTOCOLS.at(-1)), call(9)]),

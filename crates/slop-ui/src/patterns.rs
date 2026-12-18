@@ -20,6 +20,8 @@ pub const LINE_TODO_RE: (&str, &str) = ("^\\s*(?:TODO|FIXME)\\b", "");
 #[rustfmt::skip]
 pub const HTML_DOC_RE: (&str, &str) = ("<html\\b", "i");
 #[rustfmt::skip]
+pub const HTML_TAG_FULL_RE: (&str, &str) = ("<html\\b((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)>", "gi");
+#[rustfmt::skip]
 pub const META_TAG_RE: (&str, &str) = ("<meta\\b[^>]*>", "gi");
 #[rustfmt::skip]
 pub const META_NAME_ATTR_RE: (&str, &str) = ("(?:^|\\s)name\\s*=\\s*[\"']?([A-Za-z-]+)[\"']?", "i");
@@ -137,6 +139,64 @@ pub const TOKEN_STYLE_ATTR_RE: (&str, &str) = ("\\bstyle\\s*=\\s*\"([^\"]*)\"|\\
 pub const TOKEN_STYLE_OBJ_RE: (&str, &str) = ("\\bstyle\\s*=\\s*\\{\\{([\\s\\S]*?)\\}\\}", "g");
 #[rustfmt::skip]
 pub const TOKEN_STYLE_PAIR_RE: (&str, &str) = ("([A-Za-z_$][\\w$]*)\\s*:\\s*(?:\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`\\n]*)`|(-?\\d+(?:\\.\\d+)?))", "g");
+#[rustfmt::skip]
+pub const CLICK_ATTR_RE: (&str, &str) = ("(?:^|\\s)(?:onClick|onclick|@click|v-on:click|on:click)\\s*=", "i");
+#[rustfmt::skip]
+pub const KEYBOARD_ATTR_RE: (&str, &str) = ("(?:^|\\s)(?:onKeyDown|onKeyUp|onKeyPress|onkeydown|onkeyup|onkeypress|@keydown|@keyup|@keypress|v-on:key(?:down|up|press)|on:key(?:down|up|press))\\s*=", "i");
+#[rustfmt::skip]
+pub const ROLE_ATTR_RE: (&str, &str) = ("(?:^|\\s)role\\s*=\\s*(?:[\"']([^\"']+)[\"']|\\{\\s*[\"']([^\"']+)[\"']\\s*\\})", "i");
+#[rustfmt::skip]
+pub const TABINDEX_ATTR_RE: (&str, &str) = ("(?:^|\\s)tabindex\\s*=", "i");
+#[rustfmt::skip]
+pub const AUTOFOCUS_RE: (&str, &str) = ("(?:^|\\s)autofocus(?:\\s*=|\\s|$)", "i");
+#[rustfmt::skip]
+pub const PASTE_HANDLER_RE: (&str, &str) = ("(?:^|\\s)(?:onPaste|onpaste|@paste|v-on:paste|on:paste)\\s*=\\s*(\"[^\"]*\"|'[^']*'|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})", "i");
+#[rustfmt::skip]
+pub const FORM_TAG_RE: (&str, &str) = ("<form\\b", "i");
+#[rustfmt::skip]
+pub const FORM_INPUT_TYPE_RE: (&str, &str) = ("(?:^|\\s)type\\s*=\\s*(?:[\"']([^\"']+)[\"']|\\{\\s*[\"']([^\"']+)[\"']\\s*\\})", "i");
+#[rustfmt::skip]
+pub const INPUT_NAME_ATTR_RE: (&str, &str) = ("(?:^|\\s)name\\s*=", "");
+#[rustfmt::skip]
+pub const INPUT_HINT_RE: (&str, &str) = ("\\b(?:email|e-mail|mail|phone|tel|telephone|url|website|number|qty|quantity|zip|postal)\\b", "i");
+#[rustfmt::skip]
+pub const IMAGE_TAG_RE: (&str, &str) = ("<(img|Image)\\b([^>]*)>", "g");
+#[rustfmt::skip]
+pub const IMAGE_WIDTH_RE: (&str, &str) = ("(?:^|\\s)width\\s*=", "");
+#[rustfmt::skip]
+pub const IMAGE_HEIGHT_RE: (&str, &str) = ("(?:^|\\s)height\\s*=", "");
+#[rustfmt::skip]
+pub const IMAGE_FILL_RE: (&str, &str) = ("(?:^|\\s)fill(?:\\s*=|\\s|$)", "");
+#[rustfmt::skip]
+pub const IMAGE_CLASS_SIZED_RE: (&str, &str) = ("\\b(?:w|h|size|aspect|object)-(?:\\[?[\\w.%/-]+\\]?)|\\b(?:w|h|size)-full\\b|\\baspect-(?:video|square)\\b", "");
+#[rustfmt::skip]
+pub const TAG_OPEN_RE: (&str, &str) = ("<\\s*(\\/?)\\s*([A-Za-z][A-Za-z0-9.:-]*)((?:\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>])*)>", "g");
+#[rustfmt::skip]
+pub const CLASS_ATTR_RE: (&str, &str) = ("\\bclass(?:Name)?\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|\\{\\s*[\"'`]([^\"'`]*)[\"'`]\\s*\\})", "i");
+#[rustfmt::skip]
+pub const CARD_EXCEPTION_RE: (&str, &str) = ("(?:^|\\s|-)(?:badge|chip|tag|pill|icon|avatar|logo)(?:\\s|-|$)", "i");
+#[rustfmt::skip]
+pub const SECTION_NUMBER_COPY_RE: (&str, &str) = ("^(?:0[1-9]|1[0-2])(?:\\s*[./)—–-]\\s*|\\s+[A-ZА-ЯЁ]|$)", "");
+#[rustfmt::skip]
+pub const MOTION_LONG_RE: (&str, &str) = ("(?:\\b(?:transition|animation)(?:-duration)?\\s*:[^;}\\n]*(?:\\b[5-9]\\d{2,}ms\\b|\\b(?:0\\.[5-9]|[1-9]\\d*(?:\\.\\d+)?)s\\b)|\\b(?:duration|animate)-(?:[5-9]\\d{2}|1000)\\b|\\bduration-\\[(?:[5-9]\\d{2}|\\d{4,})ms\\]|\\btransition\\s*=\\s*\\{[^\\n]{0,160}?\\bduration\\s*:\\s*(?:0\\.[5-9]|[1-9]\\d*(?:\\.\\d+)?)\\b)", "i");
+#[rustfmt::skip]
+pub const MOTION_EXEMPT_RE: (&str, &str) = ("(?:@keyframes|skeleton|shimmer|pulse|spin|marquee|carousel|progress|loader|loading|transition-delay|animation-delay)", "i");
+#[rustfmt::skip]
+pub const EASE_IN_RE: (&str, &str) = ("\\bease-in\\b", "i");
+#[rustfmt::skip]
+pub const EASE_IN_OUT_RE: (&str, &str) = ("\\bease-in-out\\b", "i");
+#[rustfmt::skip]
+pub const MOTION_SIGNAL_RE: (&str, &str) = ("@keyframes\\b|\\btransition(?:-property|-duration)?\\s*:|\\banimation(?:-duration|-name)?\\s*:|\\banimate-[a-z]|\\b(?:whileHover|whileTap|useReducedMotion|motion\\.)", "i");
+#[rustfmt::skip]
+pub const REDUCED_MOTION_RE: (&str, &str) = ("prefers-reduced-motion|motion-safe:|motion-reduce:|useReducedMotion|reducedMotion", "i");
+#[rustfmt::skip]
+pub const ROUTE_SOURCE_EXT_RE: (&str, &str) = ("\\.(?:html?|jsx?|tsx?|mdx?|vue|svelte|astro)$", "i");
+#[rustfmt::skip]
+pub const ROUTE_DECLARATION_EXT_RE: (&str, &str) = ("\\.(?:[cm]?[jt]sx?)$", "i");
+#[rustfmt::skip]
+pub const INTERNAL_HREF_RE: (&str, &str) = ("<(?:a|A|Link|NavLink|NuxtLink|router-link)\\b[^>]*\\b(?:[Hh][Rr][Ee][Ff]|to)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|\\{\\s*[\"']([^\"']*)[\"']\\s*\\}|\\{\\s*`([^`]*)`\\s*\\})", "g");
+#[rustfmt::skip]
+pub const ROUTE_DECL_RE: (&str, &str) = ("<Route\\b[^>]*\\bpath\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|\\{\\s*[\"']([^\"']*)[\"']\\s*\\})|\\bpath\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]", "gi");
 #[rustfmt::skip]
 pub const CSS_VAR_DEF_RE: (&str, &str) = ("(--[A-Za-z0-9_-]+)\\s*:\\s*([^;}\\n]+);", "g");
 #[rustfmt::skip]
@@ -310,6 +370,14 @@ pub const WAIVER_TOKENS: &[&str] = &[
     "gradient-text",
     "dark-glow",
     "bounce",
+    "nested-card",
+    "eyebrow",
+    "kicker",
+    "icon-tile",
+    "serif-accent",
+    "oversized-h1",
+    "negative-tracking",
+    "numbered-section",
 ];
 pub const TAILWIND_SECTIONS: &[&str] = &[
     "colors",
@@ -330,6 +398,48 @@ pub const TAILWIND_SECTIONS: &[&str] = &[
     "dropShadow",
     "transitionDuration",
     "transitionTimingFunction",
+];
+pub const NONINTERACTIVE_TAGS: &[&str] = &[
+    "div",
+    "span",
+    "p",
+    "li",
+    "img",
+];
+pub const INTERACTIVE_ROLES: &[&str] = &[
+    "button",
+    "link",
+    "switch",
+    "checkbox",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "option",
+    "radio",
+    "tab",
+    "treeitem",
+    "combobox",
+    "listbox",
+    "slider",
+    "spinbutton",
+    "scrollbar",
+    "gridcell",
+];
+pub const VOID_TAGS: &[&str] = &[
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "param",
+    "source",
+    "track",
+    "wbr",
 ];
 pub const TAILWIND_SECTION_TYPES: &[(&str, &str)] = &[
     ("colors", "color"),

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { loadProjectDesignContext } from "../../src/layers/ui/tokens.mjs"
+import { checkUi } from "../../src/layers/ui/checks.mjs"
 
 export default function run(ctx) {
   const { check } = ctx
@@ -48,6 +49,9 @@ export default function run(ctx) {
       writeFileSync(join(empty, "tokens.json"), "{not json")
       const bad = loadProjectDesignContext(empty)
       check("ui-tokens unparseable json yields empty context", bad.tokens.size === 0 && bad.allowTokens.size === 0)
+      check("ui-tokens unparseable json is reported", bad.problems.length === 1 && bad.problems[0].rel === "tokens.json")
+      const hits = checkUi(["."], empty).filter((f) => f.rule === "ui/token-file-unparseable")
+      check("ui scan emits unparseable token advisory", hits.length === 1 && hits[0].severity === "advisory" && hits[0].rel === "tokens.json")
     } finally {
       rmSync(empty, { recursive: true, force: true })
     }

@@ -13,7 +13,7 @@ import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline
 import { cmdAudit } from "../gate/audit.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
-import { adaptTokensForPathBase, argvFromTokens, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, renderSubcommandHelp, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
+import { adaptTokensForPathBase, argvFromTokens, CLI_MODE_SPECS, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, renderSubcommandHelp, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 export { CLI_SPEC, normalizeArgv, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
 
 function countStaleBaseline(baseline, findings) {
@@ -546,7 +546,14 @@ export function main(argv) {
     return 2
   }
   const cwd = process.cwd()
-  const root = gitToplevel(cwd)
+  const modeSpec = semantic.mode === "scan" || semantic.mode === "scan-diff" ? null : CLI_MODE_SPECS.find((spec) => spec.flag === semantic.mode)
+  const rootNeeded = semantic.mode === "scan" || modeSpec?.paths === "many"
+  let root
+  try { root = gitToplevel(cwd) } catch (error) {
+    if (rootNeeded) throw error
+    // Modes without path adaptation resolve git roots in handlers that own the error taxonomy.
+    root = cwd
+  }
   if (pathBase === "cwd" && resolve(cwd) !== resolve(root)) console.error(T("pathBaseCwd", cwd, root))
   argv = argvFromTokens(adaptTokensForPathBase(lexed.tokens, semantic.mode, pathBase, cwd, root))
   const langIdxAfterAdapt = argv.indexOf("--lang")

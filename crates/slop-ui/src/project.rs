@@ -1,6 +1,6 @@
 //! Project design context for static UI checks.
 use crate::{
-    checks::{DesignToken, ProjectContext},
+    checks::{DesignToken, ProjectContext, ProjectProblem},
     patterns,
 };
 use regress::Regex;
@@ -8,7 +8,6 @@ use serde_json::Value;
 use slop_core::baseline::js_trim;
 use std::{
     collections::{HashMap, HashSet},
-    fs,
     path::Path,
     sync::OnceLock,
 };
@@ -86,11 +85,13 @@ re!(
     r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?)\([^)]*\)",
     "i"
 );
-re!(
-    waiver_word,
-    r"\b(?:purple|indigo|violet|gradient-text|dark-glow|bounce)\b",
-    "i"
-);
+fn waiver_word() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        let source = format!(r"\b(?:{})\b", patterns::WAIVER_TOKENS.join("|"));
+        Regex::with_flags(&source, "i").expect("invalid waiver regex")
+    })
+}
 re!(kv_word, r"^[A-Za-z_][A-Za-z0-9_.-]*$");
 re!(unit_sig, r"[\d.]+(?:px|rem|em|%|vh|vw|svh|lvh|dvh|ms|s)\b");
 re!(var_sig, r"var\(--|--[A-Za-z]");
@@ -445,7 +446,7 @@ fn parse_design_md(
             }
             let collapsed = collapse_ws(&decl.value);
             let no_semi = md_semi().replace(&collapsed, "");
-            let value: String = no_semi.trim().chars().take(300).collect();
+            let value = utf16_take(no_semi.trim(), 300);
             set_token(
                 tokens,
                 &name,
@@ -814,7 +815,7 @@ fn collect_tailwind_tokens(
             } else {
                 prefix.last().cloned().unwrap_or_default()
             };
-            let value: String = unwrap_js_string(raw_val).chars().take(300).collect();
+            let value = utf16_take(&unwrap_js_string(raw_val), 300);
             if !value.is_empty() {
                 out.push(TailTok {
                     name,
@@ -879,6 +880,20 @@ fn parse_tailwind_config(
     }
 }
 
+fn utf16_take(text: &str, units: usize) -> String {
+    let mut out = String::new();
+    let mut used = 0usize;
+    for ch in text.chars() {
+        let width = ch.len_utf16();
+        if used + width > units {
+            break;
+        }
+        out.push(ch);
+        used += width;
+    }
+    out
+}
+
 /// Loads the same theme sources as the Node UI scanner.
 pub fn load_project(root: &Path, ui_allow: &[String]) -> Result<ProjectContext, String> {
     let mut project = ProjectContext::default();
@@ -886,11 +901,19 @@ pub fn load_project(root: &Path, ui_allow: &[String]) -> Result<ProjectContext, 
         .allow_tokens
         .extend(ui_allow.iter().map(|s| s.to_lowercase()));
     for path in THEME_CANDIDATES {
-        let bytes = match fs::read(root.join(path)) {
-            Ok(data) => data,
-            Err(_) => continue,
+        let label = format!("design token {path}");
+        let snapshot = match slop_core::stable_file::read_optional(&root.join(path)) {
+            Ok(Some(snapshot)) => snapshot,
+            Ok(None) => continue,
+            Err(error) => return Err(format!("{label}: {error}")),
         };
-        let text = String::from_utf8_lossy(&bytes);
+        let text = match std::str::from_utf8(&snapshot.bytes) {
+            Ok(text) => text.to_string(),
+            Err(_) => return Err(format!("{label} is not valid UTF-8")),
+        };
+        if text.contains('\0') {
+            return Err(format!("{label} contains NUL"));
+        }
         let rel = *path;
         project.sources.push(rel.into());
         if rel.ends_with("DESIGN.md") {
@@ -918,15 +941,19 @@ pub fn load_project(root: &Path, ui_allow: &[String]) -> Result<ProjectContext, 
                 );
             }
         } else if rel.ends_with(".json") {
-            let parsed = serde_json::from_str::<Value>(&text)
-                .map_err(|error| format!("{rel}: invalid JSON design tokens: {error}"))?;
-            parse_json_tokens(
-                &parsed,
-                rel,
-                &mut project.tokens,
-                &mut project.css_vars,
-                &mut project.allow_tokens,
-            );
+            match slop_core::strict_json::parse_value(&text) {
+                Ok(parsed) => parse_json_tokens(
+                    &parsed,
+                    rel,
+                    &mut project.tokens,
+                    &mut project.css_vars,
+                    &mut project.allow_tokens,
+                ),
+                Err(error) => project.problems.push(ProjectProblem {
+                    rel: rel.into(),
+                    detail: error.to_string(),
+                }),
+            }
         } else if tailwind_name().find(rel).is_some() {
             parse_tailwind_config(&text, rel, &mut project.tokens, &mut project.allow_tokens);
         }

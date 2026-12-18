@@ -71,6 +71,7 @@ interface GateResultBase {
   filePath: string | null
   addedCount: number
   violations: Violation[]
+  unevaluatedFiles?: string[]
 }
 
 export type GateResult =

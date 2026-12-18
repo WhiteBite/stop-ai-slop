@@ -1,4 +1,4 @@
-use slop_ui::project::load_project;
+use slop_ui::{checks::token_problem_findings, project::load_project};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -98,15 +98,19 @@ fn tailwind_config_extracted() {
 }
 
 #[test]
-fn missing_files_yield_empty_context_and_broken_json_fails_closed() {
+fn missing_files_yield_empty_context_and_broken_json_is_reported() {
     let (root, _) = fixture(&[("tokens.json", "{not json")]);
-    let error = match load_project(&root, &[]) {
-        Err(error) => error,
-        Ok(_) => panic!("malformed tokens.json must fail closed"),
-    };
-    assert!(error.contains("tokens.json"));
+    let ctx = load_project(&root, &[]).unwrap();
+    assert!(ctx.tokens.is_empty());
+    assert_eq!(ctx.problems.len(), 1);
+    assert_eq!(ctx.problems[0].rel, "tokens.json");
+    let findings = token_problem_findings(&ctx);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].rule, "ui/token-file-unparseable");
+    assert_eq!(findings[0].severity, slop_core::Severity::Advisory);
     fs::remove_dir_all(&root).ok();
     let empty = Path::new("definitely-not-a-real-dir-xyz");
     let ctx = load_project(empty, &[]).unwrap();
     assert!(ctx.tokens.is_empty());
+    assert!(ctx.problems.is_empty());
 }

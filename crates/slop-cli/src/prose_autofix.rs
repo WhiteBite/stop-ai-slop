@@ -293,7 +293,9 @@ fn sentence_artifact(tag: &str) -> Option<&'static str> {
         "en-certainly" => "\\bcertainly\\b",
         // wildcards stop at clause boundaries so independent clauses survive; span is capped
         "en-would-you-like" => "\\bwould\\s+you\\s+like\\s+me\\s+to\\b[^.!?;:—–]{0,120}",
-        "en-let-me-know" => "\\blet\\s+me\\s+know\\s+if\\s+you\\s+(?:need|have)\\b[^.!?;:—–]{0,120}",
+        "en-let-me-know" => {
+            "\\blet\\s+me\\s+know\\s+if\\s+you\\s+(?:need|have)\\b[^.!?;:—–]{0,120}"
+        }
         "en-any-questions" => "\\bif\\s+you\\s+have\\s+any\\s+(?:further\\s+)?questions\\b",
         "ru-hope-helps" => "надеюсь[,.]?\\s+это\\s+поможет",
         "ru-want-me" => "хотите,\\s*я\\s+[^.!?;:—–]{0,120}",

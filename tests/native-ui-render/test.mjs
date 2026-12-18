@@ -14,28 +14,50 @@ const scanner = fileURLToPath(new URL("../../skill/scripts/scan.mjs", import.met
 const profile = mkdtempSync(join(tmpdir(), "slop-native-cdp-browser-"))
 const work = mkdtempSync(join(tmpdir(), "slop-native-cdp-work-"))
 writeFileSync(join(work, "page.html"), '<html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main>ok</main></body></html>')
+const pageShell = (body, head = "") => `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Render fixture</title><style>a[href="#main"]{display:inline-block;min-width:44px;min-height:44px}</style>${head}</head><body><a href="#main">Skip to content</a><header>Fixture</header><main id="main">${body}</main><footer>Fixture footer</footer></body></html>`
 const server = createServer((request, response) => {
+  if (request.url === "/missing.js" || request.url === "/missing-image") {
+    response.writeHead(404, { "content-type": "text/plain", "cache-control": "no-store" })
+    response.end("missing")
+    return
+  }
   const bad = request.url === "/bad" || request.url === "/slow"
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
   if (request.url === "/quality") {
-    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body { background: rgb(255,255,255) } h1 { font: 16px monospace; width: 170px; color: rgb(170,170,170) }</style></head><body><h1>alpha beta gamma delta</h1></body></html>')
+    response.end(pageShell('<h1>alpha beta gamma delta</h1>', '<style>body { background: rgb(255,255,255) } h1 { font: 16px monospace; width: 170px; color: rgb(170,170,170) }</style>'))
     return
   }
   if (request.url === "/complex") {
-    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body { background: rgb(255,255,255) } p { opacity: .5; color: #aaa } h1 { font: 16px monospace; width: 170px }</style></head><body><p>translucent text</p><h1>alpha beta <span>gamma</span> delta</h1></body></html>')
+    response.end(pageShell('<p>translucent text</p><h1>alpha beta <span>gamma</span> delta</h1>', '<style>body { background: rgb(255,255,255) } p { opacity: .5; color: #aaa } h1 { font: 16px monospace; width: 170px }</style>'))
+    return
+  }
+  if (request.url === "/audit") {
+    response.end(pageShell('<h1>Audit</h1><div id="dup"></div><div id="dup" role="notarole" aria-describedby="missing-ref" aria-expanded="yes">bad aria</div><div aria-hidden="true"><button>Hidden</button></div><input type="text"><div class="spin">moving</div><script>console.error("audit console");throw new Error("audit page")</script>', '<script src="/missing.js"></script><style>@keyframes turn { to { transform: rotate(1turn) } } .spin { animation: turn 1s infinite }</style>'))
+    return
+  }
+  if (request.url === "/dark") {
+    response.end(pageShell('<p>dark contrast sample</p>', '<style>body { background: rgb(255,255,255); color: rgb(0,0,0) } @media (prefers-color-scheme: dark) { body { background: rgb(0,0,0); color: rgb(10,10,10) } }</style>'))
+    return
+  }
+  if (request.url === "/lazy") {
+    response.end(pageShell('<div style="height:2400px">spacer</div><img loading="lazy" src="/missing-image" alt="lazy missing" width="20" height="20">'))
+    return
+  }
+  if (request.url === "/structure") {
+    response.end('<!doctype html><html><body>no document structure</body></html>')
     return
   }
   const wide = /^\/wide(\d+)$/.exec(request.url ?? "")
   if (wide) {
-    response.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:rgb(255,255,255)}</style></head><body><div style="width:${wide[1]}px;height:5px"></div></body></html>`)
+    response.end(pageShell(`<div style="width:${wide[1]}px;height:5px"></div>`, '<style>body{background:rgb(255,255,255)}</style>'))
     return
   }
   if (request.url === "/slow") {
-    response.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}button{width:20px;height:20px}.content{width:1800px;height:1px}</style></head><body><h1>Page heading</h1>')
-    setTimeout(() => response.end('<button>OK</button><div class="content"></div></body></html>'), 1200)
+    response.write('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Render fixture</title><style>body{margin:0}button{width:20px;height:20px}.content{width:1800px;height:1px}</style></head><body><a href="#main">Skip to content</a><header>Fixture</header><main id="main"><h1>Page heading</h1>')
+    setTimeout(() => response.end('<button style="width:20px;height:20px">OK</button><div class="content"></div></main><footer>Fixture footer</footer></body></html>'), 1200)
     return
   }
-  response.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}button{box-sizing:border-box;width:${bad ? 20 : 60}px;height:${bad ? 20 : 60}px}.content{width:${bad ? 1800 : 100}px;height:1px}</style></head><body><h1>Page heading</h1><button>OK</button><div class="content"></div></body></html>`)
+  response.end(pageShell('<h1>Page heading</h1><button>OK</button><div class="content"></div>', `<style>body{margin:0}button{box-sizing:border-box;width:${bad ? 20 : 60}px;height:${bad ? 20 : 60}px}.content{width:${bad ? 1800 : 100}px;height:1px}</style>`))
 })
 await new Promise((resolveListen, rejectListen) => { server.once("error", rejectListen); server.listen(0, "127.0.0.1", resolveListen) })
 const args = ["--headless=new", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--remote-allow-origins=*", `--user-data-dir=${profile}`, "about:blank"]
@@ -87,12 +109,12 @@ try {
   const compare = async (page) => {
     const expected = await node(cliArgs(page))
     const actual = await native(cliArgs(page))
-    assert.equal(actual.status, expected.status, `${page} exit: ${actual.stderr}`)
-    assert.equal(actual.stdout, expected.stdout, `${page} output`)
+    assert.equal(actual.status, expected.status, `${page} exit: native=${actual.stderr} node=${expected.stderr}`)
+    assert.equal(actual.stdout, expected.stdout, `${page} output: native=${actual.stdout} node=${expected.stdout}`)
     return actual
   }
   const bad = await compare("/bad")
-  assert.equal(bad.status, 1)
+  assert.equal(bad.status, 1, bad.stderr)
   const badFindings = diagnostics(bad)
   assert.equal(badFindings.filter((finding) => finding.ruleId === "ui/render-craft" && finding.message.includes("overflow")).length, 2)
   assert.equal(badFindings.filter((finding) => finding.ruleId === "ui/a11y-basics").length, 2)
@@ -103,6 +125,16 @@ try {
   const complex = await compare("/complex")
   assert.ok(!diagnostics(complex).some((finding) => finding.ruleId === "ui/wcag-contrast"))
   assert.ok(!diagnostics(complex).some((finding) => finding.ruleId === "ui/render-craft" && finding.message.includes("widow")))
+  const audit = await compare("/audit")
+  for (const rule of ["ui/console-errors", "ui/failed-requests", "ui/duplicate-ids", "ui/invalid-aria", "ui/aria-hidden-focus", "ui/input-no-name-render", "ui/reduced-motion-render"]) {
+    assert.ok(diagnostics(audit).some((finding) => finding.ruleId === rule), rule)
+  }
+  const structure = await compare("/structure")
+  assert.ok(diagnostics(structure).filter((finding) => finding.ruleId === "ui/page-structure").length >= 5, "bare document should report structure findings")
+  const dark = await compare("/dark")
+  assert.ok(diagnostics(dark).some((finding) => finding.ruleId === "ui/wcag-contrast" && finding.message.includes("dark")), "dark emulation should expose dark-only contrast")
+  const lazy = await compare("/lazy")
+  assert.ok(diagnostics(lazy).some((finding) => finding.ruleId === "ui/failed-requests" && finding.message.includes("missing-image")), "bounded scroll should trigger lazy network content")
   const slow = await compare("/slow")
   assert.ok(diagnostics(slow).some((finding) => finding.ruleId === "ui/render-craft" && finding.message.includes("overflow")))
   assert.ok(diagnostics(slow).some((finding) => finding.ruleId === "ui/a11y-basics"))

@@ -1829,6 +1829,12 @@
         {
           "rel": "hero.html",
           "line": 1,
+          "rule": "ui/img-no-dimensions",
+          "severity": "warning"
+        },
+        {
+          "rel": "hero.html",
+          "line": 1,
           "rule": "ui/viewport-meta",
           "severity": "error"
         }
@@ -1864,10 +1870,22 @@
           "severity": "error"
         },
         {
+          "rel": "page.html",
+          "line": 3,
+          "rule": "ui/img-no-dimensions",
+          "severity": "warning"
+        },
+        {
           "rel": "real.tsx",
           "line": 1,
           "rule": "ui/a11y-basics",
           "severity": "error"
+        },
+        {
+          "rel": "real.tsx",
+          "line": 1,
+          "rule": "ui/img-no-dimensions",
+          "severity": "warning"
         }
       ]
     },

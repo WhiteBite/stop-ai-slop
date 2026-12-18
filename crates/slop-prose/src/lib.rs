@@ -110,7 +110,10 @@ local!(bold_bullet, r"^\s*[-*]\s+\*\*[^*]+\*\*\s*[:—-]");
 local!(commit_scissors, r"^\s*#\s*-{8,}\s*>8\s*-{8,}");
 local!(shape_image, r"!\[[^\]\n]*\]\([^)\n]*\)");
 local!(shape_link, r"\[([^\]\n]+)\]\([^)\n]*\)");
-local!(shape_leading_bullet, r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?");
+local!(
+    shape_leading_bullet,
+    r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?"
+);
 local!(shape_heading_prefix, r"^\s*#{1,6}\s+");
 local!(shape_quote_prefix, r"^\s*>\s?");
 local!(shape_backtick, r"`([^`\n]*)`");
@@ -136,13 +139,25 @@ macro_rules! local_flags {
     };
 }
 local_flags!(shape_word, r"[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*", "u");
-local_flags!(shape_ext_path, r"[\w.-]+\.(?:js|ts|tsx|jsx|py|rb|go|rs|java|kt|cs|cpp|c|h|md|json|ya?ml|toml|sql|html|css)\b", "i");
+local_flags!(
+    shape_ext_path,
+    r"[\w.-]+\.(?:js|ts|tsx|jsx|py|rb|go|rs|java|kt|cs|cpp|c|h|md|json|ya?ml|toml|sql|html|css)\b",
+    "i"
+);
 local_flags!(shape_devin_session, r"^\s*link to devin session\s*:", "i");
 local_flags!(shape_devin_desktop, r"^\s*open in devin desktop\s*:", "i");
 local_flags!(shape_requested_by, r"^\s*requested by\s*:", "i");
-local_flags!(shape_devin_trailer, r"devin review found nothing|devin is fixing|follow devin'?s work|findings?\]\([^\n]*app\.devin\.ai/review|for you to triage", "i");
+local_flags!(
+    shape_devin_trailer,
+    r"devin review found nothing|devin is fixing|follow devin'?s work|findings?\]\([^\n]*app\.devin\.ai/review|for you to triage",
+    "i"
+);
 local_flags!(doc_shape_file, r"\.(?:md|mdx)$", "i");
-local_flags!(doc_shape_template, r"(?:^|/)\.github/(?:(?:issue_template|pull_request_template)(?:[/.]))", "i");
+local_flags!(
+    doc_shape_template,
+    r"(?:^|/)\.github/(?:(?:issue_template|pull_request_template)(?:[/.]))",
+    "i"
+);
 
 fn tagged_patterns(data: &[(&str, &str, &str)]) -> Vec<(String, JsRegex)> {
     data.iter()
@@ -257,14 +272,37 @@ fn contains_latin_homoglyph(text: &str) -> bool {
     text.chars().any(|ch| {
         matches!(
             ch,
-            'A' | 'a' | 'B' | 'C' | 'c' | 'E' | 'e' | 'H' | 'h' | 'K' | 'k' | 'M' | 'm' | 'O'
-                | 'o' | 'P' | 'p' | 'T' | 'X' | 'x' | 'Y' | 'y'
+            'A' | 'a'
+                | 'B'
+                | 'C'
+                | 'c'
+                | 'E'
+                | 'e'
+                | 'H'
+                | 'h'
+                | 'K'
+                | 'k'
+                | 'M'
+                | 'm'
+                | 'O'
+                | 'o'
+                | 'P'
+                | 'p'
+                | 'T'
+                | 'X'
+                | 'x'
+                | 'Y'
+                | 'y'
         )
     })
 }
 fn contains_codeish_quote_char(text: &str) -> bool {
-    text.chars()
-        .any(|ch| matches!(ch, '\\' | '/' | '_' | '=' | '<' | '>' | '{' | '}' | '[' | ']'))
+    text.chars().any(|ch| {
+        matches!(
+            ch,
+            '\\' | '/' | '_' | '=' | '<' | '>' | '{' | '}' | '[' | ']'
+        )
+    })
 }
 fn word_script_counts(text: &str) -> (usize, usize) {
     let mut cyrillic = 0usize;
@@ -303,7 +341,10 @@ fn straight_quote_candidates(masked: &str) -> (usize, bool) {
     }
     (count, multiword)
 }
-fn ru_typography_input(entries: &[(usize, String)], lines: &[&str]) -> Option<Vec<(usize, String)>> {
+fn ru_typography_input(
+    entries: &[(usize, String)],
+    lines: &[&str],
+) -> Option<Vec<(usize, String)>> {
     let typ_entries: Vec<_> = entries
         .iter()
         .map(|(idx, _)| (*idx, mask_typography_prose_line(lines[*idx])))
@@ -319,7 +360,10 @@ fn ru_typography_input(entries: &[(usize, String)], lines: &[&str]) -> Option<Ve
     }
     Some(typ_entries)
 }
-fn compute_ru_straight_quote_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize)> {
+fn compute_ru_straight_quote_typography(
+    entries: &[(usize, String)],
+    lines: &[&str],
+) -> Option<(usize, usize)> {
     let typ_entries = ru_typography_input(entries, lines)?;
     let mut count = 0usize;
     let mut first_idx = None;
@@ -345,7 +389,10 @@ fn compute_ru_straight_quote_typography(entries: &[(usize, String)], lines: &[&s
     }
     first_idx.map(|idx| (idx, count))
 }
-fn compute_ru_spaced_dash_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize)> {
+fn compute_ru_spaced_dash_typography(
+    entries: &[(usize, String)],
+    lines: &[&str],
+) -> Option<(usize, usize)> {
     let typ_entries = ru_typography_input(entries, lines)?;
     let mut count = 0usize;
     let mut first_idx = None;
@@ -362,12 +409,17 @@ fn compute_ru_spaced_dash_typography(entries: &[(usize, String)], lines: &[&str]
             first_idx = Some(*idx);
         }
     }
-    if count < patterns::RU_TYPOGRAPHY_MIN_DASHES || dash_lines.len() < patterns::RU_TYPOGRAPHY_MIN_DASH_LINES {
+    if count < patterns::RU_TYPOGRAPHY_MIN_DASHES
+        || dash_lines.len() < patterns::RU_TYPOGRAPHY_MIN_DASH_LINES
+    {
         return None;
     }
     first_idx.map(|idx| (idx, count))
 }
-fn compute_ru_decimal_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize)> {
+fn compute_ru_decimal_typography(
+    entries: &[(usize, String)],
+    lines: &[&str],
+) -> Option<(usize, usize)> {
     let typ_entries = ru_typography_input(entries, lines)?;
     let mut count = 0usize;
     let mut first_idx = None;
@@ -390,12 +442,17 @@ fn compute_ru_decimal_typography(entries: &[(usize, String)], lines: &[&str]) ->
             first_idx = Some(*idx);
         }
     }
-    if count < patterns::RU_TYPOGRAPHY_MIN_DECIMALS || decimal_lines.len() < patterns::RU_TYPOGRAPHY_MIN_DECIMAL_LINES {
+    if count < patterns::RU_TYPOGRAPHY_MIN_DECIMALS
+        || decimal_lines.len() < patterns::RU_TYPOGRAPHY_MIN_DECIMAL_LINES
+    {
         return None;
     }
     first_idx.map(|idx| (idx, count))
 }
-fn compute_ru_latin_homoglyph_typography(entries: &[(usize, String)], lines: &[&str]) -> Option<(usize, usize, Vec<String>)> {
+fn compute_ru_latin_homoglyph_typography(
+    entries: &[(usize, String)],
+    lines: &[&str],
+) -> Option<(usize, usize, Vec<String>)> {
     ru_typography_input(entries, lines)?;
     let mut count = 0usize;
     let mut first_idx = None;
@@ -403,7 +460,10 @@ fn compute_ru_latin_homoglyph_typography(entries: &[(usize, String)], lines: &[&
     let mut seen = HashSet::new();
     for (idx, masked) in entries {
         for token in tokens(masked) {
-            if !contains_cyrillic(&token) || !contains_latin_homoglyph(&token) || matches(ru_typography_unit_token(), &token) {
+            if !contains_cyrillic(&token)
+                || !contains_latin_homoglyph(&token)
+                || matches(ru_typography_unit_token(), &token)
+            {
                 continue;
             }
             count += 1;
@@ -597,7 +657,10 @@ fn replace_capture_group(re: &JsRegex, text: &str, group: usize) -> String {
 fn capture_group(re: &JsRegex, text: &str, group: usize) -> Option<String> {
     let units: Vec<_> = text.encode_utf16().collect();
     let m = re.first(&units)?;
-    let range = m.captures.get(group.saturating_sub(1)).and_then(|range| range.clone())?;
+    let range = m
+        .captures
+        .get(group.saturating_sub(1))
+        .and_then(|range| range.clone())?;
     Some(String::from_utf16_lossy(&units[range]))
 }
 
@@ -641,7 +704,8 @@ fn strip_shape_attribution_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
         })
         .collect();
     while kept.last().is_some_and(|line| {
-        js_trim(line).is_empty() || (js_trim(line).len() >= 3 && js_trim(line).chars().all(|ch| ch == '-'))
+        js_trim(line).is_empty()
+            || (js_trim(line).len() >= 3 && js_trim(line).chars().all(|ch| ch == '-'))
     }) {
         kept.pop();
     }
@@ -661,7 +725,13 @@ fn blank_shape_frontmatter_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     lines
         .iter()
         .enumerate()
-        .map(|(idx, line)| if end.map_or(true, |cut| idx <= cut) { "" } else { *line })
+        .map(|(idx, line)| {
+            if end.map_or(true, |cut| idx <= cut) {
+                ""
+            } else {
+                *line
+            }
+        })
         .collect()
 }
 
@@ -695,12 +765,20 @@ fn classify_shape_lines<'a>(lines: &[&'a str]) -> Vec<ShapeRow<'a>> {
     for (idx, line) in lines.iter().enumerate() {
         let trimmed = js_trim(line);
         if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            rows.push(ShapeRow { idx, line, kind: ShapeLineKind::Fence });
+            rows.push(ShapeRow {
+                idx,
+                line,
+                kind: ShapeLineKind::Fence,
+            });
             in_fence = !in_fence;
             continue;
         }
         if in_fence {
-            rows.push(ShapeRow { idx, line, kind: ShapeLineKind::Code });
+            rows.push(ShapeRow {
+                idx,
+                line,
+                kind: ShapeLineKind::Code,
+            });
             continue;
         }
         let mut kind = ShapeLineKind::Prose;
@@ -715,7 +793,9 @@ fn classify_shape_lines<'a>(lines: &[&'a str]) -> Vec<ShapeRow<'a>> {
         } else if trimmed.starts_with('>') {
             kind = ShapeLineKind::Quote;
         } else if trimmed.len() >= 3
-            && (trimmed.chars().all(|ch| ch == '-') || trimmed.chars().all(|ch| ch == '*') || trimmed.chars().all(|ch| ch == '_'))
+            && (trimmed.chars().all(|ch| ch == '-')
+                || trimmed.chars().all(|ch| ch == '*')
+                || trimmed.chars().all(|ch| ch == '_'))
         {
             kind = ShapeLineKind::Rule;
         }
@@ -725,11 +805,19 @@ fn classify_shape_lines<'a>(lines: &[&'a str]) -> Vec<ShapeRow<'a>> {
 }
 
 fn shape_mean(values: &[f64]) -> f64 {
-    if values.is_empty() { 0.0 } else { values.iter().sum::<f64>() / values.len() as f64 }
+    if values.is_empty() {
+        0.0
+    } else {
+        values.iter().sum::<f64>() / values.len() as f64
+    }
 }
 
 fn shape_density(count: usize, words: usize) -> f64 {
-    if words == 0 { 0.0 } else { count as f64 * 100.0 / words as f64 }
+    if words == 0 {
+        0.0
+    } else {
+        count as f64 * 100.0 / words as f64
+    }
 }
 
 struct ShapeFeatures {
@@ -761,11 +849,22 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
     let rows = classify_shape_lines(&lines);
     let content_rows: Vec<_> = rows
         .iter()
-        .filter(|row| !matches!(row.kind, ShapeLineKind::Blank | ShapeLineKind::Fence | ShapeLineKind::Code))
+        .filter(|row| {
+            !matches!(
+                row.kind,
+                ShapeLineKind::Blank | ShapeLineKind::Fence | ShapeLineKind::Code
+            )
+        })
         .collect();
-    let nonblank_count = rows.iter().filter(|row| !js_trim(row.line).is_empty()).count();
+    let nonblank_count = rows
+        .iter()
+        .filter(|row| !js_trim(row.line).is_empty())
+        .count();
     let mut bullets = Vec::new();
-    for row in content_rows.iter().filter(|row| row.kind == ShapeLineKind::Bullet) {
+    for row in content_rows
+        .iter()
+        .filter(|row| row.kind == ShapeLineKind::Bullet)
+    {
         let raw = row.line;
         let body = capture_group(shape_bullet_body(), raw, 1).unwrap_or_else(|| raw.to_owned());
         let text = shape_markdown_text(&body);
@@ -802,44 +901,86 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
             !first.is_empty()
                 && first.chars().all(|ch| ch.is_ascii_digit())
                 && parts.next().is_none()
-                && second.map_or(true, |part| !part.is_empty() && part.chars().all(|ch| ch.is_ascii_digit()))
+                && second.map_or(true, |part| {
+                    !part.is_empty() && part.chars().all(|ch| ch.is_ascii_digit())
+                })
         })
         .count();
     let joined_lines = lines.join("\n");
     let inline_code = count_matches(inline_code_nonempty(), &joined_lines);
-    let path_like = count_matches(shape_path(), &natural_text) + count_matches(shape_ext_path(), &natural_text);
+    let path_like =
+        count_matches(shape_path(), &natural_text) + count_matches(shape_ext_path(), &natural_text);
     let issue_refs = count_matches(shape_issue_ref(), &joined_lines);
-    let count_token = |needles: &[&str]| tokens.iter().filter(|token| needles.iter().any(|needle| token == needle)).count();
+    let count_token = |needles: &[&str]| {
+        tokens
+            .iter()
+            .filter(|token| needles.iter().any(|needle| token == needle))
+            .count()
+    };
     let first_person = count_token(&["i", "we", "me", "my", "mine", "our", "ours", "us"]);
     let second_person = count_token(&["you", "your", "yours", "yourself"]);
     let contractions = count_matches(shape_contraction(), &natural_text.to_lowercase());
     let evidence_nouns = count_token(&[
-        "evidence", "measured", "measurement", "exact", "exactly", "locally", "reproducible", "inventory", "ratchet", "boundary", "boundaries",
+        "evidence",
+        "measured",
+        "measurement",
+        "exact",
+        "exactly",
+        "locally",
+        "reproducible",
+        "inventory",
+        "ratchet",
+        "boundary",
+        "boundaries",
     ]);
-    let canonical_names = ["summary", "what", "why", "changes", "validation", "tests", "test plan", "impact"];
-    let canonical_match = |text: &str| canonical_names.iter().any(|name| text == *name || text.starts_with(&format!("{name} ")));
-    let canonical_pr_heading_count = headings.iter().filter(|(_, text)| canonical_match(text)).count();
+    let canonical_names = [
+        "summary",
+        "what",
+        "why",
+        "changes",
+        "validation",
+        "tests",
+        "test plan",
+        "impact",
+    ];
+    let canonical_match = |text: &str| {
+        canonical_names
+            .iter()
+            .any(|name| text == *name || text.starts_with(&format!("{name} ")))
+    };
+    let canonical_pr_heading_count = headings
+        .iter()
+        .filter(|(_, text)| canonical_match(text))
+        .count();
     let non_checkbox: Vec<_> = bullets.iter().filter(|bullet| !bullet.checkbox).collect();
     let mut bullet_start_counts = std::collections::HashMap::new();
     for bullet in &non_checkbox {
         if !bullet.first.is_empty() {
-            *bullet_start_counts.entry(bullet.first.clone()).or_insert(0usize) += 1;
+            *bullet_start_counts
+                .entry(bullet.first.clone())
+                .or_insert(0usize) += 1;
         }
     }
     let max_bullet_start = bullet_start_counts.values().copied().max().unwrap_or(0);
     let bullet_count = bullets.len();
     let content_line_count = content_rows.len().max(1);
     let lines_total = nonblank_count.max(1);
-    let table_count = rows.iter().filter(|row| row.kind == ShapeLineKind::Table).count();
+    let table_count = rows
+        .iter()
+        .filter(|row| row.kind == ShapeLineKind::Table)
+        .count();
     let heading_count = headings.len();
     let heading_line_ratio = heading_count as f64 / content_line_count as f64;
     let bullet_line_ratio = bullet_count as f64 / content_line_count as f64;
     let table_line_ratio = table_count as f64 / lines_total as f64;
     let bullet_words: Vec<_> = bullets.iter().map(|bullet| bullet.words as f64).collect();
     let specificity_count = numeric_tokens + inline_code + path_like + issue_refs;
-    let first_structural = content_rows
-        .iter()
-        .find(|row| matches!(row.kind, ShapeLineKind::Heading | ShapeLineKind::Bullet | ShapeLineKind::Table));
+    let first_structural = content_rows.iter().find(|row| {
+        matches!(
+            row.kind,
+            ShapeLineKind::Heading | ShapeLineKind::Bullet | ShapeLineKind::Table
+        )
+    });
     let first_canonical = headings.iter().find(|(_, text)| canonical_match(text));
     ShapeFeatures {
         words,
@@ -850,11 +991,32 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
         heading_line_ratio,
         table_line_ratio,
         scaffold_ratio: heading_line_ratio + bullet_line_ratio + table_line_ratio,
-        bold_label_bullet_ratio: if non_checkbox.is_empty() { 0.0 } else { non_checkbox.iter().filter(|bullet| bullet.bold_label).count() as f64 / non_checkbox.len() as f64 },
-        bullet_terminal_period_ratio: if non_checkbox.is_empty() { 0.0 } else { non_checkbox.iter().filter(|bullet| bullet.terminal).count() as f64 / non_checkbox.len() as f64 },
+        bold_label_bullet_ratio: if non_checkbox.is_empty() {
+            0.0
+        } else {
+            non_checkbox
+                .iter()
+                .filter(|bullet| bullet.bold_label)
+                .count() as f64
+                / non_checkbox.len() as f64
+        },
+        bullet_terminal_period_ratio: if non_checkbox.is_empty() {
+            0.0
+        } else {
+            non_checkbox.iter().filter(|bullet| bullet.terminal).count() as f64
+                / non_checkbox.len() as f64
+        },
         bullet_mean_words: shape_mean(&bullet_words),
-        bullet_parallel_start_ratio: if non_checkbox.is_empty() { 0.0 } else { max_bullet_start as f64 / non_checkbox.len() as f64 },
-        numbered_bullet_ratio: if bullet_count == 0 { 0.0 } else { bullets.iter().filter(|bullet| bullet.numbered).count() as f64 / bullet_count as f64 },
+        bullet_parallel_start_ratio: if non_checkbox.is_empty() {
+            0.0
+        } else {
+            max_bullet_start as f64 / non_checkbox.len() as f64
+        },
+        numbered_bullet_ratio: if bullet_count == 0 {
+            0.0
+        } else {
+            bullets.iter().filter(|bullet| bullet.numbered).count() as f64 / bullet_count as f64
+        },
         colon_density: shape_density(natural_text.matches(':').count(), words),
         semicolon_density: shape_density(natural_text.matches(';').count(), words),
         specificity_density: shape_density(specificity_count, words),
@@ -862,13 +1024,19 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
         pronoun_density: shape_density(first_person + second_person, words),
         contraction_density: shape_density(contractions, words),
         first_shape_line: first_structural.map_or(0, |row| row.idx),
-        canonical_heading_line: first_canonical.map_or_else(|| first_structural.map_or(0, |row| row.idx), |(idx, _)| *idx),
+        canonical_heading_line: first_canonical.map_or_else(
+            || first_structural.map_or(0, |row| row.idx),
+            |(idx, _)| *idx,
+        ),
     }
 }
 
 fn evaluate_pr_shape(features: &ShapeFeatures) -> Vec<&'static str> {
     let mut signals = Vec::new();
-    if features.canonical_pr_heading_count >= 1 && features.bullet_count >= 4 && features.pronoun_density < 1.0 {
+    if features.canonical_pr_heading_count >= 1
+        && features.bullet_count >= 4
+        && features.pronoun_density < 1.0
+    {
         signals.push("scaffolded-impersonal-bullets");
     }
     if features.bullet_count >= 3 && features.semicolon_density >= 1.0 {
@@ -877,7 +1045,10 @@ fn evaluate_pr_shape(features: &ShapeFeatures) -> Vec<&'static str> {
     if features.bold_label_bullet_ratio > 0.0 {
         signals.push("bold-label-bullets");
     }
-    if features.bullet_count >= 4 && features.bullet_terminal_period_ratio >= 0.8 && features.bullet_parallel_start_ratio >= 0.3 {
+    if features.bullet_count >= 4
+        && features.bullet_terminal_period_ratio >= 0.8
+        && features.bullet_parallel_start_ratio >= 0.3
+    {
         signals.push("terminal-parallel-bullets");
     }
     signals
@@ -885,7 +1056,12 @@ fn evaluate_pr_shape(features: &ShapeFeatures) -> Vec<&'static str> {
 
 fn evaluate_doc_shape(features: &ShapeFeatures) -> Vec<&'static str> {
     let mut signals = Vec::new();
-    if features.words >= 100 && features.scaffold_ratio >= 0.5 && features.colon_density >= 4.5 && features.bullet_count >= 10 && features.bullet_mean_words <= 15.0 {
+    if features.words >= 100
+        && features.scaffold_ratio >= 0.5
+        && features.colon_density >= 4.5
+        && features.bullet_count >= 10
+        && features.bullet_mean_words <= 15.0
+    {
         signals.push("compact-colon-scaffold");
     }
     signals
@@ -1009,7 +1185,10 @@ fn is_soft_wrappable_prose_line(masked: &str) -> bool {
         while i < chars.len() && chars[i].is_ascii_digit() {
             i += 1;
         }
-        if i < chars.len() && matches!(chars[i], '.' | ')') && chars.get(i + 1).is_some_and(|c| js_whitespace(*c)) {
+        if i < chars.len()
+            && matches!(chars[i], '.' | ')')
+            && chars.get(i + 1).is_some_and(|c| js_whitespace(*c))
+        {
             return false;
         }
     }
@@ -1050,7 +1229,11 @@ fn join_soft_wrapped_prose_entries(entries: &[(usize, String)]) -> Vec<LogicalEn
             });
         }
         let cur = current.as_mut().expect("current entry");
-        let start = if cur.masked.is_empty() { 0 } else { utf16_len(&cur.masked) + 1 };
+        let start = if cur.masked.is_empty() {
+            0
+        } else {
+            utf16_len(&cur.masked) + 1
+        };
         if start > 0 {
             cur.masked.push(' ');
         }
@@ -1064,7 +1247,10 @@ fn join_soft_wrapped_prose_entries(entries: &[(usize, String)]) -> Vec<LogicalEn
     groups
 }
 
-fn soft_wrapped_rhetoric_hits(entries: &[(usize, String)], direct_hit_lines: &HashSet<usize>) -> Vec<(usize, String, String)> {
+fn soft_wrapped_rhetoric_hits(
+    entries: &[(usize, String)],
+    direct_hit_lines: &HashSet<usize>,
+) -> Vec<(usize, String, String)> {
     let mut hits = Vec::new();
     for entry in join_soft_wrapped_prose_entries(entries) {
         for (tag, re) in rhetoric() {
@@ -1082,7 +1268,11 @@ fn soft_wrapped_rhetoric_hits(entries: &[(usize, String)], direct_hit_lines: &Ha
                 .iter()
                 .filter(|(_, s, e)| start < *e && end > *s)
                 .collect();
-            if involved.len() < 2 || involved.iter().any(|(li, _, _)| direct_hit_lines.contains(li)) {
+            if involved.len() < 2
+                || involved
+                    .iter()
+                    .any(|(li, _, _)| direct_hit_lines.contains(li))
+            {
                 continue;
             }
             let first = entry
@@ -1102,7 +1292,8 @@ fn density_signal_weight(count: usize, threshold: u32, per: u32, word_count: usi
     if count == 0 || word_count == 0 {
         return 0.0;
     }
-    let rate_intensity = (count as f64 * f64::from(per)) / (f64::from(threshold) * word_count as f64);
+    let rate_intensity =
+        (count as f64 * f64::from(per)) / (f64::from(threshold) * word_count as f64);
     let count_intensity = count as f64 / patterns::DENSITY_MIN_COUNT as f64;
     rate_intensity
         .min(count_intensity)
@@ -1424,7 +1615,8 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
     }
     flush_bullets(&mut bullets, &mut findings, &rel, &lines, &file);
     for (idx, tag, hit) in soft_wrapped_rhetoric_hits(&prose_entries, &direct_rhetoric_hit_lines) {
-        let snippet = String::from_utf16_lossy(&js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>());
+        let snippet =
+            String::from_utf16_lossy(&js_trim(&hit).encode_utf16().take(60).collect::<Vec<_>>());
         push(
             &mut findings,
             &rel,
@@ -1468,7 +1660,13 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
         let shape_input: Vec<_> = lines
             .iter()
             .enumerate()
-            .map(|(i, line)| if commit_artifact_line(i, line) { *line } else { "" })
+            .map(|(i, line)| {
+                if commit_artifact_line(i, line) {
+                    *line
+                } else {
+                    ""
+                }
+            })
             .collect();
         let shape = compute_shape_features(&shape_input);
         let shape_signals = evaluate_pr_shape(&shape);
@@ -1497,7 +1695,11 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             );
         }
     }
-    if !(opts.pr_body || opts.commit_message) && matches(doc_shape_file(), &rel) && !is_changelog && !matches(doc_shape_template(), &rel) {
+    if !(opts.pr_body || opts.commit_message)
+        && matches(doc_shape_file(), &rel)
+        && !is_changelog
+        && !matches(doc_shape_template(), &rel)
+    {
         let shape = compute_shape_features(&lines);
         let shape_signals = evaluate_doc_shape(&shape);
         if !shape_signals.is_empty() {
@@ -1526,7 +1728,10 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             .map(|(_, masked)| masked.clone())
             .collect();
         let logical_entries = join_soft_wrapped_prose_entries(&prose_entries);
-        let logical_masked: Vec<_> = logical_entries.iter().map(|entry| entry.masked.clone()).collect();
+        let logical_masked: Vec<_> = logical_entries
+            .iter()
+            .map(|entry| entry.masked.clone())
+            .collect();
         let doc = logical_masked.join("\n");
         let doc_units: Vec<_> = doc.encode_utf16().collect();
         let word_count = word_tokens().ranges(&doc_units).len();
@@ -1657,7 +1862,9 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
                 ),
             );
         }
-        if let Some((idx, count, examples)) = compute_ru_latin_homoglyph_typography(&prose_entries, &lines) {
+        if let Some((idx, count, examples)) =
+            compute_ru_latin_homoglyph_typography(&prose_entries, &lines)
+        {
             push(
                 &mut findings,
                 &rel,

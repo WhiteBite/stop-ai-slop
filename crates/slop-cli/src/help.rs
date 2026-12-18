@@ -202,10 +202,20 @@ mod tests {
                 "row for refused mode {dropped} must not render"
             );
         }
-        assert!(text.lines().any(|l| l.starts_with("  help ")), "help row renders");
-        assert!(text.lines().any(|l| l.starts_with("  hook <stdin-path|pre-commit|commit-msg>")), "hook actions filtered");
+        assert!(
+            text.lines().any(|l| l.starts_with("  help ")),
+            "help row renders"
+        );
+        assert!(
+            text.lines()
+                .any(|l| l.starts_with("  hook <stdin-path|pre-commit|commit-msg>")),
+            "hook actions filtered"
+        );
         assert!(text.contains("--verify"), "implemented modes advertised");
-        assert!(text.contains("--ecosystem"), "refused flags listed as not ported");
+        assert!(
+            text.contains("--ecosystem"),
+            "refused flags listed as not ported"
+        );
     }
 
     #[test]
