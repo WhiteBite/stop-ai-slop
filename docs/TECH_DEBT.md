@@ -210,3 +210,10 @@
 - `prose/doc-shape` сознательно узкий: >=100 слов, scaffold >=0.5, colons >=4.5/100w, >=10 bullets, mean bullet <=15 words. Recall 6/17 dev и 4/15 holdout при 0/20 human docs и 0/98 canon. Широкий `doc-colon-dense-scaffold` не shipped: его scaffold+colon форма обобщается на intentional reference docs, включая собственные TECH_DEBT/ROADMAP/CHANGELOG, даже при нуле на малой human-doc когорте.
 - Семантика doc-shape хрупкая: только обычные `.md`/`.mdx`, не PR body/commit message, не changelog и не `.github` issue/PR templates; YAML frontmatter blank'ится до feature computation, потому что `tags:`/`categories:`-списки раздувают colon density. Любое изменение этих gate'ов обязано идти вместе с oracle fixtures и `validate-shape.mjs --check`.
 - Внешний 514-entry corpus — RAID/HC3 register prose, не markdown structural docs; для doc-shape он бесполезен. Zero FP здесь слабое свидетельство из-за малого template-confounded discovery corpus. Не повышать shape rules выше advisory и не подключать к `prose/ai-aggregate` без свежей independent cohort; текущие правила — statistical shape evidence, не authorship proof.
+
+## 2026-12 baseline migration policy
+
+- Rule renames are never silent: a rename ships as a new rule id plus a deprecated alias. Silent renames orphan existing baseline fingerprints, and orphaned fingerprints unmask the legacy slop they grandfathered.
+- Baseline format changes ship as separate PRs (never in the detector diff — co-ship gate), and the reader must keep reading older format versions; no flag-day migration.
+- Baseline entries are per-key (file + fingerprint), never scalar counts: a count cannot attribute which finding vanished when the detector moves.
+- `--baseline-prune` removes stale entries only; prune never adds entries. Anything that adds entries is a write, and writes are a separate explicit operation.

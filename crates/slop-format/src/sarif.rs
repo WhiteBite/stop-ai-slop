@@ -1,13 +1,17 @@
 use crate::{
-    cap_findings_volume, json::quote, message_json, raw_message, rule, sarif_level, sorted,
+    cap_findings_volume,
+    json::{quote, quote_utf16},
+    lossy_units, message_json, raw_message, rule, sanitize_repo_path_units, sanitize_units,
+    sarif_level, sorted,
 };
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;
 
 pub fn artifact_uri(path: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let clean = lossy_units(&sanitize_repo_path_units(path, 140));
     let mut out = String::new();
-    for &b in path.as_bytes() {
+    for &b in clean.as_bytes() {
         if b == b'\\' || b == b'/' {
             out.push('/');
         } else if b.is_ascii_alphanumeric()
@@ -81,7 +85,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
         } else {
             let locs = f.related.iter().enumerate().map(|(i, r)| format!(
                 "{{\"id\":{},\"message\":{{\"text\":{}}},\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1}}}}}}",
-                i + 1, quote(&r.message), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
+                i + 1, quote_utf16(&sanitize_units(&r.message, 200)), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
             )).collect::<Vec<_>>().join(",");
             format!(",\"relatedLocations\":[{locs}]")
         };
@@ -91,7 +95,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
         ));
     }
     let invocations = sarif_invocations();
-    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rules\":[{}]}}}},\"results\":[{}]{invocations}}}]}}", quote(env!("CARGO_PKG_VERSION")), entries.join(","), results.join(","))
+    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"properties\":{{\"rulesVersion\":{}}},\"rules\":[{}]}}}},\"results\":[{}]{invocations}}}]}}", quote(env!("CARGO_PKG_VERSION")), crate::metadata::RULES_VERSION, entries.join(","), results.join(","))
 }
 
 /// Scan-degradation warnings as SARIF tool execution notifications; same shape as the Node emitter.

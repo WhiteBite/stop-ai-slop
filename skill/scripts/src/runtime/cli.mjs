@@ -6,7 +6,7 @@ import { runDiffGate } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
 import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile, renderMergedBaselineFile } from "../baseline.mjs"
-import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersion } from "./report.mjs"
+import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersionLine } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, emitInfraError, ERROR_CODES, infraError, resolveLang, setLang, T } from "./i18n.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
@@ -436,7 +436,7 @@ function installOptions(argv) {
 }
 
 export const MODES = [
-  ["--version", () => (console.log(toolVersion()), 0)],
+  ["--version", () => (console.log(toolVersionLine()), 0)],
   ["--install", async (argv, { strict }) => (await import("../ops/install.mjs")).cmdInstall(strict, installOptions(argv))],
   ["--install-hooks", async (argv) => (await import("../ops/install.mjs")).cmdInstallHooks(argv.includes("--epistemic"), installOptions(argv))],
   ["--install-rules", async () => (await import("../ops/install.mjs")).cmdInstallRules()],
@@ -530,7 +530,7 @@ export function main(argv) {
   if (langIdx !== -1) argv = [...argv.slice(0, langIdx), ...argv.slice(langIdx + 2)]
   if (argv.includes("--help")) return cmdUsage()
   if (argv.includes("--version")) {
-    console.log(toolVersion())
+    console.log(toolVersionLine())
     return 0
   }
   const pathBaseFlag = removeValueFlag(argv, "--path-base")

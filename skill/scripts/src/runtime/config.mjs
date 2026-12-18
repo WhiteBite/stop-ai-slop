@@ -29,6 +29,7 @@ export const CONFIG_KEYS = [
   "importReports",
   "metaArtifactPaths",
   "suppressionModel",
+  "experimentalRules",
   "configVersion",
 ]
 const normalizePattern = (p) => p.replace(/^\.\//, "").replace(/\/+$/, "")
@@ -273,7 +274,7 @@ function applyScalarConfigKey(config, key, value, path, i) {
     config.cloneMinLines = n
     return true
   }
-  if (key === "scanGenerated" || key === "proseRhythm") {
+  if (key === "scanGenerated" || key === "proseRhythm" || key === "experimentalRules") {
     if (value !== "true" && value !== "false") {
       throw infraError(ERROR_CODES.configInvalid, T("configBoolean", path, lineNo, key))
     }
@@ -326,6 +327,7 @@ function emptyConfig(legacy) {
     importReports: [],
     metaArtifactPaths: [],
     suppressionModel: "legacy",
+    experimentalRules: null,
     configVersion: legacy ? 2 : null,
   }
 }
@@ -468,8 +470,16 @@ export function configOptions(config) {
   if (config.suppressionModel !== null && config.suppressionModel !== undefined) opts.suppressionModel = config.suppressionModel
   return Object.keys(opts).length === 0 ? null : opts
 }
+export function ruleIsExperimental(id) {
+  return RULE_BY_ID.get(id)?.experimental === true || HARNESS_RULE_MAP.get(id)?.experimental === true
+}
+// when no rule is experimental the remap is a no-op, so the config-less fast path stays allocation-free
+const ANY_EXPERIMENTAL = [...RULE_BY_ID.values()].some((r) => r.experimental === true) || [...HARNESS_RULE_MAP.values()].some((r) => r.experimental === true)
 export function applyRuleConfig(findings, config) {
-  if (config === null || (config.rules.size === 0 && config.overrides.length === 0 && (config.harnessRules?.size ?? 0) === 0)) return findings
+  if (config === null) return findings
+  const hasRuleConfig = config.rules.size > 0 || config.overrides.length > 0 || (config.harnessRules?.size ?? 0) > 0
+  if (!hasRuleConfig && !ANY_EXPERIMENTAL) return findings
+  const experimentsOff = config.experimentalRules === false
   const out = []
   for (const f of findings) {
     let sev = config.rules.get(f.rule) ?? config.harnessRules?.get(f.rule)
@@ -478,8 +488,17 @@ export function applyRuleConfig(findings, config) {
       const oSev = o.rules.get(f.rule)
       if (oSev !== undefined) sev = oSev
     }
-    if (sev === undefined) out.push(f)
-    else if (sev !== "off") out.push({ ...f, severity: sev })
+    if (sev !== undefined) {
+      // an explicit per-rule severity is an opt-in: it wins over the experimental default and the wholesale off-switch
+      if (sev !== "off") out.push({ ...f, severity: sev })
+      continue
+    }
+    if (ruleIsExperimental(f.rule)) {
+      if (experimentsOff) continue
+      out.push({ ...f, severity: "advisory" })
+      continue
+    }
+    out.push(f)
   }
   return out
 }

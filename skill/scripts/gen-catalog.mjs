@@ -47,15 +47,21 @@ const EXCLUDED = [
 ]
 
 export function buildCatalog() {
+  // experimental rules are JS-only until promotion (D3): the catalog must not create parity obligations for them
+  const isExperimental = (r) => r.experimental === true
   const excludedIds = new Set(EXCLUDED.map((e) => e.id))
-  const unmapped = RULES.filter((r) => !(r.id in KOTLIN_RULE) && !excludedIds.has(r.id)).map((r) => r.id)
+  const unmapped = RULES.filter((r) => !(r.id in KOTLIN_RULE) && !excludedIds.has(r.id) && !isExperimental(r)).map((r) => r.id)
   if (unmapped.length > 0) {
     throw new Error(`catalog: unmapped rules (add a kotlinRule or an exclusion): ${unmapped.join(", ")}`)
   }
-  const rules = RULES.filter((r) => r.id in KOTLIN_RULE)
+  const rules = RULES.filter((r) => r.id in KOTLIN_RULE && !isExperimental(r))
     .map((r) => ({ id: r.id, severity: r.severity, message: r.message, kotlinRule: KOTLIN_RULE[r.id] }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const excluded = EXCLUDED.map((e) => ({ id: e.id, reason: e.reason })).sort((a, b) =>
+  const experimentalExcluded = RULES.filter(isExperimental).map((r) => ({
+    id: r.id,
+    reason: "experimental: JS-only until promotion; parity ports are deferred per-rule (D3)",
+  }))
+  const excluded = [...EXCLUDED.map((e) => ({ id: e.id, reason: e.reason })), ...experimentalExcluded].sort((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   )
   return { rules, excluded }

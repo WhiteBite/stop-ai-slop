@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { fileURLToPath } from "node:url"
-import { RULES } from "../src/rules.mjs"
+import { RULES, RULES_VERSION } from "../src/rules.mjs"
 import { MESSAGES } from "../messages.mjs"
 import { HARNESS_RULES, HARNESS_RULE_EN } from "../src/runtime/harness-rules.mjs"
 import { runGenerator } from "../lib/run-generator.mjs"
@@ -52,6 +52,7 @@ function generate() {
     out.push("    },")
   }
   out.push("];", "")
+  out.push(`pub const RULES_VERSION: u32 = ${RULES_VERSION};`)
   for (const lang of ["en", "ru"]) out.push(`pub const POLICY_${lang.toUpperCase()}: &str = ${rustString(MESSAGES[lang].gatePolicy)};`)
   return out.concat("").join("\n")
 }

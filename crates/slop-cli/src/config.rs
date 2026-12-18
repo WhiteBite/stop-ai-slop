@@ -81,6 +81,7 @@ pub struct Config {
     pub meta_artifact_paths: Vec<String>,
     pub import_reports: Vec<String>,
     pub suppression_model: SuppressionModel,
+    pub experimental_rules: Option<bool>,
     pub ticket_pattern: Option<regress::Regex>,
     rules: HashMap<String, Option<Severity>>,
     harness_rules: HashMap<String, Option<Severity>>,
@@ -112,6 +113,7 @@ const CONFIG_KEYS: &[&str] = &[
     "importReports",
     "metaArtifactPaths",
     "suppressionModel",
+    "experimentalRules",
     "configVersion",
 ];
 
@@ -804,6 +806,14 @@ impl Config {
                         "false" => false,
                         _ => return Err(err("scanGenerated must be true or false")),
                     }
+                }
+                "experimentalRules" => {
+                    // experimental rules are JS-only until promotion (D3), so the value has no Rust-side consumer yet
+                    config.experimental_rules = Some(match value {
+                        "true" => true,
+                        "false" => false,
+                        _ => return Err(err("experimentalRules must be true or false")),
+                    });
                 }
                 "suppressionModel" => {
                     config.suppression_model = match value {

@@ -1863,7 +1863,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ScanMode::Version => {
-            println!("{}", env!("CARGO_PKG_VERSION"));
+            println!("{}+rules.{}", env!("CARGO_PKG_VERSION"), slop_format::RULES_VERSION);
             return ExitCode::SUCCESS;
         }
         ScanMode::Help => {

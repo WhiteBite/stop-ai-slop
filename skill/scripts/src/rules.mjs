@@ -340,6 +340,8 @@ export const RULES = [
     },
   },
 ]
+// manual bump: a content hash would churn cache keys on typo fixes that change no semantics
+export const RULES_VERSION = 1
 export const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]))
 export const RULE_TEXT_EN = Object.fromEntries(RULES.map((r) => [r.id, r.en]))
 export const SECURITY_RULES = new Set(["vend/zero-width-chars", "vend/bidi-controls", "vend/cjk-noise"])

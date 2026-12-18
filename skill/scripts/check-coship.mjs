@@ -9,6 +9,8 @@ const DETECTOR_SEMANTICS = [
   "skill/scripts/src/generated.mjs",
 ]
 const BASELINE_SEMANTICS = ["skill/scripts/src/baseline.mjs"]
+// layers/arch trees are detector semantics as a whole: prefix match, no per-file list
+const DETECTOR_DIR_PREFIXES = ["skill/scripts/src/layers/", "skill/scripts/src/arch/"]
 
 const HELP = [
   "coship-gate: детектор и baseline нельзя менять в одном ченджсете (docs/TECH_DEBT.md)",
@@ -25,7 +27,7 @@ const HELP = [
   "  --help                      эта справка",
   "",
   "Группы путей:",
-  "  detector-semantics: skill/scripts/src/{markers,detect,rules,profiles,generated}.mjs",
+  "  detector-semantics: skill/scripts/src/{markers,detect,rules,profiles,generated}.mjs, skill/scripts/src/layers/**, skill/scripts/src/arch/**",
   "  baseline-semantics: skill/scripts/src/baseline.mjs",
   "",
   "Правка обеих групп одним ченджсетом делает регресс маскинга неотличимым от намеренного",
@@ -56,7 +58,12 @@ function diffPaths(diff) {
 
 const pathMatches = (changed, group) => changed === group || changed.endsWith("/" + group) || group.endsWith("/" + changed)
 
+// bare test repos omit the skill/scripts prefix; both forms must hit the gate
+const SHORT_DIR_PREFIXES = DETECTOR_DIR_PREFIXES.map((pre) => pre.slice("skill/scripts/".length))
+const underDetectorDirs = (p) => DETECTOR_DIR_PREFIXES.some((pre) => p.startsWith(pre)) || SHORT_DIR_PREFIXES.some((pre) => p.startsWith(pre))
+
 const hits = (paths, group) => paths.filter((p) => group.some((g) => pathMatches(p, g)))
+const detectorHits = (paths) => paths.filter((p) => DETECTOR_SEMANTICS.some((g) => pathMatches(p, g)) || underDetectorDirs(p))
 
 function report(detector, baseline) {
   console.log("coship-gate: changeset трогает и detector-semantics, и baseline-semantics")
@@ -121,7 +128,7 @@ function main(argv) {
     console.error(`coship-gate: invalid diff: ${error.message}`)
     return 2
   }
-  const detector = hits(paths, DETECTOR_SEMANTICS)
+  const detector = detectorHits(paths)
   const baseline = hits(paths, BASELINE_SEMANTICS)
   if (detector.length > 0 && baseline.length > 0) {
     report(detector, baseline)

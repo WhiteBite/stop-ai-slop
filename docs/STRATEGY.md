@@ -62,13 +62,71 @@ No new features. CI triggers only on detector-semantics or detekt changes. It is
 small independent implementation validating core L1 semantics, and a distribution
 channel into Kotlin builds. Revisit if parity maintenance pain outlives frozen semantics.
 
-## Freeze (ratchet, not prohibition)
+## Expansion discipline (2026-12 revision)
+
+The 2026-05 freeze is superseded by a new maintainer decision: expansion resumes
+under the discipline below. The freeze text is retained as the historical record of
+what it replaced; where freeze and discipline conflict, the discipline wins.
+
+### Historical: freeze (ratchet, not prohibition), 2026-05
 
 No new rules, layers, adapters, CLI flags, harnesses, trust machinery, or research
 surfaces. Allowed: correctness fixes, FP calibration, migration completion, validation
 of existing surfaces against real clients, deletions, documentation. Experimental/lab
 work may exist in-tree but must not become public product commitments, parity
 obligations, or release blockers.
+
+### D1. LLM-signature filter — the gate every rule passes first
+
+The question: would attentive human-written code, no LLM involved, trigger this rule?
+If yes, the rule is out of scope regardless of its FP rate. We are not an axe/biome/
+eslint bundle. Exception: the security/integrity rules of the existing layer, which
+are already justified.
+
+### D2. Per-rule acceptance contract (deterministic merge-gate)
+
+Every new rule must have, before merge:
+
+- at least 3 positive fixtures and at least 5 negative fixtures, of which at least
+  2 are adversarial near-misses
+- bench cohort delta of 0 on the human corpus
+- warning or advisory severity at birth; promotion to error happens one rule at a
+  time, with per-rule precision evidence (the existing V3_SPEC 95% bar)
+
+Agent reviewer loops are advisory on top of this contract, not a replacement.
+
+### D3. Parity-deferred tier
+
+New experimental rules live JS-only and stay out of rule-catalog.json, Rust and
+Kotlin until promotion. Promotion pays the full parity tax one rule at a time;
+otherwise the port pipeline, not the rules, decides what ships.
+
+Rule ids are stable across promotion: an experimental rule keeps its exact id
+when promoted, and promotion flips only the `experimental` flag in one place.
+Baseline fingerprints hash the rule id, so an id change would invalidate every
+grandfathered finding and unmask legacy slop across all consumers; promotions
+must never do that. Genuine renames follow the deprecated-alias policy in
+docs/TECH_DEBT.md. The experimental axis is unified: table rules and layer
+rules (src/layers/*/rules-*.mjs, all merged into HARNESS_RULES) share the same
+flag and the same advisory/drop semantics through applyRuleConfig.
+
+### D4. Marker TTL
+
+Phrase markers carry `introduced:`/`lastConfirmed:` metadata. A marker unconfirmed
+on a fresh corpus for 6 months is demoted to experimental and then removed — the
+AGENTS.md removal table made executable.
+
+### D5. Noise budget
+
+Findings-per-10kLOC is measured on real repositories, not only the pinned corpus.
+Rules exceeding the budget are demoted; aggregate FP, not any single rule, is what
+kills the product.
+
+### D6. Ordering by evidence, not by catalog
+
+Comment-slop is won territory; additional comment rules are polishing a victory.
+The new value is in test-slop and structural rules — they land first, and their
+bypass requires writing real code rather than rephrasing a comment.
 
 ## Cut list — deleted before v3 ships (unreleased surfaces, no migration cost)
 

@@ -29,6 +29,10 @@
       "type": "boolean",
       "description": "true отключает эксемпт сгенерированных файлов: сгенерированный код линтуется как обычный."
     },
+    "experimentalRules": {
+      "type": "boolean",
+      "description": "false отключает все экспериментальные правила оптом; без ключа (true) они активны и репортятся на уровне advisory, если severity не задана явно в rules/overrides."
+    },
     "suppressionModel": {
       "type": "string",
       "enum": ["legacy", "strict"],

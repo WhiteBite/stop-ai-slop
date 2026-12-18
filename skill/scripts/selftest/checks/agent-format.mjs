@@ -4,6 +4,7 @@ import { HARNESS_RULES, HARNESS_RULE_EN } from "../../src/runtime/harness-rules.
 import { artifactUri, explainText, toAgentFormat, toSarif } from "../../src/runtime/report.mjs"
 import { setLang } from "../../src/runtime/i18n.mjs"
 import { packageVersion } from "../../src/runtime/version.mjs"
+import { RULES_VERSION } from "../../src/rules.mjs"
 
 export default async function ({ check, runCli, dir }) {
   const many = Array.from({ length: 8 }, (_, i) => ({
@@ -80,7 +81,7 @@ export default async function ({ check, runCli, dir }) {
   const ver = packageVersion()
   check(
     "cli-ergonomics-version-help: --version, -V возвращают версию, -h печатает справку [exit 0]",
-    v1.status === 0 && v1.out.trim() === ver && v2.status === 0 && v2.out.trim() === ver && h1.status === 0 && h1.out.includes("--harness"),
+    v1.status === 0 && v1.out.trim() === `${ver}+rules.${RULES_VERSION}` && v2.status === 0 && v2.out.trim() === `${ver}+rules.${RULES_VERSION}` && h1.status === 0 && h1.out.includes("--harness"),
     `v1=${v1.out.trim()} v2=${v2.out.trim()} h1=${h1.status}`,
   )
 

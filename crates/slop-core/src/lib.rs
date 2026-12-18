@@ -24,6 +24,7 @@ pub mod unicode;
 pub mod warn;
 pub mod why;
 pub use crate::rules::RULES;
+pub use regress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {

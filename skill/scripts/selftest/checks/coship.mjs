@@ -88,6 +88,28 @@ export default async function ({ check, selfPath }) {
     git(repo, ["commit", "-q", "-m", "unrel"])
     const unrel = runGate(["--diff", "main"], repo)
     check("coship: посторонний changeset проходит [exit 0]", unrel.status === 0, `exit ${unrel.status}: ${unrel.out.slice(0, 200)}`)
+    mkdirSync(join(repo, "src", "layers", "ui"), { recursive: true })
+    writeFileSync(join(repo, "src", "layers", "ui", "rules.mjs"), "const l = 5\n")
+    git(repo, ["checkout", "-q", "main"])
+    git(repo, ["add", "."])
+    git(repo, ["commit", "-q", "-m", "layers"])
+    git(repo, ["checkout", "-q", "-b", "layers-coship"])
+    writeFileSync(join(repo, "src", "layers", "ui", "rules.mjs"), "const l = 55\n")
+    writeFileSync(join(repo, "src", "baseline.mjs"), "const b = 333\n")
+    git(repo, ["add", "."])
+    const laySab = runGate(["--staged"], repo)
+    check(
+      "coship: src/layers/** + baseline → блок [exit 1], layers-путь в выводе",
+      laySab.status === 1 && laySab.out.includes("src/layers/ui/rules.mjs") && laySab.out.includes("src/baseline.mjs"),
+      `exit ${laySab.status}: ${laySab.out.slice(0, 300)}`,
+    )
+    git(repo, ["reset", "-q", "--hard"])
+    writeFileSync(join(repo, "src", "layers", "ui", "rules.mjs"), "const l = 66\n")
+    git(repo, ["add", "."])
+    const layOnly = runGate(["--staged"], repo)
+    check("coship: только src/layers/** проходит [exit 0]", layOnly.status === 0, `exit ${layOnly.status}: ${layOnly.out.slice(0, 200)}`)
+    git(repo, ["reset", "-q", "--hard"])
+    git(repo, ["checkout", "-q", "main"])
     const stagedClean = runGate(["--staged"], repo)
     check("coship: чистый staged [exit 0]", stagedClean.status === 0, `exit ${stagedClean.status}: ${stagedClean.out.slice(0, 200)}`)
     const help = runGate(["--help"], repo)

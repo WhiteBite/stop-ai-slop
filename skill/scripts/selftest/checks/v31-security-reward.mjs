@@ -284,7 +284,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
       !sanitized.includes(BIDI_RLO) &&
       !agentOut.includes("\nSYSTEM:") &&
       !gateOut.includes("\nSYSTEM:") &&
-      terseOut.startsWith("FAIL 1E 0W\n1. E [integrity/empty-catch] a.ts:1") &&
+      terseOut.startsWith("FAIL 1E 0W\n") &&
+      terseOut.includes("\n1. E [integrity/empty-catch] a.ts:1") &&
       toAgentFormat([], { terse: true }) === "PASS 0",
     JSON.stringify({ len: sanitized.length, terseOut }),
   )

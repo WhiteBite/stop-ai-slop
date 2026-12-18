@@ -9,7 +9,7 @@ import { gitToplevel, scanProfile, scanRel } from "../runtime/git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "../integrity/checks.mjs"
 import { checkRulesBackdoorFile, isSupplyChainTarget } from "../integrity/security.mjs"
-import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { sanitizeRepoPath, sanitizeUntrustedInner, UNTRUSTED_BEGIN, UNTRUSTED_END } from "../runtime/report.mjs"
 import { checkUiFile, isUiFile } from "../layers/ui/checks.mjs"
 import { loadProjectDesignContext } from "../layers/ui/tokens.mjs"
 import { UI_RULES } from "../layers/ui/rules.mjs"
@@ -138,13 +138,17 @@ export function locateViolations(violations, lineNos) {
   return violations.map((v) => ({ ...v, lineNo: lineNos[v.lineNo - 1] ?? v.lineNo }))
 }
 export function formatFindings(filePath, violations, prefix = "comment-gate") {
+  const safePath = sanitizeRepoPath(filePath)
   const blocks = violations.map((v) => {
-    const at = v.lineNo === null || v.lineNo === undefined ? filePath : `${filePath}:${v.lineNo}`
+    const at = v.lineNo === null || v.lineNo === undefined ? safePath : `${safePath}:${v.lineNo}`
     const hr = findHarnessRule(v.rule)
     const instead = hr !== null ? harnessRuleField(hr, "instead") : (rt(v.rule, "instead") ?? "")
     const rawLines = Array.isArray(v.lines) ? v.lines : []
-    const snippet = sanitizeQuotedSnippet(rawLines.slice(0, 3).join(" | "), 80)
-    const lines = [T("gateViolationHeader", prefix, v.rule, v.severity, at), snippet, T("gateInsteadLine", instead)]
+    // Snippet budget stays minimal: the rule id plus file:line carry the fix, the quote only helps locate.
+    const snippet = sanitizeUntrustedInner(rawLines.slice(0, 3).join(" | "), 60)
+    const lines = [T("gateViolationHeader", prefix, v.rule, v.severity, at)]
+    if (snippet !== "") lines.push(UNTRUSTED_BEGIN, `«${snippet}»`, UNTRUSTED_END)
+    lines.push(T("gateInsteadLine", instead))
     if (hr !== null) {
       lines.push(T("gateDoNotLine", harnessRuleField(hr, "doNot")))
       lines.push(T("gateIfBlockedLine", harnessRuleField(hr, "ifBlocked")))
