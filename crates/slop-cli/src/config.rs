@@ -7,7 +7,7 @@ use slop_core::{
     suppression::SuppressionModel,
     Finding, Severity,
 };
-use slop_format::is_harness_rule;
+use slop_format::{is_experimental_rule, is_harness_rule};
 use std::{collections::HashMap, fmt, path::Path};
 #[cfg(not(any(unix, windows)))]
 use std::{fs, io};
@@ -200,11 +200,13 @@ fn normalized(value: &str) -> String {
 }
 
 fn severity(id: &str, value: &str, harness: bool) -> Result<Option<Severity>, String> {
+    // experimental ids are inert in Rust (JS-only rules, D3): accepted here so configs stay portable, with no scanning effect
     if !(if harness {
         is_harness_rule(id)
     } else {
         find_core_rule(id).is_some()
-    }) {
+    }) && !is_experimental_rule(id)
+    {
         return Err(format!("unknown rule \"{id}\""));
     }
     match unquote(value) {
@@ -1087,5 +1089,31 @@ mod tests {
             "configVersion: 2\nintegrity/empty-catch: off\n",
         )
         .unwrap();
+    }
+
+    #[test]
+    fn experimental_harness_rules_are_accepted_but_inert() {
+        let config = Config::parse(
+            Path::new("/"),
+            "harnessRules:\n  test/tautology: error\n  test/focused-test: off\n",
+        )
+        .unwrap();
+        assert_eq!(
+            config.harness_rules.get("test/tautology"),
+            Some(&Some(Severity::Error))
+        );
+        assert_eq!(config.harness_rules.get("test/focused-test"), Some(&None));
+    }
+
+    #[test]
+    fn typo_harness_rule_ids_still_error() {
+        let error = Config::parse(Path::new("/"), "harnessRules:\n  test/tautlogy: error\n")
+            .err()
+            .unwrap();
+        assert!(
+            error.to_string().contains("unknown rule \"test/tautlogy\""),
+            "{error}"
+        );
+        assert!(Config::parse(Path::new("/"), "rules:\n  test/tautlogy: error\n").is_err());
     }
 }
