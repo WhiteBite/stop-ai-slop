@@ -1,0 +1,68 @@
+[
+  {
+    "name": "pos-single-tomatchsnapshot",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"renders\", () => {\n  expect(render(cart)).toMatchSnapshot()\n})\n"
+  },
+  {
+    "name": "pos-multiple-snapshot-matchers",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"renders\", () => {\n  expect(render(cart)).toMatchSnapshot()\n  expect(html).toMatchInlineSnapshot(\"<div/>\")\n})\n"
+  },
+  {
+    "name": "pos-py-snapshot-only",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_render(snapshot):\n    assert render(cart) == snapshot\n"
+  },
+  {
+    "name": "pos-py-assert-snapshot-helper-only",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_render():\n    assert render(cart) == snapshot\n    assert total_html == snapshot\n"
+  },
+  {
+    "name": "neg-adversarial-snapshot-plus-behavioral",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"renders\", () => {\n  expect(render(cart)).toMatchSnapshot()\n  expect(screen.getByRole(\"button\")).toBeEnabled()\n})\n"
+  },
+  {
+    "name": "neg-adversarial-snapshot-plus-value-assert",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"renders\", () => {\n  expect(cart.total()).toBe(42)\n  expect(render(cart)).toMatchInlineSnapshot(\"<div/>\")\n})\n"
+  },
+  {
+    "name": "neg-pure-behavioral-no-snapshot",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-no-assertions-at-all",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"nothing\", () => {\n  render(cart)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-py-snapshot-plus-real-assert",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_render(snapshot):\n    assert render(cart) == snapshot\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-py-real-asserts-only",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-adversarial-name-contains-snapshot-word-only",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"snapshot of api contract\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  }
+]

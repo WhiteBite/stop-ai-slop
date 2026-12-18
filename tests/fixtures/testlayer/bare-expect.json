@@ -1,0 +1,80 @@
+[
+  {
+    "name": "pos-expect-no-matcher-at-all",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"total\", () => {\n  expect(cart.total())\n})\n"
+  },
+  {
+    "name": "pos-expect-property-access-only",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe\n})\n"
+  },
+  {
+    "name": "pos-expect-not-property-no-invoke",
+    "rel": "cart.spec.ts",
+    "positive": true,
+    "text": "it(\"differs\", () => {\n  expect(a).not.toEqual\n})\n"
+  },
+  {
+    "name": "pos-py-mock-assert-called-no-parens",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called\n"
+  },
+  {
+    "name": "pos-py-mock-assert-called-once-no-parens",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called_once\n    self.assertTrue(True)\n"
+  },
+  {
+    "name": "neg-invoked-matcher",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-negated-invoked-matcher",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"differs\", () => {\n  expect(x).not.toBe(y)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-await-rejects-modifier-tail",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", async () => {\n  await expect(p).rejects\n})\n"
+  },
+  {
+    "name": "neg-adversarial-await-rejects-invoked",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", async () => {\n  await expect(p).rejects.toThrow(\"boom\")\n})\n"
+  },
+  {
+    "name": "neg-adversarial-stored-expect-object",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"deferred\", () => {\n  const totalExpectation = expect(cart.total())\n  totalExpectation.toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-py-mock-assert-called-invoked",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called()\n"
+  },
+  {
+    "name": "neg-py-mock-assert-called-once-with-invoked",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called_once_with(42)\n    mock_other.assert_called_once()\n"
+  },
+  {
+    "name": "neg-py-plain-assert-with-message",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    assert cart.total() == 42, \"total mismatch\"\n"
+  }
+]

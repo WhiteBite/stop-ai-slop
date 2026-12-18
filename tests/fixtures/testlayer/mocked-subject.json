@@ -1,0 +1,74 @@
+[
+  {
+    "name": "pos-vi-mock-relative-subject",
+    "rel": "cart.test.ts",
+    "positive": true,
+    "text": "import { vi } from \"vitest\"\nvi.mock(\"./cart\")\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "pos-jest-mock-src-subject",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "jest.mock(\"../src/cart\")\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "pos-jest-mock-subject-with-extension",
+    "rel": "cart.spec.ts",
+    "positive": true,
+    "text": "jest.mock(\"./cart.ts\")\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "pos-py-patch-subject-module",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "from unittest import mock\n\ndef test_total():\n    with mock.patch(\"cart.total\") as m:\n        m.return_value = 42\n        assert cart.total() == 42\n"
+  },
+  {
+    "name": "pos-py-patch-decorator-subject",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "from unittest.mock import patch\n\n@patch(\"cart.Cart\")\ndef test_total(mock_cart):\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-mock-boundary-module",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "import { vi } from \"vitest\"\nvi.mock(\"./api\")\nit(\"total\", async () => {\n  expect(await cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-mock-sibling-similar-name",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "vi.mock(\"./cart-repository\")\nvi.mock(\"./cartApi\")\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-mock-external-package",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "vi.mock(\"axios\")\nvi.mock(\"cart\")\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-py-patch-stdlib-boundary",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from unittest.mock import patch\n\n@patch(\"requests.get\")\ndef test_total(mock_get):\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-adversarial-py-patch-other-project-module",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from unittest.mock import patch\n\n@patch(\"warehouse.cart\")\n@patch(\"cartographer.render\")\ndef test_total(a, b):\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-no-mocks-at-all",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-py-no-patch",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    assert cart.total() == 42\n"
+  }
+]

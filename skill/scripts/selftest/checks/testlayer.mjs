@@ -8,6 +8,10 @@ import { HARNESS_RULE_MAP } from "../../src/runtime/harness-rules.mjs"
 const FIXTURE_RULES = [
   ["tautology", "test/tautology"],
   ["focused-test", "test/focused-test"],
+  ["no-assertion", "test/no-assertion"],
+  ["bare-expect", "test/bare-expect"],
+  ["mocked-subject", "test/mocked-subject"],
+  ["snapshot-only", "test/snapshot-only"],
 ]
 
 export default async function ({ check, runCli, selfRoot, dir }) {
@@ -30,13 +34,52 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
-    const rule = HARNESS_RULE_MAP.get("test/tautology")
-    const focus = HARNESS_RULE_MAP.get("test/focused-test")
+    const ids = ["test/tautology", "test/focused-test", "test/no-assertion", "test/bare-expect", "test/mocked-subject", "test/snapshot-only"]
+    const rules = ids.map((id) => HARNESS_RULE_MAP.get(id))
     check(
-      "testlayer/metadata: both rules registered experimental+warning with full harness fields",
-      rule?.experimental === true && rule?.severity === "warning" && focus?.experimental === true &&
-        ["message", "why", "instead", "write", "ignoreWhen", "doNot", "ifBlocked"].every((k) => typeof rule[k] === "string" && typeof focus[k] === "string"),
-      JSON.stringify([rule?.experimental, rule?.severity]),
+      "testlayer/metadata: all rules registered experimental+warning with full harness fields",
+      rules.every((r) => r?.experimental === true && r?.severity === "warning") &&
+        rules.every((r) => ["message", "why", "instead", "write", "ignoreWhen", "doNot", "ifBlocked"].every((k) => typeof r[k] === "string")),
+      JSON.stringify(rules.map((r) => [r?.id, r?.experimental, r?.severity])),
+    )
+  }
+
+  {
+    const adversarial = [
+      {
+        name: "expect.assertions try-pattern",
+        rel: "a.test.js",
+        rule: "test/no-assertion",
+        text: 'it("x", async () => {\n  expect.assertions(1)\n  try {\n    await boom()\n  } catch (e) {\n    expect(e.message).toBe("x")\n  }\n})\n',
+      },
+      {
+        name: "invoked assert_called_once_with stays silent",
+        rel: "test_a.py",
+        rule: "test/bare-expect",
+        text: "def test_x():\n    run()\n    m.assert_called_once_with(1)\n",
+      },
+      {
+        name: "await expect(p).rejects modifier tail",
+        rel: "a.test.js",
+        rule: "test/bare-expect",
+        text: 'it("x", async () => {\n  await expect(p).rejects\n})\n',
+      },
+      {
+        name: "bare package mock same-named as subject stays silent",
+        rel: "cart.test.ts",
+        rule: "test/mocked-subject",
+        text: 'vi.mock("cart")\nit("t", () => {\n  expect(cart.total()).toBe(1)\n})\n',
+      },
+    ]
+    for (const c of adversarial) {
+      const hits = checkTestFile(c.rel, c.text).filter((f) => f.rule === c.rule)
+      check(`testlayer/adversarial/${c.name}: ${c.rule} stays silent`, hits.length === 0, JSON.stringify(hits))
+    }
+    const firing = checkTestFile("cart.test.ts", 'vi.mock("./cart")\nit("t", () => {\n  expect(cart.total())\n})\n')
+    check(
+      "testlayer/adversarial: subject mock + bare expect both fire in one file",
+      firing.some((f) => f.rule === "test/mocked-subject") && firing.some((f) => f.rule === "test/bare-expect") && firing.some((f) => f.rule === "test/no-assertion") === false,
+      JSON.stringify(firing.map((f) => f.rule)),
     )
   }
 

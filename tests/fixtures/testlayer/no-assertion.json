@@ -1,0 +1,80 @@
+[
+  {
+    "name": "pos-js-empty-body",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"adds items\", () => {\n  cart.add(item)\n  cart.add(item)\n})\n"
+  },
+  {
+    "name": "pos-js-only-setup-and-call",
+    "rel": "cart.spec.ts",
+    "positive": true,
+    "text": "test(\"computes\", () => {\n  const cart = new Cart()\n  cart.total()\n})\n"
+  },
+  {
+    "name": "pos-py-no-assert",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_total():\n    cart = Cart()\n    cart.add(item)\n    cart.total()\n"
+  },
+  {
+    "name": "pos-py-unittest-method-no-assert",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "class TestCart:\n    def test_total(self):\n        cart = Cart()\n        cart.total()\n"
+  },
+  {
+    "name": "neg-adversarial-expect-assertions-try-pattern",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", async () => {\n  expect.assertions(1)\n  try {\n    await boom()\n  } catch (e) {\n    expect(e.message).toBe(\"boom\")\n  }\n})\n"
+  },
+  {
+    "name": "neg-adversarial-userland-assert-helper",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"validates cart\", () => {\n  const cart = buildCart()\n  assertCartValid(cart)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-userland-verify-helper",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"verifies order\", () => {\n  verifyOrderInvariants(order)\n  checkTotals(order)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-benchmark-named-exempt",
+    "rel": "perf.test.js",
+    "positive": false,
+    "text": "it(\"bench: parser throughput\", () => {\n  for (let i = 0; i < 1000; i++) parseBench(input)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-smoke-marker-exempt",
+    "rel": "infra.test.js",
+    "positive": false,
+    "text": "it(\"smoke: server boots\", () => {\n  startServer()\n})\n"
+  },
+  {
+    "name": "neg-adversarial-pytest-raises-context",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import pytest\n\ndef test_raises():\n    with pytest.raises(ValueError):\n        boom()\n"
+  },
+  {
+    "name": "neg-unittest-self-assert",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import unittest\n\nclass TestCart(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(cart.total(), 42)\n"
+  },
+  {
+    "name": "neg-py-userland-helper",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_valid():\n    cart = build_cart()\n    assert_cart_valid(cart)\n"
+  },
+  {
+    "name": "neg-js-real-expect",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  }
+]

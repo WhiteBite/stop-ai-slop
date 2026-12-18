@@ -127,6 +127,9 @@ export function extractJsBlocks(text) {
   let m
   while ((m = CALLEE_RE.exec(scan)) !== null) {
     try {
+      // member calls like regex.test(...) or runner.test(...) are never test-block callees: the real
+      // callee set is always a bare identifier or a .only/.skip chain rooted at a bare identifier
+      if (scan[m.index - 1] === ".") continue
       const callee = m[1]
       const modifiers = (m[2] ?? "").split(".").map((s) => s.trim()).filter((s) => s !== "")
       let openParen = m.index + m[0].length - 1
@@ -304,9 +307,11 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
     let terminalArgScan = null
     let chainEnd = pos
     let negated = false
+    let segs = 0
     for (;;) {
       const seg = /^\s*\.\s*([A-Za-z_$][\w$]*)/.exec(bodyScan.slice(pos, pos + 200))
       if (seg === null) break
+      segs++
       if (seg[1] === "not") negated = true
       const nameStart = pos + seg[0].length - seg[1].length
       const afterName = nameStart + seg[1].length
@@ -330,10 +335,13 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
       if (!/^(?:not|resolves|rejects)$/.test(seg[1])) { terminal = seg[1]; invoked = false; break }
     }
     const absStart = baseOffset + m.index
+    // bare means the chain never invoked a matcher; a chain ending in a pure modifier
+    // (await expect(p).rejects) is not bare — the modifier itself carries assertion semantics for the caller
     asserts.push({
       kind: "expect",
       lineNo: lineNoAt(scanFull, absStart),
       invoked,
+      bare: invoked !== true && (terminal !== null || segs === 0),
       negated,
       matcherName: terminal,
       expectArgScan: expectArgScan.trim(),
@@ -396,4 +404,46 @@ export function firstArg(argsScan) {
     else if (c === "," && depth === 0) return argsScan.slice(0, i).trim()
   }
   return argsScan.trim()
+}
+
+export const SNAPSHOT_MATCHERS = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toThrowErrorMatchingSnapshot", "toMatchFileSnapshot"])
+
+// Subject derivation is heuristic by naming convention: foo.test.ts/test_foo.py/foo_test.py → foo.
+// Returns null when the file name carries no subject — mocked-subject then cannot fire, fail-soft.
+export function subjectOfTestFile(rel) {
+  const base = String(rel).replaceAll("\\", "/").split("/").pop() ?? ""
+  let m = /^([^.]+)\.(?:test|spec)\.[^.]+$/i.exec(base)
+  if (m !== null) return m[1]
+  m = /^test_([^.]+)\.py$/i.exec(base)
+  if (m !== null) return m[1]
+  m = /^([^.]+?)_test\.py$/i.exec(base)
+  if (m !== null) return m[1]
+  return null
+}
+
+// Module-mock targets must be read from the original text: the scan blanks string literals.
+export function findJsModuleMocks(text) {
+  const mocks = []
+  const re = /\b(?:vi|jest)\s*\.\s*mock\s*\(\s*(['"`])([^'"`]+)\1/g
+  let m
+  while ((m = re.exec(text)) !== null) {
+    const target = m[2]
+    // bare specifiers are package boundaries, never the local subject: without resolution a same-named
+    // package would false-fire, so only relative targets participate in the subject heuristic
+    if (!target.startsWith(".")) continue
+    const base = target.split("/").filter((s) => s !== "" && s !== "." && s !== "..").pop() ?? ""
+    mocks.push({ target, basename: base.replace(/\.(?:[cm]?[jt]sx?)$/i, ""), lineNo: lineNoAt(text, m.index), offset: m.index })
+  }
+  return mocks
+}
+
+export function findPyModulePatches(text) {
+  const patches = []
+  const re = /\b(?:mock\s*\.\s*)?patch(?:\s*\.\s*object)?\s*\(\s*(['"])([^'"]+)\1/g
+  let m
+  while ((m = re.exec(text)) !== null) {
+    const target = m[2]
+    patches.push({ target, head: target.split(".")[0] ?? "", lineNo: lineNoAt(text, m.index), offset: m.index })
+  }
+  return patches
 }
