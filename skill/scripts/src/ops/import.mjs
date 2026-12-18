@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import { T } from "../runtime/i18n.mjs"
+import { sanitizeRepoPath, sanitizeQuotedSnippet } from "../runtime/report.mjs"
 
 const MAX_IMPORT_BYTES = 8 * 1024 * 1024
 const MAX_IMPORT_FINDINGS = 10000
@@ -329,7 +330,7 @@ export function parseImportReport(text, label = "import") {
   try {
     doc = JSON.parse(text)
   } catch (error) {
-    throw new Error(T("importNotJson", label, error instanceof Error ? error.message : String(error)))
+    throw new Error(T("importNotJson", label, sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 120)))
   }
   let tool = "json"
   let findings = []
@@ -382,16 +383,16 @@ export function loadImportFindings(paths) {
       if (!st.isFile()) throw new Error(T("importNotRegularFile"))
       size = st.size
     } catch (error) {
-      throw new Error(T("importReadFailed", input, error instanceof Error ? error.message : String(error)))
+      throw new Error(T("importReadFailed", sanitizeRepoPath(input), sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 120)))
     }
-    if (size > MAX_IMPORT_BYTES) throw new Error(T("importTooLarge", input, MAX_IMPORT_BYTES))
+    if (size > MAX_IMPORT_BYTES) throw new Error(T("importTooLarge", sanitizeRepoPath(input), MAX_IMPORT_BYTES))
     let text
     try {
       text = readFileSync(abs, "utf8")
     } catch (error) {
-      throw new Error(T("importReadFailed", input, error instanceof Error ? error.message : String(error)))
+      throw new Error(T("importReadFailed", sanitizeRepoPath(input), sanitizeQuotedSnippet(error instanceof Error ? error.message : String(error), 120)))
     }
-    const { findings: parsed } = parseImportReport(text, input)
+    const { findings: parsed } = parseImportReport(text, sanitizeRepoPath(input))
     findings.push(...parsed)
     if (findings.length > MAX_IMPORT_FINDINGS) throw new Error(T("importTooManyFindings", MAX_IMPORT_FINDINGS))
   }

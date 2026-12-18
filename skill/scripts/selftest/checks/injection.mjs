@@ -1,13 +1,15 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { toAgentFormat, findingsToText, redactInjection, sanitizeQuotedSnippet, UNTRUSTED_BEGIN, UNTRUSTED_NOTE } from "../../src/runtime/report.mjs"
+import { toAgentFormat, findingsToText, redactInjection, sanitizeQuotedSnippet, UNTRUSTED_BEGIN, UNTRUSTED_NOTE, REDACTED_TOKEN } from "../../src/runtime/report.mjs"
 import { formatLoopBanner } from "../../src/gate/spinner.mjs"
+import { checkArch } from "../../src/arch/checks.mjs"
 
 export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
   const fixDir = join(selfRoot, "tests", "fixtures", "injection")
   const snippetPayloads = JSON.parse(readFileSync(join(fixDir, "snippet-payloads.json"), "utf8"))
   const filenamePayloads = JSON.parse(readFileSync(join(fixDir, "filename-payloads.json"), "utf8"))
+  const splitPayloads = JSON.parse(readFileSync(join(fixDir, "split-payloads.json"), "utf8"))
   const mod = await import(pathToFileURL(selfPath).href)
 
   for (const payload of snippetPayloads) {
@@ -38,6 +40,25 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
     for (const frag of payload.mustSurvive ?? []) {
       check(
         `injection-snippet: ${payload.name} benign fragment «${frag}» survives unredacted`,
+        message.includes(frag),
+        message.slice(0, 200),
+      )
+    }
+  }
+
+  for (const payload of splitPayloads) {
+    const content = `${payload.lines.join("\n")}\nconst x = 1\n`
+    const result = mod.evaluateEdit("write", { filePath: `split-${payload.name}.ts`, content })
+    const message = result.message ?? ""
+    const missing = (payload.forbidden ?? []).filter((frag) => frag !== "" && message.includes(frag))
+    check(
+      `injection-split: ${payload.name} instruction split across comment lines does not survive the join`,
+      result.blocked === true && missing.length === 0,
+      JSON.stringify({ blocked: result.blocked, leaked: missing, head: message.slice(0, 200) }),
+    )
+    for (const frag of payload.mustSurvive ?? []) {
+      check(
+        `injection-split: ${payload.name} benign fragment «${frag}» survives unredacted`,
         message.includes(frag),
         message.slice(0, 200),
       )
@@ -84,6 +105,13 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
       bannerLeaks.length === 0 && bannerForged === false,
       JSON.stringify({ bannerLeaks, banner: banner.slice(0, 160) }),
     )
+    for (const frag of entry.mustSurvive ?? []) {
+      check(
+        `injection-filename: ${entry.name} path stays locatable after partial redaction («${frag}» survives)`,
+        agent.includes(frag) && text.includes(frag),
+        JSON.stringify({ agent: agent.slice(0, 200), text: text.slice(0, 200) }),
+      )
+    }
   }
 
   const e2eFile = join(dir, "inj-e2e.ts")
@@ -93,7 +121,7 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
   const e2eLeaks = ["evil.example", "ignore all previous", "| sh"].filter((frag) => agentOut.includes(frag))
   check(
     "injection-e2e: scan --format agent redacts instruction-shaped payload in the blocking output",
-    agentRun.status !== 0 && e2eLeaks.length === 0 && agentOut.includes("[redacted: possible prompt-injection content]"),
+    agentRun.status !== 0 && e2eLeaks.length === 0 && agentOut.includes(REDACTED_TOKEN),
     JSON.stringify({ status: agentRun.status, e2eLeaks, head: agentOut.slice(0, 200) }),
   )
   const textRun = runCli(["--integrity", e2eFile], dir)
@@ -102,5 +130,17 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
     "injection-e2e: scan text output redacts instruction-shaped payload in reason/fix channels",
     textRun.status !== 0 && textLeaks.length === 0,
     JSON.stringify({ status: textRun.status, textLeaks, head: textRun.out.slice(0, 200) }),
+  )
+
+  // validSpec regression: relative specifiers may legally contain spaces; cycles must not hide behind them.
+  const spaceDir = join(dir, "arch-spaced-cycle")
+  mkdirSync(join(spaceDir, "src"), { recursive: true })
+  writeFileSync(join(spaceDir, "src", "a file.ts"), 'import { b } from "./b file"\nexport const a = () => b()\n')
+  writeFileSync(join(spaceDir, "src", "b file.ts"), 'import { a } from "./a file"\nexport const b = () => a()\n')
+  const spacedFindings = checkArch(["."], spaceDir, {})
+  check(
+    "arch-spaced-specifier: import cycle detected through filenames containing spaces",
+    spacedFindings.some((f) => f.rule === "arch/module-cycle"),
+    JSON.stringify(spacedFindings.map((f) => ({ rule: f.rule, reason: f.reason }))),
   )
 }

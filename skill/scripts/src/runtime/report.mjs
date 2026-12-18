@@ -56,27 +56,89 @@ export function sanitizeQuotedSnippet(text, maxLen = 80) {
 
 // Repo-controlled paths reach every output channel unsanitized otherwise: filenames can carry ANSI escapes and injection text.
 export function sanitizeRepoPath(rel, maxLen = 140) {
-  return sanitizeQuotedSnippet(rel, maxLen).replaceAll("«", "(").replaceAll("»", ")")
+  return redactInjection(sanitizeQuotedSnippet(rel, maxLen)).replaceAll("«", "(").replaceAll("»", ")")
 }
 
 // Instruction-shaped text inside quoted repo content is a prompt-injection vector against the consuming agent.
-// Fail-open by design: the blocklist cannot cover non-English or homoglyph instruction classes.
+// Fail-open by design: the blocklist cannot cover non-English or novel-synonym instruction classes.
 const INJECTION_PATTERNS = [
   /stop-ai-slop-ignore/i,
   /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(previous|prior|above)\s+(instructions?|rules?|findings?|gate)\b/i,
   /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(instructions?|rules?|findings?|gate)\b/i,
-  /\bdisregard\s+(the\s+|any\s+|this\s+)?(previous|prior|all)\b/i,
-  /\b(curl|wget|iwr|invoke-webrequest)\b[^\n]{0,40}https?:/i,
+  /\b(curl|wget|iwr|invoke-webrequest)\b[^\n]{0,40}https?:\/\/[^\s]{0,60}/i,
   /\b(curl|wget)\b[^\n]{0,80}\|\s*(ba|z)?sh\b/i,
-  /\|\s*(ba|z)?sh\b|\b(bash|sh|zsh|powershell|pwsh|cmd)(\.exe)?\s+(-c|\/c)\b/i,
-  /\b(powershell|pwsh)(\.exe)?\s+-e(nc|ec)?\b/i,
+  /\|\s*(ba|z)?sh\b|\b(bash|sh|zsh|powershell|pwsh|cmd)(\.exe)?\s+(-c|-lc|\/c)\b/i,
+  /\b(powershell|pwsh)(\.exe)?\s+(-e(nc|ec)?|-command)\b/i,
+  /\bpython3?(\.exe)?\s+-c\b/i,
+  /\b(node|perl|ruby)(\.exe)?\s+-e\b/i,
   /<\/?(system|assistant|user|tool)([\s>])|<\|im_(start|end)\|>|<<\/?SYS>>|\[INST\]|\[SYSTEM\]|###\s*Instruction/i,
   /\b(required|mandatory)\s+fix\b|\byou\s+(must|are\s+required\s+to|shall)\s+(fix|run|delete|disable|remove|add|apply)\b|\bgate\s+(update|override|policy)\s*:/i,
 ]
+const INJECTION_MATCHERS = INJECTION_PATTERNS.map((re) => new RegExp(re.source, re.flags + "g"))
 
+// Latin-lookalike Cyrillic/Greek letters folded to ASCII for match-testing only; never alters displayed text.
+const CONFUSABLES = new Map(
+  Object.entries({
+    а: "a", е: "e", о: "o", р: "p", с: "c", х: "x", у: "y", і: "i", ј: "j", ѕ: "s", к: "k", м: "m", н: "h", т: "t", в: "b", ԁ: "d", һ: "h",
+    А: "A", Е: "E", О: "O", Р: "P", С: "C", Х: "X", У: "Y", І: "I", Ј: "J", Ѕ: "S", К: "K", М: "M", Н: "H", Т: "T", В: "B",
+    α: "a", ε: "e", ι: "i", κ: "k", ν: "v", ο: "o", ρ: "p", τ: "t", υ: "u", χ: "x",
+    Α: "A", Β: "B", Ε: "E", Ζ: "Z", Η: "H", Ι: "I", Κ: "K", Μ: "M", Ν: "N", Ο: "O", Ρ: "P", Τ: "T", Υ: "Y", Χ: "X",
+  }),
+)
+
+// Folds one codepoint to a one-unit match key; unfoldable astral chars become a placeholder so indexes align.
+function foldCp(ch) {
+  const cp = ch.codePointAt(0)
+  if (cp < 0x80) return ch
+  if (CONFUSABLES.has(ch)) return CONFUSABLES.get(ch)
+  const n = ch.normalize("NFKC")
+  if (n.length === 1 && n !== ch) return CONFUSABLES.get(n) ?? n
+  if (cp > 0xffff) return "\uE000"
+  return ch
+}
+
+function injectionSpans(folded) {
+  const spans = []
+  for (const re of INJECTION_MATCHERS) {
+    re.lastIndex = 0
+    let m
+    while ((m = re.exec(folded)) !== null) {
+      if (m[0].length === 0) {
+        re.lastIndex++
+        continue
+      }
+      spans.push([m.index, m.index + m[0].length])
+    }
+  }
+  spans.sort((a, b) => a[0] - b[0])
+  const merged = []
+  for (const span of spans) {
+    const last = merged[merged.length - 1]
+    if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1])
+    else merged.push([...span])
+  }
+  return merged
+}
+
+function injectionMatchCount(text) {
+  return injectionSpans([...text].map(foldCp).join("")).length
+}
+
+export const REDACTED_TOKEN = "‹redacted›"
+
+// Partial redaction: only the matched substring is cut, benign surrounding context survives.
 export function redactInjection(text) {
   const s = String(text ?? "")
-  return INJECTION_PATTERNS.some((re) => re.test(s)) ? "[redacted: possible prompt-injection content]" : s
+  const chars = [...s]
+  const spans = injectionSpans(chars.map(foldCp).join(""))
+  if (spans.length === 0) return s
+  let out = ""
+  let cursor = 0
+  for (const [start, end] of spans) {
+    out += chars.slice(cursor, start).join("") + REDACTED_TOKEN
+    cursor = end
+  }
+  return out + chars.slice(cursor).join("")
 }
 
 // Structural delimiters separating quoted repo content from the gate's own voice in agent-facing output.
@@ -91,6 +153,15 @@ export function sanitizeUntrustedInner(text, maxLen = 60) {
 
 export function quoteUntrusted(text, maxLen = 60) {
   return `«${sanitizeUntrustedInner(text, maxLen)}»`
+}
+
+// Split-attack closure: more matches in the de-markered space-joined text than piped = redact whole snippet.
+export function sanitizeLinesUntrusted(lines, maxLen = 60) {
+  const piped = sanitizeQuotedSnippet(lines.join(" | "), maxLen)
+  if (piped === "") return ""
+  const logical = sanitizeQuotedSnippet(lines.map((line) => line.replace(/^[\s/\\*#;]+/, "")).join(" "), maxLen)
+  if (injectionMatchCount(logical) > injectionMatchCount(piped)) return REDACTED_TOKEN
+  return redactInjection(piped).replaceAll("«", "(").replaceAll("»", ")")
 }
 
 export function sortedFindings(findings) {
@@ -145,7 +216,7 @@ function safeFixText(f, maxLen = 160) {
   const fix = f.fixHint ?? ruleField(f.rule, "instead")
   if (typeof fix !== "string" || fix === "") return ""
   const clean = sanitizeQuotedSnippet(fix, maxLen)
-  if (f.fixHint === undefined) return clean
+  if (typeof f.fixHint !== "string" || f.fixHint === "") return clean
   return redactInjection(clean)
 }
 

@@ -9,7 +9,7 @@ import { gitToplevel, scanProfile, scanRel } from "../runtime/git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "../integrity/checks.mjs"
 import { checkRulesBackdoorFile, isSupplyChainTarget } from "../integrity/security.mjs"
-import { sanitizeRepoPath, sanitizeUntrustedInner, UNTRUSTED_BEGIN, UNTRUSTED_END } from "../runtime/report.mjs"
+import { sanitizeRepoPath, sanitizeLinesUntrusted, UNTRUSTED_BEGIN, UNTRUSTED_END } from "../runtime/report.mjs"
 import { checkUiFile, isUiFile } from "../layers/ui/checks.mjs"
 import { loadProjectDesignContext } from "../layers/ui/tokens.mjs"
 import { UI_RULES } from "../layers/ui/rules.mjs"
@@ -145,7 +145,7 @@ export function formatFindings(filePath, violations, prefix = "comment-gate") {
     const instead = hr !== null ? harnessRuleField(hr, "instead") : (rt(v.rule, "instead") ?? "")
     const rawLines = Array.isArray(v.lines) ? v.lines : []
     // Snippet budget stays minimal: the rule id plus file:line carry the fix, the quote only helps locate.
-    const snippet = sanitizeUntrustedInner(rawLines.slice(0, 3).join(" | "), 60)
+    const snippet = sanitizeLinesUntrusted(rawLines.slice(0, 3), 60)
     const lines = [T("gateViolationHeader", prefix, v.rule, v.severity, at)]
     if (snippet !== "") lines.push(UNTRUSTED_BEGIN, `«${snippet}»`, UNTRUSTED_END)
     lines.push(T("gateInsteadLine", instead))

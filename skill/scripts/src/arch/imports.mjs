@@ -280,7 +280,12 @@ function extractJsImports(text) {
     i++
   }
 
-  const validSpec = (s) => typeof s === "string" && s.length > 0 && !/[\s\r\n]/.test(s)
+  // Relative specifiers may legally contain spaces (`./b file.ts`); bare whitespace specs cannot resolve to a package in practice, newlines never legitimate.
+  const validSpec = (s) => {
+    if (typeof s !== "string" || s.length === 0 || /[\r\n]/.test(s)) return false
+    if (/[\s]/.test(s)) return s.startsWith("./") || s.startsWith("../")
+    return true
+  }
 
   for (let t = 0; t < tokens.length; t++) {
     const tok = tokens[t]

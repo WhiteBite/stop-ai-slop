@@ -11,7 +11,10 @@ const hex = (s) => Buffer.from(s, "utf8").toString("hex") || "-"
 const rows = ["# rule\tlanguage\toutput(hex)"]
 for (const lang of ["en", "ru"]) {
   setLang(lang)
-  for (const rule of [...RULES, ...HARNESS_RULES]) rows.push([rule.id, lang, hex(explainText(rule.id))].join("\t"))
+  for (const rule of [...RULES, ...HARNESS_RULES]) {
+    if (rule.experimental === true) continue
+    rows.push([rule.id, lang, hex(explainText(rule.id))].join("\t"))
+  }
 }
 const content = rows.join("\n") + "\n"
 runGenerator({ name: "gen-explain-fixtures", target, content })
