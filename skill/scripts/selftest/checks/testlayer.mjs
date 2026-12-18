@@ -12,6 +12,10 @@ const FIXTURE_RULES = [
   ["bare-expect", "test/bare-expect"],
   ["mocked-subject", "test/mocked-subject"],
   ["snapshot-only", "test/snapshot-only"],
+  ["sole-weak-assertion", "test/sole-weak-assertion"],
+  ["swallowed-assertion", "test/swallowed-assertion"],
+  ["unawaited-assertion", "test/unawaited-assertion"],
+  ["fixed-sleep", "test/fixed-sleep"],
 ]
 
 export default async function ({ check, runCli, selfRoot, dir }) {
@@ -34,7 +38,7 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
-    const ids = ["test/tautology", "test/focused-test", "test/no-assertion", "test/bare-expect", "test/mocked-subject", "test/snapshot-only"]
+    const ids = ["test/tautology", "test/focused-test", "test/no-assertion", "test/bare-expect", "test/mocked-subject", "test/snapshot-only", "test/sole-weak-assertion", "test/swallowed-assertion", "test/unawaited-assertion", "test/fixed-sleep"]
     const rules = ids.map((id) => HARNESS_RULE_MAP.get(id))
     check(
       "testlayer/metadata: all rules registered experimental+warning with full harness fields",
@@ -70,6 +74,30 @@ export default async function ({ check, runCli, selfRoot, dir }) {
         rule: "test/mocked-subject",
         text: 'vi.mock("cart")\nit("t", () => {\n  expect(cart.total()).toBe(1)\n})\n',
       },
+      {
+        name: "weak existence assertion beside behavioral assertion",
+        rel: "a.test.js",
+        rule: "test/sole-weak-assertion",
+        text: 'it("x", () => {\n  expect(make()).toBeDefined()\n  expect(total()).toBe(42)\n})\n',
+      },
+      {
+        name: "assertion-count jest try pattern",
+        rel: "a.test.js",
+        rule: "test/swallowed-assertion",
+        text: 'it("x", async () => {\n  expect.assertions(2)\n  try {\n    const result = await parse()\n    expect(result.ok).toBe(true)\n  } catch (e) {\n    fail("unexpected")\n    expect(e.code).toBe("E_PARSE")\n  }\n})\n',
+      },
+      {
+        name: "stored rejection promise awaited later",
+        rel: "a.test.js",
+        rule: "test/unawaited-assertion",
+        text: 'it("x", async () => {\n  const p = expect(boom()).rejects\n  await p\n})\n',
+      },
+      {
+        name: "polling waitFor helper is not fixed sleep",
+        rel: "a.test.js",
+        rule: "test/fixed-sleep",
+        text: 'it("x", async () => {\n  await waitFor(() => expect(status()).toBe("ready"), { timeout: 1000 })\n})\n',
+      },
     ]
     for (const c of adversarial) {
       const hits = checkTestFile(c.rel, c.text).filter((f) => f.rule === c.rule)
@@ -80,6 +108,17 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       "testlayer/adversarial: subject mock + bare expect both fire in one file",
       firing.some((f) => f.rule === "test/mocked-subject") && firing.some((f) => f.rule === "test/bare-expect") && firing.some((f) => f.rule === "test/no-assertion") === false,
       JSON.stringify(firing.map((f) => f.rule)),
+    )
+    const p43Text = 'it("weak", () => {\n  expect(make()).toBeDefined()\n})\n' +
+      'it("swallowed", async () => {\n  try {\n    await boom()\n  } catch (e) {\n    expect(e.message).toBe("boom")\n  }\n})\n' +
+      'it("unawaited", async () => {\n  expect(boom()).rejects.toThrow("boom")\n})\n' +
+      'it("sleep", async () => {\n  await new Promise((resolve) => setTimeout(resolve, 100))\n  expect(status()).toBe("ready")\n})\n'
+    const p43 = checkTestFile("p43.test.js", p43Text)
+    const p43ids = new Set(p43.map((f) => f.rule))
+    check(
+      "testlayer/p43-positive-composite: all four final-wave rules fire",
+      ["test/sole-weak-assertion", "test/swallowed-assertion", "test/unawaited-assertion", "test/fixed-sleep"].every((id) => p43ids.has(id)),
+      JSON.stringify([...p43ids]),
     )
   }
 
@@ -107,6 +146,10 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     mkdirSync(repo, { recursive: true })
     execFileSync("git", ["init", "-q"], { cwd: repo })
     writeFileSync(join(repo, "x.test.js"), 'it.only("a", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "p43.test.js"), 'it("weak", () => {\n  expect(make()).toBeDefined()\n})\n' +
+      'it("swallowed", async () => {\n  try {\n    await boom()\n  } catch (e) {\n    expect(e.message).toBe("boom")\n  }\n})\n' +
+      'it("unawaited", async () => {\n  expect(boom()).rejects.toThrow("boom")\n})\n' +
+      'it("sleep", async () => {\n  await new Promise((resolve) => setTimeout(resolve, 100))\n  expect(status()).toBe("ready")\n})\n')
     writeFileSync(join(repo, "clean.test.js"), 'it("real", () => {\n  expect(cart.total()).toBe(42)\n})\n')
     const scan = runCli([".", "--lang", "en"], repo)
     const out = scan.out
@@ -115,12 +158,18 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       scan.status === 0 && out.includes("test/tautology") && out.includes("test/focused-test") && out.includes("[advisory]"),
       `exit ${scan.status}: ${out.slice(0, 300)}`,
     )
+    const p43ids = ["test/sole-weak-assertion", "test/swallowed-assertion", "test/unawaited-assertion", "test/fixed-sleep"]
+    check(
+      "testlayer/e2e-scan-p43: full scan reports all final-wave rules",
+      p43ids.every((id) => out.includes(id)),
+      out.slice(0, 500),
+    )
     check("testlayer/e2e-scan: legitimate test file produces no findings", !out.includes("clean.test.js"), out.slice(0, 300))
     execFileSync("git", ["add", "."], { cwd: repo })
     const staged = runCli(["--staged", "--lang", "en"], repo)
     check(
-      "testlayer/e2e-staged: --staged reports both rules at advisory level",
-      staged.status === 0 && staged.out.includes("test/tautology") && staged.out.includes("test/focused-test"),
+      "testlayer/e2e-staged: --staged reports P4.1 and final-wave rules at advisory level",
+      staged.status === 0 && staged.out.includes("test/tautology") && staged.out.includes("test/focused-test") && p43ids.every((id) => staged.out.includes(id)),
       `exit ${staged.status}: ${staged.out.slice(0, 300)}`,
     )
     const strict = runCli([".", "--strict", "--lang", "en"], repo)
@@ -129,8 +178,8 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     let parsed = null
     try { parsed = JSON.parse(json.out) } catch {}
     check(
-      "testlayer/e2e-json: rdjson output carries both rule ids",
-      parsed !== null && parsed.diagnostics.some((d) => d.ruleId === "test/tautology") && parsed.diagnostics.some((d) => d.ruleId === "test/focused-test"),
+      "testlayer/e2e-json: rdjson output carries first-wave rule ids",
+      parsed !== null && parsed.diagnostics.some((d) => d.ruleId === "test/tautology") && parsed.diagnostics.some((d) => d.ruleId === "test/focused-test") && p43ids.every((id) => parsed.diagnostics.some((d) => d.ruleId === id)),
       json.out.slice(0, 200),
     )
   }

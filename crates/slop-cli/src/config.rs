@@ -200,7 +200,7 @@ fn normalized(value: &str) -> String {
 }
 
 fn severity(id: &str, value: &str, harness: bool) -> Result<Option<Severity>, String> {
-    // experimental ids are inert in Rust (JS-only rules, D3): accepted here so configs stay portable, with no scanning effect
+    // experimental ids are inert in Rust (D3): accepted for config portability, no scanning effect
     if !(if harness {
         is_harness_rule(id)
     } else {

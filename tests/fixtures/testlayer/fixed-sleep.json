@@ -1,0 +1,86 @@
+[
+  {
+    "name": "pos-await-new-promise-settimeout-literal",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) => setTimeout(resolve, 250))\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "pos-multiline-promise-settimeout-literal",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) => setTimeout(\n    resolve,\n    250\n  ))\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "pos-page-waitfortimeout-literal",
+    "rel": "ui.spec.ts",
+    "positive": true,
+    "text": "test(\"panel opens\", async () => {\n  await openPanel()\n  await page.waitForTimeout(500)\n  expect(panel.visible()).toBe(true)\n})\n"
+  },
+  {
+    "name": "pos-await-sleep-literal",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await sleep(250)\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "pos-py-time-sleep-literal",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import time\n\ndef test_eventually_updates():\n    start()\n    time.sleep(0.25)\n    assert status() == \"ready\"\n"
+  },
+  {
+    "name": "pos-py-asyncio-sleep-literal",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import asyncio\n\nasync def test_eventually_updates():\n    start()\n    await asyncio.sleep(1)\n    assert status() == \"ready\"\n"
+  },
+  {
+    "name": "neg-adversarial-waitfor-polling-helper",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await waitFor(() => expect(status()).toBe(\"ready\"), { timeout: 1000 })\n})\n"
+  },
+  {
+    "name": "neg-adversarial-waitforcondition-polling-helper",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await waitForCondition(() => status() === \"ready\", 1000)\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "neg-adversarial-nonliteral-duration",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"waits configured backoff\", async () => {\n  start()\n  await new Promise((resolve) => setTimeout(resolve, backoffMs))\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "neg-adversarial-vi-fake-timers-environment",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "vi.useFakeTimers()\nit(\"eventually updates\", async () => {\n  start()\n  const pending = new Promise((resolve) => setTimeout(resolve, 250))\n  vi.advanceTimersByTime(250)\n  await pending\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "neg-event-wait-not-sleep",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"updates\", async () => {\n  start()\n  await once(emitter, \"ready\")\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "neg-adversarial-waitfortimeout-variable",
+    "rel": "ui.spec.ts",
+    "positive": false,
+    "text": "test(\"panel opens\", async () => {\n  await openPanel()\n  await page.waitForTimeout(timeoutMs)\n  expect(panel.visible()).toBe(true)\n})\n"
+  },
+  {
+    "name": "neg-py-variable-duration",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import time\n\ndef test_eventually_updates():\n    start()\n    time.sleep(delay)\n    assert status() == \"ready\"\n"
+  },
+  {
+    "name": "neg-adversarial-helper-sleep-outside-test-body",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import time\n\ndef wait_for_worker():\n    time.sleep(0.25)\n\ndef test_worker():\n    wait_for_worker()\n    assert status() == \"ready\"\n"
+  }
+]

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "pos-expect-tobedefined-only",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"creates cart\", () => {\n  const cart = createCart()\n  expect(cart).toBeDefined()\n})\n"
+  },
+  {
+    "name": "pos-expect-tobetruthy-only",
+    "rel": "cart.spec.ts",
+    "positive": true,
+    "text": "test(\"creates cart\", () => {\n  expect(createCart()).toBeTruthy()\n})\n"
+  },
+  {
+    "name": "pos-negated-null-only",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"creates cart\", () => {\n  expect(createCart()).not.toBeNull()\n})\n"
+  },
+  {
+    "name": "pos-js-assertnotnull-helper-only",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"creates cart\", () => {\n  assertNotNull(createCart())\n})\n"
+  },
+  {
+    "name": "pos-py-bare-truthiness-only",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_create():\n    cart = create_cart()\n    assert cart\n"
+  },
+  {
+    "name": "pos-py-is-not-none-only",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_create():\n    cart = create_cart()\n    assert cart is not None\n"
+  },
+  {
+    "name": "pos-py-len-nonzero-only",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_items():\n    items = load_items()\n    assert len(items) > 0\n"
+  },
+  {
+    "name": "neg-adversarial-weak-among-strong-assertions",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"creates cart\", () => {\n  const cart = createCart()\n  expect(cart).toBeDefined()\n  expect(cart.total()).toBe(0)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-py-truthiness-among-strong-assertions",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_create():\n    cart = create_cart()\n    assert cart\n    assert cart.total() == 0\n"
+  },
+  {
+    "name": "neg-concrete-js-equality",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"totals\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-expecting-null-is-behavior",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"missing cart is null\", () => {\n  expect(findCart()).toBeNull()\n})\n"
+  },
+  {
+    "name": "neg-py-expects-none-is-behavior",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_missing():\n    assert find_cart() is None\n"
+  },
+  {
+    "name": "neg-adversarial-py-len-compared-with-concrete-size",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_items():\n    assert len(load_items()) == 2\n"
+  },
+  {
+    "name": "neg-adversarial-userland-meaningful-helper",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"validates cart\", () => {\n  assertCartValid(createCart())\n})\n"
+  },
+  {
+    "name": "neg-adversarial-asserttrue-real-predicate",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"matches total\", () => {\n  assertTrue(cart.total() == 42)\n})\n"
+  },
+  {
+    "name": "neg-unittest-concrete-equality",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "class TestCart:\n    def test_total(self):\n        self.assertEqual(cart.total(), 42)\n"
+  }
+]

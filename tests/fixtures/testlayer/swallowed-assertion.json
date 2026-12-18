@@ -1,0 +1,80 @@
+[
+  {
+    "name": "pos-js-assertions-only-in-catch",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"rejects\", async () => {\n  try {\n    await boom()\n  } catch (e) {\n    expect(e.message).toBe(\"boom\")\n  }\n})\n"
+  },
+  {
+    "name": "pos-js-multiple-assertions-only-in-catch",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"rejects\", async () => {\n  try {\n    await boom()\n  } catch (e) {\n    expect(e).toBeInstanceOf(Error)\n    expect(e.message).toBe(\"boom\")\n  }\n})\n"
+  },
+  {
+    "name": "pos-js-empty-catch-with-other-assertion",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"loads\", () => {\n  try {\n    optionalCleanup()\n  } catch {}\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "pos-py-assertions-only-in-except",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_raises():\n    try:\n        boom()\n    except ValueError as exc:\n        assert str(exc) == \"boom\"\n"
+  },
+  {
+    "name": "pos-py-except-pass-multiline",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_loads():\n    try:\n        optional_cleanup()\n    except Exception:\n        pass\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "pos-py-except-pass-one-line",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_loads():\n    try:\n        optional_cleanup()\n    except Exception: pass\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-adversarial-expect-assertions-jest-idiom",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", async () => {\n  expect.assertions(2)\n  try {\n    const result = await parse()\n    expect(result.ok).toBe(true)\n  } catch (e) {\n    fail(\"unexpected parse failure\")\n    expect(e.code).toBe(\"E_PARSE\")\n  }\n})\n"
+  },
+  {
+    "name": "neg-adversarial-assertion-in-try-and-catch",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"falls back\", async () => {\n  try {\n    const result = await parse()\n    expect(result.ok).toBe(true)\n  } catch (e) {\n    expect(fallback.ok).toBe(true)\n  }\n})\n"
+  },
+  {
+    "name": "neg-adversarial-pytest-raises-context-manager",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import pytest\n\ndef test_raises():\n    with pytest.raises(ValueError):\n        boom()\n"
+  },
+  {
+    "name": "neg-await-expect-rejects",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", async () => {\n  await expect(boom()).rejects.toThrow(\"boom\")\n})\n"
+  },
+  {
+    "name": "neg-catch-rethrows-and-assertion-outside",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"loads\", () => {\n  try {\n    loadCart()\n  } catch (e) {\n    recordFailure(e)\n    throw e\n  }\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-py-assertion-in-except-and-outside",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_fallback():\n    try:\n        parse()\n    except ValueError as exc:\n        assert str(exc) == \"bad input\"\n    assert fallback.used is True\n"
+  },
+  {
+    "name": "neg-py-assertion-after-handled-exception",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_loads():\n    try:\n        load_cart()\n    except OSError:\n        fallback_load()\n    assert cart.total() == 42\n"
+  }
+]
