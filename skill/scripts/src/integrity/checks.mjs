@@ -13,7 +13,7 @@ import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 import { analyzeGoLogContinues } from "./go-log-continue.mjs"
-import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
+import { justificationReasonIsWeak, layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
 import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
 import { DIFF_ONLY_RULE_IDS } from "../runtime/harness-rules.mjs"
 
@@ -317,14 +317,21 @@ function unterminatedExpectReason(lines, kinds, i, profile, bare) {
   return "expect() without matcher assertion"
 }
 
+const GO_LOG_JUSTIFICATION_PLACEHOLDERS = new Set(["best", "effort", "deliberate", "deliberately"])
+
+function goLogJustificationComment(text) {
+  const stripped = stripCommentMarker(text.trim()).trim()
+  return stripped !== "" && !/^(?:todo|fixme)\b/i.test(stripped) && !justificationReasonIsWeak(stripped, GO_LOG_JUSTIFICATION_PLACEHOLDERS)
+}
+
 function goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile) {
   for (let k = openIdx - 1; k >= 0 && (kinds[k] === "comment" || kinds[k] === "doc"); k--) {
-    if (nonEmptyComment(lines[k] ?? "")) return true
+    if (goLogJustificationComment(lines[k] ?? "")) return true
   }
   for (let k = openIdx; k <= closeIdx; k++) {
-    if ((kinds[k] === "comment" || kinds[k] === "doc") && nonEmptyComment(lines[k] ?? "")) return true
+    if ((kinds[k] === "comment" || kinds[k] === "doc") && goLogJustificationComment(lines[k] ?? "")) return true
     const inline = extractInlineComment(lines[k] ?? "", profile)
-    if (inline !== "" && nonEmptyComment(inline)) return true
+    if (inline !== "" && goLogJustificationComment(inline)) return true
   }
   return false
 }

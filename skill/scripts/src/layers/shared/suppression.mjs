@@ -30,13 +30,24 @@ const reasonTokens = (reason) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((t) => /[\p{L}]/u.test(t))
 
+const reasonContentTokens = (reason) => reasonTokens(reason).filter((t) => !REASON_STOPWORDS.has(t))
+
 const reasonIsWeak = (reason) => {
   const trimmed = reason.trim()
   if ([...trimmed].length < MIN_REASON_CODEPOINTS) return true
   const tokens = trimmed.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t))
   if (tokens.length < 2) return true
-  const content = reasonTokens(trimmed).filter((t) => !REASON_STOPWORDS.has(t))
+  const content = reasonContentTokens(trimmed)
   return content.length === 0 || content.every((t) => PLACEHOLDER_REASON_TOKENS.has(t))
+}
+
+// hyphenated content tokens count separately here, unlike directive whitespace-token grading
+export function justificationReasonIsWeak(reason, extraPlaceholders = new Set()) {
+  const trimmed = reason.trim()
+  if ([...trimmed].length < MIN_REASON_CODEPOINTS) return true
+  const content = reasonContentTokens(trimmed)
+  if (content.length < 2) return true
+  return content.every((t) => PLACEHOLDER_REASON_TOKENS.has(t) || extraPlaceholders.has(t))
 }
 
 // a reason whose content tokens all come from the suppressed line restates the code instead of justifying the exemption

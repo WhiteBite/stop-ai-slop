@@ -23,6 +23,12 @@ const POSITIVES = {
   unaliasedLogrus: ["package p", "import \"github.com/sirupsen/logrus\"", "func f() error {", "  err := run()", "  if err != nil {", "    logrus.Println(err)", "  }", "  return nil", "}"],
   multiNamedReturnNil: ["package p", "func f() (err, x error) {", "  err = run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil, nil", "}"],
   batchContinue: ["package p", "func f() error {", "  for _, id := range ids {", "    x, err := get(id)", "    if err != nil {", "      slog.Error(\"skip\", \"err\", err)", "      continue", "    }", "    use(x)", "  }", "  return nil", "}"],
+  commentX: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // x", "    log.Println(err)", "  }", "  return nil", "}"],
+  commentNote: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // note", "    log.Println(err)", "  }", "  return nil", "}"],
+  commentBareBestEffort: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // best-effort", "    log.Println(err)", "  }", "  return nil", "}"],
+  commentIntentional: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // intentional", "    log.Println(err)", "  }", "  return nil", "}"],
+  commentDeliberately: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // deliberately", "    log.Println(err)", "  }", "  return nil", "}"],
+  commentPlaceholderOnly: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // best effort intentional design", "    log.Println(err)", "  }", "  return nil", "}"],
 }
 
 const NEGATIVES = {
@@ -43,6 +49,8 @@ const NEGATIVES = {
   justificationComment: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    log.Println(err) // flush is best effort because the transaction is already committed", "  }", "  return nil", "}"],
   fatalLog: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Fatal(err)", "  }", "  return nil", "}"],
   indirectProvenance: ["package p", "func f(err error) error {", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  terseNonCritical: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // non-critical", "    log.Println(err)", "  }", "  return nil", "}"],
+  bestEffortCacheWrite: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // best-effort cache write", "    log.Println(err)", "  }", "  return nil", "}"],
 }
 
 export default async function ({ check, runCli }) {
