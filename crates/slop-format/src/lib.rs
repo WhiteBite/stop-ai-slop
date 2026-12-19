@@ -1105,6 +1105,41 @@ fn warnings_text_lines(lang: Language) -> Vec<String> {
     lines
 }
 
+// Machine-shaped reasons are detector classifications; freeform reasons stay quoted as untrusted fragments.
+fn is_machine_shaped_reason(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 80
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b':' | b'+' | b'.' | b'/' | b'-'))
+}
+
+fn agent_pattern_fragment(f: &Finding) -> String {
+    let Some(reason) = f.reason.as_deref() else {
+        return String::new();
+    };
+    let raw = reason.trim();
+    if raw.is_empty() {
+        return String::new();
+    }
+    if is_machine_shaped_reason(raw) {
+        sanitize_snippet(raw, 80)
+    } else {
+        quote_untrusted(raw, 60)
+    }
+}
+
+fn agent_pattern_tag(f: &Finding) -> String {
+    let pattern = agent_pattern_fragment(f);
+    if pattern.is_empty() {
+        String::new()
+    } else {
+        format!(" pattern={pattern}")
+    }
+}
+
 pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
     let findings = &cap_findings_volume(findings);
     if findings.is_empty() {
@@ -1161,11 +1196,13 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
                 Severity::Warning => "W",
                 Severity::Advisory => "A",
             };
-            let reason = f
-                .reason
-                .as_ref()
-                .filter(|s| !s.is_empty())
-                .map_or_else(String::new, |s| format!(" | {}", quote_untrusted(s, 60)));
+            let what = match meta {
+                Some(m) if !m.message.is_empty() => {
+                    format!(" what={}", sanitize_snippet(m.message, 70))
+                }
+                _ => String::new(),
+            };
+            let pattern_tag = agent_pattern_tag(f);
             let fix = match f.fix_hint.as_deref() {
                 Some(hint) => redacted_snippet(hint, 70),
                 None => sanitize_snippet(meta.map_or("", |m| m.instead), 70),
@@ -1194,7 +1231,7 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
                         }
                     });
             out.push(format!(
-                "{}. {tag} [{}] {}:{}{reason}{tier_tag}{action_tag}{fix}",
+                "{}. {tag} [{}] {}:{}{what}{pattern_tag}{tier_tag}{action_tag}{fix}",
                 i + 1,
                 f.rule,
                 sanitize_repo_path(&f.rel),
@@ -1216,13 +1253,10 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             sanitize_repo_path(&f.rel),
             f.line_no
         ));
-        let reason_part = f.reason.as_ref().map_or_else(String::new, |reason| {
-            format!(" {}", quote_untrusted(reason, 60))
-        });
         out.push(format!(
-            "MSG: {}{}",
+            "WHAT: {}{}",
             meta.map_or("", |m| m.message),
-            reason_part
+            agent_pattern_tag(f)
         ));
         if let Some(pic) = &f.picture {
             if !pic.is_empty() {
@@ -1233,12 +1267,16 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
         if let Some(m) = meta.filter(|m| !m.why.is_empty()) {
             out.push(format!("WHY: {}", m.why));
         }
-        let fix_text = match f.fix_hint.as_deref() {
-            Some(hint) => redacted_snippet(hint, 160),
-            None => sanitize_snippet(meta.map_or("", |m| m.instead), 160),
-        };
-        if !fix_text.is_empty() {
-            out.push(format!("FIX: {fix_text}"));
+        let fix_raw = f
+            .fix_hint
+            .as_deref()
+            .unwrap_or(meta.map_or("", |m| m.instead));
+        if !fix_raw.is_empty() {
+            let fix_text = match f.fix_hint.as_deref() {
+                Some(hint) if !hint.is_empty() => redacted_snippet(hint, 160),
+                _ => sanitize_snippet(fix_raw, 160),
+            };
+            out.push(format!("HOW-TO-FIX: {fix_text}"));
         }
         if let Some((tier, recipe)) = transform_info(meta, f) {
             if !tier.is_empty() {
