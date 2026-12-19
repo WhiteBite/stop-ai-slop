@@ -282,6 +282,35 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       nestedExt.failed === 0 && nestedExt.blocks.length === 1 && checkTestFile("x.test.js", nestedTemplate).every((f) => f.rule !== "test/no-assertion"),
       JSON.stringify({ failed: nestedExt.failed, blocks: nestedExt.blocks.length }),
     )
+    const singleArg = extractTestBlocks('test(actual)\ntest("name")\ntest("opts", { timeout: 5 })\n', "x.test.js")
+    check(
+      "testlayer/extract-tr5: single-argument callback references are executable unresolved while bodyless forms stay pending",
+      singleArg.blocks.length === 3 && singleArg.blocks[0].pending === false && singleArg.blocks[0].unresolved === true &&
+        singleArg.blocks[1].pending === true && singleArg.blocks[2].pending === true,
+      JSON.stringify(singleArg.blocks.map((b) => [b.pending, b.unresolved])),
+    )
+    const computed = extractTestBlocks('it["only"]("x", () => {\n  expect(true).toBe(true)\n})\nit["skip"]("y", () => {\n  expect(true).toBe(true)\n})\nit["bogus"]("z", () => {\n  expect(true).toBe(true)\n})\n', "x.test.js")
+    check(
+      "testlayer/extract-tr5: computed modifier access surfaces focus/skip while unknown computed access stays invisible",
+      computed.failed === 0 && computed.blocks.length === 2 && computed.blocks[0].focused === true &&
+        computed.blocks[0].extracted === true && computed.blocks[1].modifiers.includes("skip"),
+      JSON.stringify(computed.blocks.map((b) => [b.focused, b.modifiers, b.extracted])),
+    )
+    const focusedHits = checkTestFile("x.test.js", 'it["only"]("x", () => {\n  expect(true).toBe(true)\n})\n').filter((f) => f.rule === "test/focused-test")
+    check("testlayer/extract-tr5: computed only fires test/focused-test", focusedHits.length === 1, JSON.stringify(focusedHits))
+    const pep701 = extractTestBlocks('def test_x():\n    value = f"{foo(1,\n2)}"\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
+    check(
+      "testlayer/extract-tr5: PEP 701 multiline f-string expressions do not truncate the body",
+      pep701.blocks.length === 2 && pep701.blocks[0].bodyLines.some((line) => line.scan.includes("assert value")) && pep701.failed === 0,
+      JSON.stringify(pep701.blocks.map((b) => [b.name, b.endLine])),
+    )
+    const tripleSuffix = extractTestBlocks('def test_x():\n    data = [\n"""\nstuff\n"""]\n    assert data\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
+    check(
+      "testlayer/extract-tr5: triple-close line suffix brackets reach bracket counting",
+      tripleSuffix.blocks.length === 2 && tripleSuffix.blocks[0].bodyLines.some((line) => line.scan.includes("assert data")) &&
+        !tripleSuffix.blocks[0].bodyLines.some((line) => line.scan.includes("assert other")) && tripleSuffix.failed === 0,
+      JSON.stringify(tripleSuffix.blocks.map((b) => [b.name, b.endLine, b.bodyLines.length])),
+    )
   }
 
   {
@@ -291,15 +320,29 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
-    const attack = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n'
+    const attack = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/*unterminated'
+    const statementRegex = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n'
     const terminated = 'it("real", () => {\n  expect(real()).toBe(1)\n});\n/[/*]/\nit("next", () => {\n  expect(next()).toBe(1)\n})\n'
     const templateEof = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n`unterminated'
     const regexEof = 'it("real", () => {\n  expect(real()).toBe(1)\n});\n/unterminated'
+    const statementExt = extractTestBlocks(statementRegex, "x.test.js")
     check(
       "testlayer/blanker-desync: EOF-unterminated lexical forms are detected without false-positive on terminated regex",
       detectJsBlankerDesync(attack)?.kind === "block-comment" && detectJsBlankerDesync(terminated) === null &&
         detectJsBlankerDesync(templateEof)?.kind === "template" && detectJsBlankerDesync(regexEof)?.kind === "regex",
       JSON.stringify([detectJsBlankerDesync(attack), detectJsBlankerDesync(terminated), detectJsBlankerDesync(templateEof), detectJsBlankerDesync(regexEof)]),
+    )
+    check(
+      "testlayer/blanker-tr5: statement-position regex after block-close neither desyncs nor censors the following test",
+      detectJsBlankerDesync(statementRegex) === null && statementExt.failed === 0 && statementExt.blocks.length === 2,
+      JSON.stringify({ desync: detectJsBlankerDesync(statementRegex), failed: statementExt.failed, blocks: statementExt.blocks.length }),
+    )
+    const divisionLines = 'it("x", () => {\n  const total = compute(items)\n  expect(total / count / divisor).toBe(4)\n})\n'
+    const divisionExt = extractTestBlocks(divisionLines, "x.test.js")
+    check(
+      "testlayer/blanker-tr5: in-expression division chains keep extraction structural",
+      divisionExt.failed === 0 && divisionExt.blocks.length === 1 && checkTestFile("x.test.js", divisionLines).every((f) => f.rule !== "test/no-assertion"),
+      JSON.stringify({ failed: divisionExt.failed, blocks: divisionExt.blocks.length }),
     )
   }
 
@@ -387,19 +430,22 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     writeFileSync(join(repo, "broken.test.js"), 'it("open", () => {\n  expect(true).toBe(true)\n')
     writeFileSync(join(repo, "emptyish.test.js"), 'export const helper = 1\n')
     writeFileSync(join(repo, "selfcensor.test.js"), 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
-    writeFileSync(join(repo, "censorfirst.test.js"), 'if (setup) {}\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "censorfirst.test.js"), 'if (setup) {}\n`unterminated\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
     writeFileSync(join(repo, "named.test.js"), 'it("named", namedFn)\nit("factory", makeTest())\nit.todo("pending")\n')
     const scan = runCli([".", "--lang", "en"], repo)
     check("testlayer/coverage: signal-bearing unextracted file surfaces scan warning", scan.out.includes("test-unextracted"), scan.out.slice(0, 300))
-    check("testlayer/coverage: regex-after-block EOF desync surfaces as degradation", scan.out.includes("test-blanker-desync") && scan.out.includes("selfcensor.test.js"), scan.out.slice(0, 500))
+    check("testlayer/coverage: EOF-unterminated template desync surfaces as degradation", scan.out.includes("test-blanker-desync") && scan.out.includes("censorfirst.test.js"), scan.out.slice(0, 500))
+    check("testlayer/coverage: statement-position regex no longer censors the following test", scan.out.split("\n").some((line) => line.includes("selfcensor.test.js") && line.includes("test/tautology")), scan.out.slice(0, 800))
     check("testlayer/coverage: executable named and factory callbacks surface as unresolved coverage", scan.out.includes("test-unresolved-blocks") && scan.out.includes("named.test.js"), scan.out.slice(0, 500))
     check("testlayer/coverage: extraction failures name their files", scan.out.includes("test-extraction-failed") && scan.out.includes("broken.test.js"), scan.out.slice(0, 500))
     check("testlayer/coverage: signal-free file does not warn", !scan.out.includes("emptyish"), scan.out.slice(0, 500))
+    const covLine = scan.out.split("\n").find((line) => line.startsWith("coverage:")) ?? ""
+    check("testlayer/coverage: compact coverage line carries unresolved counter and mirrors desync tracking", covLine.includes("test-unresolved=2") && covLine.includes("test-desync=") === scan.out.includes("test-blanker-desync"), covLine)
     const files = ["broken.test.js", "emptyish.test.js", "selfcensor.test.js", "censorfirst.test.js", "named.test.js"].map((name) => join(repo, name))
     const stats = analyzeTestFiles(files, repo, {})
     check(
       "testlayer/coverage-stats: extracted blocks exclude pending and unresolved callback forms",
-      stats.coverage.testFiles === 5 && stats.coverage.extractedBlocks === 1 && stats.coverage.unextractedBlocks === 3 && stats.coverage.pendingBlocks === 1 && stats.coverage.unresolvedBlocks === 2,
+      stats.coverage.testFiles === 5 && stats.coverage.extractedBlocks === 2 && stats.coverage.unextractedBlocks === 3 && stats.coverage.pendingBlocks === 1 && stats.coverage.unresolvedBlocks === 2,
       JSON.stringify(stats.coverage),
     )
     check(
@@ -407,8 +453,24 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       stats.coverage.unextractedFiles.length === 3 && stats.coverage.unextractedFiles.includes("censorfirst.test.js") && stats.coverage.unextractedFiles.includes("named.test.js") &&
         stats.coverage.failedBlockFiles.some((f) => f.rel === "broken.test.js" && f.count === 1) &&
         stats.coverage.unresolvedBlockFiles.some((f) => f.rel === "named.test.js" && f.count === 2) &&
-        stats.coverage.desyncedFiles.some((f) => f.rel === "selfcensor.test.js" && f.kind === "block-comment"),
+        stats.coverage.desyncedFiles.some((f) => f.rel === "censorfirst.test.js" && f.kind === "template") &&
+        !stats.coverage.desyncedFiles.some((f) => f.rel === "selfcensor.test.js"),
       JSON.stringify(stats.coverage),
+    )
+    execFileSync("git", ["add", "."], { cwd: repo })
+    const stagedScan = runCli(["--staged", "--lang", "en"], repo)
+    check(
+      "testlayer/coverage-staged: diff path surfaces test coverage warnings",
+      stagedScan.out.includes("test-blanker-desync") && stagedScan.out.includes("test-unresolved-blocks") && stagedScan.out.includes("test-unextracted"),
+      stagedScan.out.slice(0, 800),
+    )
+    const stagedJson = runCli(["--staged", "--format", "json", "--lang", "en"], repo)
+    let stagedParsed = null
+    try { stagedParsed = JSON.parse(stagedJson.out) } catch {}
+    check(
+      "testlayer/coverage-staged-json: diff path json output carries coverage warnings",
+      stagedParsed !== null && Array.isArray(stagedParsed.warnings) && stagedParsed.warnings.some((w) => w.code === "test-blanker-desync"),
+      stagedJson.out.slice(0, 300),
     )
   }
 }

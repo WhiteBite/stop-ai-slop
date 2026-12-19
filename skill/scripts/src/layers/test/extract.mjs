@@ -29,6 +29,15 @@ function regexAllowedAfter(last) {
   return ![")", "]", "}"].includes(last.ch)
 }
 
+// division never opens a statement: `/` as first token of a line after a block-close is a regex even though the previous token is value-ish
+function lineStartAfterBlockClose(text, i, last) {
+  if (last?.ch !== "}" && last?.ch !== ")") return false
+  for (let k = i - 1; k >= 0 && text[k] !== "\n"; k--) {
+    if (!/\s/.test(text[k])) return false
+  }
+  return true
+}
+
 
 function scanWordEnd(text, start) {
   let j = start + 1
@@ -212,7 +221,7 @@ function analyzeJsBlanking(text) {
       last = { type: "value" }
       continue
     }
-    if (c === "/" && regexAllowedAfter(last)) {
+    if (c === "/" && (regexAllowedAfter(last) || lineStartAfterBlockClose(text, i, last))) {
       const end = scanJsRegexEnd(text, i)
       if (end !== -1) {
         blank(i + 1, end)
@@ -227,7 +236,7 @@ function analyzeJsBlanking(text) {
       last = { type: "value" }
       continue
     }
-    if ([")", "]", "}"].includes(c)) last = { type: "value" }
+    if ([")", "]", "}"].includes(c)) last = { type: "value", ch: c }
     else last = { type: "punct", ch: c }
     i++
   }
@@ -242,12 +251,105 @@ export function detectJsBlankerDesync(text) {
   return analyzeJsBlanking(text).desync
 }
 
+// PEP 701: f-string expression regions are real code, so blanking keeps their brackets visible for continuation
+function pyFStringPrefixAt(text, quoteIdx) {
+  let j = quoteIdx - 1
+  let prefix = ""
+  while (j >= 0 && /[rRbBfF]/.test(text[j]) && prefix.length < 2) {
+    prefix = text[j] + prefix
+    j--
+  }
+  if (prefix === "" || !/[fF]/.test(prefix)) return false
+  return !/[\w]/.test(text[j] ?? "")
+}
+
+function scanPyFStringEnd(text, start, quote, triple, exprSpans, blankSpans) {
+  const n = text.length
+  let i = start + (triple ? 3 : 1)
+  const scanStringEnd = (pos) => {
+    const q = text[pos]
+    const isTriple = text.slice(pos, pos + 3) === q.repeat(3)
+    const bodyStart = pos + (isTriple ? 3 : 1)
+    if (pyFStringPrefixAt(text, pos)) {
+      return scanPyFStringEnd(text, pos, q, isTriple, exprSpans, blankSpans)
+    }
+    let k = bodyStart
+    while (k < n) {
+      if (text[k] === "\\") k += 2
+      else if (isTriple && text.slice(k, k + 3) === q.repeat(3)) {
+        blankSpans.push([bodyStart, k])
+        return k + 3
+      } else if (!isTriple && text[k] === q) {
+        blankSpans.push([bodyStart, k])
+        return k + 1
+      } else if (!isTriple && text[k] === "\n") {
+        blankSpans.push([bodyStart, k])
+        return k
+      } else k++
+    }
+    blankSpans.push([bodyStart, k])
+    return k
+  }
+  let litStart = i
+  const flushLiteral = (to) => {
+    if (to > litStart) blankSpans.push([litStart, to])
+  }
+  while (i < n) {
+    const c = text[i]
+    if (c === "\\") { i += 2; continue }
+    if (triple && text.slice(i, i + 3) === quote.repeat(3)) {
+      flushLiteral(i)
+      return i + 3
+    }
+    if (!triple && c === quote) {
+      flushLiteral(i)
+      return i + 1
+    }
+    if (!triple && c === "\n") {
+      flushLiteral(i)
+      return i
+    }
+    if (c === "{") {
+      if (text[i + 1] === "{") { i += 2; continue }
+      flushLiteral(i)
+      const exprStart = i
+      let depth = 0
+      let j = i + 1
+      while (j < n) {
+        const ec = text[j]
+        if (ec === '"' || ec === "'") { j = scanStringEnd(j); continue }
+        if (ec === "#") {
+          while (j < n && text[j] !== "\n") j++
+          continue
+        }
+        if (ec === "{") depth++
+        else if (ec === "}") {
+          if (depth === 0) break
+          depth--
+        }
+        j++
+      }
+      exprSpans.push([exprStart, Math.min(j + 1, n)])
+      i = Math.min(j + 1, n)
+      litStart = i
+      continue
+    }
+    if (c === "}" && text[i + 1] === "}") { i += 2; continue }
+    i++
+  }
+  flushLiteral(i)
+  return i
+}
+
 export function blankPyCommentsStrings(text) {
   const out = text.split("")
   const n = text.length
   let i = 0
   const blank = (from, to) => {
     for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "
+  }
+  const restore = (from, to) => {
+    for (let k = from; k < to; k++) out[k] = text[k]
   }
   while (i < n) {
     const c = text[i]
@@ -261,6 +363,15 @@ export function blankPyCommentsStrings(text) {
       let triple = false
       if (text.slice(i, i + 3) === c.repeat(3)) { triple = true; j = i + 3 }
       else j = i + 1
+      const isF = pyFStringPrefixAt(text, i)
+      if (isF) {
+        // literal spans never overlap expression spans, so blanking alone keeps expressions visible
+        const literalSpans = []
+        j = scanPyFStringEnd(text, i, c, triple, [], literalSpans)
+        for (const [s, e] of literalSpans) blank(s, e)
+        i = j
+        continue
+      }
       while (j < n) {
         if (text[j] === "\\") j += 2
         else if (triple && text.slice(j, j + 3) === c.repeat(3)) { j += 3; break }
@@ -277,7 +388,10 @@ export function blankPyCommentsStrings(text) {
 
 function pyTripleLineStates(text) {
   const states = [false]
+  const closeCols = new Map()
   let line = 0
+  let lineStart = 0
+  let startedInside = false
   let i = 0
   let triple = null
   while (i < text.length) {
@@ -285,12 +399,19 @@ function pyTripleLineStates(text) {
     if (c === "\n") {
       line++
       states[line] = triple !== null
+      startedInside = triple !== null
+      lineStart = i + 1
       i++
       continue
     }
     if (triple !== null) {
       if (c === "\\") i += 2
-      else if (text.slice(i, i + 3) === triple) { triple = null; i += 3 }
+      else if (text.slice(i, i + 3) === triple) {
+        // a line that opened inside the triple resumes real code after the closing delimiter: its suffix brackets count
+        if (startedInside && !closeCols.has(line)) closeCols.set(line, i + 3 - lineStart)
+        triple = null
+        i += 3
+      }
       else i++
       continue
     }
@@ -315,11 +436,21 @@ function pyTripleLineStates(text) {
     }
     i++
   }
-  return states
+  return { states, closeCols }
 }
 
-const CALLEE_RE = /\b(describe|context|suite|it|specify|test|fit|ftest|fdescribe|xit|xdescribe|xtest)((?:\s*\.\s*(?:only|skip|todo|fixme|each|concurrent|sequential|if|skipIf|runIf))*)\s*\(/g
+// blanked scan hides string contents in computed access it["only"], so the real modifier is re-read from original text
+const MODIFIER_WORDS = new Set(["only", "skip", "todo", "fixme", "each", "concurrent", "sequential", "if", "skipIf", "runIf"])
+const CALLEE_RE = /\b(describe|context|suite|it|specify|test|fit|ftest|fdescribe|xit|xdescribe|xtest)((?:\s*(?:\.\s*(?:only|skip|todo|fixme|each|concurrent|sequential|if|skipIf|runIf)|\[\s*['"`][^'"`\n]*['"`]\s*\]))*)\s*\(/g
 const FOCUSED_CALLEES = new Set(["fit", "ftest", "fdescribe"])
+
+function parseModifiers(origModText) {
+  const mods = []
+  const re = /\.\s*([A-Za-z]+)|\[\s*['"`]([A-Za-z]+)['"`]\s*\]/g
+  let mm
+  while ((mm = re.exec(origModText)) !== null) mods.push(mm[1] ?? mm[2])
+  return mods
+}
 
 function lineNoAt(text, offset) {
   let line = 1
@@ -363,10 +494,19 @@ function splitTopLevelArgs(argsScan) {
   return parts.filter((part, idx) => part !== "" || idx < parts.length - 1)
 }
 
+// A lone string/option literal carries no executable callback; any other argument shape (identifier, factory call) does
+function looksLikeCallbackArg(arg) {
+  const t = arg.trim()
+  if (t === "") return false
+  if (/^['"`{[]/.test(t)) return false
+  if (/^(?:\d|true\b|false\b|null\b|undefined\b)/.test(t)) return false
+  return true
+}
+
 function pendingTestDeclaration(callee, modifiers, args) {
   if (["xit", "xtest", "xdescribe"].includes(callee)) return true
   if (modifiers.some((mod) => ["skip", "todo", "fixme"].includes(mod))) return true
-  return args.length <= 1
+  return !args.some(looksLikeCallbackArg)
 }
 
 function topLevelCallbackPositions(argsScan) {
@@ -402,8 +542,13 @@ export function extractJsBlocks(text) {
       // member calls like regex.test(...) are never callees: test chains are rooted at bare identifiers
       if (scan[m.index - 1] === ".") continue
       const callee = m[1]
-      const modifiers = (m[2] ?? "").split(".").map((s) => s.trim()).filter((s) => s !== "")
       let openParen = m.index + m[0].length - 1
+      const origModText = text.slice(m.index + m[1].length, openParen)
+      const bracketMods = [...origModText.matchAll(/\[\s*['"`]([A-Za-z]+)['"`]\s*\]/g)].map((x) => x[1])
+      const scanBracketCount = (m[2].match(/\[/g) ?? []).length
+      // computed access with a non-modifier string is not statically a test registration
+      if (bracketMods.length !== scanBracketCount || bracketMods.some((word) => !MODIFIER_WORDS.has(word))) continue
+      const modifiers = parseModifiers(origModText)
       let closeParen = matchBalanced(scan, openParen, "(", ")")
       if (closeParen === -1) { failed++; continue }
       // .each(table)(name, fn) and conditional wrappers .if(cond)(name, fn) put the test args in a second paren group
@@ -495,7 +640,7 @@ function pyBackslashContinues(line) {
 export function extractPyBlocks(text) {
   const lines = text.replaceAll("\r\n", "\n").split("\n")
   const scan = blankPyCommentsStrings(text).split("\n")
-  const tripleLineStates = pyTripleLineStates(text.replaceAll("\r\n", "\n"))
+  const { states: tripleLineStates, closeCols: tripleCloseCols } = pyTripleLineStates(text.replaceAll("\r\n", "\n"))
   const blocks = []
   let failed = 0
   let classStack = []
@@ -539,7 +684,16 @@ export function extractPyBlocks(text) {
       while (end < lines.length) {
         const l = scan[end] ?? ""
         const inTriple = tripleLineStates[end] === true
-        if (inTriple || l.trim() === "") { end++; continue }
+        if (inTriple) {
+          const closeCol = tripleCloseCols.get(end)
+          if (closeCol !== undefined) {
+            bracketDepth = Math.max(0, bracketDepth + pyBracketDelta(l.slice(closeCol)))
+            backslashOpen = pyBackslashContinues(l)
+          }
+          end++
+          continue
+        }
+        if (l.trim() === "") { end++; continue }
         const ind = l.length - l.trimStart().length
         if (!backslashOpen && bracketDepth === 0 && ind <= indent) break
         bracketDepth = Math.max(0, bracketDepth + pyBracketDelta(l))
@@ -598,7 +752,7 @@ export function frameworkHints(text, lang) {
   return hints
 }
 
-const EXPECT_OPEN_RE = /(?<![\w$.])expect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
+const EXPECT_OPEN_RE = /(?<![\w$])expect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
 const JS_CHAIN_SEGMENT_RE = /^\s*(?:\?\s*\.|!\s*\.|\.)\s*([A-Za-z_$][\w$]*)/
 const JS_CHAIN_CALL_RE = /^\s*(?:\?\s*\.\s*|!\s*)?\(/
 const JS_MATCHER_RE = /^([A-Za-z_$][\w$]*)\s*\(/
@@ -614,7 +768,13 @@ function findParenClose(scanText, openIdx) {
 function memberAccessBefore(text, index) {
   let pos = index - 1
   while (pos >= 0 && /\s/.test(text[pos])) pos--
-  return text[pos] === "."
+  if (text[pos] !== ".") return false
+  // globalThis.expect is the canonical runner binding in globals mode, unlike obj.expect
+  let start = pos - 1
+  while (start >= 0 && /\s/.test(text[start])) start--
+  const wordEnd = start + 1
+  while (start >= 0 && /[\w$]/.test(text[start])) start--
+  return text.slice(start + 1, wordEnd) !== "globalThis"
 }
 
 // Assert atoms are sliced from the original text: blanked strings would equate different literals.

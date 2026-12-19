@@ -1,56 +1,68 @@
 [
-  {
-    "name": "pos-it-only",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it.only(\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "pos-describe-only",
-    "rel": "cart.spec.ts",
-    "positive": true,
-    "text": "describe.only(\"cart\", () => {\n  it(\"adds\", () => {\n    expect(1).toBe(1 + 0)\n  })\n})\n"
-  },
-  {
-    "name": "pos-fit-fdescribe",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "fdescribe(\"cart\", () => {\n  fit(\"adds\", () => {\n    expect(cart.total()).toBe(42)\n  })\n})\n"
-  },
-  {
-    "name": "neg-plain-it",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-only-in-string-literal",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"explains it.only usage\", () => {\n  const doc = \"use it.only( for debugging\"\n  expect(doc.length).toBeGreaterThan(3)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-commented-out-only",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "// it.only(\"disabled debug\", () => {\n//   expect(true).toBe(true)\n// })\nit(\"real\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-only-in-non-test-file",
-    "rel": "src/util.js",
-    "positive": false,
-    "text": "export function run() {\n  return helpers.only(\"x\")\n}\n"
-  },
-  {
-    "name": "neg-skip-is-not-focus",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it.skip(\"flaky\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-only-as-method-name",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"uses helper\", () => {\n  const result = helpers.only(\"x\")\n  expect(result).toBe(\"x\")\n})\n"
-  }
+ {
+  "name": "pos-it-only",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it.only(\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "pos-describe-only",
+  "rel": "cart.spec.ts",
+  "positive": true,
+  "text": "describe.only(\"cart\", () => {\n  it(\"adds\", () => {\n    expect(1).toBe(1 + 0)\n  })\n})\n"
+ },
+ {
+  "name": "pos-fit-fdescribe",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "fdescribe(\"cart\", () => {\n  fit(\"adds\", () => {\n    expect(cart.total()).toBe(42)\n  })\n})\n"
+ },
+ {
+  "name": "neg-plain-it",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-only-in-string-literal",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"explains it.only usage\", () => {\n  const doc = \"use it.only( for debugging\"\n  expect(doc.length).toBeGreaterThan(3)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-commented-out-only",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "// it.only(\"disabled debug\", () => {\n//   expect(true).toBe(true)\n// })\nit(\"real\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-only-in-non-test-file",
+  "rel": "src/util.js",
+  "positive": false,
+  "text": "export function run() {\n  return helpers.only(\"x\")\n}\n"
+ },
+ {
+  "name": "neg-skip-is-not-focus",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it.skip(\"flaky\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-only-as-method-name",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"uses helper\", () => {\n  const result = helpers.only(\"x\")\n  expect(result).toBe(\"x\")\n})\n"
+ },
+ {
+  "name": "pos-computed-only",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it[\"only\"](\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-computed-unknown-string",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it[\"foo\"](\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ }
 ]

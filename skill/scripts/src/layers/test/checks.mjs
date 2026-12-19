@@ -53,8 +53,8 @@ const PY_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)_[a-z]\w
 // RTL throwing lookups count as assertion evidence even when unused; see TECH_DEBT
 const JS_RTL_THROWING_QUERY_RE = /\b(?:screen|within\s*\([^)]*\))\s*\.\s*(?:get|find)By[A-Z]\w*\s*\(/
 const JS_SCREEN_FIND_BY_RE = /(?<![\w$.])screen\s*\.\s*findBy[A-Z]\w*\s*\(/g
-const EXPECT_ASSERTIONS_RE = /(?<![\w$.])expect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
-const EXPECT_ASSERTION_COUNT_RE = /(?<![\w$.])expect\s*\.\s*assertions\s*\(\s*([^),\s]+)/
+const EXPECT_ASSERTIONS_RE = /(?<![\w$])expect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
+const EXPECT_ASSERTION_COUNT_RE = /(?<![\w$])expect\s*\.\s*assertions\s*\(\s*([^),\s]+)/
 // Longest names first plus the lookahead guard prevent assert_called prefix backtracking into longer mock assertions
 const PY_BARE_MOCK_ASSERT_RE = /\.(assert_called_once_with|assert_called_once|assert_called_with|assert_not_called|assert_any_call|assert_has_calls|assert_called)(?![\w]|\s*\()/
 const JS_STORED_EXPECT_RE = /\b(?:const|let|var)\s+[\w$]+\s*=\s*expect\s*\(/
@@ -259,11 +259,15 @@ function pyTautologyReason(a) {
     return null
   }
   if (a.kind !== "unittest") return null
-  const m = /^\s*self\s*\.\s*(assertTrue|assertEqual|assertIs)\s*\(/.exec(original)
+  const m = /^\s*self\s*\.\s*(assertTrue|assertFalse|assertEqual|assertIs)\s*\(/.exec(original)
   if (m === null) return null
   const inner = pyParenInner(original, m[0].length - 1)
   const args = splitPyTopLevelCommas(inner)
   if (m[1] === "assertTrue" && /^(?:True|1)$/.test(stripPyOuterParens(args[0] ?? ""))) return "self.assertTrue constant literal is always green"
+  if ((m[1] === "assertTrue" || m[1] === "assertFalse")) {
+    const comparison = splitPyComparison(args[0] ?? "")
+    if (comparison !== null && samePyAtom(comparison[0], comparison[1])) return `self.${m[1]} of a same-atom comparison has a predetermined outcome`
+  }
   if ((m[1] === "assertEqual" || m[1] === "assertIs") && args.length >= 2 && samePyAtom(args[0], args[1])) return `self.${m[1]} compares a value with itself`
   return null
 }
@@ -351,6 +355,8 @@ function escapeRegExp(s) {
 function asyncAssertionHeld(scanFull, block, a) {
   const before = scanFull.slice(Math.max(block.bodyOpen, a.offset - 180), a.offset)
   if (/(?:\bawait|\breturn)\s*$/.test(before)) return true
+  // direct element of an awaited/returned aggregation is held: await Promise.all([screen.findBy*(...)])
+  if (/\b(?:await|return)\s+Promise\s*\.\s*(?:all|allSettled)\s*\(\s*\[[^\]]*$/.test(before)) return true
   // expression-body arrow tests return their body implicitly: it("x", () => expect(p).rejects...)
   if (scanFull[block.bodyOpen] !== "{" && /^[\s(]*$/.test(scanFull.slice(block.bodyOpen, a.offset))) return true
   const assign = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)(?:\s*:\s*[^=;]+)?\s*=\s*$/.exec(before)
@@ -409,7 +415,13 @@ function fixedSleepHits(block, lang) {
 function memberAccessBefore(text, index) {
   let pos = index - 1
   while (pos >= 0 && /\s/.test(text[pos])) pos--
-  return text[pos] === "."
+  if (text[pos] !== ".") return false
+  // globalThis.expect is the canonical runner binding in globals mode, unlike obj.expect
+  let start = pos - 1
+  while (start >= 0 && /\s/.test(text[start])) start--
+  const wordEnd = start + 1
+  while (start >= 0 && /[\w$]/.test(text[start])) start--
+  return text.slice(start + 1, wordEnd) !== "globalThis"
 }
 
 function nonMemberRegexTest(re, text) {
@@ -653,9 +665,10 @@ export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null
     coverage.extractedBlocks += extractedTestBlocks
     coverage.unextractedBlocks += analysis.blocks.filter((b) => b.extracted === false).length
     coverage.pendingBlocks += analysis.blocks.filter((b) => b.pending === true).length
-    const unresolved = analysis.blocks.filter((b) => b.unresolved === true).length
+    const unresolvedBlocks = analysis.blocks.filter((b) => b.unresolved === true)
+    const unresolved = unresolvedBlocks.length
     coverage.unresolvedBlocks += unresolved
-    if (unresolved > 0) coverage.unresolvedBlockFiles.push({ rel, count: unresolved })
+    if (unresolved > 0) coverage.unresolvedBlockFiles.push({ rel, count: unresolved, lines: unresolvedBlocks.map((b) => b.startLine) })
     coverage.failedBlocks += analysis.failed
     if (analysis.failed > 0) coverage.failedBlockFiles.push({ rel, count: analysis.failed })
     const signals = runnerSignals(text, analysis.lang)
@@ -692,7 +705,7 @@ export function emitTestCoverageWarning(coverage) {
     emitScanWarning("test-unextracted", message, String(n))
   }
   if (coverage.unresolvedBlocks > 0) {
-    const sample = coverage.unresolvedBlockFiles.slice(0, 5).map((f) => f.rel).join(", ")
+    const sample = coverage.unresolvedBlockFiles.slice(0, 5).map((f) => `${f.rel}:${(f.lines ?? []).join("+")}`).join(", ")
     const message =
       currentLang() === "en"
         ? `slop-gate: ${coverage.unresolvedBlocks} executable test callback(s) are not inline-extractable (${sample}) — bodies are outside rule coverage`

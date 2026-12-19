@@ -1,140 +1,152 @@
 [
-  {
-    "name": "pos-unawaited-rejects-tothrow",
-    "rel": "async.test.js",
-    "positive": true,
-    "text": "it(\"rejects\", async () => {\n  expect(boom()).rejects.toThrow(\"boom\")\n})\n"
-  },
-  {
-    "name": "pos-unawaited-resolves-value",
-    "rel": "async.test.js",
-    "positive": true,
-    "text": "it(\"resolves\", async () => {\n  expect(loadTotal()).resolves.toBe(42)\n})\n"
-  },
-  {
-    "name": "pos-unawaited-negated-rejects",
-    "rel": "async.spec.ts",
-    "positive": true,
-    "text": "test(\"does not reject\", async () => {\n  expect(load()).not.rejects.toThrow()\n})\n"
-  },
-  {
-    "name": "pos-expect-inside-settimeout-callback",
-    "rel": "async.test.js",
-    "positive": true,
-    "text": "it(\"eventually updates\", () => {\n  start()\n  setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n  }, 100)\n})\n"
-  },
-  {
-    "name": "pos-expect-inside-multiline-setinterval-callback",
-    "rel": "async.test.js",
-    "positive": true,
-    "text": "it(\"polls\", () => {\n  const timer = setInterval(function () {\n    expect(status()).toBe(\"ready\")\n    clearInterval(timer)\n  }, 50)\n})\n"
-  },
-  {
-    "name": "neg-awaited-rejects",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"rejects\", async () => {\n  await expect(boom()).rejects.toThrow(\"boom\")\n})\n"
-  },
-  {
-    "name": "neg-returned-resolves",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"resolves\", () => {\n  return expect(loadTotal()).resolves.toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-stored-promise-then-awaited",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"rejects\", async () => {\n  const p = expect(boom()).rejects\n  await p\n})\n"
-  },
-  {
-    "name": "neg-adversarial-stored-matcher-promise-then-awaited",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"rejects\", async () => {\n  const p = expect(boom()).rejects.toThrow(\"boom\")\n  await p\n})\n"
-  },
-  {
-    "name": "neg-adversarial-vi-fake-timers",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "vi.useFakeTimers()\nit(\"eventually updates\", () => {\n  start()\n  setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n  }, 100)\n  vi.advanceTimersByTime(100)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-done-callback-holds-test",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"eventually updates\", (done) => {\n  start()\n  setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n    done()\n  }, 100)\n})\n"
-  },
-  {
-    "name": "neg-synchronous-expect-no-async-modifier",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"totals\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-timer-callback-has-no-expect",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"schedules work\", () => {\n  setTimeout(() => {\n    markReady()\n  }, 100)\n  expect(scheduled()).toBe(true)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-expression-body-arrow-returns-chain",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"rejects\", () => expect(boom()).rejects.toThrow(\"boom\"))\n"
-  },
-  {
-    "name": "neg-adversarial-awaited-promise-timer-callback",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) => setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n    resolve()\n  }, 100))\n})\n"
-  },
-  {
-    "name": "neg-adversarial-awaited-multiline-promise-timer",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) =>\n    setTimeout(() => {\n      expect(status()).toBe(\"ready\")\n      resolve()\n    }, 100))\n})\n"
-  },
-  {
-    "name": "pos-unawaited-expect-poll",
-    "rel": "async.test.js",
-    "positive": true,
-    "text": "it(\"polls\", async () => {\n  expect.poll(() => cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "pos-unawaited-expect-element",
-    "rel": "async.test.js",
-    "positive": true,
-    "text": "it(\"renders\", async () => {\n  expect.element(totalElement).toBeVisible()\n})\n"
-  },
-  {
-    "name": "pos-unawaited-screen-findby",
-    "rel": "ui.test.jsx",
-    "positive": true,
-    "text": "it(\"renders\", async () => {\n  renderCart()\n  screen.findByRole(\"button\")\n})\n"
-  },
-  {
-    "name": "neg-awaited-expect-poll",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"polls\", async () => {\n  await expect.poll(() => cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-awaited-expect-element",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"renders\", async () => {\n  await expect.element(totalElement).toBeVisible()\n})\n"
-  },
-  {
-    "name": "neg-awaited-screen-findby",
-    "rel": "ui.test.jsx",
-    "positive": false,
-    "text": "it(\"renders\", async () => {\n  renderCart()\n  await screen.findByRole(\"button\")\n})\n"
-  },
-  {
-    "name": "neg-returned-screen-findby",
-    "rel": "ui.test.jsx",
-    "positive": false,
-    "text": "it(\"renders\", async () => {\n  renderCart()\n  return screen.findByRole(\"button\")\n})\n"
-  }
+ {
+  "name": "pos-unawaited-rejects-tothrow",
+  "rel": "async.test.js",
+  "positive": true,
+  "text": "it(\"rejects\", async () => {\n  expect(boom()).rejects.toThrow(\"boom\")\n})\n"
+ },
+ {
+  "name": "pos-unawaited-resolves-value",
+  "rel": "async.test.js",
+  "positive": true,
+  "text": "it(\"resolves\", async () => {\n  expect(loadTotal()).resolves.toBe(42)\n})\n"
+ },
+ {
+  "name": "pos-unawaited-negated-rejects",
+  "rel": "async.spec.ts",
+  "positive": true,
+  "text": "test(\"does not reject\", async () => {\n  expect(load()).not.rejects.toThrow()\n})\n"
+ },
+ {
+  "name": "pos-expect-inside-settimeout-callback",
+  "rel": "async.test.js",
+  "positive": true,
+  "text": "it(\"eventually updates\", () => {\n  start()\n  setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n  }, 100)\n})\n"
+ },
+ {
+  "name": "pos-expect-inside-multiline-setinterval-callback",
+  "rel": "async.test.js",
+  "positive": true,
+  "text": "it(\"polls\", () => {\n  const timer = setInterval(function () {\n    expect(status()).toBe(\"ready\")\n    clearInterval(timer)\n  }, 50)\n})\n"
+ },
+ {
+  "name": "neg-awaited-rejects",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"rejects\", async () => {\n  await expect(boom()).rejects.toThrow(\"boom\")\n})\n"
+ },
+ {
+  "name": "neg-returned-resolves",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"resolves\", () => {\n  return expect(loadTotal()).resolves.toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-stored-promise-then-awaited",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"rejects\", async () => {\n  const p = expect(boom()).rejects\n  await p\n})\n"
+ },
+ {
+  "name": "neg-adversarial-stored-matcher-promise-then-awaited",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"rejects\", async () => {\n  const p = expect(boom()).rejects.toThrow(\"boom\")\n  await p\n})\n"
+ },
+ {
+  "name": "neg-adversarial-vi-fake-timers",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "vi.useFakeTimers()\nit(\"eventually updates\", () => {\n  start()\n  setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n  }, 100)\n  vi.advanceTimersByTime(100)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-done-callback-holds-test",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"eventually updates\", (done) => {\n  start()\n  setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n    done()\n  }, 100)\n})\n"
+ },
+ {
+  "name": "neg-synchronous-expect-no-async-modifier",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"totals\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-timer-callback-has-no-expect",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"schedules work\", () => {\n  setTimeout(() => {\n    markReady()\n  }, 100)\n  expect(scheduled()).toBe(true)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-expression-body-arrow-returns-chain",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"rejects\", () => expect(boom()).rejects.toThrow(\"boom\"))\n"
+ },
+ {
+  "name": "neg-adversarial-awaited-promise-timer-callback",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) => setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n    resolve()\n  }, 100))\n})\n"
+ },
+ {
+  "name": "neg-adversarial-awaited-multiline-promise-timer",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) =>\n    setTimeout(() => {\n      expect(status()).toBe(\"ready\")\n      resolve()\n    }, 100))\n})\n"
+ },
+ {
+  "name": "pos-unawaited-expect-poll",
+  "rel": "async.test.js",
+  "positive": true,
+  "text": "it(\"polls\", async () => {\n  expect.poll(() => cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "pos-unawaited-expect-element",
+  "rel": "async.test.js",
+  "positive": true,
+  "text": "it(\"renders\", async () => {\n  expect.element(totalElement).toBeVisible()\n})\n"
+ },
+ {
+  "name": "pos-unawaited-screen-findby",
+  "rel": "ui.test.jsx",
+  "positive": true,
+  "text": "it(\"renders\", async () => {\n  renderCart()\n  screen.findByRole(\"button\")\n})\n"
+ },
+ {
+  "name": "neg-awaited-expect-poll",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"polls\", async () => {\n  await expect.poll(() => cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-awaited-expect-element",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"renders\", async () => {\n  await expect.element(totalElement).toBeVisible()\n})\n"
+ },
+ {
+  "name": "neg-awaited-screen-findby",
+  "rel": "ui.test.jsx",
+  "positive": false,
+  "text": "it(\"renders\", async () => {\n  renderCart()\n  await screen.findByRole(\"button\")\n})\n"
+ },
+ {
+  "name": "neg-returned-screen-findby",
+  "rel": "ui.test.jsx",
+  "positive": false,
+  "text": "it(\"renders\", async () => {\n  renderCart()\n  return screen.findByRole(\"button\")\n})\n"
+ },
+ {
+  "name": "neg-promise-all-direct-await",
+  "rel": "a.test.jsx",
+  "positive": false,
+  "text": "it(\"x\", async () => {\n  await Promise.all([screen.findByText(\"total\")])\n})\n"
+ },
+ {
+  "name": "pos-promise-all-unawaited",
+  "rel": "a.test.jsx",
+  "positive": true,
+  "text": "it(\"x\", async () => {\n  Promise.all([expect(boom()).rejects.toThrow(\"x\")])\n})\n"
+ }
 ]
