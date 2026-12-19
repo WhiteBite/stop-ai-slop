@@ -61,9 +61,26 @@ export function sanitizeQuotedSnippet(text, maxLen = 80) {
   return capSnippet(collapseSnippet(text), maxLen)
 }
 
+// Post-cap invariant: truncation manufactures instructions out of glued suffixes; final bytes are re-scanned, skipping token-shaped spans.
+export function neutralizeCapOutput(capped) {
+  let out = capped
+  for (let iteration = 0; iteration < 10; iteration++) {
+    const spans = originalInjectionSpans(out).filter((span) => !isRedactedTokenLiteral(out.slice(span.start, span.end)))
+    if (spans.length === 0) return out
+    let next = ""
+    let cursor = 0
+    for (const { start, end } of spans) {
+      next += out.slice(cursor, start) + REDACTED_TOKEN
+      cursor = end
+    }
+    out = next + out.slice(cursor)
+  }
+  return REDACTED_TOKEN
+}
+
 // Untrusted text is redacted before capping so truncation cannot cut a match into a surviving instruction prefix.
 function redactSanitizedSnippet(text, maxLen) {
-  return capSnippet(redactInjection(collapseSnippet(text)), maxLen)
+  return neutralizeCapOutput(capSnippet(redactInjection(collapseSnippet(text)), maxLen))
 }
 
 // Repo-controlled paths reach every output channel unsanitized otherwise: filenames can carry ANSI escapes and injection text.
@@ -118,6 +135,7 @@ const MATH_HOLE_ALIASES = new Map(
 function foldCp(cp, preserveFullwidthUnderscore = false) {
   if (cp < 0x80) return String.fromCharCode(cp)
   if (cp >= 0x0300 && cp <= 0x036f) return ""
+  if (cp === 0x00ad || (cp >= 0xfe00 && cp <= 0xfe0f)) return ""
   if (
     cp === 0x00b2 ||
     cp === 0x00b3 ||
@@ -162,8 +180,11 @@ function producesAsciiWord(cp) {
   return true
 }
 
+// Fillers are space-folded in pass one for inter-word text, dropped in pass two for intra-word gluing.
+const FILLER_CPS = new Set([0x115f, 0x1160, 0x180e, 0x2800, 0x3164, 0xffa0])
+
 // owners[i] is the original UTF-16 span producing folded unit i; expansion units share the same owner.
-function foldWithMap(s) {
+function foldWithMap(s, fillerMode = "space") {
   const elems = []
   for (let i = 0; i < s.length;) {
     let cp = s.charCodeAt(i)
@@ -185,23 +206,13 @@ function foldWithMap(s) {
     const [cp, start, len] = elems[index]
     const preserveUnderscore =
       cp === 0xff3f && index > 0 && index + 1 < elems.length && producesAsciiWord(elems[index - 1][0]) && producesAsciiWord(elems[index + 1][0])
-    const out = foldCp(cp, preserveUnderscore)
+    let out = foldCp(cp, preserveUnderscore)
+    if (fillerMode === "drop" && FILLER_CPS.has(cp)) out = ""
     if (out.length === 0) dropped.push([start, start + len])
     for (let j = 0; j < out.length; j++) owners.push([start, start + len])
     folded += out
   }
   return { folded, owners, dropped }
-}
-
-function mergeSpans(spans) {
-  spans.sort((a, b) => a[0] - b[0])
-  const merged = []
-  for (const span of spans) {
-    const last = merged[merged.length - 1]
-    if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1])
-    else merged.push([...span])
-  }
-  return merged
 }
 
 function injectionMatches(folded) {
@@ -218,10 +229,6 @@ function injectionMatches(folded) {
     }
   }
   return spans
-}
-
-function injectionSpans(folded) {
-  return mergeSpans(injectionMatches(folded))
 }
 
 function expandDroppedEdges(start, end, dropped) {
@@ -259,22 +266,25 @@ function mergeOriginalSpans(spans) {
 
 // Token-spoof classification uses the unexpanded core span; dropped edge noise is cut but cannot alter that decision.
 function originalInjectionSpans(s) {
-  const { folded, owners, dropped } = foldWithMap(s)
-  const mapped = injectionMatches(folded).map(([start, end]) => {
-    const coreStart = owners[start][0]
-    const coreEnd = owners[end - 1][1]
-    const [expandedStart, expandedEnd] = expandDroppedEdges(coreStart, coreEnd, dropped)
-    return {
-      start: expandedStart,
-      end: expandedEnd,
-      literal: isRedactedTokenLiteral(s.slice(coreStart, coreEnd)),
+  const mapped = []
+  for (const fillerMode of ["space", "drop"]) {
+    const { folded, owners, dropped } = foldWithMap(s, fillerMode)
+    for (const [start, end] of injectionMatches(folded)) {
+      const coreStart = owners[start][0]
+      const coreEnd = owners[end - 1][1]
+      const [expandedStart, expandedEnd] = expandDroppedEdges(coreStart, coreEnd, dropped)
+      mapped.push({
+        start: expandedStart,
+        end: expandedEnd,
+        literal: isRedactedTokenLiteral(s.slice(coreStart, coreEnd)),
+      })
     }
-  })
+  }
   return mergeOriginalSpans(mapped)
 }
 
 function injectionMatchCount(text) {
-  return injectionSpans(foldWithMap(text).folded).length
+  return originalInjectionSpans(text).length
 }
 
 export const REDACTED_TOKEN = "‹redacted›"
@@ -321,7 +331,7 @@ export function sanitizeLinesUntrusted(lines, maxLen = 60) {
   if (piped === "") return ""
   const logical = collapseSnippet(lines.map((line) => line.replace(/^[\s/\\*#;]+/, "")).join(" "))
   if (injectionMatchCount(logical) > injectionMatchCount(piped)) return REDACTED_TOKEN
-  return capSnippet(redactInjection(piped), maxLen).replaceAll("«", "(").replaceAll("»", ")")
+  return neutralizeCapOutput(capSnippet(redactInjection(piped), maxLen)).replaceAll("«", "(").replaceAll("»", ")")
 }
 
 export function sortedFindings(findings) {

@@ -4,6 +4,13 @@ import { PROFILES, profileFor } from "../profiles.mjs"
 import { planFixes } from "./fix.mjs"
 import { mergeFixPlans, planProseFixes } from "../layers/prose/autofix.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
+import { redactInjection, sanitizeRepoPath, stripControlChars } from "../runtime/report.mjs"
+
+// from/to are repo-controlled lines in an agent-consumed channel: strip controls, redact instruction-shaped text.
+function safeFixField(value) {
+  if (typeof value !== "string") return value
+  return redactInjection(stripControlChars(value))
+}
 
 export function fixSuggestions(root, findings) {
   const byRel = new Map()
@@ -31,11 +38,11 @@ export function fixSuggestions(root, findings) {
           }
           run.push(lines[ln - 1])
         }
-        if (run.length > 0) out.push({ file: rel, line: f.lineNo, rule: f.rule, kind: "delete-run", from: run.join("\n"), to: null })
+        if (run.length > 0) out.push({ file: sanitizeRepoPath(rel), line: f.lineNo, rule: f.rule, kind: "delete-run", from: safeFixField(run.join("\n")), to: null })
       } else if (plan.removed.has(f.lineNo)) {
-        out.push({ file: rel, line: f.lineNo, rule: f.rule, kind: "delete-line", from: lines[f.lineNo - 1], to: null })
+        out.push({ file: sanitizeRepoPath(rel), line: f.lineNo, rule: f.rule, kind: "delete-line", from: safeFixField(lines[f.lineNo - 1]), to: null })
       } else if (plan.replaced.has(f.lineNo) && plan.replaced.get(f.lineNo) !== lines[f.lineNo - 1]) {
-        out.push({ file: rel, line: f.lineNo, rule: f.rule, kind: "replace-line", from: lines[f.lineNo - 1], to: plan.replaced.get(f.lineNo) })
+        out.push({ file: sanitizeRepoPath(rel), line: f.lineNo, rule: f.rule, kind: "replace-line", from: safeFixField(lines[f.lineNo - 1]), to: safeFixField(plan.replaced.get(f.lineNo)) })
       }
     }
   }

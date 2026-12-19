@@ -398,6 +398,8 @@ fn fold_cp(cp: u32, preserve_fullwidth_underscore: bool) -> FoldOut {
         return FoldOut::one(cp as u16);
     }
     if (0x0300..=0x036f).contains(&cp)
+        || cp == 0x00ad
+        || (0xfe00..=0xfe0f).contains(&cp)
         || cp == 0x00b2
         || cp == 0x00b3
         || cp == 0x00b9
@@ -468,8 +470,16 @@ fn produces_ascii_word(cp: u32) -> bool {
             .all(|unit| matches!(*unit, 48..=57 | 65..=90 | 97..=122 | 95))
 }
 
+// Fillers are space-folded in pass one for inter-word text, dropped in pass two for intra-word gluing.
+fn is_filler_cp(cp: u32) -> bool {
+    matches!(cp, 0x115f | 0x1160 | 0x180e | 0x2800 | 0x3164 | 0xffa0)
+}
+
 // owners[i] is the original UTF-16 span producing folded unit i; expansion units share the same owner.
-fn fold_units(units: &[u16]) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+fn fold_units_mode(
+    units: &[u16],
+    filler_drop: bool,
+) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
     let mut elems = Vec::new();
     let mut i = 0;
     while i < units.len() {
@@ -498,7 +508,11 @@ fn fold_units(units: &[u16]) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usiz
             && index + 1 < elems.len()
             && produces_ascii_word(elems[index - 1].0)
             && produces_ascii_word(elems[index + 1].0);
-        let out = fold_cp(cp, preserve_underscore);
+        let out = if filler_drop && is_filler_cp(cp) {
+            FoldOut::empty()
+        } else {
+            fold_cp(cp, preserve_underscore)
+        };
         if out.len == 0 {
             dropped.push((start, start + len));
         }
@@ -508,21 +522,6 @@ fn fold_units(units: &[u16]) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usiz
         }
     }
     (folded, owners, dropped)
-}
-
-fn merge_spans(mut spans: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
-    spans.sort();
-    let mut merged: Vec<(usize, usize)> = Vec::new();
-    for (start, end) in spans {
-        if let Some(last) = merged.last_mut() {
-            if start <= last.1 {
-                last.1 = last.1.max(end);
-                continue;
-            }
-        }
-        merged.push((start, end));
-    }
-    merged
 }
 
 fn injection_matches(folded_units: &[u16]) -> Vec<(usize, usize)> {
@@ -535,10 +534,6 @@ fn injection_matches(folded_units: &[u16]) -> Vec<(usize, usize)> {
         }
     }
     spans
-}
-
-fn injection_spans(folded_units: &[u16]) -> Vec<(usize, usize)> {
-    merge_spans(injection_matches(folded_units))
 }
 
 fn expand_dropped_edges(
@@ -579,22 +574,26 @@ fn merge_original_spans(mut spans: Vec<(usize, usize, bool)>) -> Vec<(usize, usi
     merged
 }
 
+fn fold_units(units: &[u16]) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+    fold_units_mode(units, false)
+}
+
 // Token-spoof classification uses the unexpanded core span; dropped edge noise is cut but cannot alter that decision.
 fn original_injection_spans(units: &[u16]) -> Vec<(usize, usize, bool)> {
-    let (folded, owners, dropped) = fold_units(units);
-    let mapped = injection_matches(&folded)
-        .into_iter()
-        .map(|(start, end)| {
+    let mut mapped = Vec::new();
+    for filler_drop in [false, true] {
+        let (folded, owners, dropped) = fold_units_mode(units, filler_drop);
+        for (start, end) in injection_matches(&folded) {
             let core_start = owners[start].0;
             let core_end = owners[end - 1].1;
             let (expanded_start, expanded_end) = expand_dropped_edges(core_start, core_end, &dropped);
-            (
+            mapped.push((
                 expanded_start,
                 expanded_end,
                 is_redacted_token(&units[core_start..core_end]),
-            )
-        })
-        .collect();
+            ));
+        }
+    }
     merge_original_spans(mapped)
 }
 
@@ -653,9 +652,34 @@ pub fn redact_injection(text: &str) -> String {
     lossy_units(&redact_injection_units(text.encode_utf16().collect()))
 }
 
+// Post-cap invariant: truncation manufactures instructions out of glued suffixes; final units are re-scanned, skipping token-shaped spans.
+fn neutralize_cap_output_units(units: &[u16]) -> Vec<u16> {
+    let token: Vec<u16> = REDACTED_TOKEN.encode_utf16().collect();
+    let mut out: Vec<u16> = units.to_vec();
+    for _ in 0..10 {
+        let spans: Vec<(usize, usize, bool)> = original_injection_spans(&out)
+            .into_iter()
+            .filter(|(start, end, _)| !is_redacted_token(&out[*start..*end]))
+            .collect();
+        if spans.is_empty() {
+            return out;
+        }
+        let mut next: Vec<u16> = Vec::new();
+        let mut cursor = 0;
+        for (start, end, _) in spans {
+            next.extend_from_slice(&out[cursor..start]);
+            next.extend_from_slice(&token);
+            cursor = end;
+        }
+        next.extend_from_slice(&out[cursor..]);
+        out = next;
+    }
+    token
+}
+
 // Untrusted text is redacted before capping so truncation cannot cut a match into a surviving instruction prefix.
 fn redacted_sanitized_units(text: &str, max_len: usize) -> Vec<u16> {
-    cap_units(redact_injection_units(collapse_units(text)), max_len)
+    neutralize_cap_output_units(&cap_units(redact_injection_units(collapse_units(text)), max_len))
 }
 
 fn redacted_snippet(text: &str, max_len: usize) -> String {
@@ -684,8 +708,7 @@ fn sanitize_untrusted_inner_units(text: &str, max_len: usize) -> Vec<u16> {
 }
 
 fn injection_match_count_units(units: &[u16]) -> usize {
-    let (folded, _, _) = fold_units(units);
-    injection_spans(&folded).len()
+    original_injection_spans(units).len()
 }
 
 // Split-attack closure: more matches in the de-markered space-joined text than piped = redact whole snippet.
@@ -708,7 +731,7 @@ pub fn sanitize_lines_untrusted(lines: &[String], max_len: usize) -> String {
     if injection_match_count_units(&logical) > injection_match_count_units(&piped) {
         return REDACTED_TOKEN.to_owned();
     }
-    let mut units = cap_units(redact_injection_units(piped), max_len);
+    let mut units = neutralize_cap_output_units(&cap_units(redact_injection_units(piped), max_len));
     flatten_guillemets_units(&mut units);
     lossy_units(&units)
 }
@@ -1310,6 +1333,7 @@ mod tests {
                     &input.split('\n').map(str::to_owned).collect::<Vec<_>>(),
                     max_len,
                 ),
+                "path" => crate::lossy_units(&crate::sanitize_repo_path_units(&input, max_len)),
                 op => panic!("unknown oracle op {op}"),
             };
             assert_eq!(actual, decode_hex(fields[4]), "{}", fields[0]);

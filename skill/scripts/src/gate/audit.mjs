@@ -1,7 +1,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { T } from "../runtime/i18n.mjs"
-import { sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { sanitizeQuotedSnippet, sanitizeRepoPath } from "../runtime/report.mjs"
 import { readAuxText, writeAuxText } from "../ops/file-state/aux-text.mjs"
 import { parseHookObject } from "./json.mjs"
 
@@ -64,7 +64,7 @@ export function cmdAudit(limit) {
   if (Object.keys(unevalByTool).length > 0) console.log(T("auditUnevaluatedByTool", Object.entries(unevalByTool).map(([k, v]) => `${k}: ${v}`).join(", ")))
   for (const e of entries.slice(-limit)) {
     const rules = Array.isArray(e.rules) && e.rules.length > 0 ? ` [${e.rules.map((rule) => clean(rule)).join(",")}]` : ""
-    console.log(`${clean(e.ts)} ${clean(e.verdict ?? e.event)} ${clean(e.tool)} ${clean(e.filePath)}${rules}`)
+    console.log(`${clean(e.ts)} ${clean(e.verdict ?? e.event)} ${clean(e.tool)} ${sanitizeRepoPath(e.filePath ?? "")}${rules}`)
   }
   return 0
 }
