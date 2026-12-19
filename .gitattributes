@@ -9,3 +9,5 @@
 *.pdf binary
 
 crates/slop-prose/vendor/node-zlib/trees.h -whitespace
+
+llms-full.txt linguist-generated
