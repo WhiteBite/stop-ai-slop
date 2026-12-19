@@ -501,7 +501,7 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     writeFileSync(join(repo, "heritage.test.js"), 'it("x", () => {\n  const c = class extends { valueOf() { return 4 } } {}\n  /}/.test(s)\n  expect(real()).toBe(1)\n})\n')
     writeFileSync(join(repo, "uescape.test.js"), 'it("x", () => {\n\\u0061bc: {\n  run()\n}\n/}/.test(s)\nexpect(real()).toBe(1)\n})\n')
     const scan = runCli([".", "--lang", "en"], repo)
-    const degraded = ["routine.test.js", "class.test.js", "label.test.js", "invalidregex.test.js", "arrowclose.test.js", "heritage.test.js", "uescape.test.js"]
+    const degraded = ["routine.test.js", "class.test.js", "invalidregex.test.js", "arrowclose.test.js", "heritage.test.js"]
     const json = runCli([".", "--format", "json", "--lang", "en"], repo)
     let parsed = null
     try { parsed = JSON.parse(json.out) } catch {}
@@ -512,8 +512,39 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       JSON.stringify({ text: scan.out.slice(0, 300), desynced: [...desynced] }),
     )
     check(
-      "testlayer/tr9-e2e: tractable unicode interpolation arrow and ordinary tsx forms extract without degradation",
-      !scan.out.includes("unicode.test.js") && !scan.out.includes("interpolation.test.js") && !scan.out.includes("arrow.test.js") && !scan.out.includes("ui.test.tsx"),
+      "testlayer/tr10-e2e: tractable unicode interpolation arrow label and ordinary tsx forms extract without degradation",
+      !scan.out.includes("unicode.test.js") && !scan.out.includes("interpolation.test.js") && !scan.out.includes("arrow.test.js") && !scan.out.includes("ui.test.tsx") &&
+        !scan.out.includes("label.test.js") && !scan.out.includes("uescape.test.js"),
+      scan.out.slice(0, 1000),
+    )
+  }
+
+  {
+    const repo = join(dir, "testlayer-tr10-e2e")
+    mkdirSync(repo, { recursive: true })
+    execFileSync("git", ["init", "-q"], { cwd: repo })
+    const repro = (prefix) => `${prefix}\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n// */\nit("visible", () => {\n  expect(real()).toBe(1)\n})\n`
+    writeFileSync(join(repo, "fixedend.test.js"), repro("var x"))
+    writeFileSync(join(repo, "annotated.test.ts"), repro("let x: Foo"))
+    writeFileSync(join(repo, "labelled.test.js"), 'it("visible", () => {\n  setup(); outer: { run() }\n  /[/*]/\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "contextual.test.js"), 'it("x", () => {\n  const of = 6\n  of / x\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "postfix.test.ts"), 'it("x", () => {\n  const value = make()!\n  value! / x\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "hashhtml.test.cjs"), repro("#!/usr/bin/env node\n<!-- prelude\nvar x"))
+    const scan = runCli([".", "--lang", "en"], repo)
+    const json = runCli([".", "--format", "json", "--lang", "en"], repo)
+    let parsed = null
+    try { parsed = JSON.parse(json.out) } catch {}
+    const desynced = parsed?.coverage?.test?.desyncedFiles ?? []
+    const lines = scan.out.split("\n")
+    check(
+      "testlayer/tr10-censor-e2e: fixed-end and typescript censor repros extract hidden tautologies through the CLI",
+      ["fixedend.test.js", "annotated.test.ts"].every((file) => lines.some((line) => line.includes(file) && line.includes("test/tautology"))) && desynced.length === 0,
+      JSON.stringify({ out: scan.out.slice(0, 800), desynced }),
+    )
+    check(
+      "testlayer/tr10-censor-e2e: label contextual postfix hashbang and html vectors produce no silent extraction degradation",
+      ["labelled.test.js", "contextual.test.js", "postfix.test.ts", "hashhtml.test.cjs"].every((file) => lines.some((line) => line.includes(file) && line.includes("test/tautology"))) &&
+        !scan.out.includes("test-unextracted") && !scan.out.includes("test-blanker-desync"),
       scan.out.slice(0, 1000),
     )
   }
@@ -632,8 +663,8 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     const labeledSlash = 'it("x", () => {\nouter: {\n  run()\n}\n/ab/.test(s)\nexpect(real()).toBe(1)\n})\n'
     const labeledScan = blankJsCommentsStrings(labeledSlash)
     check(
-      "testlayer/blanker-tr8: labeled-block slash stays unblanked and visibly uncertain",
-      detectJsBlankerDesync(labeledSlash)?.kind === "uncertain-labeled-block-slash" && labeledScan.includes("/ab/") &&
+      "testlayer/blanker-tr10: confident labeled-block slash scans as a regex",
+      detectJsBlankerDesync(labeledSlash) === null && !labeledScan.includes("/ab/") &&
         extractTestBlocks(labeledSlash, "x.test.js").failed === 0,
       JSON.stringify({ desync: detectJsBlankerDesync(labeledSlash), scan: labeledScan }),
     )
@@ -684,8 +715,8 @@ expect(real()).toBe(1)
 })
 `
     check(
-      "testlayer/blanker-tr9: unicode-escape labels feed backward label analysis",
-      detectJsBlankerDesync(escapedLabel)?.kind === "uncertain-labeled-block-slash" && detectJsBlankerDesync(escapedBraceLabel)?.kind === "uncertain-labeled-block-slash",
+      "testlayer/blanker-tr10: unicode-escape labels feed backward label analysis",
+      detectJsBlankerDesync(escapedLabel) === null && detectJsBlankerDesync(escapedBraceLabel) === null,
       JSON.stringify([detectJsBlankerDesync(escapedLabel), detectJsBlankerDesync(escapedBraceLabel)]),
     )
     const badEscape = String.raw`it("x", () => {
@@ -761,6 +792,108 @@ expect(real()).toBe(1)
       "testlayer/blanker-tr9: jsx type argument strings and comments stay blanked",
       detectJsBlankerDesync(typeArgTrivia, { rel: "x.test.tsx" }) === null && !typeArgScan.includes("a>b") && !typeArgScan.includes("type noise"),
       JSON.stringify({ desync: detectJsBlankerDesync(typeArgTrivia, { rel: "x.test.tsx" }), scan: typeArgScan }),
+    )
+  }
+
+  {
+    const hiddenRepro = (prefix) => `${prefix}\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n// */\nit("visible", () => {\n  expect(real()).toBe(1)\n})\n`
+    const fixedEndCases = [
+      ["var-declaration", "var x", "x.test.js"],
+      ["debugger-statement", "debugger", "x.test.js"],
+      ["side-effect-import", 'import "mod"', "x.test.js"],
+      ["export-specifiers", "export {x}", "x.test.js"],
+      ["export-from", 'export {x} from "mod"', "x.test.js"],
+      ["ts-type-alias", "type X = {a: number}", "x.test.ts"],
+      ["ts-annotated-declaration", "let x: Foo", "x.test.ts"],
+    ]
+    for (const [name, prefix, rel] of fixedEndCases) {
+      const text = hiddenRepro(prefix)
+      const ext = extractTestBlocks(text, rel)
+      const hits = checkTestFile(rel, text).filter((f) => f.rule === "test/tautology")
+      check(
+        `testlayer/tr10-fixed-end/${name}: newline slash is regex and the hidden block is visible`,
+        detectJsBlankerDesync(text, { rel }) === null && ext.failed === 0 && ext.blocks.map((b) => b.name).join(",") === "hidden,visible" && hits.length === 1,
+        JSON.stringify({ desync: detectJsBlankerDesync(text, { rel }), blocks: ext.blocks.map((b) => b.name), hits }),
+      )
+    }
+    const triviaBoundary = 'var x\n/* gap */\n/abc/.test(s)\n'
+    const exportStarBoundary = 'export * as ns from "mod"\n/abc/.test(s)\n'
+    const leadingUnionBoundary = 'type X = Foo\n| Bar\n/abc/.test(s)\n'
+    check(
+      "testlayer/tr10-fixed-end: comments star re-exports and leading unions do not consume statement boundaries",
+      blankJsCommentsStrings(triviaBoundary).includes("/    .test") && blankJsCommentsStrings(exportStarBoundary).includes("/    .test") &&
+        blankJsCommentsStrings(leadingUnionBoundary, { rel: "x.test.ts" }).includes("/    .test") &&
+        detectJsBlankerDesync(triviaBoundary) === null && detectJsBlankerDesync(exportStarBoundary) === null && detectJsBlankerDesync(leadingUnionBoundary, { rel: "x.test.ts" }) === null,
+      JSON.stringify({ trivia: blankJsCommentsStrings(triviaBoundary), star: blankJsCommentsStrings(exportStarBoundary), union: blankJsCommentsStrings(leadingUnionBoundary, { rel: "x.test.ts" }) }),
+    )
+    const labelAttack = 'it("visible", () => {\n  setup(); outer: { run() }\n  /[/*]/\n  expect(true).toBe(true)\n})\n'
+    const controlLabelAttack = 'it("visible", () => {\n  if (armed) outer: { run() }\n  /[/*]/\n  expect(true).toBe(true)\n})\n'
+    const labelScan = blankJsCommentsStrings(labelAttack)
+    const labelHits = checkTestFile("x.test.js", labelAttack).filter((f) => f.rule === "test/tautology")
+    check(
+      "testlayer/tr10-label: same-line and control-substatement label blocks end before regex while tautology stays visible",
+      detectJsBlankerDesync(labelAttack) === null && detectJsBlankerDesync(controlLabelAttack) === null && !labelScan.includes("[/*]") &&
+        !blankJsCommentsStrings(controlLabelAttack).includes("[/*]") && extractTestBlocks(labelAttack, "x.test.js").blocks.length === 1 && labelHits.length === 1,
+      JSON.stringify({ desync: detectJsBlankerDesync(labelAttack), controlDesync: detectJsBlankerDesync(controlLabelAttack), scan: labelScan, hits: labelHits }),
+    )
+    const contextualDivision = 'it("x", () => {\n  const of = 6\n  const await = 7\n  const yield = 8\n  of / x\n  await / x\n  yield / x\n  let / x\n  expect(true).toBe(true)\n})\n'
+    const contextualHits = checkTestFile("x.test.js", contextualDivision).filter((f) => f.rule === "test/tautology")
+    check(
+      "testlayer/tr10-contextual: contextual keyword identifiers preserve division and fire the control tautology",
+      detectJsBlankerDesync(contextualDivision) === null && blankJsCommentsStrings(contextualDivision).includes("of / x") &&
+        blankJsCommentsStrings(contextualDivision).includes("await / x") && blankJsCommentsStrings(contextualDivision).includes("yield / x") && contextualHits.length === 1,
+      JSON.stringify({ desync: detectJsBlankerDesync(contextualDivision), scan: blankJsCommentsStrings(contextualDivision), hits: contextualHits }),
+    )
+    const forOfRegex = 'it("x", () => {\n  for (const x of /ab/) {\n    expect(x.test(s)).toBe(true)\n  }\n})\n'
+    const forAwaitRegex = 'it("x", async () => {\n  for await (x of /cd/) {\n    expect(x.test(s)).toBe(true)\n  }\n})\n'
+    check(
+      "testlayer/tr10-contextual: for-of and for-await still classify of as an operator",
+      detectJsBlankerDesync(forOfRegex) === null && detectJsBlankerDesync(forAwaitRegex) === null && !blankJsCommentsStrings(forOfRegex).includes("ab") &&
+        !blankJsCommentsStrings(forAwaitRegex).includes("cd") && extractTestBlocks(forOfRegex, "x.test.js").failed === 0,
+      JSON.stringify({ desync: detectJsBlankerDesync(forOfRegex), awaitDesync: detectJsBlankerDesync(forAwaitRegex), scan: blankJsCommentsStrings(forOfRegex) }),
+    )
+    const contextCombinations = 'const of = 1\nfor (const x of /ab/) {}\nconst await = 1\nconst run = async () => {\n  await /cd/.test(s)\n}\nconst yield = 1\nfunction *make() {\n  yield /ef/.test(s)\n}\n'
+    const contextCombinationScan = blankJsCommentsStrings(contextCombinations)
+    check(
+      "testlayer/tr10-contextual: bindings do not shadow syntactic for-of async or generator contexts",
+      detectJsBlankerDesync(contextCombinations) === null && !contextCombinationScan.includes("ab") && !contextCombinationScan.includes("cd") && !contextCombinationScan.includes("ef"),
+      JSON.stringify({ desync: detectJsBlankerDesync(contextCombinations), scan: contextCombinationScan }),
+    )
+    const tsContextuals = 'const declare = 1;\ndeclare / x\nconst type = 2;\ntype / x\nconst as = 3;\nas / x\nconst static = 4;\nstatic / x\n'
+    check(
+      "testlayer/tr10-contextual: typescript contextual identifiers preserve division",
+      detectJsBlankerDesync(tsContextuals, { rel: "x.test.ts" }) === null && ["declare / x", "type / x", "as / x", "static / x"].every((form) => blankJsCommentsStrings(tsContextuals, { rel: "x.test.ts" }).includes(form)),
+      JSON.stringify({ desync: detectJsBlankerDesync(tsContextuals, { rel: "x.test.ts" }), scan: blankJsCommentsStrings(tsContextuals, { rel: "x.test.ts" }) }),
+    )
+    const postfixBang = 'it("x", () => {\n  const value = make()!\n  value! / x\n  expect(true).toBe(true)\n})\n'
+    const postfixHits = checkTestFile("x.test.ts", postfixBang).filter((f) => f.rule === "test/tautology")
+    check(
+      "testlayer/tr10-ts-postfix: postfix non-null assertion preserves division and fires the control tautology",
+      detectJsBlankerDesync(postfixBang, { rel: "x.test.ts" }) === null && blankJsCommentsStrings(postfixBang, { rel: "x.test.ts" }).includes("value! / x") && postfixHits.length === 1,
+      JSON.stringify({ desync: detectJsBlankerDesync(postfixBang, { rel: "x.test.ts" }), scan: blankJsCommentsStrings(postfixBang, { rel: "x.test.ts" }), hits: postfixHits }),
+    )
+    const bangControls = 'it("x", () => {\n  const negated = !make()\n  if (a != b && c !== d) expect(negated).toBe(false)\n})\n'
+    check(
+      "testlayer/tr10-ts-postfix: prefix and inequality bang forms keep expression positions",
+      detectJsBlankerDesync(bangControls, { rel: "x.test.ts" }) === null && extractTestBlocks(bangControls, "x.test.ts").failed === 0,
+      JSON.stringify(detectJsBlankerDesync(bangControls, { rel: "x.test.ts" })),
+    )
+    const hashbangRepro = hiddenRepro("var x").replace("var x", "#!/usr/bin/env node\nvar x")
+    const hashExt = extractTestBlocks(hashbangRepro, "x.test.cjs")
+    check(
+      "testlayer/tr10-hashbang: line-one hashbang is trivia and cannot poison statement boundaries",
+      detectJsBlankerDesync(hashbangRepro, { rel: "x.test.cjs" }) === null && hashExt.blocks.map((b) => b.name).join(",") === "hidden,visible" &&
+        !blankJsCommentsStrings(hashbangRepro, { rel: "x.test.cjs" }).includes("/usr/bin/env"),
+      JSON.stringify({ desync: detectJsBlankerDesync(hashbangRepro, { rel: "x.test.cjs" }), scan: blankJsCommentsStrings(hashbangRepro, { rel: "x.test.cjs" }) }),
+    )
+    const htmlRepro = hiddenRepro("var x").replace("var x", "<!-- prelude\nvar x") + "--> trailing\n"
+    const htmlScan = blankJsCommentsStrings(htmlRepro, { rel: "x.test.cjs" })
+    const htmlExt = extractTestBlocks(htmlRepro, "x.test.cjs")
+    check(
+      "testlayer/tr10-html-comments: script-goal html comment trivia cannot poison statement boundaries",
+      detectJsBlankerDesync(htmlRepro, { rel: "x.test.cjs" }) === null && htmlExt.blocks.map((b) => b.name).join(",") === "hidden,visible" &&
+        !htmlScan.includes("prelude") && !htmlScan.includes("trailing"),
+      JSON.stringify({ desync: detectJsBlankerDesync(htmlRepro, { rel: "x.test.cjs" }), scan: htmlScan }),
     )
   }
 
