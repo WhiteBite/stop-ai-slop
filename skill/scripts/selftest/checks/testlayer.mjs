@@ -497,8 +497,11 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     writeFileSync(join(repo, "unicode.test.js"), 'it("x", () => {\n  const π = /a{2}/\n  const café = 10 / 2\n  expect(π.test("aa") && café === 5).toBe(true)\n})\n')
     writeFileSync(join(repo, "interpolation.test.js"), 'it("x", () => {\n  const text = `${{valueOf(){ return 2 }}/2}`\n  expect(text).toBe("1")\n})\n')
     writeFileSync(join(repo, "arrow.test.js"), 'it("x", () => {\n  const value = (() => { return 4 })() / 2\n  expect(value).toBe(2)\n})\n')
+    writeFileSync(join(repo, "arrowclose.test.js"), 'it("x", () => {\n  const f = () => {}\n  /}/.test(s)\n  expect(real()).toBe(1)\n})\n')
+    writeFileSync(join(repo, "heritage.test.js"), 'it("x", () => {\n  const c = class extends { valueOf() { return 4 } } {}\n  /}/.test(s)\n  expect(real()).toBe(1)\n})\n')
+    writeFileSync(join(repo, "uescape.test.js"), 'it("x", () => {\n\\u0061bc: {\n  run()\n}\n/}/.test(s)\nexpect(real()).toBe(1)\n})\n')
     const scan = runCli([".", "--lang", "en"], repo)
-    const degraded = ["routine.test.js", "class.test.js", "label.test.js", "ui.test.tsx", "invalidregex.test.js"]
+    const degraded = ["routine.test.js", "class.test.js", "label.test.js", "invalidregex.test.js", "arrowclose.test.js", "heritage.test.js", "uescape.test.js"]
     const json = runCli([".", "--format", "json", "--lang", "en"], repo)
     let parsed = null
     try { parsed = JSON.parse(json.out) } catch {}
@@ -509,8 +512,8 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       JSON.stringify({ text: scan.out.slice(0, 300), desynced: [...desynced] }),
     )
     check(
-      "testlayer/tr8-e2e: tractable unicode interpolation and arrow forms extract without degradation",
-      !scan.out.includes("unicode.test.js") && !scan.out.includes("interpolation.test.js") && !scan.out.includes("arrow.test.js"),
+      "testlayer/tr9-e2e: tractable unicode interpolation arrow and ordinary tsx forms extract without degradation",
+      !scan.out.includes("unicode.test.js") && !scan.out.includes("interpolation.test.js") && !scan.out.includes("arrow.test.js") && !scan.out.includes("ui.test.tsx"),
       scan.out.slice(0, 1000),
     )
   }
@@ -637,8 +640,8 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     const tsxSlash = 'it("x", () => {\n  render(<div data-x={value}></div>)\n  expect(screen.getByRole("button")).toHaveTextContent("save")\n})\n'
     const tsxExt = extractTestBlocks(tsxSlash, "x.test.tsx")
     check(
-      "testlayer/blanker-tr8: tsx closing slashes are punctuation but degrade angle ambiguity visibly",
-      tsxExt.failed === 0 && tsxExt.blocks.length === 1 && detectJsBlankerDesync(tsxSlash, { rel: "x.test.tsx" })?.kind === "uncertain-tsx-angle" &&
+      "testlayer/blanker-tr9: ordinary jsx tags attributes text and expressions scan without degradation",
+      tsxExt.failed === 0 && tsxExt.blocks.length === 1 && detectJsBlankerDesync(tsxSlash, { rel: "x.test.tsx" }) === null &&
         checkTestFile("x.test.tsx", tsxSlash).every((f) => f.rule !== "test/no-assertion"),
       JSON.stringify({ desync: detectJsBlankerDesync(tsxSlash, { rel: "x.test.tsx" }), failed: tsxExt.failed, blocks: tsxExt.blocks.length }),
     )
@@ -647,6 +650,117 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       "testlayer/blanker-tr8: arrow-body close is an operand so division extracts cleanly",
       detectJsBlankerDesync(arrowDivision) === null && extractTestBlocks(arrowDivision, "x.test.js").failed === 0 && checkTestFile("x.test.js", arrowDivision).length === 0,
       JSON.stringify(detectJsBlankerDesync(arrowDivision)),
+    )
+    const arrowSlash = 'it("x", () => {\n  const f = () => {}\n  /}/.test(s)\n  expect(real()).toBe(1)\n})\n'
+    const arrowSlashScan = blankJsCommentsStrings(arrowSlash)
+    check(
+      "testlayer/blanker-tr9: arrow-close newline slash is uncertain and never blanked",
+      detectJsBlankerDesync(arrowSlash)?.kind === "uncertain-arrow-close-slash" && arrowSlashScan.includes("/}/.test") && extractTestBlocks(arrowSlash, "x.test.js").failed === 0,
+      JSON.stringify({ desync: detectJsBlankerDesync(arrowSlash), scan: arrowSlashScan }),
+    )
+    const heritageSlash = 'it("x", () => {\n  const c = class extends { valueOf() { return 4 } } {}\n  /}/.test(s)\n  expect(real()).toBe(1)\n})\n'
+    const heritageScan = blankJsCommentsStrings(heritageSlash)
+    const nestedHeritageSlash = 'it("x", () => {\n  const c = class extends class extends {} {} {}\n  /}/.test(s)\n  expect(real()).toBe(1)\n})\n'
+    check(
+      "testlayer/blanker-tr9: heritage object literals do not steal class-body uncertainty",
+      detectJsBlankerDesync(heritageSlash)?.kind === "uncertain-routine-close-slash" && heritageScan.includes("/}/.test") && extractTestBlocks(heritageSlash, "x.test.js").failed === 0 &&
+        detectJsBlankerDesync(nestedHeritageSlash)?.kind === "uncertain-routine-close-slash",
+      JSON.stringify({ desync: detectJsBlankerDesync(heritageSlash), nested: detectJsBlankerDesync(nestedHeritageSlash), scan: heritageScan }),
+    )
+    const escapedLabel = String.raw`it("x", () => {
+\u0061bc: {
+  run()
+}
+/}/.test(s)
+expect(real()).toBe(1)
+})
+`
+    const escapedBraceLabel = String.raw`it("x", () => {
+\u{62}bc: {
+  run()
+}
+/}/.test(s)
+expect(real()).toBe(1)
+})
+`
+    check(
+      "testlayer/blanker-tr9: unicode-escape labels feed backward label analysis",
+      detectJsBlankerDesync(escapedLabel)?.kind === "uncertain-labeled-block-slash" && detectJsBlankerDesync(escapedBraceLabel)?.kind === "uncertain-labeled-block-slash",
+      JSON.stringify([detectJsBlankerDesync(escapedLabel), detectJsBlankerDesync(escapedBraceLabel)]),
+    )
+    const badEscape = String.raw`it("x", () => {
+\u00zz: {
+  run()
+}
+expect(real()).toBe(1)
+})
+`
+    check(
+      "testlayer/blanker-tr9: malformed unicode escapes degrade instead of becoming punctuation",
+      detectJsBlankerDesync(badEscape)?.kind === "uncertain-unicode-escape",
+      JSON.stringify(detectJsBlankerDesync(badEscape)),
+    )
+    const richJsx = 'it("x", () => {\n  render(<><div data-testid="x" hidden key={k} onClick={() => fire("save")}>don\'t / slash<b>bold</b>{value}</div><span /></>)\n  expect(screen.getByTestId("x")).toBeInTheDocument()\n})\n'
+    const richScan = blankJsCommentsStrings(richJsx, { rel: "x.test.tsx" })
+    const inferredScan = blankJsCommentsStrings(richJsx, { rel: "x.test.js" })
+    check(
+      "testlayer/blanker-tr9: realistic jsx attributes apostrophes slashes and nested expressions stay synchronized",
+      detectJsBlankerDesync(richJsx, { rel: "x.test.tsx" }) === null && extractTestBlocks(richJsx, "x.test.tsx").failed === 0 &&
+        richScan.includes("expect(screen.getByTestId") && !richScan.includes("don't") && !richScan.includes("save") &&
+        detectJsBlankerDesync(richJsx, { rel: "x.test.js" }) === null && !inferredScan.includes("don't") && inferredScan.includes("<b>"),
+      JSON.stringify({ desync: detectJsBlankerDesync(richJsx, { rel: "x.test.tsx" }), scan: richScan, inferredScan }),
+    )
+    const fragmentInference = [
+      'it("x",()=>{ render(<>don\'t</>) })\n',
+      'it("x",()=>{ render(<Foo.Bar>don\'t</Foo.Bar>) })\n',
+    ]
+    check(
+      "testlayer/blanker-tr9: fragment and member-tag jsx inference survives raw-text apostrophes",
+      fragmentInference.every((source) => detectJsBlankerDesync(source, { rel: "x.test.js" }) === null && !blankJsCommentsStrings(source, { rel: "x.test.js" }).includes("don't") && extractTestBlocks(source, "x.test.js").failed === 0),
+      JSON.stringify(fragmentInference.map((source) => [detectJsBlankerDesync(source, { rel: "x.test.js" }), blankJsCommentsStrings(source, { rel: "x.test.js" })])),
+    )
+    const tsxFalsePositives = [
+      'it("x",()=>{ const r=/<\\//; expect(r.test(s)).toBe(true) })\n',
+      'it("x",()=>{ const r="</"; expect(r).toBe(s) })\n',
+      'it("x",()=>{ // </\n expect(x).toBe(1) })\n',
+    ]
+    check(
+      "testlayer/blanker-tr9: tsx inference ignores strings regexes and comments",
+      tsxFalsePositives.every((source) => detectJsBlankerDesync(source, { rel: "x.test.js" }) === null),
+      JSON.stringify(tsxFalsePositives.map((source) => detectJsBlankerDesync(source, { rel: "x.test.js" }))),
+    )
+    const brokenJsx = 'it("x",()=>{ render(<div><span></div>) })\n'
+    check(
+      "testlayer/blanker-tr9: malformed jsx nesting degrades visibly",
+      detectJsBlankerDesync(brokenJsx, { rel: "x.test.tsx" })?.kind === "uncertain-tsx-angle",
+      JSON.stringify(detectJsBlankerDesync(brokenJsx, { rel: "x.test.tsx" })),
+    )
+    const tsAssertion = 'it("x",()=>{ const value = <Type>make()\n  expect(value).toBe(expected) })\n'
+    const tsJsxLike = 'it("x",()=>{ render(<div></div>) })\n'
+    check(
+      "testlayer/blanker-tr9: ts angle assertions stay quiet while inferred jsx-in-ts ambiguity degrades",
+      detectJsBlankerDesync(tsAssertion, { rel: "x.test.ts" }) === null && detectJsBlankerDesync(tsJsxLike, { rel: "x.test.ts" })?.kind === "uncertain-tsx-angle",
+      JSON.stringify([detectJsBlankerDesync(tsAssertion, { rel: "x.test.ts" }), detectJsBlankerDesync(tsJsxLike, { rel: "x.test.ts" })]),
+    )
+    const genericJsx = 'it("x",()=>{ render(<Foo<Map<string, number>> x={1} />) })\n'
+    check(
+      "testlayer/blanker-tr9: jsx type arguments scan as tag syntax",
+      detectJsBlankerDesync(genericJsx, { rel: "x.test.tsx" }) === null && extractTestBlocks(genericJsx, "x.test.tsx").failed === 0,
+      JSON.stringify(detectJsBlankerDesync(genericJsx, { rel: "x.test.tsx" })),
+    )
+    const commaGenericArrow = 'it("x",()=>{ const pick = <T, /* type noise */>(value: T) => value\n  expect(pick(real())).toBe(1) })\n'
+    const commaGenericScan = blankJsCommentsStrings(commaGenericArrow, { rel: "x.test.tsx" })
+    check(
+      "testlayer/blanker-tr9: comma-disambiguated generic arrows scan as typescript syntax",
+      detectJsBlankerDesync(commaGenericArrow, { rel: "x.test.tsx" }) === null && extractTestBlocks(commaGenericArrow, "x.test.tsx").failed === 0 && !commaGenericScan.includes("type noise"),
+      JSON.stringify({ desync: detectJsBlankerDesync(commaGenericArrow, { rel: "x.test.tsx" }), scan: commaGenericScan }),
+    )
+    const typeArgTrivia = 'it("x",()=>{ render(<Foo<"a>b" /* type noise */> />) })\n'
+    const typeArgScan = blankJsCommentsStrings(typeArgTrivia, { rel: "x.test.tsx" })
+    check(
+      "testlayer/blanker-tr9: jsx type argument strings and comments stay blanked",
+      detectJsBlankerDesync(typeArgTrivia, { rel: "x.test.tsx" }) === null && !typeArgScan.includes("a>b") && !typeArgScan.includes("type noise"),
+      JSON.stringify({ desync: detectJsBlankerDesync(typeArgTrivia, { rel: "x.test.tsx" }), scan: typeArgScan }),
     )
   }
 
