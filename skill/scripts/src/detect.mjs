@@ -1,8 +1,13 @@
 import { RULE_BY_ID, UNSUPPRESSIBLE_RULES } from "./rules.mjs"
+import { VEND_RULE_BY_ID } from "./layers/vend/rules.mjs"
 import {
+  AI_ATTRIBUTION,
+  AI_CHAT_PREAMBLE,
   AI_PLAN_ACK,
   AI_PLAN_REFERENCE,
   AI_VOCAB_TOKENS,
+  HEDGE_LANGUAGE,
+  WHITELIST_PREFIX,
   ADVISORY_REF,
   BIDI,
   BIDI_ESCAPES,
@@ -33,7 +38,7 @@ import {
   zeroWidthHit,
   ZWNJ_CHAR,
 } from "./markers.mjs"
-import { directiveSuppresses, parseDirective, validateDirectivePositions } from "./layers/shared/suppression.mjs"
+import { defaultKnownRule, directiveSuppresses, parseDirective, validateDirectivePositions } from "./layers/shared/suppression.mjs"
 import {
   MAX_COMMENT_LENGTH,
   PROFILES,
@@ -59,8 +64,10 @@ const isUserScriptRun = (runLines) =>
   /^\/\/\s*==UserScript==\s*$/.test(runLines[0].trim()) &&
   /^\/\/\s*==\/UserScript==\s*$/.test(runLines[runLines.length - 1].trim())
 
+const vendAwareKnownRule = (id) => defaultKnownRule(id) || VEND_RULE_BY_ID.has(id)
 export function finding(id, lineNo, lines, reason) {
-  const v = { rule: id, lineNo, lines, severity: RULE_BY_ID.get(id).severity }
+  const severity = RULE_BY_ID.get(id)?.severity ?? VEND_RULE_BY_ID.get(id)?.severity
+  const v = { rule: id, lineNo, lines, severity }
   if (reason !== undefined) v.reason = reason
   return v
 }
@@ -82,7 +89,7 @@ export function fileSuppressIds(lines, profile = PROFILES.legacy, model = "legac
   for (let i = 0; i < lines.length; i++) {
     const d = directiveOf(lines[i] ?? "", profile, clss[i])
     if (d === null || d.kind !== "file") continue
-    const p = parseDirective("stop-ai-slop-ignore-file" + d.tail)
+    const p = parseDirective("stop-ai-slop-ignore-file" + d.tail, vendAwareKnownRule)
     if (p !== null) parsed.push({ ...p, lineNo: i + 1 })
   }
   validateDirectivePositions(parsed)
@@ -116,7 +123,7 @@ export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diff
   for (let i = 0; i < lines.length; i++) {
     const d = dirs[i]
     if (d === null || d === undefined) continue
-    const p = parseDirective((d.kind === "next" ? "stop-ai-slop-ignore-next-line" : d.kind === "file" ? "stop-ai-slop-ignore-file" : "stop-ai-slop-ignore-line") + d.tail)
+    const p = parseDirective((d.kind === "next" ? "stop-ai-slop-ignore-next-line" : d.kind === "file" ? "stop-ai-slop-ignore-file" : "stop-ai-slop-ignore-line") + d.tail, vendAwareKnownRule)
     if (p !== null) parsed.push({ ...p, lineNo: i + 1 })
   }
   validateDirectivePositions(parsed)
@@ -191,10 +198,14 @@ const testCommentLine = (ctx, raw, i, doc) => {
   const unquoted = blankQuotedSpans(raw)
   if (CHANGELOG_STRONG.test(unquoted)) ctx.push(finding("changelog-marker", i + 1, [raw], "strong-marker"))
   const stripped = stripCommentMarker(t)
-  if (!doc && raw.length > ctx.maxCommentLength && !LONG_LINK.test(raw) && !WHY_MARKERS.test(stripped)) {
+  const whitelisted = WHITELIST_PREFIX.test(stripped)
+  if (!doc && AI_ATTRIBUTION.test(stripped)) ctx.push(finding("vend/ai-attribution", i + 1, [raw], "attribution"))
+  else if (!doc && AI_CHAT_PREAMBLE.test(stripped)) ctx.push(finding("vend/ai-attribution", i + 1, [raw], "chat-preamble"))
+  if (!doc && HEDGE_LANGUAGE.test(stripped)) ctx.push(finding("vend/hedge-language", i + 1, [raw]))
+  if (!doc && !whitelisted && raw.length > ctx.maxCommentLength && !LONG_LINK.test(raw) && !WHY_MARKERS.test(stripped)) {
     ctx.push(finding("long-comment", i + 1, [raw]))
   }
-  if (!doc && STEP_NUMBERED.test(stripped)) {
+  if (!doc && !whitelisted && STEP_NUMBERED.test(stripped)) {
     ctx.push(finding("vend/step-numbered", i + 1, [raw], STEP_WORD.test(stripped) ? "step-word" : "bare-number"))
   }
   const divider = dividerReason(t)

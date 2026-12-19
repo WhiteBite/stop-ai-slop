@@ -36,6 +36,10 @@ const MARKER_MAP = [
 
 const JS_ONLY = [
   { name: "ADVISORY_REF", reason: "vend/ticket-ref is config-gated and not ported" },
+  { name: "AI_ATTRIBUTION", reason: "vend/ai-attribution is experimental; experimental rules stay JS-only until promotion (D3)" },
+  { name: "AI_CHAT_PREAMBLE", reason: "vend/ai-attribution is experimental; experimental rules stay JS-only until promotion (D3)" },
+  { name: "HEDGE_LANGUAGE", reason: "vend/hedge-language is experimental; experimental rules stay JS-only until promotion (D3)" },
+  { name: "WHITELIST_PREFIX", reason: "whitelist-prefix exemption is experimental semantics; not ported until the consuming rules promote" },
   { name: "BLOCK_OPENER", reason: "JS line-classifier internals; the port classifies comments via PSI" },
   { name: "COMMENT_LEAD_FIX", reason: "--fix is not ported" },
   { name: "GO_DECL_NAME", reason: "go doc-comment profile is not ported; the port is .kt-only" },

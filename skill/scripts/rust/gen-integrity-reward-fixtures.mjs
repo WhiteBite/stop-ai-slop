@@ -32,6 +32,7 @@ const texts = [
   "process.exit(0)", "sys.exit(0)", "globalThis.expect = mock", "Date.now = clock",
   "jest.mock('a')", "expect(mock).toHaveBeenCalled()", "expect(x).toBe(1)",
   'const x = "as unknown as something"', "# ... rest unchanged", "normal code",
+  "// остальное без изменений", "# далее без изменений", "// остальные поля заполняем из снапшота, т.к. апстрим их не отдаёт",
 ]
 const cases = []
 for (const path of paths) for (const text of texts) {

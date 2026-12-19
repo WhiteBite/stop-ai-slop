@@ -129,6 +129,13 @@ export const WORD_TOKEN_RE = /[\p{L}\p{N}]+/gu
 
 export const HYPE_WORDS_RE = /\b(?:seamless|seamlessly|robust|comprehensive|streamlined|elevate|empower|leverage|effortless|cutting-edge|game-changer)\b|(?:обеспечивает\s+максимальную|позволяет\s+эффективно|комплексный\s+подход|повышает\s+эффективность)/gi
 
+// strict vale-ai-tells forms only (tbhb/vale-ai-tells): the broad families carry human FP, the strict shapes do not
+export const ANNOUNCEMENT_HEADING_RE =
+  /^#{1,6}\s+(?:what\s+(?:you'll|you\s+will|we'll|we\s+will)\s+(?:learn|cover|build)|what\s+to\s+expect|here's\s+what\s+you'll\s+get)\s*$/i
+export const SHELL_NOUN_COPULA_RE =
+  /(?:^|[.!?]\s+)(?:the\s+(?:problem|difference|catch|issue|challenge|key|trick|point|idea|trouble|thing)\s+(?:is|was)\s+that|one\s+(?:catch|issue|problem|thing)\s+is\s+that)\b/i
+export const MIC_DROP_STRICT_RE = /(?:^|\s)not\s+(?:magic|optional|random|arbitrary|negotiable)\.\s*$/i
+
 export const CHAT_ARTIFACT_PATTERNS = [
   { tag: "en-hope-helps", re: /\bi\s+hope\s+this\s+helps\b/i },
   { tag: "en-certainly", re: /\bcertainly!/i },
@@ -753,6 +760,16 @@ export function checkProseText(rel, text, opts = {}) {
         push("prose/ai-fingerprint", i, `${pat.tag}: ${m[0].trim().slice(0, 60)}`, "error")
         break
       }
+    }
+    if (ANNOUNCEMENT_HEADING_RE.test(trimmed)) {
+      push("prose/announcement-headings", i, `announcement heading: ${trimmed.slice(0, 60)}`)
+    }
+    if (SHELL_NOUN_COPULA_RE.test(masked)) {
+      const m = SHELL_NOUN_COPULA_RE.exec(masked)
+      push("prose/shell-noun-copula", i, `shell noun + copula: ${m[0].trim().slice(0, 60)}`)
+    }
+    if (MIC_DROP_STRICT_RE.test(masked)) {
+      push("prose/mic-drop", i, `bare verdict mic-drop: ${masked.trim().slice(0, 60)}`)
     }
     for (const um of raw.matchAll(AI_URL_RE)) {
       const m = AI_UTM_RE.exec(um[0])

@@ -28,6 +28,17 @@ export const TODO_WORD = /^(?:[Tt][Oo][Dd][Oo]|[Ff][Ii][Xx][Mm][Ee])\b|(?<![A-Za
 export const AI_VOCAB_TOKENS =
   /\b(?:additionally|boasts|bolstered|crucial|delve|emphasizing|enduring|garner|intricate|intricacies|interplay|meticulously|meticulous|pivotal|tapestry|testament|vibrant|fostering|showcasing)\b/gi
 export const TICKET_REF = /[A-Z]+-\d+/
+// whole-opener attribution shapes only: vendored doc-comments carrying credit are exempt via the doc check in detect
+export const AI_ATTRIBUTION =
+  /^(?:generated|created|written|authored|produced|drafted|implemented)\s+(?:by|with|using)\s+(?:an?\s+)?(?:ai\b|llm\b|claude\b|gpt\b|gpt-\d|chatgpt\b|openai\b|copilot\b|github\s+copilot\b|gemini\b|cursor\b|anthropic\b|codeium\b|tabnine\b)|^(?:сгенерировано|создано|написано)\s+(?:с\s+помощью\s+)?(?:ии(?![а-яё])|нейросетью(?![а-яё])|claude\b|gpt\b|copilot\b)/i
+// chat preamble leaking as a comment line: the code-line form is integrity/chat-leak territory
+export const AI_CHAT_PREAMBLE =
+  /^(?:certainly|sure\s+thing|of\s+course|absolutely)[,!]|^here(?:'s|\s+is)\s+(?:the\s+)?(?:updated|fixed|complete|full|corrected|revised|final)\s+(?:code|implementation|version|file|solution|function|class)\b/i
+// hedge+uncertainty pair required: lone modal or lone doubt word is ordinary prose
+export const HEDGE_LANGUAGE =
+  /\b(?:this|it|the\s+fix|the\s+patch|the\s+change)\s+should\s+(?:now\s+)?work\b|\bshould\s+(?:now\s+)?work\s+(?:now|in\s+theory)\b|\bhopefully\s+(?:this|it|the\s+fix)\s+(?:fixes|works|helps|solves)\b|\b(?:i'?m|we'?re|am)\s+not\s+sure\s+(?:why|if|how)\b|\bnot\s+sure\s+why\s+but\b|(?:^|\s)(?:не\s+уверен|не\s+понимаю)\s+(?:почему|как)(?![а-яё])/i
+// whitelist prefixes mark a deliberate invariant/format contract: stylistic comment rules yield to them
+export const WHITELIST_PREFIX = /^(?:SAFETY|wire\s+format)\s*:/i
 export const CITATION_AUTHOR_YEAR =
   /\([A-Z][\w'’-]*(?:,\s*\d{4}|\s+et\s+al\.?,?\s*\d{4})\)|\([А-ЯЁ][а-яё-]*(?:,\s*\d{4}|\s+и\s+др\.?,?\s*\d{4})\)/
 export const CITATION_ARXIV = /\barXiv:\s*\d{4}\.\d{4,5}(?:v\d+)?\b/i
