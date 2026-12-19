@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import { T } from "../runtime/i18n.mjs"
-import { sanitizeRepoPath, sanitizeQuotedSnippet } from "../runtime/report.mjs"
+import { neutralizeUntrustedText, sanitizeRepoPath, sanitizeQuotedSnippet } from "../runtime/report.mjs"
 
 const MAX_IMPORT_BYTES = 8 * 1024 * 1024
 const MAX_IMPORT_FINDINGS = 10000
@@ -71,12 +71,14 @@ function cleanLine(line) {
   return Number.isInteger(n) && n >= 1 ? n : 1
 }
 
+// Unknown ext/ rule ids become the message verbatim: neutralize instruction shapes, then enforce the strict alphabet.
 function cleanRuleId(id) {
   const s = String(id ?? "")
     .replaceAll(/[\u0000-\u001f\u007f]/g, " ")
     .trim()
     .slice(0, 120)
-  return s === "" ? "finding" : s
+  if (s === "") return "finding"
+  return neutralizeUntrustedText(s).replaceAll(/[^A-Za-z0-9_.:/+@-]+/g, "-")
 }
 
 function cleanMessage(message) {

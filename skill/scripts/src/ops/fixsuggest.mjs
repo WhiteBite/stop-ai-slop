@@ -4,12 +4,12 @@ import { PROFILES, profileFor } from "../profiles.mjs"
 import { planFixes } from "./fix.mjs"
 import { mergeFixPlans, planProseFixes } from "../layers/prose/autofix.mjs"
 import { readScannable } from "../runtime/diskio.mjs"
-import { redactInjection, sanitizeRepoPath, stripControlChars } from "../runtime/report.mjs"
+import { neutralizeUntrustedText, sanitizeRepoPath, stripControlChars } from "../runtime/report.mjs"
 
-// from/to are repo-controlled lines in an agent-consumed channel: strip controls, redact instruction-shaped text.
+// from/to are repo-controlled lines in an agent-consumed channel: strip controls, then iterative redaction because one-pass redaction can manufacture new matches across the seam.
 function safeFixField(value) {
   if (typeof value !== "string") return value
-  return redactInjection(stripControlChars(value))
+  return neutralizeUntrustedText(stripControlChars(value))
 }
 
 export function fixSuggestions(root, findings) {

@@ -1,7 +1,7 @@
 use crate::{
     cap_findings_volume,
     json::{quote, quote_utf16},
-    lossy_units, message_json, raw_message, rule, sanitize_repo_path_units, sanitize_units,
+    lossy_units, message_json, raw_message, rule, sanitize_repo_path_units,
     sarif_level, sorted,
 };
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
@@ -85,7 +85,7 @@ pub fn to_sarif(findings: &[Finding]) -> String {
         } else {
             let locs = f.related.iter().enumerate().map(|(i, r)| format!(
                 "{{\"id\":{},\"message\":{{\"text\":{}}},\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1}}}}}}",
-                i + 1, quote_utf16(&sanitize_units(if r.message.is_empty() { &r.rel } else { &r.message }, 200)), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
+                i + 1, quote_utf16(&crate::sanitize_untrusted_fragment_units(if r.message.is_empty() { &r.rel } else { &r.message }, 200)), quote(&artifact_uri(&r.rel)), r.line_no.max(1)
             )).collect::<Vec<_>>().join(",");
             format!(",\"relatedLocations\":[{locs}]")
         };
@@ -108,12 +108,12 @@ fn sarif_invocations() -> String {
         .iter()
         .map(|w| {
             let detail = match &w.detail {
-                Some(detail) => format!(",\"detail\":{}", quote(detail)),
+                Some(detail) => format!(",\"detail\":{}", quote_utf16(&crate::sanitize_untrusted_fragment_units(detail, 200))),
                 None => String::new(),
             };
             format!(
                 "{{\"level\":\"warning\",\"message\":{{\"text\":{}}},\"properties\":{{\"code\":{}{}}}}}",
-                quote(&w.message),
+                quote_utf16(&crate::sanitize_untrusted_fragment_units(&w.message, 200)),
                 quote(&w.code),
                 detail
             )

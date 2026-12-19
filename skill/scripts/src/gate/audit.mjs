@@ -1,7 +1,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { T } from "../runtime/i18n.mjs"
-import { sanitizeQuotedSnippet, sanitizeRepoPath } from "../runtime/report.mjs"
+import { sanitizeRepoPath, sanitizeUntrustedFragment } from "../runtime/report.mjs"
 import { readAuxText, writeAuxText } from "../ops/file-state/aux-text.mjs"
 import { parseHookObject } from "./json.mjs"
 
@@ -51,7 +51,8 @@ export function cmdAudit(limit) {
     return 0
   }
   const entries = auditRecords(input.text), counts = Object.create(null), unevalByTool = Object.create(null)
-  const clean = (value, length = 200) => sanitizeQuotedSnippet(value, length)
+  // verdict/tool/rules are attacker-influenced through hook payloads, so they redact like other agent-facing fragments.
+  const clean = (value, length = 200) => sanitizeUntrustedFragment(value, length)
   for (const e of entries) {
     const key = clean(e.verdict ?? e.event ?? "?")
     counts[key] = (counts[key] ?? 0) + 1

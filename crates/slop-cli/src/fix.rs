@@ -638,6 +638,11 @@ fn json_quote(text: &str) -> String {
     out
 }
 
+// Node safeFixField: repo-controlled lines in an agent-consumed channel — strip controls, then iterative redaction.
+fn safe_fix_field(value: &str) -> String {
+    slop_format::neutralize_untrusted_text(&slop_format::strip_control_chars(value))
+}
+
 impl Suggestion {
     fn json(&self) -> String {
         let to = match &self.to {
@@ -705,32 +710,32 @@ pub(crate) fn fix_suggestions(root: &Path, findings: &[Finding]) -> String {
                 }
                 if !run.is_empty() {
                     out.push(Suggestion {
-                        file: (*rel).to_owned(),
+                        file: slop_format::sanitize_repo_path(rel),
                         line: f.line_no,
                         rule: f.rule.clone(),
                         kind: "delete-run",
-                        from: run.join("\n"),
+                        from: safe_fix_field(&run.join("\n")),
                         to: None,
                     });
                 }
             } else if plan.removed.contains(&f.line_no) {
                 out.push(Suggestion {
-                    file: (*rel).to_owned(),
+                    file: slop_format::sanitize_repo_path(rel),
                     line: f.line_no,
                     rule: f.rule.clone(),
                     kind: "delete-line",
-                    from: lines[f.line_no - 1].clone(),
+                    from: safe_fix_field(&lines[f.line_no - 1]),
                     to: None,
                 });
             } else if let Some(replacement) = plan.replaced.get(&f.line_no) {
                 if *replacement != lines[f.line_no - 1] {
                     out.push(Suggestion {
-                        file: (*rel).to_owned(),
+                        file: slop_format::sanitize_repo_path(rel),
                         line: f.line_no,
                         rule: f.rule.clone(),
                         kind: "replace-line",
-                        from: lines[f.line_no - 1].clone(),
-                        to: Some(replacement.clone()),
+                        from: safe_fix_field(&lines[f.line_no - 1]),
+                        to: Some(safe_fix_field(replacement)),
                     });
                 }
             }

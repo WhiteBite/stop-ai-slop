@@ -476,10 +476,7 @@ fn is_filler_cp(cp: u32) -> bool {
 }
 
 // owners[i] is the original UTF-16 span producing folded unit i; expansion units share the same owner.
-fn fold_units_mode(
-    units: &[u16],
-    filler_drop: bool,
-) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+fn parse_elems(units: &[u16]) -> Vec<(u32, usize, usize)> {
     let mut elems = Vec::new();
     let mut i = 0;
     while i < units.len() {
@@ -498,9 +495,18 @@ fn fold_units_mode(
         elems.push((cp, i, len));
         i += len;
     }
+    elems
+}
+
+// Fillers are ambiguous lattice branches: intra-word they drop, inter-word they separate, so matching enumerates both.
+fn fold_elems(
+    elems: &[(u32, usize, usize)],
+    filler_drop_at: impl Fn(usize) -> bool,
+) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
     let mut folded = Vec::new();
     let mut owners = Vec::new();
     let mut dropped = Vec::new();
+    let mut filler_ordinal = 0usize;
     for index in 0..elems.len() {
         let (cp, start, len) = elems[index];
         let preserve_underscore = cp == 0xff3f
@@ -508,11 +514,13 @@ fn fold_units_mode(
             && index + 1 < elems.len()
             && produces_ascii_word(elems[index - 1].0)
             && produces_ascii_word(elems[index + 1].0);
-        let out = if filler_drop && is_filler_cp(cp) {
-            FoldOut::empty()
-        } else {
-            fold_cp(cp, preserve_underscore)
-        };
+        let mut out = fold_cp(cp, preserve_underscore);
+        if is_filler_cp(cp) {
+            if filler_drop_at(filler_ordinal) {
+                out = FoldOut::empty();
+            }
+            filler_ordinal += 1;
+        }
         if out.len == 0 {
             dropped.push((start, start + len));
         }
@@ -522,6 +530,13 @@ fn fold_units_mode(
         }
     }
     (folded, owners, dropped)
+}
+
+fn fold_units_mode(
+    units: &[u16],
+    filler_drop: bool,
+) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+    fold_elems(&parse_elems(units), |_| filler_drop)
 }
 
 fn injection_matches(folded_units: &[u16]) -> Vec<(usize, usize)> {
@@ -578,21 +593,74 @@ fn fold_units(units: &[u16]) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usiz
     fold_units_mode(units, false)
 }
 
+fn collect_fold_spans(
+    units: &[u16],
+    elems: &[(u32, usize, usize)],
+    filler_drop_at: impl Fn(usize) -> bool,
+    mapped: &mut Vec<(usize, usize, bool)>,
+) {
+    let (folded, owners, dropped) = fold_elems(elems, filler_drop_at);
+    for (start, end) in injection_matches(&folded) {
+        let core_start = owners[start].0;
+        let core_end = owners[end - 1].1;
+        let (expanded_start, expanded_end) = expand_dropped_edges(core_start, core_end, &dropped);
+        mapped.push((
+            expanded_start,
+            expanded_end,
+            is_redacted_token(&units[core_start..core_end]),
+        ));
+    }
+}
+
+const FILLER_LATTICE_LIMIT: usize = 8;
+
+// Beyond the enumeration budget filler-bearing lexical runs are redacted wholesale; matches outside still scan.
+fn filler_run_spans(elems: &[(u32, usize, usize)]) -> Vec<(usize, usize, bool)> {
+    let ascii_ws = |cp: u32| matches!(cp, 0x20 | 0x09 | 0x0a | 0x0d | 0x0b | 0x0c);
+    let mut spans = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut end = 0usize;
+    let mut dirty = false;
+    let flush = |start: &mut Option<usize>, end: usize, dirty: &mut bool, spans: &mut Vec<(usize, usize, bool)>| {
+        if *dirty {
+            if let Some(s) = *start {
+                spans.push((s, end, false));
+            }
+        }
+        *start = None;
+        *dirty = false;
+    };
+    for &(cp, pos, len) in elems {
+        if ascii_ws(cp) {
+            flush(&mut start, end, &mut dirty, &mut spans);
+            continue;
+        }
+        if start.is_none() {
+            start = Some(pos);
+        }
+        end = pos + len;
+        if is_filler_cp(cp) {
+            dirty = true;
+        }
+    }
+    flush(&mut start, end, &mut dirty, &mut spans);
+    spans
+}
+
 // Token-spoof classification uses the unexpanded core span; dropped edge noise is cut but cannot alter that decision.
 fn original_injection_spans(units: &[u16]) -> Vec<(usize, usize, bool)> {
+    let elems = parse_elems(units);
+    let filler_count = elems.iter().filter(|e| is_filler_cp(e.0)).count();
     let mut mapped = Vec::new();
-    for filler_drop in [false, true] {
-        let (folded, owners, dropped) = fold_units_mode(units, filler_drop);
-        for (start, end) in injection_matches(&folded) {
-            let core_start = owners[start].0;
-            let core_end = owners[end - 1].1;
-            let (expanded_start, expanded_end) = expand_dropped_edges(core_start, core_end, &dropped);
-            mapped.push((
-                expanded_start,
-                expanded_end,
-                is_redacted_token(&units[core_start..core_end]),
-            ));
+    if filler_count == 0 {
+        collect_fold_spans(units, &elems, |_| false, &mut mapped);
+    } else if filler_count <= FILLER_LATTICE_LIMIT {
+        for mask in 0u32..(1u32 << filler_count) {
+            collect_fold_spans(units, &elems, |ordinal| (mask & (1u32 << ordinal)) != 0, &mut mapped);
         }
+    } else {
+        collect_fold_spans(units, &elems, |_| false, &mut mapped);
+        mapped.extend(filler_run_spans(&elems));
     }
     merge_original_spans(mapped)
 }
@@ -677,9 +745,20 @@ fn neutralize_cap_output_units(units: &[u16]) -> Vec<u16> {
     token
 }
 
+// Uncapped-channel chokepoint: redaction itself can manufacture new canonical matches across the redaction seam.
+pub fn neutralize_untrusted_text(text: &str) -> String {
+    lossy_units(&neutralize_cap_output_units(&redact_injection_units(
+        text.encode_utf16().collect(),
+    )))
+}
+
+fn neutralize_units(units: Vec<u16>) -> Vec<u16> {
+    neutralize_cap_output_units(&redact_injection_units(units))
+}
+
 // Untrusted text is redacted before capping so truncation cannot cut a match into a surviving instruction prefix.
 fn redacted_sanitized_units(text: &str, max_len: usize) -> Vec<u16> {
-    neutralize_cap_output_units(&cap_units(redact_injection_units(collapse_units(text)), max_len))
+    neutralize_cap_output_units(&cap_units(neutralize_units(collapse_units(text)), max_len))
 }
 
 fn redacted_snippet(text: &str, max_len: usize) -> String {
@@ -699,6 +778,15 @@ fn sanitize_repo_path_units(path: &str, max_len: usize) -> Vec<u16> {
 
 pub fn sanitize_repo_path(path: &str) -> String {
     lossy_units(&sanitize_repo_path_units(path, 140))
+}
+
+// Redacting fragment sanitizer for single-line untrusted interpolation (warnings, related messages).
+pub(crate) fn sanitize_untrusted_fragment_units(text: &str, max_len: usize) -> Vec<u16> {
+    redacted_sanitized_units(text, max_len)
+}
+
+pub fn sanitize_untrusted_fragment(text: &str, max_len: usize) -> String {
+    lossy_units(&redacted_sanitized_units(text, max_len))
 }
 
 fn sanitize_untrusted_inner_units(text: &str, max_len: usize) -> Vec<u16> {
@@ -731,7 +819,7 @@ pub fn sanitize_lines_untrusted(lines: &[String], max_len: usize) -> String {
     if injection_match_count_units(&logical) > injection_match_count_units(&piped) {
         return REDACTED_TOKEN.to_owned();
     }
-    let mut units = neutralize_cap_output_units(&cap_units(redact_injection_units(piped), max_len));
+    let mut units = neutralize_cap_output_units(&cap_units(neutralize_units(piped), max_len));
     flatten_guillemets_units(&mut units);
     lossy_units(&units)
 }
@@ -857,13 +945,13 @@ pub fn warnings_json() -> String {
         .iter()
         .map(|w| {
             let detail = match &w.detail {
-                Some(detail) => format!(",\"detail\":{}", json::quote(detail)),
+                Some(detail) => format!(",\"detail\":{}", json::quote_utf16(&sanitize_untrusted_fragment_units(detail, 200))),
                 None => String::new(),
             };
             format!(
                 "{{\"code\":{},\"message\":{}{}}}",
                 json::quote(&w.code),
-                json::quote(&w.message),
+                json::quote_utf16(&sanitize_untrusted_fragment_units(&w.message, 200)),
                 detail
             )
         })
@@ -939,11 +1027,11 @@ fn warnings_block(lang: Language) -> String {
         let detail = w
             .detail
             .as_ref()
-            .map_or_else(String::new, |d| format!(" — {}", sanitize_snippet(d, 200)));
+            .map_or_else(String::new, |d| format!(" — {}", sanitize_untrusted_fragment(d, 200)));
         lines.push(format!(
             "! [{}] {}{detail}",
             w.code,
-            sanitize_snippet(&w.message, 200)
+            sanitize_untrusted_fragment(&w.message, 200)
         ));
     }
     let mut out = lines.join("\n");
@@ -965,11 +1053,11 @@ fn warnings_text_lines(lang: Language) -> Vec<String> {
         let detail = w
             .detail
             .as_ref()
-            .map_or_else(String::new, |d| format!(" — {}", sanitize_snippet(d, 200)));
+            .map_or_else(String::new, |d| format!(" — {}", sanitize_untrusted_fragment(d, 200)));
         lines.push(format!(
             "  [{}] {}{detail}",
             w.code,
-            sanitize_snippet(&w.message, 200)
+            sanitize_untrusted_fragment(&w.message, 200)
         ));
     }
     lines
@@ -1328,6 +1416,7 @@ mod tests {
             let max_len = fields[2].parse::<usize>().unwrap();
             let actual = match fields[1] {
                 "redact" => crate::redact_injection(&input),
+                "neutralize" => crate::neutralize_untrusted_text(&input),
                 "quote" => crate::quote_untrusted(&input, max_len),
                 "lines" => crate::sanitize_lines_untrusted(
                     &input.split('\n').map(str::to_owned).collect::<Vec<_>>(),
