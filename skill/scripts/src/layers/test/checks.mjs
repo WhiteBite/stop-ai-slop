@@ -52,12 +52,10 @@ const NAME_EXEMPT_RE = /(?:smoke|probe|sanity|ping|bench|perf)/i
 // userland assert helpers count as assertions: conservative whitelist, prefix + capital (js) or prefix_snake (py)
 const JS_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)[A-Z][\w$]*\s*\(/
 const PY_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)_[a-z]\w*\s*\(/
-// RTL throwing lookups (getBy*/findBy* on screen/within) throw on absence, so they are assertion evidence
-// even when the result is never used — accepted imprecision, documented in TECH_DEBT
+// RTL throwing lookups count as assertion evidence even when unused; see TECH_DEBT
 const JS_RTL_THROWING_QUERY_RE = /\b(?:screen|within\s*\([^)]*\))\s*\.\s*(?:get|find)By[A-Z]\w*\s*\(/
 const EXPECT_ASSERTIONS_RE = /\bexpect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
-// longest names first so assert_called_once_with is not eaten by the assert_called prefix
-// the (?![\w]...) guard blocks prefix backtracking: assert_called_once must not match inside assert_called_once_with
+// Longest names first plus the lookahead guard prevent assert_called prefix backtracking into longer mock assertions
 const PY_BARE_MOCK_ASSERT_RE = /\.(assert_called_once_with|assert_called_once|assert_called_with|assert_not_called|assert_any_call|assert_has_calls|assert_called)(?![\w]|\s*\()/
 const JS_STORED_EXPECT_RE = /\b(?:const|let|var)\s+[\w$]+\s*=\s*expect\s*\(/
 const JS_WEAK_MATCHERS = new Set(["toBeDefined", "toBeTruthy", "toBeExists", "toExist", "toBePresent"])
@@ -218,11 +216,11 @@ function expectChainHasAsyncModifier(scanFull, a) {
   if (close === -1) return false
   let pos = close + 1
   for (let steps = 0; steps < 8; steps++) {
-    const seg = /^\s*\.\s*([A-Za-z_$][\w$]*)/.exec(scanFull.slice(pos, pos + 200))
+    const seg = /^\s*(?:\?\s*\.|!\s*\.|\.)\s*([A-Za-z_$][\w$]*)/.exec(scanFull.slice(pos, pos + 200))
     if (seg === null) return false
     if (seg[1] === "resolves" || seg[1] === "rejects") return true
     const afterName = pos + seg[0].length
-    const call = /^\s*\(/.exec(scanFull.slice(afterName, afterName + 32))
+    const call = /^\s*(?:\?\s*\.\s*|!\s*)?\(/.exec(scanFull.slice(afterName, afterName + 32))
     if (call === null) { pos = afterName; continue }
     const callOpen = afterName + call[0].length - 1
     const callClose = balancedClose(scanFull, callOpen, "(", ")")
@@ -380,7 +378,7 @@ export function checkTestFile(rel, text, opts = {}) {
       }
     }
 
-    if (!NAME_EXEMPT_RE.test(block.name) && !blockHasAssertionEvidence(block, analysis.lang)) {
+    if (block.extracted !== false && block.hypothesis !== true && !NAME_EXEMPT_RE.test(block.name) && !blockHasAssertionEvidence(block, analysis.lang)) {
       push("test/no-assertion", block.startLine, `test "${block.name.slice(0, 60)}" body contains no assertion`)
     }
 
@@ -463,7 +461,7 @@ export function checkTestFile(rel, text, opts = {}) {
       }
     }
 
-    if (block.asserts.length > 0 && block.asserts.every((a) => isSnapshotAssert(a, analysis.lang))) {
+    if (block.extracted !== false && block.asserts.length > 0 && block.asserts.every((a) => isSnapshotAssert(a, analysis.lang))) {
       push("test/snapshot-only", block.asserts[0].lineNo, `all ${block.asserts.length} assertion(s) in this test are snapshot matchers`)
     }
   }
@@ -492,8 +490,7 @@ export function emptyTestCoverage() {
   return { testFiles: 0, extractedBlocks: 0, unextractedFiles: [], failedBlocks: 0 }
 }
 
-// Zero-signal files are not coverage gaps; signal-bearing files with zero blocks are extraction failures.
-// member calls (regex.test(...)) are never runner signals — same precision class as the extractor callee guard
+// Only real runner signals make zero-block files coverage gaps; member calls like regex.test(...) never count
 const JS_SIGNAL_RE = /(?<![\w.])(?:it|test|describe|context|specify|suite)(?:\s*\.\s*\w+)*\s*\(|from\s+['"](?:vitest|jest|mocha|ava|node:test)['"]|require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/
 const PY_SIGNAL_RE = /^\s*(?:def\s+test_|class\s+Test|import\s+pytest|from\s+pytest|import\s+unittest)/m
 

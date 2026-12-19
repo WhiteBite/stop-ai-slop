@@ -112,5 +112,143 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "def test_valid():\n    cart = build_cart()\n    validate_cart_invariants(cart)\n"
+  },
+  {
+    "name": "neg-tf2-py-triple-json-dedent-then-assert",
+    "rel": "test_payload.py",
+    "positive": false,
+    "text": "def test_payload():\n    payload = \"\"\"\n{\n  \"a\": 1\n}\nzero = 0\n\"\"\"\n    assert \"a\" in payload\n"
+  },
+  {
+    "name": "neg-tf2-regex-braces-do-not-corrupt-body",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"matches\", () => {\n  const pattern = /[{(]/\n  expect(pattern.test(input)).toBe(true)\n})\n"
+  },
+  {
+    "name": "neg-tf2-regex-comment-opener-do-not-corrupt-body",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"matches\", () => {\n  const pattern = /[/*]/\n  expect(pattern.test(input)).toBe(true)\n})\n"
+  },
+  {
+    "name": "neg-tf2-it-todo-unextracted",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it.todo(\"total\")\n"
+  },
+  {
+    "name": "neg-tf2-bare-pending-test-unextracted",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\")\n"
+  },
+  {
+    "name": "neg-tf2-named-function-test-unextracted",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", verifyTotal)\n"
+  },
+  {
+    "name": "neg-tf2-file-level-skip-unextracted",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "test.skip()\n"
+  },
+  {
+    "name": "neg-tf2-conditional-second-group-assert",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "test.skipIf(isOffline)(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-conditional-if-second-group-assert",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "test.if(isOffline)(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-expect-soft-counts",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect.soft(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-expect-poll-counts",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", async () => {\n  await expect.poll(() => cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-expect-element-counts",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", async () => {\n  await expect.element(totalElement).toBeVisible()\n})\n"
+  },
+  {
+    "name": "neg-tf2-expect-unreachable-counts",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  if (impossible) expect.unreachable()\n})\n"
+  },
+  {
+    "name": "neg-tf2-node-assert-negative-forms-count",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  assert.notEqual(actual, unexpected)\n  assert.notStrictEqual(cart.total(), 0)\n  assert.notDeepEqual(actual, unexpected)\n  assert.notDeepStrictEqual(actual, unexpected)\n  assert.ifError(failure)\n  assert.doesNotThrow(load)\n  assert.doesNotReject(loadAsync)\n  assert.match(output, pattern)\n})\n"
+  },
+  {
+    "name": "neg-tf2-bare-imported-raises-counts",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from pytest import raises\n\ndef test_raises():\n    with raises(ValueError):\n        boom()\n"
+  },
+  {
+    "name": "neg-tf2-bare-imported-warns-counts",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from pytest import warns\n\ndef test_warns():\n    with warns(DeprecationWarning):\n        legacy()\n"
+  },
+  {
+    "name": "neg-tf2-unittest-inheritance-non-test-prefix-assert",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import unittest\n\nclass CartBehavior(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(cart.total(), 42)\n"
+  },
+  {
+    "name": "neg-tf2-hypothesis-given-exempt",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from hypothesis import given\n\n@given(x=integers())\ndef test_total(x):\n    consume(x)\n"
+  },
+  {
+    "name": "neg-tf2-nested-template-does-not-desync",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"renders\", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html).toBe(expected)\n})\n"
+  },
+  {
+    "name": "pos-tf2-py-triple-json-dedent-no-assert",
+    "rel": "test_payload.py",
+    "positive": true,
+    "text": "def test_payload():\n    payload = \"\"\"\n{\n  \"assert\": true\n}\nzero = 0\n\"\"\"\n    render(payload)\n"
+  },
+  {
+    "name": "pos-tf2-conditional-runif-no-assert",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "test.runIf(isOffline)(\"total\", () => {\n  cart.total()\n})\n"
+  },
+  {
+    "name": "pos-tf2-unittest-inheritance-non-test-prefix-no-assert",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import unittest\n\nclass CartBehavior(unittest.TestCase):\n    def test_total(self):\n        cart.total()\n"
+  },
+  {
+    "name": "pos-tf2-unittest-tests-suffix-no-assert",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import unittest\n\nclass CartTests(unittest.TestCase):\n    def test_total(self):\n        cart.total()\n"
   }
 ]

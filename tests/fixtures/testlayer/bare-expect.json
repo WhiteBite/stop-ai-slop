@@ -112,5 +112,59 @@
     "rel": "cart.test.js",
     "positive": false,
     "text": "it(\"saves once\", () => {\n  expect(saveSpy).to.have.been.calledOnce\n})\n"
+  },
+  {
+    "name": "pos-tf2-regex-brace-body-still-detects-bare-expect",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"matches\", () => {\n  const pattern = /[{(]/\n  expect(pattern.test(input))\n})\n"
+  },
+  {
+    "name": "pos-tf2-nested-template-still-detects-bare-expect",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"renders\", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html)\n})\n"
+  },
+  {
+    "name": "pos-tf2-optional-chain-terminal-is-bare",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe\n})\n"
+  },
+  {
+    "name": "pos-tf2-soft-expect-terminal-is-bare",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"total\", () => {\n  expect.soft(cart.total()).toBe\n})\n"
+  },
+  {
+    "name": "neg-tf2-optional-chain-invoked-matcher",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-nonnull-chain-invoked-matcher",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total())!.toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-unreachable-is-self-invoking",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  if (impossible) expect.unreachable()\n})\n"
+  },
+  {
+    "name": "neg-tf2-optional-call-invoked-matcher",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe?.(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-nonnull-call-invoked-matcher",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "it(\"total\", () => {\n  expect(cart.total())!.toBe!(42)\n})\n"
   }
 ]

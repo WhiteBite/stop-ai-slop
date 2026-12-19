@@ -19,16 +19,16 @@ export function isExtractionCoverageRelevant(rel) {
 export const JS_TS_TEST_RE = /\.(?:[cm]?[jt]sx?)$/i
 export const PY_TEST_RE = /\.py$/i
 
-// Comments, strings, templates and regex literals are blanked with length- and newline-preserving
-// spaces so structural scanning never matches inside them while offsets stay valid against the original text.
+// Blanking preserves length and newlines so structural scans never match inside literals while offsets stay valid.
 const REGEX_PREFIX_KEYWORDS = new Set(["return", "throw", "case", "delete", "void", "typeof", "instanceof", "in", "of", "yield", "await", "new", "else", "do"])
 
 function regexAllowedAfter(last) {
   if (last === null) return true
-  if (last.type === "word") return REGEX_PREFIX_KEYWORDS.has(last.word)
+  if (last.type === "word") return last.property !== true && REGEX_PREFIX_KEYWORDS.has(last.word)
   if (last.type === "value") return false
   return ![")", "]", "}"].includes(last.ch)
 }
+
 
 function scanWordEnd(text, start) {
   let j = start + 1
@@ -94,7 +94,7 @@ function scanJsInterpolationEnd(text, start) {
     if (/\s/.test(c)) { j++; continue }
     if (/[A-Za-z_$]/.test(c)) {
       const end = scanWordEnd(text, j)
-      last = { type: "word", word: text.slice(j, end) }
+      last = { type: "word", word: text.slice(j, end), property: last?.type === "punct" && last.ch === "." }
       j = end
       continue
     }
@@ -131,6 +131,11 @@ function scanJsInterpolationEnd(text, start) {
         continue
       }
     }
+    if ((c === "+" || c === "-") && text[j + 1] === c && (last?.type === "value" || (last?.type === "word" && !REGEX_PREFIX_KEYWORDS.has(last.word)))) {
+      j += 2
+      last = { type: "value" }
+      continue
+    }
     if (c === "{") depth++
     else if (c === "}") {
       depth--
@@ -155,7 +160,7 @@ export function blankJsCommentsStrings(text) {
     if (/\s/.test(c)) { i++; continue }
     if (/[A-Za-z_$]/.test(c)) {
       const end = scanWordEnd(text, i)
-      last = { type: "word", word: text.slice(i, end) }
+      last = { type: "word", word: text.slice(i, end), property: last?.type === "punct" && last.ch === "." }
       i = end
       continue
     }
@@ -202,6 +207,11 @@ export function blankJsCommentsStrings(text) {
         continue
       }
     }
+    if ((c === "+" || c === "-") && text[i + 1] === c && (last?.type === "value" || (last?.type === "word" && !REGEX_PREFIX_KEYWORDS.has(last.word)))) {
+      i += 2
+      last = { type: "value" }
+      continue
+    }
     if ([")", "]", "}"].includes(c)) last = { type: "value" }
     else last = { type: "punct", ch: c }
     i++
@@ -242,6 +252,49 @@ export function blankPyCommentsStrings(text) {
   return out.join("")
 }
 
+function pyTripleLineStates(text) {
+  const states = [false]
+  let line = 0
+  let i = 0
+  let triple = null
+  while (i < text.length) {
+    const c = text[i]
+    if (c === "\n") {
+      line++
+      states[line] = triple !== null
+      i++
+      continue
+    }
+    if (triple !== null) {
+      if (c === "\\") i += 2
+      else if (text.slice(i, i + 3) === triple) { triple = null; i += 3 }
+      else i++
+      continue
+    }
+    if (c === "#") {
+      while (i < text.length && text[i] !== "\n") i++
+      continue
+    }
+    if (c === '"' || c === "'") {
+      if (text.slice(i, i + 3) === c.repeat(3)) {
+        triple = c.repeat(3)
+        i += 3
+        continue
+      }
+      i++
+      while (i < text.length) {
+        if (text[i] === "\\") i += 2
+        else if (text[i] === c) { i++; break }
+        else if (text[i] === "\n") break
+        else i++
+      }
+      continue
+    }
+    i++
+  }
+  return states
+}
+
 const CALLEE_RE = /\b(describe|context|suite|it|specify|test|fit|ftest|fdescribe|xit|xdescribe|xtest)((?:\s*\.\s*(?:only|skip|todo|fixme|each|concurrent|sequential|if|skipIf|runIf))*)\s*\(/g
 const FOCUSED_CALLEES = new Set(["fit", "ftest", "fdescribe"])
 
@@ -279,8 +332,7 @@ export function extractJsBlocks(text) {
   let m
   while ((m = CALLEE_RE.exec(scan)) !== null) {
     try {
-      // member calls like regex.test(...) or runner.test(...) are never test-block callees: the real
-      // callee set is always a bare identifier or a .only/.skip chain rooted at a bare identifier
+      // member calls like regex.test(...) are never callees: test chains are rooted at bare identifiers
       if (scan[m.index - 1] === ".") continue
       const callee = m[1]
       const modifiers = (m[2] ?? "").split(".").map((s) => s.trim()).filter((s) => s !== "")
@@ -289,10 +341,10 @@ export function extractJsBlocks(text) {
       if (closeParen === -1) { failed++; continue }
       // .each(table)(name, fn) and conditional wrappers .if(cond)(name, fn) put the test args in a second paren group
       if (modifiers.some((mod) => ["each", "if", "skipIf", "runIf"].includes(mod))) {
-        const rest = scan.slice(closeParen + 1, closeParen + 8)
-        const lead = /^\s*\(/.exec(rest)
-        if (lead !== null) {
-          openParen = closeParen + 1 + lead[0].length - 1
+        let next = closeParen + 1
+        while (next < scan.length && /\s/.test(scan[next])) next++
+        if (scan[next] === "(") {
+          openParen = next
           closeParen = matchBalanced(scan, openParen, "(", ")")
           if (closeParen === -1) { failed++; continue }
         }
@@ -340,12 +392,28 @@ export function extractJsBlocks(text) {
 }
 
 const PY_DEF_RE = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/
-const PY_CLASS_RE = /^(\s*)class\s+(\w+)\s*(\([^)]*\))?\s*:/
+const PY_CLASS_RE = /^(\s*)class\s+(\w+)\b/
 const PY_DECORATOR_RE = /^\s*@([\w.]+)/
+
+function pyClassHeader(scan, start) {
+  const parts = []
+  let depth = 0
+  for (let i = start; i < scan.length; i++) {
+    const line = scan[i]
+    parts.push(line)
+    for (const c of line) {
+      if (c === "(") depth++
+      else if (c === ")") depth = Math.max(0, depth - 1)
+      else if (c === ":" && depth === 0) return parts.join("\n")
+    }
+  }
+  return parts.join("\n")
+}
 
 export function extractPyBlocks(text) {
   const lines = text.replaceAll("\r\n", "\n").split("\n")
   const scan = blankPyCommentsStrings(text).split("\n")
+  const tripleLineStates = pyTripleLineStates(text.replaceAll("\r\n", "\n"))
   const blocks = []
   let failed = 0
   let classStack = []
@@ -355,9 +423,10 @@ export function extractPyBlocks(text) {
       if (cm !== null) {
         const indent = cm[1].length
         const className = cm[2] ?? ""
-        const bases = cm[3] ?? ""
+        const header = pyClassHeader(scan, i)
+        const bases = /\(([^)]*)\)/.exec(header)?.[1] ?? ""
         classStack = classStack.filter((c) => c.indent < indent)
-        // recall beats precision here: pytest Test* classes, unittest inheritance and the common *Tests naming all opt in
+        // recall beats precision: pytest Test*, unittest inheritance and *Tests naming all opt in
         if (className.startsWith("Test") || className.endsWith("Tests") || /(?:\bunittest\s*\.\s*)?TestCase\b/.test(bases)) {
           classStack.push({ indent, line: i + 1 })
         }
@@ -379,7 +448,7 @@ export function extractPyBlocks(text) {
       let end = i + 1
       while (end < lines.length) {
         const l = scan[end] ?? ""
-        if (l.trim() === "") { end++; continue }
+        if (tripleLineStates[end] === true || l.trim() === "") { end++; continue }
         const ind = l.length - l.trimStart().length
         if (ind <= indent) break
         end++
@@ -438,6 +507,7 @@ export function frameworkHints(text, lang) {
 
 const EXPECT_OPEN_RE = /\bexpect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
 const JS_CHAIN_SEGMENT_RE = /^\s*(?:\?\s*\.|!\s*\.|\.)\s*([A-Za-z_$][\w$]*)/
+const JS_CHAIN_CALL_RE = /^\s*(?:\?\s*\.\s*|!\s*)?\(/
 const JS_MATCHER_RE = /^([A-Za-z_$][\w$]*)\s*\(/
 // chai/sinon-chai assertion properties execute on access: a chain ending in one of them is invoked, not bare
 const CHAI_PROPERTY_MATCHERS = new Set(["true", "false", "null", "undefined", "exist", "exists", "empty", "ok", "called", "calledOnce", "calledTwice", "calledThrice", "notCalled", "thrown", "extensible", "sealed", "frozen", "finite"])
@@ -478,7 +548,7 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
       if (seg[1] === "not") negated = true
       const nameStart = pos + seg[0].length - seg[1].length
       const afterName = nameStart + seg[1].length
-      const callM = /^\s*\(/.exec(bodyScan.slice(afterName, afterName + 32))
+      const callM = JS_CHAIN_CALL_RE.exec(bodyScan.slice(afterName, afterName + 32))
       if (callM !== null) {
         const callOpen = afterName + callM[0].length - 1
         const callClose = findParenClose(bodyScan, callOpen)
@@ -502,14 +572,15 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
       break
     }
     const absStart = baseOffset + m.index
+    const selfInvoking = /\bexpect\s*\.\s*unreachable\s*\($/.test(m[0])
     // bare means no matcher invocation; async modifiers assert for the caller, unlike .not/language chains
     asserts.push({
       kind: "expect",
       lineNo: lineNoAt(scanFull, absStart),
-      invoked,
-      bare: invoked !== true && lastSeg !== "resolves" && lastSeg !== "rejects",
+      invoked: invoked || selfInvoking,
+      bare: selfInvoking !== true && invoked !== true && lastSeg !== "resolves" && lastSeg !== "rejects",
       negated,
-      matcherName: terminal,
+      matcherName: terminal ?? (selfInvoking ? "unreachable" : null),
       expectArgScan: expectArgScan.trim(),
       matcherArgScan: (terminalArgScan ?? "").trim(),
       offset: absStart,
@@ -555,8 +626,7 @@ export function findPyAsserts(block) {
   return asserts
 }
 
-// Same-literal/same-identifier comparison for tautology: exact source text after outer trim,
-// never whitespace-normalized — normalization inside string literals would equate different values.
+// Tautology compares exact source atoms because whitespace normalization inside literals would equate different values.
 export function sameAtom(a, b) {
   const na = a.trim()
   const nb = b.trim()
@@ -578,8 +648,7 @@ export function firstArg(argsScan) {
 
 export const SNAPSHOT_MATCHERS = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toThrowErrorMatchingSnapshot", "toMatchFileSnapshot", "toMatchImageSnapshot", "toMatchSpecificSnapshot"])
 
-// Subject derivation is heuristic by naming convention: foo.test.ts/test_foo.py/foo_test.py → foo.
-// Returns null when the file name carries no subject — mocked-subject then cannot fire, fail-soft.
+// Subject derivation is naming-convention heuristic and returns null when the file carries no subject.
 export function subjectOfTestFile(rel) {
   const base = String(rel).replaceAll("\\", "/").split("/").pop() ?? ""
   let m = /^([^.]+)\.(?:test|spec)\.[^.]+$/i.exec(base)

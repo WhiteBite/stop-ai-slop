@@ -88,5 +88,29 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "from unittest.mock import patch\n\n@patch(\"cart.total\")\ndef test_total(mock_total):\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-tf2-commented-vi-mock-does-not-match",
+    "rel": "cart.test.ts",
+    "positive": false,
+    "text": "// vi.mock(\"./cart\")\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-block-commented-jest-mock-does-not-match",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "/* jest.mock(\"./cart\") */\nit(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-tf2-commented-py-patch-does-not-match",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "# patch(\"cart\")\ndef test_total():\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-tf2-docstring-py-patch-does-not-match",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "\"\"\"patch(\\\"cart\\\")\"\"\"\ndef test_total():\n    assert cart.total() == 42\n"
   }
 ]

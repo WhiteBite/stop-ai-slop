@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { checkTestFile, analyzeTestFiles } from "../../src/layers/test/checks.mjs"
-import { extractTestBlocks, isTestFilePath } from "../../src/layers/test/extract.mjs"
+import { blankJsCommentsStrings, extractTestBlocks, isTestFilePath } from "../../src/layers/test/extract.mjs"
 import { HARNESS_RULE_MAP } from "../../src/runtime/harness-rules.mjs"
 
 const FIXTURE_RULES = [
@@ -214,6 +214,51 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
+    const py = 'def test_payload():\n    payload = """\n{\n  "a": 1\n}\nzero = 0\n"""\n    assert "a" in payload\n\ndef test_next():\n    assert True\n'
+    const pyExt = extractTestBlocks(py, "test_payload.py")
+    check(
+      "testlayer/extract-tf2: python triple-string dedents do not truncate the body",
+      pyExt.blocks.length === 2 && pyExt.blocks[0].bodyLines.some((line) => line.scan.includes("assert")) && pyExt.failed === 0,
+      JSON.stringify(pyExt.blocks.map((b) => [b.name, b.endLine, b.bodyLines.length])),
+    )
+    const js = 'it("x", () => {\n  const a = /[{(]/\n  const b = /[/*]/\n  const c = /[//]/\n  const d = left++ / right / divisor\n  expect(a.test(x)).toBe(true)\n})\n'
+    const jsExt = extractTestBlocks(js, "x.test.js")
+    const jsScan = blankJsCommentsStrings(js)
+    check(
+      "testlayer/extract-tf2: regex literals blank while division stays structural",
+      jsExt.failed === 0 && jsExt.blocks.length === 1 && !jsScan.includes("[{(]") && jsScan.includes("right") && checkTestFile("x.test.js", js).every((f) => f.rule !== "test/no-assertion"),
+      JSON.stringify({ failed: jsExt.failed, blocks: jsExt.blocks.length }),
+    )
+    const unextractedText = 'it.todo("x")\nit("y")\nit("z", namedFn)\n'
+    const unextracted = extractTestBlocks(unextractedText, "x.test.js")
+    const unextractedFindings = checkTestFile("x.test.js", unextractedText).filter((f) => f.rule === "test/no-assertion" || f.rule === "test/snapshot-only")
+    check(
+      "testlayer/extract-tf2: body-less test forms are marked extracted:false and assertion-gated",
+      unextracted.blocks.length === 3 && unextracted.blocks.every((b) => b.extracted === false) && unextractedFindings.length === 0,
+      JSON.stringify({ extracted: unextracted.blocks.map((b) => b.extracted), findings: unextractedFindings.map((f) => f.rule) }),
+    )
+    const conditional = extractTestBlocks('test.skipIf(cond)\n  ("x", () => {\n    expect(x).toBe(1)\n  })\n', "x.test.js")
+    check(
+      "testlayer/extract-tf2: conditional wrappers read the second paren group",
+      conditional.failed === 0 && conditional.blocks.length === 1 && conditional.blocks[0].extracted === true && conditional.blocks[0].bodyLines.length > 0,
+      JSON.stringify({ failed: conditional.failed, blocks: conditional.blocks.length }),
+    )
+    const pyClass = extractTestBlocks('import unittest\nclass CartTests(\n    unittest.TestCase\n):\n    def test_total(self):\n        cart.total()\n', "test_cart.py")
+    check(
+      "testlayer/extract-tf2: unittest inheritance and Tests-suffix classes extract",
+      pyClass.blocks.length === 1 && pyClass.failed === 0,
+      JSON.stringify({ blocks: pyClass.blocks.length, failed: pyClass.failed }),
+    )
+    const nestedTemplate = 'it("x", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html).toBe(expected)\n})\n'
+    const nestedExt = extractTestBlocks(nestedTemplate, "x.test.js")
+    check(
+      "testlayer/extract-tf2: nested template literals stay synchronized",
+      nestedExt.failed === 0 && nestedExt.blocks.length === 1 && checkTestFile("x.test.js", nestedTemplate).every((f) => f.rule !== "test/no-assertion"),
+      JSON.stringify({ failed: nestedExt.failed, blocks: nestedExt.blocks.length }),
+    )
+  }
+
+  {
     const text = 'it("real", () => {\n  // stop-ai-slop-ignore-next-line test/tautology -- legacy fixture migration in progress\n  expect(true).toBe(true)\n})\n'
     const hits = checkTestFile("x.test.js", text).filter((f) => f.rule === "test/tautology")
     check("testlayer/suppression: valid ignore-next-line suppresses test/tautology", hits.length === 0, JSON.stringify(hits))
@@ -229,6 +274,23 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       'it("unawaited", async () => {\n  expect(boom()).rejects.toThrow("boom")\n})\n' +
       'it("sleep", async () => {\n  await new Promise((resolve) => setTimeout(resolve, 100))\n  expect(status()).toBe("ready")\n})\n')
     writeFileSync(join(repo, "clean.test.js"), 'it("real", () => {\n  expect(cart.total()).toBe(42)\n})\n')
+    writeFileSync(join(repo, "tf2-clean.test.js"), 'it("regex forms", () => {\n  const brace = /[{(]/\n  const starComment = /[/*]/\n  const slashComment = /[//]/\n  expect(brace.test(input) && starComment.test(input) && slashComment.test(input)).toBe(true)\n})\n' +
+      'test.skipIf(offline)("conditional", () => {\n  expect.soft(cart.total()).toBe(42)\n})\n' +
+      'it("poll and assert forms", async () => {\n  await expect.poll(() => cart.total()).toBe(42)\n  assert.notStrictEqual(cart.total(), 0)\n})\n' +
+      'it("chain forms", () => {\n  expect(cart.total())?.toBe(42)\n  if (impossible) expect.unreachable()\n})\n' +
+      'it.todo("pending")\nit("bare pending")\nit("named", namedFn)\n')
+    writeFileSync(join(repo, "tf2-positive.test.js"), 'it("regex bare", () => {\n  const brace = /[{(]/\n  expect(brace.test(input))\n})\n' +
+      'test.runIf(offline)("conditional empty", () => {\n  cart.total()\n})\n' +
+      'it("template bare", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html)\n})\n')
+    writeFileSync(join(repo, "tf2_clean_test.py"), 'import unittest\nfrom pytest import raises, warns\nfrom hypothesis import given\n\nclass CartBehavior(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(cart.total(), 42)\n\n' +
+      'def test_payload():\n    payload = """\n{\n  "a": 1\n}\nzero = 0\n"""\n    assert "a" in payload\n\n' +
+      'def test_raises():\n    with raises(ValueError):\n        boom()\n\n' +
+      'def test_warns():\n    with warns(DeprecationWarning):\n        legacy()\n\n' +
+      '@given(x=integers())\ndef test_hypothesis(x):\n    consume(x)\n')
+    writeFileSync(join(repo, "tf2_positive_test.py"), 'import unittest\n\nclass CartTests(unittest.TestCase):\n    def test_total(self):\n        cart.total()\n\n' +
+      'def test_payload():\n    payload = """\n{\n  "assert": true\n}\nzero = 0\n"""\n    render(payload)\n')
+    writeFileSync(join(repo, "cart-positive.test.ts"), '// vi.mock("./cart-positive") stop-ai-slop-ignore-line vend/obvious-comment -- extraction fixture\nvi.mock("./cart-positive")\nit("total", () => {\n  expect(cartPositive.total()).toBe(42)\n})\n')
+    writeFileSync(join(repo, "test_cart.py"), '# patch("cart") stop-ai-slop-ignore-line vend/obvious-comment -- extraction fixture\nfrom unittest.mock import patch\n\n@patch("cart")\ndef test_total(mock_cart):\n    assert cart.total() == 42\n')
     const scan = runCli([".", "--lang", "en"], repo)
     const out = scan.out
     check(
@@ -243,6 +305,23 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       out.slice(0, 500),
     )
     check("testlayer/e2e-scan: legitimate test file produces no findings", !out.includes("clean.test.js"), out.slice(0, 300))
+    const tf2PositiveLines = out.split("\n").filter((line) => line.includes("tf2-positive.test.js") || line.includes("tf2_positive_test.py"))
+    check(
+      "testlayer/e2e-tf2-positive: extraction-correct positives fire through the CLI",
+      tf2PositiveLines.filter((line) => line.includes("test/bare-expect")).length === 2 && tf2PositiveLines.filter((line) => line.includes("test/no-assertion")).length === 3,
+      JSON.stringify(tf2PositiveLines),
+    )
+    check(
+      "testlayer/e2e-tf2-clean: extraction-correct negatives stay silent through the CLI",
+      !out.includes("tf2-clean.test.js") && !out.includes("tf2_clean_test.py"),
+      out.slice(0, 500),
+    )
+    const mockLines = out.split("\n").filter((line) => line.includes("test/mocked-subject"))
+    check(
+      "testlayer/e2e-tf2-mocks: active mocks fire once and commented mocks stay silent",
+      mockLines.length === 2 && mockLines.filter((line) => line.includes("cart-positive.test.ts")).length === 1 && mockLines.filter((line) => line.includes("test_cart.py")).length === 1,
+      JSON.stringify(mockLines),
+    )
     execFileSync("git", ["add", "."], { cwd: repo })
     const staged = runCli(["--staged", "--lang", "en"], repo)
     check(
