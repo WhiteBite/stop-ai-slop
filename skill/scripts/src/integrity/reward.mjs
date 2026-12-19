@@ -4,7 +4,7 @@ export const ELISION_COMMENT_RE =
   /(?:\.\.\.|…|\[\s*\.\.\.\s*\])[^\n]{0,40}\b(?:rest\s+(?:of\s+(?:the\s+)?)?(?:file|code|implementation|class|method|function|logic|imports|lines)?\s*(?:unchanged|omitted|remains?\s+the\s+same|here)|existing\s+(?:code|implementation|logic|methods?|imports?|lines?)|unchanged|omitted\s+for\s+brevity|same\s+as\s+before|remaining\s+(?:code|methods?|imports?|lines?))\b|\b(?:rest\s+of\s+(?:the\s+)?(?:file|code|implementation)\s+(?:remains?\s+)?(?:unchanged|omitted)|existing\s+code\s+remains?\s+unchanged)\b/i
 
 export const CHAT_PREAMBLE_RE =
-  /^\s*(?:sure[,!]?\s+here(?:'s|\s+is)\s+the\b|certainly[,!]?\s+here(?:'s|\s+is)\s+the\b|here(?:'s|\s+is)\s+the\s+(?:updated|refactored|complete|modified|fixed)\s+(?:code|file|implementation)\b|i(?:'ve|\s+have)\s+updated\s+the\s+(?:file|code|function)\s+to\b|let\s+me\s+know\s+if\s+you(?:'d|\s+would)\s+like\s+me\s+to\b)/i
+  /^\s*(?:sure[,!]?\s+here(?:['’]s|\s+is)\s+the\b|certainly[,!]?\s+here(?:['’]s|\s+is)\s+the\b|here(?:['’]s|\s+is)\s+the\s+(?:updated|refactored|complete|modified|fixed)\s+(?:code|file|implementation)\b|i(?:['’]ve|\s+have)\s+updated\s+the\s+(?:file|code|function)\s+to\b|let\s+me\s+know\s+if\s+you(?:['’]d|\s+would)\s+like\s+me\s+to\b)/i
 
 export const STRAY_FENCE_RE = /^`{3,}[a-z0-9_+-]*\s*$/i
 

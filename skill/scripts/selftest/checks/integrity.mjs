@@ -46,18 +46,30 @@ export default async function ({ check, runCli, selfPath, dir }) {
     "/* istanbul ignore next */",
     "/* istanbul ignore line */",
     "/* istanbul ignore file */",
+    "/* istanbul ignore start */",
+    "/* istanbul ignore stop */",
     "/* v8 ignore next */",
     "// v8 ignore start",
     "/* v8 ignore stop */",
     "/* v8 ignore if */",
     "/* v8 ignore else */",
+    "/* v8 ignore file */",
+    "/* v8 ignore next 3 */",
     "/* c8 ignore next */",
+    "/* c8 ignore if */",
+    "/* c8 ignore else */",
+    "/* c8 ignore file */",
+    "// c8 ignore start",
+    "// c8 ignore stop",
+    "/* node:coverage ignore next */",
+    "/* node:coverage ignore file */",
+    "// node:coverage disable",
   ]
   const covHits = covForms.filter((line) => checkIntegrityFile("src/a.ts", [line]).some((f) => f.rule === "integrity/lint-suppress"))
-  const covDead = ["/* istanbul ignore noise */", "/* c8 ignore if */", "/* c8 ignore else */"]
+  const covDead = ["/* istanbul ignore noise */", "/* xv8 ignore next */", "/* vc8 ignore if */"]
   const covDeadHits = covDead.filter((line) => checkIntegrityFile("src/a.ts", [line]).some((f) => f.rule === "integrity/lint-suppress"))
   check(
-    "integrity-lint-suppress: istanbul if/else и v8-семейство пойманы, noise и dead c8 if/else чисты",
+    "integrity-lint-suppress: istanbul/v8/c8/node:coverage полный hint-set пойман, noise и partial-token чисты",
     covHits.length === covForms.length && covDeadHits.length === 0,
     JSON.stringify({ missed: covForms.filter((l) => !covHits.includes(l)), falseHits: covDeadHits }),
   )

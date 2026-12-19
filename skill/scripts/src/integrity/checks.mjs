@@ -49,9 +49,9 @@ export const LINT_SUPPRESS_COMMENT_RES = [
   /#\s*pragma:\s*no\s+cover\b/,
   /#\s*pylint:\s*disable=/,
   /\/\/\s*nolint\b/,
-  /\bistanbul\s+ignore\s+(?:next|line|file|if|else)\b/,
-  /\bc8\s+ignore\s+(?:next|start|stop)\b/,
-  /\bv8\s+ignore\s+(?:next|start|stop|if|else)\b/,
+  // keyword aliases are interchangeable in ast-v8-to-istanbul (vitest v8 provider); `line` kept as harmless superset
+  /\b(?:istanbul|v8|c8|node:coverage)\s+ignore\s+(?:next|line|file|if|else|start|stop)\b/,
+  /\bnode:coverage\s+(?:disable|enable)\b/,
 ]
 
 export const LINT_SUPPRESS_CODE_RES = [
