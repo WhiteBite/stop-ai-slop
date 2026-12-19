@@ -388,7 +388,8 @@ fn render_fix_diff(rel: &str, lines: &[String], plan: &FixPlan) -> String {
         }
     }
     groups.push((first, prev));
-    let mut out = vec![format!("--- a/{rel}"), format!("+++ b/{rel}")];
+    let safe_rel = slop_format::sanitize_repo_path(rel);
+    let mut out = vec![format!("--- a/{safe_rel}"), format!("+++ b/{safe_rel}")];
     for (first, last) in groups {
         let start = first.saturating_sub(FIX_DIFF_CONTEXT);
         let end = (last + FIX_DIFF_CONTEXT).min(lines.len() - 1);
@@ -399,17 +400,20 @@ fn render_fix_diff(rel: &str, lines: &[String], plan: &FixPlan) -> String {
             let line = &lines[i];
             match kinds[i] {
                 Kind::Keep => {
-                    body.push(format!(" {line}"));
+                    body.push(format!(" {}", slop_format::sanitize_diff_preview_line(line)));
                     old_count += 1;
                     new_count += 1;
                 }
                 Kind::Del => {
-                    body.push(format!("-{line}"));
+                    body.push(format!("-{}", slop_format::sanitize_diff_preview_line(line)));
                     old_count += 1;
                 }
                 Kind::Rep => {
-                    body.push(format!("-{line}"));
-                    body.push(format!("+{}", plan.replaced[&(i + 1)]));
+                    body.push(format!("-{}", slop_format::sanitize_diff_preview_line(line)));
+                    body.push(format!(
+                        "+{}",
+                        slop_format::sanitize_diff_preview_line(&plan.replaced[&(i + 1)])
+                    ));
                     old_count += 1;
                     new_count += 1;
                 }
@@ -550,6 +554,9 @@ fn execute(options: &Options) -> Result<u8, String> {
     let changes: usize = plans.iter().map(|plan| plan.ops).sum();
     if options.dry_run {
         // Node reports remaining findings unmasked: the baseline is only read on apply.
+        if !previews.is_empty() {
+            println!("{}", slop_format::UNTRUSTED_DIFF_NOTE);
+        }
         for preview in &previews {
             println!("{preview}");
         }

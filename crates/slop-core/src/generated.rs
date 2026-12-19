@@ -133,10 +133,12 @@ fn excluded(path: &str, excludes: &[String]) -> bool {
 pub fn looks_bundled(text: &str) -> bool {
     let mut long_lines = 0;
     for line in text.lines().take(100) {
-        if line.len() >= 4000 {
+        // UTF-16 units like JS string.length; bytes overcount multibyte filler into a fake generated exemption.
+        let len = line.encode_utf16().count();
+        if len >= 4000 {
             return true;
         }
-        if line.len() >= 800 {
+        if len >= 800 {
             long_lines += 1;
         }
     }

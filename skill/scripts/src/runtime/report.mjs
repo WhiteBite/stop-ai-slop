@@ -302,9 +302,11 @@ export function mergeTestCoverage(coverage, testCoverage) {
   coverage.test.unextractedBlocks += testCoverage.unextractedBlocks ?? 0
   coverage.test.pendingBlocks += testCoverage.pendingBlocks ?? 0
   coverage.test.unresolvedBlocks += testCoverage.unresolvedBlocks ?? 0
-  coverage.test.unresolvedBlockFiles.push(...(testCoverage.unresolvedBlockFiles ?? []).map((f) => ({ ...f })))
-  coverage.test.failedBlockFiles.push(...(testCoverage.failedBlockFiles ?? []).map((f) => ({ ...f })))
-  coverage.test.desyncedFiles.push(...(testCoverage.desyncedFiles ?? []).map((f) => ({ ...f })))
+  // File paths inside machine coverage objects are repo-controlled; sanitize at the merge boundary so rdjson/SARIF never carry raw names.
+  const sanitizeEntry = (f) => ({ ...f, rel: sanitizeRepoPath(f.rel) })
+  coverage.test.unresolvedBlockFiles.push(...(testCoverage.unresolvedBlockFiles ?? []).map(sanitizeEntry))
+  coverage.test.failedBlockFiles.push(...(testCoverage.failedBlockFiles ?? []).map(sanitizeEntry))
+  coverage.test.desyncedFiles.push(...(testCoverage.desyncedFiles ?? []).map(sanitizeEntry))
 }
 
 const coverageReasonName = (key) => key.replace(/[A-Z]/g, (ch) => "-" + ch.toLowerCase())
@@ -597,6 +599,11 @@ export function escapeAnnotationMessage(msg) {
   return msg.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll(":", "%3A")
 }
 
+// `:` and `,` are annotation property structure; an unescaped comma in a filename forges trailing metadata keys.
+export function escapeAnnotationProperty(value) {
+  return escapeAnnotationMessage(value).replaceAll(",", "%2C")
+}
+
 export function annotationsToText(findings, coverage = null, warnings = []) {
   findings = capFindingsVolume(findings)
   const lines = []
@@ -606,7 +613,7 @@ export function annotationsToText(findings, coverage = null, warnings = []) {
   }
   for (const f of sortedFindings(findings)) {
     const level = f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "notice"
-    lines.push(`::${level} file=${sanitizeRepoPath(f.rel)},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withOccurrences(withReason(ruleField(f.rule, "message"), f), f)}`)}`)
+    lines.push(`::${level} file=${escapeAnnotationProperty(sanitizeRepoPath(f.rel))},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withOccurrences(withReason(ruleField(f.rule, "message"), f), f)}`)}`)
   }
   if (coverage !== null) lines.push(`::notice::${escapeAnnotationMessage(coverageLine(coverage))}`)
   return lines.join("\n")

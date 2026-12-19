@@ -13,7 +13,8 @@ fn registry() -> &'static Mutex<Vec<ScanWarning>> {
     REGISTRY.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-/// Emits once per distinct (code, message, detail); stderr mirrors the human text.
+/// Emits once per distinct (code, message, detail). Messages are repo-controlled and stored raw;
+/// stderr mirroring happens in the CLI through slop-format neutralization, never verbatim from here.
 pub fn emit_warning(code: &str, message: &str, detail: Option<String>) {
     let entry = ScanWarning {
         code: code.to_owned(),
@@ -24,7 +25,6 @@ pub fn emit_warning(code: &str, message: &str, detail: Option<String>) {
     if warnings.iter().any(|w| w == &entry) {
         return;
     }
-    eprintln!("{message}");
     warnings.push(entry);
 }
 

@@ -12,6 +12,7 @@ import { checkProseText, isProseFile } from "../layers/prose/checks.mjs"
 import { mergeFixPlans, planProseFixes } from "../layers/prose/autofix.mjs"
 import { maskBaselined } from "../baseline.mjs"
 import { failsGate, printFindings } from "../runtime/report.mjs"
+import { sanitizeDiffPreviewLine, sanitizeRepoPath, UNTRUSTED_DIFF_NOTE } from "../runtime/diskio.mjs"
 import { T } from "../runtime/i18n.mjs"
 
 export function planFixes(lines, findings, profile) {
@@ -113,7 +114,8 @@ export function renderFixDiff(rel, lines, { removed, replaced }, context = 2) {
     }
   }
   groups.push(cur)
-  const out = [`--- a/${rel}`, `+++ b/${rel}`]
+  const safeRel = sanitizeRepoPath(rel)
+  const out = [`--- a/${safeRel}`, `+++ b/${safeRel}`]
   for (const g of groups) {
     const start = Math.max(0, g[0] - context)
     const end = Math.min(entries.length - 1, g[g.length - 1] + context)
@@ -123,15 +125,15 @@ export function renderFixDiff(rel, lines, { removed, replaced }, context = 2) {
     for (let i = start; i <= end; i++) {
       const e = entries[i]
       if (e.kind === "keep") {
-        body.push(" " + e.text)
+        body.push(" " + sanitizeDiffPreviewLine(e.text))
         oldCount++
         newCount++
       } else if (e.kind === "del") {
-        body.push("-" + e.text)
+        body.push("-" + sanitizeDiffPreviewLine(e.text))
         oldCount++
       } else {
-        body.push("-" + e.text)
-        body.push("+" + e.newText)
+        body.push("-" + sanitizeDiffPreviewLine(e.text))
+        body.push("+" + sanitizeDiffPreviewLine(e.newText))
         oldCount++
         newCount++
       }
@@ -206,6 +208,7 @@ export function cmdFix(paths, { dryRun = false, strict = false } = {}) {
     return 2
   }
   if (dryRun) {
+    if (previews.length > 0) console.log(UNTRUSTED_DIFF_NOTE)
     for (const d of previews) console.log(d)
     console.log(T("fixDryRun", fixedOps, fixedFiles, remaining.length))
     return 0

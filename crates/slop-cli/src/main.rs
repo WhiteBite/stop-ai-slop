@@ -1933,7 +1933,15 @@ fn main() -> ExitCode {
         println!("{message}");
         return ExitCode::SUCCESS;
     };
-    if opts.format == "text" && opts.annotations && !findings.is_empty() {
+    // Scan-degradation warnings reach stderr neutralized here rather than verbatim at emit time;
+    // repo-controlled message text must never hit the terminal raw.
+    for warning in slop_core::warn::scan_warnings() {
+        eprintln!(
+            "{}",
+            slop_format::sanitize_untrusted_fragment(&warning.message, 200)
+        );
+    }
+    if opts.format == "text" && opts.annotations && (!findings.is_empty() || !slop_core::warn::scan_warnings().is_empty()) {
         println!(
             "{}",
             slop_format::annotations_to_text(&findings, opts.language)

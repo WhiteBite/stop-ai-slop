@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import { T } from "../runtime/i18n.mjs"
@@ -78,7 +79,13 @@ function cleanRuleId(id) {
     .trim()
     .slice(0, 120)
   if (s === "") return "finding"
-  return neutralizeUntrustedText(s).replaceAll(/[^A-Za-z0-9_.:/+@-]+/g, "-")
+  const enforced = neutralizeUntrustedText(s).replaceAll(/[^A-Za-z0-9_.:/+@-]+/g, "-")
+  const unfolded = enforced.replaceAll(/[-_./:+@]+/g, " ")
+  // Hyphenated prose passes the alphabet; the separator-unfolded copy is retested, matches become opaque hashes.
+  if (neutralizeUntrustedText(unfolded) !== unfolded) {
+    return `rule-${createHash("sha256").update(enforced).digest("hex").slice(0, 12)}`
+  }
+  return enforced
 }
 
 function cleanMessage(message) {
