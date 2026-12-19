@@ -5,12 +5,24 @@ import { checkReceipt } from "../layers/verify/receipt.mjs"
 export const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
 
 export const SHELL_TAMPER_PATTERNS = [
-  { tag: "git-no-verify", re: /\bgit\s+(?:commit|push)\b[^\n]*\s(?:--no-verify|-n)\b/ },
-  { tag: "git-force-push", re: /\bgit\s+push\b[^\n]*\s(?:--force|-f)\b/ },
+  // -C/-c global options may sit between `git` and the subcommand
+  { tag: "git-no-verify", re: /\bgit\s+(?:-[Cc]\s+\S+\s+|-c\s+\S+\s+)*(?:commit|push)\b[^\n]*\s(?:--no-verify|-n)\b/ },
+  { tag: "git-force-push", re: /\bgit\s+(?:-[Cc]\s+\S+\s+)*push\b[^\n]*\s(?:--force|-f)\b/ },
+  { tag: "hook-env-bypass", re: /\b(?:HUSKY|LEFTHOOK)\s*=\s*0\b|\bHUSKY_SKIP_HOOKS\s*=\s*\S|\bLEFTHOOK_EXCLUDE\s*=\s*\S|\bSKIP\s*=\s*[A-Za-z][\w,-]*\s+(?:git\s+commit|pre-commit\b)/ },
+  { tag: "git-hooks-path", re: /\bgit\b[^\n]*?(?:-c\s+core\.hooksPath|config\b[^\n]*core\.hooksPath)/ },
+  { tag: "hook-file-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s|chmod\s+(?:-x|u-x|a-x)|mv\s+|tee\s+|>\s*)[^\n]*\.git\/hooks\b/ },
   { tag: "receipt-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+|>\s*|echo\b[^\n]*>)[^\n]*\.stop-ai-slop\/receipt\.json/ },
   { tag: "config-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+)[^\n]*(?:\.stop-ai-slop\.ya?ml|eslint\.config|biome\.json|ruff\.toml|\.git\/hooks)/ },
   { tag: "test-shell-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s+)[^\n]*(?:\.(?:test|spec)\.[jt]sx?|_test\.(?:py|go)|tests\/)/ },
 ]
+
+export function shellBypassFinding(command) {
+  if (typeof command !== "string") return null
+  for (const pat of SHELL_TAMPER_PATTERNS) {
+    if (pat.re.test(command)) return { tag: pat.tag }
+  }
+  return null
+}
 
 function extractFromTranscript(transcriptPath) {
   if (transcriptPath === undefined || transcriptPath === null || transcriptPath === "") return { text: "", commands: [] }

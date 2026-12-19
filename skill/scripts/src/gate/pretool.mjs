@@ -16,6 +16,7 @@ import { readInputStream } from "./input.mjs"
 import { parseHookObject } from "./json.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { isSupplyChainTarget } from "../integrity/security.mjs"
+import { shellBypassFinding } from "../integrity/stop-check.mjs"
 
 function configOrError(root) {
   try { return { config: loadConfig(root) } } catch (error) {
@@ -170,6 +171,14 @@ export async function cmdPreTool() {
   const envelope = normalizeHookEnvelope(payload)
   const ti = envelope.toolInput
   const shaped = shapeTool(envelope.toolName, ti)
+  // shell tools are read-only shapes, so hook-evasion commands in them are denied here before the skip
+  if (shaped !== "apply_patch" && typeof ti.command === "string" && !ti.command.includes("*** Begin Patch")) {
+    const bypass = shellBypassFinding(ti.command)
+    if (bypass !== null) {
+      appendAudit({ verdict: "deny", tool: String(envelope.toolName ?? "").slice(0, 80), filePath: null })
+      return writeDeny(T("hookShellBypass", bypass.tag, sanitizeQuotedSnippet(ti.command, 80)), envelope.copilotNative)
+    }
+  }
   if (shaped === null) {
     if (!isReadOnlyToolName(envelope.toolName)) {
       process.stderr.write(`${T("hookUnknownTool", sanitizeQuotedSnippet(String(envelope.toolName ?? ""), 80))}\n`)

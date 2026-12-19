@@ -11,11 +11,60 @@ const DIRECTIVE_ANY_RE = /stop-ai-slop-ignore-(?:next-line|line|file)\b/
 
 export const defaultKnownRule = (id) => RULE_BY_ID.has(id) || DIRECTIVE_ONLY_RULE_IDS.has(id)
 
+// filler vocabulary justifying nothing; a reason built only from these is a placeholder, not a justification
+export const PLACEHOLDER_REASON_TOKENS = new Set([
+  "temp", "temporary", "temporarily", "later", "needed", "need", "necessary", "required", "requirement",
+  "intentional", "intentionally", "fine", "ok", "okay", "legacy", "ignore", "ignored", "ignoring",
+  "wontfix", "hack", "hacky", "cleanup", "because", "works", "working", "correct", "correctly",
+  "safe", "right", "yes", "fix", "fixed", "todo", "reason", "reasons", "whatever", "now", "here",
+  "intended", "design", "normal", "valid", "expected", "known", "acceptable", "sure",
+])
+const REASON_STOPWORDS = new Set([
+  "a", "an", "the", "this", "that", "it", "is", "of", "for", "to", "in", "on", "and", "or", "as", "at",
+  "by", "we", "do", "does", "so", "be", "been", "are", "was", "were", "not", "no", "but", "with", "from",
+])
+
+const reasonTokens = (reason) =>
+  reason
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((t) => /[\p{L}]/u.test(t))
+
 const reasonIsWeak = (reason) => {
   const trimmed = reason.trim()
   if ([...trimmed].length < MIN_REASON_CODEPOINTS) return true
   const tokens = trimmed.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t))
-  return tokens.length < 2
+  if (tokens.length < 2) return true
+  const content = reasonTokens(trimmed).filter((t) => !REASON_STOPWORDS.has(t))
+  return content.length === 0 || content.every((t) => PLACEHOLDER_REASON_TOKENS.has(t))
+}
+
+// a reason whose content tokens all come from the suppressed line restates the code instead of justifying the exemption
+export function reasonRestatesLine(reason, targetText) {
+  if (typeof reason !== "string" || typeof targetText !== "string" || targetText.trim() === "") return false
+  const mine = [...new Set(reasonTokens(reason).filter((t) => t.length >= 4 && !REASON_STOPWORDS.has(t)))]
+  if (mine.length < 3) return false
+  const target = new Set(reasonTokens(targetText).filter((t) => t.length >= 4))
+  if (target.size === 0) return false
+  const overlap = mine.filter((t) => target.has(t)).length
+  return overlap / mine.length >= 0.6
+}
+
+const EXPIRES_RE = /\(expires\s+([^)\s]+)\s*\)/i
+const EXPIRY_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+// null = no expiry marker; strict ISO date only, valid through the expiry day UTC (absorbs timezone skew)
+export function expiryState(reason, now = new Date()) {
+  const m = EXPIRES_RE.exec(reason)
+  if (m === null) return null
+  const dm = EXPIRY_DATE_RE.exec(m[1].trim())
+  if (dm === null) return "malformed"
+  const year = Number(dm[1])
+  const month = Number(dm[2])
+  const day = Number(dm[3])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return "malformed"
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return "malformed"
+  return now.getTime() >= Date.UTC(year, month - 1, day + 1) ? "expired" : "active"
 }
 
 // null = not a directive; valid = full canonical grammar; legacyOk = suppresses in legacy full-scan (reason relaxed)
@@ -39,16 +88,23 @@ export function parseDirective(body, knownRule = defaultKnownRule) {
     else ids.add(t)
   }
   if (unknownIds.length > 0) errors.push("unknown-id")
+  let expiry = null
   if (reason === null) errors.push("missing-reason")
   else if (reasonIsWeak(reason)) errors.push("weak-reason")
+  else {
+    expiry = expiryState(reason)
+    if (expiry === "malformed") errors.push("bad-expiry-date")
+    else if (expiry === "expired") errors.push("expired")
+  }
   const valid = errors.length === 0
-  // legacy full-scan leniency relaxes only the reason; blanket lists and unknown ids are dead everywhere
+  // legacy leniency relaxes only the reason; blanket lists, unknown ids and expired directives are dead everywhere
   const legacyOk =
+    expiry !== "expired" &&
     ids.size > 0 &&
     unknownIds.length === 0 &&
     tokens.length <= MAX_DIRECTIVE_RULE_IDS &&
     tokens.length > 0
-  return { kind, ids, unknownIds, reason, valid, legacyOk, errors, tail }
+  return { kind, ids, unknownIds, reason, valid, legacyOk, errors, tail, expiry }
 }
 
 export const isDirectiveText = (text) => DIRECTIVE_ANY_RE.test(text ?? "")

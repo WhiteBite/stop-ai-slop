@@ -38,7 +38,7 @@ import {
   zeroWidthHit,
   ZWNJ_CHAR,
 } from "./markers.mjs"
-import { defaultKnownRule, directiveSuppresses, parseDirective, validateDirectivePositions } from "./layers/shared/suppression.mjs"
+import { defaultKnownRule, directiveSuppresses, parseDirective, reasonRestatesLine, validateDirectivePositions } from "./layers/shared/suppression.mjs"
 import {
   MAX_COMMENT_LENGTH,
   PROFILES,
@@ -127,6 +127,17 @@ export function collectSuppressions(lines, clss, profile = PROFILES.legacy, diff
     if (p !== null) parsed.push({ ...p, lineNo: i + 1 })
   }
   validateDirectivePositions(parsed)
+  // restating the suppressed line as the reason is gaming, not justification; strict/diff modes reject it
+  for (const d of parsed) {
+    if (!d.valid || d.kind === "file" || d.reason === null) continue
+    // ignore-line shares its line with the suppressed code; the directive tail must not count as overlap
+    const rawTarget = d.kind === "next" ? lines[d.lineNo] : lines[d.lineNo - 1]
+    const target = typeof rawTarget === "string" ? rawTarget.split("stop-ai-slop-ignore-")[0] : ""
+    if (reasonRestatesLine(d.reason, target ?? "")) {
+      d.valid = false
+      d.errors.push("restatement-reason")
+    }
+  }
   const perLine = new Map()
   let fileAll = false
   let fileScoped = null

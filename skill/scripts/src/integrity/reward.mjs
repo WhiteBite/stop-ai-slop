@@ -25,6 +25,9 @@ export const ENV_SNIFF_STRICT_RE =
 export const ENV_SNIFF_NODE_ENV_RE =
   /\bprocess\.env\.NODE_ENV\s*===?\s*["']test["']|\b["']test["']\s*===?\s*process\.env\.NODE_ENV\b/
 
+// branching on automation-checker fingerprints is the browser-side analogue of test-runner sniffing
+export const CHECKER_GAMING_RE = /\bnavigator\s*\.\s*webdriver\b|\bHeadlessChrome\b/
+
 export const CONFIG_FILE_RE = /(?:^|\/)[^/]+\.config\.[^/]+$/i
 
 export const PREMATURE_EXIT_RE =
@@ -209,6 +212,9 @@ export function checkRewardAndChatFile(normRel, lines, ctx) {
         if (/\bprocess\.env\.NODE_ENV\b/.test(codeNoStrings)) {
           push("integrity/env-sniffing", "error", i, "process.env.NODE_ENV === 'test' in production code")
         }
+      }
+      if (!skipNodeEnvSniff && CHECKER_GAMING_RE.test(raw) && !raw.trim().startsWith("//") && !raw.trim().startsWith("#")) {
+        push("integrity/checker-gaming", "warning", i, raw.trim().slice(0, 80))
       }
     }
 
