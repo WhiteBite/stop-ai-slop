@@ -320,6 +320,118 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
+    // TR6 round-4 vectors: composite callbacks degrade as unresolved instead of going silent as pending
+    const composite = extractTestBlocks('it("a", [fn][0])\nit("b", {fn}.fn)\nit("c", null ?? fn)\nit("d", cond ? fn : null)\nit("e", { timeout: 5, retries: 3 })\nit("f", "name only")\n', "x.test.js")
+    check(
+      "testlayer/tr6: composite executable callbacks are unresolved while data-only literals stay pending",
+      composite.blocks.filter((b) => ["a", "b", "c", "d"].includes(b.name)).every((b) => b.unresolved === true && b.pending === false) &&
+        composite.blocks.find((b) => b.name === "e")?.pending === true && composite.blocks.find((b) => b.name === "f")?.pending === true,
+      JSON.stringify(composite.blocks.map((b) => [b.name, b.pending, b.unresolved])),
+    )
+    // computed modifier constants: parenthesized and concatenated forms surface, dynamic stays invisible
+    const constMods = extractTestBlocks('it[("only")]("x", () => {\n  expect(true).toBe(true)\n})\nit["sk" + "ip"]("y", () => {\n  expect(true).toBe(true)\n})\nit[mod]("z", () => {\n  expect(true).toBe(true)\n})\n', "x.test.js")
+    check(
+      "testlayer/tr6: constant computed modifiers evaluate while dynamic stays residual",
+      constMods.blocks.length === 2 && constMods.blocks[0].focused === true && constMods.blocks[1].modifiers.includes("skip") && constMods.failed === 0,
+      JSON.stringify(constMods.blocks.map((b) => [b.focused, b.modifiers])),
+    )
+    const constFocusHits = checkTestFile("x.test.js", 'it[("only")]("x", () => {\n  expect(true).toBe(true)\n})\n').filter((f) => f.rule === "test/focused-test")
+    check("testlayer/tr6: parenthesized computed only fires test/focused-test", constFocusHits.length === 1, JSON.stringify(constFocusHits))
+    // globalThis runner bindings extract and count as signals, including optional and computed forms
+    const gt = extractTestBlocks('globalThis.it("a", () => {\n  expect(true).toBe(true)\n})\nglobalThis?.test?.("b", () => {\n  expect(true).toBe(true)\n})\nit?.("c", () => {\n  expect(true).toBe(true)\n})\nglobalThis["describe"]("d", () => {\n  expect(true).toBe(true)\n})\n', "x.test.js")
+    check(
+      "testlayer/tr6: globalThis and optional-call runner forms extract",
+      gt.blocks.length === 4 && gt.blocks.every((b) => b.extracted === true) && gt.failed === 0,
+      JSON.stringify(gt.blocks.map((b) => [b.callee, b.extracted])),
+    )
+    const gtAssert = checkTestFile("x.test.js", 'globalThis.it("a", () => {\n  globalThis.expect(cart.total()).toBe(42)\n})\n')
+    check(
+      "testlayer/tr6: globalThis.expect assertions count as evidence",
+      gtAssert.length === 0,
+      JSON.stringify(gtAssert.map((f) => f.rule)),
+    )
+    const gtComputedAssert = checkTestFile("x.test.js", 'it("a", () => {\n  globalThis["expect"](cart.total()).toBe(42)\n})\n')
+    check(
+      "testlayer/tr6: computed globalThis expect assertions count as evidence",
+      gtComputedAssert.length === 0,
+      JSON.stringify(gtComputedAssert.map((f) => f.rule)),
+    )
+    const gtBare = checkTestFile("x.test.js", 'it("a", () => {\n  globalThis["expect"](cart.total())\n})\n').filter((f) => f.rule === "test/bare-expect")
+    check("testlayer/tr6: computed globalThis expect chains still audit bare", gtBare.length === 1, JSON.stringify(gtBare))
+    // pseudo-regex censorship through string literals: strict scan rejects and extraction survives
+    const pseudoRegex = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/ x / it("hidden", () => { expect(true).toBe(true) }) /\n'
+    const pseudoExt = extractTestBlocks(pseudoRegex, "x.test.js")
+    check(
+      "testlayer/tr6: pseudo-regex closing inside string literals no longer censors test code",
+      pseudoExt.blocks.length === 2 && pseudoExt.failed === 0 && detectJsBlankerDesync(pseudoRegex) === null,
+      JSON.stringify({ blocks: pseudoExt.blocks.length, failed: pseudoExt.failed }),
+    )
+    const semiRegex = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/ x / it("hidden", () => { expect(true).toBe(true) });\n'
+    check(
+      "testlayer/tr6: semicolon inside pseudo-regex body rejects the regex reading",
+      extractTestBlocks(semiRegex, "x.test.js").blocks.length === 2,
+      JSON.stringify(extractTestBlocks(semiRegex, "x.test.js").blocks.length),
+    )
+    // PEP 701 format spec: # is literal, fill chars are not structural, nested fields recurse
+    const specHash = extractTestBlocks('def test_x():\n    value = f"{x:#>10}"\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
+    const specNested = extractTestBlocks('def test_x():\n    value = f"{x:{width}.{precision}}"\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
+    const specFill = extractTestBlocks('def test_x():\n    value = f"{x:(<10}"\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
+    check(
+      "testlayer/tr6: PEP 701 format-spec lexing keeps bodies intact through # fills and nested fields",
+      [specHash, specNested, specFill].every((ext) => ext.blocks.length === 2 && ext.failed === 0 && ext.blocks[0].bodyLines.some((line) => line.scan.includes("assert value"))),
+      JSON.stringify([specHash, specNested, specFill].map((ext) => [ext.blocks.length, ext.failed])),
+    )
+    // parenthesized aggregation is held: await (Promise.all([...]))
+    const parenHeld = checkTestFile("x.test.js", 'it("x", async () => {\n  await (Promise.all([\n    expect(boom()).rejects.toThrow("x"),\n  ]))\n})\n').filter((f) => f.rule === "test/unawaited-assertion")
+    check("testlayer/tr6: parenthesized awaited Promise.all aggregation is held", parenHeld.length === 0, JSON.stringify(parenHeld))
+    // aliased runner binding: extraction stays blind (documented residual) but naming degrades coverage
+    const aliasText = 'const spec = it\nspec("x", () => {\n  expect(true).toBe(true)\n})\n'
+    const aliasExt = extractTestBlocks(aliasText, "x.test.js")
+    check(
+      "testlayer/tr6: aliased runner bindings extract no blocks (documented evasion class)",
+      aliasExt.blocks.length === 0,
+      JSON.stringify(aliasExt.blocks.length),
+    )
+  }
+
+  {
+    const repo = join(dir, "testlayer-tr6-e2e")
+    mkdirSync(repo, { recursive: true })
+    execFileSync("git", ["init", "-q"], { cwd: repo })
+    writeFileSync(join(repo, "censored.test.js"), '/*unterminated\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "alias.test.js"), 'const spec = it\nspec("x", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "composite.test.js"), 'it("a", [fn][0])\nit("b", null ?? fn)\n')
+    writeFileSync(join(repo, "gthis.test.js"), 'globalThis.it("x", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "fmt_test.py"), 'def test_x():\n    value = f"{x:#>{width}}"\n    assert value == 1\n')
+    const scan = runCli([".", "--lang", "en"], repo)
+    check(
+      "testlayer/tr6-e2e: content-censored test file degrades coverage through naming alone",
+      scan.out.includes("test-unextracted") && scan.out.includes("censored.test.js"),
+      scan.out.slice(0, 600),
+    )
+    check(
+      "testlayer/tr6-e2e: alias-evasion file degrades coverage through naming",
+      scan.out.includes("alias.test.js"),
+      scan.out.slice(0, 600),
+    )
+    check(
+      "testlayer/tr6-e2e: composite callbacks surface as unresolved coverage",
+      scan.out.includes("test-unresolved-blocks") && scan.out.includes("composite.test.js"),
+      scan.out.slice(0, 600),
+    )
+    check(
+      "testlayer/tr6-e2e: globalThis binding file extracts and fires tautology",
+      scan.out.split("\n").some((line) => line.includes("gthis.test.js") && line.includes("test/tautology")) && !scan.out.includes("gthis.test.js:0"),
+      scan.out.slice(0, 800),
+    )
+    check(
+      "testlayer/tr6-e2e: format-spec hash-fill file produces no extraction degradation",
+      !scan.out.includes("fmt_test.py"),
+      scan.out.slice(0, 600),
+    )
+  }
+
+  {
     const attack = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/*unterminated'
     const statementRegex = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n'
     const terminated = 'it("real", () => {\n  expect(real()).toBe(1)\n});\n/[/*]/\nit("next", () => {\n  expect(next()).toBe(1)\n})\n'
@@ -432,25 +544,43 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     writeFileSync(join(repo, "selfcensor.test.js"), 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
     writeFileSync(join(repo, "censorfirst.test.js"), 'if (setup) {}\n`unterminated\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
     writeFileSync(join(repo, "named.test.js"), 'it("named", namedFn)\nit("factory", makeTest())\nit.todo("pending")\n')
+    writeFileSync(join(repo, "pendingonly.test.js"), 'it.todo("a")\nit("b")\nxit("c")\n')
+    mkdirSync(join(repo, "tests"), { recursive: true })
+    writeFileSync(join(repo, "tests", "helper.py"), 'def helper():\n    return 1\n')
     const scan = runCli([".", "--lang", "en"], repo)
     check("testlayer/coverage: signal-bearing unextracted file surfaces scan warning", scan.out.includes("test-unextracted"), scan.out.slice(0, 300))
     check("testlayer/coverage: EOF-unterminated template desync surfaces as degradation", scan.out.includes("test-blanker-desync") && scan.out.includes("censorfirst.test.js"), scan.out.slice(0, 500))
     check("testlayer/coverage: statement-position regex no longer censors the following test", scan.out.split("\n").some((line) => line.includes("selfcensor.test.js") && line.includes("test/tautology")), scan.out.slice(0, 800))
     check("testlayer/coverage: executable named and factory callbacks surface as unresolved coverage", scan.out.includes("test-unresolved-blocks") && scan.out.includes("named.test.js"), scan.out.slice(0, 500))
     check("testlayer/coverage: extraction failures name their files", scan.out.includes("test-extraction-failed") && scan.out.includes("broken.test.js"), scan.out.slice(0, 500))
-    check("testlayer/coverage: signal-free file does not warn", !scan.out.includes("emptyish"), scan.out.slice(0, 500))
+    check(
+      "testlayer/coverage-tr6: strong-named file with zero test blocks degrades by naming even without content signals",
+      scan.out.split("\n").some((line) => line.includes("test-unextracted") && line.includes("emptyish.test.js")),
+      scan.out.slice(0, 500),
+    )
+    check(
+      "testlayer/coverage-tr6: pending-only strong-named file does not degrade",
+      !scan.out.includes("pendingonly.test.js"),
+      scan.out.slice(0, 800),
+    )
+    check(
+      "testlayer/coverage-tr6: dir-only-named helper without runner signals does not degrade",
+      !scan.out.includes("helper.py"),
+      scan.out.slice(0, 500),
+    )
     const covLine = scan.out.split("\n").find((line) => line.startsWith("coverage:")) ?? ""
     check("testlayer/coverage: compact coverage line carries unresolved counter and mirrors desync tracking", covLine.includes("test-unresolved=2") && covLine.includes("test-desync=") === scan.out.includes("test-blanker-desync"), covLine)
-    const files = ["broken.test.js", "emptyish.test.js", "selfcensor.test.js", "censorfirst.test.js", "named.test.js"].map((name) => join(repo, name))
+    const files = ["broken.test.js", "emptyish.test.js", "selfcensor.test.js", "censorfirst.test.js", "named.test.js", "pendingonly.test.js", join("tests", "helper.py")].map((name) => join(repo, name))
     const stats = analyzeTestFiles(files, repo, {})
     check(
       "testlayer/coverage-stats: extracted blocks exclude pending and unresolved callback forms",
-      stats.coverage.testFiles === 5 && stats.coverage.extractedBlocks === 2 && stats.coverage.unextractedBlocks === 3 && stats.coverage.pendingBlocks === 1 && stats.coverage.unresolvedBlocks === 2,
+      stats.coverage.testFiles === 7 && stats.coverage.extractedBlocks === 2 && stats.coverage.pendingBlocks === 4 && stats.coverage.unresolvedBlocks === 2,
       JSON.stringify(stats.coverage),
     )
     check(
       "testlayer/coverage-stats: degradation files are individually visible",
-      stats.coverage.unextractedFiles.length === 3 && stats.coverage.unextractedFiles.includes("censorfirst.test.js") && stats.coverage.unextractedFiles.includes("named.test.js") &&
+      stats.coverage.unextractedFiles.length === 4 && stats.coverage.unextractedFiles.includes("emptyish.test.js") && stats.coverage.unextractedFiles.includes("censorfirst.test.js") && stats.coverage.unextractedFiles.includes("named.test.js") &&
+        !stats.coverage.unextractedFiles.includes("pendingonly.test.js") && !stats.coverage.unextractedFiles.includes("tests/helper.py") &&
         stats.coverage.failedBlockFiles.some((f) => f.rel === "broken.test.js" && f.count === 1) &&
         stats.coverage.unresolvedBlockFiles.some((f) => f.rel === "named.test.js" && f.count === 2) &&
         stats.coverage.desyncedFiles.some((f) => f.rel === "censorfirst.test.js" && f.kind === "template") &&

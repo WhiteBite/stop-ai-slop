@@ -1,4 +1,6 @@
 // Test-file detection is centralized here: rules and coverage accounting must agree on one table.
+import { dataOnlyEnd, evalConstStringExpr, exposeGlobalThisComputedNames } from "./constants.mjs"
+
 const TEST_NAME_RE = /\.(?:test|spec)\.[^./]+$/i
 const TEST_PY_RE = /(?:^|\/)test_[^/]+\.py$|(?:^|\/)[^/]+_test\.py$/i
 const TEST_DIR_RE = /(?:^|\/)(?:tests?|__tests__|spec)\//i
@@ -14,6 +16,12 @@ export function isExtractionCoverageRelevant(rel) {
   const norm = String(rel).replaceAll("\\", "/")
   if (CONFTEST_RE.test(norm) || /(?:^|\/)__init__\.py$/i.test(norm)) return false
   return isTestFilePath(norm)
+}
+
+// runner pickup is keyed on strong file names; dir-membership alone does not make a file runner-collected
+export function hasStrongTestFileName(rel) {
+  const norm = String(rel).replaceAll("\\", "/")
+  return TEST_NAME_RE.test(norm) || TEST_PY_RE.test(norm)
 }
 
 export const JS_TS_TEST_RE = /\.(?:[cm]?[jt]sx?)$/i
@@ -69,6 +77,25 @@ function scanJsRegexEnd(text, start) {
     const c = text[j]
     if (c === "\\") j += 2
     else if (c === "\n") return -1
+    else if (c === "[" && !inClass) { inClass = true; j++ }
+    else if (c === "]" && inClass) { inClass = false; j++ }
+    else if (c === "/" && !inClass) {
+      j++
+      while (j < text.length && /[A-Za-z]/.test(text[j])) j++
+      return j
+    } else j++
+  }
+  return -1
+}
+
+// after-block-close line-start regex is guesswork: candidates crossing quotes or `;` are rejected as censorship-prone
+function scanJsRegexEndStrict(text, start) {
+  let j = start + 1
+  let inClass = false
+  while (j < text.length) {
+    const c = text[j]
+    if (c === "\\") j += 2
+    else if (c === "\n" || c === ";" || c === '"' || c === "'" || c === "`") return -1
     else if (c === "[" && !inClass) { inClass = true; j++ }
     else if (c === "]" && inClass) { inClass = false; j++ }
     else if (c === "/" && !inClass) {
@@ -222,7 +249,8 @@ function analyzeJsBlanking(text) {
       continue
     }
     if (c === "/" && (regexAllowedAfter(last) || lineStartAfterBlockClose(text, i, last))) {
-      const end = scanJsRegexEnd(text, i)
+      const strictOnly = !regexAllowedAfter(last)
+      const end = strictOnly ? scanJsRegexEndStrict(text, i) : scanJsRegexEnd(text, i)
       if (end !== -1) {
         blank(i + 1, end)
         i = end
@@ -240,6 +268,7 @@ function analyzeJsBlanking(text) {
     else last = { type: "punct", ch: c }
     i++
   }
+  exposeGlobalThisComputedNames(text, out)
   return { text: out.join(""), desync }
 }
 
@@ -261,6 +290,46 @@ function pyFStringPrefixAt(text, quoteIdx) {
   }
   if (prefix === "" || !/[fF]/.test(prefix)) return false
   return !/[\w]/.test(text[j] ?? "")
+}
+
+// PEP 701: in the format spec after the depth-0 `:` only braces are structural; `#` and fill chars are literal
+function scanPyReplacementFieldEnd(text, start, scanStringEnd) {
+  const n = text.length
+  let depth = 0
+  let spec = false
+  let j = start
+  while (j < n) {
+    const c = text[j]
+    if (!spec) {
+      if (c === '"' || c === "'") { j = scanStringEnd(j); continue }
+      if (c === "#") {
+        while (j < n && text[j] !== "\n") j++
+        continue
+      }
+      if (c === "(" || c === "[" || c === "{") { depth++; j++; continue }
+      if (c === ")" || c === "]") { depth = Math.max(0, depth - 1); j++; continue }
+      if (c === "}") {
+        if (depth === 0) return j + 1
+        depth--
+        j++
+        continue
+      }
+      if (c === ":" && depth === 0) { spec = true; j++; continue }
+      j++
+      continue
+    }
+    if (c === "{") {
+      if (text[j + 1] === "{") { j += 2; continue }
+      j = scanPyReplacementFieldEnd(text, j + 1, scanStringEnd)
+      continue
+    }
+    if (c === "}") {
+      if (text[j + 1] === "}") { j += 2; continue }
+      return j + 1
+    }
+    j++
+  }
+  return n
 }
 
 function scanPyFStringEnd(text, start, quote, triple, exprSpans, blankSpans) {
@@ -313,24 +382,9 @@ function scanPyFStringEnd(text, start, quote, triple, exprSpans, blankSpans) {
       if (text[i + 1] === "{") { i += 2; continue }
       flushLiteral(i)
       const exprStart = i
-      let depth = 0
-      let j = i + 1
-      while (j < n) {
-        const ec = text[j]
-        if (ec === '"' || ec === "'") { j = scanStringEnd(j); continue }
-        if (ec === "#") {
-          while (j < n && text[j] !== "\n") j++
-          continue
-        }
-        if (ec === "{") depth++
-        else if (ec === "}") {
-          if (depth === 0) break
-          depth--
-        }
-        j++
-      }
-      exprSpans.push([exprStart, Math.min(j + 1, n)])
-      i = Math.min(j + 1, n)
+      const fieldEnd = scanPyReplacementFieldEnd(text, i + 1, scanStringEnd)
+      exprSpans.push([exprStart, fieldEnd])
+      i = fieldEnd
       litStart = i
       continue
     }
@@ -441,14 +495,21 @@ function pyTripleLineStates(text) {
 
 // blanked scan hides string contents in computed access it["only"], so the real modifier is re-read from original text
 const MODIFIER_WORDS = new Set(["only", "skip", "todo", "fixme", "each", "concurrent", "sequential", "if", "skipIf", "runIf"])
-const CALLEE_RE = /\b(describe|context|suite|it|specify|test|fit|ftest|fdescribe|xit|xdescribe|xtest)((?:\s*(?:\.\s*(?:only|skip|todo|fixme|each|concurrent|sequential|if|skipIf|runIf)|\[\s*['"`][^'"`\n]*['"`]\s*\]))*)\s*\(/g
+// bracket modifier content is matched wide and validated as a constant expression from original text afterwards
+const CALLEE_RE = /\b(describe|context|suite|it|specify|test|fit|ftest|fdescribe|xit|xdescribe|xtest)((?:\s*(?:\?\s*)?\.\s*(?:only|skip|todo|fixme|each|concurrent|sequential|if|skipIf|runIf)|\s*\[[^\]\n]{0,160}\])*)\s*(?:\?\s*\.\s*)?\(/g
 const FOCUSED_CALLEES = new Set(["fit", "ftest", "fdescribe"])
 
 function parseModifiers(origModText) {
   const mods = []
-  const re = /\.\s*([A-Za-z]+)|\[\s*['"`]([A-Za-z]+)['"`]\s*\]/g
+  const re = /(?:\?\s*)?\.\s*([A-Za-z]+)|\[([^\]\n]*)\]/g
   let mm
-  while ((mm = re.exec(origModText)) !== null) mods.push(mm[1] ?? mm[2])
+  while ((mm = re.exec(origModText)) !== null) {
+    if (mm[1] !== undefined) mods.push(mm[1])
+    else {
+      const v = evalConstStringExpr(mm[2])
+      if (v !== null) mods.push(v)
+    }
+  }
   return mods
 }
 
@@ -494,13 +555,13 @@ function splitTopLevelArgs(argsScan) {
   return parts.filter((part, idx) => part !== "" || idx < parts.length - 1)
 }
 
-// A lone string/option literal carries no executable callback; any other argument shape (identifier, factory call) does
+// pending means provably bodyless lone data literals; composites like [fn][0] or null ?? fn degrade as unresolved
 function looksLikeCallbackArg(arg) {
   const t = arg.trim()
   if (t === "") return false
-  if (/^['"`{[]/.test(t)) return false
-  if (/^(?:\d|true\b|false\b|null\b|undefined\b)/.test(t)) return false
-  return true
+  const end = dataOnlyEnd(t, 0)
+  if (end === -1) return true
+  return t.slice(end).trim() !== ""
 }
 
 function pendingTestDeclaration(callee, modifiers, args) {
@@ -530,6 +591,17 @@ function topLevelCallbackPositions(argsScan) {
   return { arrowAt, fnAt }
 }
 
+function globalThisPrefixBefore(scan, index) {
+  let pos = index - 1
+  while (pos >= 0 && /\s/.test(scan[pos])) pos--
+  if (scan[pos] !== ".") return false
+  pos--
+  if (scan[pos] === "?") pos--
+  while (pos >= 0 && /\s/.test(scan[pos])) pos--
+  if (scan.slice(Math.max(0, pos - 9), pos + 1) !== "globalThis") return false
+  return !/[\w$]/.test(scan[pos - 10] ?? "")
+}
+
 // Brace/paren-balanced per-block extraction over comment/string-blanked text; fail-soft per block.
 export function extractJsBlocks(text) {
   const scan = blankJsCommentsStrings(text)
@@ -539,14 +611,21 @@ export function extractJsBlocks(text) {
   let m
   while ((m = CALLEE_RE.exec(scan)) !== null) {
     try {
-      // member calls like regex.test(...) are never callees: test chains are rooted at bare identifiers
-      if (scan[m.index - 1] === ".") continue
+      // member calls like regex.test(...) are never callees, but globalThis.it is the canonical globals binding
+      if (scan[m.index - 1] === "." && !globalThisPrefixBefore(scan, m.index)) continue
       const callee = m[1]
       let openParen = m.index + m[0].length - 1
       const origModText = text.slice(m.index + m[1].length, openParen)
-      const bracketMods = [...origModText.matchAll(/\[\s*['"`]([A-Za-z]+)['"`]\s*\]/g)].map((x) => x[1])
       const scanBracketCount = (m[2].match(/\[/g) ?? []).length
-      // computed access with a non-modifier string is not statically a test registration
+      const bracketMods = []
+      let dynamicBracket = false
+      for (const bm of origModText.matchAll(/\[([^\]\n]*)\]/g)) {
+        const v = evalConstStringExpr(bm[1])
+        if (v === null) { dynamicBracket = true; break }
+        bracketMods.push(v)
+      }
+      // dynamic computed access is not statically resolvable; unknown constants are not test registrations
+      if (dynamicBracket) continue
       if (bracketMods.length !== scanBracketCount || bracketMods.some((word) => !MODIFIER_WORDS.has(word))) continue
       const modifiers = parseModifiers(origModText)
       let closeParen = matchBalanced(scan, openParen, "(", ")")
@@ -752,7 +831,7 @@ export function frameworkHints(text, lang) {
   return hints
 }
 
-const EXPECT_OPEN_RE = /(?<![\w$])expect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
+const EXPECT_OPEN_RE = /(?<![\w$])expect\s*(?:\?\s*\.|\.\s*)?(?:\s*(?:soft|poll|element|unreachable)\s*(?:\?\s*\.|\.\s*)?)?\s*\(/
 const JS_CHAIN_SEGMENT_RE = /^\s*(?:\?\s*\.|!\s*\.|\.)\s*([A-Za-z_$][\w$]*)/
 const JS_CHAIN_CALL_RE = /^\s*(?:\?\s*\.\s*|!\s*)?\(/
 const JS_MATCHER_RE = /^([A-Za-z_$][\w$]*)\s*\(/

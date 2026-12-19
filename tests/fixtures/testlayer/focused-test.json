@@ -64,5 +64,29 @@
   "rel": "cart.test.js",
   "positive": false,
   "text": "it[\"foo\"](\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "pos-computed-constant-only",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it[(\"only\")](\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "pos-computed-concat-only",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it[\"on\" + \"ly\"](\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-dynamic-computed-access",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it[mod](\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "pos-globalthis-only",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "globalThis.it.only(\"adds\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
  }
 ]

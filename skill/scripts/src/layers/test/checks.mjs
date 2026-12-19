@@ -6,9 +6,9 @@ import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
 import { layeredKnownRule, parseDirective } from "../shared/suppression.mjs"
 import { currentLang } from "../../runtime/i18n.mjs"
-import { blankJsCommentsStrings, blankPyCommentsStrings, detectJsBlankerDesync, extractTestBlocks, findJsAsserts, findJsModuleMocks, findPyAsserts, findPyModulePatches, firstArg, frameworkHints, isExtractionCoverageRelevant, isTestFilePath, sameAtom, SNAPSHOT_MATCHERS, subjectOfTestFile } from "./extract.mjs"
+import { blankJsCommentsStrings, blankPyCommentsStrings, detectJsBlankerDesync, extractTestBlocks, findJsAsserts, findJsModuleMocks, findPyAsserts, findPyModulePatches, firstArg, frameworkHints, hasStrongTestFileName, isExtractionCoverageRelevant, isTestFilePath, sameAtom, SNAPSHOT_MATCHERS, subjectOfTestFile } from "./extract.mjs"
 
-export { isTestFilePath, isExtractionCoverageRelevant } from "./extract.mjs"
+export { isTestFilePath, isExtractionCoverageRelevant, hasStrongTestFileName } from "./extract.mjs"
 
 export function collectTestFiles(paths, root, excludePaths = []) {
   return collectMatchingFiles(paths, root, isTestFilePath, excludePaths, CLI_SKIPPED_SEGMENTS)
@@ -354,9 +354,10 @@ function escapeRegExp(s) {
 
 function asyncAssertionHeld(scanFull, block, a) {
   const before = scanFull.slice(Math.max(block.bodyOpen, a.offset - 180), a.offset)
-  if (/(?:\bawait|\breturn)\s*$/.test(before)) return true
-  // direct element of an awaited/returned aggregation is held: await Promise.all([screen.findBy*(...)])
-  if (/\b(?:await|return)\s+Promise\s*\.\s*(?:all|allSettled)\s*\(\s*\[[^\]]*$/.test(before)) return true
+  // a dotted member prefix (globalThis.) between await/return and expect does not break the hold
+  if (/(?:\bawait|\breturn)\s+(?:[A-Za-z_$][\w$]*\s*(?:\?\s*)?\.\s*)*$/.test(before)) return true
+  // direct element of an awaited/returned aggregation is held, including parenthesized await (Promise.all([...]))
+  if (/\b(?:await|return)\s+(?:\(\s*)*Promise\s*\.\s*(?:all|allSettled)\s*\(\s*(?:\(\s*)?\[[^\]]*$/.test(before)) return true
   // expression-body arrow tests return their body implicitly: it("x", () => expect(p).rejects...)
   if (scanFull[block.bodyOpen] !== "{" && /^[\s(]*$/.test(scanFull.slice(block.bodyOpen, a.offset))) return true
   const assign = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)(?:\s*:\s*[^=;]+)?\s*=\s*$/.exec(before)
@@ -635,8 +636,8 @@ export function emptyTestCoverage() {
 }
 
 // Only real runner signals make zero-block files coverage gaps; member calls like regex.test(...) never count
-const JS_SIGNAL_RE = /(?<![\w.])(?:it|test|describe|context|specify|suite)(?:\s*\.\s*\w+)*\s*\(|from\s+['"](?:vitest|jest|mocha|ava|node:test)['"]|require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/
-const JS_RAW_SIGNAL_RE = /^\s*(?:it|test|describe|context|specify|suite)(?:\s*\.\s*\w+)*\s*\(|^\s*import\b[^\n]*\bfrom\s*['"](?:vitest|jest|mocha|ava|node:test)['"]|^\s*(?:const|let|var)\b[^\n]*require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/m
+const JS_SIGNAL_RE = /(?<![\w.])(?:it|test|describe|context|specify|suite)(?:\s*\??\s*\.\s*\w+)*\s*(?:\?\s*\.\s*)?\(|\bglobalThis\s*(?:\?\s*)?\.\s*(?:it|test|describe|context|specify|suite)(?![\w$])|from\s+['"](?:vitest|jest|mocha|ava|node:test)['"]|require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/
+const JS_RAW_SIGNAL_RE = /^\s*(?:it|test|describe|context|specify|suite)(?:\s*\??\s*\.\s*\w+)*\s*(?:\?\s*\.\s*)?\(|^\s*globalThis\s*(?:\?\s*)?\.\s*(?:it|test|describe|context|specify|suite)(?![\w$])|^\s*import\b[^\n]*\bfrom\s*['"](?:vitest|jest|mocha|ava|node:test)['"]|^\s*(?:const|let|var)\b[^\n]*require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/m
 const PY_SIGNAL_RE = /^\s*(?:def\s+test_|class\s+Test|import\s+pytest|from\s+pytest|import\s+unittest)/m
 
 function runnerSignals(text, lang) {
@@ -678,8 +679,12 @@ export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null
     if (desync !== null && signal) {
       coverage.desyncedFiles.push({ rel, kind: desync.kind, lineNo: lineNoAtOffset(text, desync.offset) })
     }
+    // naming keys coverage: zero extracted bodies in a runner-named file degrades even when content is censored
+    const pendingOnly = testBlocks.length > 0 && testBlocks.every((b) => b.pending === true)
+    const namingDegraded = extractedTestBlocks === 0 && !pendingOnly && hasStrongTestFileName(rel)
     // raw text is only a second-pass probe when extraction already shows structural degradation
-    if ((analysis.blocks.length === 0 || (unresolved > 0 && extractedTestBlocks === 0)) && signal) coverage.unextractedFiles.push(rel)
+    const signalDegraded = (analysis.blocks.length === 0 || (unresolved > 0 && extractedTestBlocks === 0)) && signal
+    if (namingDegraded || signalDegraded) coverage.unextractedFiles.push(rel)
     analyses.push({ analysis, text })
   }
   return { coverage, analyses }
@@ -700,8 +705,8 @@ export function emitTestCoverageWarning(coverage) {
     const sample = coverage.unextractedFiles.slice(0, 5).join(", ")
     const message =
       currentLang() === "en"
-        ? `slop-gate: test-layer extraction found 0 test blocks in ${n} signal-bearing test file(s) (${sample}) — custom runners may be uncovered`
-        : `slop-gate: test-слой извлёк 0 тестовых блоков в ${n} файле(ах) с сигналами тестов (${sample}) — кастомные раннеры могут остаться без покрытия`
+        ? `slop-gate: test-layer extraction found 0 test blocks in ${n} runner-collected test file(s) (${sample}) — coverage degrades by file naming, content censorship cannot hide it`
+        : `slop-gate: test-слой извлёк 0 тестовых блоков в ${n} runner-именованных тестовых файле(ах) (${sample}) — покрытие деградирует по имени файла, цензура контента это не скрывает`
     emitScanWarning("test-unextracted", message, String(n))
   }
   if (coverage.unresolvedBlocks > 0) {

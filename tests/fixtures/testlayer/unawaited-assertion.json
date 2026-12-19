@@ -148,5 +148,17 @@
   "rel": "a.test.jsx",
   "positive": true,
   "text": "it(\"x\", async () => {\n  Promise.all([expect(boom()).rejects.toThrow(\"x\")])\n})\n"
+ },
+ {
+  "name": "neg-parenthesized-await-aggregation",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"x\", async () => {\n  await (Promise.all([\n    expect(boom()).rejects.toThrow(\"x\"),\n  ]))\n})\n"
+ },
+ {
+  "name": "neg-globalthis-expect-awaited",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"x\", async () => {\n  await globalThis.expect(boom()).rejects.toThrow(\"x\")\n})\n"
  }
 ]

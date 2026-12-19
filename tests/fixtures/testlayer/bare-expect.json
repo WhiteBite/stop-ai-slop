@@ -1,170 +1,182 @@
 [
-  {
-    "name": "pos-expect-no-matcher-at-all",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"total\", () => {\n  expect(cart.total())\n})\n"
-  },
-  {
-    "name": "pos-expect-property-access-only",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe\n})\n"
-  },
-  {
-    "name": "pos-expect-not-property-no-invoke",
-    "rel": "cart.spec.ts",
-    "positive": true,
-    "text": "it(\"differs\", () => {\n  expect(a).not.toEqual\n})\n"
-  },
-  {
-    "name": "pos-py-mock-assert-called-no-parens",
-    "rel": "test_cart.py",
-    "positive": true,
-    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called\n"
-  },
-  {
-    "name": "pos-py-mock-assert-called-once-no-parens",
-    "rel": "test_cart.py",
-    "positive": true,
-    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called_once\n    self.assertTrue(True)\n"
-  },
-  {
-    "name": "neg-invoked-matcher",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-negated-invoked-matcher",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"differs\", () => {\n  expect(x).not.toBe(y)\n})\n"
-  },
-  {
-    "name": "neg-adversarial-await-rejects-modifier-tail",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"rejects\", async () => {\n  await expect(p).rejects\n})\n"
-  },
-  {
-    "name": "neg-adversarial-await-rejects-invoked",
-    "rel": "async.test.js",
-    "positive": false,
-    "text": "it(\"rejects\", async () => {\n  await expect(p).rejects.toThrow(\"boom\")\n})\n"
-  },
-  {
-    "name": "neg-adversarial-stored-expect-object",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"deferred\", () => {\n  const totalExpectation = expect(cart.total())\n  totalExpectation.toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-py-mock-assert-called-invoked",
-    "rel": "test_cart.py",
-    "positive": false,
-    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called()\n"
-  },
-  {
-    "name": "neg-py-mock-assert-called-once-with-invoked",
-    "rel": "test_cart.py",
-    "positive": false,
-    "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called_once_with(42)\n    mock_other.assert_called_once()\n"
-  },
-  {
-    "name": "neg-py-plain-assert-with-message",
-    "rel": "test_cart.py",
-    "positive": false,
-    "text": "def test_total():\n    assert cart.total() == 42, \"total mismatch\"\n"
-  },
-  {
-    "name": "pos-expect-not-terminal-vacuous",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"differs\", () => {\n  expect(cart.total()).not\n})\n"
-  },
-  {
-    "name": "pos-expect-language-chain-terminal-vacuous",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"differs\", () => {\n  expect(cart.total()).to.be\n})\n"
-  },
-  {
-    "name": "neg-chai-property-true",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "import { expect } from \"chai\"\nit(\"flag\", () => {\n  expect(flag).to.be.true\n})\n"
-  },
-  {
-    "name": "neg-chai-property-exist",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "import { expect } from \"chai\"\nit(\"exists\", () => {\n  expect(result).to.exist\n})\n"
-  },
-  {
-    "name": "neg-chai-property-empty",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "import { expect } from \"chai\"\nit(\"empty\", () => {\n  expect(items).to.be.empty\n})\n"
-  },
-  {
-    "name": "neg-adversarial-sinon-chai-calledonce",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"saves once\", () => {\n  expect(saveSpy).to.have.been.calledOnce\n})\n"
-  },
-  {
-    "name": "pos-tf2-regex-brace-body-still-detects-bare-expect",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"matches\", () => {\n  const pattern = /[{(]/\n  expect(pattern.test(input))\n})\n"
-  },
-  {
-    "name": "pos-tf2-nested-template-still-detects-bare-expect",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"renders\", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html)\n})\n"
-  },
-  {
-    "name": "pos-tf2-optional-chain-terminal-is-bare",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe\n})\n"
-  },
-  {
-    "name": "pos-tf2-soft-expect-terminal-is-bare",
-    "rel": "cart.test.js",
-    "positive": true,
-    "text": "it(\"total\", () => {\n  expect.soft(cart.total()).toBe\n})\n"
-  },
-  {
-    "name": "neg-tf2-optional-chain-invoked-matcher",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-tf2-nonnull-chain-invoked-matcher",
-    "rel": "cart.test.ts",
-    "positive": false,
-    "text": "it(\"total\", () => {\n  expect(cart.total())!.toBe(42)\n})\n"
-  },
-  {
-    "name": "neg-tf2-unreachable-is-self-invoking",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"total\", () => {\n  if (impossible) expect.unreachable()\n})\n"
-  },
-  {
-    "name": "neg-tf2-optional-call-invoked-matcher",
-    "rel": "cart.test.js",
-    "positive": false,
-    "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe?.(42)\n})\n"
-  },
-  {
-    "name": "neg-tf2-nonnull-call-invoked-matcher",
-    "rel": "cart.test.ts",
-    "positive": false,
-    "text": "it(\"total\", () => {\n  expect(cart.total())!.toBe!(42)\n})\n"
-  }
+ {
+  "name": "pos-expect-no-matcher-at-all",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"total\", () => {\n  expect(cart.total())\n})\n"
+ },
+ {
+  "name": "pos-expect-property-access-only",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"total\", () => {\n  expect(cart.total()).toBe\n})\n"
+ },
+ {
+  "name": "pos-expect-not-property-no-invoke",
+  "rel": "cart.spec.ts",
+  "positive": true,
+  "text": "it(\"differs\", () => {\n  expect(a).not.toEqual\n})\n"
+ },
+ {
+  "name": "pos-py-mock-assert-called-no-parens",
+  "rel": "test_cart.py",
+  "positive": true,
+  "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called\n"
+ },
+ {
+  "name": "pos-py-mock-assert-called-once-no-parens",
+  "rel": "test_cart.py",
+  "positive": true,
+  "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called_once\n    self.assertTrue(True)\n"
+ },
+ {
+  "name": "neg-invoked-matcher",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-negated-invoked-matcher",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"differs\", () => {\n  expect(x).not.toBe(y)\n})\n"
+ },
+ {
+  "name": "neg-adversarial-await-rejects-modifier-tail",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"rejects\", async () => {\n  await expect(p).rejects\n})\n"
+ },
+ {
+  "name": "neg-adversarial-await-rejects-invoked",
+  "rel": "async.test.js",
+  "positive": false,
+  "text": "it(\"rejects\", async () => {\n  await expect(p).rejects.toThrow(\"boom\")\n})\n"
+ },
+ {
+  "name": "neg-adversarial-stored-expect-object",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"deferred\", () => {\n  const totalExpectation = expect(cart.total())\n  totalExpectation.toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-py-mock-assert-called-invoked",
+  "rel": "test_cart.py",
+  "positive": false,
+  "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called()\n"
+ },
+ {
+  "name": "neg-py-mock-assert-called-once-with-invoked",
+  "rel": "test_cart.py",
+  "positive": false,
+  "text": "def test_fetch():\n    fetch_cart()\n    mock_fetch.assert_called_once_with(42)\n    mock_other.assert_called_once()\n"
+ },
+ {
+  "name": "neg-py-plain-assert-with-message",
+  "rel": "test_cart.py",
+  "positive": false,
+  "text": "def test_total():\n    assert cart.total() == 42, \"total mismatch\"\n"
+ },
+ {
+  "name": "pos-expect-not-terminal-vacuous",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"differs\", () => {\n  expect(cart.total()).not\n})\n"
+ },
+ {
+  "name": "pos-expect-language-chain-terminal-vacuous",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"differs\", () => {\n  expect(cart.total()).to.be\n})\n"
+ },
+ {
+  "name": "neg-chai-property-true",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "import { expect } from \"chai\"\nit(\"flag\", () => {\n  expect(flag).to.be.true\n})\n"
+ },
+ {
+  "name": "neg-chai-property-exist",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "import { expect } from \"chai\"\nit(\"exists\", () => {\n  expect(result).to.exist\n})\n"
+ },
+ {
+  "name": "neg-chai-property-empty",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "import { expect } from \"chai\"\nit(\"empty\", () => {\n  expect(items).to.be.empty\n})\n"
+ },
+ {
+  "name": "neg-adversarial-sinon-chai-calledonce",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"saves once\", () => {\n  expect(saveSpy).to.have.been.calledOnce\n})\n"
+ },
+ {
+  "name": "pos-tf2-regex-brace-body-still-detects-bare-expect",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"matches\", () => {\n  const pattern = /[{(]/\n  expect(pattern.test(input))\n})\n"
+ },
+ {
+  "name": "pos-tf2-nested-template-still-detects-bare-expect",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"renders\", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html)\n})\n"
+ },
+ {
+  "name": "pos-tf2-optional-chain-terminal-is-bare",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe\n})\n"
+ },
+ {
+  "name": "pos-tf2-soft-expect-terminal-is-bare",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"total\", () => {\n  expect.soft(cart.total()).toBe\n})\n"
+ },
+ {
+  "name": "neg-tf2-optional-chain-invoked-matcher",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-tf2-nonnull-chain-invoked-matcher",
+  "rel": "cart.test.ts",
+  "positive": false,
+  "text": "it(\"total\", () => {\n  expect(cart.total())!.toBe(42)\n})\n"
+ },
+ {
+  "name": "neg-tf2-unreachable-is-self-invoking",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"total\", () => {\n  if (impossible) expect.unreachable()\n})\n"
+ },
+ {
+  "name": "neg-tf2-optional-call-invoked-matcher",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"total\", () => {\n  expect(cart.total())?.toBe?.(42)\n})\n"
+ },
+ {
+  "name": "neg-tf2-nonnull-call-invoked-matcher",
+  "rel": "cart.test.ts",
+  "positive": false,
+  "text": "it(\"total\", () => {\n  expect(cart.total())!.toBe!(42)\n})\n"
+ },
+ {
+  "name": "pos-computed-globalthis-expect-bare",
+  "rel": "cart.test.js",
+  "positive": true,
+  "text": "it(\"x\", () => {\n  globalThis[\"expect\"](cart.total())\n})\n"
+ },
+ {
+  "name": "neg-computed-globalthis-expect-invoked",
+  "rel": "cart.test.js",
+  "positive": false,
+  "text": "it(\"x\", () => {\n  globalThis[\"expect\"](cart.total()).toBe(42)\n})\n"
+ }
 ]
