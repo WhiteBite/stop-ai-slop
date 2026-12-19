@@ -11,6 +11,7 @@ import { detectCommentSlop, detectSecuritySlop, isCodePath } from "../detect.mjs
 import { readScannableSnapshot } from "./diskio.mjs"
 import { isGeneratedFile, loadGitattributesGenerated } from "../generated.mjs"
 import { classifyGitSpawnError, ERROR_CODES, infraError, T } from "./i18n.mjs"
+import { noteFileScanned, noteFileSkipped } from "./report.mjs"
 const GIT_TIMEOUT_MS = 10000
 export const GIT_OPTIONS = { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL" }
 export function isProcessLimitError(error) {
@@ -77,12 +78,15 @@ function gitListedFilesUnder(toplevel, pathspec, env = undefined) {
     return null
   }
 }
-export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
+export function collectFiles(paths, root, excludePaths = [], { gitEnv, coverage = null } = {}) {
   if (paths.length > 10000) throw new Error("selection exceeds 10000 paths")
   const out = new Set(), insideDirs = [], outsideDirs = []
   for (const p of paths) {
     const abs = resolve(root, p), info = selectedPath(abs), rel = toRelPhysical(root, abs)
-    if (isExcludedPath(rel, excludePaths)) continue
+    if (isExcludedPath(rel, excludePaths)) {
+      noteFileSkipped(coverage, "excluded")
+      continue
+    }
     if (!info.isDirectory()) {
       if (profileFor(rel) !== null) addSelected(out, abs, SCAN_COLLECT_HARD_CAP)
     } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
@@ -93,7 +97,7 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
     if (listed !== null) {
       const prefixes = new Set(insideDirs.map((abs) => toRelPhysical(root, abs)))
       for (const rel of listed) {
-        if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
+        if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
         let parent = rel, included = prefixes.has("") || prefixes.has(rel)
         while (!included) {
           const slash = parent.lastIndexOf("/")
@@ -102,6 +106,10 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
           included = prefixes.has(parent)
         }
         if (!included) continue
+        if (isExcludedPath(rel, excludePaths)) {
+          noteFileSkipped(coverage, "excluded")
+          continue
+        }
         const abs = join(root, rel)
         // Git includes deleted tracked paths; those are not working-tree scan inputs.
         if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
@@ -126,13 +134,32 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv } = {}) {
       if (relInRepo !== "" && name !== relInRepo && !name.startsWith(relInRepo + "/")) continue
       const fileAbs = join(toplevel, name)
       const rel = toRelPhysical(root, fileAbs)
-      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]) || isExcludedPath(rel, excludePaths)) continue
+      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
+      if (isExcludedPath(rel, excludePaths)) {
+        noteFileSkipped(coverage, "excluded")
+        continue
+      }
       if (lstatSync(fileAbs, { throwIfNoEntry: false }) === undefined) continue
       addSelected(out, fileAbs, SCAN_COLLECT_HARD_CAP)
     }
   }
-  walkMatchingFiles(walkDirs, root, (rel) => isCodePath(rel, [...CLI_SKIPPED_SEGMENTS]), excludePaths, CLI_SKIPPED_SEGMENTS, out, () => true, SCAN_COLLECT_HARD_CAP)
-  return truncateScanScope([...out].sort())
+  const walkPredicate = (rel) => {
+    if (isExcludedPath(rel, excludePaths)) {
+      noteFileSkipped(coverage, "excluded")
+      return false
+    }
+    return isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])
+  }
+  const walkEnter = (_name, rel) => {
+    if (!isExcludedPath(rel, excludePaths)) return true
+    noteFileSkipped(coverage, "excluded")
+    return false
+  }
+  walkMatchingFiles(walkDirs, root, walkPredicate, [], CLI_SKIPPED_SEGMENTS, out, walkEnter, SCAN_COLLECT_HARD_CAP)
+  const selected = [...out].sort()
+  const truncated = truncateScanScope(selected)
+  noteFileSkipped(coverage, "scanLimit", selected.length - truncated.length)
+  return truncated
 }
 // Degrades oversized scopes to the deterministic first slice instead of aborting the scan.
 export function truncateScanScope(files) {
@@ -167,10 +194,12 @@ export function applyGeneratedFilter(visible, generated) {
 export function generatedVisible(visible, rel, text, genCtx) {
   return applyGeneratedFilter(visible, isGeneratedFile(rel, text, genCtx))
 }
-export function scanFileText(root, file, text, options = null, genCtx = null, scan = null, relFor = null) {
+export function scanFileText(root, file, text, options = null, genCtx = null, scan = null, relFor = null, coverage = null) {
   const rel = scan?.scanRel(file) ?? relFor?.(file) ?? scanRel(root, file)
   const profile = scan?.profile(file) ?? scanProfile(file)
   const generated = scan ? scan.generated(file, "scan") : isGeneratedFile(rel, text, genCtx)
+  if (generated) noteFileSkipped(coverage, "generatedExempt")
+  else noteFileScanned(coverage)
   const lines = scan !== null && scan.text(file) === text ? scan.lines(file) : text.replaceAll("\r\n", "\n").split("\n")
   const baseOptions = scan?.detectOptions ?? options
   const detectOpts = { ...(baseOptions ?? {}), filePath: rel }
@@ -179,9 +208,11 @@ export function scanFileText(root, file, text, options = null, genCtx = null, sc
     : detectCommentSlop(lines, profile, false, null, detectOpts)
   return visible.map((v) => ({ rel, ...v }))
 }
-export function scanFiles(files, root, options = null, genCtx = null, scan = null) {
+export function scanFiles(files, root, options = null, genCtx = null, scan = null, coverage = null) {
   const findings = []
+  const requestedFiles = files.length
   assertScanCount(files)
+  noteFileSkipped(coverage, "scanLimit", requestedFiles - files.length)
   const scanOptions = scan?.detectOptions ?? (typeof options?.ticketPattern === "string" && options.ticketPattern !== "" ? { ...options, ticketRe: new RegExp(options.ticketPattern) } : options)
   let total = 0, physicalRoot
   const relFor = scan !== null || process.platform !== "win32" ? null : (file) => {
@@ -192,10 +223,16 @@ export function scanFiles(files, root, options = null, genCtx = null, scan = nul
   for (const file of files) {
     const input = scan?.record(file) ?? readScannableSnapshot(file)
     total = countScanBytes(total, input.bytes)
-    if (input.skipped === "oversize") skippedOversize++
-    if (input.skipped === "nul") skippedNul++
+    if (input.skipped === "oversize") {
+      skippedOversize++
+      noteFileSkipped(coverage, "oversize")
+    }
+    if (input.skipped === "nul") {
+      skippedNul++
+      noteFileSkipped(coverage, "binary")
+    }
     if (input.text === null) continue
-    findings.push(...scanFileText(root, file, input.text, scanOptions, genCtx, scan, relFor))
+    findings.push(...scanFileText(root, file, input.text, scanOptions, genCtx, scan, relFor, coverage))
   }
   if (skippedOversize > 0) scanWarnOnce("file-oversize-skipped", T("scanOversizeSkipped", skippedOversize))
   if (skippedNul > 0) scanWarnOnce("file-nul-skipped", T("scanNulSkipped", skippedNul))

@@ -12,9 +12,9 @@
     "text": "it(\"rejects\", async () => {\n  try {\n    await boom()\n  } catch (e) {\n    expect(e).toBeInstanceOf(Error)\n    expect(e.message).toBe(\"boom\")\n  }\n})\n"
   },
   {
-    "name": "pos-js-empty-catch-with-other-assertion",
+    "name": "neg-adversarial-js-empty-catch-cleanup-with-assertion",
     "rel": "cart.test.js",
-    "positive": true,
+    "positive": false,
     "text": "it(\"loads\", () => {\n  try {\n    optionalCleanup()\n  } catch {}\n  expect(cart.total()).toBe(42)\n})\n"
   },
   {
@@ -24,15 +24,15 @@
     "text": "def test_raises():\n    try:\n        boom()\n    except ValueError as exc:\n        assert str(exc) == \"boom\"\n"
   },
   {
-    "name": "pos-py-except-pass-multiline",
+    "name": "neg-adversarial-py-except-pass-cleanup-with-assertion",
     "rel": "test_cart.py",
-    "positive": true,
+    "positive": false,
     "text": "def test_loads():\n    try:\n        optional_cleanup()\n    except Exception:\n        pass\n    assert cart.total() == 42\n"
   },
   {
-    "name": "pos-py-except-pass-one-line",
+    "name": "neg-adversarial-py-except-pass-one-line-cleanup",
     "rel": "test_cart.py",
-    "positive": true,
+    "positive": false,
     "text": "def test_loads():\n    try:\n        optional_cleanup()\n    except Exception: pass\n    assert cart.total() == 42\n"
   },
   {
@@ -76,5 +76,29 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "def test_loads():\n    try:\n        load_cart()\n    except OSError:\n        fallback_load()\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "pos-js-empty-catch-no-assertions",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"loads\", () => {\n  try {\n    loadCart()\n  } catch {}\n})\n"
+  },
+  {
+    "name": "pos-js-empty-catch-no-assertions-async",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"rejects\", async () => {\n  try {\n    await boom()\n  } catch (e) {}\n})\n"
+  },
+  {
+    "name": "pos-py-except-pass-no-assertions",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_loads():\n    try:\n        load_cart()\n    except Exception:\n        pass\n"
+  },
+  {
+    "name": "neg-adversarial-js-teardown-unlink-cleanup",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"writes report\", () => {\n  const report = writeReport()\n  try {\n    fs.unlinkSync(tmpFile)\n  } catch {}\n  expect(report.ok).toBe(true)\n})\n"
   }
 ]

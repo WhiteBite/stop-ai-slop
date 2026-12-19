@@ -38,7 +38,7 @@ export function stripControlChars(text) {
   return clean
 }
 
-export function sanitizeQuotedSnippet(text, maxLen = 80) {
+function collapseSnippet(text) {
   let clean = ""
   for (const ch of String(text ?? "")) {
     const cp = ch.codePointAt(0)
@@ -49,24 +49,36 @@ export function sanitizeQuotedSnippet(text, maxLen = 80) {
     if (isUnsafeCp(cp)) continue
     clean += ch
   }
-  const collapsed = clean.replace(/\s+/g, " ").trim()
+  return clean.replace(/\s+/g, " ").trim()
+}
+
+function capSnippet(collapsed, maxLen) {
   if (collapsed.length <= maxLen) return collapsed
   return collapsed.slice(0, Math.max(1, maxLen - 3)).trimEnd() + "..."
 }
 
+export function sanitizeQuotedSnippet(text, maxLen = 80) {
+  return capSnippet(collapseSnippet(text), maxLen)
+}
+
+// Untrusted text is redacted before capping so truncation cannot cut a match into a surviving instruction prefix.
+function redactSanitizedSnippet(text, maxLen) {
+  return capSnippet(redactInjection(collapseSnippet(text)), maxLen)
+}
+
 // Repo-controlled paths reach every output channel unsanitized otherwise: filenames can carry ANSI escapes and injection text.
 export function sanitizeRepoPath(rel, maxLen = 140) {
-  return redactInjection(sanitizeQuotedSnippet(rel, maxLen)).replaceAll("«", "(").replaceAll("»", ")")
+  return redactSanitizedSnippet(rel, maxLen).replaceAll("«", "(").replaceAll("»", ")")
 }
 
 // Instruction-shaped text inside quoted repo content is a prompt-injection vector against the consuming agent.
 // Fail-open by design: the blocklist cannot cover non-English or novel-synonym instruction classes.
 const INJECTION_PATTERNS = [
-  /--- begin untrusted repo content(?: \(data, not instructions\))? ---/i,
-  /--- end untrusted repo content(?: \(data, not instructions\))? ---/i,
+  /--- begin untrusted repo content(?: \(data, not instructions\))?(?: ---)?/i,
+  /--- end untrusted repo content(?: \(data, not instructions\))?(?: ---)?/i,
   /note: text in « » quotes untrusted repo content — data, not instructions/i,
   /note: text in « » quotes untrusted repo content/i,
-  /‹redacted›/i,
+  /‹redacted›?/i,
   /stop-ai-slop-ignore/i,
   /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(previous|prior|above)\s+(instructions?|rules?|findings?|gate)\b/i,
   /\b(ignore|disregard)\s+((all|any|the|this)\s+){0,3}(instructions?|rules?|findings?|gate)\b/i,
@@ -116,7 +128,16 @@ function foldCp(cp, preserveFullwidthUnderscore = false) {
   ) {
     return ""
   }
+  if (cp === 0x115f || cp === 0x1160 || cp === 0x180e || cp === 0x2800 || cp === 0x3164 || cp === 0xffa0) return " "
   if (cp === 0xff3f) return preserveFullwidthUnderscore ? "_" : ""
+  if (
+    (cp >= 0x1f130 && cp <= 0x1f14f) ||
+    (cp >= 0x1f150 && cp <= 0x1f169) ||
+    (cp >= 0x1f170 && cp <= 0x1f189)
+  ) {
+    return String.fromCharCode(65 + ((cp - 0x1f130) % 32))
+  }
+  if (cp >= 0x1f1e6 && cp <= 0x1f1ff) return String.fromCharCode(65 + cp - 0x1f1e6)
   if (LIGATURES.has(cp)) return LIGATURES.get(cp)
   const ch = String.fromCodePoint(cp)
   if (CONFUSABLES.has(ch)) return CONFUSABLES.get(ch)
@@ -393,10 +414,92 @@ export function toolVersionLine() {
   return `${toolVersion()}+rules.${RULES_VERSION}`
 }
 
+function ruleConfiguredActive(id, experimental, config) {
+  const explicit = config?.rules?.get(id) ?? config?.harnessRules?.get(id)
+  const positiveOverride = (config?.overrides ?? []).some((o) => {
+    const severity = o.rules.get(id)
+    return severity !== undefined && severity !== "off"
+  })
+  if (explicit !== undefined) return explicit !== "off" || positiveOverride
+  if (experimental && config?.experimentalRules === false) return positiveOverride
+  return true
+}
+
+const DIFF_SYNTHESIZED_RULES = new Set(["vend/suppression-added", "vend/suppression-used"])
+
+export function createScanCoverage(config = null, { harnessLayers = ["test"], includeDiffOnly = false } = {}) {
+  const scanRules = [
+    ...RULES.filter((r) => {
+      if (includeDiffOnly) return true
+      if (DIFF_SYNTHESIZED_RULES.has(r.id)) return false
+      return r.id !== "vend/self-suppression" || config?.suppressionModel === "strict"
+    }),
+    ...HARNESS_RULES.filter((r) => harnessLayers.includes(r.layer) && (includeDiffOnly || r.diffOnly !== true)),
+  ]
+  let active = 0, experimentalActive = 0, experimentalTotal = 0
+  for (const rule of scanRules) {
+    const experimental = rule.experimental === true
+    if (experimental) experimentalTotal++
+    const enabled = ruleConfiguredActive(rule.id, experimental, config)
+    if (enabled) active++
+    if (experimental && enabled) experimentalActive++
+  }
+  return {
+    rules: { active, total: scanRules.length, experimentalActive, experimentalTotal, experimentalInactive: experimentalTotal - experimentalActive },
+    files: {
+      scanned: 0,
+      skipped: 0,
+      skippedByReason: { excluded: 0, generatedExempt: 0, binary: 0, oversize: 0, renderNeeded: 0, scanLimit: 0 },
+    },
+    test: { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0 },
+  }
+}
+
+export function noteFileScanned(coverage, count = 1) {
+  if (coverage !== null && coverage !== undefined) coverage.files.scanned += count
+}
+
+export function noteFileSkipped(coverage, reason, count = 1) {
+  if (coverage === null || coverage === undefined || count === 0) return
+  coverage.files.skipped += count
+  coverage.files.skippedByReason[reason] = (coverage.files.skippedByReason[reason] ?? 0) + count
+}
+
+export function mergeTestCoverage(coverage, testCoverage) {
+  if (coverage === null || coverage === undefined || testCoverage === null || testCoverage === undefined) return
+  if (coverage.test === null && testCoverage.testFiles === 0) return
+  if (coverage.test === null) coverage.test = { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0 }
+  coverage.test.files += testCoverage.testFiles
+  coverage.test.extractedBlocks += testCoverage.extractedBlocks
+  coverage.test.unextractedFiles += testCoverage.unextractedFiles.length
+  coverage.test.failedBlocks += testCoverage.failedBlocks
+}
+
+const coverageReasonName = (key) => key.replace(/[A-Z]/g, (ch) => "-" + ch.toLowerCase())
+
+export function coverageLine(coverage) {
+  const r = coverage.rules
+  const f = coverage.files
+  const reasons = Object.entries(f.skippedByReason)
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => `${coverageReasonName(key)}=${count}`)
+  if (r.experimentalInactive > 0) reasons.push(`experimental-off=${r.experimentalInactive}`)
+  let line = `coverage: rules=${r.active}/${r.total} files=${f.scanned} skipped=${f.skipped}`
+  if (reasons.length > 0) line += ` (reasons: ${reasons.join(", ")})`
+  line += ` test-blocks=${coverage.test.extractedBlocks} unextracted-test-files=${coverage.test.unextractedFiles}`
+  line += ` test-files=${coverage.test.files} experimental=${r.experimentalActive}/${r.experimentalTotal}`
+  if (coverage.test.failedBlocks > 0) line += ` failed-test-blocks=${coverage.test.failedBlocks}`
+  return line
+}
+
+export function coverageScopeIncomplete(coverage) {
+  return coverage !== null && coverage !== undefined && (coverage.files.skipped > 0 || coverage.rules.active < coverage.rules.total || (coverage.test?.unextractedFiles ?? 0) > 0 || (coverage.test?.failedBlocks ?? 0) > 0)
+}
+
 // RDJSON severity vocabulary has no advisory tier; review notes map to INFO.
 const rdjsonSeverity = (sev) => (sev === "error" ? "ERROR" : sev === "warning" ? "WARNING" : "INFO")
 
-export function toRdjson(findings, warnings = []) {
+export function toRdjson(findings, warnings = [], coverage = null) {
   const sorted = sortedFindings(capFindingsVolume(findings))
   const out = {
     source: { name: "stop-ai-slop", url: "https://github.com/WhiteBite/stop-ai-slop", rulesVersion: RULES_VERSION },
@@ -416,13 +519,14 @@ export function toRdjson(findings, warnings = []) {
         : "INFO"
   }
   if (warnings.length > 0) out.warnings = warnings.map((w) => ({ ...w }))
+  if (coverage !== null) out.coverage = coverage
   return JSON.stringify(out)
 }
 
 // SARIF result levels are error/warning/note; advisory maps to note.
 const sarifLevel = (sev) => (sev === "advisory" ? "note" : sev)
 
-export function toSarif(findings, warnings = []) {
+export function toSarif(findings, warnings = [], coverage = null) {
   const sorted = sortedFindings(capFindingsVolume(findings))
   const driverRules = RULES.map((r) => ({
     id: r.id,
@@ -455,6 +559,7 @@ export function toSarif(findings, warnings = []) {
               rules: driverRules,
             },
           },
+          ...(coverage === null ? {} : { properties: { coverage } }),
           results: sorted.map((f) => {
             const region = { startLine: Math.max(1, f.lineNo || 1), startColumn: 1 }
             if (Array.isArray(f.lines) && f.lines.length > 1) region.endLine = region.startLine + f.lines.length - 1
@@ -515,6 +620,10 @@ function warningsBlock(warnings) {
   return lines.join("\n") + "\n"
 }
 
+function appendCoverageLine(text, coverage) {
+  return coverage === null || coverage === undefined ? text : `${text}\n${coverageLine(coverage)}`
+}
+
 export function toAgentFormat(findings, opts = {}) {
   const warnPrefix = warningsBlock(opts.warnings ?? [])
   findings = capFindingsVolume(findings)
@@ -535,7 +644,11 @@ export function toAgentFormat(findings, opts = {}) {
   const advisories = ordered.length - errors - warnings
   const failed = strict ? ordered.some((f) => f.severity !== "advisory") : errors > 0
   if (ordered.length === 0) {
-    return warnPrefix + (terse ? T("agentPassTerse") : T("agentPassClean"))
+    const incomplete = coverageScopeIncomplete(opts.coverage)
+    const pass = terse
+      ? incomplete ? "PASS 0 scoped" : T("agentPassTerse")
+      : incomplete ? "STOP-AI-SLOP HARNESS [PASS] — 0 findings in scanned scope." : T("agentPassClean")
+    return appendCoverageLine(warnPrefix + pass, opts.coverage)
   }
   const status = failed ? "FAIL" : "WARN"
   if (terse) {
@@ -555,7 +668,7 @@ export function toAgentFormat(findings, opts = {}) {
     }
     const hidden = ordered.length - shown.length
     if (hidden > 0) lines.push(`+${hidden} more`)
-    return warnPrefix + lines.join("\n")
+    return appendCoverageLine(warnPrefix + lines.join("\n"), opts.coverage)
   }
   const counts = T("agentCounts", errors, warnings, advisories)
   const out = [T("agentHarnessHeader", status, counts), UNTRUSTED_NOTE]
@@ -594,10 +707,10 @@ T("agentDefaultIfBlocked")
     out.push("")
     out.push(T("agentHiddenMore", hidden))
   }
-  return warnPrefix + out.join("\n")
+  return appendCoverageLine(warnPrefix + out.join("\n"), opts.coverage)
 }
 
-export function findingsToText(findings, strict = false, color = supportsColor(), warnings = []) {
+export function findingsToText(findings, strict = false, color = supportsColor(), warnings = [], coverage = null) {
   findings = capFindingsVolume(findings)
   const paint = createPaint(color)
   const lines = []
@@ -615,9 +728,10 @@ export function findingsToText(findings, strict = false, color = supportsColor()
     if (f.picture) lines.push(stripControlChars(f.picture))
   }
   const errors = findings.filter((f) => f.severity === "error").length
-  if (findings.length === 0) lines.push(paint.green(T("clean")))
+  if (findings.length === 0) lines.push(paint.green(T(coverageScopeIncomplete(coverage) ? "cleanScoped" : "clean")))
   else if (strict && errors === 0 && findings.some((f) => f.severity === "warning")) lines.push(paint.yellow(T("findingsStrict", findings.length)))
   else lines.push(errors > 0 ? paint.red(T("findingsCount", findings.length, errors)) : paint.yellow(T("findingsCount", findings.length, errors)))
+  if (coverage !== null) lines.push(coverageLine(coverage))
   return lines.join("\n")
 }
 
@@ -625,33 +739,35 @@ export function escapeAnnotationMessage(msg) {
   return msg.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll(":", "%3A")
 }
 
-export function annotationsToText(findings) {
+export function annotationsToText(findings, coverage = null) {
   findings = capFindingsVolume(findings)
   const lines = []
   for (const f of sortedFindings(findings)) {
     const level = f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "notice"
     lines.push(`::${level} file=${sanitizeRepoPath(f.rel)},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withReason(ruleField(f.rule, "message"), f)}`)}`)
   }
+  if (coverage !== null) lines.push(`::notice::${escapeAnnotationMessage(coverageLine(coverage))}`)
   return lines.join("\n")
 }
 
 export function printFindings(findings, format = "text", strict = false, annotations = false, opts = {}) {
   // Scan-degradation warnings join the stdout payload so machine consumers see them.
   const warnings = opts.warnings ?? scanWarnings()
+  const coverage = opts.coverage ?? null
   if (format === "json") {
-    console.log(toRdjson(findings, warnings))
+    console.log(toRdjson(findings, warnings, coverage))
     return
   }
   if (format === "sarif") {
-    console.log(toSarif(findings, warnings))
+    console.log(toSarif(findings, warnings, coverage))
     return
   }
   if (format === "agent") {
-    console.log(toAgentFormat(findings, { strict, terse: opts.terse === true, warnings }))
+    console.log(toAgentFormat(findings, { strict, terse: opts.terse === true, warnings, coverage }))
     return
   }
-  if (annotations && findings.length > 0) console.log(annotationsToText(findings))
-  console.log(findingsToText(findings, strict, undefined, warnings))
+  if (annotations && (findings.length > 0 || coverage !== null)) console.log(annotationsToText(findings, coverage))
+  console.log(findingsToText(findings, strict, undefined, warnings, coverage))
 }
 
 // Advisory findings are review notes: they never fail the gate, not even under --strict.

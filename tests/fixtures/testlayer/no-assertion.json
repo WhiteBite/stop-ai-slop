@@ -76,5 +76,41 @@
     "rel": "cart.test.js",
     "positive": false,
     "text": "it(\"total\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-pytest-warns-context",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import pytest\n\ndef test_warns():\n    with pytest.warns(DeprecationWarning):\n        legacy_load()\n"
+  },
+  {
+    "name": "neg-adversarial-pytest-deprecated-call",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import pytest\n\ndef test_deprecated():\n    with pytest.deprecated_call():\n        legacy_load()\n"
+  },
+  {
+    "name": "neg-rtl-screen-getby-throws",
+    "rel": "ui.test.jsx",
+    "positive": false,
+    "text": "it(\"renders cart\", () => {\n  renderCart()\n  screen.getByRole(\"button\")\n})\n"
+  },
+  {
+    "name": "neg-adversarial-rtl-within-findby-throws",
+    "rel": "ui.test.jsx",
+    "positive": false,
+    "text": "it(\"renders panel\", async () => {\n  renderPanel()\n  await within(panel).findByText(\"total\")\n})\n"
+  },
+  {
+    "name": "neg-adversarial-validate-helper-js",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"validates cart\", () => {\n  validateCartInvariants(createCart())\n})\n"
+  },
+  {
+    "name": "neg-adversarial-validate-helper-py",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_valid():\n    cart = build_cart()\n    validate_cart_invariants(cart)\n"
   }
 ]

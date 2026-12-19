@@ -76,5 +76,41 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "def test_total():\n    assert cart.total() == 42, \"total mismatch\"\n"
+  },
+  {
+    "name": "pos-expect-not-terminal-vacuous",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"differs\", () => {\n  expect(cart.total()).not\n})\n"
+  },
+  {
+    "name": "pos-expect-language-chain-terminal-vacuous",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"differs\", () => {\n  expect(cart.total()).to.be\n})\n"
+  },
+  {
+    "name": "neg-chai-property-true",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "import { expect } from \"chai\"\nit(\"flag\", () => {\n  expect(flag).to.be.true\n})\n"
+  },
+  {
+    "name": "neg-chai-property-exist",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "import { expect } from \"chai\"\nit(\"exists\", () => {\n  expect(result).to.exist\n})\n"
+  },
+  {
+    "name": "neg-chai-property-empty",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "import { expect } from \"chai\"\nit(\"empty\", () => {\n  expect(items).to.be.empty\n})\n"
+  },
+  {
+    "name": "neg-adversarial-sinon-chai-calledonce",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"saves once\", () => {\n  expect(saveSpy).to.have.been.calledOnce\n})\n"
   }
 ]

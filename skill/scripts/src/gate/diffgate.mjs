@@ -6,13 +6,13 @@ import { parseDirective } from "../layers/shared/suppression.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
 import { applyRuleConfig, configOptions } from "../runtime/config.mjs"
 import { loadBaseline } from "../baseline.mjs"
-import { failsGate, printFindings } from "../runtime/report.mjs"
+import { createScanCoverage, failsGate, mergeTestCoverage, noteFileScanned, noteFileSkipped, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { consecutiveRuns, generatedVisible, parseUnifiedDiff, scanProfile } from "../runtime/git.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { T } from "../runtime/i18n.mjs"
-import { checkTestFile, isTestFilePath } from "../layers/test/checks.mjs"
+import { analyzeTestFiles, checkTestFile, isTestFilePath } from "../layers/test/checks.mjs"
 
 const DIRECTIVE_TOKEN = "stop-ai-slop-ignore-"
 // counterfactual rescan neutralizes directive lines so nothing inside the run can suppress
@@ -36,25 +36,38 @@ const directiveOnLine = (line, profile) => {
   return body === null ? null : parseDirective(body)
 }
 
-export function collectDiffFindings(diffText, root, config = null, genCtx = null, scan = null) {
+export function collectDiffFindings(diffText, root, config = null, genCtx = null, scan = null, coverage = null) {
   const findings = []
   const excludePaths = config?.excludePaths ?? []
   const options = configOptions(config)
   for (const [file, lines] of parseUnifiedDiff(diffText)) {
     if (!isCodePath(file, [...CLI_SKIPPED_SEGMENTS])) continue
-    if (isExcludedPath(file, excludePaths)) continue
+    if (isExcludedPath(file, excludePaths)) {
+      noteFileSkipped(coverage, "excluded")
+      continue
+    }
     const abs = join(root, file)
-    let disk = null
+    let disk = null, inputSkipped = null
     if (scan !== null) {
-      try { disk = scan.record(abs).rawText } catch (error) {
+      try {
+        const input = scan.record(abs)
+        disk = input.rawText
+        inputSkipped = input.skipped ?? null
+      } catch (error) {
         if (error?.code !== "ENOENT") throw error
       }
     } else disk = readDisk(abs)
-    if (typeof disk === "string" && disk.slice(0, 8192).includes("\u0000")) continue
+    if (typeof disk === "string" && disk.slice(0, 8192).includes("\u0000")) {
+      noteFileSkipped(coverage, "binary")
+      continue
+    }
     const profile = scanProfile(file)
     const fileOptions = { ...(options ?? {}), filePath: file }
     const genText = typeof disk === "string" ? disk : lines.map((l) => l.text).join("\n")
     const generated = isGeneratedFile(file, genText, genCtx)
+    if (inputSkipped !== null) noteFileSkipped(coverage, inputSkipped)
+    else if (generated) noteFileSkipped(coverage, "generatedExempt")
+    else noteFileScanned(coverage)
     // post-image directives use absolute line numbers, so pre-existing valid suppressions cover added lines
     const diskLines = typeof disk === "string" ? disk.replaceAll("\r\n", "\n").split("\n") : null
     const postImage = diskLines === null ? null : postImageSuppressions(diskLines, profile)
@@ -93,8 +106,11 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     }
     // test-layer rules evaluate the post-image file, scoped to lines this diff actually added
     if (!generated && typeof disk === "string" && isTestFilePath(file)) {
+      const memoryScan = { scanRel: () => file, text: () => disk, generated: () => false }
+      const testInput = analyzeTestFiles([abs], root, { excludePaths, genCtx, scanContext: memoryScan })
+      mergeTestCoverage(coverage, testInput.coverage)
       const addedLines = new Set(lines.map((l) => l.lineNo))
-      for (const tf of checkTestFile(file, disk, { onlyLines: addedLines })) {
+      for (const tf of checkTestFile(file, disk, { onlyLines: addedLines, analysis: testInput.analyses[0]?.analysis })) {
         findings.push(tf)
       }
     }
@@ -116,8 +132,9 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
 }
 
 export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
+  const coverage = createScanCoverage(config, { includeDiffOnly: true })
   let diffFindings
-  try { diffFindings = collectDiffFindings(diffText, root, config, genCtx) } catch (error) {
+  try { diffFindings = collectDiffFindings(diffText, root, config, genCtx, null, coverage) } catch (error) {
     console.error(T("diffScanFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }
@@ -131,7 +148,7 @@ export function runDiffGate(diffText, root, strict, format = "text", config = nu
     }
   }
   const fresh = [...diffFindings, ...imported]
-  printFindings(fresh, format, strict, annotations, { terse })
+  printFindings(fresh, format, strict, annotations, { terse, coverage })
   if (fixSuggestions) printFixSuggestions(root, fresh, format)
   return failsGate(fresh, strict) ? 1 : 0
 }

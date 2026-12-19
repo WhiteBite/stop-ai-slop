@@ -5,7 +5,7 @@ import { readScannableSnapshot } from "./diskio.mjs"
 import { collectFiles, scanProfile } from "./git.mjs"
 import { toRel, windowsPhysicalPath } from "./paths.mjs"
 
-export function createScanContext({ paths = ["."], root, excludePaths = [], genCtx = null, options = null, gitEnv = undefined } = {}) {
+export function createScanContext({ paths = ["."], root, excludePaths = [], genCtx = null, options = null, gitEnv = undefined, coverage = null } = {}) {
   if (typeof root !== "string" || root === "") throw new Error("scan context requires a root")
   let files = null
   let physicalRoot = null
@@ -46,7 +46,7 @@ export function createScanContext({ paths = ["."], root, excludePaths = [], genC
     root,
     detectOptions,
     codeFiles() {
-      if (files === null) files = collectFiles(paths, root, excludePaths, { gitEnv })
+      if (files === null) files = collectFiles(paths, root, excludePaths, { gitEnv, coverage })
       return files
     },
     record,

@@ -6,7 +6,7 @@ import { runDiffGate } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
 import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile, renderMergedBaselineFile } from "../baseline.mjs"
-import { cmdExplain, cmdPolicy, failsGate, printFindings, toolVersionLine } from "./report.mjs"
+import { cmdExplain, cmdPolicy, createScanCoverage, failsGate, mergeTestCoverage, printFindings, toolVersionLine } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, emitInfraError, ERROR_CODES, infraError, resolveLang, setLang, T } from "./i18n.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
@@ -46,6 +46,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     console.error(T("baselineScopedNeedsMerge"))
     return 2
   }
+  const coverage = createScanCoverage(config)
   let baselineWrite
   if (writeBaseline || prune) {
     try { baselineWrite = readBaselineForWrite(root, { resetMalformed: baselineForce && baselineReset }) } catch (error) {
@@ -60,7 +61,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   }
   let files
   try {
-    files = collectFiles(paths, root, config?.excludePaths ?? [])
+    files = collectFiles(paths, root, config?.excludePaths ?? [], { coverage })
   } catch (error) {
     if (error?.code === "ENOENT" || error?.code === "EACCES" || error?.code === "EPERM") {
       emitInfraError(infraError(ERROR_CODES.inputFileUnreadable, T("pathMissingInput", error.path ?? paths[0] ?? ".", error.message)), format)
@@ -70,9 +71,10 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     return 2
   }
   const genCtx = genContext(root, config)
-  const rawFindings = scanFiles(files, root, configOptions(config), genCtx)
+  const rawFindings = scanFiles(files, root, configOptions(config), genCtx, null, coverage)
   const testLayer = checkTestFiles(files, root, { excludePaths: config?.excludePaths ?? [], genCtx })
   rawFindings.push(...testLayer.findings)
+  mergeTestCoverage(coverage, testLayer.coverage)
   emitTestCoverageWarning(testLayer.coverage)
   const findings = applyRuleConfig(rawFindings, config)
   if (writeBaseline || prune) {
@@ -118,7 +120,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
     }
   }
   const fresh = [...maskBaselined(baseline, findings), ...imported]
-  printFindings(fresh, format, strict, annotations, { terse })
+  printFindings(fresh, format, strict, annotations, { terse, coverage })
   if (format === "text" && paths.length === 1 && paths[0] === ".") {
     const stale = countStaleBaseline(baseline, findings)
     if (stale > 0) console.log(T("baselineStale", stale))

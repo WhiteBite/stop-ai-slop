@@ -64,5 +64,17 @@
     "rel": "cart.test.js",
     "positive": false,
     "text": "it(\"snapshot of api contract\", () => {\n  expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "pos-image-snapshot-matcher",
+    "rel": "ui.test.js",
+    "positive": true,
+    "text": "it(\"renders\", () => {\n  expect(render(cart)).toMatchImageSnapshot()\n})\n"
+  },
+  {
+    "name": "pos-specific-snapshot-matcher",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"renders\", () => {\n  expect(render(cart)).toMatchSpecificSnapshot(\"./snap\")\n})\n"
   }
 ]

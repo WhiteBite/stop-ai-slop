@@ -98,6 +98,72 @@ export default async function ({ check, runCli, selfRoot, dir }) {
         rule: "test/fixed-sleep",
         text: 'it("x", async () => {\n  await waitFor(() => expect(status()).toBe("ready"), { timeout: 1000 })\n})\n',
       },
+      {
+        name: "isinstance sole assertion is a boolean contract",
+        rel: "test_a.py",
+        rule: "test/sole-weak-assertion",
+        text: "def test_x():\n    result = build()\n    assert isinstance(result, User)\n",
+      },
+      {
+        name: "attribute truthiness is a boolean contract",
+        rel: "test_a.py",
+        rule: "test/sole-weak-assertion",
+        text: "def test_x():\n    response = fetch()\n    assert response.ok\n",
+      },
+      {
+        name: "patch-where-looked-up idiom stays silent",
+        rel: "test_cart.py",
+        rule: "test/mocked-subject",
+        text: "from unittest.mock import patch\n\n@patch(\"cart.db\")\ndef test_x(m):\n    assert cart.total() == 1\n",
+      },
+      {
+        name: "patching one subject attribute stays silent",
+        rel: "test_cart.py",
+        rule: "test/mocked-subject",
+        text: "from unittest.mock import patch\n\n@patch(\"cart.total\")\ndef test_x(m):\n    assert cart.total() == 1\n",
+      },
+      {
+        name: "chai property matcher chain is invoked",
+        rel: "a.test.js",
+        rule: "test/bare-expect",
+        text: 'it("x", () => {\n  expect(flag).to.be.true\n})\n',
+      },
+      {
+        name: "sinon-chai calledOnce property chain is invoked",
+        rel: "a.test.js",
+        rule: "test/bare-expect",
+        text: 'it("x", () => {\n  expect(spy).to.have.been.calledOnce\n})\n',
+      },
+      {
+        name: "empty catch beside real assertions is cleanup",
+        rel: "a.test.js",
+        rule: "test/swallowed-assertion",
+        text: 'it("x", () => {\n  try {\n    fs.unlinkSync(f)\n  } catch {}\n  expect(cart.total()).toBe(42)\n})\n',
+      },
+      {
+        name: "expression-body arrow returns the promise assertion",
+        rel: "a.test.js",
+        rule: "test/unawaited-assertion",
+        text: 'it("x", () => expect(boom()).rejects.toThrow("boom"))\n',
+      },
+      {
+        name: "expect inside awaited promise timer is held",
+        rel: "a.test.js",
+        rule: "test/unawaited-assertion",
+        text: 'it("x", async () => {\n  await new Promise((resolve) => setTimeout(() => {\n    expect(status()).toBe("ready")\n    resolve()\n  }, 100))\n})\n',
+      },
+      {
+        name: "pytest.warns context manager counts as assertion",
+        rel: "test_a.py",
+        rule: "test/no-assertion",
+        text: "import pytest\n\ndef test_x():\n    with pytest.warns(DeprecationWarning):\n        legacy()\n",
+      },
+      {
+        name: "throwing RTL query counts as assertion evidence",
+        rel: "a.test.jsx",
+        rule: "test/no-assertion",
+        text: 'it("x", () => {\n  renderCart()\n  screen.getByRole("button")\n})\n',
+      },
     ]
     for (const c of adversarial) {
       const hits = checkTestFile(c.rel, c.text).filter((f) => f.rule === c.rule)
@@ -120,6 +186,18 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       ["test/sole-weak-assertion", "test/swallowed-assertion", "test/unawaited-assertion", "test/fixed-sleep"].every((id) => p43ids.has(id)),
       JSON.stringify([...p43ids]),
     )
+    const firingCases = [
+      ["test/swallowed-assertion", "v.test.js", 'it("x", () => {\n  try {\n    loadCart()\n  } catch {}\n})\n', "vacuous empty catch with no assertions"],
+      ["test/fixed-sleep", "v.spec.js", 'it("x", () => {\n  cy.wait(500)\n  expect(x).toBe(1)\n})\n', "cy.wait literal"],
+      ["test/fixed-sleep", "v.test.js", 'it("x", async () => {\n  await delay(200)\n  expect(x).toBe(1)\n})\n', "named delay literal"],
+      ["test/bare-expect", "v.test.js", 'it("x", () => {\n  expect(cart.total()).not\n})\n', ".not terminal chain"],
+      ["test/mocked-subject", "test_cart.py", "from unittest.mock import patch\n\n@patch(\"cart\")\ndef test_x(m):\n    assert cart.total() == 1\n", "wholesale module patch"],
+      ["test/snapshot-only", "v.test.js", 'it("x", () => {\n  expect(render()).toMatchImageSnapshot()\n})\n', "image snapshot matcher"],
+    ]
+    for (const [rule, rel, text, label] of firingCases) {
+      const hits = checkTestFile(rel, text).filter((f) => f.rule === rule)
+      check(`testlayer/adversarial-positive/${label}: ${rule} fires`, hits.length >= 1, JSON.stringify(hits))
+    }
   }
 
   {

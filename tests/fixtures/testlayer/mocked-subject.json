@@ -21,13 +21,13 @@
     "name": "pos-py-patch-subject-module",
     "rel": "test_cart.py",
     "positive": true,
-    "text": "from unittest import mock\n\ndef test_total():\n    with mock.patch(\"cart.total\") as m:\n        m.return_value = 42\n        assert cart.total() == 42\n"
+    "text": "from unittest import mock\n\ndef test_total():\n    with mock.patch(\"cart\") as m:\n        m.total.return_value = 42\n        assert cart.total() == 42\n"
   },
   {
     "name": "pos-py-patch-decorator-subject",
     "rel": "test_cart.py",
     "positive": true,
-    "text": "from unittest.mock import patch\n\n@patch(\"cart.Cart\")\ndef test_total(mock_cart):\n    assert cart.total() == 42\n"
+    "text": "from unittest.mock import patch\n\n@patch(\"cart\")\ndef test_total(mock_cart):\n    assert cart.total() == 42\n"
   },
   {
     "name": "neg-mock-boundary-module",
@@ -70,5 +70,23 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "def test_total():\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-adversarial-py-patch-where-looked-up-idiom",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from unittest.mock import patch\n\n@patch(\"cart.requests\")\ndef test_total(mock_requests):\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-adversarial-py-patch-subject-attribute-db",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from unittest.mock import patch\n\n@patch(\"cart.db\")\ndef test_total(mock_db):\n    assert cart.total() == 42\n"
+  },
+  {
+    "name": "neg-adversarial-py-patch-single-function-residual",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "from unittest.mock import patch\n\n@patch(\"cart.total\")\ndef test_total(mock_total):\n    assert cart.total() == 42\n"
   }
 ]

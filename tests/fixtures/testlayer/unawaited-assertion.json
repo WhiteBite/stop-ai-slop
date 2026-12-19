@@ -76,5 +76,23 @@
     "rel": "async.test.js",
     "positive": false,
     "text": "it(\"schedules work\", () => {\n  setTimeout(() => {\n    markReady()\n  }, 100)\n  expect(scheduled()).toBe(true)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-expression-body-arrow-returns-chain",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"rejects\", () => expect(boom()).rejects.toThrow(\"boom\"))\n"
+  },
+  {
+    "name": "neg-adversarial-awaited-promise-timer-callback",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) => setTimeout(() => {\n    expect(status()).toBe(\"ready\")\n    resolve()\n  }, 100))\n})\n"
+  },
+  {
+    "name": "neg-adversarial-awaited-multiline-promise-timer",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) =>\n    setTimeout(() => {\n      expect(status()).toBe(\"ready\")\n      resolve()\n    }, 100))\n})\n"
   }
 ]

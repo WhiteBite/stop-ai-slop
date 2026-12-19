@@ -82,5 +82,35 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "import time\n\ndef wait_for_worker():\n    time.sleep(0.25)\n\ndef test_worker():\n    wait_for_worker()\n    assert status() == \"ready\"\n"
+  },
+  {
+    "name": "pos-await-delay-literal",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await delay(250)\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "pos-await-wait-literal",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await wait(250)\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "pos-await-pause-literal",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"eventually updates\", async () => {\n  start()\n  await pause(250)\n  expect(status()).toBe(\"ready\")\n})\n"
+  },
+  {
+    "name": "pos-cy-wait-literal",
+    "rel": "ui.spec.js",
+    "positive": true,
+    "text": "it(\"panel opens\", () => {\n  openPanel()\n  cy.wait(500)\n  expect(panel.visible()).toBe(true)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-delay-variable",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"waits configured backoff\", async () => {\n  start()\n  await delay(backoffMs)\n  expect(status()).toBe(\"ready\")\n})\n"
   }
 ]

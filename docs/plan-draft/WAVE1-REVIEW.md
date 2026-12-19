@@ -51,3 +51,26 @@
   slop-cli/config.rs, possibly slop-format is_harness_rule surface.
 - Q2 Rust slop-arch valid_spec whitespace parity gap (from FIX-3 report).
 - Q3 P3 trust core wave (blocked on file ownership until FIX-4 lands).
+
+## FIX-5 spec (binding, from R4-final verdict) — launch after P3.1 lands
+
+1. TOKEN-SPOOF REGRESSION (report.mjs:201-249): expandDroppedEdges widens the span
+   with adjacent dropped chars, then isRedactedTokenLiteral requires the span to start
+   with ‹ and end with › — false due to included ¹/mark, so replacement falls back to
+   the canonical token = self-spoofing idempotent substitution. FIX: the token-literal
+   decision must use the CORE span before dropped-edge expansion (or account for
+   dropped noise) — `‹redacted›¹` and `¹‹redacted›` must neutralize to (redacted).
+2. CAP-BEFORE-REDACT ORDERING (report.mjs:52-54, 270-275): truncation at 60 units happens
+   BEFORE redaction, so padding (especially invisible combining-mark zalgo padding)
+   pushes instructions past the match window while staying LLM-readable in output.
+   FIX: redact FIRST on the full text, truncate AFTER — a redacted instruction yields
+   short output anyway; padding attacks then collapse instead of leaking.
+3. WHITESPACE-LOOKALIKE fillers (U+2800 braille blank, U+3164 hangul filler, U+180E
+   mongolian separator) are not JS \s and break instruction matching. FIX: fold them
+   to ASCII space for match-testing (or strip) — same treatment both engines.
+4. PARTIAL gate-voice spoofs (`--- end untrusted repo content` without closing dashes,
+   `‹redacted` without close) — extend spoof set to cover partial forms; cheap since
+   partial redaction preserves context anyway.
+5. Regional indicators / negative-squared letters: document explicitly as accepted
+   residual (visually noisy, low realistic risk) OR fold if trivially algorithmic —
+   decision in wave, document either way.

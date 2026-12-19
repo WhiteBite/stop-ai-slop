@@ -24,6 +24,12 @@
     "text": "it(\"creates cart\", () => {\n  assertNotNull(createCart())\n})\n"
   },
   {
+    "name": "pos-js-assert-ok-bare-identifier-only",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"creates cart\", () => {\n  const cart = createCart()\n  assert.ok(cart)\n})\n"
+  },
+  {
     "name": "pos-py-bare-truthiness-only",
     "rel": "test_cart.py",
     "positive": true,
@@ -94,5 +100,47 @@
     "rel": "test_cart.py",
     "positive": false,
     "text": "class TestCart:\n    def test_total(self):\n        self.assertEqual(cart.total(), 42)\n"
+  },
+  {
+    "name": "neg-adversarial-py-isinstance-contract",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_build():\n    result = build_user()\n    assert isinstance(result, User)\n"
+  },
+  {
+    "name": "neg-adversarial-py-attribute-boolean-contract",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_fetch():\n    response = fetch_cart()\n    assert response.ok\n"
+  },
+  {
+    "name": "neg-adversarial-py-method-predicate-contract",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_empty():\n    cart = create_cart()\n    assert cart.is_empty()\n"
+  },
+  {
+    "name": "neg-adversarial-py-path-exists-call",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_output():\n    path = write_report()\n    assert path.exists()\n"
+  },
+  {
+    "name": "neg-adversarial-py-not-none-of-call-result",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_build():\n    assert build_user() is not None\n"
+  },
+  {
+    "name": "neg-adversarial-js-assert-ok-attribute-contract",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"saves\", () => {\n  const result = saveCart()\n  assert.ok(result.success)\n})\n"
+  },
+  {
+    "name": "neg-adversarial-js-assert-call-predicate",
+    "rel": "cart.test.js",
+    "positive": false,
+    "text": "it(\"validates\", () => {\n  assert(isValidCart(cart))\n})\n"
   }
 ]

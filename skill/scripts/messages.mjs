@@ -3,6 +3,7 @@ export { RULE_TEXT_EN } from "./src/rules.mjs"
 export const MESSAGES = {
   ru: {
     clean: "slop-gate: чисто",
+    cleanScoped: "slop-gate: чисто в покрытой области (не полное покрытие)",
     findingsCount: (n, e) => `slop-gate: ${n} находок, ошибок: ${e}`,
     findingsStrict: (n) => `slop-gate: ${n} находок, ошибок: 0 (warning блокируют из-за --strict)`,
     unknownFlag: (f) => `slop-gate: неизвестный флаг ${f} (справка: --help)`,
@@ -378,6 +379,7 @@ export const MESSAGES = {
   },
   en: {
     clean: "slop-gate: clean",
+    cleanScoped: "slop-gate: clean within scanned scope (coverage is partial)",
     findingsCount: (n, e) => `slop-gate: ${n} finding(s), ${e} error(s)`,
     findingsStrict: (n) => `slop-gate: ${n} finding(s), 0 error(s) (warnings block because of --strict)`,
     unknownFlag: (f) => `slop-gate: unknown flag ${f} (help: --help)`,

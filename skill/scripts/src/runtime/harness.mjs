@@ -5,7 +5,7 @@ import { collectDiffFindings } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
-import { failsGate, printFindings } from "./report.mjs"
+import { createScanCoverage, failsGate, mergeTestCoverage, printFindings } from "./report.mjs"
 import { supportsColor } from "./picture.mjs"
 import { checkIntegrityDiff, checkIntegrityFiles, parseDiffChanges } from "../integrity/checks.mjs"
 import { checkUnusedIgnores } from "../integrity/unused-ignores.mjs"
@@ -87,9 +87,9 @@ function prepareContext(opts, needLayers = false) {
   return { exit: null, root, config, layers, diffInfo, excludePaths: config?.excludePaths ?? [], genCtx: genContext(root, config) }
 }
 
-function finishHarness(findings, config, opts) {
+function finishHarness(findings, config, opts, coverage = null) {
   const configured = applyRuleConfig(findings, config)
-  printFindings(configured, opts.format ?? "text", opts.strict === true, opts.annotations === true, { terse: opts.terse === true })
+  printFindings(configured, opts.format ?? "text", opts.strict === true, opts.annotations === true, { terse: opts.terse === true, coverage })
   return failsGate(configured, opts.strict === true) ? 1 : 0
 }
 
@@ -388,18 +388,23 @@ export function cmdHarness(paths, opts = {}) {
   const ctx = prepareContext(opts, true)
   if (ctx.exit !== null) return ctx.exit
   const findings = []
-  const scanContext = createScanContext({ paths, root: ctx.root, excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, options: configOptions(ctx.config) })
+  const coverage = createScanCoverage(ctx.config, {
+    harnessLayers: ["test", "integrity", "arch", "drift", "clone"],
+    includeDiffOnly: ctx.diffInfo.diff !== null,
+  })
+  const scanContext = createScanContext({ paths, root: ctx.root, excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, options: configOptions(ctx.config), coverage })
   try {
     if (ctx.diffInfo.diff !== null) {
-      findings.push(...collectDiffFindings(ctx.diffInfo.diff, ctx.root, ctx.config, ctx.genCtx, scanContext))
+      findings.push(...collectDiffFindings(ctx.diffInfo.diff, ctx.root, ctx.config, ctx.genCtx, scanContext, coverage))
       findings.push(...checkIntegrityDiff(ctx.diffInfo.diff, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext }))
     } else {
       const files = scanContext.codeFiles()
-      const commentRaw = applyRuleConfig(scanFiles(files, ctx.root, scanContext.detectOptions, ctx.genCtx, scanContext), ctx.config)
+      const commentRaw = applyRuleConfig(scanFiles(files, ctx.root, scanContext.detectOptions, ctx.genCtx, scanContext, coverage), ctx.config)
       findings.push(...maskBaselined(loadBaseline(ctx.root), commentRaw))
       findings.push(...checkIntegrityFiles(paths, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext }))
       const testLayer = checkTestFiles(files, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext })
       findings.push(...testLayer.findings)
+      mergeTestCoverage(coverage, testLayer.coverage)
       emitTestCoverageWarning(testLayer.coverage)
     }
     findings.push(...checkArch(paths, ctx.root, { ...archOptions(ctx, opts), scanContext }))
@@ -428,5 +433,5 @@ export function cmdHarness(paths, opts = {}) {
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-  return finishHarness(findings, ctx.config, opts)
+  return finishHarness(findings, ctx.config, opts, coverage)
 }

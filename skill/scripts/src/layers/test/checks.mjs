@@ -50,8 +50,11 @@ const PY_ASSERT_TRUE_RE = /\bassert\s+(?:True|1)\s*(?:$|[,)#])/
 // no-assertion exemptions: smoke/bench markers in the test name, documented in ignoreWhen
 const NAME_EXEMPT_RE = /(?:smoke|probe|sanity|ping|bench|perf)/i
 // userland assert helpers count as assertions: conservative whitelist, prefix + capital (js) or prefix_snake (py)
-const JS_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check)[A-Z][\w$]*\s*\(/
-const PY_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check)_[a-z]\w*\s*\(/
+const JS_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)[A-Z][\w$]*\s*\(/
+const PY_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)_[a-z]\w*\s*\(/
+// RTL throwing lookups (getBy*/findBy* on screen/within) throw on absence, so they are assertion evidence
+// even when the result is never used — accepted imprecision, documented in TECH_DEBT
+const JS_RTL_THROWING_QUERY_RE = /\b(?:screen|within\s*\([^)]*\))\s*\.\s*(?:get|find)By[A-Z]\w*\s*\(/
 const EXPECT_ASSERTIONS_RE = /\bexpect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
 // longest names first so assert_called_once_with is not eaten by the assert_called prefix
 // the (?![\w]...) guard blocks prefix backtracking: assert_called_once must not match inside assert_called_once_with
@@ -64,6 +67,8 @@ const NUMERIC_LITERAL = String.raw`(?:\d[\d_]*(?:\.\d[\d_]*)?|\.\d[\d_]*)(?:[eE]
 const JS_AWAIT_SLEEP_RE = new RegExp(String.raw`\bawait\s+sleep\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
 const JS_PROMISE_SLEEP_RE = new RegExp(String.raw`\bawait\s+new\s+Promise\s*\(\s*\(?\s*([A-Za-z_$][\w$]*)(?:\s*,\s*[A-Za-z_$][\w$]*)?\s*\)?\s*=>\s*(?:\{\s*)?setTimeout\s*\(\s*\1\s*,\s*${NUMERIC_LITERAL}\s*\)`, "g")
 const JS_WAIT_TIMEOUT_RE = new RegExp(String.raw`\b(?:page|frame)\s*\.\s*waitForTimeout\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
+const JS_NAMED_DELAY_RE = new RegExp(String.raw`\bawait\s+(?:delay|wait|pause)\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
+const JS_CY_WAIT_RE = new RegExp(String.raw`\bcy\s*\.\s*wait\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
 const PY_FIXED_SLEEP_RE = new RegExp(String.raw`(?<!\.)\b(?:time\.sleep|asyncio\.sleep|sleep)\s*\(\s*${NUMERIC_LITERAL}\s*\)`)
 
 function lineNoAtOffset(text, offset) {
@@ -120,7 +125,8 @@ function isWeakJsAssertion(a) {
   }
   if (a.kind === "ava") return /\bt\s*\.\s*truthy\s*\(/.test(scan)
   if (a.kind === "assert-call") {
-    if (/\bassert(?:\s*\.\s*ok)?\s*\(\s*[A-Za-z_$][\w$]*(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])*\s*\)/.test(scan)) return true
+    // truthiness of a bare identifier is weak; attribute access is a boolean contract of the object
+    if (/\bassert(?:\s*\.\s*ok)?\s*\(\s*[A-Za-z_$][\w$]*\s*\)/.test(scan)) return true
     if (/\bassert(?:\s*\.\s*ok)?\s*\([^)]*(?:!=|!==)\s*null\s*\)/.test(scan)) return true
     if (/\bassert\s*\.\s*(?:notEqual|notStrictEqual)\s*\([^,]+,\s*null\s*\)/.test(scan)) return true
   }
@@ -144,10 +150,11 @@ function isWeakPyAssertion(a) {
   let expr = scan.replace(/^assert\s+/, "").trim()
   expr = expr.split(",")[0].trim()
   while (/^\((.*)\)$/.test(expr)) expr = expr.replace(/^\((.*)\)$/, "$1").trim()
-  if (/^[A-Za-z_]\w*(?:\s*\.\s*\w+)*(?:\s*\([^()]*\))?\s+is\s+not\s+None$/.test(expr)) return true
-  if (/^[A-Za-z_]\w*(?:\s*\.\s*\w+)*(?:\s*\([^()]*\))?\s*!=\s*None$/.test(expr)) return true
+  // weak means pure existence: non-None checks or bare truthiness; isinstance/predicates are behavior contracts
+  if (/^[A-Za-z_]\w*(?:\s*\.\s*\w+)*\s+is\s+not\s+None$/.test(expr)) return true
+  if (/^[A-Za-z_]\w*(?:\s*\.\s*\w+)*\s*!=\s*None$/.test(expr)) return true
   if (/^len\s*\([^)]*\)\s*(?:>|!=)\s*0$/.test(expr)) return true
-  return /^(?:not\s+)?[A-Za-z_]\w*(?:\s*\.\s*\w+)*(?:\s*\([^()]*\))?$/.test(expr)
+  return /^(?:not\s+)?[A-Za-z_]\w*$/.test(expr)
 }
 
 function collectJsCatchRegions(scanFull, block) {
@@ -232,6 +239,8 @@ function escapeRegExp(s) {
 function asyncAssertionHeld(scanFull, block, a) {
   const before = scanFull.slice(Math.max(block.bodyOpen, a.offset - 180), a.offset)
   if (/(?:\bawait|\breturn)\s*$/.test(before)) return true
+  // expression-body arrow tests return their body implicitly: it("x", () => expect(p).rejects...)
+  if (scanFull[block.bodyOpen] !== "{" && /^[\s(]*$/.test(scanFull.slice(block.bodyOpen, a.offset))) return true
   const assign = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)(?:\s*:\s*[^=;]+)?\s*=\s*$/.exec(before)
   if (assign === null) return false
   const rest = scanFull.slice(a.offset, block.bodyClose + 1)
@@ -273,6 +282,8 @@ function fixedSleepHits(block, lang) {
     for (const line of block.bodyLines) {
       if (JS_AWAIT_SLEEP_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "await sleep" })
       if (JS_WAIT_TIMEOUT_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "waitForTimeout" })
+      if (JS_NAMED_DELAY_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "named delay" })
+      if (JS_CY_WAIT_RE.test(line.scan)) hits.push({ lineNo: line.lineNo, kind: "cy.wait" })
     }
   } else {
     for (const line of block.bodyLines) {
@@ -299,6 +310,7 @@ function blockHasAssertionEvidence(block, lang) {
     if (lang === "js") {
       if (EXPECT_ASSERTIONS_RE.test(scan)) return true
       if (JS_USERLAND_ASSERT_RE.test(scan)) return true
+      if (JS_RTL_THROWING_QUERY_RE.test(scan)) return true
     } else {
       if (PY_USERLAND_ASSERT_RE.test(scan)) return true
     }
@@ -379,7 +391,10 @@ export function checkTestFile(rel, text, opts = {}) {
 
     if (analysis.lang === "js") {
       const regions = collectJsCatchRegions(structuralScan, block)
+      // empty catch is slop only without assertions outside it; otherwise catch{} is best-effort cleanup
+      const assertionOutside = sites.some((site) => !insideJsRegions(site, regions, structuralScan))
       for (const region of regions.filter((r) => r.empty)) {
+        if (assertionOutside) continue
         push("test/swallowed-assertion", region.lineNo, "empty catch inside a test swallows the failure signal")
       }
       const counted = sites.length > 0 && !hasExpectAssertionContract(block)
@@ -388,7 +403,9 @@ export function checkTestFile(rel, text, opts = {}) {
       }
     } else {
       const regions = collectPyExceptRegions(block)
+      const assertionOutside = sites.some((site) => !insidePyRegions(site, regions))
       for (const region of regions.filter((r) => r.empty)) {
+        if (assertionOutside) continue
         push("test/swallowed-assertion", region.lineNo, "empty except/pass inside a test swallows the failure signal")
       }
       if (sites.length > 0 && sites.every((site) => insidePyRegions(site, regions))) {
@@ -406,7 +423,19 @@ export function checkTestFile(rel, text, opts = {}) {
         const timerRanges = collectJsTimerRanges(structuralScan, block)
         for (const a of block.asserts) {
           if (a.kind !== "expect" || typeof a.offset !== "number") continue
-          if (!timerRanges.some((r) => a.offset >= r.start && a.offset <= r.end)) continue
+          const range = timerRanges.find((r) => a.offset >= r.start && a.offset <= r.end)
+          if (range === undefined) continue
+          // awaited outer statements hold timers; top-level ';'/newlines delimit multiline await expressions
+          const slice = structuralScan.slice(Math.max(block.bodyOpen + 1, range.start - 400), range.start)
+          let depth = 0
+          let boundary = -1
+          for (let k = 0; k < slice.length; k++) {
+            const ch = slice[k]
+            if (ch === "(" || ch === "[") depth++
+            else if (ch === ")" || ch === "]") depth--
+            else if ((ch === ";" || ch === "\n") && depth <= 0) boundary = k
+          }
+          if (/\bawait\b/.test(slice.slice(boundary + 1))) continue
           push("test/unawaited-assertion", a.lineNo, "expect inside a timer callback runs after the test has completed unless done or fake timers hold it open")
         }
       }
@@ -449,8 +478,9 @@ export function checkTestFile(rel, text, opts = {}) {
       }
     } else {
       for (const patch of findPyModulePatches(text)) {
-        if (patch.head === subject) {
-          push("test/mocked-subject", patch.lineNo, `patch target "${patch.target}" is the module under test itself (${subject})`)
+        // python fires only on whole-module substitution; attribute patches are the recommended idiom (TECH_DEBT)
+        if (patch.target === subject) {
+          push("test/mocked-subject", patch.lineNo, `patch target "${patch.target}" replaces the module under test itself (${subject}) wholesale`)
         }
       }
     }

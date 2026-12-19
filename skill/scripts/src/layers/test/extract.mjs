@@ -19,40 +19,192 @@ export function isExtractionCoverageRelevant(rel) {
 export const JS_TS_TEST_RE = /\.(?:[cm]?[jt]sx?)$/i
 export const PY_TEST_RE = /\.py$/i
 
-// Comments and string contents are blanked with length- and newline-preserving spaces so structural
-// scanning never matches inside them while offsets stay valid against the original text.
+// Comments, strings, templates and regex literals are blanked with length- and newline-preserving
+// spaces so structural scanning never matches inside them while offsets stay valid against the original text.
+const REGEX_PREFIX_KEYWORDS = new Set(["return", "throw", "case", "delete", "void", "typeof", "instanceof", "in", "of", "yield", "await", "new", "else", "do"])
+
+function regexAllowedAfter(last) {
+  if (last === null) return true
+  if (last.type === "word") return REGEX_PREFIX_KEYWORDS.has(last.word)
+  if (last.type === "value") return false
+  return ![")", "]", "}"].includes(last.ch)
+}
+
+function scanWordEnd(text, start) {
+  let j = start + 1
+  while (j < text.length && /[\w$]/.test(text[j])) j++
+  return j
+}
+
+function scanNumberEnd(text, start) {
+  let j = start + 1
+  while (j < text.length && /[\w$.]/.test(text[j])) j++
+  return j
+}
+
+function scanJsQuotedEnd(text, start, quote) {
+  let j = start + 1
+  while (j < text.length) {
+    if (text[j] === "\\") j += 2
+    else if (text[j] === quote) return j + 1
+    else if (text[j] === "\n") return j
+    else j++
+  }
+  return j
+}
+
+function scanJsRegexEnd(text, start) {
+  let j = start + 1
+  let inClass = false
+  while (j < text.length) {
+    const c = text[j]
+    if (c === "\\") j += 2
+    else if (c === "\n") return -1
+    else if (c === "[" && !inClass) { inClass = true; j++ }
+    else if (c === "]" && inClass) { inClass = false; j++ }
+    else if (c === "/" && !inClass) {
+      j++
+      while (j < text.length && /[A-Za-z]/.test(text[j])) j++
+      return j
+    } else j++
+  }
+  return -1
+}
+
+function scanJsTemplateEnd(text, start) {
+  let j = start + 1
+  while (j < text.length) {
+    if (text[j] === "\\") j += 2
+    else if (text[j] === "`") return j + 1
+    else if (text[j] === "$" && text[j + 1] === "{") {
+      const end = scanJsInterpolationEnd(text, j + 2)
+      if (end === -1) return text.length
+      j = end
+    } else j++
+  }
+  return j
+}
+
+function scanJsInterpolationEnd(text, start) {
+  let depth = 1
+  let j = start
+  let last = null
+  while (j < text.length) {
+    const c = text[j]
+    if (/\s/.test(c)) { j++; continue }
+    if (/[A-Za-z_$]/.test(c)) {
+      const end = scanWordEnd(text, j)
+      last = { type: "word", word: text.slice(j, end) }
+      j = end
+      continue
+    }
+    if (/\d/.test(c)) {
+      j = scanNumberEnd(text, j)
+      last = { type: "value" }
+      continue
+    }
+    if (c === '"' || c === "'") {
+      j = scanJsQuotedEnd(text, j, c)
+      last = { type: "value" }
+      continue
+    }
+    if (c === "`") {
+      j = scanJsTemplateEnd(text, j)
+      last = { type: "value" }
+      continue
+    }
+    if (c === "/" && text[j + 1] === "/") {
+      while (j < text.length && text[j] !== "\n") j++
+      continue
+    }
+    if (c === "/" && text[j + 1] === "*") {
+      j += 2
+      while (j < text.length && !(text[j] === "*" && text[j + 1] === "/")) j++
+      j = Math.min(text.length, j + 2)
+      continue
+    }
+    if (c === "/" && regexAllowedAfter(last)) {
+      const end = scanJsRegexEnd(text, j)
+      if (end !== -1) {
+        j = end
+        last = { type: "value" }
+        continue
+      }
+    }
+    if (c === "{") depth++
+    else if (c === "}") {
+      depth--
+      if (depth === 0) return j + 1
+    }
+    last = { type: "punct", ch: c }
+    j++
+  }
+  return -1
+}
+
 export function blankJsCommentsStrings(text) {
   const out = text.split("")
   const n = text.length
   let i = 0
+  let last = null
   const blank = (from, to) => {
     for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "
   }
   while (i < n) {
     const c = text[i]
+    if (/\s/.test(c)) { i++; continue }
+    if (/[A-Za-z_$]/.test(c)) {
+      const end = scanWordEnd(text, i)
+      last = { type: "word", word: text.slice(i, end) }
+      i = end
+      continue
+    }
+    if (/\d/.test(c)) {
+      i = scanNumberEnd(text, i)
+      last = { type: "value" }
+      continue
+    }
     if (c === "/" && text[i + 1] === "/") {
       let j = i
       while (j < n && text[j] !== "\n") j++
       blank(i, j)
       i = j
-    } else if (c === "/" && text[i + 1] === "*") {
+      continue
+    }
+    if (c === "/" && text[i + 1] === "*") {
       let j = i + 2
       while (j < n && !(text[j] === "*" && text[j + 1] === "/")) j++
       j = Math.min(n, j + 2)
       blank(i, j)
       i = j
-    } else if (c === '"' || c === "'" || c === "`") {
-      const quote = c
-      let j = i + 1
-      while (j < n) {
-        if (text[j] === "\\") j += 2
-        else if (text[j] === quote) { j++; break }
-        else if (quote !== "`" && text[j] === "\n") break
-        else j++
+      continue
+    }
+    if (c === '"' || c === "'") {
+      const end = scanJsQuotedEnd(text, i, c)
+      blank(i + 1, Math.max(i + 1, end - 1))
+      i = end
+      last = { type: "value" }
+      continue
+    }
+    if (c === "`") {
+      const end = scanJsTemplateEnd(text, i)
+      blank(i + 1, Math.max(i + 1, end - 1))
+      i = end
+      last = { type: "value" }
+      continue
+    }
+    if (c === "/" && regexAllowedAfter(last)) {
+      const end = scanJsRegexEnd(text, i)
+      if (end !== -1) {
+        blank(i + 1, end)
+        i = end
+        last = { type: "value" }
+        continue
       }
-      blank(i + 1, Math.max(i + 1, j - 1))
-      i = j
-    } else i++
+    }
+    if ([")", "]", "}"].includes(c)) last = { type: "value" }
+    else last = { type: "punct", ch: c }
+    i++
   }
   return out.join("")
 }
@@ -135,8 +287,8 @@ export function extractJsBlocks(text) {
       let openParen = m.index + m[0].length - 1
       let closeParen = matchBalanced(scan, openParen, "(", ")")
       if (closeParen === -1) { failed++; continue }
-      // .each(table)(name, fn) puts the test args in a second paren group
-      if (modifiers.includes("each")) {
+      // .each(table)(name, fn) and conditional wrappers .if(cond)(name, fn) put the test args in a second paren group
+      if (modifiers.some((mod) => ["each", "if", "skipIf", "runIf"].includes(mod))) {
         const rest = scan.slice(closeParen + 1, closeParen + 8)
         const lead = /^\s*\(/.exec(rest)
         if (lead !== null) {
@@ -179,7 +331,7 @@ export function extractJsBlocks(text) {
           bodyLines.push({ lineNo: baseLine + li + 1, text: origLines[li], scan: scanLines[li] ?? "" })
         }
       }
-      blocks.push({ kind, callee, modifiers, focused, name, startLine, endLine, bodyLines, bodyOpen, bodyClose })
+      blocks.push({ kind, callee, modifiers, focused, name, startLine, endLine, bodyLines, bodyOpen, bodyClose, extracted: bodyOpen !== -1 && bodyClose !== -1 })
     } catch {
       failed++
     }
@@ -188,7 +340,7 @@ export function extractJsBlocks(text) {
 }
 
 const PY_DEF_RE = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/
-const PY_CLASS_RE = /^(\s*)class\s+(Test\w*)/
+const PY_CLASS_RE = /^(\s*)class\s+(\w+)\s*(\([^)]*\))?\s*:/
 const PY_DECORATOR_RE = /^\s*@([\w.]+)/
 
 export function extractPyBlocks(text) {
@@ -202,8 +354,13 @@ export function extractPyBlocks(text) {
       const cm = PY_CLASS_RE.exec(scan[i])
       if (cm !== null) {
         const indent = cm[1].length
+        const className = cm[2] ?? ""
+        const bases = cm[3] ?? ""
         classStack = classStack.filter((c) => c.indent < indent)
-        classStack.push({ indent, line: i + 1 })
+        // recall beats precision here: pytest Test* classes, unittest inheritance and the common *Tests naming all opt in
+        if (className.startsWith("Test") || className.endsWith("Tests") || /(?:\bunittest\s*\.\s*)?TestCase\b/.test(bases)) {
+          classStack.push({ indent, line: i + 1 })
+        }
         continue
       }
       const dm = PY_DEF_RE.exec(scan[i])
@@ -221,7 +378,7 @@ export function extractPyBlocks(text) {
       }
       let end = i + 1
       while (end < lines.length) {
-        const l = lines[end]
+        const l = scan[end] ?? ""
         if (l.trim() === "") { end++; continue }
         const ind = l.length - l.trimStart().length
         if (ind <= indent) break
@@ -241,6 +398,7 @@ export function extractPyBlocks(text) {
         endLine: end,
         bodyLines,
         decorators,
+        extracted: true,
         hypothesis: decorators.some((d) => d === "given" || d.startsWith("hypothesis")),
       })
     } catch {
@@ -278,8 +436,13 @@ export function frameworkHints(text, lang) {
   return hints
 }
 
-const EXPECT_OPEN_RE = /\bexpect\s*\(/
+const EXPECT_OPEN_RE = /\bexpect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
+const JS_CHAIN_SEGMENT_RE = /^\s*(?:\?\s*\.|!\s*\.|\.)\s*([A-Za-z_$][\w$]*)/
 const JS_MATCHER_RE = /^([A-Za-z_$][\w$]*)\s*\(/
+// chai/sinon-chai assertion properties execute on access: a chain ending in one of them is invoked, not bare
+const CHAI_PROPERTY_MATCHERS = new Set(["true", "false", "null", "undefined", "exist", "exists", "empty", "ok", "called", "calledOnce", "calledTwice", "calledThrice", "notCalled", "thrown", "extensible", "sealed", "frozen", "finite"])
+// chai language-chain words carry no assertion semantics; scanning skips them to reach the terminal matcher
+const CHAI_LANGUAGE_CHAIN = new Set(["to", "be", "been", "is", "and", "has", "have", "with", "that", "which", "at", "of", "same", "but", "does", "still", "also", "a", "an"])
 
 function findParenClose(scanText, openIdx) {
   return matchBalanced(scanText, openIdx, "(", ")")
@@ -307,11 +470,11 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
     let terminalArgScan = null
     let chainEnd = pos
     let negated = false
-    let segs = 0
+    let lastSeg = null
     for (;;) {
-      const seg = /^\s*\.\s*([A-Za-z_$][\w$]*)/.exec(bodyScan.slice(pos, pos + 200))
+      const seg = JS_CHAIN_SEGMENT_RE.exec(bodyScan.slice(pos, pos + 200))
       if (seg === null) break
-      segs++
+      lastSeg = seg[1]
       if (seg[1] === "not") negated = true
       const nameStart = pos + seg[0].length - seg[1].length
       const afterName = nameStart + seg[1].length
@@ -329,19 +492,22 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
         if (!/^(?:not|resolves|rejects)$/.test(seg[1])) break
         continue
       }
-      // property access without invocation: chain continues for not/resolves/rejects, otherwise bare
+      // property access continues modifier/language chains; chai assertion properties execute on access
       chainEnd = afterName
       pos = afterName
-      if (!/^(?:not|resolves|rejects)$/.test(seg[1])) { terminal = seg[1]; invoked = false; break }
+      if (/^(?:not|resolves|rejects)$/.test(seg[1])) continue
+      if (CHAI_LANGUAGE_CHAIN.has(seg[1])) continue
+      terminal = seg[1]
+      invoked = CHAI_PROPERTY_MATCHERS.has(seg[1])
+      break
     }
     const absStart = baseOffset + m.index
-    // bare means the chain never invoked a matcher; a chain ending in a pure modifier
-    // (await expect(p).rejects) is not bare — the modifier itself carries assertion semantics for the caller
+    // bare means no matcher invocation; async modifiers assert for the caller, unlike .not/language chains
     asserts.push({
       kind: "expect",
       lineNo: lineNoAt(scanFull, absStart),
       invoked,
-      bare: invoked !== true && (terminal !== null || segs === 0),
+      bare: invoked !== true && lastSeg !== "resolves" && lastSeg !== "rejects",
       negated,
       matcherName: terminal,
       expectArgScan: expectArgScan.trim(),
@@ -350,7 +516,7 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
     })
   }
   // node:assert style calls
-  const assertCallRe = /\bassert(?:\.(?:equal|strictEqual|deepEqual|deepStrictEqual|ok|match|throws|rejects|fail))?\s*\(/g
+  const assertCallRe = /\bassert(?:\.(?:equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual|notDeepEqual|notDeepStrictEqual|ok|ifError|doesNotThrow|doesNotReject|match|throws|rejects|fail))?\s*\(/g
   while ((m = assertCallRe.exec(bodyScan)) !== null) {
     asserts.push({ kind: "assert-call", lineNo: lineNoAt(scanFull, baseOffset + m.index), invoked: true, offset: baseOffset + m.index, argsScan: sliceCallArgs(bodyScan, m.index + m[0].length - 1) })
   }
@@ -378,8 +544,12 @@ export function findPyAsserts(block) {
     if (/\bself\.assert[A-Z]\w*\s*\(/.test(scan)) {
       asserts.push({ kind: "unittest", lineNo: line.lineNo, scan: scan.trim(), text: line.text.trim() })
     }
-    if (/\bpytest\.raises\s*\(/.test(scan)) {
+    if (/\bpytest\.raises\s*\(/.test(scan) || /\bwith\s+raises\s*\(/.test(scan)) {
       asserts.push({ kind: "pytest-raises", lineNo: line.lineNo, scan: scan.trim(), text: line.text.trim() })
+    }
+    // pytest.warns/deprecated_call context managers fail when the warning never fires: they are assertions
+    if (/\bpytest\s*\.\s*(?:warns|deprecated_call)\s*\(/.test(scan) || /\bwith\s+warns\s*\(/.test(scan)) {
+      asserts.push({ kind: "pytest-warns", lineNo: line.lineNo, scan: scan.trim(), text: line.text.trim() })
     }
   }
   return asserts
@@ -406,7 +576,7 @@ export function firstArg(argsScan) {
   return argsScan.trim()
 }
 
-export const SNAPSHOT_MATCHERS = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toThrowErrorMatchingSnapshot", "toMatchFileSnapshot"])
+export const SNAPSHOT_MATCHERS = new Set(["toMatchSnapshot", "toMatchInlineSnapshot", "toThrowErrorMatchingSnapshot", "toMatchFileSnapshot", "toMatchImageSnapshot", "toMatchSpecificSnapshot"])
 
 // Subject derivation is heuristic by naming convention: foo.test.ts/test_foo.py/foo_test.py → foo.
 // Returns null when the file name carries no subject — mocked-subject then cannot fire, fail-soft.
@@ -421,16 +591,29 @@ export function subjectOfTestFile(rel) {
   return null
 }
 
-// Module-mock targets must be read from the original text: the scan blanks string literals.
+function readQuotedLiteral(text, start) {
+  const quote = text[start]
+  if (quote !== '"' && quote !== "'" && quote !== "`") return null
+  let j = start + 1
+  while (j < text.length) {
+    if (text[j] === "\\") j += 2
+    else if (text[j] === quote) return text.slice(start + 1, j)
+    else if (quote !== "`" && text[j] === "\n") return null
+    else j++
+  }
+  return null
+}
+
+// Mock calls are discovered on blanked text so commented-out mocks cannot fire; targets are re-read from original offsets.
 export function findJsModuleMocks(text) {
   const mocks = []
-  const re = /\b(?:vi|jest)\s*\.\s*mock\s*\(\s*(['"`])([^'"`]+)\1/g
+  const scan = blankJsCommentsStrings(text)
+  const re = /\b(?:vi|jest)\s*\.\s*mock\s*\(\s*(['"`])/g
   let m
-  while ((m = re.exec(text)) !== null) {
-    const target = m[2]
-    // bare specifiers are package boundaries, never the local subject: without resolution a same-named
-    // package would false-fire, so only relative targets participate in the subject heuristic
-    if (!target.startsWith(".")) continue
+  while ((m = re.exec(scan)) !== null) {
+    const quoteAt = m.index + m[0].length - 1
+    const target = readQuotedLiteral(text, quoteAt)
+    if (target === null || !target.startsWith(".")) continue
     const base = target.split("/").filter((s) => s !== "" && s !== "." && s !== "..").pop() ?? ""
     mocks.push({ target, basename: base.replace(/\.(?:[cm]?[jt]sx?)$/i, ""), lineNo: lineNoAt(text, m.index), offset: m.index })
   }
@@ -439,10 +622,13 @@ export function findJsModuleMocks(text) {
 
 export function findPyModulePatches(text) {
   const patches = []
-  const re = /\b(?:mock\s*\.\s*)?patch(?:\s*\.\s*object)?\s*\(\s*(['"])([^'"]+)\1/g
+  const scan = blankPyCommentsStrings(text)
+  const re = /\b(?:mock\s*\.\s*)?patch(?:\s*\.\s*object)?\s*\(\s*(['"])/g
   let m
-  while ((m = re.exec(text)) !== null) {
-    const target = m[2]
+  while ((m = re.exec(scan)) !== null) {
+    const quoteAt = m.index + m[0].length - 1
+    const target = readQuotedLiteral(text, quoteAt)
+    if (target === null) continue
     patches.push({ target, head: target.split(".")[0] ?? "", lineNo: lineNoAt(text, m.index), offset: m.index })
   }
   return patches
