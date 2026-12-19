@@ -375,8 +375,15 @@ fn js_tokens(text: &str) -> Vec<Token> {
     }
     tokens
 }
+// Relative specifiers may legally contain spaces (`./b file.ts`); bare whitespace specs cannot resolve to a package in practice, newlines never legitimate.
 fn valid_spec(s: &str) -> bool {
-    !s.is_empty() && !s.chars().any(js_whitespace)
+    if s.is_empty() || s.contains(['\r', '\n']) {
+        return false;
+    }
+    if s.chars().any(js_whitespace) {
+        return s.starts_with("./") || s.starts_with("../");
+    }
+    true
 }
 fn symbols(clause: &str) -> Vec<String> {
     if let Some(open) = clause.find('{') {
