@@ -1,5 +1,8 @@
 // Test-file detection is centralized here: rules and coverage accounting must agree on one table.
-import { dataOnlyEnd, evalConstStringExpr, exposeGlobalThisComputedNames } from "./constants.mjs"
+import { dataOnlyEnd, evalConstStringExpr } from "./constants.mjs"
+import { blankJsCommentsStrings, detectJsBlankerDesync } from "./lexer.mjs"
+
+export { blankJsCommentsStrings, detectJsBlankerDesync } from "./lexer.mjs"
 
 // runner-default naming: jest/vitest test|spec forms plus node --test exact names and test affixes
 const TEST_NAME_RE = /\.(?:test|spec)\.[^./]+$/i
@@ -8,19 +11,34 @@ const TEST_PY_RE = /(?:^|\/)test_[^/]+\.py$|(?:^|\/)[^/]+_test\.py$/i
 const TEST_DIR_RE = /(?:^|\/)(?:tests?|__tests__|spec)\//i
 const CONFTEST_RE = /(?:^|\/)conftest\.py$/i
 
-export function isTestFilePath(rel) {
+const PY_CONTENT_SIGNAL_RE = /^\s*(?:def\s+test_|class\s+Test|import\s+pytest|from\s+pytest|import\s+unittest)/m
+
+// Python dirs are path-conservative candidates; content classification needs pytest naming or runner signals.
+export function isTestFilePath(rel, text = null) {
   const norm = String(rel).replaceAll("\\", "/")
-  if (CONFTEST_RE.test(norm) || TEST_DIR_RE.test(norm)) return true
-  // pytest does not collect foo.test.py by default; python strong forms are only test_*.py and *_test.py
-  if (/\.py$/i.test(norm)) return TEST_PY_RE.test(norm)
+  if (CONFTEST_RE.test(norm)) return true
+  if (/\.py$/i.test(norm)) {
+    if (TEST_PY_RE.test(norm)) return true
+    if (!TEST_DIR_RE.test(norm)) return false
+    if (typeof text === "string") return PY_CONTENT_SIGNAL_RE.test(text)
+    return true
+  }
+  if (TEST_DIR_RE.test(norm)) return true
   return TEST_NAME_RE.test(norm) || TEST_AFFIX_RE.test(norm)
 }
 
+// Broad path-only candidate predicate keeps content-signalled python files reachable for the analyzer.
+export function isPotentialTestFilePath(rel) {
+  const norm = String(rel).replaceAll("\\", "/")
+  if (/\.py$/i.test(norm)) return CONFTEST_RE.test(norm) || TEST_PY_RE.test(norm) || TEST_DIR_RE.test(norm)
+  return isTestFilePath(norm)
+}
+
 // conftest and package-init files are fixtures glue, not test-bearing units: they never count as extraction gaps
-export function isExtractionCoverageRelevant(rel) {
+export function isExtractionCoverageRelevant(rel, text = null) {
   const norm = String(rel).replaceAll("\\", "/")
   if (CONFTEST_RE.test(norm) || /(?:^|\/)__init__\.py$/i.test(norm)) return false
-  return isTestFilePath(norm)
+  return isTestFilePath(norm, text)
 }
 
 // strong-name table tracks runner defaults; custom include configs are a documented blindness class
@@ -34,256 +52,6 @@ export function hasStrongTestFileName(rel) {
 
 export const JS_TS_TEST_RE = /\.(?:[cm]?[jt]sx?)$/i
 export const PY_TEST_RE = /\.py$/i
-
-// Length/newline-preserving blanking with lexical goal: `/` after operands is division (ASI never inserts before it), else regex
-const EXPR_KEYWORDS = new Set(["return", "throw", "case", "delete", "void", "typeof", "instanceof", "in", "of", "yield", "await", "new", "var", "let", "const", "function", "class", "export", "import", "default", "extends"])
-const STMT_KEYWORDS = new Set(["else", "do", "try", "finally"])
-const CONTROL_KEYWORDS = new Set(["if", "for", "while", "switch", "catch", "with"])
-
-function makeLexState() {
-  return { expr: true, stack: [], prev: null }
-}
-
-function popBracket(st, ch) {
-  const top = st.stack[st.stack.length - 1]
-  if (top?.ch === ch) return st.stack.pop()
-  return null
-}
-
-// One token step of the lexical-goal machine; blank() is null in scan-only contexts.
-function jsLexToken(text, i, st, blank) {
-  const n = text.length
-  const c = text[i]
-  if (/[A-Za-z_$]/.test(c)) {
-    const end = scanWordEnd(text, i)
-    const word = text.slice(i, end)
-    const prop = st.prev === "."
-    if (!prop && CONTROL_KEYWORDS.has(word)) { st.expr = true; st.prev = "ctl" }
-    else if (!prop && STMT_KEYWORDS.has(word)) { st.expr = true; st.prev = "stmt" }
-    else if (!prop && EXPR_KEYWORDS.has(word)) { st.expr = true; st.prev = "kwexpr" }
-    else { st.expr = false; st.prev = "word" }
-    return { end }
-  }
-  if (/\d/.test(c)) {
-    st.expr = false
-    st.prev = "value"
-    return { end: scanNumberEnd(text, i) }
-  }
-  if (c === '"' || c === "'") {
-    const end = scanJsQuotedEnd(text, i, c)
-    if (blank) blank(i + 1, Math.max(i + 1, end - 1))
-    st.expr = false
-    st.prev = "value"
-    return { end }
-  }
-  if (c === "`") {
-    const state = scanJsTemplateEndDetailed(text, i)
-    if (blank) blank(i + 1, Math.max(i + 1, state.end - 1))
-    st.expr = false
-    st.prev = "value"
-    return { end: state.end, templateClosed: state.closed }
-  }
-  if (c === "/" && text[i + 1] === "/") {
-    let j = i
-    while (j < n && text[j] !== "\n") j++
-    if (blank) blank(i, j)
-    return { end: j }
-  }
-  if (c === "/" && text[i + 1] === "*") {
-    let j = i + 2
-    let closed = false
-    while (j < n) {
-      if (text[j] === "*" && text[j + 1] === "/") { closed = true; break }
-      j++
-    }
-    j = closed ? j + 2 : n
-    if (blank) blank(i, j)
-    return { end: j, commentClosed: closed }
-  }
-  if (c === "/") {
-    if (st.expr) {
-      const end = scanJsRegexEnd(text, i)
-      if (end !== -1) {
-        if (blank) blank(i + 1, end)
-        st.expr = false
-        st.prev = "value"
-        return { end }
-      }
-      st.prev = "op"
-      return { end: i + 1, regexFail: true }
-    }
-    st.expr = true
-    st.prev = "op"
-    return { end: i + 1 }
-  }
-  if ((c === "+" || c === "-") && text[i + 1] === c) {
-    return { end: i + 2 }
-  }
-  if (c === "=" && text[i + 1] === ">") {
-    st.expr = true
-    st.prev = "=>"
-    return { end: i + 2 }
-  }
-  if (c === "?" && text[i + 1] === "." && !/\d/.test(text[i + 2] ?? "")) {
-    st.expr = true
-    st.prev = "."
-    return { end: i + 2 }
-  }
-  if (c === ".") {
-    st.expr = true
-    st.prev = "."
-    return { end: i + 1 }
-  }
-  if (c === "(") {
-    st.stack.push({ ch: "(", control: st.prev === "ctl" })
-    st.expr = true
-    st.prev = "("
-    return { end: i + 1 }
-  }
-  if (c === "[") {
-    st.stack.push({ ch: "[" })
-    st.expr = true
-    st.prev = "["
-    return { end: i + 1 }
-  }
-  if (c === "{") {
-    // object literals open only in expression-required positions; arrow/control/statement positions open blocks
-    const isObject = st.expr === true && ["(", "[", ",", "op", "kwexpr"].includes(st.prev)
-    st.stack.push({ ch: "{", object: isObject })
-    st.expr = true
-    st.prev = "{"
-    return { end: i + 1 }
-  }
-  if (c === ")") {
-    const top = popBracket(st, "(")
-    st.expr = top?.control === true
-    st.prev = ")"
-    return { end: i + 1 }
-  }
-  if (c === "]") {
-    popBracket(st, "[")
-    st.expr = false
-    st.prev = "]"
-    return { end: i + 1 }
-  }
-  if (c === "}") {
-    const top = popBracket(st, "{")
-    st.expr = top?.object !== true
-    st.prev = "}"
-    return { end: i + 1 }
-  }
-  if (c === ";" || c === ",") {
-    st.expr = true
-    st.prev = c
-    return { end: i + 1 }
-  }
-  st.expr = true
-  st.prev = "op"
-  return { end: i + 1 }
-}
-
-
-function scanWordEnd(text, start) {
-  let j = start + 1
-  while (j < text.length && /[\w$]/.test(text[j])) j++
-  return j
-}
-
-function scanNumberEnd(text, start) {
-  let j = start + 1
-  while (j < text.length && /[\w$.]/.test(text[j])) j++
-  return j
-}
-
-function scanJsQuotedEnd(text, start, quote) {
-  let j = start + 1
-  while (j < text.length) {
-    if (text[j] === "\\") j += 2
-    else if (text[j] === quote) return j + 1
-    else if (text[j] === "\n") return j
-    else j++
-  }
-  return j
-}
-
-function scanJsRegexEnd(text, start) {
-  let j = start + 1
-  let inClass = false
-  while (j < text.length) {
-    const c = text[j]
-    if (c === "\\") j += 2
-    else if (c === "\n") return -1
-    else if (c === "[" && !inClass) { inClass = true; j++ }
-    else if (c === "]" && inClass) { inClass = false; j++ }
-    else if (c === "/" && !inClass) {
-      j++
-      while (j < text.length && /[A-Za-z]/.test(text[j])) j++
-      return j
-    } else j++
-  }
-  return -1
-}
-
-function scanJsTemplateEndDetailed(text, start) {
-  let j = start + 1
-  while (j < text.length) {
-    if (text[j] === "\\") j += 2
-    else if (text[j] === "`") return { end: j + 1, closed: true }
-    else if (text[j] === "$" && text[j + 1] === "{") {
-      const end = scanJsInterpolationEnd(text, j + 2)
-      if (end === -1) return { end: text.length, closed: false }
-      j = end
-    } else j++
-  }
-  return { end: j, closed: false }
-}
-
-function scanJsInterpolationEnd(text, start) {
-  const st = makeLexState()
-  st.stack.push({ ch: "{", object: false, interp: true })
-  let j = start
-  while (j < text.length) {
-    const c = text[j]
-    if (/\s/.test(c)) { j++; continue }
-    const tok = jsLexToken(text, j, st, null)
-    j = tok.end
-    if (c === "}" && st.stack.length === 0) return j
-  }
-  return -1
-}
-
-function analyzeJsBlanking(text) {
-  const out = text.split("")
-  const n = text.length
-  let i = 0
-  let desync = null
-  const noteDesync = (kind, offset) => {
-    if (desync === null) desync = { kind, offset }
-  }
-  const blank = (from, to) => {
-    for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "
-  }
-  const st = makeLexState()
-  while (i < n) {
-    const c = text[i]
-    if (/\s/.test(c)) { i++; continue }
-    const tok = jsLexToken(text, i, st, blank)
-    if (tok.regexFail === true && !text.slice(i).includes("\n")) noteDesync("regex", i)
-    if (tok.commentClosed === false) noteDesync("block-comment", i)
-    if (tok.templateClosed === false && tok.end >= n) noteDesync("template", i)
-    i = tok.end
-  }
-  exposeGlobalThisComputedNames(text, out)
-  return { text: out.join(""), desync }
-}
-
-export function blankJsCommentsStrings(text) {
-  return analyzeJsBlanking(text).text
-}
-
-export function detectJsBlankerDesync(text) {
-  return analyzeJsBlanking(text).desync
-}
 
 // PEP 701: f-string expression regions are real code, so blanking keeps their brackets visible for continuation
 function pyFStringPrefixAt(text, quoteIdx) {
@@ -616,8 +384,8 @@ function globalThisPrefixBefore(scan, index) {
 }
 
 // Brace/paren-balanced per-block extraction over comment/string-blanked text; fail-soft per block.
-export function extractJsBlocks(text) {
-  const scan = blankJsCommentsStrings(text)
+export function extractJsBlocks(text, rel = "") {
+  const scan = blankJsCommentsStrings(text, { rel })
   const blocks = []
   let failed = 0
   CALLEE_RE.lastIndex = 0
@@ -820,7 +588,7 @@ export function extractTestBlocks(text, rel) {
   const norm = String(rel).replaceAll("\\", "/")
   try {
     if (PY_TEST_RE.test(norm)) return extractPyBlocks(text)
-    return extractJsBlocks(text)
+    return extractJsBlocks(text, norm)
   } catch {
     return { blocks: [], failed: 1, lang: PY_TEST_RE.test(norm) ? "py" : "js" }
   }

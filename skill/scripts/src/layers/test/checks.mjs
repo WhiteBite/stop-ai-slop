@@ -6,12 +6,12 @@ import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
 import { layeredKnownRule, parseDirective } from "../shared/suppression.mjs"
 import { currentLang } from "../../runtime/i18n.mjs"
-import { blankJsCommentsStrings, blankPyCommentsStrings, detectJsBlankerDesync, extractTestBlocks, findJsAsserts, findJsModuleMocks, findPyAsserts, findPyModulePatches, firstArg, frameworkHints, hasStrongTestFileName, isExtractionCoverageRelevant, isTestFilePath, sameAtom, SNAPSHOT_MATCHERS, subjectOfTestFile } from "./extract.mjs"
+import { blankJsCommentsStrings, blankPyCommentsStrings, detectJsBlankerDesync, extractTestBlocks, findJsAsserts, findJsModuleMocks, findPyAsserts, findPyModulePatches, firstArg, frameworkHints, hasStrongTestFileName, isExtractionCoverageRelevant, isPotentialTestFilePath, isTestFilePath, sameAtom, SNAPSHOT_MATCHERS, subjectOfTestFile } from "./extract.mjs"
 
 export { isTestFilePath, isExtractionCoverageRelevant, hasStrongTestFileName } from "./extract.mjs"
 
 export function collectTestFiles(paths, root, excludePaths = []) {
-  return collectMatchingFiles(paths, root, isTestFilePath, excludePaths, CLI_SKIPPED_SEGMENTS)
+  return collectMatchingFiles(paths, root, isPotentialTestFilePath, excludePaths, CLI_SKIPPED_SEGMENTS)
 }
 
 const directiveCoverage = (raw, ruleId) => {
@@ -471,7 +471,7 @@ function isSnapshotAssert(a, lang) {
 export function analyzeTestFile(rel, text) {
   const normRel = String(rel).replaceAll("\\", "/")
   const extraction = extractTestBlocks(text, normRel)
-  const scanFull = extraction.lang === "js" ? blankJsCommentsStrings(text) : null
+  const scanFull = extraction.lang === "js" ? blankJsCommentsStrings(text, { rel: normRel }) : null
   const blocks = extraction.blocks.map((block) => ({
     ...block,
     asserts: extraction.lang === "py" ? findPyAsserts(block) : findJsAsserts(block, scanFull, text),
@@ -484,7 +484,7 @@ export function checkTestFile(rel, text, opts = {}) {
   const normRel = analysis.rel
   const lines = text.replaceAll("\r\n", "\n").split("\n")
   const lineStarts = lineStartOffsets(text)
-  const structuralScan = analysis.lang === "js" ? blankJsCommentsStrings(text) : blankPyCommentsStrings(text)
+  const structuralScan = analysis.lang === "js" ? blankJsCommentsStrings(text, { rel: normRel }) : blankPyCommentsStrings(text)
   const fakeTimerEnvironment = analysis.lang === "js" ? JS_FAKE_TIMERS_RE.test(structuralScan) : PY_FAKE_TIME_RE.test(text.slice(0, 4096))
   const fileCache = new Map()
   const onlyLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
@@ -655,12 +655,13 @@ export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null
   const analyses = []
   for (const file of files) {
     const rel = scanContext ? scanContext.scanRel(file) : toRel(root, file)
-    if (!isTestFilePath(rel) || isExcludedPath(rel, excludePaths)) continue
+    if (isExcludedPath(rel, excludePaths)) continue
     // the extraction engine targets JS/TS/Python only; other-language tests are out of layer scope, not coverage gaps
     if (!/\.(?:[cm]?[jt]sx?|py)$/i.test(rel)) continue
-    if (!isExtractionCoverageRelevant(rel)) continue
+    if (!isPotentialTestFilePath(rel)) continue
     const text = scanContext ? scanContext.text(file) : readScannable(file)
     if (typeof text !== "string") continue
+    if (!isTestFilePath(rel, text) || !isExtractionCoverageRelevant(rel, text)) continue
     const generated = scanContext ? scanContext.generated(file, "scan") : isGeneratedFile(rel, text, genCtx)
     if (generated) continue
     coverage.testFiles++
@@ -677,10 +678,10 @@ export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null
     coverage.failedBlocks += analysis.failed
     if (analysis.failed > 0) coverage.failedBlockFiles.push({ rel, count: analysis.failed })
     const signals = runnerSignals(text, analysis.lang)
-    const desync = analysis.lang === "js" ? detectJsBlankerDesync(text) : null
+    const desync = analysis.lang === "js" ? detectJsBlankerDesync(text, { rel }) : null
     const degradedRawSignal = signals.raw && (desync !== null || analysis.failed > 0)
     const signal = signals.blanked || degradedRawSignal
-    if (desync !== null && signal) {
+    if (desync !== null) {
       coverage.desyncedFiles.push({ rel, kind: desync.kind, lineNo: lineNoAtOffset(text, desync.offset) })
     }
     // naming keys coverage: zero extracted bodies in a runner-named file degrades even when content is censored
@@ -733,8 +734,8 @@ export function emitTestCoverageWarning(coverage) {
     const sample = coverage.desyncedFiles.slice(0, 5).map((f) => `${f.rel}:${f.kind}`).join(", ")
     const message =
       currentLang() === "en"
-        ? `slop-gate: test scanner reached EOF inside an unterminated lexical construct (${sample}) — extraction coverage is degraded`
-        : `slop-gate: test-сканер достиг EOF внутри незавершённой лексической конструкции (${sample}) — покрытие извлечения деградировано`
+        ? `slop-gate: test scanner hit an unterminated or lexically uncertain construct (${sample}) — extraction coverage is degraded`
+        : `slop-gate: test-сканер встретил незавершённую или лексически неопределённую конструкцию (${sample}) — покрытие извлечения деградировано`
     emitScanWarning("test-blanker-desync", message, String(coverage.desyncedFiles.length))
   }
 }

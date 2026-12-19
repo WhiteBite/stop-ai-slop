@@ -484,6 +484,37 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     )
   }
 
+
+  {
+    const repo = join(dir, "testlayer-tr8-e2e")
+    mkdirSync(repo, { recursive: true })
+    execFileSync("git", ["init", "-q"], { cwd: repo })
+    writeFileSync(join(repo, "routine.test.js"), 'it("x",()=>{\n const value=function(){return 4}/2\n expect(value).toBe(2)\n})\n')
+    writeFileSync(join(repo, "class.test.js"), 'it("x",()=>{\n const value=class{valueOf(){return 4}}/2\n expect(value).toBe(2)\n})\n')
+    writeFileSync(join(repo, "label.test.js"), 'it("x",()=>{\nouter:{\n run()\n}\n/}/.test(s)\nexpect(real()).toBe(1)\n})\n')
+    writeFileSync(join(repo, "ui.test.tsx"), 'it("x",()=>{\n render(<div><span/></div>)\n expect(real()).toBe(1)\n})\n')
+    writeFileSync(join(repo, "invalidregex.test.js"), 'it("x",()=>{expect(real()).toBe(1)});\n/unterminated\nafter()\n')
+    writeFileSync(join(repo, "unicode.test.js"), 'it("x", () => {\n  const π = /a{2}/\n  const café = 10 / 2\n  expect(π.test("aa") && café === 5).toBe(true)\n})\n')
+    writeFileSync(join(repo, "interpolation.test.js"), 'it("x", () => {\n  const text = `${{valueOf(){ return 2 }}/2}`\n  expect(text).toBe("1")\n})\n')
+    writeFileSync(join(repo, "arrow.test.js"), 'it("x", () => {\n  const value = (() => { return 4 })() / 2\n  expect(value).toBe(2)\n})\n')
+    const scan = runCli([".", "--lang", "en"], repo)
+    const degraded = ["routine.test.js", "class.test.js", "label.test.js", "ui.test.tsx", "invalidregex.test.js"]
+    const json = runCli([".", "--format", "json", "--lang", "en"], repo)
+    let parsed = null
+    try { parsed = JSON.parse(json.out) } catch {}
+    const desynced = new Set((parsed?.coverage?.test?.desyncedFiles ?? []).map((file) => file.rel))
+    check(
+      "testlayer/tr8-e2e: every adversarial uncertain or invalid lexical form degrades visibly",
+      scan.out.includes("test-blanker-desync") && degraded.every((file) => desynced.has(file)),
+      JSON.stringify({ text: scan.out.slice(0, 300), desynced: [...desynced] }),
+    )
+    check(
+      "testlayer/tr8-e2e: tractable unicode interpolation and arrow forms extract without degradation",
+      !scan.out.includes("unicode.test.js") && !scan.out.includes("interpolation.test.js") && !scan.out.includes("arrow.test.js"),
+      scan.out.slice(0, 1000),
+    )
+  }
+
   {
     const attack = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/*unterminated'
     const statementRegex = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n'
@@ -544,6 +575,78 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       mixedExt.failed === 0 && mixedExt.blocks.length === 1 && detectJsBlankerDesync(mixed) === null &&
         checkTestFile("x.test.js", mixed).length === 0,
       JSON.stringify({ failed: mixedExt.failed, blocks: mixedExt.blocks.length }),
+    )
+    const unicodeLex = 'it("x", () => {\n  const π = /a{2}/\n  const café = 10 / 2\n  expect(π.test("aa") && café === 5).toBe(true)\n})\n'
+    const unicodeExt = extractTestBlocks(unicodeLex, "x.test.js")
+    check(
+      "testlayer/blanker-tr8: unicode identifiers keep regex and division goals correct",
+      unicodeExt.failed === 0 && unicodeExt.blocks.length === 1 && detectJsBlankerDesync(unicodeLex) === null && checkTestFile("x.test.js", unicodeLex).length === 0,
+      JSON.stringify({ desync: detectJsBlankerDesync(unicodeLex), failed: unicodeExt.failed, blocks: unicodeExt.blocks.length }),
+    )
+    const interpolationObject = 'it("x", () => {\n  const text = `${{valueOf(){ return 2 }}/2}`\n  expect(text).toBe("1")\n})\n'
+    const interpolationExt = extractTestBlocks(interpolationObject, "x.test.js")
+    check(
+      "testlayer/blanker-tr8: template interpolation starts in expression position",
+      interpolationExt.failed === 0 && interpolationExt.blocks.length === 1 && detectJsBlankerDesync(interpolationObject) === null &&
+        checkTestFile("x.test.js", interpolationObject).every((f) => f.rule !== "test/no-assertion"),
+      JSON.stringify({ desync: detectJsBlankerDesync(interpolationObject), failed: interpolationExt.failed, blocks: interpolationExt.blocks.length }),
+    )
+    const interpolationRoutine = 'it("x", () => {\n  const text = `${function(){ return 4 }/2}`\n  expect(text).toBe("2")\n})\n'
+    const interpolationRoutineScan = blankJsCommentsStrings(interpolationRoutine)
+    check(
+      "testlayer/blanker-tr8: interpolation-propagated uncertainty keeps the host template unblanked",
+      detectJsBlankerDesync(interpolationRoutine)?.kind === "uncertain-routine-close-slash" && interpolationRoutineScan.includes("}/2}") &&
+        extractTestBlocks(interpolationRoutine, "x.test.js").failed === 0,
+      JSON.stringify({ desync: detectJsBlankerDesync(interpolationRoutine), scan: interpolationRoutineScan }),
+    )
+    const interpolationBadRegex = 'it("x", () => {\n  const text = `${/unterminated\nafter()}`\n  expect(text).toBe("x")\n})\n'
+    check(
+      "testlayer/blanker-tr8: interpolation regex failure propagates instead of dying inside the template scan",
+      detectJsBlankerDesync(interpolationBadRegex)?.kind === "regex",
+      JSON.stringify(detectJsBlankerDesync(interpolationBadRegex)),
+    )
+    const restrictedLabel = 'it("x", () => {\n  while (outer) {\n    break outer\n    /ab/.test(s)\n  }\n  expect(real()).toBe(1)\n})\n'
+    const restrictedScan = blankJsCommentsStrings(restrictedLabel)
+    check(
+      "testlayer/blanker-tr8: break labels use restricted-production newline semantics",
+      restrictedScan.includes("/   .test") && detectJsBlankerDesync(restrictedLabel) === null && extractTestBlocks(restrictedLabel, "x.test.js").failed === 0,
+      JSON.stringify({ scan: restrictedScan, desync: detectJsBlankerDesync(restrictedLabel) }),
+    )
+    const regexFailNewline = 'it("x", () => {\n  expect(real()).toBe(1)\n});\n/unterminated\nafter()\n'
+    check(
+      "testlayer/blanker-tr8: invalid regex degrades visibly even with trailing lines",
+      detectJsBlankerDesync(regexFailNewline)?.kind === "regex",
+      JSON.stringify(detectJsBlankerDesync(regexFailNewline)),
+    )
+    const routineSlash = 'it("x", () => {\n  const value = function(){ return 4 }/2\n  expect(value).toBe(2)\n})\n'
+    const routineScan = blankJsCommentsStrings(routineSlash)
+    check(
+      "testlayer/blanker-tr8: routine-close slash stays unblanked and visibly uncertain",
+      detectJsBlankerDesync(routineSlash)?.kind === "uncertain-routine-close-slash" && routineScan.includes("}/2") &&
+        extractTestBlocks(routineSlash, "x.test.js").failed === 0,
+      JSON.stringify({ desync: detectJsBlankerDesync(routineSlash), scan: routineScan }),
+    )
+    const labeledSlash = 'it("x", () => {\nouter: {\n  run()\n}\n/ab/.test(s)\nexpect(real()).toBe(1)\n})\n'
+    const labeledScan = blankJsCommentsStrings(labeledSlash)
+    check(
+      "testlayer/blanker-tr8: labeled-block slash stays unblanked and visibly uncertain",
+      detectJsBlankerDesync(labeledSlash)?.kind === "uncertain-labeled-block-slash" && labeledScan.includes("/ab/") &&
+        extractTestBlocks(labeledSlash, "x.test.js").failed === 0,
+      JSON.stringify({ desync: detectJsBlankerDesync(labeledSlash), scan: labeledScan }),
+    )
+    const tsxSlash = 'it("x", () => {\n  render(<div data-x={value}></div>)\n  expect(screen.getByRole("button")).toHaveTextContent("save")\n})\n'
+    const tsxExt = extractTestBlocks(tsxSlash, "x.test.tsx")
+    check(
+      "testlayer/blanker-tr8: tsx closing slashes are punctuation but degrade angle ambiguity visibly",
+      tsxExt.failed === 0 && tsxExt.blocks.length === 1 && detectJsBlankerDesync(tsxSlash, { rel: "x.test.tsx" })?.kind === "uncertain-tsx-angle" &&
+        checkTestFile("x.test.tsx", tsxSlash).every((f) => f.rule !== "test/no-assertion"),
+      JSON.stringify({ desync: detectJsBlankerDesync(tsxSlash, { rel: "x.test.tsx" }), failed: tsxExt.failed, blocks: tsxExt.blocks.length }),
+    )
+    const arrowDivision = 'it("x", () => {\n  const value = (() => { return 4 })() / 2\n  expect(value).toBe(2)\n})\n'
+    check(
+      "testlayer/blanker-tr8: arrow-body close is an operand so division extracts cleanly",
+      detectJsBlankerDesync(arrowDivision) === null && extractTestBlocks(arrowDivision, "x.test.js").failed === 0 && checkTestFile("x.test.js", arrowDivision).length === 0,
+      JSON.stringify(detectJsBlankerDesync(arrowDivision)),
     )
   }
 
@@ -657,13 +760,19 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       !scan.out.includes("helper.py"),
       scan.out.slice(0, 500),
     )
+    check(
+      "testlayer/tr8: python dir membership needs pytest naming or content signals",
+      isTestFilePath("tests/helper.py", "") === false && isTestFilePath("tests/helper.py", "def helper():\n    return 1\n") === false &&
+        isTestFilePath("tests/helper.py", "def test_helper():\n    return 1\n") === true && isTestFilePath("tests/test_helper.py") === true,
+      JSON.stringify([isTestFilePath("tests/helper.py", ""), isTestFilePath("tests/helper.py", "def test_helper():\n    return 1\n")]),
+    )
     const covLine = scan.out.split("\n").find((line) => line.startsWith("coverage:")) ?? ""
     check("testlayer/coverage: compact coverage line carries unresolved counter and mirrors desync tracking", covLine.includes("test-unresolved=2") && covLine.includes("test-desync=") === scan.out.includes("test-blanker-desync"), covLine)
     const files = ["broken.test.js", "emptyish.test.js", "selfcensor.test.js", "censorfirst.test.js", "named.test.js", "pendingonly.test.js", join("tests", "helper.py")].map((name) => join(repo, name))
     const stats = analyzeTestFiles(files, repo, {})
     check(
       "testlayer/coverage-stats: extracted blocks exclude pending and unresolved callback forms",
-      stats.coverage.testFiles === 7 && stats.coverage.extractedBlocks === 1 && stats.coverage.pendingBlocks === 4 && stats.coverage.unresolvedBlocks === 2,
+      stats.coverage.testFiles === 6 && stats.coverage.extractedBlocks === 1 && stats.coverage.pendingBlocks === 4 && stats.coverage.unresolvedBlocks === 2,
       JSON.stringify(stats.coverage),
     )
     check(
