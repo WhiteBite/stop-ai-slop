@@ -13,6 +13,7 @@ import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 import { analyzeGoLogContinues } from "./go-log-continue.mjs"
+import { analyzeCfamilyCatchOnlyLogs, analyzePyCatchOnlyLogs } from "./catch-only-log.mjs"
 import { justificationReasonIsWeak, layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
 import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
 import { DIFF_ONLY_RULE_IDS } from "../runtime/harness-rules.mjs"
@@ -103,6 +104,8 @@ export const PY_PASS_STMT_RE = /^\s*(?:pass|\.\.\.)\s*(?:#.*)?$/
 export const PY_STUB_DECORATOR_RE = /^\s*@\s*(?:overload|abstractmethod|abstract|type_check_only|no_type_check)\b/
 
 export const JS_TS_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i
+
+export const JAVA_KT_EXT_RE = /\.(?:java|kts?)$/i
 
 export const TEST_SLEEP_RES = [
   /\bawait\s+sleep\s*\(/,
@@ -476,9 +479,16 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     }
   }
   const bareAt = (j) => bareCode(lines, kinds, j, profile)
+  const justificationAt = (openIdx, closeIdx) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile)
   const goLogContinueHits = goFile
-    ? analyzeGoLogContinues(lines, kinds, (openIdx, closeIdx) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile))
+    ? analyzeGoLogContinues(lines, kinds, justificationAt)
     : new Map()
+  const catchOnlyLogHits = new Map()
+  if (!goFile && (jsTsFile || JAVA_KT_EXT_RE.test(normRel))) {
+    for (const [idx, reason] of analyzeCfamilyCatchOnlyLogs(lines, justificationAt)) catchOnlyLogHits.set(idx, reason)
+  } else if (pyFile && !pyiFile) {
+    for (const [idx, reason] of analyzePyCatchOnlyLogs(lines, kinds, bareAt, justificationAt)) catchOnlyLogHits.set(idx, reason)
+  }
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1
@@ -558,6 +568,17 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         lineNo,
         lines: [raw],
         reason: goLogContinueHits.get(i),
+      })
+    }
+
+    if (catchOnlyLogHits.has(i) && !isSuppressed(i, "integrity/catch-only-log")) {
+      findings.push({
+        rel: normRel,
+        rule: "integrity/catch-only-log",
+        severity: "warning",
+        lineNo,
+        lines: [raw],
+        reason: catchOnlyLogHits.get(i),
       })
     }
 

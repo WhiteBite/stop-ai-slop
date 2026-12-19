@@ -1,4 +1,4 @@
-function sanitizeGoLines(lines) {
+export function sanitizeGoLines(lines) {
   const out = []
   let block = false
   let quote = null
@@ -68,16 +68,20 @@ function findMatchingBrace(goLines, startLine, startCol) {
   return null
 }
 
-function matchParenText(text, open) {
+export function matchPairText(text, open, openCh, closeCh) {
   let depth = 0
   for (let i = open; i < text.length; i++) {
-    if (text[i] === "(") depth++
-    else if (text[i] === ")") {
+    if (text[i] === openCh) depth++
+    else if (text[i] === closeCh) {
       depth--
       if (depth === 0) return i
     }
   }
   return -1
+}
+
+export function matchParenText(text, open) {
+  return matchPairText(text, open, "(", ")")
 }
 
 function scanGoSignature(goLines, startLine) {
@@ -261,7 +265,7 @@ function extractBraceBody(goLines, openLine, openCol, close) {
   return parts.join("\n")
 }
 
-function splitGoStmts(body) {
+export function splitGoStmts(body) {
   const stmts = []
   let depth = 0
   let cur = ""
