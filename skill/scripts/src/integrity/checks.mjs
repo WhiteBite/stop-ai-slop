@@ -14,7 +14,9 @@ import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 import { analyzeGoLogContinues } from "./go-log-continue.mjs"
 import { analyzeCfamilyCatchOnlyLogs, analyzePyCatchOnlyLogs } from "./catch-only-log.mjs"
-import { justificationReasonIsWeak, layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
+import { enumerateCfamilyHandlers, enumeratePyHandlers, uniformHollowHit } from "./uniform-hollow.mjs"
+import { extractInlineComment, goLogBlockDocumented } from "./justification.mjs"
+import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
 import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
 import { DIFF_ONLY_RULE_IDS } from "../runtime/harness-rules.mjs"
 
@@ -200,31 +202,6 @@ function hasFileSuppress(lines, ruleId) {
   return false
 }
 
-function extractInlineComment(line, profile) {
-  if (!profile) return ""
-  let quote = null
-  let esc = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (quote !== null) {
-      if (esc) esc = false
-      else if (ch === "\\") esc = true
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch
-      continue
-    }
-    if (ch === "/" && line[i + 1] === "/" && profile.prefixes?.includes("//")) {
-      return line.slice(i)
-    }
-    if (ch === "/" && line[i + 1] === "*") return line.slice(i)
-    if (ch === "#" && profile.prefixes?.includes("#")) return line.slice(i)
-  }
-  return ""
-}
-
 function liveCode(raw, profile) {
   const m = inlineMarkerAt(raw, profile)
   return m === null ? raw : raw.slice(0, m.idx)
@@ -318,25 +295,6 @@ function unterminatedExpectReason(lines, kinds, i, profile, bare) {
   if (rest === "") return nextIsDot ? null : "expect() without matcher assertion"
   if (rest.startsWith(".")) return nextIsDot ? null : "expect() chain without matcher assertion"
   return "expect() without matcher assertion"
-}
-
-const GO_LOG_JUSTIFICATION_PLACEHOLDERS = new Set(["best", "effort", "deliberate", "deliberately"])
-
-function goLogJustificationComment(text) {
-  const stripped = stripCommentMarker(text.trim()).trim()
-  return stripped !== "" && !/^(?:todo|fixme)\b/i.test(stripped) && !justificationReasonIsWeak(stripped, GO_LOG_JUSTIFICATION_PLACEHOLDERS)
-}
-
-function goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile) {
-  for (let k = openIdx - 1; k >= 0 && (kinds[k] === "comment" || kinds[k] === "doc"); k--) {
-    if (goLogJustificationComment(lines[k] ?? "")) return true
-  }
-  for (let k = openIdx; k <= closeIdx; k++) {
-    if ((kinds[k] === "comment" || kinds[k] === "doc") && goLogJustificationComment(lines[k] ?? "")) return true
-    const inline = extractInlineComment(lines[k] ?? "", profile)
-    if (inline !== "" && goLogJustificationComment(inline)) return true
-  }
-  return false
 }
 
 const BLOCK_COMMENT_TOKEN_CAP = 50
@@ -484,11 +442,20 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     ? analyzeGoLogContinues(lines, kinds, justificationAt)
     : new Map()
   const catchOnlyLogHits = new Map()
-  if (!goFile && (jsTsFile || JAVA_KT_EXT_RE.test(normRel))) {
+  const cfamilyFile = !goFile && (jsTsFile || JAVA_KT_EXT_RE.test(normRel))
+  if (cfamilyFile) {
     for (const [idx, reason] of analyzeCfamilyCatchOnlyLogs(lines, justificationAt)) catchOnlyLogHits.set(idx, reason)
   } else if (pyFile && !pyiFile) {
     for (const [idx, reason] of analyzePyCatchOnlyLogs(lines, kinds, bareAt, justificationAt)) catchOnlyLogHits.set(idx, reason)
   }
+
+  // test files excluded: error-injection tests stub every failure path with uniform empty handlers by design (mongoose tracing.test.js census)
+  const uniformHollow =
+    !testFile && cfamilyFile
+      ? uniformHollowHit(enumerateCfamilyHandlers(lines), justificationAt)
+      : !testFile && pyFile && !pyiFile
+        ? uniformHollowHit(enumeratePyHandlers(lines, kinds, bareAt), justificationAt)
+        : null
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1
@@ -579,6 +546,17 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         lineNo,
         lines: [raw],
         reason: catchOnlyLogHits.get(i),
+      })
+    }
+
+    if (uniformHollow !== null && uniformHollow.line === i && !isSuppressed(i, "integrity/uniformly-hollow-handlers")) {
+      findings.push({
+        rel: normRel,
+        rule: "integrity/uniformly-hollow-handlers",
+        severity: "warning",
+        lineNo,
+        lines: [raw],
+        reason: `all ${uniformHollow.total} error handlers in this file are uniformly hollow (empty or log-only)`,
       })
     }
 

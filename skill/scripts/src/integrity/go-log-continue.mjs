@@ -1,4 +1,5 @@
-export function sanitizeGoLines(lines) {
+// stringMark writes a non-space token at the opening quote so consumers tell a literal apart from blanked whitespace
+export function sanitizeGoLines(lines, stringMark = null) {
   const out = []
   let block = false
   let quote = null
@@ -43,7 +44,7 @@ export function sanitizeGoLines(lines) {
       }
       if (ch === '"' || ch === "'" || ch === "`") {
         quote = ch
-        chars[i] = " "
+        chars[i] = stringMark ?? " "
       }
     }
     out.push(chars.join(""))
