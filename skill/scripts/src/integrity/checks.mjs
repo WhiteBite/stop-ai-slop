@@ -12,6 +12,7 @@ import { checkRulesBackdoorFile, collectSupplyChainFiles, isInstructionFile, isS
 import { checkRewardAndChatFile } from "./reward.mjs"
 import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
+import { analyzeGoLogContinues } from "./go-log-continue.mjs"
 import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
 import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
 import { DIFF_ONLY_RULE_IDS } from "../runtime/harness-rules.mjs"
@@ -312,207 +313,6 @@ function unterminatedExpectReason(lines, kinds, i, profile, bare) {
   return "expect() without matcher assertion"
 }
 
-function sanitizeGoLines(lines) {
-  const out = []
-  let block = false
-  let quote = null
-  let esc = false
-  for (const line of lines) {
-    const chars = line.split("")
-    for (let i = 0; i < chars.length; i++) {
-      const ch = chars[i]
-      const next = chars[i + 1]
-      if (block) {
-        chars[i] = " "
-        if (ch === "*" && next === "/") {
-          chars[i + 1] = " "
-          i++
-          block = false
-        }
-        continue
-      }
-      if (quote !== null) {
-        chars[i] = " "
-        if (quote !== "`" && esc) {
-          esc = false
-          continue
-        }
-        if (quote !== "`" && ch === "\\") {
-          esc = true
-          continue
-        }
-        if (ch === quote) quote = null
-        continue
-      }
-      if (ch === "/" && next === "/") {
-        for (let j = i; j < chars.length; j++) chars[j] = " "
-        break
-      }
-      if (ch === "/" && next === "*") {
-        chars[i] = " "
-        chars[i + 1] = " "
-        i++
-        block = true
-        continue
-      }
-      if (ch === '"' || ch === "'" || ch === "`") {
-        quote = ch
-        chars[i] = " "
-      }
-    }
-    out.push(chars.join(""))
-  }
-  return out
-}
-
-function findMatchingBrace(goLines, startLine, startCol) {
-  let depth = 0
-  for (let lineNo = startLine; lineNo < goLines.length; lineNo++) {
-    const line = goLines[lineNo]
-    const from = lineNo === startLine ? startCol : 0
-    for (let col = from; col < line.length; col++) {
-      const ch = line[col]
-      if (ch === "{") depth++
-      else if (ch === "}") {
-        depth--
-        if (depth === 0) return { line: lineNo, col }
-      }
-    }
-  }
-  return null
-}
-
-function matchParenText(text, open) {
-  let depth = 0
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === "(") depth++
-    else if (text[i] === ")") {
-      depth--
-      if (depth === 0) return i
-    }
-  }
-  return -1
-}
-
-function scanGoSignature(goLines, startLine) {
-  let sig = ""
-  let parens = 0
-  for (let lineNo = startLine; lineNo < goLines.length; lineNo++) {
-    const line = goLines[lineNo]
-    for (let col = 0; col < line.length; col++) {
-      const ch = line[col]
-      if (ch === "(") parens++
-      else if (ch === ")") parens--
-      if (ch === "{" && parens === 0) return { sig, openLine: lineNo, openCol: col }
-      sig += ch
-    }
-    sig += "\n"
-  }
-  return null
-}
-
-function collectGoErrorFunctions(goLines) {
-  const funcs = []
-  const headRe = /^\s*func\s+(?:\([^()]*\)\s*)?[A-Za-z_]\w*(?:\[[^\]]*\])?\s*\(/
-  for (let i = 0; i < goLines.length; i++) {
-    if (!/^\s*func\s/.test(goLines[i])) continue
-    const scanned = scanGoSignature(goLines, i)
-    if (scanned === null) continue
-    const head = headRe.exec(scanned.sig)
-    if (head === null) continue
-    const paramsOpen = head[0].length - 1
-    const paramsEnd = matchParenText(scanned.sig, paramsOpen)
-    if (paramsEnd === -1) continue
-    const returns = scanned.sig.slice(paramsEnd + 1)
-    if (!/\berror\b/.test(returns)) continue
-    const close = findMatchingBrace(goLines, scanned.openLine, scanned.openCol)
-    if (close === null) continue
-    funcs.push({ startLine: i, endLine: close.line, namedErr: /\berr\s+error\b/.test(returns) })
-  }
-  return funcs
-}
-
-function collectGoClosureIntervals(goLines) {
-  const intervals = []
-  const re = /\bfunc\s*\(/g
-  for (let i = 0; i < goLines.length; i++) {
-    re.lastIndex = 0
-    let m
-    while ((m = re.exec(goLines[i])) !== null) {
-      if (/^\s*func\s*\(/.test(goLines[i]) && goLines[i].search(/\S/) === m.index) continue
-      let open = null
-      let parens = 0
-      for (let lineNo = i; lineNo < Math.min(goLines.length, i + 8) && open === null; lineNo++) {
-        const line = goLines[lineNo]
-        const from = lineNo === i ? m.index : 0
-        for (let col = from; col < line.length; col++) {
-          const ch = line[col]
-          if (ch === "{" && parens === 0) {
-            open = { line: lineNo, col }
-            break
-          }
-          if (ch === "(") parens++
-          else if (ch === ")") parens--
-        }
-      }
-      if (open === null) continue
-      const close = findMatchingBrace(goLines, open.line, open.col)
-      if (close !== null) intervals.push({ startLine: open.line, endLine: close.line })
-    }
-  }
-  return intervals
-}
-
-function insideLineInterval(intervals, lineNo) {
-  return intervals.some((span) => lineNo >= span.startLine && lineNo <= span.endLine)
-}
-
-const GO_ERR_IF_RE = /\bif\s+(?:([^;{}]+);\s*)?err\s*!=\s*nil\s*\{/
-const GO_ERR_ASSIGN_RE = /(?:^|[,\s;{}])err\s*(?::=|=(?!=))/
-const GO_CLEANUP_CALL_RE = /\.(?:Close|Stop|Shutdown|Done)\s*\(/
-
-function extractBraceBody(goLines, openLine, openCol, close) {
-  if (openLine === close.line) return goLines[openLine].slice(openCol + 1, close.col)
-  const parts = [goLines[openLine].slice(openCol + 1)]
-  for (let lineNo = openLine + 1; lineNo < close.line; lineNo++) parts.push(goLines[lineNo])
-  parts.push(goLines[close.line].slice(0, close.col))
-  return parts.join("\n")
-}
-
-function onlyBareGoErrLogStatements(body) {
-  let pos = 0
-  let saw = false
-  for (;;) {
-    while (pos < body.length && /[\s;]/.test(body[pos])) pos++
-    if (pos >= body.length) return saw
-    const m = /^log\.Print(?:ln)?\s*\(/.exec(body.slice(pos))
-    if (m === null) return false
-    const open = pos + m[0].length - 1
-    const close = matchParenText(body, open)
-    if (close === -1) return false
-    const args = body.slice(open + 1, close).replace(/\s+/g, "").replace(/,+$/, "")
-    if (args !== "err") return false
-    saw = true
-    pos = close + 1
-  }
-}
-
-function goErrProvenance(goLines, kinds, index, init, beforeIf = "") {
-  let source = init ?? null
-  if (source === null && GO_ERR_ASSIGN_RE.test(beforeIf)) source = beforeIf
-  if (source === null) {
-    for (let j = index - 1; j >= 0; j--) {
-      if (kinds[j] === "blank" || kinds[j] === "comment" || kinds[j] === "doc") continue
-      const text = goLines[j].trim()
-      if (text === "") continue
-      source = text
-      break
-    }
-  }
-  if (source === null || !GO_ERR_ASSIGN_RE.test(source)) return null
-  return source
-}
-
 function goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile) {
   for (let k = openIdx - 1; k >= 0 && (kinds[k] === "comment" || kinds[k] === "doc"); k--) {
     if (nonEmptyComment(lines[k] ?? "")) return true
@@ -523,45 +323,6 @@ function goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile) {
     if (inline !== "" && nonEmptyComment(inline)) return true
   }
   return false
-}
-
-function goImmediateErrReturn(goLines, close, endLine, namedErr) {
-  let stmt = goLines[close.line].slice(close.col + 1).trim().replace(/^[;\s]+/, "")
-  if (stmt === "") {
-    for (let lineNo = close.line + 1; lineNo <= endLine; lineNo++) {
-      stmt = goLines[lineNo].trim()
-      if (stmt !== "") break
-    }
-  }
-  if (!/^return\b/.test(stmt)) return false
-  if (namedErr && /^return\s*$/.test(stmt)) return true
-  return /\berr\b/.test(stmt)
-}
-
-function analyzeGoLogContinues(lines, kinds, profile) {
-  const goLines = sanitizeGoLines(lines)
-  const funcs = collectGoErrorFunctions(goLines)
-  const closures = collectGoClosureIntervals(goLines)
-  const hits = new Map()
-  for (const fn of funcs) {
-    for (let i = fn.startLine; i <= fn.endLine; i++) {
-      if (kinds[i] !== "code" || insideLineInterval(closures, i)) continue
-      const m = GO_ERR_IF_RE.exec(goLines[i])
-      if (m === null) continue
-      const openCol = goLines[i].indexOf("{", m.index)
-      if (openCol === -1) continue
-      const close = findMatchingBrace(goLines, i, openCol)
-      if (close === null || close.line > fn.endLine) continue
-      const source = goErrProvenance(goLines, kinds, i, m[1] ?? null, goLines[i].slice(0, m.index))
-      if (source === null || GO_CLEANUP_CALL_RE.test(source)) continue
-      const body = extractBraceBody(goLines, i, openCol, close)
-      if (!onlyBareGoErrLogStatements(body)) continue
-      if (goLogBlockDocumented(lines, kinds, i, close.line, profile)) continue
-      if (goImmediateErrReturn(goLines, close, fn.endLine, fn.namedErr)) continue
-      hits.set(i, "bare log.Print(err) without propagation in an error-returning function")
-    }
-  }
-  return hits
 }
 
 export function checkIntegrityFile(rel, lines, opts = {}) {
@@ -597,7 +358,9 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
 
   const kinds = lines.map((raw) => classify(raw))
   const bareAt = (j) => bareCode(lines, kinds, j, profile)
-  const goLogContinueHits = goFile ? analyzeGoLogContinues(lines, kinds, profile) : new Map()
+  const goLogContinueHits = goFile
+    ? analyzeGoLogContinues(lines, kinds, (openIdx, closeIdx) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile))
+    : new Map()
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1

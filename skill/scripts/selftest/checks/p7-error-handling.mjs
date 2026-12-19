@@ -9,17 +9,27 @@ const POSITIVES = {
   shortInitMultilineCall: ["package p", "func f() error {", "  if err := run(); err != nil {", "    log.Println(", "      err,", "    )", "  }", "  return nil", "}"],
   method: ["package p", "func (s *S) f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
   compactWhitespace: ["package p", "func f() error{err:=run();if err!=nil{log.Println(err)};return nil}"],
+  returnNilInside: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "    return nil", "  }", "  return nil", "}"],
+  contextualPrintf: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Printf(\"operation failed: %v\", err)", "  }", "  return nil", "}"],
+  provenanceGap: ["package p", "func f() error {", "  err := run()", "  x := compute()", "  _ = x", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  aliasImport: ["package p", "import lg \"log\"", "func f() error {", "  err := run()", "  if err != nil {", "    lg.Println(err)", "  }", "  return nil", "}"],
+  logrusAsLog: ["package p", "import log \"github.com/sirupsen/logrus\"", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  errgroupClosure: ["package p", "func f() error {", "  g.Go(func() error {", "    err := run()", "    if err != nil {", "      log.Println(err)", "    }", "    return nil", "  })", "  return nil", "}"],
+  slogError: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    slog.Error(\"operation failed\", \"err\", err)", "  }", "  return nil", "}"],
 }
 
 const NEGATIVES = {
   returnsInside: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "    return err", "  }", "  return nil", "}"],
   returnsAfter: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return err", "}"],
+  teeNonAdjacent: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  cleanup()", "  releaseResources()", "  return err", "}"],
+  teeNamedResult: ["package p", "func f() (err error) {", "  err = run()", "  if err != nil {", "    log.Println(err)", "  }", "  cleanup()", "  return", "}"],
+  teeWrapAfter: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  cleanup()", "  return fmt.Errorf(\"run: %w\", err)", "}"],
+  lineStartIife: ["package p", "func f() error {", "  func() {", "    err := serve()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
   noErrorContract: ["package p", "func f() {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "}"],
   deferCleanup: ["package p", "func f() error {", "  defer func() {", "    err := close()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
   goroutineClosure: ["package p", "func f() error {", "  go func() {", "    err := serve()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
   bestEffortClose: ["package p", "func f() error {", "  err := x.Close()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
   justificationComment: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    log.Println(err) // flush is best effort because the transaction is already committed", "  }", "  return nil", "}"],
-  contextualLog: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Printf(\"operation failed: %v\", err)", "  }", "  return nil", "}"],
   fatalLog: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Fatal(err)", "  }", "  return nil", "}"],
   indirectProvenance: ["package p", "func f(err error) error {", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
 }
