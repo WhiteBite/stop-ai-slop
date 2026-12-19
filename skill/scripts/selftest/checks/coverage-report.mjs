@@ -55,10 +55,18 @@ export default async function ({ check, runCli, selfPath, dir }) {
       cov?.test?.extractedBlocks === 2 &&
       cov?.test?.unextractedFiles === 1 &&
       cov?.test?.unresolvedBlocks === 1 &&
-      cov?.test?.desyncedFiles === 0 &&
+      Array.isArray(cov?.test?.desyncedFiles) &&
+      cov?.test?.desyncedFiles.length === 0 &&
       cov?.test?.pendingBlocks === 0 &&
       cov?.test?.unextractedBlocks === 1,
     `exit ${json.status}: ${json.out.slice(0, 500)}`,
+  )
+  check(
+    "coverage-report: rdjson coverage carries full per-file degradation arrays",
+    cov?.test?.unresolvedBlockFiles?.some((f) => f.rel === "unresolved.test.js" && f.count === 1 && f.lines?.includes(2)) === true &&
+      Array.isArray(cov?.test?.failedBlockFiles) &&
+      Array.isArray(cov?.test?.desyncedFiles),
+    JSON.stringify(cov?.test).slice(0, 500),
   )
 
   const sarif = runCli(["scan", ".", "--lang", "en", "--format", "sarif"], repo)
@@ -71,7 +79,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
   } catch {}
   check(
     "coverage-report: sarif run.properties carries the same coverage object",
-    sarifCov?.files?.scanned === 5 && sarifCov?.files?.skippedByReason?.generatedExempt === 1 && sarifCov?.test?.unextractedFiles === 1 && sarifCov?.test?.unresolvedBlocks === 1,
+    sarifCov?.files?.scanned === 5 && sarifCov?.files?.skippedByReason?.generatedExempt === 1 && sarifCov?.test?.unextractedFiles === 1 && sarifCov?.test?.unresolvedBlocks === 1 && sarifCov?.test?.unresolvedBlockFiles?.[0]?.rel === "unresolved.test.js",
     `exit ${sarif.status}: ${sarif.out.slice(0, 400)}`,
   )
   check(
@@ -88,10 +96,40 @@ export default async function ({ check, runCli, selfPath, dir }) {
     `exit ${agent.status}: ${agent.out.slice(0, 400)}`,
   )
 
+  const isolatedText = runCli(["scan", "unresolved.test.js", "--lang", "en"], repo)
+  const isolatedAgent = runCli(["scan", "unresolved.test.js", "--lang", "en", "--format", "agent", "--terse"], repo)
+  const isolatedJson = runCli(["scan", "unresolved.test.js", "--lang", "en", "--format", "json"], repo)
+  const isolatedAnnotations = runCli(["scan", "unresolved.test.js", "--lang", "en", "--annotations"], repo)
+  let isolatedCov = null
+  try { isolatedCov = JSON.parse(isolatedJson.out).coverage } catch {}
+  check(
+    "coverage-report: unresolved-only blindness degrades text and agent verdicts without other gaps",
+    isolatedText.status === 0 && isolatedText.out.includes("clean within scanned scope") && isolatedText.out.includes("files=1 skipped=0") &&
+      isolatedAgent.status === 0 && isolatedAgent.out.includes("PASS 0 scoped"),
+    `text exit ${isolatedText.status}: ${isolatedText.out.slice(0, 300)} / agent exit ${isolatedAgent.status}: ${isolatedAgent.out.slice(0, 300)}`,
+  )
+  check(
+    "coverage-report: unresolved-only blindness is visible in json arrays and warning annotations",
+    isolatedCov?.test?.unresolvedBlocks === 1 && isolatedCov?.test?.unresolvedBlockFiles?.some((f) => f.rel === "unresolved.test.js" && f.count === 1) &&
+      isolatedAnnotations.out.includes("::warning::[test-unresolved-blocks]") && isolatedAnnotations.out.includes("clean within scanned scope"),
+    `json exit ${isolatedJson.status}: ${isolatedJson.out.slice(0, 300)} / annotations exit ${isolatedAnnotations.status}: ${isolatedAnnotations.out.slice(0, 300)}`,
+  )
+
+  writeFileSync(join(repo, "pending.test.js"), 'it.todo("later")\n')
+  const pendingScan = runCli(["scan", "pending.test.js", "--lang", "en"], repo)
+  const pendingJson = runCli(["scan", "pending.test.js", "--lang", "en", "--format", "json"], repo)
+  let pendingCov = null
+  try { pendingCov = JSON.parse(pendingJson.out).coverage } catch {}
+  check(
+    "coverage-report: declared pending tests are honest non-execution and do not degrade the verdict",
+    pendingScan.status === 0 && pendingScan.out.includes("slop-gate: clean\n") && !pendingScan.out.includes("clean within scanned scope") && pendingCov?.test?.pendingBlocks === 1,
+    `text exit ${pendingScan.status}: ${pendingScan.out.slice(0, 300)} / json exit ${pendingJson.status}: ${pendingJson.out.slice(0, 300)}`,
+  )
+
   const annotated = runCli(["scan", ".", "--lang", "en", "--annotations"], repo)
   check(
-    "coverage-report: annotations output includes a coverage notice",
-    annotated.out.includes("::notice::coverage%3A") && annotated.out.includes("generated-exempt=1"),
+    "coverage-report: annotations output includes scan warnings and a coverage notice",
+    annotated.out.includes("::warning::[test-unresolved-blocks]") && annotated.out.includes("::notice::coverage%3A") && annotated.out.includes("generated-exempt=1"),
     `exit ${annotated.status}: ${annotated.out.slice(0, 400)}`,
   )
 
@@ -133,6 +171,7 @@ export default async function ({ check, runCli, selfPath, dir }) {
     `exit ${binaryStaged.status}: ${binaryStaged.out.slice(0, 400)}`,
   )
   git(["reset", "-q"])
+  writeFileSync(join(repo, ".stop-ai-slop.yaml"), "configVersion: 2\nexcludePaths: [excluded]\nunknownLegacyKey: true\n")
 
   const mcpInit = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "0" } } })
   const mcpReady = JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })
@@ -151,16 +190,21 @@ export default async function ({ check, runCli, selfPath, dir }) {
   const mcpById = new Map(mcpResponses.map((r) => [r.id, r]))
   const mcpScanText = mcpById.get(2)?.result?.content?.[0]?.text ?? ""
   check(
-    "coverage-report: mcp slop_scan output carries a coverage line",
-    mcpScanText.includes("coverage: rules=") && mcpScanText.includes("files="),
-    mcpScanText.slice(0, 300),
+    "coverage-report: mcp slop_scan output carries scan warnings and a coverage line",
+    mcpScanText.includes("[config-key-unknown]") && mcpScanText.includes("[file-nul-skipped]") && mcpScanText.includes("coverage: rules=") && mcpScanText.includes("files="),
+    mcpScanText.slice(0, 500),
   )
   let mcpHarnessCov = null
-  try { mcpHarnessCov = JSON.parse(mcpById.get(3)?.result?.content?.[0]?.text ?? "").coverage } catch {}
+  let mcpHarnessWarnings = null
+  try {
+    const harnessJson = JSON.parse(mcpById.get(3)?.result?.content?.[0]?.text ?? "")
+    mcpHarnessCov = harnessJson.coverage
+    mcpHarnessWarnings = harnessJson.warnings
+  } catch {}
   check(
-    "coverage-report: mcp slop_harness json output carries a coverage object",
-    mcpHarnessCov?.rules?.active > 0 && typeof mcpHarnessCov?.files?.scanned === "number",
-    JSON.stringify(mcpHarnessCov).slice(0, 300),
+    "coverage-report: mcp slop_harness json output carries scan warnings and a coverage object",
+    mcpHarnessCov?.rules?.active > 0 && typeof mcpHarnessCov?.files?.scanned === "number" && mcpHarnessWarnings?.some((w) => w.code === "config-key-unknown") === true,
+    `${JSON.stringify(mcpHarnessWarnings).slice(0, 300)} ${JSON.stringify(mcpHarnessCov).slice(0, 300)}`,
   )
 
   writeFileSync(join(repo, ".stop-ai-slop.yaml"), "excludePaths: [excluded]\nexperimentalRules: false\n")

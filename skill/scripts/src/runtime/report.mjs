@@ -539,6 +539,21 @@ function ruleConfiguredActive(id, experimental, config) {
 
 const DIFF_SYNTHESIZED_RULES = new Set(["vend/suppression-added", "vend/suppression-used"])
 
+function emptyMergedTestCoverage() {
+  return {
+    files: 0,
+    extractedBlocks: 0,
+    unextractedFiles: 0,
+    failedBlocks: 0,
+    unextractedBlocks: 0,
+    pendingBlocks: 0,
+    unresolvedBlocks: 0,
+    unresolvedBlockFiles: [],
+    failedBlockFiles: [],
+    desyncedFiles: [],
+  }
+}
+
 export function createScanCoverage(config = null, { harnessLayers = ["test"], includeDiffOnly = false } = {}) {
   const scanRules = [
     ...RULES.filter((r) => {
@@ -563,7 +578,7 @@ export function createScanCoverage(config = null, { harnessLayers = ["test"], in
       skipped: 0,
       skippedByReason: { excluded: 0, generatedExempt: 0, binary: 0, oversize: 0, renderNeeded: 0, scanLimit: 0, nonCode: 0, deleted: 0 },
     },
-    test: { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0, unextractedBlocks: 0, pendingBlocks: 0, unresolvedBlocks: 0, desyncedFiles: 0 },
+    test: emptyMergedTestCoverage(),
   }
 }
 
@@ -580,7 +595,7 @@ export function noteFileSkipped(coverage, reason, count = 1) {
 export function mergeTestCoverage(coverage, testCoverage) {
   if (coverage === null || coverage === undefined || testCoverage === null || testCoverage === undefined) return
   if (coverage.test === null && testCoverage.testFiles === 0) return
-  if (coverage.test === null) coverage.test = { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0, unextractedBlocks: 0, pendingBlocks: 0, unresolvedBlocks: 0, desyncedFiles: 0 }
+  if (coverage.test === null) coverage.test = emptyMergedTestCoverage()
   coverage.test.files += testCoverage.testFiles
   coverage.test.extractedBlocks += testCoverage.extractedBlocks
   coverage.test.unextractedFiles += testCoverage.unextractedFiles.length
@@ -588,10 +603,13 @@ export function mergeTestCoverage(coverage, testCoverage) {
   coverage.test.unextractedBlocks += testCoverage.unextractedBlocks ?? 0
   coverage.test.pendingBlocks += testCoverage.pendingBlocks ?? 0
   coverage.test.unresolvedBlocks += testCoverage.unresolvedBlocks ?? 0
-  coverage.test.desyncedFiles += Array.isArray(testCoverage.desyncedFiles) ? testCoverage.desyncedFiles.length : 0
+  coverage.test.unresolvedBlockFiles.push(...(testCoverage.unresolvedBlockFiles ?? []).map((f) => ({ ...f })))
+  coverage.test.failedBlockFiles.push(...(testCoverage.failedBlockFiles ?? []).map((f) => ({ ...f })))
+  coverage.test.desyncedFiles.push(...(testCoverage.desyncedFiles ?? []).map((f) => ({ ...f })))
 }
 
 const coverageReasonName = (key) => key.replace(/[A-Z]/g, (ch) => "-" + ch.toLowerCase())
+const desyncedFileCount = (test) => Array.isArray(test?.desyncedFiles) ? test.desyncedFiles.length : (test?.desyncedFiles ?? 0)
 
 export function coverageLine(coverage) {
   const r = coverage.rules
@@ -606,12 +624,14 @@ export function coverageLine(coverage) {
   line += ` test-files=${coverage.test.files} experimental=${r.experimentalActive}/${r.experimentalTotal}`
   if (coverage.test.failedBlocks > 0) line += ` failed-test-blocks=${coverage.test.failedBlocks}`
   if ((coverage.test.unresolvedBlocks ?? 0) > 0) line += ` test-unresolved=${coverage.test.unresolvedBlocks}`
-  if ((coverage.test.desyncedFiles ?? 0) > 0) line += ` test-desync=${coverage.test.desyncedFiles}`
+  const desynced = desyncedFileCount(coverage.test)
+  if (desynced > 0) line += ` test-desync=${desynced}`
   if (typeof coverage.scope === "string") line += ` scope=${coverage.scope}`
   return line
 }
 
 // nonCode/deleted never degrade the verdict: unprofiled files are outside the scan contract and deleted files have nothing to scan.
+// pendingBlocks never degrade: runner-declared pending tests are honest non-execution, not extraction blindness.
 export function coverageScopeIncomplete(coverage) {
   if (coverage === null || coverage === undefined) return false
   const nonDegrading = (coverage.files.skippedByReason.nonCode ?? 0) + (coverage.files.skippedByReason.deleted ?? 0)
@@ -620,7 +640,9 @@ export function coverageScopeIncomplete(coverage) {
     coverage.files.skipped - nonDegrading > 0 ||
     coverage.rules.active < coverage.rules.total ||
     (coverage.test?.unextractedFiles ?? 0) > 0 ||
-    (coverage.test?.failedBlocks ?? 0) > 0
+    (coverage.test?.failedBlocks ?? 0) > 0 ||
+    (coverage.test?.unresolvedBlocks ?? 0) > 0 ||
+    desyncedFileCount(coverage.test) > 0
   )
 }
 
@@ -876,9 +898,13 @@ export function escapeAnnotationMessage(msg) {
   return msg.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll(":", "%3A")
 }
 
-export function annotationsToText(findings, coverage = null) {
+export function annotationsToText(findings, coverage = null, warnings = []) {
   findings = capFindingsVolume(findings)
   const lines = []
+  for (const w of warnings) {
+    const detail = w.detail === undefined ? "" : ` — ${sanitizeQuotedSnippet(w.detail, 200)}`
+    lines.push(`::warning::${escapeAnnotationMessage(`[${w.code}] ${sanitizeQuotedSnippet(w.message, 200)}${detail}`)}`)
+  }
   for (const f of sortedFindings(findings)) {
     const level = f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "notice"
     lines.push(`::${level} file=${sanitizeRepoPath(f.rel)},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withOccurrences(withReason(ruleField(f.rule, "message"), f), f)}`)}`)
@@ -903,7 +929,7 @@ export function printFindings(findings, format = "text", strict = false, annotat
     console.log(toAgentFormat(findings, { strict, terse: opts.terse === true, warnings, coverage }))
     return
   }
-  if (annotations && (findings.length > 0 || coverage !== null)) console.log(annotationsToText(findings, coverage))
+  if (annotations && (findings.length > 0 || coverage !== null || warnings.length > 0)) console.log(annotationsToText(findings, coverage, warnings))
   console.log(findingsToText(findings, strict, undefined, warnings, coverage))
 }
 

@@ -472,5 +472,12 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       stagedParsed !== null && Array.isArray(stagedParsed.warnings) && stagedParsed.warnings.some((w) => w.code === "test-blanker-desync"),
       stagedJson.out.slice(0, 300),
     )
+    check(
+      "testlayer/coverage-staged-json: machine coverage carries full degradation file arrays",
+      stagedParsed?.coverage?.test?.unresolvedBlockFiles?.some((f) => f.rel === "named.test.js" && f.count === 2) === true &&
+        stagedParsed?.coverage?.test?.failedBlockFiles?.some((f) => f.rel === "broken.test.js" && f.count === 1) === true &&
+        stagedParsed?.coverage?.test?.desyncedFiles?.some((f) => f.rel === "censorfirst.test.js" && f.kind === "template") === true,
+      JSON.stringify(stagedParsed?.coverage?.test).slice(0, 500),
+    )
   }
 }
