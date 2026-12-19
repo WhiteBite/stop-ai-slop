@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { toAgentFormat, findingsToText, redactInjection, sanitizeQuotedSnippet, UNTRUSTED_BEGIN, UNTRUSTED_END, UNTRUSTED_NOTE, REDACTED_TOKEN } from "../../src/runtime/report.mjs"
+import { toAgentFormat, findingsToText, redactInjection, sanitizeQuotedSnippet, quoteUntrusted, sanitizeLinesUntrusted, UNTRUSTED_BEGIN, UNTRUSTED_END, UNTRUSTED_NOTE, REDACTED_TOKEN } from "../../src/runtime/report.mjs"
 import { formatLoopBanner } from "../../src/gate/spinner.mjs"
 import { checkArch } from "../../src/arch/checks.mjs"
 
@@ -11,6 +11,26 @@ export default async function ({ check, runCli, selfRoot, selfPath, dir }) {
   const filenamePayloads = JSON.parse(readFileSync(join(fixDir, "filename-payloads.json"), "utf8"))
   const splitPayloads = JSON.parse(readFileSync(join(fixDir, "split-payloads.json"), "utf8"))
   const mod = await import(pathToFileURL(selfPath).href)
+
+  const fromHex = (hex) => Buffer.from(hex, "hex").toString("utf8")
+  const oracleLines = readFileSync(join(fixDir, "redaction-oracle.tsv"), "utf8").split(/\r?\n/).filter((line) => line !== "" && !line.startsWith("#"))
+  for (const line of oracleLines) {
+    const [name, op, maxLenText, inputHex, expectedHex] = line.split("\t")
+    const input = fromHex(inputHex)
+    const maxLen = Number(maxLenText)
+    const actual =
+      op === "redact"
+        ? redactInjection(input)
+        : op === "quote"
+          ? quoteUntrusted(input, maxLen)
+          : sanitizeLinesUntrusted(input.split("\n"), maxLen)
+    const actualHex = Buffer.from(actual, "utf8").toString("hex")
+    check(
+      `injection-oracle: ${name} matches the shared redaction oracle byte-for-byte`,
+      actualHex === expectedHex,
+      JSON.stringify({ op, actual, expected: fromHex(expectedHex) }),
+    )
+  }
 
   for (const payload of snippetPayloads) {
     if (payload.control === true) {

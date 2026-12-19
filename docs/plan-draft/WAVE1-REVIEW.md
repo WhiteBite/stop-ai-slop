@@ -74,3 +74,7 @@
 5. Regional indicators / negative-squared letters: document explicitly as accepted
    residual (visually noisy, low realistic risk) OR fold if trivially algorithmic —
    decision in wave, document either way.
+
+FIX-5 decisions: fillers fold to ASCII space for match-testing; partial gate voice is
+conservatively redacted; partial redacted-token forms flatten to `(redacted)`; regional
+indicators and the contiguous enclosed Latin capital ranges fold arithmetically.
