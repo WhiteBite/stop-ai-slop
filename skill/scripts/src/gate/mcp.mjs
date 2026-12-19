@@ -7,7 +7,7 @@ import { gitToplevel, collectFiles, scanFiles } from "../runtime/git.mjs"
 import { resetScanWarnings, scanWarnings } from "../runtime/diskio.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "../runtime/config.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
-import { explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "../runtime/report.mjs"
+import { createScanCoverage, explainText, findingsToText, toAgentFormat, toRdjson, toolVersion } from "../runtime/report.mjs"
 import { genContext } from "../generated.mjs"
 import { checkIntegrityFiles } from "../integrity/checks.mjs"
 import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_FUNCTION_SLOC } from "../arch/checks.mjs"
@@ -106,13 +106,15 @@ export function mcpCallTool(name, args, protocolVersion) {
     } catch (error) {
       return mcpToolResult(T("mcpConfigErrorRu", error.message), true, protocolVersion)
     }
-    const files = collectFiles([abs], root, config?.excludePaths ?? [])
-    const findings = applyRuleConfig(scanFiles(files, root, configOptions(config), genContext(root, config)), config)
+    // Test-layer rules stay out of the rule universe here because slop_scan does not run the test layer.
+    const coverage = createScanCoverage(config, { harnessLayers: [] })
+    const files = collectFiles([abs], root, config?.excludePaths ?? [], { coverage })
+    const findings = applyRuleConfig(scanFiles(files, root, configOptions(config), genContext(root, config), null, coverage), config)
     let baseline
     try { baseline = loadBaseline(root) } catch (error) {
       return mcpToolResult(T("mcpBaselineReadFailed", error instanceof Error ? error.message : String(error)), true, protocolVersion)
     }
-    return mcpToolResult(findingsToText(maskBaselined(baseline, findings), false, undefined, scanWarnings()), false, protocolVersion)
+    return mcpToolResult(findingsToText(maskBaselined(baseline, findings), false, undefined, scanWarnings(), coverage), false, protocolVersion)
   }
   if (name === "slop_explain") {
     const text = explainText(String(args?.ruleId ?? ""))
@@ -139,7 +141,8 @@ export function mcpCallTool(name, args, protocolVersion) {
       return mcpToolResult(T("mcpConfigErrorRu", error.message), true, protocolVersion)
     }
     const genCtx = genContext(root, config)
-    const scanContext = createScanContext({ paths: [abs], root, excludePaths: config?.excludePaths ?? [], genCtx, options: configOptions(config) })
+    const coverage = createScanCoverage(config, { harnessLayers: ["integrity", "arch", "drift", "clone"] })
+    const scanContext = createScanContext({ paths: [abs], root, excludePaths: config?.excludePaths ?? [], genCtx, options: configOptions(config), coverage })
     const opts = {
       excludePaths: config?.excludePaths ?? [],
       genCtx,
@@ -159,7 +162,7 @@ export function mcpCallTool(name, args, protocolVersion) {
     if (layer === "all" || layer === "clones") findings.push(...checkClones([abs], root, opts))
     if (layer === "ui") findings.push(...checkUi([abs], root, opts))
     const configured = applyRuleConfig(findings, config)
-    const text = format === "json" ? toRdjson(configured, scanWarnings()) : format === "text" ? findingsToText(configured, false, false, scanWarnings()) : toAgentFormat(configured, { warnings: scanWarnings() })
+    const text = format === "json" ? toRdjson(configured, scanWarnings(), coverage) : format === "text" ? findingsToText(configured, false, false, scanWarnings(), coverage) : toAgentFormat(configured, { warnings: scanWarnings(), coverage })
     return mcpToolResult(text, false, protocolVersion)
   }
   return mcpToolResult(T("mcpUnknownTool", name), true, protocolVersion)

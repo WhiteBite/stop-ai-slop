@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-export default async function ({ check, runCli, dir }) {
+export default async function ({ check, runCli, selfPath, dir }) {
   const repo = join(dir, "coverage-report")
   mkdirSync(join(repo, "excluded"), { recursive: true })
   const git = (args) => execFileSync("git", args, { cwd: repo, stdio: "pipe" })
@@ -57,11 +57,21 @@ export default async function ({ check, runCli, dir }) {
 
   const sarif = runCli(["scan", ".", "--lang", "en", "--format", "sarif"], repo)
   let sarifCov = null
-  try { sarifCov = JSON.parse(sarif.out).runs?.[0]?.properties?.coverage } catch {}
+  let sarifNotifications = null
+  try {
+    const run = JSON.parse(sarif.out).runs?.[0]
+    sarifCov = run?.properties?.coverage
+    sarifNotifications = run?.invocations?.[0]?.toolExecutionNotifications ?? []
+  } catch {}
   check(
     "coverage-report: sarif run.properties carries the same coverage object",
     sarifCov?.files?.scanned === 4 && sarifCov?.files?.skippedByReason?.generatedExempt === 1 && sarifCov?.test?.unextractedFiles === 1,
     `exit ${sarif.status}: ${sarif.out.slice(0, 400)}`,
+  )
+  check(
+    "coverage-report: sarif emits a toolExecutionNotification warning when coverage is incomplete",
+    Array.isArray(sarifNotifications) && sarifNotifications.some((n) => n.level === "warning" && n.properties?.code === "coverage-incomplete"),
+    `exit ${sarif.status}: ${JSON.stringify(sarifNotifications).slice(0, 300)}`,
   )
 
   const agent = runCli(["scan", ".", "--lang", "en", "--format", "agent", "--terse"], repo)
@@ -82,7 +92,7 @@ export default async function ({ check, runCli, dir }) {
   const staged = runCli(["--staged", "--lang", "en"], repo)
   check(
     "coverage-report: staged diff output carries coverage",
-    staged.status === 0 && staged.out.includes("coverage: rules=") && staged.out.includes("generated-exempt=1") && staged.out.includes("unextracted-test-files=1"),
+    staged.status === 0 && staged.out.includes("coverage: rules=") && staged.out.includes("generated-exempt=1") && staged.out.includes("unextracted-test-files=1") && staged.out.includes("scope=diff"),
     `exit ${staged.status}: ${staged.out.slice(0, 400)}`,
   )
 
@@ -93,8 +103,58 @@ export default async function ({ check, runCli, dir }) {
   const diff = runCli(["--diff", "HEAD", "--lang", "en"], repo)
   check(
     "coverage-report: commit diff output carries coverage",
-    diff.status === 0 && diff.out.includes("coverage: rules=") && diff.out.includes("excluded=1") && diff.out.includes("generated-exempt=1"),
+    diff.status === 0 && diff.out.includes("coverage: rules=") && diff.out.includes("excluded=1") && diff.out.includes("generated-exempt=1") && diff.out.includes("scope=diff"),
     `exit ${diff.status}: ${diff.out.slice(0, 400)}`,
+  )
+
+  mkdirSync(join(repo, "onlydata"), { recursive: true })
+  writeFileSync(join(repo, "onlydata", "data.json"), '{"a": 1}\n')
+  const emptyScan = runCli(["scan", "onlydata", "--lang", "en"], repo)
+  const emptyCovLine = emptyScan.out.split("\n").find((line) => line.startsWith("coverage:")) ?? ""
+  check(
+    "coverage-report: scan over zero scanned files never prints unqualified clean",
+    emptyScan.status === 0 && emptyScan.out.includes("clean within scanned scope") && /files=0 skipped=1 \(reasons: non-code=1\)/.test(emptyCovLine),
+    `exit ${emptyScan.status}: ${emptyScan.out.slice(0, 400)}`,
+  )
+
+  appendFileSync(join(repo, "binary.ts"), "const later = 1\n")
+  git(["add", "binary.ts"])
+  const binaryStaged = runCli(["--staged", "--lang", "en"], repo)
+  const binaryCovLine = binaryStaged.out.split("\n").find((line) => line.startsWith("coverage:")) ?? ""
+  check(
+    "coverage-report: staged diff with only a binary file degrades the verdict and marks scope",
+    binaryStaged.status === 0 && binaryStaged.out.includes("clean within scanned scope") && /files=0 skipped=1 \(reasons: binary=1\)/.test(binaryCovLine) && binaryCovLine.includes("scope=diff"),
+    `exit ${binaryStaged.status}: ${binaryStaged.out.slice(0, 400)}`,
+  )
+  git(["reset", "-q"])
+
+  const mcpInit = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "0" } } })
+  const mcpReady = JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })
+  const mcpScanCall = JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "slop_scan", arguments: { path: "." } } })
+  const mcpHarnessCall = JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "slop_harness", arguments: { path: ".", format: "json" } } })
+  let mcpResponses = []
+  try {
+    const mcpOut = execFileSync(process.execPath, [selfPath, "--mcp"], {
+      input: [mcpInit, mcpReady, mcpScanCall, mcpHarnessCall].join("\n") + "\n",
+      encoding: "utf8",
+      stdio: "pipe",
+      cwd: repo,
+    })
+    mcpResponses = mcpOut.split("\n").filter((line) => line.trim() !== "").map((line) => JSON.parse(line))
+  } catch {}
+  const mcpById = new Map(mcpResponses.map((r) => [r.id, r]))
+  const mcpScanText = mcpById.get(2)?.result?.content?.[0]?.text ?? ""
+  check(
+    "coverage-report: mcp slop_scan output carries a coverage line",
+    mcpScanText.includes("coverage: rules=") && mcpScanText.includes("files="),
+    mcpScanText.slice(0, 300),
+  )
+  let mcpHarnessCov = null
+  try { mcpHarnessCov = JSON.parse(mcpById.get(3)?.result?.content?.[0]?.text ?? "").coverage } catch {}
+  check(
+    "coverage-report: mcp slop_harness json output carries a coverage object",
+    mcpHarnessCov?.rules?.active > 0 && typeof mcpHarnessCov?.files?.scanned === "number",
+    JSON.stringify(mcpHarnessCov).slice(0, 300),
   )
 
   writeFileSync(join(repo, ".stop-ai-slop.yaml"), "excludePaths: [excluded]\nexperimentalRules: false\n")

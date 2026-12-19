@@ -89,6 +89,7 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv, coverage 
     }
     if (!info.isDirectory()) {
       if (profileFor(rel) !== null) addSelected(out, abs, SCAN_COLLECT_HARD_CAP)
+      else noteFileSkipped(coverage, "nonCode")
     } else if (rel.startsWith("../") || rel === ".." || isAbsolute(rel)) outsideDirs.push(abs)
     else insideDirs.push(abs)
   }
@@ -97,7 +98,6 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv, coverage 
     if (listed !== null) {
       const prefixes = new Set(insideDirs.map((abs) => toRelPhysical(root, abs)))
       for (const rel of listed) {
-        if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
         let parent = rel, included = prefixes.has("") || prefixes.has(rel)
         while (!included) {
           const slash = parent.lastIndexOf("/")
@@ -110,9 +110,16 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv, coverage 
           noteFileSkipped(coverage, "excluded")
           continue
         }
+        if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) {
+          noteFileSkipped(coverage, "nonCode")
+          continue
+        }
         const abs = join(root, rel)
         // Git includes deleted tracked paths; those are not working-tree scan inputs.
-        if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) continue
+        if (lstatSync(abs, { throwIfNoEntry: false }) === undefined) {
+          noteFileSkipped(coverage, "deleted")
+          continue
+        }
         addSelected(out, abs, SCAN_COLLECT_HARD_CAP)
       }
     } else outsideDirs.push(...insideDirs)
@@ -134,12 +141,18 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv, coverage 
       if (relInRepo !== "" && name !== relInRepo && !name.startsWith(relInRepo + "/")) continue
       const fileAbs = join(toplevel, name)
       const rel = toRelPhysical(root, fileAbs)
-      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) continue
       if (isExcludedPath(rel, excludePaths)) {
         noteFileSkipped(coverage, "excluded")
         continue
       }
-      if (lstatSync(fileAbs, { throwIfNoEntry: false }) === undefined) continue
+      if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) {
+        noteFileSkipped(coverage, "nonCode")
+        continue
+      }
+      if (lstatSync(fileAbs, { throwIfNoEntry: false }) === undefined) {
+        noteFileSkipped(coverage, "deleted")
+        continue
+      }
       addSelected(out, fileAbs, SCAN_COLLECT_HARD_CAP)
     }
   }
@@ -148,7 +161,11 @@ export function collectFiles(paths, root, excludePaths = [], { gitEnv, coverage 
       noteFileSkipped(coverage, "excluded")
       return false
     }
-    return isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])
+    if (!isCodePath(rel, [...CLI_SKIPPED_SEGMENTS])) {
+      noteFileSkipped(coverage, "nonCode")
+      return false
+    }
+    return true
   }
   const walkEnter = (_name, rel) => {
     if (!isExcludedPath(rel, excludePaths)) return true

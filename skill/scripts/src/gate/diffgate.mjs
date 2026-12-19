@@ -41,7 +41,10 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
   const excludePaths = config?.excludePaths ?? []
   const options = configOptions(config)
   for (const [file, lines] of parseUnifiedDiff(diffText)) {
-    if (!isCodePath(file, [...CLI_SKIPPED_SEGMENTS])) continue
+    if (!isCodePath(file, [...CLI_SKIPPED_SEGMENTS])) {
+      noteFileSkipped(coverage, "nonCode")
+      continue
+    }
     if (isExcludedPath(file, excludePaths)) {
       noteFileSkipped(coverage, "excluded")
       continue
@@ -65,7 +68,8 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     const fileOptions = { ...(options ?? {}), filePath: file }
     const genText = typeof disk === "string" ? disk : lines.map((l) => l.text).join("\n")
     const generated = isGeneratedFile(file, genText, genCtx)
-    if (inputSkipped !== null) noteFileSkipped(coverage, inputSkipped)
+    // inputSkipped means the full post-image rule set did not run; added diff lines still scan.
+    if (inputSkipped !== null) noteFileSkipped(coverage, inputSkipped === "nul" ? "binary" : inputSkipped)
     else if (generated) noteFileSkipped(coverage, "generatedExempt")
     else noteFileScanned(coverage)
     // post-image directives use absolute line numbers, so pre-existing valid suppressions cover added lines
@@ -133,6 +137,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
 
 export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
   const coverage = createScanCoverage(config, { includeDiffOnly: true })
+  coverage.scope = "diff"
   let diffFindings
   try { diffFindings = collectDiffFindings(diffText, root, config, genCtx, null, coverage) } catch (error) {
     console.error(T("diffScanFailed", error instanceof Error ? error.message : String(error)))

@@ -476,7 +476,7 @@ export function createScanCoverage(config = null, { harnessLayers = ["test"], in
     files: {
       scanned: 0,
       skipped: 0,
-      skippedByReason: { excluded: 0, generatedExempt: 0, binary: 0, oversize: 0, renderNeeded: 0, scanLimit: 0 },
+      skippedByReason: { excluded: 0, generatedExempt: 0, binary: 0, oversize: 0, renderNeeded: 0, scanLimit: 0, nonCode: 0, deleted: 0 },
     },
     test: { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0 },
   }
@@ -516,11 +516,21 @@ export function coverageLine(coverage) {
   line += ` test-blocks=${coverage.test.extractedBlocks} unextracted-test-files=${coverage.test.unextractedFiles}`
   line += ` test-files=${coverage.test.files} experimental=${r.experimentalActive}/${r.experimentalTotal}`
   if (coverage.test.failedBlocks > 0) line += ` failed-test-blocks=${coverage.test.failedBlocks}`
+  if (typeof coverage.scope === "string") line += ` scope=${coverage.scope}`
   return line
 }
 
+// nonCode/deleted never degrade the verdict: unprofiled files are outside the scan contract and deleted files have nothing to scan.
 export function coverageScopeIncomplete(coverage) {
-  return coverage !== null && coverage !== undefined && (coverage.files.skipped > 0 || coverage.rules.active < coverage.rules.total || (coverage.test?.unextractedFiles ?? 0) > 0 || (coverage.test?.failedBlocks ?? 0) > 0)
+  if (coverage === null || coverage === undefined) return false
+  const nonDegrading = (coverage.files.skippedByReason.nonCode ?? 0) + (coverage.files.skippedByReason.deleted ?? 0)
+  return (
+    coverage.files.scanned === 0 ||
+    coverage.files.skipped - nonDegrading > 0 ||
+    coverage.rules.active < coverage.rules.total ||
+    (coverage.test?.unextractedFiles ?? 0) > 0 ||
+    (coverage.test?.failedBlocks ?? 0) > 0
+  )
 }
 
 // RDJSON severity vocabulary has no advisory tier; review notes map to INFO.
@@ -617,20 +627,21 @@ export function toSarif(findings, warnings = [], coverage = null) {
             }
             return res
           }),
-          ...(warnings.length > 0
-            ? {
-                invocations: [
-                  {
-                    executionSuccessful: true,
-                    toolExecutionNotifications: warnings.map((w) => ({
-                      level: "warning",
-                      message: { text: w.message },
-                      properties: w.detail === undefined ? { code: w.code } : { code: w.code, detail: w.detail },
-                    })),
-                  },
-                ],
-              }
-            : {}),
+          ...(() => {
+            const notifications = warnings.map((w) => ({
+              level: "warning",
+              message: { text: w.message },
+              properties: w.detail === undefined ? { code: w.code } : { code: w.code, detail: w.detail },
+            }))
+            if (coverageScopeIncomplete(coverage)) {
+              notifications.push({
+                level: "warning",
+                message: { text: T("sarifCoverageIncomplete") },
+                properties: { code: "coverage-incomplete" },
+              })
+            }
+            return notifications.length === 0 ? {} : { invocations: [{ executionSuccessful: true, toolExecutionNotifications: notifications }] }
+          })(),
         },
       ],
     },
@@ -673,8 +684,8 @@ export function toAgentFormat(findings, opts = {}) {
   if (ordered.length === 0) {
     const incomplete = coverageScopeIncomplete(opts.coverage)
     const pass = terse
-      ? incomplete ? "PASS 0 scoped" : T("agentPassTerse")
-      : incomplete ? "STOP-AI-SLOP HARNESS [PASS] — 0 findings in scanned scope." : T("agentPassClean")
+      ? incomplete ? T("agentPassTerseScoped") : T("agentPassTerse")
+      : incomplete ? T("agentPassCleanScoped") : T("agentPassClean")
     return appendCoverageLine(warnPrefix + pass, opts.coverage)
   }
   const status = failed ? "FAIL" : "WARN"
