@@ -625,6 +625,10 @@ node skill/scripts/scan.mjs --audit        # counters + last 20 entries
 node skill/scripts/scan.mjs --audit 50     # last 50
 ```
 
+### Scan hit-count evidence (opt-in)
+
+Set `STOP_AI_SLOP_SCAN_AUDIT=1` and every scan (`scan`, `--staged`, `--diff`) appends a counts-only record to the same audit log: `{event:"scan", mode, files, findings, hits: {<rule-id>: <count>}}`. The record carries no file paths, no line numbers and no content — it is safe to collect as a CI artifact or paste into an issue. `--audit` aggregates these records into a per-rule hit-count report: scan hits, scan coverage, gate blocks, last-seen date, and the list of currently shipped rules never observed in any scan or block — the decay evidence used to retire dead rules and spot noisy ones. Nothing leaves the machine: the log is local, rotation is byte-capped like the gate log, and aggregation is manual.
+
 `node skill/scripts/scan.mjs --doctor` diagnoses the environment in one pass — node version, git on PATH, both git hooks and their scanner invocations (including portable commands and legacy absolute-path warnings), the npm scripts, `.stop-ai-slop.yaml` validity, the baseline and the OpenCode plugin stub — and exits 1 naming the broken piece; `!` lines are informational and never fail.
 
 The plugin is loaded by the OpenCode process at session start: after editing `plugin/comment-gate.ts`, restart OpenCode, otherwise the old version runs (the audit log shows this immediately by the absence of new entries).

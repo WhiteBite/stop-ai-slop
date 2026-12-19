@@ -13,6 +13,7 @@ import { loadMergedImportFindings } from "../ops/import.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { analyzeTestFiles, checkTestFile, emitTestCoverageWarning, isTestFilePath } from "../layers/test/checks.mjs"
+import { appendScanAudit, scanAuditEnabled } from "./audit.mjs"
 
 const DIRECTIVE_TOKEN = "stop-ai-slop-ignore-"
 // counterfactual rescan neutralizes directive lines so nothing inside the run can suppress
@@ -163,6 +164,7 @@ export function runDiffGate(diffText, root, strict, format = "text", config = nu
     }
   }
   const fresh = [...diffFindings, ...imported]
+  if (scanAuditEnabled()) appendScanAudit("diff", coverage?.files.scanned ?? 0, diffFindings)
   printFindings(fresh, format, strict, annotations, { terse, coverage })
   if (fixSuggestions) printFixSuggestions(root, fresh, format)
   return failsGate(fresh, strict) ? 1 : 0

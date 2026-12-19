@@ -11,7 +11,7 @@ import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { currentLang, emitInfraError, ERROR_CODES, infraError, resolveLang, setLang, T } from "./i18n.mjs"
 import { commitBaseline, readBaselineForWrite } from "../ops/file-state/baseline-storage.mjs"
 import { checkTestFiles, emitTestCoverageWarning } from "../layers/test/checks.mjs"
-import { cmdAudit } from "../gate/audit.mjs"
+import { appendScanAudit, cmdAudit, scanAuditEnabled } from "../gate/audit.mjs"
 import { cmdPreTool, cmdStdinPath } from "../gate/pretool.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
 import { adaptTokensForPathBase, argvFromTokens, CLI_MODE_SPECS, CLI_SPEC, consumeFlagValue, parseFormat, removeValueFlag, renderSubcommandHelp, tokenizeArgv, validateCommandSemantics } from "../gate/cli-spec.mjs"
@@ -77,6 +77,7 @@ export function cmdScan(paths, { writeBaseline = false, strict = false, prune = 
   mergeTestCoverage(coverage, testLayer.coverage)
   emitTestCoverageWarning(testLayer.coverage)
   const findings = applyRuleConfig(rawFindings, config)
+  if (scanAuditEnabled()) appendScanAudit("scan", coverage?.files.scanned ?? files.length, findings)
   if (writeBaseline || prune) {
     try {
       const baseline = baselineWrite.baseline
