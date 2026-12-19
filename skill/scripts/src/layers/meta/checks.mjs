@@ -51,6 +51,26 @@ const AI_SIG_MIN_HITS = 3
 const AI_SIG_MIN_LINES = 2
 const AI_SIG_SINGLE_LINE_HITS = 5
 
+// CoT-leak forms stay narrow on purpose: first-person reasoning narration a human effectively never writes here.
+const COT_LEAK_RE =
+  /(?:\blet\s+me\s+(?:think|analyze|analyse|break\s+(?:this|it)\s+down|figure\s+(?:this|it)\s+out|work\s+through|walk\s+through|reason\s+through)\b|\blet'?s\s+(?:think\s+through|break\s+(?:this|it)\s+down|reason\s+through|analyze)\b|^wait,\s|\b(?:thinking|reasoning)\s+through\s+(?:this|the)\b|^(?:first|now|next|then),?\s+i(?:'ll|'m\s+going\s+to|\s+will)\s+(?:analyze|analyse|examine|inspect|look\s+at|investigate|check|verify)\b|давайте\s+(?:подумаем|разбер[её]мся|проанализируем)|^(?:сначала|теперь)\s+я\s+(?:проанализирую|разберу|изучу|посмотрю|проверю))/imu
+
+// Test-claims: template status lines retelling CI's job; checked boxes need 2+ (a single one is a filled template).
+const TEST_CLAIM_LINE_RE =
+  /^\s*(?:[-*+•]\s*)?(?:(?:✅|✔️|☑️|✓)\s*(?:all\s+)?(?:the\s+)?tests?\s+(?:pass|passes|passing|are\s+passing|green)|(?:all\s+)?tests?\s*:\s*(?:all\s+)?(?:passing|pass|green|✓|✅)|(?:✅|✔️|☑️)\s*(?:все\s+)?тесты\s+(?:проходят|пройдены|зел[её]ные)|тесты\s*:\s*(?:все\s+)?(?:проходят|пройдены|зел[её]ные))/iu
+// Wild-corpus shapes: emoji checkbox anywhere on a test-pass line; a bullet whose entire payload is a test-pass claim.
+const TEST_CLAIM_EMOJI_RE = /^(?=.*(?:✅|✔️|☑️|✓))(?=.*\btests?\b)(?=.*\bpass(?:ed|es|ing)?\b).{1,160}$/iu
+const TEST_CLAIM_BULLET_RE =
+  /^\s*[-*+•]\s*(?:all\s+)?(?:the\s+)?\d*(?:\s*\/\s*\d+)?\s*tests?\s+(?:now\s+)?(?:all\s+)?pass(?:ed|es|ing)?\b[^\n]{0,60}$/iu
+const CHECKED_GENERIC_BOX_RE =
+  /^\s*[-*+•]\s*\[[xх✓✔]\]\s*(?:(?:all\s+)?(?:unit\s+|integration\s+|e2e\s+)?tests?\s+(?:pass|passes|passing|added|written|updated|green)|lint(?:ing)?\s+(?:passes?|passing|clean|green)|(?:все\s+)?тесты\s+(?:проходят|пройдены|добавлены|зел[её]ные)|линт\s+(?:проходит|чист))\s*[.。]?\s*$/iu
+const CHECKED_BOX_MIN = 2
+
+// Files-changed retelling: bullets opening with a file path, a separator and a description.
+const FILE_RETELL_LINE_RE =
+  /^\s*[-*+•]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}`?\s*(?:\s[([][^)\n]{0,60}[)\]])?\s*[:—–-]\s*\S/i
+const FILE_RETELL_MIN = 3
+
 function maskMetaLine(line) {
   return line
     .replace(/`[^`]*`/g, " ")
@@ -90,6 +110,12 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
   let aiHits = 0
   let aiHitLines = 0
   let firstAiLine = -1
+  let checkedBoxes = 0
+  let firstCheckedBox = -1
+  let emojiClaims = 0
+  let firstEmojiClaim = -1
+  let fileRetellLines = 0
+  let firstFileRetell = -1
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
@@ -134,6 +160,36 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
       aiHitLines += 1
       if (firstAiLine === -1) firstAiLine = i
     }
+
+    if ((kind === "commit" || kind === "pr") && COT_LEAK_RE.test(masked)) {
+      const m = COT_LEAK_RE.exec(masked)
+      push("meta/cot-leak", i, `chain-of-thought residue: ${m[0].trim().slice(0, 60)}`)
+    }
+
+    if ((kind === "commit" || kind === "pr") && (TEST_CLAIM_LINE_RE.test(raw) || TEST_CLAIM_BULLET_RE.test(raw))) {
+      push("meta/test-claims", i, `template test-status claim: ${trimmed.slice(0, 60)}`)
+    } else if ((kind === "commit" || kind === "pr") && CHECKED_GENERIC_BOX_RE.test(raw)) {
+      checkedBoxes += 1
+      if (firstCheckedBox === -1) firstCheckedBox = i
+    } else if ((kind === "commit" || kind === "pr") && TEST_CLAIM_EMOJI_RE.test(raw)) {
+      emojiClaims += 1
+      if (firstEmojiClaim === -1) firstEmojiClaim = i
+    }
+
+    if ((kind === "commit" || kind === "pr") && FILE_RETELL_LINE_RE.test(raw)) {
+      fileRetellLines += 1
+      if (firstFileRetell === -1) firstFileRetell = i
+    }
+  }
+
+  if (checkedBoxes >= CHECKED_BOX_MIN) {
+    push("meta/test-claims", firstCheckedBox, `${checkedBoxes} checked generic verification checkboxes`)
+  }
+  if (emojiClaims > 0) {
+    push("meta/test-claims", firstEmojiClaim, `${emojiClaims} emoji-checkbox test-status line(s) retelling CI output`)
+  }
+  if (fileRetellLines >= FILE_RETELL_MIN) {
+    push("meta/files-changed-retelling", firstFileRetell, `${fileRetellLines} bullet lines retelling the diff file-by-file`)
   }
 
   if ((aiHits >= AI_SIG_MIN_HITS && aiHitLines >= AI_SIG_MIN_LINES) || aiHits >= AI_SIG_SINGLE_LINE_HITS) {

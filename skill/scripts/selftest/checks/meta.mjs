@@ -112,6 +112,115 @@ export default async function ({ check, selfRoot }) {
     })
     check("meta: произвольный markdown не попадает под слой", ignored.length === 0, rulesOf(ignored).join(" | "))
 
+    const cot = scenario("cot-leak", {
+      ".gitmessage":
+        "fix parser\n\nLet me think through this change first.\nWait, that approach breaks framing.\nFirst, I'll analyze the byte stream.\nСначала я проанализирую протокол.\n",
+    })
+    check(
+      "meta/cot-leak: EN first-person рассуждение + self-correction + RU-форма",
+      cot.filter((f) => f.rule === "meta/cot-leak").length === 4,
+      rulesOf(cot).join(" | "),
+    )
+    const cotNeg = scenario("cot-neg", {
+      ".gitmessage":
+        "fix(parser): reject empty frames\n\nVendor sends zero-length payloads after reconnect, so the framer must resync.\nLet me know if the migration note needs expanding.\nAnalysis of the failure mode is in the issue tracker.\n",
+    })
+    check(
+      "meta/cot-leak neg: «let me know»/существительное analysis/предметное тело не флагаются",
+      !cotNeg.some((f) => f.rule === "meta/cot-leak"),
+      rulesOf(cotNeg).join(" | "),
+    )
+    const cotQuote = scenario("cot-quote", {
+      ".gitmessage": 'fix parser\n\nThe agent wrote "Let me think through this" into the body, amusing.\n',
+    })
+    check(
+      "meta/cot-leak neg: цитата в кавычках маскируется",
+      !cotQuote.some((f) => f.rule === "meta/cot-leak"),
+      rulesOf(cotQuote).join(" | "),
+    )
+
+    const claims = scenario("test-claims", {
+      ".gitmessage": "feat: widget\n\nTests: all passing ✓\n✅ tests pass\nТесты: все пройдены\n",
+    })
+    check(
+      "meta/test-claims: шаблонные статусы EN+RU флагаются построчно",
+      claims.filter((f) => f.rule === "meta/test-claims").length === 3,
+      rulesOf(claims).join(" | "),
+    )
+    const boxes = scenario("test-boxes", {
+      ".github/pull_request_template.md": "## Test plan\n- [x] Tests pass\n- [x] Lint passes\n- [ ] performance benchmarked\n",
+    })
+    check(
+      "meta/test-claims: 2+ отмеченных generic-чекбокса — сигнал, неотмеченный чист",
+      boxes.some((f) => f.rule === "meta/test-claims") && !boxes.some((f) => f.lineNo === 4 && f.rule === "meta/test-claims"),
+      rulesOf(boxes).join(" | "),
+    )
+    const claimsNeg = scenario("claims-neg", {
+      ".gitmessage":
+        "feat: widget\n\nVerified: node scan.mjs --self-test — 0 FAIL.\nTests for the framer live in tests/oracle, one is still flaky.\n- [x] review comments addressed\n",
+    })
+    check(
+      "meta/test-claims neg: evidence-команда, проза про тесты и одиночный специфичный чекбокс не флагаются",
+      !claimsNeg.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(claimsNeg).join(" | "),
+    )
+    const claimsWild = scenario("claims-wild", {
+      ".gitmessage":
+        "feat: monitor\n\n✅ cmd/astral: all tests pass\n✅ internal/analyzer: all tests pass\n- All tests PASSED (12/12)\n* AccessPassV2/stateMachine.ts ✅ 8/8 tests pass\nBurnCloud-Tests: ✅ PASS (1044 passed, 0 failed)\n",
+    })
+    check(
+      "meta/test-claims: wild-формы (emoji-серия из 4 строк агрегируется в одну находку на первой, bullet-claim построчно)",
+      claimsWild.filter((f) => f.rule === "meta/test-claims").length === 2 &&
+        claimsWild.some((f) => f.rule === "meta/test-claims" && f.lineNo === 3) &&
+        claimsWild.some((f) => f.rule === "meta/test-claims" && f.lineNo === 5),
+      rulesOf(claimsWild).join(" | "),
+    )
+    const claimsWildNeg = scenario("claims-wild-neg", {
+      ".gitmessage": "fix: parser tests\n\n✅ addressed review comments on the parser tests\nThe migration passes review.\n",
+    })
+    check(
+      "meta/test-claims neg: emoji без pass-слова и pass без emoji/test-слова не флагаются",
+      !claimsWildNeg.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(claimsWildNeg).join(" | "),
+    )
+
+    const retell = scenario("retell", {
+      ".gitmessage":
+        "feat: stream decoding\n\n- src/parser/frame.ts: added stream decoding\n- src/parser/index.ts: updated exports\n- src/runtime/cli.ts: wired the new flag\n",
+    })
+    check(
+      "meta/files-changed-retelling: 3 буллета «путь: описание» — одна находка на первой строке серии",
+      retell.some((f) => f.rule === "meta/files-changed-retelling" && f.lineNo === 3) &&
+        retell.filter((f) => f.rule === "meta/files-changed-retelling").length === 1,
+      rulesOf(retell).join(" | "),
+    )
+    const retellNeg = scenario("retell-neg", {
+      ".gitmessage":
+        "feat: stream decoding\n\nThe parser is rewritten to stream decoding because vendor payloads arrive fragmented.\n- src/parser/frame.ts\n- tests/oracle/v2-meta.json\n",
+    })
+    check(
+      "meta/files-changed-retelling neg: мотивационная проза + bare-пути без описаний не флагаются",
+      !retellNeg.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(retellNeg).join(" | "),
+    )
+    const retellTwo = scenario("retell-two", {
+      ".gitmessage": "feat: x\n\n- src/a.ts: added validation\n- src/b.ts: updated caller\n",
+    })
+    check(
+      "meta/files-changed-retelling neg: серия из двух буллетов ниже порога",
+      !retellTwo.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(retellTwo).join(" | "),
+    )
+    const changelogClean = scenario("changelog-meta-clean", {
+      "CHANGELOG.md":
+        "## 1.0.0\n\n- src/parser/frame.ts: added stream decoding\n- src/parser/index.ts: updated exports\n- src/runtime/cli.ts: wired flag\n- Tests: all passing\n- Let me think through this\n",
+    })
+    check(
+      "meta p8.4: changelog-kind не проверяется новыми правилами (commit/pr-only поверхность)",
+      !changelogClean.some((f) => f.rule === "meta/cot-leak" || f.rule === "meta/test-claims" || f.rule === "meta/files-changed-retelling"),
+      rulesOf(changelogClean).join(" | "),
+    )
+
     const driftFindings = checkDrift(["."], selfRoot, {})
     check(
       "meta-dogfood: репозиторий имеет 0 meta/* находок в checkDrift",
