@@ -786,6 +786,21 @@ expect(real()).toBe(1)
       detectJsBlankerDesync(commaGenericArrow, { rel: "x.test.tsx" }) === null && extractTestBlocks(commaGenericArrow, "x.test.tsx").failed === 0 && !commaGenericScan.includes("type noise"),
       JSON.stringify({ desync: detectJsBlankerDesync(commaGenericArrow, { rel: "x.test.tsx" }), scan: commaGenericScan }),
     )
+    const constrainedGenericForms = [
+      'const pick = <T extends object>(value: T) => value',
+      'const pick = <T extends object, U>(value: T, other: U) => value',
+      'const pick = <T extends Foo<Bar>>(value: T) => value',
+      'const pick = <T extends keyof U & object, U = string>(value: T, other: U) => value',
+      'const pick = function<T extends object>(value: T) { return value }',
+    ]
+    check(
+      "testlayer/blanker-tr11: constraint and multi-param generic tsx forms stay synchronized",
+      constrainedGenericForms.every((form) => {
+        const source = `it("x",()=>{ ${form}\n  expect(pick(real())).toBe(1) })\n`
+        return detectJsBlankerDesync(source, { rel: "x.test.tsx" }) === null && extractTestBlocks(source, "x.test.tsx").failed === 0
+      }),
+      JSON.stringify(constrainedGenericForms.map((form) => detectJsBlankerDesync(`it("x",()=>{ ${form}\n  expect(pick(real())).toBe(1) })\n`, { rel: "x.test.tsx" }))),
+    )
     const typeArgTrivia = 'it("x",()=>{ render(<Foo<"a>b" /* type noise */> />) })\n'
     const typeArgScan = blankJsCommentsStrings(typeArgTrivia, { rel: "x.test.tsx" })
     check(
@@ -805,6 +820,13 @@ expect(real()).toBe(1)
       ["export-from", 'export {x} from "mod"', "x.test.js"],
       ["ts-type-alias", "type X = {a: number}", "x.test.ts"],
       ["ts-annotated-declaration", "let x: Foo", "x.test.ts"],
+      ["ts-import-entity", "import x = M.N", "x.test.ts"],
+      ["ts-import-require", 'import x = require("mod")', "x.test.ts"],
+      ["ts-export-import-entity", "export import x = M.N", "x.test.ts"],
+      ["ts-import-type-require", 'import type x = require("mod")', "x.test.ts"],
+      ["ts-ambient-function", "declare function f(): Foo[]", "x.test.ts"],
+      ["ts-ambient-function-no-return", "declare function f()", "x.test.ts"],
+      ["ts-export-ambient-function", "export declare function f(): Foo", "x.test.ts"],
     ]
     for (const [name, prefix, rel] of fixedEndCases) {
       const text = hiddenRepro(prefix)
@@ -816,6 +838,13 @@ expect(real()).toBe(1)
         JSON.stringify({ desync: detectJsBlankerDesync(text, { rel }), blocks: ext.blocks.map((b) => b.name), hits }),
       )
     }
+    const newlineBody = 'function f(): Foo\n{\n return x\n}\nit("x",()=>{expect(real()).toBe(1)})\n'
+    const overloadPair = 'function f(): Foo\nfunction f() {\n return x\n}\nit("x",()=>{expect(real()).toBe(1)})\n'
+    check(
+      "testlayer/tr11-signatures: newline bodies and overload pairs do not split routine structure",
+      [newlineBody, overloadPair].every((text) => detectJsBlankerDesync(text, { rel: "x.test.ts" }) === null && extractTestBlocks(text, "x.test.ts").blocks.length === 1 && extractTestBlocks(text, "x.test.ts").failed === 0),
+      JSON.stringify([detectJsBlankerDesync(newlineBody, { rel: "x.test.ts" }), detectJsBlankerDesync(overloadPair, { rel: "x.test.ts" })]),
+    )
     const triviaBoundary = 'var x\n/* gap */\n/abc/.test(s)\n'
     const exportStarBoundary = 'export * as ns from "mod"\n/abc/.test(s)\n'
     const leadingUnionBoundary = 'type X = Foo\n| Bar\n/abc/.test(s)\n'
@@ -877,6 +906,13 @@ expect(real()).toBe(1)
       "testlayer/tr10-ts-postfix: prefix and inequality bang forms keep expression positions",
       detectJsBlankerDesync(bangControls, { rel: "x.test.ts" }) === null && extractTestBlocks(bangControls, "x.test.ts").failed === 0,
       JSON.stringify(detectJsBlankerDesync(bangControls, { rel: "x.test.ts" })),
+    )
+    const newlineBang = 'x\n!/[/*]/.test(s)\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n// */\nit("visible", () => {\n  expect(real()).toBe(1)\n})\n'
+    const newlineBangHits = checkTestFile("x.test.ts", newlineBang).filter((f) => f.rule === "test/tautology")
+    check(
+      "testlayer/tr11-ts-postfix: line-start bang is prefix so the regex boundary exposes the hidden block",
+      detectJsBlankerDesync(newlineBang, { rel: "x.test.ts" }) === null && extractTestBlocks(newlineBang, "x.test.ts").blocks.map((b) => b.name).join(",") === "hidden,visible" && newlineBangHits.length === 1,
+      JSON.stringify({ desync: detectJsBlankerDesync(newlineBang, { rel: "x.test.ts" }), blocks: extractTestBlocks(newlineBang, "x.test.ts").blocks.map((b) => b.name), scan: blankJsCommentsStrings(newlineBang, { rel: "x.test.ts" }) }),
     )
     const hashbangRepro = hiddenRepro("var x").replace("var x", "#!/usr/bin/env node\nvar x")
     const hashExt = extractTestBlocks(hashbangRepro, "x.test.cjs")

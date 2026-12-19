@@ -1,4 +1,5 @@
 import { exposeGlobalThisComputedNames } from "./constants.mjs"
+import { scanJsxElementEnd as scanJsxElementEndImpl, scanTsxCommaTypeParamsEnd as scanTsxCommaTypeParamsEndImpl } from "./tsx-scan.mjs"
 
 // Length/newline-preserving blanking with lexical goal: uncertain slash contexts stay unblanked and degrade coverage
 const EXPR_KEYWORDS = new Set(["case", "delete", "void", "typeof", "instanceof", "in", "new", "var", "const", "export", "import", "default", "extends"])
@@ -55,6 +56,9 @@ function makeLexState(ts = false) {
     exportPending: false,
     exportDecl: false,
     typeAlias: null,
+    importAssign: null,
+    declarePending: false,
+    signature: null,
     controlWord: null,
     contextualBindings: new Set(),
     stmtStart: true,
@@ -137,6 +141,10 @@ function scanJsRegexEnd(text, start) {
   return -1
 }
 
+const tsxDeps = { idStartAt, scanWordEnd, decodeIdentifier, scanJsQuotedEnd, scanJsInterpolationEnd }
+const scanTsxCommaTypeParamsEnd = scanTsxCommaTypeParamsEndImpl.bind(null, tsxDeps)
+const scanJsxElementEnd = scanJsxElementEndImpl.bind(null, tsxDeps)
+
 function scanJsTemplateEndDetailed(text, start, uncertainAt = null, tsx = false, problemAt = null, ts = false) {
   let j = start + 1
   while (j < text.length) {
@@ -192,8 +200,10 @@ function applyStatementBoundary(text, i, c, st, newlineBefore, triviaStart) {
   if (idStartAt(text, i)) nextWord = decodeIdentifier(text, i, scanWordEnd(text, i))
   const annotationAtBase = st.decl?.phase === "type" && st.stack.length === st.decl.typeDepth
   const aliasAtBase = st.typeAlias?.phase === "type" && st.stack.length === st.typeAlias.baseDepth
-  const typeContinuation = c === "=" || c === "," || c === "|" || c === "&" || c === "[" || c === "." || c === "?" || st.prev === "op" || nextWord === "extends"
-  const fixedContinuation = c === "=" || c === "," || c === ":" || nextWord === "of" || nextWord === "in" || nextWord === "from" || ((annotationAtBase || aliasAtBase) && typeContinuation)
+  const signatureAtBase = st.signature?.phase === "type" && st.stack.length === st.signature.baseDepth
+  const typePosition = annotationAtBase || aliasAtBase || signatureAtBase
+  const typeContinuation = c === "=" || c === "," || c === "|" || c === "&" || c === "[" || c === "." || c === "?" || (signatureAtBase && c === "{") || st.prev === "op" || nextWord === "extends"
+  const fixedContinuation = c === "=" || c === "," || c === ":" || nextWord === "of" || nextWord === "in" || nextWord === "from" || (typePosition && typeContinuation)
   const fixedBoundary = !triviaStart && fixedEndBefore && newlineBefore && !fixedContinuation
   if (fixedBoundary) {
     st.expr = true
@@ -203,13 +213,17 @@ function applyStatementBoundary(text, i, c, st, newlineBefore, triviaStart) {
     st.exportPending = false
     st.exportDecl = false
     st.typeAlias = null
+    st.importAssign = null
+    st.declarePending = false
+    discardSignaturePending(st)
     st.stmtStart = true
   }
-  if (!triviaStart && newlineBefore && (annotationAtBase || aliasAtBase) && !typeContinuation) {
+  if (!triviaStart && newlineBefore && typePosition && !typeContinuation) {
     st.expr = true
     st.prev = "stmt"
     if (annotationAtBase) st.decl = null
     if (aliasAtBase) st.typeAlias = null
+    if (signatureAtBase) discardSignaturePending(st)
     st.stmtStart = true
   }
   return fixedBoundary
@@ -254,6 +268,83 @@ function skipHorizontalWs(text, pos) {
   let j = pos
   while (j < text.length && /[ \t]/.test(text[j])) j++
   return j
+}
+
+function scanSignatureTrivia(text, start) {
+  let j = start
+  let newline = false
+  for (;;) {
+    if (/\s/.test(text[j] ?? "")) {
+      if (/[\n\r\u2028\u2029]/.test(text[j])) newline = true
+      j++
+      continue
+    }
+    if (text[j] === "/" && text[j + 1] === "/") {
+      j += 2
+      while (j < text.length && !/[\n\r\u2028\u2029]/.test(text[j])) j++
+      continue
+    }
+    if (text[j] === "/" && text[j + 1] === "*") {
+      const close = text.indexOf("*/", j + 2)
+      if (close === -1) return { at: text.length, newline: true }
+      if (/[\n\r\u2028\u2029]/.test(text.slice(j, close + 2))) newline = true
+      j = close + 2
+      continue
+    }
+    return { at: j, newline }
+  }
+}
+
+function importAssignmentAhead(text, start) {
+  let j = scanSignatureTrivia(text, start).at
+  let typeModifier = false
+  if (idStartAt(text, j)) {
+    const end = scanWordEnd(text, j)
+    if (decodeIdentifier(text, j, end) === "type") {
+      const afterType = scanSignatureTrivia(text, end).at
+      if (idStartAt(text, afterType)) {
+        typeModifier = true
+        j = afterType
+      }
+    }
+  }
+  if (!idStartAt(text, j)) return null
+  j = scanSignatureTrivia(text, scanWordEnd(text, j)).at
+  return text[j] === "=" && text[j + 1] !== "=" ? { typeModifier } : null
+}
+
+function noteImportAssignmentWord(text, end, st, word) {
+  const assign = st.importAssign
+  if (assign === null) return
+  if (assign.phase === "typeModifier" && word === "type") {
+    assign.phase = "binding"
+    return
+  }
+  if (assign.phase === "binding") {
+    assign.phase = "afterBinding"
+    return
+  }
+  if (assign.phase !== "entity") return
+  const next = scanSignatureTrivia(text, end).at
+  if (word === "require" && text[next] === "(") {
+    assign.phase = "requireCallee"
+    return
+  }
+  if (text[next] !== ".") {
+    assign.phase = "done"
+    st.fixedEnd = true
+  }
+}
+
+function discardSignaturePending(st) {
+  if (st.signature === null) return
+  for (let k = st.routinePending.length - 1; k >= 0; k--) {
+    if (st.routinePending[k].depth === st.signature.depth && st.routinePending[k].kind === "function") {
+      st.routinePending.splice(k, 1)
+      break
+    }
+  }
+  st.signature = null
 }
 
 function looksLikeTypeAliasAhead(text, start) {
@@ -404,6 +495,8 @@ function lexWordToken(text, i, st) {
     st.expr = true
     st.prev = "kwexpr"
   } else if (!identifierOnly && word === "import") {
+    const assign = st.ts === true ? importAssignmentAhead(text, end) : null
+    if (assign !== null) st.importAssign = { phase: assign.typeModifier ? "typeModifier" : "binding" }
     st.importDecl = { phase: "start" }
     st.expr = true
     st.prev = "kwexpr"
@@ -411,7 +504,7 @@ function lexWordToken(text, i, st) {
     st.exportPending = true
     st.expr = true
     st.prev = "kwexpr"
-  } else if (!identifierOnly && st.ts === true && word === "type" && looksLikeTypeAliasAhead(text, end)) {
+  } else if (!identifierOnly && st.ts === true && word === "type" && st.importAssign === null && looksLikeTypeAliasAhead(text, end)) {
     st.typeAlias = { phase: "name", baseDepth: st.stack.length }
     st.expr = true
     st.prev = "kwexpr"
@@ -420,7 +513,7 @@ function lexWordToken(text, i, st) {
     st.prev = "kwexpr"
     if (st.decl?.phase === "afterBinding") st.decl = null
   } else if (!identifierOnly && st.ts === true && word === "as" && st.expr === false) { st.expr = true; st.prev = "kwexpr" }
-  else if (!identifierOnly && st.ts === true && word === "declare" && st.expr === true && declareLooksAmbient(text, end)) { st.expr = true; st.prev = "kwexpr" }
+  else if (!identifierOnly && st.ts === true && word === "declare" && st.expr === true && declareLooksAmbient(text, end)) { st.declarePending = true; st.expr = true; st.prev = "kwexpr" }
   else if (!identifierOnly && word === "await") {
     if (forAwait) st.forAwaitParen = true
     st.expr = true
@@ -438,7 +531,8 @@ function lexWordToken(text, i, st) {
     return { end }
   } else if (!identifierOnly && (word === "function" || word === "class")) {
     noteHeritageOperand(st)
-    st.routinePending.push({ depth: st.stack.length, heritage: false, heritageOperand: false, kind: word, async: priorWord === "async", generator: false })
+    st.routinePending.push({ depth: st.stack.length, heritage: false, heritageOperand: false, kind: word, async: priorWord === "async", generator: false, ambient: st.declarePending === true })
+    st.declarePending = false
     st.expr = true
     st.prev = "kwexpr"
   } else if (!identifierOnly && word === "extends") {
@@ -459,8 +553,10 @@ function lexWordToken(text, i, st) {
     st.exportPending = false
   } else if (word === "from" && st.importDecl !== null) st.importDecl.phase = "from"
   if (st.exportPending === true && word !== "export" && word !== "from" && word !== "{") {
-    if (["const", "let", "var", "function", "class", "default", "type", "declare", "async"].includes(word)) st.exportPending = false
+    if (["const", "let", "var", "function", "class", "default", "type", "declare", "async", "import"].includes(word)) st.exportPending = false
   }
+  if (st.declarePending === true && !["declare", "async", "abstract", "export"].includes(word)) st.declarePending = false
+  noteImportAssignmentWord(text, end, st, word)
   if (st.restricted !== null) {
     if (labelCandidate) st.restricted = { type: "label", labeled: true }
     else st.restricted = null
@@ -510,176 +606,6 @@ function lexBlockCommentToken(text, i, st, blank) {
   noteNewlineInSpan(text, i, j, st)
   if (blank) blank(i, j)
   return { end: j, commentClosed: closed }
-}
-
-function scanJsxNameEnd(text, start) {
-  if (!idStartAt(text, start)) return -1
-  let j = scanWordEnd(text, start)
-  while (j < text.length && ["-", ".", ":"].includes(text[j])) {
-    const sep = text[j]
-    j++
-    const partStart = j
-    if (sep === "-" ? !/\d/.test(text[j] ?? "") && !idStartAt(text, j) : !idStartAt(text, j)) return -1
-    j = scanWordEnd(text, partStart)
-  }
-  return j
-}
-
-function skipJsxWs(text, j) {
-  while (j < text.length && /\s/.test(text[j])) j++
-  return j
-}
-
-function scanJsxTypeArgsEnd(text, start, blank = null) {
-  let j = start + 1
-  let depth = 1
-  while (j < text.length) {
-    const c = text[j]
-    if (c === '"' || c === "'") {
-      const end = scanJsQuotedEnd(text, j, c)
-      blank?.(j + 1, Math.max(j + 1, end - 1))
-      j = end
-      continue
-    }
-    if (c === "/" && text[j + 1] === "/") {
-      const commentStart = j
-      while (j < text.length && text[j] !== "\n") j++
-      blank?.(commentStart, j)
-      continue
-    }
-    if (c === "/" && text[j + 1] === "*") {
-      const close = text.indexOf("*/", j + 2)
-      if (close === -1) {
-        blank?.(j, text.length)
-        return -1
-      }
-      blank?.(j, close + 2)
-      j = close + 2
-      continue
-    }
-    if (c === "<") depth++
-    else if (c === ">" && text[j - 1] !== "=") {
-      depth--
-      if (depth === 0) return j + 1
-    }
-    j++
-  }
-  return -1
-}
-
-function scanTsxCommaTypeParamsEnd(text, start, blank = null) {
-  let j = skipJsxWs(text, start + 1)
-  if (!idStartAt(text, j)) return -1
-  j = skipJsxWs(text, scanWordEnd(text, j))
-  if (text[j] !== ",") return -1
-  return scanJsxTypeArgsEnd(text, start, blank)
-}
-
-function scanJsxExpressionEnd(text, open, blank, uncertainAt, tsx, problemAt, ts = false) {
-  return scanJsInterpolationEnd(text, open + 1, uncertainAt, tsx, problemAt, blank, ts)
-}
-
-function scanJsxElementEnd(text, start, blank, uncertainAt, tsx, problemAt, depth = 0, ts = false) {
-  let failed = false
-  const fail = (offset) => {
-    if (!failed) uncertainAt?.(offset, "tsx-angle")
-    failed = true
-    return -1
-  }
-  if (depth > 256) return fail(start)
-  let j = start + 1
-  let name = ""
-  let selfClosed = false
-  if (text[j] === ">") {
-    j++
-  } else {
-    const nameEnd = scanJsxNameEnd(text, j)
-    if (nameEnd === -1) return fail(j)
-    name = text.slice(j, nameEnd)
-    j = nameEnd
-    if (text[j] === "<") {
-      const typeArgsEnd = scanJsxTypeArgsEnd(text, j, blank)
-      if (typeArgsEnd === -1) return fail(j)
-      j = typeArgsEnd
-    }
-    while (j < text.length) {
-      j = skipJsxWs(text, j)
-      if (text[j] === "/" && text[j + 1] === ">") {
-        selfClosed = true
-        j += 2
-        break
-      }
-      if (text[j] === ">") {
-        j++
-        break
-      }
-      if (text[j] === "{") {
-        const end = scanJsxExpressionEnd(text, j, blank, uncertainAt, tsx, problemAt, ts)
-        if (end === -1) return fail(j)
-        j = end
-        continue
-      }
-      const attrEnd = scanJsxNameEnd(text, j)
-      if (attrEnd === -1) return fail(j)
-      j = skipJsxWs(text, attrEnd)
-      if (text[j] !== "=") continue
-      j = skipJsxWs(text, j + 1)
-      if (text[j] === '"' || text[j] === "'") {
-        const end = scanJsQuotedEnd(text, j, text[j])
-        if (text[end - 1] !== text[j]) return fail(j)
-        blank?.(j + 1, Math.max(j + 1, end - 1))
-        j = end
-        continue
-      }
-      if (text[j] === "{") {
-        const end = scanJsxExpressionEnd(text, j, blank, uncertainAt, tsx, problemAt, ts)
-        if (end === -1) return fail(j)
-        j = end
-        continue
-      }
-      return fail(j)
-    }
-  }
-  if (selfClosed) return { end: j }
-  if (j >= text.length) return fail(start)
-  let textStart = j
-  while (j < text.length) {
-    if (text[j] === "{") {
-      blank?.(textStart, j)
-      const end = scanJsxExpressionEnd(text, j, blank, uncertainAt, tsx, problemAt, ts)
-      if (end === -1) return fail(j)
-      j = end
-      textStart = j
-      continue
-    }
-    if (text[j] === "<") {
-      blank?.(textStart, j)
-      if (text[j + 1] === "/") {
-        let close = j + 2
-        let closeName = ""
-        if (text[close] !== ">") {
-          const closeEnd = scanJsxNameEnd(text, close)
-          if (closeEnd === -1) return fail(j)
-          closeName = text.slice(close, closeEnd)
-          close = closeEnd
-        }
-        close = skipJsxWs(text, close)
-        if (text[close] !== ">") return fail(j)
-        if (closeName !== name) return fail(j)
-        return { end: close + 1 }
-      }
-      if (text[j + 1] === ">" || idStartAt(text, j + 1)) {
-        const child = scanJsxElementEnd(text, j, blank, uncertainAt, tsx, problemAt, depth + 1, ts)
-        if (child === -1) return -1
-        j = child.end
-        textStart = j
-        continue
-      }
-      return fail(j)
-    }
-    j++
-  }
-  return fail(start)
 }
 
 function lexTsxAngleToken(text, i, st, blank, uncertainAt, tsx, problemAt) {
@@ -752,12 +678,14 @@ function lexBracketToken(text, i, st) {
   const c = text[i]
   if (c === "(") {
     if (st.importDecl?.phase === "start") st.importDecl = null
+    const importRequire = st.importAssign?.phase === "requireCallee"
+    if (importRequire) st.importAssign.phase = "requireCall"
     if (st.decl?.phase === "binding") st.decl.bindingDepth++
     const control = st.prev === "ctl" || st.forAwaitParen === true
     const asyncPrefix = (st.prev === "word" && lastWord === "async") || st.arrowParamAsync === true
     st.forAwaitParen = false
     st.arrowParamAsync = false
-    st.stack.push({ ch: "(", control, controlWord: control ? st.controlWord : null, asyncPrefix })
+    st.stack.push({ ch: "(", control, controlWord: control ? st.controlWord : null, asyncPrefix, importRequire })
     st.expr = true
     st.prev = "("
     return { end: i + 1 }
@@ -777,6 +705,7 @@ function lexBracketToken(text, i, st) {
     const heritageObject = pending !== -1 && st.routinePending[pending].heritage === true && st.routinePending[pending].heritageOperand !== true && st.expr === true
     if (heritageObject) st.routinePending[pending].heritageOperand = true
     const routineInfo = pending !== -1 && heritageObject !== true ? consumeRoutinePending(st, pending) : false
+    if (routineInfo !== false) st.signature = null
     const methodContext = st.stack[st.stack.length - 1]?.object === true || inDirectClassBody(st)
     const methodBody = routineInfo === false && st.prev === ")" && st.closeParenControl !== true && methodContext
     const methodAsync = methodBody && st.closeParenAsync === true
@@ -805,6 +734,19 @@ function lexBracketToken(text, i, st) {
       }
     }
     if (top !== null && top.control !== true) noteHeritageOperand(st)
+    if (top?.importRequire === true) {
+      st.fixedEnd = true
+      st.importAssign = null
+    }
+    const pending = routinePendingIndex(st)
+    if (st.ts === true && pending !== -1 && st.routinePending[pending].kind === "function") {
+      const ahead = scanSignatureTrivia(text, i + 1)
+      if (text[ahead.at] === ":") st.signature = { phase: "afterParams", baseDepth: st.stack.length, depth: st.stack.length }
+      else if (st.routinePending[pending].ambient === true && (text[ahead.at] === ";" || (ahead.newline === true && text[ahead.at] !== "{"))) {
+        consumeRoutinePending(st, pending)
+        st.fixedEnd = true
+      }
+    }
     st.closeParenAsync = top?.asyncPrefix === true
     st.closeParenControl = top?.control === true
     st.expr = top?.control === true
@@ -897,7 +839,7 @@ function jsLexToken(text, i, st, blank, uncertainAt = null, tsx = false, problem
     if (tsxToken !== null) return tsxToken
   }
   if (c === "/") return lexSlashToken(text, i, st, blank, uncertainAt, uncertainClose, forceRegex)
-  if (c === "!" && st.ts === true && st.expr === false && text[i + 1] !== "=") {
+  if (c === "!" && st.ts === true && st.expr === false && newlineBefore !== true && text[i + 1] !== "=") {
     st.expr = false
     st.prev = "value"
     return { end: i + 1 }
@@ -926,6 +868,7 @@ function jsLexToken(text, i, st, blank, uncertainAt = null, tsx = false, problem
   if (c === "=" && text[i + 1] !== "=") {
     if (st.decl?.phase === "afterBinding" || st.decl?.phase === "type") st.decl.phase = "initializer"
     if (st.typeAlias?.phase === "beforeEquals") st.typeAlias.phase = "type"
+    if (st.importAssign?.phase === "afterBinding") st.importAssign.phase = "entity"
     st.expr = true
     st.prev = "op"
     return { end: i + 1 }
@@ -934,6 +877,12 @@ function jsLexToken(text, i, st, blank, uncertainAt = null, tsx = false, problem
     st.expr = true
     st.prev = "op"
     st.stmtStart = true
+    return { end: i + 1 }
+  }
+  if (c === ":" && st.ts === true && st.signature?.phase === "afterParams") {
+    st.signature.phase = "type"
+    st.expr = true
+    st.prev = "op"
     return { end: i + 1 }
   }
   if (c === ":" && st.ts === true && st.decl?.phase === "afterBinding") {
@@ -949,6 +898,9 @@ function jsLexToken(text, i, st, blank, uncertainAt = null, tsx = false, problem
     st.exportPending = false
     st.exportDecl = false
     st.typeAlias = null
+    st.importAssign = null
+    st.declarePending = false
+    discardSignaturePending(st)
     st.expr = true
     st.prev = c
     st.stmtStart = true
