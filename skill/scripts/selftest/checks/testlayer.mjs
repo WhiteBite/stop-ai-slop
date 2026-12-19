@@ -372,6 +372,20 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       extractTestBlocks(semiRegex, "x.test.js").blocks.length === 2,
       JSON.stringify(extractTestBlocks(semiRegex, "x.test.js").blocks.length),
     )
+    // TR7 modifier forms: optional-computed access and escaped constant strings surface, dynamic stays invisible
+    const tr7mods = extractTestBlocks('it?.["only"]("a", () => {\n  expect(true).toBe(true)\n})\nit["\\x6fnly"]("b", () => {\n  expect(true).toBe(true)\n})\nit["nly"]("c", () => {\n  expect(true).toBe(true)\n})\n', "x.test.js")
+    check(
+      "testlayer/tr7: optional-computed and hex-escaped modifier names surface while unknown stays invisible",
+      tr7mods.failed === 0 && tr7mods.blocks.length === 2 && tr7mods.blocks.every((b) => b.focused === true),
+      JSON.stringify(tr7mods.blocks.map((b) => [b.name, b.focused, b.modifiers])),
+    )
+    const todoCb = extractTestBlocks('test.todo("x", () => {\n  expect(true).toBe(true)\n})\nit.skip("y", namedFn)\nit.todo("z")\nxit("w")\n', "x.test.js")
+    check(
+      "testlayer/tr7: callback-bearing todo/skip registrations are executable while bodyless forms stay pending",
+      todoCb.blocks[0].pending === false && todoCb.blocks[0].extracted === true && todoCb.blocks[1].unresolved === true &&
+        todoCb.blocks[2].pending === true && todoCb.blocks[3].pending === true,
+      JSON.stringify(todoCb.blocks.map((b) => [b.name, b.pending, b.unresolved, b.extracted])),
+    )
     // PEP 701 format spec: # is literal, fill chars are not structural, nested fields recurse
     const specHash = extractTestBlocks('def test_x():\n    value = f"{x:#>10}"\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
     const specNested = extractTestBlocks('def test_x():\n    value = f"{x:{width}.{precision}}"\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
@@ -432,6 +446,45 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
+    const repo = join(dir, "testlayer-tr7-e2e")
+    mkdirSync(repo, { recursive: true })
+    execFileSync("git", ["init", "-q"], { cwd: repo })
+    writeFileSync(join(repo, "divcont.test.js"), 'it("x", () => {\n  const total = compute(items)\n    / count\n  expect(total).toBe(4)\n})\n')
+    writeFileSync(join(repo, "regexes.test.js"), 'it("x", () => {\n  const a = /[{(]/\n  const b = /[/*]/\n  if (setup) {\n    init()\n  }\n  /[//]/.test(input)\n  expect(a.test(input) && b.test(input)).toBe(true)\n})\n')
+    writeFileSync(join(repo, "todocb.test.js"), 'test.todo("x", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "test.js"), 'it("node-default-exact-name", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "foo-test.js"), 'it("node-affix", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "pytest-style.test.py"), 'def test_x():\n    assert True\n')
+    const scan = runCli([".", "--lang", "en"], repo)
+    check(
+      "testlayer/tr7-e2e: division continuation censorship is dead through the CLI",
+      !scan.out.includes("divcont.test.js"),
+      scan.out.slice(0, 800),
+    )
+    check(
+      "testlayer/tr7-e2e: valid regex forms produce no extraction degradation or false findings",
+      !scan.out.includes("regexes.test.js"),
+      scan.out.slice(0, 800),
+    )
+    check(
+      "testlayer/tr7-e2e: node todo callback executes so its tautology surfaces",
+      scan.out.split("\n").some((line) => line.includes("todocb.test.js") && line.includes("test/tautology")),
+      scan.out.slice(0, 800),
+    )
+    const tautLines = scan.out.split("\n").filter((line) => line.includes("test/tautology"))
+    check(
+      "testlayer/tr7-e2e: node-default exact and affix naming forms are scanned as test files",
+      tautLines.length === 3 && tautLines.some((line) => line.includes("foo-test.js")) && tautLines.some((line) => /(?:^|[\s/\\])test\.js/.test(line)),
+      JSON.stringify(tautLines).slice(0, 600),
+    )
+    check(
+      "testlayer/tr7-e2e: pytest-non-collected foo.test.py stays out of layer scope",
+      !scan.out.includes("pytest-style.test.py"),
+      scan.out.slice(0, 800),
+    )
+  }
+
+  {
     const attack = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/*unterminated'
     const statementRegex = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n'
     const terminated = 'it("real", () => {\n  expect(real()).toBe(1)\n});\n/[/*]/\nit("next", () => {\n  expect(next()).toBe(1)\n})\n'
@@ -444,10 +497,19 @@ export default async function ({ check, runCli, selfRoot, dir }) {
         detectJsBlankerDesync(templateEof)?.kind === "template" && detectJsBlankerDesync(regexEof)?.kind === "regex",
       JSON.stringify([detectJsBlankerDesync(attack), detectJsBlankerDesync(terminated), detectJsBlankerDesync(templateEof), detectJsBlankerDesync(regexEof)]),
     )
+    // TR7: `/` after call-close is division per ASI, so `/[/*]/` there is syntax-error input, desync honest
     check(
-      "testlayer/blanker-tr5: statement-position regex after block-close neither desyncs nor censors the following test",
-      detectJsBlankerDesync(statementRegex) === null && statementExt.failed === 0 && statementExt.blocks.length === 2,
+      "testlayer/blanker-tr7: pseudo-regex division position degrades as desync instead of censoring silently",
+      detectJsBlankerDesync(statementRegex)?.kind === "block-comment" && statementExt.blocks.length === 1,
       JSON.stringify({ desync: detectJsBlankerDesync(statementRegex), failed: statementExt.failed, blocks: statementExt.blocks.length }),
+    )
+    const innerBlockRegex = 'it("x", () => {\n  if (a) {\n    run()\n  }\n  /[/*]/.test(s)\n  expect(1).toBe(1)\n})\n'
+    const innerBlockExt = extractTestBlocks(innerBlockRegex, "x.test.js")
+    check(
+      "testlayer/blanker-tr7: statement-position regex after inner block-close neither desyncs nor censors",
+      detectJsBlankerDesync(innerBlockRegex) === null && innerBlockExt.failed === 0 && innerBlockExt.blocks.length === 1 &&
+        checkTestFile("x.test.js", innerBlockRegex).every((f) => f.rule !== "test/no-assertion"),
+      JSON.stringify({ desync: detectJsBlankerDesync(innerBlockRegex), failed: innerBlockExt.failed, blocks: innerBlockExt.blocks.length }),
     )
     const divisionLines = 'it("x", () => {\n  const total = compute(items)\n  expect(total / count / divisor).toBe(4)\n})\n'
     const divisionExt = extractTestBlocks(divisionLines, "x.test.js")
@@ -455,6 +517,33 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       "testlayer/blanker-tr5: in-expression division chains keep extraction structural",
       divisionExt.failed === 0 && divisionExt.blocks.length === 1 && checkTestFile("x.test.js", divisionLines).every((f) => f.rule !== "test/no-assertion"),
       JSON.stringify({ failed: divisionExt.failed, blocks: divisionExt.blocks.length }),
+    )
+    // TR7 canonical: division continuation lines inside successfully extracted bodies must never be blanked
+    const divisionContinuation = 'it("x", () => {\n  const total = compute(items)\n    / count\n    / divisor\n  expect(total).toBe(4)\n})\n'
+    const divContScan = blankJsCommentsStrings(divisionContinuation)
+    const divContExt = extractTestBlocks(divisionContinuation, "x.test.js")
+    check(
+      "testlayer/blanker-tr7: division continuation lines inside bodies are never censored",
+      divContScan.includes("/ count") && divContScan.includes("/ divisor") && divContScan.includes("expect(total)") &&
+        divContExt.failed === 0 && divContExt.blocks.length === 1 && divContExt.blocks[0].extracted === true &&
+        checkTestFile("x.test.js", divisionContinuation).length === 0,
+      JSON.stringify({ scan: divContScan.slice(0, 200), failed: divContExt.failed, blocks: divContExt.blocks.length }),
+    )
+    const keywordRegex = 'it("x", () => {\n  const f = () => /ab/.test(s)\n  const g = typeof /cd/\n  switch (x) {\n    case /ef/.test(y):\n      expect(1).toBe(1)\n  }\n})\n'
+    const keywordExt = extractTestBlocks(keywordRegex, "x.test.js")
+    check(
+      "testlayer/blanker-tr7: regexes after return-position keywords and case blank without breaking extraction",
+      detectJsBlankerDesync(keywordRegex) === null && keywordExt.failed === 0 && keywordExt.blocks.length === 1 &&
+        !blankJsCommentsStrings(keywordRegex).includes("ab") && !blankJsCommentsStrings(keywordRegex).includes("cd"),
+      JSON.stringify({ desync: detectJsBlankerDesync(keywordRegex), failed: keywordExt.failed }),
+    )
+    const mixed = 'it("x", () => {\n  const re = /[{(]/\n  const ratio = width / height / scale\n  expect(re.test(s) && ratio > 0).toBe(true)\n})\n'
+    const mixedExt = extractTestBlocks(mixed, "x.test.js")
+    check(
+      "testlayer/blanker-tr7: regex and division mixing in one body keeps extraction intact",
+      mixedExt.failed === 0 && mixedExt.blocks.length === 1 && detectJsBlankerDesync(mixed) === null &&
+        checkTestFile("x.test.js", mixed).length === 0,
+      JSON.stringify({ failed: mixedExt.failed, blocks: mixedExt.blocks.length }),
     )
   }
 
@@ -550,7 +639,7 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     const scan = runCli([".", "--lang", "en"], repo)
     check("testlayer/coverage: signal-bearing unextracted file surfaces scan warning", scan.out.includes("test-unextracted"), scan.out.slice(0, 300))
     check("testlayer/coverage: EOF-unterminated template desync surfaces as degradation", scan.out.includes("test-blanker-desync") && scan.out.includes("censorfirst.test.js"), scan.out.slice(0, 500))
-    check("testlayer/coverage: statement-position regex no longer censors the following test", scan.out.split("\n").some((line) => line.includes("selfcensor.test.js") && line.includes("test/tautology")), scan.out.slice(0, 800))
+    check("testlayer/coverage: syntax-error pseudo-regex in division position degrades visibly as desync", scan.out.includes("test-blanker-desync") && scan.out.includes("selfcensor.test.js"), scan.out.slice(0, 800))
     check("testlayer/coverage: executable named and factory callbacks surface as unresolved coverage", scan.out.includes("test-unresolved-blocks") && scan.out.includes("named.test.js"), scan.out.slice(0, 500))
     check("testlayer/coverage: extraction failures name their files", scan.out.includes("test-extraction-failed") && scan.out.includes("broken.test.js"), scan.out.slice(0, 500))
     check(
@@ -574,7 +663,7 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     const stats = analyzeTestFiles(files, repo, {})
     check(
       "testlayer/coverage-stats: extracted blocks exclude pending and unresolved callback forms",
-      stats.coverage.testFiles === 7 && stats.coverage.extractedBlocks === 2 && stats.coverage.pendingBlocks === 4 && stats.coverage.unresolvedBlocks === 2,
+      stats.coverage.testFiles === 7 && stats.coverage.extractedBlocks === 1 && stats.coverage.pendingBlocks === 4 && stats.coverage.unresolvedBlocks === 2,
       JSON.stringify(stats.coverage),
     )
     check(
@@ -584,7 +673,7 @@ export default async function ({ check, runCli, selfRoot, dir }) {
         stats.coverage.failedBlockFiles.some((f) => f.rel === "broken.test.js" && f.count === 1) &&
         stats.coverage.unresolvedBlockFiles.some((f) => f.rel === "named.test.js" && f.count === 2) &&
         stats.coverage.desyncedFiles.some((f) => f.rel === "censorfirst.test.js" && f.kind === "template") &&
-        !stats.coverage.desyncedFiles.some((f) => f.rel === "selfcensor.test.js"),
+        stats.coverage.desyncedFiles.some((f) => f.rel === "selfcensor.test.js" && f.kind === "block-comment"),
       JSON.stringify(stats.coverage),
     )
     execFileSync("git", ["add", "."], { cwd: repo })

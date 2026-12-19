@@ -640,10 +640,14 @@ const JS_SIGNAL_RE = /(?<![\w.])(?:it|test|describe|context|specify|suite)(?:\s*
 const JS_RAW_SIGNAL_RE = /^\s*(?:it|test|describe|context|specify|suite)(?:\s*\??\s*\.\s*\w+)*\s*(?:\?\s*\.\s*)?\(|^\s*globalThis\s*(?:\?\s*)?\.\s*(?:it|test|describe|context|specify|suite)(?![\w$])|^\s*import\b[^\n]*\bfrom\s*['"](?:vitest|jest|mocha|ava|node:test)['"]|^\s*(?:const|let|var)\b[^\n]*require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/m
 const PY_SIGNAL_RE = /^\s*(?:def\s+test_|class\s+Test|import\s+pytest|from\s+pytest|import\s+unittest)/m
 
+// blanking wipes string literals, so import signals match raw text — censorship there breaks the import
+const JS_IMPORT_SIGNAL_RE = /(?:^|\n)\s*import\b[^\n]*\bfrom\s*['"](?:vitest|jest|mocha|ava|node:test)['"]|(?:^|\n)\s*(?:const|let|var)\b[^\n]*require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/
+
 function runnerSignals(text, lang) {
   const signalText = lang === "py" ? blankPyCommentsStrings(text) : blankJsCommentsStrings(text)
   const re = lang === "py" ? PY_SIGNAL_RE : JS_SIGNAL_RE
-  return { blanked: re.test(signalText), raw: lang === "py" ? re.test(text) : JS_RAW_SIGNAL_RE.test(text) }
+  const importSignal = lang !== "py" && JS_IMPORT_SIGNAL_RE.test(text)
+  return { blanked: re.test(signalText) || importSignal, raw: lang === "py" ? re.test(text) : JS_RAW_SIGNAL_RE.test(text) }
 }
 
 export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null, scanContext = null } = {}) {

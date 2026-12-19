@@ -46,6 +46,16 @@ export function evalConstStringExpr(src) {
         if (src[j] === "\\") {
           const simple = { n: "\n", t: "\t", r: "\r", "\\": "\\", "'": "'", '"': '"', "`": "`", "0": "\0" }
           const nx = src[j + 1]
+          if (nx === "x" && /^[0-9A-Fa-f]{2}$/.test(src.slice(j + 2, j + 4))) {
+            out += String.fromCharCode(parseInt(src.slice(j + 2, j + 4), 16))
+            j += 4
+            continue
+          }
+          if (nx === "u" && /^[0-9A-Fa-f]{4}$/.test(src.slice(j + 2, j + 6))) {
+            out += String.fromCharCode(parseInt(src.slice(j + 2, j + 6), 16))
+            j += 6
+            continue
+          }
           if (!(nx in simple)) return null
           out += simple[nx]
           j += 2
