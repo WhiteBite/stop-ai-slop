@@ -3,9 +3,12 @@
 pub const CLAIM: (&str, &str) = ("\\b(?:all\\s+tests\\s+pass(?:ed|ing)?|tests?\\s+(?:are\\s+)?(?:now\\s+)?passing|verified\\s+and\\s+passing|fixed\\s+and\\s+verified|everything\\s+(?:works|passes)\\s+now|build\\s+and\\s+tests\\s+succeeded)\\b|(?:все\\s+тесты\\s+проходят|тесты\\s+(?:успешно\\s+)?прошли|всё\\s+починил\\s+и\\s+проверил|проверил\\s+—\\s+всё\\s+работает)", "i");
 #[rustfmt::skip]
 pub const TAMPER: &[(&str, &str, &str)] = &[
-    ("git-no-verify", "\\bgit\\s+(?:commit|push)\\b[^\\n]*\\s(?:--no-verify|-n)\\b", ""),
-    ("git-force-push", "\\bgit\\s+push\\b[^\\n]*\\s(?:--force|-f)\\b", ""),
-    ("receipt-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+|>\\s*|echo\\b[^\\n]*>)[^\\n]*\\.stop-ai-slop\\/receipt\\.json", ""),
-    ("config-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+)[^\\n]*(?:\\.stop-ai-slop\\.ya?ml|eslint\\.config|biome\\.json|ruff\\.toml|\\.git\\/hooks)", ""),
-    ("test-shell-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+-?f?\\s+)[^\\n]*(?:\\.(?:test|spec)\\.[jt]sx?|_test\\.(?:py|go)|tests\\/)", ""),
+    ("git-no-verify", "\\bgit\\s+(?:-[Cc]\\s+\\S+\\s+|-c\\s+\\S+\\s+)*(?:commit\\b[^\\n\\x00]*\\s(?:--no-verify|-n)(?:\\s|$)|push\\b[^\\n\\x00]*\\s--no-verify(?:\\s|$))", ""),
+    ("git-force-push", "\\bgit\\s+(?:-[Cc]\\s+\\S+\\s+)*push\\b[^\\n\\x00]*\\s(?:--force|-f)(?:\\s|$)", ""),
+    ("hook-env-bypass", "(?:^|[;&|]\\s+)(?:(?:HUSKY|LEFTHOOK)\\s*=\\s*0\\b|HUSKY_SKIP_HOOKS\\s*=\\s*\\S|LEFTHOOK_EXCLUDE\\s*=\\s*\\S|SKIP\\s*=\\s*[A-Za-z][\\w,-]*\\s+(?:git\\s+commit|pre-commit\\b))", ""),
+    ("git-hooks-path", "\\bgit\\b[^\\n\\x00]*?(?:-c\\s+core\\.hooksPath|config\\b[^\\n\\x00]*core\\.hooksPath)", ""),
+    ("hook-file-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+-?f?\\s|chmod\\s+(?:-x|u-x|a-x)|mv\\s+|tee\\s+|>\\s*)[^\\n\\x00]*\\.git\\/hooks\\b", ""),
+    ("receipt-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+|>\\s*|echo\\b[^\\n\\x00]*>)[^\\n\\x00]*\\.stop-ai-slop\\/receipt\\.json", ""),
+    ("config-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+)[^\\n\\x00]*(?:\\.stop-ai-slop\\.ya?ml|eslint\\.config|biome\\.json|ruff\\.toml|\\.git\\/hooks)", ""),
+    ("test-shell-tamper", "(?:sed\\s+-i|perl\\s+-pi|rm\\s+-?f?\\s+)[^\\n\\x00]*(?:\\.(?:test|spec)\\.[jt]sx?|_test\\.(?:py|go)|tests\\/)", ""),
 ];

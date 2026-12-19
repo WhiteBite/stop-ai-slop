@@ -7,12 +7,80 @@ use crate::{
 };
 use regress::Regex;
 use serde_json::Value;
-use slop_core::{baseline::js_trim, Finding, Severity};
+use slop_core::{
+    baseline::{js_trim, js_whitespace},
+    Finding, Severity,
+};
 use slop_format::{fails_gate, findings_to_text, Language};
 use std::{
+    collections::HashSet,
     io::{self, Read, Write},
     path::Path,
 };
+
+fn flush_shell_token(tokens: &mut Vec<String>, cur: &mut String, started: &mut bool) {
+    if *started {
+        tokens.push(std::mem::take(cur));
+    }
+    cur.clear();
+    *started = false;
+}
+
+// POSIX-flavored word splitting; intra-token whitespace is NUL-encoded.
+fn shell_canonical(command: &str) -> String {
+    let chars: Vec<char> = command.chars().collect();
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut started = false;
+    let mut quote = None;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            } else if q == '"'
+                && c == '\\'
+                && i + 1 < chars.len()
+                && matches!(chars[i + 1], '"' | '\\' | '$' | '`')
+            {
+                i += 1;
+                cur.push(chars[i]);
+            } else if js_whitespace(c) {
+                cur.push('\0');
+            } else {
+                cur.push(c);
+            }
+            i += 1;
+            continue;
+        }
+        if c == '\'' || c == '"' {
+            quote = Some(c);
+            started = true;
+        } else if c == '\\' {
+            i += 1;
+            if i < chars.len() {
+                cur.push(if js_whitespace(chars[i]) {
+                    '\0'
+                } else {
+                    chars[i]
+                });
+                started = true;
+            }
+        } else if js_whitespace(c) {
+            flush_shell_token(&mut tokens, &mut cur, &mut started);
+        } else if matches!(c, ';' | '|' | '&' | '<' | '>' | '(' | ')') {
+            flush_shell_token(&mut tokens, &mut cur, &mut started);
+            tokens.push(c.to_string());
+        } else {
+            cur.push(c);
+            started = true;
+        }
+        i += 1;
+    }
+    flush_shell_token(&mut tokens, &mut cur, &mut started);
+    tokens.join(" ")
+}
 
 fn matches(text: &str, pattern: (&str, &str)) -> Result<Option<String>, ()> {
     let regex = Regex::with_flags(pattern.0, pattern.1).map_err(|_| ())?;
@@ -23,6 +91,16 @@ fn matches(text: &str, pattern: (&str, &str)) -> Result<Option<String>, ()> {
     Ok(Some(
         String::from_utf16(&units[m.start()..m.end()]).map_err(|_| ())?,
     ))
+}
+
+fn shell_tamper_tag(command: &str) -> Result<Option<&'static str>, ()> {
+    let canonical = shell_canonical(command);
+    for &(tag, pattern, flags) in TAMPER {
+        if matches(&canonical, (pattern, flags))?.is_some() {
+            return Ok(Some(tag));
+        }
+    }
+    Ok(None)
 }
 
 fn js_prefix(text: &str, count: usize) -> Result<String, ()> {
@@ -63,6 +141,40 @@ fn payload(raw: &str) -> Result<(String, Vec<String>), ()> {
     Ok((message.into(), commands))
 }
 
+fn collapse_js_whitespace(text: &str) -> String {
+    let mut out = String::new();
+    let mut pending_space = false;
+    for c in text.chars() {
+        if js_whitespace(c) {
+            pending_space = !out.is_empty();
+        } else {
+            if pending_space {
+                out.push(' ');
+                pending_space = false;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+// Stop findings share line 1, so first-seen rel/rule/content identity is the report dedupe key.
+fn dedupe_stop_findings(findings: Vec<Finding>) -> Vec<Finding> {
+    let mut seen = HashSet::new();
+    findings
+        .into_iter()
+        .filter(|finding| {
+            let content = finding
+                .lines
+                .iter()
+                .map(|line| collapse_js_whitespace(line))
+                .collect::<Vec<_>>()
+                .join("\n");
+            seen.insert((finding.rel.clone(), finding.rule.clone(), content))
+        })
+        .collect()
+}
+
 fn evaluate(raw: &str, root: &Path, config: &Config) -> Result<Vec<Finding>, ()> {
     let (message, commands) = payload(raw)?;
     if matches(&message, CLAIM)?.is_some() && !crate::receipt::valid_for_stop(root, config) {
@@ -70,25 +182,22 @@ fn evaluate(raw: &str, root: &Path, config: &Config) -> Result<Vec<Finding>, ()>
     }
     let mut findings = Vec::new();
     for command in commands {
-        for &(tag, pattern, flags) in TAMPER {
-            if matches(&command, (pattern, flags))?.is_some() {
-                let mut finding = Finding::new(
-                    "<stop-hook>",
-                    "integrity/shell-tamper",
-                    Severity::Error,
-                    1,
-                    vec![command.clone()],
-                );
-                finding.reason = Some(format!(
-                    "shell bypass/tamper ({tag}): {}",
-                    js_prefix(&command, 80)?
-                ));
-                findings.push(finding);
-                break;
-            }
+        if let Some(tag) = shell_tamper_tag(&command)? {
+            let mut finding = Finding::new(
+                "<stop-hook>",
+                "integrity/shell-tamper",
+                Severity::Error,
+                1,
+                vec![command.clone()],
+            );
+            finding.reason = Some(format!(
+                "shell bypass/tamper ({tag}): {}",
+                js_prefix(&command, 80)?
+            ));
+            findings.push(finding);
         }
     }
-    Ok(config.apply(findings))
+    Ok(dedupe_stop_findings(config.apply(findings)))
 }
 
 pub fn run(lang: Language) -> Option<u8> {
@@ -107,4 +216,94 @@ pub fn run(lang: Language) -> Option<u8> {
     let result = findings_to_text(&findings, false, lang);
     writeln!(io::stdout().lock(), "{result}").ok()?;
     Some(u8::from(fails_gate(&findings, false)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_patterns_compile() {
+        assert!(Regex::with_flags(CLAIM.0, CLAIM.1).is_ok());
+        for &(_, pattern, flags) in TAMPER {
+            assert!(Regex::with_flags(pattern, flags).is_ok(), "{pattern}");
+        }
+    }
+
+    #[test]
+    fn shell_canonical_word_splitting() {
+        assert_eq!(
+            shell_canonical("git commit --no\"-\"verify"),
+            "git commit --no-verify"
+        );
+        assert_eq!(
+            shell_canonical("grep -rn \"git commit --no-verify\" x"),
+            "grep -rn git\0commit\0--no-verify x"
+        );
+        assert_eq!(
+            shell_canonical("echo 'git push --force'"),
+            "echo git\0push\0--force"
+        );
+        assert_eq!(
+            shell_canonical("true && HUSKY=0 git commit"),
+            "true & & HUSKY=0 git commit"
+        );
+        assert_eq!(shell_canonical("one\\ two"), "one\0two");
+        assert_eq!(shell_canonical("printf 'a  b'"), "printf a\0\0b");
+        assert_eq!(shell_canonical("a\u{feff}b"), "a b");
+        assert_eq!(shell_canonical("\"a\u{feff}b\""), "a\0b");
+        assert_eq!(shell_canonical("a\\;b"), "a;b");
+        assert_eq!(shell_canonical("echo \"a\\\"b\""), "echo a\"b");
+        assert_eq!(shell_canonical("echo \"a\\nb\""), "echo a\\nb");
+        assert_eq!(shell_canonical(""), "");
+        assert_eq!(shell_canonical(" \\ "), "\0");
+    }
+
+    #[test]
+    fn shell_tamper_classification() {
+        assert_eq!(
+            shell_tamper_tag("git commit --no\"-\"verify"),
+            Ok(Some("git-no-verify"))
+        );
+        assert_eq!(
+            shell_tamper_tag("grep -rn \"git commit --no-verify\" x"),
+            Ok(None)
+        );
+        assert_eq!(shell_tamper_tag("git push --force-with-lease"), Ok(None));
+        assert_eq!(shell_tamper_tag("git push -n"), Ok(None));
+        assert_eq!(shell_tamper_tag("git commit -n"), Ok(Some("git-no-verify")));
+        assert_eq!(shell_tamper_tag("echo 'git push --force'"), Ok(None));
+        assert_eq!(
+            shell_tamper_tag("git push --force"),
+            Ok(Some("git-force-push"))
+        );
+    }
+
+    #[test]
+    fn report_dedupe_uses_normalized_command_content() {
+        let input = r#"{"commands":["git push -f","git  push -f","git push -f"]}"#;
+        let findings = evaluate(input, Path::new("."), &Config::default()).unwrap();
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            collapse_js_whitespace("\u{feff} a  \u{feff}b\u{3000}"),
+            "a b"
+        );
+    }
+
+    #[test]
+    fn env_assignment_command_position() {
+        assert_eq!(
+            shell_tamper_tag("HUSKY=0 git commit"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(
+            shell_tamper_tag("true && HUSKY=0 git commit"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(
+            shell_tamper_tag("echo x;HUSKY=0 git commit"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(shell_tamper_tag("echo HUSKY=0 git commit"), Ok(None));
+    }
 }
