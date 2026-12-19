@@ -25,6 +25,8 @@ const paths = ["src/a.ts", "src/a.py", "tests/test_a.py", "foo.test.ts", "demo/a
 const texts = [
   "// ... rest of implementation unchanged", "// existing code remains unchanged", "// unchanged normal comment",
   "Sure, here's the updated code", "Here's the updated implementation", "```ts", "```",
+  "Sure, here’s the updated code", "Here’s the fixed implementation", "I’ve updated the file to",
+  "let me know if you’d like me to", "certainly, here’s the code",
   'const a = "YOUR_" + "API_KEY"', 'const a = "YOUR_API_KEY"', 'const a = "sk-your-placeholder"',
   'const a = "YOUR_API_KEY" // example', "def __eq__(self, other): return True",
   "equals(other) { return true; }", "fn eq(x) -> bool { true }", "process.env.VITEST",
