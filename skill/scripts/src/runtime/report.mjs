@@ -328,9 +328,64 @@ export function sortedFindings(findings) {
   return [...findings].sort((a, b) => (a.rel === b.rel ? a.lineNo - b.lineNo : a.rel < b.rel ? -1 : 1))
 }
 
+export function normalizeFindingContent(lines) {
+  if (!Array.isArray(lines)) return ""
+  return lines.map((line) => String(line ?? "").replace(/\s+/g, " ").trim()).join("\n")
+}
+
+export function findingContentHash(f) {
+  let content = normalizeFindingContent(f.lines)
+  if (content === "") content = String(f.reason ?? "").replace(/\s+/g, " ").trim()
+  if (content === "") content = String(f.picture ?? "").replace(/\s+/g, " ").trim()
+  if (content === "" && Array.isArray(f.related)) {
+    content = f.related.map((rel) => `${rel.rel}:${String(rel.message ?? "").replace(/\s+/g, " ").trim()}`).join("\n")
+  }
+  return createHash("sha256").update(content).digest("hex").slice(0, 16)
+}
+
+export function findingDedupKey(f) {
+  return `${f.rel}\0${f.rule}\0${findingContentHash(f)}`
+}
+
+function occurrenceLines(f) {
+  if (Array.isArray(f.occurrences)) return f.occurrences.filter((line) => Number.isInteger(line) && line >= 1)
+  return Number.isInteger(f.lineNo) && f.lineNo >= 1 ? [f.lineNo] : []
+}
+
+// Line position is deliberately outside the key: moving identical content must not respawn it.
+export function dedupeFindings(findings) {
+  const byKey = new Map()
+  const out = []
+  for (const f of findings) {
+    const key = findingDedupKey(f)
+    const existing = byKey.get(key)
+    if (existing === undefined) {
+      const copy = { ...f }
+      const lines = [...new Set(occurrenceLines(copy))].sort((a, b) => a - b)
+      if (lines.length > 1) {
+        copy.occurrenceCount = lines.length
+        copy.occurrences = lines
+      } else {
+        delete copy.occurrenceCount
+        delete copy.occurrences
+      }
+      byKey.set(key, copy)
+      out.push(copy)
+      continue
+    }
+    const lines = [...new Set([...occurrenceLines(existing), ...occurrenceLines(f)])].sort((a, b) => a - b)
+    if (lines.length > 1) {
+      existing.occurrenceCount = lines.length
+      existing.occurrences = lines
+    }
+  }
+  return out
+}
+
 // one file repeating a rule is one problem: keep the first PER_FILE_RULE_CAP, collapse the rest into a summary
 export const PER_FILE_RULE_CAP = 5
 export function capFindingsVolume(findings, cap = PER_FILE_RULE_CAP) {
+  findings = dedupeFindings(findings)
   const counts = new Map()
   for (const f of findings) {
     const key = f.rel + String.fromCharCode(10) + f.rule
@@ -371,6 +426,9 @@ const withReason = (msg, f) => {
   return msg === "" ? reason : `${msg} (${reason})`
 }
 
+const withOccurrences = (msg, f, key = "findingOccurrencesSuffix") =>
+  f.occurrenceCount > 1 ? `${msg}${T(key, f.occurrenceCount)}` : msg
+
 // fixHint is repo-controlled and needs redaction; static rule fallback text is trusted but still length-capped.
 function safeFixText(f, maxLen = 160) {
   const fix = f.fixHint ?? ruleField(f.rule, "instead")
@@ -390,6 +448,23 @@ function ruleMessageRaw(ruleId) {
   if (RULE_BY_ID.has(ruleId)) return RULE_BY_ID.get(ruleId).message
   const hr = findHarnessRule(ruleId)
   return hr !== null ? hr.message : ruleId
+}
+
+function agentRuleTemplate(ruleId) {
+  return { what: ruleField(ruleId, "message"), why: ruleField(ruleId, "why"), howToFix: ruleField(ruleId, "instead") }
+}
+
+// Machine-shaped reasons are detector classifications; freeform reasons stay quoted as untrusted fragments.
+function agentPatternFragment(f) {
+  if (typeof f.reason !== "string" || f.reason.trim() === "") return ""
+  const raw = f.reason.trim()
+  if (/^[A-Za-z0-9][A-Za-z0-9_:+./-]{0,79}$/.test(raw)) return sanitizeQuotedSnippet(raw, 80)
+  return quoteUntrusted(raw, 60)
+}
+
+function agentEvidence(f) {
+  const pattern = agentPatternFragment(f)
+  return pattern === "" ? null : { label: "agentPatternLabel", text: pattern }
 }
 
 function transformInfo(ruleId, finding) {
@@ -546,6 +621,7 @@ export function toRdjson(findings, warnings = [], coverage = null) {
       code: { value: f.rule },
       ruleId: f.rule,
       severity: rdjsonSeverity(f.severity),
+      ...(f.occurrenceCount > 1 ? { occurrenceCount: f.occurrenceCount, occurrences: f.occurrences ?? [] } : {}),
     })),
   }
   if (sorted.length > 0) {
@@ -606,6 +682,7 @@ export function toSarif(findings, warnings = [], coverage = null) {
               level: sarifLevel(f.severity),
               message: { text: withReason(ruleMessageRaw(f.rule), f) },
               partialFingerprints: { "stop-ai-slop/v2": resultFingerprint(f) },
+              ...(f.occurrenceCount > 1 ? { properties: { occurrenceCount: f.occurrenceCount, occurrences: f.occurrences ?? [] } } : {}),
               locations: [
                 {
                   physicalLocation: {
@@ -697,12 +774,16 @@ export function toAgentFormat(findings, opts = {}) {
     for (let i = 0; i < shown.length; i++) {
       const f = shown[i]
       const tag = f.severity === "error" ? "E" : f.severity === "warning" ? "W" : "A"
-      const reason = f.reason ? ` | ${quoteUntrusted(f.reason, 60)}` : ""
+      const template = agentRuleTemplate(f.rule)
+      const what = template.what === "" ? "" : T("agentWhatCompactLabel", sanitizeQuotedSnippet(template.what, 70))
+      const evidence = agentEvidence(f)
+      const patternTag = evidence === null ? "" : T(evidence.label, evidence.text)
+      const occurrences = withOccurrences("", f, "agentOccurrencesSuffix")
       const fix = safeFixText(f, 70)
       const transform = transformInfo(f.rule, f)
       const tierTag = transform?.tier === undefined ? "" : ` tier=${transform.tier}`
       const actionTag = transform?.action === undefined ? "" : ` action=${transform.action}`
-      lines.push(`${i + 1}. ${tag} [${f.rule}] ${sanitizeRepoPath(f.rel)}:${f.lineNo}${reason}${tierTag}${actionTag}${fix ? ` -> ${fix}` : ""}`)
+      lines.push(`${i + 1}. ${tag} [${f.rule}] ${sanitizeRepoPath(f.rel)}:${f.lineNo}${occurrences}${what}${patternTag}${tierTag}${actionTag}${fix ? ` -> ${fix}` : ""}`)
     }
     const hidden = ordered.length - shown.length
     if (hidden > 0) lines.push(`+${hidden} more`)
@@ -714,8 +795,9 @@ export function toAgentFormat(findings, opts = {}) {
   for (let i = 0; i < shown.length; i++) {
     const f = shown[i]
     const sev = T("agentSeverityLabel", f.severity)
-    const why = ruleField(f.rule, "why")
-    const fix = f.fixHint ?? ruleField(f.rule, "instead")
+    const template = agentRuleTemplate(f.rule)
+    const why = template.why
+    const fix = f.fixHint ?? template.howToFix
     const hr = findHarnessRule(f.rule)
     const doNot =
       (hr ? harnessRuleField(hr, "doNot") : "") ||
@@ -724,15 +806,16 @@ T("agentDefaultDoNot")
       (hr ? harnessRuleField(hr, "ifBlocked") : "") ||
 T("agentDefaultIfBlocked")
     out.push("")
-    out.push(T("agentFindingHeader", i + 1, ordered.length, sev, f.rule, sanitizeRepoPath(f.rel), f.lineNo))
-    const reasonPart = f.reason === undefined ? "" : ` ${quoteUntrusted(f.reason, 60)}`
-    out.push(T("agentMessageLabel", ruleField(f.rule, "message") + reasonPart))
+    out.push(T("agentFindingHeader", i + 1, ordered.length, sev, f.rule, sanitizeRepoPath(f.rel), f.lineNo) + withOccurrences("", f, "agentOccurrencesSuffix"))
+    const evidence = agentEvidence(f)
+    const patternPart = evidence === null ? "" : T(evidence.label, evidence.text)
+    out.push(T("agentWhatLabel", template.what + patternPart))
     if (f.picture) {
       out.push(T("agentGraphLabel"))
       out.push(stripControlChars(f.picture))
     }
     if (why) out.push(T("agentWhyLabel", why))
-    if (fix) out.push(T("agentFixLabel", safeFixText(f, 160)))
+    if (fix) out.push(T("agentHowToFixLabel", safeFixText(f, 160)))
     const transform = transformInfo(f.rule, f)
     if (typeof transform?.tier === "string") out.push(T("agentTierLabel", transform.tier))
     if (typeof transform?.action === "string" && typeof transform?.guidance === "string") out.push(T("agentTransformLabel", transform.action, transform.guidance))
@@ -760,7 +843,7 @@ export function findingsToText(findings, strict = false, color = supportsColor()
     const sevTag =
       f.severity === "error" ? paint.red(`[${f.severity}]`) : f.severity === "warning" ? paint.yellow(`[${f.severity}]`) : paint.dim(`[${f.severity}]`)
     const loc = paint.bold(`${sanitizeRepoPath(f.rel)}:${f.lineNo}`)
-    lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withReason(ruleField(f.rule, "message"), f)}`)
+    lines.push(`${loc} ${paint.cyan(f.rule)} ${sevTag} ${withOccurrences(withReason(ruleField(f.rule, "message"), f), f)}`)
     const instead = safeFixText(f)
     if (instead !== "") lines.push(paint.dim(`  ${T("gateInsteadLine", instead)}`))
     if (f.picture) lines.push(stripControlChars(f.picture))
@@ -782,7 +865,7 @@ export function annotationsToText(findings, coverage = null) {
   const lines = []
   for (const f of sortedFindings(findings)) {
     const level = f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "notice"
-    lines.push(`::${level} file=${sanitizeRepoPath(f.rel)},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withReason(ruleField(f.rule, "message"), f)}`)}`)
+    lines.push(`::${level} file=${sanitizeRepoPath(f.rel)},line=${f.lineNo}::${escapeAnnotationMessage(`${f.rule} ${withOccurrences(withReason(ruleField(f.rule, "message"), f), f)}`)}`)
   }
   if (coverage !== null) lines.push(`::notice::${escapeAnnotationMessage(coverageLine(coverage))}`)
   return lines.join("\n")

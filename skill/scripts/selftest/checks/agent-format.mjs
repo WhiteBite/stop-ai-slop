@@ -20,14 +20,14 @@ export default async function ({ check, runCli, dir }) {
   setLang(prevLang)
 
   check(
-    "agent-format-contract: --format agent содержит FAIL, WHY/FIX/DO NOT/IF BLOCKED и кап 5 находок",
+    "agent-format-contract: --format agent содержит FAIL, WHY/HOW-TO-FIX/DO NOT/IF BLOCKED и кап 5 находок",
     agentOut.includes("STOP-AI-SLOP HARNESS [FAIL]") &&
       agentOut.includes("[1/8] ERROR") &&
       agentOut.includes("[5/8]") &&
       !agentOut.includes("[6/8]") &&
       agentOut.includes("+3 more finding(s) hidden") &&
       agentOut.includes("WHY:") &&
-      agentOut.includes("FIX:") &&
+      agentOut.includes("HOW-TO-FIX:") &&
       agentOut.includes("DO NOT:") &&
       agentOut.includes("IF BLOCKED:") &&
       !/\x1b\[/.test(agentOut),

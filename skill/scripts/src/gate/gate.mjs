@@ -9,7 +9,7 @@ import { gitToplevel, scanProfile, scanRel } from "../runtime/git.mjs"
 import { recordBlock, recordPass } from "./spinner.mjs"
 import { checkIntegrityFile } from "../integrity/checks.mjs"
 import { checkRulesBackdoorFile, isSupplyChainTarget } from "../integrity/security.mjs"
-import { sanitizeRepoPath, sanitizeLinesUntrusted, UNTRUSTED_BEGIN, UNTRUSTED_END } from "../runtime/report.mjs"
+import { dedupeFindings, sanitizeRepoPath, sanitizeLinesUntrusted, UNTRUSTED_BEGIN, UNTRUSTED_END } from "../runtime/report.mjs"
 import { checkUiFile, isUiFile } from "../layers/ui/checks.mjs"
 import { loadProjectDesignContext } from "../layers/ui/tokens.mjs"
 import { UI_RULES } from "../layers/ui/rules.mjs"
@@ -138,9 +138,11 @@ export function locateViolations(violations, lineNos) {
   return violations.map((v) => ({ ...v, lineNo: lineNos[v.lineNo - 1] ?? v.lineNo }))
 }
 export function formatFindings(filePath, violations, prefix = "comment-gate") {
+  violations = dedupeFindings(violations)
   const safePath = sanitizeRepoPath(filePath)
   const blocks = violations.map((v) => {
-    const at = v.lineNo === null || v.lineNo === undefined ? safePath : `${safePath}:${v.lineNo}`
+    const occurrence = v.occurrenceCount > 1 ? T("agentOccurrencesSuffix", v.occurrenceCount) : ""
+    const at = (v.lineNo === null || v.lineNo === undefined ? safePath : `${safePath}:${v.lineNo}`) + occurrence
     const hr = findHarnessRule(v.rule)
     const instead = hr !== null ? harnessRuleField(hr, "instead") : (rt(v.rule, "instead") ?? "")
     const rawLines = Array.isArray(v.lines) ? v.lines : []

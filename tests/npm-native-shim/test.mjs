@@ -17,7 +17,9 @@ assert.equal(meta.bin["stop-ai-slop"], "bin/stop-ai-slop.mjs", "bin entry must b
 const pkg = join(dir, "node_modules", "stop-ai-slop")
 mkdirSync(join(pkg, "bin"), { recursive: true })
 mkdirSync(join(pkg, "skill", "scripts"), { recursive: true })
+mkdirSync(join(pkg, "skill", "scripts", "src", "gate"), { recursive: true })
 copyFileSync(join(root, "bin", "stop-ai-slop.mjs"), join(pkg, "bin", "stop-ai-slop.mjs"))
+copyFileSync(join(root, "skill", "scripts", "src", "gate", "hook-delegation.mjs"), join(pkg, "skill", "scripts", "src", "gate", "hook-delegation.mjs"))
 writeFileSync(join(pkg, "skill", "scripts", "scan.mjs"), [
   'const i = process.argv.indexOf("--exit-code")',
   'if (i !== -1) process.exit(Number(process.argv[i + 1]))',

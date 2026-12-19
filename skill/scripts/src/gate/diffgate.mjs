@@ -6,7 +6,7 @@ import { parseDirective } from "../layers/shared/suppression.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
 import { applyRuleConfig, configOptions } from "../runtime/config.mjs"
 import { loadBaseline } from "../baseline.mjs"
-import { createScanCoverage, failsGate, mergeTestCoverage, noteFileScanned, noteFileSkipped, printFindings } from "../runtime/report.mjs"
+import { createScanCoverage, dedupeFindings, failsGate, findingDedupKey, mergeTestCoverage, noteFileScanned, noteFileSkipped, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { consecutiveRuns, generatedVisible, parseUnifiedDiff, scanProfile } from "../runtime/git.mjs"
 import { loadMergedImportFindings } from "../ops/import.mjs"
@@ -77,6 +77,14 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     const postImage = diskLines === null ? null : postImageSuppressions(diskLines, profile)
     const fallbackIds = fileSuppressIds(lines.map((l) => l.text), profile, "legacy", true)
     const fileIds = postImage !== null && postImage.fileScoped !== null ? postImage.fileScoped : fallbackIds
+    const addedLineNos = new Set(lines.map((l) => l.lineNo))
+    const outsideKeys = new Set()
+    if (diskLines !== null) {
+      const postImageFindings = generated ? detectSecuritySlop(diskLines, profile, false, null) : detectCommentSlop(diskLines, profile, false, null, fileOptions)
+      for (const pf of postImageFindings) {
+        if (!addedLineNos.has(pf.lineNo)) outsideKeys.add(findingDedupKey({ rel: file, ...pf }))
+      }
+    }
     const visible = []
     const suppressed = []
     for (const run of consecutiveRuns(lines)) {
@@ -103,7 +111,9 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
           }
         }
       }
-      visible.push(...runVisible)
+      for (const v of runVisible) {
+        if (!outsideKeys.has(findingDedupKey(v))) visible.push(v)
+      }
     }
     for (const v of generatedVisible(visible, file, genText, genCtx)) {
       findings.push(v)
@@ -113,8 +123,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
       const memoryScan = { scanRel: () => file, text: () => disk, generated: () => false }
       const testInput = analyzeTestFiles([abs], root, { excludePaths, genCtx, scanContext: memoryScan })
       mergeTestCoverage(coverage, testInput.coverage)
-      const addedLines = new Set(lines.map((l) => l.lineNo))
-      for (const tf of checkTestFile(file, disk, { onlyLines: addedLines, analysis: testInput.analyses[0]?.analysis })) {
+      for (const tf of checkTestFile(file, disk, { onlyLines: addedLineNos, analysis: testInput.analyses[0]?.analysis })) {
         findings.push(tf)
       }
     }
@@ -132,7 +141,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
   }
   // Validate metadata even though new diff lines cannot consume old baseline entries.
   loadBaseline(root)
-  return applyRuleConfig(findings, config)
+  return dedupeFindings(applyRuleConfig(findings, config))
 }
 
 export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false, importPaths = []) {

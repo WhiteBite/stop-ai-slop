@@ -3,8 +3,10 @@
 This is a dispatch and exclusion inventory for the **experimental direct native
 executable**, not a blanket parity claim. The npm shim prefers a native platform
 binary when one is installed and otherwise uses Node (`node skill/scripts/scan.mjs`).
-A user invoking the native binary directly gets no automatic Node fallback. The
-table describes current decisions, not future ports.
+One coverage exception is deliberate: a staged hook invocation whose diff touches a
+test file uses Node while any experimental test rule is active, because the Rust
+test-layer port is deferred. A user invoking the native binary directly gets no
+automatic Node fallback. The table describes current decisions, not future ports.
 
 Sources of truth: the Node lexer (`skill/scripts/src/gate/cli-spec.mjs:155-238`,
 76 flags in `KNOWN_FLAGS` at `skill/scripts/src/runtime/cli.mjs:175`) and the

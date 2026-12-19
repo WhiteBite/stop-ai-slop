@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
+import { resolve } from "node:path"
+import { isStagedHookInvocation, stagedTestCoverageNeedsNode } from "../skill/scripts/src/gate/hook-delegation.mjs"
 
 const TARGETS = new Set(["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64", "win32-arm64"])
 const truthy = (value) => value !== undefined && value !== "" && value !== "0" && value !== "false"
@@ -53,9 +55,46 @@ function resolvePlatformBinary(key) {
   }
 }
 
+async function stagedHookNeedsNode() {
+  const pathExists = (path) => typeof path === "string" && existsSync(resolve(process.cwd(), path))
+  if (!isStagedHookInvocation(args, pathExists)) return false
+  try {
+    const [configModule, gitModule, testRulesModule, testExtractModule] = await Promise.all([
+      import("../skill/scripts/src/runtime/config.mjs"),
+      import("../skill/scripts/src/runtime/git.mjs"),
+      import("../skill/scripts/src/layers/test/rules.mjs"),
+      import("../skill/scripts/src/layers/test/extract.mjs"),
+    ])
+    const root = gitModule.gitToplevel(process.cwd())
+    const config = configModule.loadConfig(root)
+    const output = execFileSync("git", ["diff", "--cached", "--name-only", "-z"], {
+      cwd: root,
+      encoding: "buffer",
+      maxBuffer: 4 * 1024 * 1024,
+      timeout: 5000,
+    })
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(output)
+    const stagedFiles = text.split("\0").filter((file) => file !== "")
+    return stagedTestCoverageNeedsNode({
+      args,
+      config,
+      stagedFiles,
+      testRules: testRulesModule.TEST_RULES,
+      isTestFilePath: testExtractModule.isTestFilePath,
+      pathExists,
+    })
+  } catch {
+    return true
+  }
+}
+
 async function main() {
   if (noNative) {
     trace("STOP_AI_SLOP_NO_NATIVE is set, skipping native resolution")
+    return nodeFallback(null)
+  }
+  if (await stagedHookNeedsNode()) {
+    trace("active experimental test rules in a staged test file require the Node implementation")
     return nodeFallback(null)
   }
   const override = process.env.STOP_AI_SLOP_NATIVE_BIN
