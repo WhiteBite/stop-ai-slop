@@ -28,9 +28,15 @@ export const TODO_WORD = /^(?:[Tt][Oo][Dd][Oo]|[Ff][Ii][Xx][Mm][Ee])\b|(?<![A-Za
 export const AI_VOCAB_TOKENS =
   /\b(?:additionally|boasts|bolstered|crucial|delve|emphasizing|enduring|garner|intricate|intricacies|interplay|meticulously|meticulous|pivotal|tapestry|testament|vibrant|fostering|showcasing)\b/gi
 export const TICKET_REF = /[A-Z]+-\d+/
-// whole-opener attribution shapes only: vendored doc-comments carrying credit are exempt via the doc check in detect
+// smart-typography normalization is 1:1 char substitution: offsets survive, curly apostrophes cannot evade vend matching
+export const normalizeTypography = (line) =>
+  line
+    .replace(/[‘’ʼ＇]/g, "'")
+    .replace(/[“”„‟]/g, '"')
+    .replace(/[‒―]/g, "—")
+// versioned model ids (gpt-4o) are attribution, alphabetic suffix compounds (gpt-based) are not; opener shapes only
 export const AI_ATTRIBUTION =
-  /^(?:generated|created|written|authored|produced|drafted|implemented)\s+(?:by|with|using)\s+(?:an?\s+)?(?:ai|llm|claude|gpt|gpt-\d|chatgpt|openai|copilot|github\s+copilot|gemini|cursor|anthropic|codeium|tabnine)(?![\w-])|^(?:сгенерировано|создано|написано)\s+(?:с\s+помощью\s+)?(?:ии(?![а-яё])|нейросетью(?![а-яё])|(?:claude|gpt|copilot)(?![\w-]))/i
+  /^(?:generated|created|written|authored|produced|drafted|implemented)\s+(?:by|with|using)\s+(?:an?\s+)?(?:ai|llm|chatgpt|openai|copilot|github\s+copilot|gemini|cursor|anthropic|codeium|tabnine)(?![\w-])|^(?:generated|created|written|authored|produced|drafted|implemented)\s+(?:by|with|using)\s+(?:an?\s+)?(?:gpt|claude)(?:-\d[\w.]*(?:-(?:mini|turbo|nano|pro|preview|instruct|vision|sonnet|opus|haiku|oss))*|-(?:sonnet|opus|haiku)(?:-\d[\w.]*)?)?(?![\w-])|^(?:сгенерировано|создано|написано)\s+(?:с\s+помощью\s+)?(?:ии(?![а-яё])|нейросетью(?![а-яё])|copilot(?![\w-])|(?:gpt|claude)(?:-\d[\w.]*(?:-(?:mini|turbo|nano|pro|preview|instruct|vision|sonnet|opus|haiku|oss))*|-(?:sonnet|opus|haiku)(?:-\d[\w.]*)?)?(?![\w-]))/i
 // chat preamble leaking as a comment line: the code-line form is integrity/chat-leak territory
 export const AI_CHAT_PREAMBLE =
   /^(?:certainly|sure\s+thing|of\s+course|absolutely)[,!]|^here(?:'s|\s+is)\s+(?:the\s+)?(?:updated|fixed|complete|full|corrected|revised|final)\s+(?:code|implementation|version|file|solution|function|class)\b/i

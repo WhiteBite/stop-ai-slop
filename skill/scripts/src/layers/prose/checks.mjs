@@ -7,6 +7,7 @@ import { isGeneratedFile } from "../../generated.mjs"
 import { isAllowedLine, parseAllowTokens } from "../shared/allow.mjs"
 import { createMarkdownBodyState, markdownBodyStep } from "../shared/markdown-body.mjs"
 import { computeProseShapeFeatures, evaluateDocShape, evaluatePrShape } from "./shape.mjs"
+import { normalizeTypography } from "../../markers.mjs"
 
 export const PROSE_EXT_RE = /\.(?:md|mdx|txt|rst)$/i
 export const CHANGELOG_FILE_RE = /(?:^|\/)(?:changelog|history|releases)(?:\.[a-z]+)?\.md$/i
@@ -180,10 +181,7 @@ export function collectProseFiles(paths, root, excludePaths = []) {
 }
 
 export function normalizeProseTypography(line) {
-  return line
-    .replace(/[‘’ʼ＇]/g, "'")
-    .replace(/[“”„‟]/g, '"')
-    .replace(/[‒―]/g, "—")
+  return normalizeTypography(line)
 }
 
 function maskProseLine(line, protectTerms = []) {
@@ -229,10 +227,10 @@ export function joinSoftWrappedProseEntries(entries) {
   return groups
 }
 
-function computeSoftWrappedRhetoricHits(entries, directHitLines) {
+function computeSoftWrappedHits(entries, directHitLines, patterns) {
   const hits = []
   for (const entry of joinSoftWrappedProseEntries(entries)) {
-    for (const pat of [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS]) {
+    for (const pat of patterns) {
       if (pat.aggregateOnly === true) continue
       const re = new RegExp(pat.re.source, pat.re.flags.replaceAll("g", ""))
       const match = re.exec(entry.masked)
@@ -242,12 +240,29 @@ function computeSoftWrappedRhetoricHits(entries, directHitLines) {
       const involved = entry.segments.filter((segment) => start < segment.end && end > segment.start)
       if (involved.length < 2 || involved.some((segment) => directHitLines.has(segment.idx))) continue
       const first = entry.segments.find((segment) => start >= segment.start && start < segment.end) ?? involved[0]
-      hits.push({ idx: first.idx, tag: pat.tag, match: match[0] })
+      hits.push({ idx: first.idx, tag: pat.tag, match: match[0], rule: pat.rule })
       break
     }
   }
   return hits
 }
+
+const RHETORIC_WRAP_PATTERNS = [...EN_RHETORIC_PATTERNS, ...RU_RHETORIC_PATTERNS].map((pat) => ({ ...pat, rule: "prose/ai-rhetoric" }))
+const STRICT_WRAP_PATTERNS = [
+  { tag: "shell-noun-copula", re: SHELL_NOUN_COPULA_RE, rule: "prose/shell-noun-copula" },
+  { tag: "mic-drop", re: MIC_DROP_STRICT_RE, rule: "prose/mic-drop" },
+]
+
+// list/quote markers and bold wrappers are markdown furniture, not prose shape
+const strictFormText = (masked) =>
+  masked
+    .trim()
+    .replace(/^(?:(?:[-*+]|\d+[.)])\s+|(?:>\s*)+)+/, "")
+    .replace(/^\*\*([^*]*)\*\*\s*$/, "$1")
+    .trim()
+
+// heading semantics live in the masked+normalized text: closing ATX hashes and emphasis containers are furniture
+const headingTestText = (masked) => masked.trim().replace(/\s+#+\s*$/, "").replace(/\*+/g, "").trim()
 
 function computeRhythmFindings(rel, proseLines) {
   const text = proseLines.join("\n").trim()
@@ -684,6 +699,7 @@ export function checkProseText(rel, text, opts = {}) {
   const isCommitArtifactLine = (idx) => !opts.commitMsg || ((scissorsIndex === -1 || idx < scissorsIndex) && !(lines[idx] ?? "").trim().startsWith("#"))
   let boldRun = []
   const directRhetoricHitLines = new Set()
+  const directStrictHitLines = new Set()
 
   const flushBoldRun = () => {
     if (boldRun.length >= 4) {
@@ -762,15 +778,18 @@ export function checkProseText(rel, text, opts = {}) {
         break
       }
     }
-    if (ANNOUNCEMENT_HEADING_RE.test(trimmed)) {
+    if (ANNOUNCEMENT_HEADING_RE.test(headingTestText(masked))) {
       push("prose/announcement-headings", i, `announcement heading: ${trimmed.slice(0, 60)}`)
     }
-    if (SHELL_NOUN_COPULA_RE.test(masked)) {
-      const m = SHELL_NOUN_COPULA_RE.exec(masked)
+    const strictText = strictFormText(masked)
+    if (SHELL_NOUN_COPULA_RE.test(strictText)) {
+      const m = SHELL_NOUN_COPULA_RE.exec(strictText)
       push("prose/shell-noun-copula", i, `shell noun + copula: ${m[0].trim().slice(0, 60)}`)
+      directStrictHitLines.add(i)
     }
-    if (MIC_DROP_STRICT_RE.test(masked)) {
-      push("prose/mic-drop", i, `bare verdict mic-drop: ${masked.trim().slice(0, 60)}`)
+    if (MIC_DROP_STRICT_RE.test(strictText)) {
+      push("prose/mic-drop", i, `bare verdict mic-drop: ${strictText.slice(0, 60)}`)
+      directStrictHitLines.add(i)
     }
     for (const um of raw.matchAll(AI_URL_RE)) {
       const m = AI_UTM_RE.exec(um[0])
@@ -798,8 +817,14 @@ export function checkProseText(rel, text, opts = {}) {
   }
   flushBoldRun()
 
-  for (const hit of computeSoftWrappedRhetoricHits(proseBodyEntries, directRhetoricHitLines)) {
+  for (const hit of computeSoftWrappedHits(proseBodyEntries, directRhetoricHitLines, RHETORIC_WRAP_PATTERNS)) {
     push("prose/ai-rhetoric", hit.idx, `${hit.tag}: ${hit.match.trim().slice(0, 60)}`)
+  }
+
+  // a sentence split across physical soft-wrap lines is one prose sentence
+  for (const hit of computeSoftWrappedHits(proseBodyEntries, directStrictHitLines, STRICT_WRAP_PATTERNS)) {
+    const prefix = hit.rule === "prose/mic-drop" ? "bare verdict mic-drop" : "shell noun + copula"
+    push(hit.rule, hit.idx, `${prefix}: ${hit.match.trim().slice(0, 60)}`)
   }
 
   const artifactEntries = lines.map((line, idx) => ({ line, idx })).filter(({ idx }) => isCommitArtifactLine(idx))

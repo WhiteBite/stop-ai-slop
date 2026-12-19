@@ -33,6 +33,7 @@ import {
   isLicenseRun,
   isObviousComment,
   isResearchCitation,
+  normalizeTypography,
   stringSpanMask,
   weakMarkerHits,
   zeroWidthHit,
@@ -209,10 +210,12 @@ const testCommentLine = (ctx, raw, i, doc) => {
   const unquoted = blankQuotedSpans(raw)
   if (CHANGELOG_STRONG.test(unquoted)) ctx.push(finding("changelog-marker", i + 1, [raw], "strong-marker"))
   const stripped = stripCommentMarker(t)
+  // vend rules match normalized typography; core rules stay on raw text for Rust parity
+  const vendText = normalizeTypography(stripped)
   const whitelisted = WHITELIST_PREFIX.test(stripped)
-  if (!doc && AI_ATTRIBUTION.test(stripped)) ctx.push(finding("vend/ai-attribution", i + 1, [raw], "attribution"))
-  else if (!doc && AI_CHAT_PREAMBLE.test(stripped)) ctx.push(finding("vend/ai-attribution", i + 1, [raw], "chat-preamble"))
-  if (!doc && HEDGE_LANGUAGE.test(stripped)) ctx.push(finding("vend/hedge-language", i + 1, [raw]))
+  if (!doc && AI_ATTRIBUTION.test(vendText)) ctx.push(finding("vend/ai-attribution", i + 1, [raw], "attribution"))
+  else if (!doc && AI_CHAT_PREAMBLE.test(vendText)) ctx.push(finding("vend/ai-attribution", i + 1, [raw], "chat-preamble"))
+  if (!doc && HEDGE_LANGUAGE.test(vendText)) ctx.push(finding("vend/hedge-language", i + 1, [raw]))
   if (!doc && !whitelisted && raw.length > ctx.maxCommentLength && !LONG_LINK.test(raw) && !WHY_MARKERS.test(stripped)) {
     ctx.push(finding("long-comment", i + 1, [raw]))
   }
