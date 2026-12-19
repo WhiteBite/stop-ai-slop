@@ -225,7 +225,7 @@ export function commentLines(lines, profile = PROFILES.legacy) {
 export function stripCommentMarker(line) {
   return line
     .trim()
-    .replace(/^(?:\/\/+|\/\*+|\*+|#+|--+|;+|%+|!+|\(\*+|<!--+|::+|\.\.+|'+|"+|\{\{!--?|\{\{!|\{\{\/\*+)\s?/, "")
+    .replace(/^(?:\/\/+|\/\*+|\*+|#+|--+|;+|%+|!+|\(\*+|<!--+|::+|\.\.+|'+|"+|\{\{!--?|\{\{!|\{\{\/\*+)\s*/, "")
     .replace(/\*\/\s*$/, "")
     .replace(/-->\s*$/, "")
     .replace(/--\}\}\s*$/, "")

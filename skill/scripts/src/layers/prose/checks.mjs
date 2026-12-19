@@ -184,23 +184,26 @@ export function normalizeProseTypography(line) {
   return normalizeTypography(line)
 }
 
+// object-replacement char keeps masked spans non-word without bridging word adjacency across the mask
+export const MASKED_SPAN_CHAR = "\uFFFC"
+
 function maskProseLine(line, protectTerms = []) {
   let out = normalizeProseTypography(line)
-    .replace(/`[^`]*`/g, " ")
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/«[^»]{1,120}»/g, " ")
-    .replace(/"[^"\n]{1,120}"/g, " ")
+    .replace(/`[^`]*`/g, MASKED_SPAN_CHAR)
+    .replace(/https?:\/\/\S+/g, MASKED_SPAN_CHAR)
+    .replace(/<!--[\s\S]*?-->/g, MASKED_SPAN_CHAR)
+    .replace(/«[^»]{1,120}»/g, MASKED_SPAN_CHAR)
+    .replace(/"[^"\n]{1,120}"/g, MASKED_SPAN_CHAR)
   for (const term of protectTerms) {
     if (!term) continue
-    out = out.split(normalizeProseTypography(term)).join(" ")
+    out = out.split(normalizeProseTypography(term)).join(MASKED_SPAN_CHAR)
   }
   return out
 }
 
 function isSoftWrappableProseLine(masked) {
   const trimmed = masked.trim()
-  return trimmed !== "" && !/^(?:[-*+]\s+|\d+[.)]\s+|>)/.test(trimmed)
+  return trimmed.replaceAll(MASKED_SPAN_CHAR, "").trim() !== "" && !/^(?:[-*+]\s+|\d+[.)]\s+|>)/.test(trimmed)
 }
 
 export function joinSoftWrappedProseEntries(entries) {
@@ -235,8 +238,10 @@ function computeSoftWrappedHits(entries, directHitLines, patterns) {
       const re = new RegExp(pat.re.source, pat.re.flags.replaceAll("g", ""))
       const match = re.exec(entry.masked)
       if (match === null) continue
-      const start = match.index
-      const end = start + match[0].length
+      // the sentence-boundary prefix belongs to the preceding sentence: attribute at construct start
+      const boundaryLead = /^[.!?]\s+/.exec(match[0])
+      const start = match.index + (boundaryLead === null ? 0 : boundaryLead[0].length)
+      const end = match.index + match[0].length
       const involved = entry.segments.filter((segment) => start < segment.end && end > segment.start)
       if (involved.length < 2 || involved.some((segment) => directHitLines.has(segment.idx))) continue
       const first = entry.segments.find((segment) => start >= segment.start && start < segment.end) ?? involved[0]
@@ -253,16 +258,30 @@ const STRICT_WRAP_PATTERNS = [
   { tag: "mic-drop", re: MIC_DROP_STRICT_RE, rule: "prose/mic-drop" },
 ]
 
+// underscore emphasis strips only paired delimiters at word boundaries: snake_case identifiers are not emphasis
+const stripUnderscoreEmphasis = (text) => {
+  let out = text
+  let prev = null
+  while (prev !== out) {
+    prev = out
+    out = out
+      .replace(/(^|[\s(>])__([^_\s](?:[^_]*[^_\s])?)__(?=[\s).,;:!?'"]|$)/g, "$1$2")
+      .replace(/(^|[\s(>])_([^_\s](?:[^_]*[^_\s])?)_(?=[\s).,;:!?'"]|$)/g, "$1$2")
+  }
+  return out
+}
+
 // list/quote markers and bold wrappers are markdown furniture, not prose shape
 const strictFormText = (masked) =>
-  masked
-    .trim()
-    .replace(/^(?:(?:[-*+]|\d+[.)])\s+|(?:>\s*)+)+/, "")
-    .replace(/^\*\*([^*]*)\*\*\s*$/, "$1")
-    .trim()
+  stripUnderscoreEmphasis(
+    masked
+      .trim()
+      .replace(/^(?:(?:[-*+]|\d+[.)])\s+|(?:>\s*)+)+/, "")
+      .replace(/^\*\*([^*]*)\*\*\s*$/, "$1"),
+  ).trim()
 
 // heading semantics live in the masked+normalized text: closing ATX hashes and emphasis containers are furniture
-const headingTestText = (masked) => masked.trim().replace(/\s+#+\s*$/, "").replace(/\*+/g, "").trim()
+const headingTestText = (masked) => stripUnderscoreEmphasis(masked.trim().replace(/\s+#+\s*$/, "").replace(/\*+/g, "")).trim()
 
 function computeRhythmFindings(rel, proseLines) {
   const text = proseLines.join("\n").trim()
