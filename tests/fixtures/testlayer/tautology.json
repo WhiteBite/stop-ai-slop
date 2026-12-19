@@ -82,5 +82,47 @@
     "rel": "perf.test.js",
     "positive": false,
     "text": "it(\"bench: throughput of parser\", () => {\n  const out = parseBench(input)\n  expect(out.length).toBe(input.length)\n})\n"
+  },
+  {
+    "name": "pos-py-numeric-literal-equality",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_total():\n    assert 1 == 1\n"
+  },
+  {
+    "name": "pos-py-string-literal-equality",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "def test_total():\n    assert \"a\" == \"a\"\n"
+  },
+  {
+    "name": "pos-unittest-asserttrue-true",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import unittest\n\nclass TestCart(unittest.TestCase):\n    def test_total(self):\n        self.assertTrue(True)\n"
+  },
+  {
+    "name": "pos-unittest-assertequal-same-literal",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import unittest\n\nclass TestCart(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(\"a\", \"a\")\n"
+  },
+  {
+    "name": "neg-py-different-string-literals",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    assert \"a\" == \"b\"\n"
+  },
+  {
+    "name": "neg-unittest-different-literals",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import unittest\n\nclass TestCart(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(\"a\", \"b\")\n"
+  },
+  {
+    "name": "neg-unittest-asserttrue-expression",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import unittest\n\nclass TestCart(unittest.TestCase):\n    def test_total(self):\n        self.assertTrue(cart.total() == 42)\n"
   }
 ]

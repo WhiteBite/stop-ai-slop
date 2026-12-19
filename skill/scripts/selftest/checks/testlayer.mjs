@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { checkTestFile, analyzeTestFiles } from "../../src/layers/test/checks.mjs"
-import { blankJsCommentsStrings, extractTestBlocks, isTestFilePath } from "../../src/layers/test/extract.mjs"
+import { blankJsCommentsStrings, detectJsBlankerDesync, extractTestBlocks, isTestFilePath } from "../../src/layers/test/extract.mjs"
 import { HARNESS_RULE_MAP } from "../../src/runtime/harness-rules.mjs"
 
 const FIXTURE_RULES = [
@@ -229,13 +229,21 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       jsExt.failed === 0 && jsExt.blocks.length === 1 && !jsScan.includes("[{(]") && jsScan.includes("right") && checkTestFile("x.test.js", js).every((f) => f.rule !== "test/no-assertion"),
       JSON.stringify({ failed: jsExt.failed, blocks: jsExt.blocks.length }),
     )
-    const unextractedText = 'it.todo("x")\nit("y")\nit("z", namedFn)\n'
+    const unextractedText = 'it.todo("x")\nit("y")\nit("z", namedFn)\nit("factory", makeTest(() => {\n  expect(true).toBe(true)\n}))\n'
     const unextracted = extractTestBlocks(unextractedText, "x.test.js")
     const unextractedFindings = checkTestFile("x.test.js", unextractedText).filter((f) => f.rule === "test/no-assertion" || f.rule === "test/snapshot-only")
     check(
-      "testlayer/extract-tf2: body-less test forms are marked extracted:false and assertion-gated",
-      unextracted.blocks.length === 3 && unextracted.blocks.every((b) => b.extracted === false) && unextractedFindings.length === 0,
-      JSON.stringify({ extracted: unextracted.blocks.map((b) => b.extracted), findings: unextractedFindings.map((f) => f.rule) }),
+      "testlayer/extract-tf2: body-less forms split pending declarations from executable unresolved callbacks",
+      unextracted.blocks.length === 4 && unextracted.blocks.every((b) => b.extracted === false) &&
+        unextracted.blocks.slice(0, 2).every((b) => b.pending === true && b.unresolved === false) &&
+        unextracted.blocks.slice(2).every((b) => b.pending === false && b.unresolved === true) && unextractedFindings.length === 0,
+      JSON.stringify({ states: unextracted.blocks.map((b) => [b.pending, b.unresolved]), findings: unextractedFindings.map((f) => f.rule) }),
+    )
+    const suiteRef = extractTestBlocks('describe("suite", namedSuite)\n', "x.test.js")
+    check(
+      "testlayer/extract-tr4: named suite callbacks are executable unresolved blocks",
+      suiteRef.blocks.length === 1 && suiteRef.blocks[0].kind === "suite" && suiteRef.blocks[0].unresolved === true,
+      JSON.stringify(suiteRef.blocks.map((b) => [b.kind, b.unresolved])),
     )
     const conditional = extractTestBlocks('test.skipIf(cond)\n  ("x", () => {\n    expect(x).toBe(1)\n  })\n', "x.test.js")
     check(
@@ -248,6 +256,24 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       "testlayer/extract-tf2: unittest inheritance and Tests-suffix classes extract",
       pyClass.blocks.length === 1 && pyClass.failed === 0,
       JSON.stringify({ blocks: pyClass.blocks.length, failed: pyClass.failed }),
+    )
+    const pyContinuation = extractTestBlocks('def test_x():\n    value = make(\n1,\n)\n    assert value == 1\n\ndef test_next():\n    assert other == 2\n', "test_x.py")
+    check(
+      "testlayer/extract-tr4: python bracket continuations cannot truncate bodies at low indent",
+      pyContinuation.blocks.length === 2 && pyContinuation.blocks[0].bodyLines.some((line) => line.scan.includes("assert value")) && pyContinuation.failed === 0,
+      JSON.stringify(pyContinuation.blocks.map((b) => [b.name, b.endLine, b.bodyLines.length])),
+    )
+    const pyBackslash = extractTestBlocks('def test_x():\n    value = \\\n1\n    assert value == 1\n', "test_x.py")
+    check(
+      "testlayer/extract-tr4: python backslash continuations cannot truncate bodies at low indent",
+      pyBackslash.blocks.length === 1 && pyBackslash.blocks[0].bodyLines.some((line) => line.scan.includes("assert value")) && pyBackslash.failed === 0,
+      JSON.stringify(pyBackslash.blocks.map((b) => [b.name, b.endLine, b.bodyLines.length])),
+    )
+    const pyIndirect = extractTestBlocks('import unittest\nclass Base(unittest.TestCase):\n    pass\nclass Child(Base):\n    def test_x(self):\n        cart.total()\nclass Grandchild(Child):\n    def test_y(self):\n        cart.total()\n', "test_x.py")
+    check(
+      "testlayer/extract-tr4: unittest subclass detection covers exactly one indirect hop",
+      pyIndirect.blocks.length === 1 && pyIndirect.blocks[0].name === "test_x",
+      JSON.stringify(pyIndirect.blocks.map((b) => b.name)),
     )
     const nestedTemplate = 'it("x", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html).toBe(expected)\n})\n'
     const nestedExt = extractTestBlocks(nestedTemplate, "x.test.js")
@@ -265,6 +291,19 @@ export default async function ({ check, runCli, selfRoot, dir }) {
   }
 
   {
+    const attack = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n'
+    const terminated = 'it("real", () => {\n  expect(real()).toBe(1)\n});\n/[/*]/\nit("next", () => {\n  expect(next()).toBe(1)\n})\n'
+    const templateEof = 'it("real", () => {\n  expect(real()).toBe(1)\n})\n`unterminated'
+    const regexEof = 'it("real", () => {\n  expect(real()).toBe(1)\n});\n/unterminated'
+    check(
+      "testlayer/blanker-desync: EOF-unterminated lexical forms are detected without false-positive on terminated regex",
+      detectJsBlankerDesync(attack)?.kind === "block-comment" && detectJsBlankerDesync(terminated) === null &&
+        detectJsBlankerDesync(templateEof)?.kind === "template" && detectJsBlankerDesync(regexEof)?.kind === "regex",
+      JSON.stringify([detectJsBlankerDesync(attack), detectJsBlankerDesync(terminated), detectJsBlankerDesync(templateEof), detectJsBlankerDesync(regexEof)]),
+    )
+  }
+
+  {
     const repo = join(dir, "testlayer-e2e")
     mkdirSync(repo, { recursive: true })
     execFileSync("git", ["init", "-q"], { cwd: repo })
@@ -278,7 +317,7 @@ export default async function ({ check, runCli, selfRoot, dir }) {
       'test.skipIf(offline)("conditional", () => {\n  expect.soft(cart.total()).toBe(42)\n})\n' +
       'it("poll and assert forms", async () => {\n  await expect.poll(() => cart.total()).toBe(42)\n  assert.notStrictEqual(cart.total(), 0)\n})\n' +
       'it("chain forms", () => {\n  expect(cart.total())?.toBe(42)\n  if (impossible) expect.unreachable()\n})\n' +
-      'it.todo("pending")\nit("bare pending")\nit("named", namedFn)\n')
+      'it.todo("pending")\nit("bare pending")\n')
     writeFileSync(join(repo, "tf2-positive.test.js"), 'it("regex bare", () => {\n  const brace = /[{(]/\n  expect(brace.test(input))\n})\n' +
       'test.runIf(offline)("conditional empty", () => {\n  cart.total()\n})\n' +
       'it("template bare", () => {\n  const html = `outer ${`inner ${value}`} done`\n  expect(html)\n})\n')
@@ -347,14 +386,28 @@ export default async function ({ check, runCli, selfRoot, dir }) {
     execFileSync("git", ["init", "-q"], { cwd: repo })
     writeFileSync(join(repo, "broken.test.js"), 'it("open", () => {\n  expect(true).toBe(true)\n')
     writeFileSync(join(repo, "emptyish.test.js"), 'export const helper = 1\n')
+    writeFileSync(join(repo, "selfcensor.test.js"), 'it("real", () => {\n  expect(real()).toBe(1)\n})\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "censorfirst.test.js"), 'if (setup) {}\n/[/*]/\nit("hidden", () => {\n  expect(true).toBe(true)\n})\n')
+    writeFileSync(join(repo, "named.test.js"), 'it("named", namedFn)\nit("factory", makeTest())\nit.todo("pending")\n')
     const scan = runCli([".", "--lang", "en"], repo)
-    const warned = scan.out.includes("test-unextracted")
-    check("testlayer/coverage: signal-bearing unextracted file surfaces scan warning", warned, scan.out.slice(0, 300))
-    check("testlayer/coverage: signal-free file does not warn", (scan.out.match(/test-unextracted/g) ?? []).length <= 2 && !scan.out.includes("emptyish"), scan.out.slice(0, 400))
-    const stats = analyzeTestFiles([join(repo, "broken.test.js"), join(repo, "emptyish.test.js")], repo, {})
+    check("testlayer/coverage: signal-bearing unextracted file surfaces scan warning", scan.out.includes("test-unextracted"), scan.out.slice(0, 300))
+    check("testlayer/coverage: regex-after-block EOF desync surfaces as degradation", scan.out.includes("test-blanker-desync") && scan.out.includes("selfcensor.test.js"), scan.out.slice(0, 500))
+    check("testlayer/coverage: executable named and factory callbacks surface as unresolved coverage", scan.out.includes("test-unresolved-blocks") && scan.out.includes("named.test.js"), scan.out.slice(0, 500))
+    check("testlayer/coverage: extraction failures name their files", scan.out.includes("test-extraction-failed") && scan.out.includes("broken.test.js"), scan.out.slice(0, 500))
+    check("testlayer/coverage: signal-free file does not warn", !scan.out.includes("emptyish"), scan.out.slice(0, 500))
+    const files = ["broken.test.js", "emptyish.test.js", "selfcensor.test.js", "censorfirst.test.js", "named.test.js"].map((name) => join(repo, name))
+    const stats = analyzeTestFiles(files, repo, {})
     check(
-      "testlayer/coverage-stats: counter shape testFiles/extractedBlocks/unextractedFiles",
-      stats.coverage.testFiles === 2 && stats.coverage.extractedBlocks === 0 && stats.coverage.unextractedFiles.length === 1,
+      "testlayer/coverage-stats: extracted blocks exclude pending and unresolved callback forms",
+      stats.coverage.testFiles === 5 && stats.coverage.extractedBlocks === 1 && stats.coverage.unextractedBlocks === 3 && stats.coverage.pendingBlocks === 1 && stats.coverage.unresolvedBlocks === 2,
+      JSON.stringify(stats.coverage),
+    )
+    check(
+      "testlayer/coverage-stats: degradation files are individually visible",
+      stats.coverage.unextractedFiles.length === 3 && stats.coverage.unextractedFiles.includes("censorfirst.test.js") && stats.coverage.unextractedFiles.includes("named.test.js") &&
+        stats.coverage.failedBlockFiles.some((f) => f.rel === "broken.test.js" && f.count === 1) &&
+        stats.coverage.unresolvedBlockFiles.some((f) => f.rel === "named.test.js" && f.count === 2) &&
+        stats.coverage.desyncedFiles.some((f) => f.rel === "selfcensor.test.js" && f.kind === "block-comment"),
       JSON.stringify(stats.coverage),
     )
   }

@@ -94,5 +94,47 @@
     "rel": "async.test.js",
     "positive": false,
     "text": "it(\"eventually updates\", async () => {\n  start()\n  await new Promise((resolve) =>\n    setTimeout(() => {\n      expect(status()).toBe(\"ready\")\n      resolve()\n    }, 100))\n})\n"
+  },
+  {
+    "name": "pos-unawaited-expect-poll",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"polls\", async () => {\n  expect.poll(() => cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "pos-unawaited-expect-element",
+    "rel": "async.test.js",
+    "positive": true,
+    "text": "it(\"renders\", async () => {\n  expect.element(totalElement).toBeVisible()\n})\n"
+  },
+  {
+    "name": "pos-unawaited-screen-findby",
+    "rel": "ui.test.jsx",
+    "positive": true,
+    "text": "it(\"renders\", async () => {\n  renderCart()\n  screen.findByRole(\"button\")\n})\n"
+  },
+  {
+    "name": "neg-awaited-expect-poll",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"polls\", async () => {\n  await expect.poll(() => cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-awaited-expect-element",
+    "rel": "async.test.js",
+    "positive": false,
+    "text": "it(\"renders\", async () => {\n  await expect.element(totalElement).toBeVisible()\n})\n"
+  },
+  {
+    "name": "neg-awaited-screen-findby",
+    "rel": "ui.test.jsx",
+    "positive": false,
+    "text": "it(\"renders\", async () => {\n  renderCart()\n  await screen.findByRole(\"button\")\n})\n"
+  },
+  {
+    "name": "neg-returned-screen-findby",
+    "rel": "ui.test.jsx",
+    "positive": false,
+    "text": "it(\"renders\", async () => {\n  renderCart()\n  return screen.findByRole(\"button\")\n})\n"
   }
 ]

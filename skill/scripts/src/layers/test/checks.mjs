@@ -6,7 +6,7 @@ import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
 import { layeredKnownRule, parseDirective } from "../shared/suppression.mjs"
 import { currentLang } from "../../runtime/i18n.mjs"
-import { blankJsCommentsStrings, blankPyCommentsStrings, extractTestBlocks, findJsAsserts, findJsModuleMocks, findPyAsserts, findPyModulePatches, firstArg, frameworkHints, isExtractionCoverageRelevant, isTestFilePath, sameAtom, SNAPSHOT_MATCHERS, subjectOfTestFile } from "./extract.mjs"
+import { blankJsCommentsStrings, blankPyCommentsStrings, detectJsBlankerDesync, extractTestBlocks, findJsAsserts, findJsModuleMocks, findPyAsserts, findPyModulePatches, firstArg, frameworkHints, isExtractionCoverageRelevant, isTestFilePath, sameAtom, SNAPSHOT_MATCHERS, subjectOfTestFile } from "./extract.mjs"
 
 export { isTestFilePath, isExtractionCoverageRelevant } from "./extract.mjs"
 
@@ -44,8 +44,6 @@ function suppressed(lines, idx, ruleId, fileCache) {
 }
 
 const EQUALITY_MATCHERS = new Set(["toBe", "toEqual", "toStrictEqual", "toBeEqual", "eql", "equal"])
-const PY_SELF_TAUTO_RE = /\bassert\s+([A-Za-z_]\w*(?:\.\w+)*)\s*(?:==|is)\s+([A-Za-z_]\w*(?:\.\w+)*)\b/
-const PY_ASSERT_TRUE_RE = /\bassert\s+(?:True|1)\s*(?:$|[,)#])/
 
 // no-assertion exemptions: smoke/bench markers in the test name, documented in ignoreWhen
 const NAME_EXEMPT_RE = /(?:smoke|probe|sanity|ping|bench|perf)/i
@@ -54,7 +52,9 @@ const JS_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)[A-Z][\w
 const PY_USERLAND_ASSERT_RE = /\b(?:assert|expect|verify|check|validate)_[a-z]\w*\s*\(/
 // RTL throwing lookups count as assertion evidence even when unused; see TECH_DEBT
 const JS_RTL_THROWING_QUERY_RE = /\b(?:screen|within\s*\([^)]*\))\s*\.\s*(?:get|find)By[A-Z]\w*\s*\(/
-const EXPECT_ASSERTIONS_RE = /\bexpect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
+const JS_SCREEN_FIND_BY_RE = /(?<![\w$.])screen\s*\.\s*findBy[A-Z]\w*\s*\(/g
+const EXPECT_ASSERTIONS_RE = /(?<![\w$.])expect\s*\.\s*(?:assertions|hasAssertions)\s*\(/
+const EXPECT_ASSERTION_COUNT_RE = /(?<![\w$.])expect\s*\.\s*assertions\s*\(\s*([^),\s]+)/
 // Longest names first plus the lookahead guard prevent assert_called prefix backtracking into longer mock assertions
 const PY_BARE_MOCK_ASSERT_RE = /\.(assert_called_once_with|assert_called_once|assert_called_with|assert_not_called|assert_any_call|assert_has_calls|assert_called)(?![\w]|\s*\()/
 const JS_STORED_EXPECT_RE = /\b(?:const|let|var)\s+[\w$]+\s*=\s*expect\s*\(/
@@ -135,24 +135,137 @@ function isWeakJsAssertion(a) {
   return false
 }
 
+const PY_WEAK_UNITTEST_RES = [
+  /\bself\s*\.\s*assert(?:IsNotNone|NotNull)\s*\(/,
+  /\bself\s*\.\s*assertTrue\s*\(\s*[^,]+?\s+is\s+not\s+None\s*\)/,
+  /\bself\s*\.\s*assertTrue\s*\(\s*[^,]+?\s*!=\s*None\s*\)/,
+  /\bself\s*\.\s*assertTrue\s*\(\s*len\s*\([^)]*\)\s*(?:>|!=)\s*0\s*\)/,
+]
+const PY_ASSERT_NON_NONE_RE = /^[A-Za-z_]\w*(?:\s*\.\s*\w+)*\s+is\s+not\s+None$/
+const PY_ASSERT_NE_NONE_RE = /^[A-Za-z_]\w*(?:\s*\.\s*\w+)*\s*!=\s*None$/
+const PY_ASSERT_LEN_NONEMPTY_RE = /^len\s*\([^)]*\)\s*(?:>|!=)\s*0$/
+const PY_ASSERT_BARE_IDENTIFIER_RE = /^(?:not\s+)?[A-Za-z_]\w*$/
+
 function isWeakPyAssertion(a) {
   const scan = (a.scan ?? "").trim()
-  if (a.kind === "unittest") {
-    if (/\bself\s*\.\s*assert(?:IsNotNone|NotNull)\s*\(/.test(scan)) return true
-    if (/\bself\s*\.\s*assertTrue\s*\(\s*[^,]+?\s+is\s+not\s+None\s*\)/.test(scan)) return true
-    if (/\bself\s*\.\s*assertTrue\s*\(\s*[^,]+?\s*!=\s*None\s*\)/.test(scan)) return true
-    if (/\bself\s*\.\s*assertTrue\s*\(\s*len\s*\([^)]*\)\s*(?:>|!=)\s*0\s*\)/.test(scan)) return true
-    return false
-  }
+  if (a.kind === "unittest") return PY_WEAK_UNITTEST_RES.some((re) => re.test(scan))
   if (a.kind !== "py-assert") return false
   let expr = scan.replace(/^assert\s+/, "").trim()
   expr = expr.split(",")[0].trim()
   while (/^\((.*)\)$/.test(expr)) expr = expr.replace(/^\((.*)\)$/, "$1").trim()
   // weak means pure existence: non-None checks or bare truthiness; isinstance/predicates are behavior contracts
-  if (/^[A-Za-z_]\w*(?:\s*\.\s*\w+)*\s+is\s+not\s+None$/.test(expr)) return true
-  if (/^[A-Za-z_]\w*(?:\s*\.\s*\w+)*\s*!=\s*None$/.test(expr)) return true
-  if (/^len\s*\([^)]*\)\s*(?:>|!=)\s*0$/.test(expr)) return true
-  return /^(?:not\s+)?[A-Za-z_]\w*$/.test(expr)
+  if (PY_ASSERT_NON_NONE_RE.test(expr)) return true
+  if (PY_ASSERT_NE_NONE_RE.test(expr)) return true
+  if (PY_ASSERT_LEN_NONEMPTY_RE.test(expr)) return true
+  return PY_ASSERT_BARE_IDENTIFIER_RE.test(expr)
+}
+
+function splitPyTopLevelCommas(text) {
+  const parts = []
+  let depth = 0
+  let start = 0
+  let quote = null
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote !== null) {
+      if (c === "\\") i++
+      else if (c === quote) quote = null
+      continue
+    }
+    if (c === '"' || c === "'") { quote = c; continue }
+    if (c === "#") break
+    if (c === "(" || c === "[" || c === "{") depth++
+    else if (c === ")" || c === "]" || c === "}") depth = Math.max(0, depth - 1)
+    else if (c === "," && depth === 0) {
+      parts.push(text.slice(start, i).trim())
+      start = i + 1
+    }
+  }
+  parts.push(text.slice(start).trim())
+  return parts
+}
+
+function splitPyComparison(text) {
+  let depth = 0
+  let quote = null
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote !== null) {
+      if (c === "\\") i++
+      else if (c === quote) quote = null
+      continue
+    }
+    if (c === '"' || c === "'") { quote = c; continue }
+    if (c === "#") return null
+    if (c === "(" || c === "[" || c === "{") { depth++; continue }
+    if (c === ")" || c === "]" || c === "}") { depth = Math.max(0, depth - 1); continue }
+    if (depth !== 0) continue
+    if (c === "=" && text[i + 1] === "=") return [text.slice(0, i).trim(), text.slice(i + 2).trim()]
+    if (c === "i" && text.slice(i, i + 2) === "is" && !/[\w]/.test(text[i - 1] ?? "") && !/[\w]/.test(text[i + 2] ?? "")) {
+      const rest = text.slice(i + 2)
+      if (!/^\s+not\b/.test(rest)) return [text.slice(0, i).trim(), rest.trim()]
+    }
+  }
+  return null
+}
+
+function stripPyOuterParens(atom) {
+  let out = atom.trim()
+  for (;;) {
+    if (!out.startsWith("(") || !out.endsWith(")")) return out
+    const inner = out.slice(1, -1).trim()
+    const parts = splitPyTopLevelCommas(inner)
+    if (parts.length !== 1) return out
+    out = inner
+  }
+}
+
+const PY_TAUTO_ATOM_RE = /^(?:True|False|None|[+-]?\d[\d_]*(?:\.\d[\d_]*)?|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[A-Za-z_]\w*(?:\.\w+)*)$/
+
+function samePyAtom(left, right) {
+  const a = stripPyOuterParens(left)
+  const b = stripPyOuterParens(right)
+  return a !== "" && a === b && PY_TAUTO_ATOM_RE.test(a)
+}
+
+function pyParenInner(text, open) {
+  let depth = 0
+  let quote = null
+  for (let i = open; i < text.length; i++) {
+    const c = text[i]
+    if (quote !== null) {
+      if (c === "\\") i++
+      else if (c === quote) quote = null
+      continue
+    }
+    if (c === '"' || c === "'") { quote = c; continue }
+    if (c === "(") depth++
+    else if (c === ")") {
+      depth--
+      if (depth === 0) return text.slice(open + 1, i)
+    }
+  }
+  return ""
+}
+
+function pyTautologyReason(a) {
+  const original = (a.text ?? "").trim()
+  if (a.kind === "py-assert") {
+    const expr = splitPyTopLevelCommas(original.replace(/^assert\s+/, ""))[0] ?? ""
+    const atom = stripPyOuterParens(expr)
+    if (/^(?:True|1)$/.test(atom)) return "assertion of a constant truthy literal is always green"
+    const comparison = splitPyComparison(expr)
+    if (comparison !== null && samePyAtom(comparison[0], comparison[1])) return `assert ${stripPyOuterParens(comparison[0]).slice(0, 40)} compared with itself`
+    return null
+  }
+  if (a.kind !== "unittest") return null
+  const m = /^\s*self\s*\.\s*(assertTrue|assertEqual|assertIs)\s*\(/.exec(original)
+  if (m === null) return null
+  const inner = pyParenInner(original, m[0].length - 1)
+  const args = splitPyTopLevelCommas(inner)
+  if (m[1] === "assertTrue" && /^(?:True|1)$/.test(stripPyOuterParens(args[0] ?? ""))) return "self.assertTrue constant literal is always green"
+  if ((m[1] === "assertEqual" || m[1] === "assertIs") && args.length >= 2 && samePyAtom(args[0], args[1])) return `self.${m[1]} compares a value with itself`
+  return null
 }
 
 function collectJsCatchRegions(scanFull, block) {
@@ -212,6 +325,7 @@ function expectChainHasAsyncModifier(scanFull, a) {
   if (a.kind !== "expect" || typeof a.offset !== "number") return false
   const open = scanFull.indexOf("(", a.offset)
   if (open === -1 || open > a.offset + 32) return false
+  if (/\bexpect\s*\.\s*(?:poll|element)\s*$/.test(scanFull.slice(a.offset, open))) return true
   const close = balancedClose(scanFull, open, "(", ")")
   if (close === -1) return false
   let pos = close + 1
@@ -292,11 +406,29 @@ function fixedSleepHits(block, lang) {
   return hits.filter((hit, idx) => idx === 0 || hit.lineNo !== hits[idx - 1].lineNo || hit.kind !== hits[idx - 1].kind)
 }
 
+function memberAccessBefore(text, index) {
+  let pos = index - 1
+  while (pos >= 0 && /\s/.test(text[pos])) pos--
+  return text[pos] === "."
+}
+
+function nonMemberRegexTest(re, text) {
+  const scanRe = new RegExp(re.source, "g")
+  let m
+  while ((m = scanRe.exec(text)) !== null) {
+    if (!memberAccessBefore(text, m.index)) return true
+  }
+  return false
+}
+
 function hasExpectAssertionContract(block) {
   for (const line of block.bodyLines) {
-    if (/\bexpect\s*\.\s*hasAssertions\s*\(/.test(line.scan)) return true
-    const m = /\bexpect\s*\.\s*assertions\s*\(\s*([^),\s]+)/.exec(line.scan)
-    if (m !== null && (!/^\d+$/.test(m[1]) || Number.parseInt(m[1], 10) > 0)) return true
+    if (nonMemberRegexTest(/\bexpect\s*\.\s*hasAssertions\s*\(/, line.scan)) return true
+    const assertionsRe = new RegExp(EXPECT_ASSERTION_COUNT_RE.source, "g")
+    let m
+    while ((m = assertionsRe.exec(line.scan)) !== null) {
+      if (!memberAccessBefore(line.scan, m.index) && (!/^\d+$/.test(m[1]) || Number.parseInt(m[1], 10) > 0)) return true
+    }
   }
   return false
 }
@@ -306,7 +438,7 @@ function blockHasAssertionEvidence(block, lang) {
   for (const line of block.bodyLines) {
     const scan = line.scan ?? ""
     if (lang === "js") {
-      if (EXPECT_ASSERTIONS_RE.test(scan)) return true
+      if (nonMemberRegexTest(EXPECT_ASSERTIONS_RE, scan)) return true
       if (JS_USERLAND_ASSERT_RE.test(scan)) return true
       if (JS_RTL_THROWING_QUERY_RE.test(scan)) return true
     } else {
@@ -366,15 +498,8 @@ export function checkTestFile(rel, text, opts = {}) {
       }
     } else {
       for (const a of block.asserts) {
-        if (a.kind !== "py-assert") continue
-        if (PY_ASSERT_TRUE_RE.test(a.scan)) {
-          push("test/tautology", a.lineNo, "assert True is always green")
-          continue
-        }
-        const m = PY_SELF_TAUTO_RE.exec(a.scan)
-        if (m !== null && m[1] === m[2]) {
-          push("test/tautology", a.lineNo, `assert ${m[1]} compared with itself`)
-        }
+        const reason = pyTautologyReason(a)
+        if (reason !== null) push("test/tautology", a.lineNo, reason)
       }
     }
 
@@ -415,7 +540,14 @@ export function checkTestFile(rel, text, opts = {}) {
       for (const a of block.asserts) {
         if (!expectChainHasAsyncModifier(structuralScan, a)) continue
         if (asyncAssertionHeld(structuralScan, block, a)) continue
-        push("test/unawaited-assertion", a.lineNo, ".resolves/.rejects assertion is neither awaited nor returned, so its rejection cannot fail the test")
+        push("test/unawaited-assertion", a.lineNo, "async expect assertion is neither awaited nor returned, so its completion cannot fail the test")
+      }
+      JS_SCREEN_FIND_BY_RE.lastIndex = block.bodyOpen
+      let findBy
+      while ((findBy = JS_SCREEN_FIND_BY_RE.exec(structuralScan)) !== null && findBy.index < block.bodyClose) {
+        const site = { offset: findBy.index }
+        if (asyncAssertionHeld(structuralScan, block, site)) continue
+        push("test/unawaited-assertion", lineNoAtOffset(structuralScan, findBy.index), "screen.findBy* promise is neither awaited nor returned, so its rejection cannot fail the test")
       }
       if (!fakeTimerEnvironment && !blockUsesDoneCallback(structuralScan, block, lineStarts)) {
         const timerRanges = collectJsTimerRanges(structuralScan, block)
@@ -487,12 +619,19 @@ export function checkTestFile(rel, text, opts = {}) {
 }
 
 export function emptyTestCoverage() {
-  return { testFiles: 0, extractedBlocks: 0, unextractedFiles: [], failedBlocks: 0 }
+  return { testFiles: 0, extractedBlocks: 0, unextractedBlocks: 0, pendingBlocks: 0, unresolvedBlocks: 0, unresolvedBlockFiles: [], unextractedFiles: [], failedBlocks: 0, failedBlockFiles: [], desyncedFiles: [] }
 }
 
 // Only real runner signals make zero-block files coverage gaps; member calls like regex.test(...) never count
 const JS_SIGNAL_RE = /(?<![\w.])(?:it|test|describe|context|specify|suite)(?:\s*\.\s*\w+)*\s*\(|from\s+['"](?:vitest|jest|mocha|ava|node:test)['"]|require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/
+const JS_RAW_SIGNAL_RE = /^\s*(?:it|test|describe|context|specify|suite)(?:\s*\.\s*\w+)*\s*\(|^\s*import\b[^\n]*\bfrom\s*['"](?:vitest|jest|mocha|ava|node:test)['"]|^\s*(?:const|let|var)\b[^\n]*require\(\s*['"](?:vitest|jest|mocha|ava|node:test)['"]/m
 const PY_SIGNAL_RE = /^\s*(?:def\s+test_|class\s+Test|import\s+pytest|from\s+pytest|import\s+unittest)/m
+
+function runnerSignals(text, lang) {
+  const signalText = lang === "py" ? blankPyCommentsStrings(text) : blankJsCommentsStrings(text)
+  const re = lang === "py" ? PY_SIGNAL_RE : JS_SIGNAL_RE
+  return { blanked: re.test(signalText), raw: lang === "py" ? re.test(text) : JS_RAW_SIGNAL_RE.test(text) }
+}
 
 export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null, scanContext = null } = {}) {
   const coverage = emptyTestCoverage()
@@ -509,14 +648,25 @@ export function analyzeTestFiles(files, root, { excludePaths = [], genCtx = null
     if (generated) continue
     coverage.testFiles++
     const analysis = analyzeTestFile(rel, text)
-    coverage.extractedBlocks += analysis.blocks.filter((b) => b.kind === "test").length
+    const testBlocks = analysis.blocks.filter((b) => b.kind === "test")
+    const extractedTestBlocks = testBlocks.filter((b) => b.extracted === true).length
+    coverage.extractedBlocks += extractedTestBlocks
+    coverage.unextractedBlocks += analysis.blocks.filter((b) => b.extracted === false).length
+    coverage.pendingBlocks += analysis.blocks.filter((b) => b.pending === true).length
+    const unresolved = analysis.blocks.filter((b) => b.unresolved === true).length
+    coverage.unresolvedBlocks += unresolved
+    if (unresolved > 0) coverage.unresolvedBlockFiles.push({ rel, count: unresolved })
     coverage.failedBlocks += analysis.failed
-    if (analysis.blocks.length === 0) {
-      // signals must live in real code: strings and comments mentioning it( are not runner usage
-      const signalText = analysis.lang === "py" ? blankPyCommentsStrings(text) : blankJsCommentsStrings(text)
-      const signal = analysis.lang === "py" ? PY_SIGNAL_RE.test(signalText) : JS_SIGNAL_RE.test(signalText)
-      if (signal) coverage.unextractedFiles.push(rel)
+    if (analysis.failed > 0) coverage.failedBlockFiles.push({ rel, count: analysis.failed })
+    const signals = runnerSignals(text, analysis.lang)
+    const desync = analysis.lang === "js" ? detectJsBlankerDesync(text) : null
+    const degradedRawSignal = signals.raw && (desync !== null || analysis.failed > 0)
+    const signal = signals.blanked || degradedRawSignal
+    if (desync !== null && signal) {
+      coverage.desyncedFiles.push({ rel, kind: desync.kind, lineNo: lineNoAtOffset(text, desync.offset) })
     }
+    // raw text is only a second-pass probe when extraction already shows structural degradation
+    if ((analysis.blocks.length === 0 || (unresolved > 0 && extractedTestBlocks === 0)) && signal) coverage.unextractedFiles.push(rel)
     analyses.push({ analysis, text })
   }
   return { coverage, analyses }
@@ -532,12 +682,37 @@ export function checkTestFiles(files, root, opts = {}) {
 }
 
 export function emitTestCoverageWarning(coverage) {
-  if (coverage.unextractedFiles.length === 0) return
-  const n = coverage.unextractedFiles.length
-  const sample = coverage.unextractedFiles.slice(0, 5).join(", ")
-  const message =
-    currentLang() === "en"
-      ? `slop-gate: test-layer extraction found 0 test blocks in ${n} signal-bearing test file(s) (${sample}) — custom runners may be uncovered`
-      : `slop-gate: test-слой извлёк 0 тестовых блоков в ${n} файле(ах) с сигналами тестов (${sample}) — кастомные раннеры могут остаться без покрытия`
-  emitScanWarning("test-unextracted", message, String(n))
+  if (coverage.unextractedFiles.length > 0) {
+    const n = coverage.unextractedFiles.length
+    const sample = coverage.unextractedFiles.slice(0, 5).join(", ")
+    const message =
+      currentLang() === "en"
+        ? `slop-gate: test-layer extraction found 0 test blocks in ${n} signal-bearing test file(s) (${sample}) — custom runners may be uncovered`
+        : `slop-gate: test-слой извлёк 0 тестовых блоков в ${n} файле(ах) с сигналами тестов (${sample}) — кастомные раннеры могут остаться без покрытия`
+    emitScanWarning("test-unextracted", message, String(n))
+  }
+  if (coverage.unresolvedBlocks > 0) {
+    const sample = coverage.unresolvedBlockFiles.slice(0, 5).map((f) => f.rel).join(", ")
+    const message =
+      currentLang() === "en"
+        ? `slop-gate: ${coverage.unresolvedBlocks} executable test callback(s) are not inline-extractable (${sample}) — bodies are outside rule coverage`
+        : `slop-gate: ${coverage.unresolvedBlocks} исполняемых test-callback(ов) не извлекаются inline (${sample}) — тела вне покрытия правил`
+    emitScanWarning("test-unresolved-blocks", message, String(coverage.unresolvedBlocks))
+  }
+  if (coverage.failedBlocks > 0) {
+    const sample = coverage.failedBlockFiles.slice(0, 5).map((f) => f.rel).join(", ")
+    const message =
+      currentLang() === "en"
+        ? `slop-gate: ${coverage.failedBlocks} test block extraction failure(s) in ${coverage.failedBlockFiles.length} file(s) (${sample})`
+        : `slop-gate: ${coverage.failedBlocks} ошибок извлечения test-блоков в ${coverage.failedBlockFiles.length} файле(ах) (${sample})`
+    emitScanWarning("test-extraction-failed", message, String(coverage.failedBlocks))
+  }
+  if (coverage.desyncedFiles.length > 0) {
+    const sample = coverage.desyncedFiles.slice(0, 5).map((f) => `${f.rel}:${f.kind}`).join(", ")
+    const message =
+      currentLang() === "en"
+        ? `slop-gate: test scanner reached EOF inside an unterminated lexical construct (${sample}) — extraction coverage is degraded`
+        : `slop-gate: test-сканер достиг EOF внутри незавершённой лексической конструкции (${sample}) — покрытие извлечения деградировано`
+    emitScanWarning("test-blanker-desync", message, String(coverage.desyncedFiles.length))
+  }
 }

@@ -250,5 +250,35 @@
     "rel": "test_cart.py",
     "positive": true,
     "text": "import unittest\n\nclass CartTests(unittest.TestCase):\n    def test_total(self):\n        cart.total()\n"
+  },
+  {
+    "name": "pos-member-expect-is-not-runner-expect",
+    "rel": "cart.test.js",
+    "positive": true,
+    "text": "it(\"total\", () => {\n  obj.expect(cart.total()).toBe(42)\n})\n"
+  },
+  {
+    "name": "neg-py-paren-continuation-low-indent-assert",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    value = make(\n1,\n)\n    assert value == 1\n"
+  },
+  {
+    "name": "neg-py-backslash-continuation-low-indent-assert",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "def test_total():\n    value = \\\n1\n    assert value == 1\n"
+  },
+  {
+    "name": "pos-tr4-indirect-unittest-subclass-no-assert",
+    "rel": "test_cart.py",
+    "positive": true,
+    "text": "import unittest\n\nclass CartBase(unittest.TestCase):\n    pass\n\nclass CartChild(CartBase):\n    def test_total(self):\n        cart.total()\n"
+  },
+  {
+    "name": "neg-tr4-indirect-unittest-subclass-assert",
+    "rel": "test_cart.py",
+    "positive": false,
+    "text": "import unittest\n\nclass CartBase(unittest.TestCase):\n    pass\n\nclass CartChild(CartBase):\n    def test_total(self):\n        self.assertEqual(cart.total(), 42)\n"
   }
 ]

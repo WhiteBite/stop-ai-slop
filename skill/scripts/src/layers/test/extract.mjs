@@ -71,18 +71,22 @@ function scanJsRegexEnd(text, start) {
   return -1
 }
 
-function scanJsTemplateEnd(text, start) {
+function scanJsTemplateEndDetailed(text, start) {
   let j = start + 1
   while (j < text.length) {
     if (text[j] === "\\") j += 2
-    else if (text[j] === "`") return j + 1
+    else if (text[j] === "`") return { end: j + 1, closed: true }
     else if (text[j] === "$" && text[j + 1] === "{") {
       const end = scanJsInterpolationEnd(text, j + 2)
-      if (end === -1) return text.length
+      if (end === -1) return { end: text.length, closed: false }
       j = end
     } else j++
   }
-  return j
+  return { end: j, closed: false }
+}
+
+function scanJsTemplateEnd(text, start) {
+  return scanJsTemplateEndDetailed(text, start).end
 }
 
 function scanJsInterpolationEnd(text, start) {
@@ -147,11 +151,15 @@ function scanJsInterpolationEnd(text, start) {
   return -1
 }
 
-export function blankJsCommentsStrings(text) {
+function analyzeJsBlanking(text) {
   const out = text.split("")
   const n = text.length
   let i = 0
   let last = null
+  let desync = null
+  const noteDesync = (kind, offset) => {
+    if (desync === null) desync = { kind, offset }
+  }
   const blank = (from, to) => {
     for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "
   }
@@ -178,8 +186,13 @@ export function blankJsCommentsStrings(text) {
     }
     if (c === "/" && text[i + 1] === "*") {
       let j = i + 2
-      while (j < n && !(text[j] === "*" && text[j + 1] === "/")) j++
-      j = Math.min(n, j + 2)
+      let closed = false
+      while (j < n) {
+        if (text[j] === "*" && text[j + 1] === "/") { closed = true; break }
+        j++
+      }
+      j = closed ? j + 2 : n
+      if (!closed) noteDesync("block-comment", i)
       blank(i, j)
       i = j
       continue
@@ -192,9 +205,10 @@ export function blankJsCommentsStrings(text) {
       continue
     }
     if (c === "`") {
-      const end = scanJsTemplateEnd(text, i)
-      blank(i + 1, Math.max(i + 1, end - 1))
-      i = end
+      const state = scanJsTemplateEndDetailed(text, i)
+      if (!state.closed && state.end >= n) noteDesync("template", i)
+      blank(i + 1, Math.max(i + 1, state.end - 1))
+      i = state.end
       last = { type: "value" }
       continue
     }
@@ -206,6 +220,7 @@ export function blankJsCommentsStrings(text) {
         last = { type: "value" }
         continue
       }
+      if (!text.slice(i).includes("\n")) noteDesync("regex", i)
     }
     if ((c === "+" || c === "-") && text[i + 1] === c && (last?.type === "value" || (last?.type === "word" && !REGEX_PREFIX_KEYWORDS.has(last.word)))) {
       i += 2
@@ -216,7 +231,15 @@ export function blankJsCommentsStrings(text) {
     else last = { type: "punct", ch: c }
     i++
   }
-  return out.join("")
+  return { text: out.join(""), desync }
+}
+
+export function blankJsCommentsStrings(text) {
+  return analyzeJsBlanking(text).text
+}
+
+export function detectJsBlankerDesync(text) {
+  return analyzeJsBlanking(text).desync
 }
 
 export function blankPyCommentsStrings(text) {
@@ -323,6 +346,50 @@ function firstStringArg(orig, start) {
   return m === null ? "" : m[2]
 }
 
+function splitTopLevelArgs(argsScan) {
+  const parts = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < argsScan.length; i++) {
+    const c = argsScan[i]
+    if (c === "(" || c === "[" || c === "{") depth++
+    else if (c === ")" || c === "]" || c === "}") depth = Math.max(0, depth - 1)
+    else if (c === "," && depth === 0) {
+      parts.push(argsScan.slice(start, i).trim())
+      start = i + 1
+    }
+  }
+  parts.push(argsScan.slice(start).trim())
+  return parts.filter((part, idx) => part !== "" || idx < parts.length - 1)
+}
+
+function pendingTestDeclaration(callee, modifiers, args) {
+  if (["xit", "xtest", "xdescribe"].includes(callee)) return true
+  if (modifiers.some((mod) => ["skip", "todo", "fixme"].includes(mod))) return true
+  return args.length <= 1
+}
+
+function topLevelCallbackPositions(argsScan) {
+  let depth = 0
+  let arrowAt = -1
+  let fnAt = -1
+  for (let i = 0; i < argsScan.length; i++) {
+    const c = argsScan[i]
+    if (c === "(" || c === "[" || c === "{") { depth++; continue }
+    if (c === ")" || c === "]" || c === "}") { depth = Math.max(0, depth - 1); continue }
+    if (depth !== 0) continue
+    if (c === "=" && argsScan[i + 1] === ">") {
+      arrowAt = i
+      break
+    }
+    if (c === "f" && argsScan.slice(i, i + 8) === "function" && !/[\w$]/.test(argsScan[i - 1] ?? "") && !/[\w$]/.test(argsScan[i + 8] ?? "")) {
+      fnAt = i
+      break
+    }
+  }
+  return { arrowAt, fnAt }
+}
+
 // Brace/paren-balanced per-block extraction over comment/string-blanked text; fail-soft per block.
 export function extractJsBlocks(text) {
   const scan = blankJsCommentsStrings(text)
@@ -350,11 +417,11 @@ export function extractJsBlocks(text) {
         }
       }
       const argsScan = scan.slice(openParen + 1, closeParen)
+      const args = splitTopLevelArgs(argsScan)
       const name = firstStringArg(text, openParen + 1)
       let bodyOpen = -1
       let bodyClose = -1
-      const arrowAt = argsScan.indexOf("=>")
-      const fnAt = argsScan.search(/\bfunction\b/)
+      const { arrowAt, fnAt } = topLevelCallbackPositions(argsScan)
       const fnPos = arrowAt !== -1 && (fnAt === -1 || arrowAt < fnAt) ? arrowAt : fnAt
       if (fnPos !== -1) {
         const braceRel = argsScan.indexOf("{", fnPos)
@@ -383,7 +450,9 @@ export function extractJsBlocks(text) {
           bodyLines.push({ lineNo: baseLine + li + 1, text: origLines[li], scan: scanLines[li] ?? "" })
         }
       }
-      blocks.push({ kind, callee, modifiers, focused, name, startLine, endLine, bodyLines, bodyOpen, bodyClose, extracted: bodyOpen !== -1 && bodyClose !== -1 })
+      const extracted = bodyOpen !== -1 && bodyClose !== -1
+      const pending = extracted !== true && pendingTestDeclaration(callee, modifiers, args)
+      blocks.push({ kind, callee, modifiers, focused, name, startLine, endLine, bodyLines, bodyOpen, bodyClose, extracted, pending, unresolved: extracted !== true && pending !== true })
     } catch {
       failed++
     }
@@ -410,6 +479,19 @@ function pyClassHeader(scan, start) {
   return parts.join("\n")
 }
 
+function pyBracketDelta(line) {
+  let delta = 0
+  for (const c of line) {
+    if (c === "(" || c === "[" || c === "{") delta++
+    else if (c === ")" || c === "]" || c === "}") delta--
+  }
+  return delta
+}
+
+function pyBackslashContinues(line) {
+  return line.trimEnd().endsWith("\\")
+}
+
 export function extractPyBlocks(text) {
   const lines = text.replaceAll("\r\n", "\n").split("\n")
   const scan = blankPyCommentsStrings(text).split("\n")
@@ -417,6 +499,7 @@ export function extractPyBlocks(text) {
   const blocks = []
   let failed = 0
   let classStack = []
+  const unittestDepthByClass = new Map()
   for (let i = 0; i < lines.length; i++) {
     try {
       const cm = PY_CLASS_RE.exec(scan[i])
@@ -426,8 +509,13 @@ export function extractPyBlocks(text) {
         const header = pyClassHeader(scan, i)
         const bases = /\(([^)]*)\)/.exec(header)?.[1] ?? ""
         classStack = classStack.filter((c) => c.indent < indent)
-        // recall beats precision: pytest Test*, unittest inheritance and *Tests naming all opt in
-        if (className.startsWith("Test") || className.endsWith("Tests") || /(?:\bunittest\s*\.\s*)?TestCase\b/.test(bases)) {
+        const baseNames = bases.split(",").map((base) => base.replace(/\s+/g, "")).filter((base) => base !== "")
+        let unittestDepth = null
+        if (baseNames.some((base) => base === "TestCase" || base === "unittest.TestCase")) unittestDepth = 0
+        else if (baseNames.some((base) => unittestDepthByClass.get(base) === 0)) unittestDepth = 1
+        if (unittestDepth !== null) unittestDepthByClass.set(className, unittestDepth)
+        // recall beats precision: pytest Test*, one unittest subclass hop and *Tests naming all opt in
+        if (className.startsWith("Test") || className.endsWith("Tests") || unittestDepth !== null) {
           classStack.push({ indent, line: i + 1 })
         }
         continue
@@ -446,11 +534,16 @@ export function extractPyBlocks(text) {
         break
       }
       let end = i + 1
+      let bracketDepth = 0
+      let backslashOpen = false
       while (end < lines.length) {
         const l = scan[end] ?? ""
-        if (tripleLineStates[end] === true || l.trim() === "") { end++; continue }
+        const inTriple = tripleLineStates[end] === true
+        if (inTriple || l.trim() === "") { end++; continue }
         const ind = l.length - l.trimStart().length
-        if (ind <= indent) break
+        if (!backslashOpen && bracketDepth === 0 && ind <= indent) break
+        bracketDepth = Math.max(0, bracketDepth + pyBracketDelta(l))
+        backslashOpen = pyBackslashContinues(l)
         end++
       }
       const bodyLines = []
@@ -505,7 +598,7 @@ export function frameworkHints(text, lang) {
   return hints
 }
 
-const EXPECT_OPEN_RE = /\bexpect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
+const EXPECT_OPEN_RE = /(?<![\w$.])expect\s*(?:\.\s*(?:soft|poll|element|unreachable)\s*)?\(/
 const JS_CHAIN_SEGMENT_RE = /^\s*(?:\?\s*\.|!\s*\.|\.)\s*([A-Za-z_$][\w$]*)/
 const JS_CHAIN_CALL_RE = /^\s*(?:\?\s*\.\s*|!\s*)?\(/
 const JS_MATCHER_RE = /^([A-Za-z_$][\w$]*)\s*\(/
@@ -518,6 +611,12 @@ function findParenClose(scanText, openIdx) {
   return matchBalanced(scanText, openIdx, "(", ")")
 }
 
+function memberAccessBefore(text, index) {
+  let pos = index - 1
+  while (pos >= 0 && /\s/.test(text[pos])) pos--
+  return text[pos] === "."
+}
+
 // Assert atoms are sliced from the original text: blanked strings would equate different literals.
 export function findJsAsserts(block, scanFull, origFull = scanFull) {
   const asserts = []
@@ -528,6 +627,7 @@ export function findJsAsserts(block, scanFull, origFull = scanFull) {
   let m
   const re = new RegExp(EXPECT_OPEN_RE.source, "g")
   while ((m = re.exec(bodyScan)) !== null) {
+    if (memberAccessBefore(bodyScan, m.index)) continue
     const openParen = baseOffset + m.index + m[0].length - 1
     const localOpen = m.index + m[0].length - 1
     const closeLocal = findParenClose(bodyScan, localOpen)
