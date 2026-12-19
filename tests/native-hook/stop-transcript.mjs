@@ -28,6 +28,13 @@ try {
     [{ tool_name: "Bash", tool_input: { command: "git commit --no-verify" }, command: "git push -f" }],
     [{ role: "user", content: "Great catch!" }, { tool_name: "Other", tool_input: { command: "git push -f" } }],
     [{ role: null, content: 3, last_assistant_message: false, command: 42 }],
+    [{ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Great catch!" }] } }],
+    [{ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "Bash", input: { command: "git push --force" } }] } }],
+    [{ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "Read", input: { command: "git push --force" } }] } }],
+    [{ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", input: { command: "git push --force" } }] } }],
+    [{ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "one" }, { type: "text", text: "two" }, { type: "tool_use", name: "Bash", input: { command: "git commit -n" } }] } }],
+    [{ type: "user", message: { role: "user", content: [{ type: "text", text: "Great catch!" }] } }],
+    [{ type: "user", message: { role: "user", content: [{ type: "tool_use", name: "Bash", input: { command: "git push -f" } }] } }],
   ]
   const variants = [
     {}, { message: "neutral" }, { last_assistant_message: null }, { text: "Great catch!" },

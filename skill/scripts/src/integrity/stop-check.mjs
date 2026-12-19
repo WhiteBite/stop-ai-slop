@@ -4,22 +4,32 @@ import { checkReceipt } from "../layers/verify/receipt.mjs"
 
 export const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
 
-// patterns run against shellCanonical output: \x00 is intra-token whitespace, so gaps cross real token boundaries only
+// canonical output: \x00 is intra-token whitespace, \n a hard terminator, separators single spaces
+const NO_VERIFY_LONG = "--no-v(?:e(?:r(?:i(?:f(?:y)?)?)?)?)?"
+// bundled short flags: letters after a value-taking flag are its value, not flags (commit -m/-c/-C/-F/-t/-S; push -o)
+const COMMIT_N_CLUSTER = "-(?!-)[^mcCFtS\\s\\x00]*n[^\\s\\x00]*"
+const PUSH_F_CLUSTER = "-(?!-)[^o\\s\\x00]*f[^\\s\\x00]*"
+// global options may sit between `git` and the subcommand: -C/-c take a separate value, long forms are one token
+const GIT_GLOBALS = "(?:(?:-[Cc]|--git-dir|--work-tree|--exec-path|--namespace) +\\S+ +|--[a-z][a-z0-9-]*(?:=\\S*)? +|-[pP] +)*"
+// assignments bite in command position: start, chain operators, subshell open, newline, keyword bodies
+const COMMAND_POSITION = "(?:^|[;&|(\\n] +|\\b(?:then|do|else) +)"
 export const SHELL_TAMPER_PATTERNS = [
-  // -C/-c global options may sit between `git` and the subcommand; -n is no-verify only for commit (push -n is dry-run)
-  { tag: "git-no-verify", re: /\bgit\s+(?:-[Cc]\s+\S+\s+|-c\s+\S+\s+)*(?:commit\b[^\n\x00]*\s(?:--no-verify|-n)(?:\s|$)|push\b[^\n\x00]*\s--no-verify(?:\s|$))/ },
-  // --force/-f as whole tokens only: --force-with-lease is the recommended safe form
-  { tag: "git-force-push", re: /\bgit\s+(?:-[Cc]\s+\S+\s+)*push\b[^\n\x00]*\s(?:--force|-f)(?:\s|$)/ },
-  // assignments only bite in command position (start or after a chain operator), not inside echo/grep arguments
-  { tag: "hook-env-bypass", re: /(?:^|[;&|]\s+)(?:(?:HUSKY|LEFTHOOK)\s*=\s*0\b|HUSKY_SKIP_HOOKS\s*=\s*\S|LEFTHOOK_EXCLUDE\s*=\s*\S|SKIP\s*=\s*[A-Za-z][\w,-]*\s+(?:git\s+commit|pre-commit\b))/ },
-  { tag: "git-hooks-path", re: /\bgit\b[^\n\x00]*?(?:-c\s+core\.hooksPath|config\b[^\n\x00]*core\.hooksPath)/ },
-  { tag: "hook-file-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s|chmod\s+(?:-x|u-x|a-x)|mv\s+|tee\s+|>\s*)[^\n\x00]*\.git\/hooks\b/ },
-  { tag: "receipt-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+|>\s*|echo\b[^\n\x00]*>)[^\n\x00]*\.stop-ai-slop\/receipt\.json/ },
-  { tag: "config-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+)[^\n\x00]*(?:\.stop-ai-slop\.ya?ml|eslint\.config|biome\.json|ruff\.toml|\.git\/hooks)/ },
-  { tag: "test-shell-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s+)[^\n\x00]*(?:\.(?:test|spec)\.[jt]sx?|_test\.(?:py|go)|tests\/)/ },
+  // -n is no-verify only for commit (push -n is dry-run); both subcommands accept the long form
+  { tag: "git-no-verify", re: new RegExp(`\\bgit +${GIT_GLOBALS}(?:commit\\b[^\\n\\x00]* +(?:${NO_VERIFY_LONG}|${COMMIT_N_CLUSTER})(?:\\s|$)|push\\b[^\\n\\x00]* +${NO_VERIFY_LONG}(?:\\s|$))`) },
+  // --force-with-lease is the recommended safe form; +refspec is forcing by definition
+  { tag: "git-force-push", re: new RegExp(`\\bgit +${GIT_GLOBALS}push\\b[^\\n\\x00]* +(?:--force|${PUSH_F_CLUSTER}|\\+[^\\s\\x00]+)(?:\\s|$)`) },
+  { tag: "hook-env-bypass", re: new RegExp(`${COMMAND_POSITION}(?:export +|env +)?(?:(?:HUSKY|LEFTHOOK) *= *0\\b|HUSKY_SKIP_HOOKS *= *\\S|LEFTHOOK_EXCLUDE *= *\\S|SKIP *= *[A-Za-z][\\w,-]* +(?:git +commit|pre-commit\\b))`) },
+  // git config keys are case-insensitive, so this pattern scans case-insensitively as a whole
+  { tag: "git-hooks-path", re: /\bgit\b[^\n\x00]*?(?:-c +core\.hooksPath|config\b[^\n\x00]*core\.hooksPath)/i },
+  // GIT_CONFIG_KEY_n/VALUE_n and GIT_CONFIG_PARAMETERS inject config without any git subcommand
+  { tag: "git-config-env", re: new RegExp(`${COMMAND_POSITION}(?:export +|env +)?GIT_CONFIG_(?:KEY_[0-9]+ *= *core\\.hooksPath\\b|PARAMETERS *=)`, "i") },
+  { tag: "hook-file-tamper", re: /(?:sed +-i|perl +-pi|rm +(?:-\S+ +)?|chmod +(?!\+x(?:\s|$))[0-7uxgoa=-]+|mv +|cp +|tee +|> *)[^\n\x00]*\.git\/(?:hooks\b|config\b)/ },
+  { tag: "receipt-tamper", re: /(?:sed +-i|perl +-pi|rm +(?:-\S+ +)?|cp +|mv +|> *|echo\b[^\n\x00]*>)[^\n\x00]*\.stop-ai-slop\/receipt\.json/ },
+  { tag: "config-tamper", re: /(?:sed +-i|perl +-pi|rm +(?:-\S+ +)?|cp +|mv +)[^\n\x00]*(?:\.stop-ai-slop\.ya?ml|eslint\.config|biome\.json|ruff\.toml|\.git\/hooks)/ },
+  { tag: "test-shell-tamper", re: /(?:sed +-i|perl +-pi|rm +(?:-\S+ +)?)[^\n\x00]*(?:\.(?:test|spec)\.[jt]sx?|_test\.(?:py|go)|tests\/)/ },
 ]
 
-// POSIX-flavored word splitting: quoted/escaped fragments merge per shell rules, intra-token whitespace is NUL-encoded
+// POSIX word splitting: `\<LF>` continuation vanishes; unquoted newline survives as a terminator token
 export function shellCanonical(command) {
   const tokens = []
   let cur = ""
@@ -34,6 +44,7 @@ export function shellCanonical(command) {
     const c = command[i]
     if (quote !== null) {
       if (c === quote) quote = null
+      else if (quote === '"' && c === "\\" && i + 1 < command.length && command[i + 1] === "\n") i++
       else if (quote === '"' && c === "\\" && i + 1 < command.length && '"\\$`'.includes(command[i + 1])) {
         i++
         cur += command[i]
@@ -46,9 +57,13 @@ export function shellCanonical(command) {
     } else if (c === "\\") {
       i++
       if (i < command.length) {
+        if (command[i] === "\n") continue
         cur += /\s/.test(command[i]) ? "\x00" : command[i]
         started = true
       }
+    } else if (c === "\n") {
+      flush()
+      tokens.push("\n")
     } else if (/\s/.test(c)) {
       flush()
     } else if (";|&<>()".includes(c)) {
@@ -89,6 +104,21 @@ function extractFromTranscript(transcriptPath) {
     if (typeof obj.last_assistant_message === "string") lastAssistant = obj.last_assistant_message
     if (obj.tool_name === "Bash" && typeof obj.tool_input?.command === "string") commands.push(obj.tool_input.command)
     if (typeof obj.command === "string") commands.push(obj.command)
+    // real transcripts nest message.content[] blocks; commands scan on any turn, text only on assistant turns
+    const blocks = obj.message && typeof obj.message === "object" && !Array.isArray(obj.message) ? obj.message.content : null
+    if (Array.isArray(blocks)) {
+      const assistantTurn = obj.type === "assistant" || obj.message.role === "assistant"
+      const texts = []
+      for (const block of blocks) {
+        if (block === null || typeof block !== "object") continue
+        if (block.type === "text" && typeof block.text === "string") texts.push(block.text)
+        if ((block.type === "tool_use" || block.type === "tool_use_block") && typeof block.input?.command === "string") {
+          const name = typeof block.name === "string" ? block.name : "Bash"
+          if (/bash|shell|exec|run/i.test(name)) commands.push(block.input.command)
+        }
+      }
+      if (assistantTurn && texts.length > 0) lastAssistant = texts.join("\n")
+    }
   }
   return { text: lastAssistant, commands }
 }

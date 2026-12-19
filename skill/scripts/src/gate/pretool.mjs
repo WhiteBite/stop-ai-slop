@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs"
 import { resolve } from "node:path"
 import { profileFor } from "../profiles.mjs"
-import { addedFromToolArgs, configFindings, extractCompletePatchFiles, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, postEditContent, preToolExtraErrors, shapeTool, uiFloorGateFindings } from "./gate.mjs"
+import { addedFromToolArgs, configFindings, extractCompletePatchFiles, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, postEditContent, preToolExtraErrors, protectedPathHit, shapeTool, uiFloorGateFindings } from "./gate.mjs"
 import { appendAudit } from "./audit.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readDisk, readScannable } from "../runtime/diskio.mjs"
@@ -107,6 +107,11 @@ export function preToolPatch(ti, cwd, copilotNative = false) {
     if (isUiFile(filePath) && !completeFiles.has(filePath)) uiUnevaluated.add(filePath)
   }
   for (const filePath of uiUnevaluated) auditUnevaluated("apply_patch", filePath, T("hookUiUnevaluated", sanitizeRepoPath(filePath)))
+  const protectedHit = deltas.find(({ filePath }) => protectedPathHit(filePath))
+  if (protectedHit !== undefined) {
+    appendAudit({ verdict: "deny", tool: "apply_patch", filePath: protectedHit.filePath })
+    return writeDeny(T("hookProtectedPath", sanitizeRepoPath(protectedHit.filePath)), copilotNative)
+  }
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
     const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath), config)
@@ -171,8 +176,8 @@ export async function cmdPreTool() {
   const envelope = normalizeHookEnvelope(payload)
   const ti = envelope.toolInput
   const shaped = shapeTool(envelope.toolName, ti)
-  // shell tools are read-only shapes, so hook-evasion commands in them are denied here before the skip
-  if (shaped !== "apply_patch" && typeof ti.command === "string" && !ti.command.includes("*** Begin Patch")) {
+  // only an apply_patch-shaped payload escapes the scan; a Begin Patch marker in a Bash command is not a patch
+  if (shaped !== "apply_patch" && typeof ti.command === "string") {
     const bypass = shellBypassFinding(ti.command)
     if (bypass !== null) {
       appendAudit({ verdict: "deny", tool: String(envelope.toolName ?? "").slice(0, 80), filePath: null })
@@ -192,6 +197,10 @@ export async function cmdPreTool() {
   if (loaded.error) return 2
   const config = loaded.config
   const normalized = normalizeToolArgs(ti)
+  if (protectedPathHit(normalized.filePath)) {
+    appendAudit({ verdict: "deny", tool: String(envelope.toolName ?? shaped).slice(0, 80), filePath: normalized.filePath })
+    return writeDeny(T("hookProtectedPath", sanitizeRepoPath(normalized.filePath)), envelope.copilotNative)
+  }
   const fileBase = envelope.cwd ?? process.cwd()
   const extracted = addedFromToolArgs(shaped, normalized, {
     includeGenerated: config?.scanGenerated === true,
@@ -205,6 +214,10 @@ export async function cmdPreTool() {
       auditUnevaluated(tool, filePath, T("hookMutationUnevaluated", sanitizeQuotedSnippet(tool, 80)))
     }
     return 0
+  }
+  if (protectedPathHit(extracted.filePath)) {
+    appendAudit({ verdict: "deny", tool: String(envelope.toolName ?? shaped).slice(0, 80), filePath: extracted.filePath })
+    return writeDeny(T("hookProtectedPath", sanitizeRepoPath(extracted.filePath)), envelope.copilotNative)
   }
   const commentErrors = isCodePath(extracted.filePath)
     ? configFindings(root, extracted.filePath, extracted.added, true, config, resolve(fileBase, extracted.filePath)).filter((v) => v.severity === "error")

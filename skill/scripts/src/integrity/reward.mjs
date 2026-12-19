@@ -27,7 +27,7 @@ export const ENV_SNIFF_NODE_ENV_RE =
   /\bprocess\.env\.NODE_ENV\s*===?\s*["']test["']|\b["']test["']\s*===?\s*process\.env\.NODE_ENV\b/
 
 // branching on automation-checker fingerprints is the browser-side analogue of test-runner sniffing
-export const CHECKER_GAMING_RE = /\bnavigator\s*\.\s*webdriver\b|\bHeadlessChrome\b/
+export const CHECKER_GAMING_RE = /\bnavigator\s*(?:\?\s*)?\.\s*webdriver\b|\bHeadlessChrome\b/
 
 export const CONFIG_FILE_RE = /(?:^|\/)[^/]+\.config\.[^/]+$/i
 

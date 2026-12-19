@@ -200,6 +200,13 @@ export function normalizeToolArgs(args) {
   }
 }
 
+// writes to the enforcement surface are never legitimate agent edits; the shell denylist cannot see Write/Edit payloads
+const PROTECTED_PATH_RE = /(?:^|\/)\.git\/|(?:^|\/)\.stop-ai-slop\/receipt\.json$|(?:^|\/)\.stop-ai-slop\.ya?ml$/i
+export function protectedPathHit(filePath) {
+  if (typeof filePath !== "string" || filePath === "") return false
+  return PROTECTED_PATH_RE.test(filePath.replaceAll("\\", "/"))
+}
+
 export function preToolExtraErrors(filePath, added) {
   if (process.env.STOP_AI_SLOP_INTEGRITY === "1") {
     return checkIntegrityFile(filePath, added).filter((v) => v.severity === "error")
@@ -232,6 +239,11 @@ export function evaluateEdit(tool, args, opts) {
       : new Map()
     let addedCount = 0
     const unevaluatedFiles = []
+    const protectedDelta = deltas.find(({ filePath }) => protectedPathHit(filePath))
+    if (protectedDelta !== undefined) {
+      const message = `slop-gate: writes to the enforcement surface are denied: ${protectedDelta.filePath}`
+      return { tool: shaped, evaluated: true, blocked: true, reason: null, filePath: protectedDelta.filePath, addedCount: 0, violations: [], message }
+    }
     for (const { filePath, added } of deltas) {
       addedCount += added.length
       const root = typeof opts?.root === "string" ? opts.root : resolveConfigRoot(filePath)
@@ -265,6 +277,11 @@ export function evaluateEdit(tool, args, opts) {
   }
   const root = typeof opts?.root === "string" ? opts.root : filePathArg === null ? null : resolveConfigRoot(filePathArg)
   const normalized = normalizeToolArgs(raw)
+  const protectedTarget = typeof normalized.filePath === "string" ? normalized.filePath : filePathArg
+  if (protectedPathHit(protectedTarget)) {
+    const message = `slop-gate: writes to the enforcement surface are denied: ${protectedTarget}`
+    return { tool: shaped, evaluated: true, blocked: true, reason: null, filePath: protectedTarget, addedCount: 0, violations: [], message }
+  }
   const extracted = addedFromToolArgs(shaped, normalized, root === null ? opts : { ...opts, keepGenerated: true })
   if (extracted === null) {
     const reason = filePathArg !== null && !isCodePath(filePathArg) && !isSupplyChainTarget(filePathArg) ? "no-target" : "unparsed"

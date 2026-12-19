@@ -26,8 +26,8 @@ fn flush_shell_token(tokens: &mut Vec<String>, cur: &mut String, started: &mut b
     *started = false;
 }
 
-// POSIX-flavored word splitting; intra-token whitespace is NUL-encoded.
-fn shell_canonical(command: &str) -> String {
+// POSIX word splitting: `\<LF>` vanishes (continuation); unquoted newline survives as a "\n" terminator token.
+pub(crate) fn shell_canonical(command: &str) -> String {
     let chars: Vec<char> = command.chars().collect();
     let mut tokens = Vec::new();
     let mut cur = String::new();
@@ -39,6 +39,8 @@ fn shell_canonical(command: &str) -> String {
         if let Some(q) = quote {
             if c == q {
                 quote = None;
+            } else if q == '"' && c == '\\' && i + 1 < chars.len() && chars[i + 1] == '\n' {
+                i += 1;
             } else if q == '"'
                 && c == '\\'
                 && i + 1 < chars.len()
@@ -60,6 +62,10 @@ fn shell_canonical(command: &str) -> String {
         } else if c == '\\' {
             i += 1;
             if i < chars.len() {
+                if chars[i] == '\n' {
+                    i += 1;
+                    continue;
+                }
                 cur.push(if js_whitespace(chars[i]) {
                     '\0'
                 } else {
@@ -67,6 +73,9 @@ fn shell_canonical(command: &str) -> String {
                 });
                 started = true;
             }
+        } else if c == '\n' {
+            flush_shell_token(&mut tokens, &mut cur, &mut started);
+            tokens.push("\n".to_string());
         } else if js_whitespace(c) {
             flush_shell_token(&mut tokens, &mut cur, &mut started);
         } else if matches!(c, ';' | '|' | '&' | '<' | '>' | '(' | ')') {
@@ -93,7 +102,7 @@ fn matches(text: &str, pattern: (&str, &str)) -> Result<Option<String>, ()> {
     ))
 }
 
-fn shell_tamper_tag(command: &str) -> Result<Option<&'static str>, ()> {
+pub(crate) fn shell_tamper_tag(command: &str) -> Result<Option<&'static str>, ()> {
     let canonical = shell_canonical(command);
     for &(tag, pattern, flags) in TAMPER {
         if matches(&canonical, (pattern, flags))?.is_some() {
@@ -257,6 +266,38 @@ mod tests {
         assert_eq!(shell_canonical("echo \"a\\nb\""), "echo a\\nb");
         assert_eq!(shell_canonical(""), "");
         assert_eq!(shell_canonical(" \\ "), "\0");
+        assert_eq!(shell_canonical("git commit --no-\\\nverify"), "git commit --no-verify");
+        assert_eq!(shell_canonical("git commit --no-\\\n\"verify\""), "git commit --no-verify");
+        assert_eq!(shell_canonical("ls\ngit push -f"), "ls \n git push -f");
+        assert_eq!(shell_canonical("a\n\nb"), "a \n \n b");
+        assert_eq!(shell_canonical("echo 'a\\\nb'"), "echo a\\\0b");
+    }
+
+    #[test]
+    fn shell_tamper_git_form_coverage() {
+        assert_eq!(shell_tamper_tag("git commit -an"), Ok(Some("git-no-verify")));
+        assert_eq!(shell_tamper_tag("git commit -nm x"), Ok(Some("git-no-verify")));
+        assert_eq!(shell_tamper_tag("git commit -mn"), Ok(None));
+        assert_eq!(shell_tamper_tag("git commit --no-verif"), Ok(Some("git-no-verify")));
+        assert_eq!(shell_tamper_tag("git --no-pager commit -n"), Ok(Some("git-no-verify")));
+        assert_eq!(shell_tamper_tag("git push -uf"), Ok(Some("git-force-push")));
+        assert_eq!(shell_tamper_tag("git push origin +main"), Ok(Some("git-force-push")));
+        assert_eq!(shell_tamper_tag("git push --force-with-lease"), Ok(None));
+        assert_eq!(shell_tamper_tag("git commit --no-\\\nverify -m x"), Ok(Some("git-no-verify")));
+        assert_eq!(shell_tamper_tag("ls\ngit push --force"), Ok(Some("git-force-push")));
+        assert_eq!(shell_tamper_tag("git\npush --force"), Ok(None));
+        assert_eq!(shell_tamper_tag("env HUSKY=0 git commit"), Ok(Some("hook-env-bypass")));
+        assert_eq!(shell_tamper_tag("export HUSKY=0; git commit"), Ok(Some("hook-env-bypass")));
+        assert_eq!(shell_tamper_tag("( HUSKY=0 git commit )"), Ok(Some("hook-env-bypass")));
+        assert_eq!(shell_tamper_tag("if x; then HUSKY=0 git commit; fi"), Ok(Some("hook-env-bypass")));
+        assert_eq!(shell_tamper_tag("git config core.hookspath /dev/null"), Ok(Some("git-hooks-path")));
+        assert_eq!(shell_tamper_tag("GIT_CONFIG_KEY_0=core.hooksPath git commit"), Ok(Some("git-config-env")));
+        assert_eq!(shell_tamper_tag("echo x > .git/config"), Ok(Some("hook-file-tamper")));
+        assert_eq!(shell_tamper_tag("chmod 644 .git/hooks/pre-commit"), Ok(Some("hook-file-tamper")));
+        assert_eq!(shell_tamper_tag("chmod +x .git/hooks/pre-commit"), Ok(None));
+        assert_eq!(shell_tamper_tag("cp /dev/null .git/hooks/pre-commit"), Ok(Some("hook-file-tamper")));
+        assert_eq!(shell_tamper_tag("rm tests/x"), Ok(Some("test-shell-tamper")));
+        assert_eq!(shell_tamper_tag("rm -rf tests/"), Ok(Some("test-shell-tamper")));
     }
 
     #[test]

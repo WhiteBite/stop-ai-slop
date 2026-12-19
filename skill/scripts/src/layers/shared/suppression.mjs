@@ -67,20 +67,24 @@ const EXPIRY_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 // null = no expiry marker; strict ISO date only, valid through the expiry day UTC (absorbs timezone skew)
 export function expiryState(reason, now = new Date()) {
   const m = EXPIRES_RE.exec(reason)
-  if (m === null) return null
+  // an unclosed or garbled `(expires` marker is a malformed expiry, not the absence of one
+  if (m === null) return /\(expires\b/i.test(reason) ? "malformed" : null
   const dm = EXPIRY_DATE_RE.exec(m[1].trim())
   if (dm === null) return "malformed"
   const year = Number(dm[1])
   const month = Number(dm[2])
   const day = Number(dm[3])
   if (month < 1 || month > 12 || day < 1 || day > 31) return "malformed"
-  const date = new Date(Date.UTC(year, month - 1, day))
+  // Date.UTC maps years 0-99 onto 1900+year, so small years need explicit setUTCFullYear to mean what they say
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+  date.setUTCHours(0, 0, 0, 0)
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return "malformed"
   // far-future expiry is a permanent suppression with extra steps: cap at one year out
   const cap = new Date(now.getTime())
   cap.setUTCFullYear(cap.getUTCFullYear() + 1)
   if (date.getTime() > cap.getTime()) return "malformed"
-  return now.getTime() >= Date.UTC(year, month - 1, day + 1) ? "expired" : "active"
+  return now.getTime() >= date.getTime() + 86_400_000 ? "expired" : "active"
 }
 
 // null = not a directive; valid = full canonical grammar; legacyOk = suppresses in legacy full-scan (reason relaxed)

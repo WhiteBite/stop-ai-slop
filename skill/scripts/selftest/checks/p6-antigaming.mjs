@@ -75,6 +75,14 @@ export default function run({ check }) {
       expiryState(`x (expires ${isoOffset(400)})`) === "malformed",
     "far-future cap mismatch",
   )
+  check(
+    "p6-expiry-edge: unclosed marker is malformed not absent; year 0050 is expired not misclassified",
+    expiryState("shim until fix (expires 2025-01-01") === "malformed" &&
+      expiryState("x (expires 0050-01-01)") === "expired" &&
+      expiryState("x (expires 0099-12-31)") === "expired" &&
+      expiryState("plain reason without marker") === null,
+    "expiry edge mismatch",
+  )
 
   // P6-3 e2e: expired suppression refires even in legacy full-scan; future expiry still suppresses
   const expScan = detectCommentSlop(
@@ -111,6 +119,26 @@ export default function run({ check }) {
   bypassCases.push(
     ['git commit --no"-"verify -m x', "git-no-verify"],
     ["git commit '--no'-verify -m x", "git-no-verify"],
+    ["git commit --no-verif -m x", "git-no-verify"],
+    ["git commit -an", "git-no-verify"],
+    ["git commit -nm x", "git-no-verify"],
+    ["git --no-pager commit -n", "git-no-verify"],
+    ["git push -uf", "git-force-push"],
+    ["git push origin +main", "git-force-push"],
+    ["git push origin +HEAD:main", "git-force-push"],
+    ["env HUSKY=0 git commit", "hook-env-bypass"],
+    ["export HUSKY=0; git commit", "hook-env-bypass"],
+    ["( HUSKY=0 git commit )", "hook-env-bypass"],
+    ["if x; then HUSKY=0 git commit; fi", "hook-env-bypass"],
+    ["ls\nHUSKY=0 git commit", "hook-env-bypass"],
+    ["git config core.hookspath /dev/null", "git-hooks-path"],
+    ["GIT_CONFIG_KEY_0=core.hooksPath git commit", "git-config-env"],
+    ["echo x > .git/config", "hook-file-tamper"],
+    ["chmod 644 .git/hooks/pre-commit", "hook-file-tamper"],
+    ["cp /dev/null .git/hooks/pre-commit", "hook-file-tamper"],
+    ["rm tests/x.test.ts", "test-shell-tamper"],
+    ["git commit --no-\\\nverify -m x", "git-no-verify"],
+    ["ls\ngit push --force", "git-force-push"],
   )
   const bypassMisses = bypassCases.filter(([cmd, tag]) => shellBypassFinding(cmd)?.tag !== tag)
   const benignHits = [
@@ -124,6 +152,9 @@ export default function run({ check }) {
     "git push --force-with-lease",
     "git push -n origin main",
     "git push --force-with-lease origin main",
+    "git commit -mn",
+    "git\npush --force",
+    "chmod +x .git/hooks/pre-commit",
   ].filter((cmd) => shellBypassFinding(cmd) !== null)
   check(
     "p6-hook-bypass: evasion forms incl. quote-split tagged; benign/quoted/force-with-lease/push-dry-run clean",
@@ -140,12 +171,14 @@ export default function run({ check }) {
 
   // P6-4: checker-gaming fires in prod code, silent in tests
   const prod = checkIntegrityFile("src/app.ts", ["if (navigator.webdriver) { serveIdealized() }"])
+  const optchain = checkIntegrityFile("src/app.ts", ["if (navigator?.webdriver) { serveIdealized() }"])
   const ua = checkIntegrityFile("src/app.ts", ['const isBot = ua.includes("HeadlessChrome")'])
   const testf = checkIntegrityFile("src/app.test.ts", ["if (navigator.webdriver) {}"])
   const clean = checkIntegrityFile("src/app.ts", ["const nav = window.location.href"])
   check(
     "p6-checker-gaming: webdriver/HeadlessChrome branching flagged in prod code, silent in tests and clean code",
     prod.some((f) => f.rule === "integrity/checker-gaming") &&
+      optchain.some((f) => f.rule === "integrity/checker-gaming") &&
       ua.some((f) => f.rule === "integrity/checker-gaming") &&
       !testf.some((f) => f.rule === "integrity/checker-gaming") &&
       !clean.some((f) => f.rule === "integrity/checker-gaming"),

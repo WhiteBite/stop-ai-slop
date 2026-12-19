@@ -83,6 +83,26 @@ fn hook_js_string(value: &serde_json::Value) -> String {
     }
 }
 
+// Mirrors protectedPathHit in gate.mjs: `.git/` at any depth, the verification receipt, the gate config.
+fn protected_path_hit(file_path: &str) -> bool {
+    if file_path.is_empty() {
+        return false;
+    }
+    let unified = file_path.replace('\\', "/").to_lowercase();
+    if unified.starts_with(".git/") || unified.contains("/.git/") {
+        return true;
+    }
+    if unified == ".stop-ai-slop/receipt.json"
+        || unified == ".stop-ai-slop.yaml"
+        || unified == ".stop-ai-slop.yml"
+    {
+        return true;
+    }
+    ["/.stop-ai-slop/receipt.json", "/.stop-ai-slop.yaml", "/.stop-ai-slop.yml"]
+        .iter()
+        .any(|suffix| unified.ends_with(suffix))
+}
+
 fn read_only_tool_name(name: &str) -> bool {
     if name.is_empty() {
         return true;
@@ -529,6 +549,31 @@ pub fn run() -> Option<u8> {
         .map(PathBuf::from)
         .unwrap_or_else(|| cwd.clone());
     let shaped = slop_hook::shape_tool(&envelope.tool_name, &envelope.tool_input);
+    // shell payloads must not pass unscanned; the deny bytes are exact only in Node, so a hit delegates.
+    if shaped != Some("apply_patch") {
+        if let Some(command) = envelope
+            .tool_input
+            .get("command")
+            .and_then(serde_json::Value::as_str)
+        {
+            match crate::stop_guard::shell_tamper_tag(command) {
+                Ok(Some(_)) | Err(_) => return None,
+                Ok(None) => (),
+            }
+        }
+    }
+    // Writes to the enforcement surface are denied only by Node; delegate before any state change.
+    for key in ["file_path", "filePath"] {
+        if let Some(file) = envelope
+            .tool_input
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+        {
+            if protected_path_hit(file) {
+                return None;
+            }
+        }
+    }
     let operation_base = if shaped == Some("apply_patch") {
         root.clone()
     } else {
@@ -634,6 +679,10 @@ pub fn run() -> Option<u8> {
     let mut nested_bytes = 0usize;
     for entry in extracted {
         if let Some(file) = entry.get("filePath").and_then(serde_json::Value::as_str) {
+            // Patch payloads can name protected paths that never appear in file_path fields.
+            if protected_path_hit(file) {
+                return None;
+            }
             // UI floor findings need post-edit document context; delta-only native extraction delegates them.
             if slop_ui::checks::is_ui_file(file) {
                 return None;
