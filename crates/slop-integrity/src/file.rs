@@ -344,6 +344,11 @@ fn inline_comment<'a>(line: &'a str, profile: &Profile) -> &'a str {
 
 const BLOCK_COMMENT_TOKEN_CAP: usize = 50;
 
+struct BlockHit {
+    token: String,
+    end: usize,
+}
+
 struct BlockScan {
     start: usize,
     line_count: usize,
@@ -405,7 +410,7 @@ fn finish_block_token(
     profile: &Profile,
     scan: &BlockScan,
     end: usize,
-    hits: &mut HashMap<usize, String>,
+    hits: &mut HashMap<usize, BlockHit>,
 ) {
     if scan.over_cap || end == scan.start {
         return;
@@ -417,7 +422,7 @@ fn finish_block_token(
     if (scan.start..=end).any(|index| line_coverage_hit(lines, kinds, profile, index)) {
         return;
     }
-    hits.insert(scan.start, token);
+    hits.insert(scan.start, BlockHit { token, end });
 }
 
 // unterminated block comments are syntax errors upstream, so only closed tokens are reconstructed
@@ -425,7 +430,7 @@ fn collect_multiline_coverage_hits(
     lines: &[&str],
     kinds: &[LineKind],
     profile: &Profile,
-) -> HashMap<usize, String> {
+) -> HashMap<usize, BlockHit> {
     let mut hits = HashMap::new();
     let mut scan: Option<BlockScan> = None;
     let mut quote: Option<u8> = None;
@@ -666,11 +671,21 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
     }
     let mut classifier = LineClassifier::new(profile);
     let kinds: Vec<_> = lines.iter().map(|line| classifier.classify(line)).collect();
-    let multiline_hits = if is_test {
+    let mut multiline_hits = if is_test {
         HashMap::new()
     } else {
         collect_multiline_coverage_hits(lines, &kinds, profile)
     };
+    // diff mode attributes a reconstructed block to its first added line; full scans keep the opener
+    if let Some(only) = options.only_lines {
+        let mut remapped = HashMap::new();
+        for (start, hit) in multiline_hits {
+            if let Some(target) = (start..=hit.end).find(|j| only.contains(&(j + 1))) {
+                remapped.insert(target, hit);
+            }
+        }
+        multiline_hits = remapped;
+    }
     for (i, raw) in lines.iter().enumerate() {
         if options
             .only_lines
@@ -765,8 +780,8 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             } else {
                 raw
             };
-            let hit = if let Some(token) = multiline_hits.get(&i) {
-                Some(snippet(&format!("multiline-block: {token}")))
+            let hit = if let Some(hit) = multiline_hits.get(&i) {
+                Some(snippet(&format!("multiline-block: {}", hit.token)))
             } else if !comment.is_empty() && any(lint_comment(), comment) {
                 Some(snippet(comment))
             } else if code_line && any(lint_code(), &code) {

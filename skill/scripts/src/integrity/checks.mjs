@@ -371,7 +371,7 @@ function finishBlockToken(lines, kinds, profile, scan, endIdx, hits) {
   for (let j = scan.startIdx; j <= endIdx; j++) {
     if (lineCoverageHit(lines, kinds, profile, j)) return
   }
-  hits.set(scan.startIdx, token)
+  hits.set(scan.startIdx, { token, endIdx })
 }
 
 // unterminated block comments are syntax errors upstream, so only closed tokens are reconstructed
@@ -463,6 +463,18 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
 
   const kinds = lines.map((raw) => classify(raw))
   const multilineCoverageHits = testFile ? new Map() : collectMultilineCoverageHits(lines, kinds, profile)
+  // diff mode attributes a reconstructed block to its first added line; full scans keep the opener
+  if (allowedLines !== null) {
+    for (const [startIdx, hit] of [...multilineCoverageHits]) {
+      multilineCoverageHits.delete(startIdx)
+      for (let j = startIdx; j <= hit.endIdx; j++) {
+        if (allowedLines.has(j + 1)) {
+          multilineCoverageHits.set(j, hit)
+          break
+        }
+      }
+    }
+  }
   const bareAt = (j) => bareCode(lines, kinds, j, profile)
   const goLogContinueHits = goFile
     ? analyzeGoLogContinues(lines, kinds, (openIdx, closeIdx) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile))
@@ -635,7 +647,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       const multilineToken = multilineCoverageHits.get(i)
       let hit = null
       if (multilineToken !== undefined) {
-        hit = `multiline-block: ${multilineToken}`.slice(0, 80)
+        hit = `multiline-block: ${multilineToken.token}`.slice(0, 80)
       } else if (commentPart !== "" && LINT_SUPPRESS_COMMENT_RES.some((re) => re.test(commentPart))) {
         hit = commentPart.trim().slice(0, 80)
       } else if (isCode && LINT_SUPPRESS_CODE_RES.some((re) => re.test(codeNoStrings))) {

@@ -101,6 +101,24 @@ export default async function ({ check, runCli, selfPath, dir }) {
     JSON.stringify({ positives: multiPositives.map((hits) => hits.map((f) => [f.lineNo, f.reason])), capHit: capHit.length, capMiss: capMiss.length, negatives: multiNegatives.map((hits) => hits.length) }),
   )
 
+  const splitLines = ["/* istanbul", "   ignore next */", "const x = 1"]
+  const diffDirective = checkIntegrityFile("src/a.ts", splitLines, { onlyLines: new Set([2]) }).filter((f) => f.rule === "integrity/lint-suppress")
+  const diffOpenerOnly = checkIntegrityFile("src/a.ts", splitLines, { onlyLines: new Set([1]) }).filter((f) => f.rule === "integrity/lint-suppress")
+  const diffOutside = checkIntegrityFile("src/a.ts", splitLines, { onlyLines: new Set([3]) }).filter((f) => f.rule === "integrity/lint-suppress")
+  const fullScan = checkIntegrityFile("src/a.ts", splitLines).filter((f) => f.rule === "integrity/lint-suppress")
+  check(
+    "integrity-lint-suppress: diff-mode атрибутирует reconstructed block на первую добавленную строку span, full-scan на opener",
+    diffDirective.length === 1 &&
+      diffDirective[0].lineNo === 2 &&
+      diffDirective[0].reason.includes("multiline-block") &&
+      diffOpenerOnly.length === 1 &&
+      diffOpenerOnly[0].lineNo === 1 &&
+      diffOutside.length === 0 &&
+      fullScan.length === 1 &&
+      fullScan[0].lineNo === 1,
+    JSON.stringify({ diffDirective: diffDirective.map((f) => f.lineNo), diffOpenerOnly: diffOpenerOnly.map((f) => f.lineNo), diffOutside: diffOutside.length, fullScan: fullScan.map((f) => f.lineNo) }),
+  )
+
   const stubRs = checkIntegrityFile("src/lib.rs", ["pub fn work() { todo!() }"])
   const stubPy = checkIntegrityFile("src/lib.py", ["def work():", "    raise NotImplementedError()"])
   const stubStrClean = checkIntegrityFile("src/msg.ts", ['export const msg = "do not leave todo!() in code"'])

@@ -52,6 +52,7 @@ cases.push(
   ["src/a.ts", ["/* istanbul", "ignore next"]],
   ["src/a.ts", ["// istanbul", "// ignore next"]],
   ["src/a.ts", ["/* header", "istanbul ignore next", "trailing */"]],
+  ["src/a.ts", ["/*", "istanbul ignore next */", "const x = 1"]],
   ["src/a.ts", multilineCapHit],
   ["src/a.ts", multilineCapMiss],
   ["src/a.py", ["try:", "    x()", "except Exception:", "    pass", "x = 3"]],
