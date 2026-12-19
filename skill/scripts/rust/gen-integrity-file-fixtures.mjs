@@ -39,7 +39,21 @@ for (const path of paths) for (const text of texts) {
   cases.push([path, ["const x = 1", text, "const z = 3"]])
   cases.push([path, ["// stop-ai-slop-ignore-next-line", text]])
 }
+const multilineCapHit = ["/*", ...Array(47).fill("filler"), "istanbul", "ignore next */"]
+const multilineCapMiss = ["/*", ...Array(48).fill("filler"), "istanbul", "ignore next */"]
 cases.push(
+  ["src/a.ts", ["/* istanbul", "   ignore next */", "const x = 1"]],
+  ["src/a.ts", ["/* v8 ignore", " * file */", "const x = 1"]],
+  ["src/a.ts", ["/* c8", "ignore start */", "const x = 1"]],
+  ["src/a.ts", ["/* node:coverage", "ignore next */", "const x = 1"]],
+  ["src/a.ts", ["/* node:coverage", "disable */", "const x = 1"]],
+  ["src/a.ts", ["const before = 0 /* istanbul", "   ignore next */", "const x = 1"]],
+  ["src/a.ts", ["/* license mentions istanbul", "in prose only */"]],
+  ["src/a.ts", ["/* istanbul", "ignore next"]],
+  ["src/a.ts", ["// istanbul", "// ignore next"]],
+  ["src/a.ts", ["/* header", "istanbul ignore next", "trailing */"]],
+  ["src/a.ts", multilineCapHit],
+  ["src/a.ts", multilineCapMiss],
   ["src/a.py", ["try:", "    x()", "except Exception:", "    pass", "x = 3"]],
   ["src/a.py", ["try:", "    x()", "except Exception:", "    # why", "    pass", "x = 3"]],
   ["src/a.py", ["def f():", "    pass"]],

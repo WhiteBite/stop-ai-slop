@@ -40,6 +40,12 @@ export const TEST_SKIP_RES = [
   /\bexpect\.assertions\s*\(\s*0\s*\)/,
 ]
 
+export const COVERAGE_SUPPRESS_COMMENT_RES = [
+  // keyword aliases are interchangeable in ast-v8-to-istanbul (vitest v8 provider); `line` kept as harmless superset
+  /\b(?:istanbul|v8|c8|node:coverage)\s+ignore\s+(?:next|line|file|if|else|start|stop)\b/,
+  /\bnode:coverage\s+(?:disable|enable)\b/,
+]
+
 export const LINT_SUPPRESS_COMMENT_RES = [
   /eslint-disable(?:-next-line|-line)?\b/,
   /@ts-ignore\b/,
@@ -50,9 +56,7 @@ export const LINT_SUPPRESS_COMMENT_RES = [
   /#\s*pragma:\s*no\s+cover\b/,
   /#\s*pylint:\s*disable=/,
   /\/\/\s*nolint\b/,
-  // keyword aliases are interchangeable in ast-v8-to-istanbul (vitest v8 provider); `line` kept as harmless superset
-  /\b(?:istanbul|v8|c8|node:coverage)\s+ignore\s+(?:next|line|file|if|else|start|stop)\b/,
-  /\bnode:coverage\s+(?:disable|enable)\b/,
+  ...COVERAGE_SUPPRESS_COMMENT_RES,
 ]
 
 export const LINT_SUPPRESS_CODE_RES = [
@@ -325,6 +329,100 @@ function goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile) {
   return false
 }
 
+const BLOCK_COMMENT_TOKEN_CAP = 50
+
+function pushBlockPiece(scan, piece) {
+  scan.lineCount++
+  if (scan.lineCount > BLOCK_COMMENT_TOKEN_CAP) {
+    scan.overCap = true
+    scan.parts = []
+    return
+  }
+  if (!scan.overCap) scan.parts.push(piece)
+}
+
+function normalizeBlockToken(parts) {
+  return parts
+    .map((part, index) => {
+      const marginless = index === 0 ? part : part.replace(/^\s*\*+\s?/, "")
+      return marginless.replace(/\s+/g, " ").trim()
+    })
+    .filter((part) => part !== "")
+    .join(" ")
+}
+
+function lineCoverageHit(lines, kinds, profile, idx) {
+  const raw = lines[idx] ?? ""
+  const commentPart = kinds[idx] === "code" ? extractInlineComment(raw, profile) : raw
+  return commentPart !== "" && COVERAGE_SUPPRESS_COMMENT_RES.some((re) => re.test(commentPart))
+}
+
+function finishBlockToken(lines, kinds, profile, scan, endIdx, hits) {
+  if (scan.overCap || endIdx === scan.startIdx) return
+  const token = normalizeBlockToken(scan.parts)
+  if (!COVERAGE_SUPPRESS_COMMENT_RES.some((re) => re.test(token))) return
+  for (let j = scan.startIdx; j <= endIdx; j++) {
+    if (lineCoverageHit(lines, kinds, profile, j)) return
+  }
+  hits.set(scan.startIdx, token)
+}
+
+// unterminated block comments are syntax errors upstream, so only closed tokens are reconstructed
+function collectMultilineCoverageHits(lines, kinds, profile) {
+  const hits = new Map()
+  let scan = null
+  let quote = null
+  let escaped = false
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i] ?? ""
+    let pos = 0
+    if (scan !== null) {
+      const close = raw.indexOf("*/")
+      if (close === -1) {
+        pushBlockPiece(scan, raw)
+        continue
+      }
+      pushBlockPiece(scan, raw.slice(0, close))
+      finishBlockToken(lines, kinds, profile, scan, i, hits)
+      scan = null
+      pos = close + 2
+    }
+    while (pos < raw.length) {
+      const ch = raw[pos]
+      if (escaped) {
+        escaped = false
+        pos++
+        continue
+      }
+      if (quote !== null) {
+        if (ch === "\\") escaped = true
+        else if (ch === quote) quote = null
+        pos++
+        continue
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        quote = ch
+        pos++
+        continue
+      }
+      if (ch === "/" && raw[pos + 1] === "/") break
+      if (ch === "/" && raw[pos + 1] === "*") {
+        const contentStart = pos + 2
+        const close = raw.indexOf("*/", contentStart)
+        if (close !== -1) {
+          pos = close + 2
+          continue
+        }
+        scan = { startIdx: i, lineCount: 0, overCap: false, parts: [] }
+        pushBlockPiece(scan, raw.slice(contentStart))
+        break
+      }
+      pos++
+    }
+  }
+  return hits
+}
+
 export function checkIntegrityFile(rel, lines, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
   const profile = profileFor(normRel) ?? PROFILES.legacy
@@ -357,6 +455,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
   }
 
   const kinds = lines.map((raw) => classify(raw))
+  const multilineCoverageHits = testFile ? new Map() : collectMultilineCoverageHits(lines, kinds, profile)
   const bareAt = (j) => bareCode(lines, kinds, j, profile)
   const goLogContinueHits = goFile
     ? analyzeGoLogContinues(lines, kinds, (openIdx, closeIdx) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile))
@@ -526,8 +625,11 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
 
     if (!testFile && !isSuppressed(i, "integrity/lint-suppress")) {
       const commentPart = isCode ? extractInlineComment(raw, profile) : raw
+      const multilineToken = multilineCoverageHits.get(i)
       let hit = null
-      if (commentPart !== "" && LINT_SUPPRESS_COMMENT_RES.some((re) => re.test(commentPart))) {
+      if (multilineToken !== undefined) {
+        hit = `multiline-block: ${multilineToken}`.slice(0, 80)
+      } else if (commentPart !== "" && LINT_SUPPRESS_COMMENT_RES.some((re) => re.test(commentPart))) {
         hit = commentPart.trim().slice(0, 80)
       } else if (isCode && LINT_SUPPRESS_CODE_RES.some((re) => re.test(codeNoStrings))) {
         hit = raw.trim().slice(0, 80)

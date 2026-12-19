@@ -41,7 +41,20 @@ for (const path of paths) for (const text of texts) {
   cases.push([path, [text]])
   cases.push([path, ["const x = 1", text, "const z = 3"]])
 }
+const chatPairs = [
+  ["// Here's the corrected version", "Here's the corrected version"],
+  ["// here's corrected code", "here's corrected code"],
+  ["// here's the revised solution", "here's the revised solution"],
+  ["// here's the final function", "here's the final function"],
+  ["// here's the full class", "here's the full class"],
+  ["// hereʼs the fixed code", "hereʼs the fixed code"],
+  ["// here＇s the complete implementation", "here＇s the complete implementation"],
+  ["// We've updated the file to handle this", "We've updated the file to handle this"],
+  ["// we have updated the implementation to handle this", "we have updated the implementation to handle this"],
+]
+for (const [commentForm, bareForm] of chatPairs) cases.push(["src/a.ts", [commentForm, bareForm, "const z = 1"]])
 cases.push(
+  ["src/a.ts", ["values are corrected for drift", "const version = selectVersion()"]],
   ["src/a.py", ["def __eq__(self, other):", "    return True", "def other(): pass"]],
   ["src/a.py", ["def __eq__(self, other):", "    return True", "    do_other_thing()"]],
   ["src/a.ts", ["equals(other) {", "  return true;", "}"]],

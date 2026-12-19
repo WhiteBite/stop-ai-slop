@@ -16,6 +16,8 @@ pub const IGNORE_DIRECTIVE_RE: (&str, &str) = ("stop-ai-slop-ignore-(?:line|next
 #[rustfmt::skip]
 pub const TEST_SKIP_RES: &[(&str, &str)] = &[("\\b(?:it|test|describe|suite|context|specify)\\.(?:skip|only|todo|fixme)\\s*\\(", ""), ("^\\s*(?:xdescribe|xit|xtest|fdescribe|fit)\\s*\\(", ""), ("^\\s*@pytest\\.mark\\.(?:skip|xfail)\\b", ""), ("\\bpytest\\.(?:skip|xfail)\\s*\\(", ""), ("^\\s*@unittest\\.skip\\b", ""), ("^\\s*#\\[ignore(?:\\s*=\\s*\"[^\"]*\")?\\]", ""), ("\\bt\\.(?:Skip|Skipf|SkipNow)\\s*\\(", ""), ("^\\s*@(?:Disabled|Ignore)\\b", ""), ("\\bexpect\\.assertions\\s*\\(\\s*0\\s*\\)", "")];
 #[rustfmt::skip]
+pub const COVERAGE_SUPPRESS_COMMENT_RES: &[(&str, &str)] = &[("\\b(?:istanbul|v8|c8|node:coverage)\\s+ignore\\s+(?:next|line|file|if|else|start|stop)\\b", ""), ("\\bnode:coverage\\s+(?:disable|enable)\\b", "")];
+#[rustfmt::skip]
 pub const LINT_SUPPRESS_COMMENT_RES: &[(&str, &str)] = &[("eslint-disable(?:-next-line|-line)?\\b", ""), ("@ts-ignore\\b", ""), ("@ts-nocheck\\b", ""), ("@ts-expect-error\\s*$", ""), ("#\\s*type:\\s*ignore\\b", ""), ("#\\s*noqa\\b", ""), ("#\\s*pragma:\\s*no\\s+cover\\b", ""), ("#\\s*pylint:\\s*disable=", ""), ("\\/\\/\\s*nolint\\b", ""), ("\\b(?:istanbul|v8|c8|node:coverage)\\s+ignore\\s+(?:next|line|file|if|else|start|stop)\\b", ""), ("\\bnode:coverage\\s+(?:disable|enable)\\b", "")];
 #[rustfmt::skip]
 pub const LINT_SUPPRESS_CODE_RES: &[(&str, &str)] = &[("^\\s*#!?\\[allow\\((?:clippy::|warnings\\b|dead_code\\b|unused)", ""), ("^\\s*@Suppress(?:Warnings)?\\s*\\(", "")];

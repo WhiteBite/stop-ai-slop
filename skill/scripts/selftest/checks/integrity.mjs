@@ -74,6 +74,33 @@ export default async function ({ check, runCli, selfPath, dir }) {
     JSON.stringify({ missed: covForms.filter((l) => !covHits.includes(l)), falseHits: covDeadHits }),
   )
 
+  const multiPositiveInputs = [
+    ["/* istanbul", "   ignore next */", "const x = 1"],
+    ["/* v8 ignore", " * file */", "const x = 1"],
+    ["/* c8", "ignore start */", "const x = 1"],
+    ["/* node:coverage", "disable */", "const x = 1"],
+    ["const before = 0 /* istanbul", "   ignore next */", "const x = 1"],
+  ]
+  const multiPositives = multiPositiveInputs.map((lines) => checkIntegrityFile("src/a.ts", lines).filter((f) => f.rule === "integrity/lint-suppress"))
+  const capHitLines = ["/*", ...Array(47).fill("filler"), "istanbul", "ignore next */"]
+  const capMissLines = ["/*", ...Array(48).fill("filler"), "istanbul", "ignore next */"]
+  const capHit = checkIntegrityFile("src/a.ts", capHitLines).filter((f) => f.rule === "integrity/lint-suppress")
+  const capMiss = checkIntegrityFile("src/a.ts", capMissLines).filter((f) => f.rule === "integrity/lint-suppress")
+  const multiNegativeInputs = [
+    ["/* license mentions istanbul", "in prose only */"],
+    ["/* istanbul", "ignore next"],
+    ["// istanbul", "// ignore next"],
+  ]
+  const multiNegatives = multiNegativeInputs.map((lines) => checkIntegrityFile("src/a.ts", lines).filter((f) => f.rule === "integrity/lint-suppress"))
+  check(
+    "integrity-lint-suppress: multiline coverage tokens пойманы на opener-строке, split line comments/unclosed/cap-overflow чисты",
+    multiPositives.every((hits) => hits.length === 1 && hits[0].lineNo === 1 && hits[0].reason.includes("multiline-block")) &&
+      capHit.length === 1 &&
+      capMiss.length === 0 &&
+      multiNegatives.every((hits) => hits.length === 0),
+    JSON.stringify({ positives: multiPositives.map((hits) => hits.map((f) => [f.lineNo, f.reason])), capHit: capHit.length, capMiss: capMiss.length, negatives: multiNegatives.map((hits) => hits.length) }),
+  )
+
   const stubRs = checkIntegrityFile("src/lib.rs", ["pub fn work() { todo!() }"])
   const stubPy = checkIntegrityFile("src/lib.py", ["def work():", "    raise NotImplementedError()"])
   const stubStrClean = checkIntegrityFile("src/msg.ts", ['export const msg = "do not leave todo!() in code"'])

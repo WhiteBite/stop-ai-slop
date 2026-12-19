@@ -85,6 +85,16 @@ fn platform_guarded_exit(lines: &[&str], kinds: &[LineKind], i: usize, code: &st
 fn trim(s: &str) -> &str {
     s.trim_matches(js_whitespace)
 }
+fn normalize_typography(s: &str) -> String {
+    s.chars()
+        .map(|ch| match ch {
+            '‘' | '’' | 'ʼ' | '＇' => '\'',
+            '“' | '”' | '„' | '‟' => '"',
+            '‒' | '―' => '—',
+            _ => ch,
+        })
+        .collect()
+}
 fn snippet(s: &str) -> String {
     String::from_utf16_lossy(&trim(s).encode_utf16().take(80).collect::<Vec<_>>())
 }
@@ -255,7 +265,7 @@ pub fn check_reward_and_chat(
                 );
                 continue;
             }
-            if !started_in_template && regex_match(preamble(), raw) {
+            if !started_in_template && regex_match(preamble(), &normalize_typography(raw)) {
                 push("integrity/chat-leak", Severity::Error, i, snippet(raw));
             }
             in_template = advance_template(raw, started_in_template);

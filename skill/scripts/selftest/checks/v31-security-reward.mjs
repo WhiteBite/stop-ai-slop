@@ -93,6 +93,19 @@ export default async function ({ check, runCli, selfPath, dir }) {
   const elisionClean = checkIntegrityFile("src/a.ts", ["// retry ... backoff handled by caller", "export const x = 1"])
   const chatFence = checkIntegrityFile("src/a.ts", ["```ts", "export const x = 1", "```"])
   const chatPreamble = checkIntegrityFile("src/a.ts", ["Sure, here is the updated code:", "export const x = 1"])
+  const chatExpandedInputs = [
+    "Here's the corrected implementation",
+    "Here's corrected code",
+    "Here is the revised version",
+    "Here's the final solution",
+    "Here's the full class",
+    "hereʼs the fixed code",
+    "here＇s the complete function",
+    "We've updated the file to handle this",
+    "we have updated the implementation to handle this",
+  ]
+  const chatExpandedHits = chatExpandedInputs.map((line) => checkIntegrityFile("src/a.ts", [line]).filter((f) => f.rule === "integrity/chat-leak"))
+  const chatProseClean = checkIntegrityFile("src/a.ts", ["values are corrected for drift", "const version = selectVersion()"])
   const chatTemplateClean = checkIntegrityFile("src/doc.py", ['"""Example:', "```ts", "const a = 1", "```", '"""', "x = 1"])
   const exitTemplateClean = checkIntegrityFile("src/runner.test.ts", ["const script = `", "process.exit(0)", "`", 'expect(script).toContain("exit")'])
   const secretHit = checkIntegrityFile("src/api.ts", [`const k = "${"YOUR_" + "API_KEY"}"`])
@@ -105,6 +118,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
       elisionClean.length === 0 &&
       chatFence.some((f) => f.rule === "integrity/chat-leak") &&
       chatPreamble.some((f) => f.rule === "integrity/chat-leak") &&
+      chatExpandedHits.every((hits) => hits.length === 1) &&
+      chatProseClean.length === 0 &&
       chatTemplateClean.length === 0 &&
       exitTemplateClean.length === 0 &&
       secretHit.some((f) => f.rule === "integrity/placeholder-secret") &&
@@ -115,6 +130,8 @@ export default async function ({ check, runCli, selfPath, dir }) {
       elisionClean: elisionClean.length,
       chatFence: chatFence.length,
       chatPreamble: chatPreamble.length,
+      chatExpanded: chatExpandedHits.map((hits) => hits.length),
+      chatProseClean: chatProseClean.length,
       chatTemplateClean: chatTemplateClean.length,
       exitTemplateClean: exitTemplateClean.length,
       secretHit: secretHit.length,

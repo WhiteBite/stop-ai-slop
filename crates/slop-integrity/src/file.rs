@@ -12,7 +12,10 @@ use slop_core::{
     profiles::{by_name, inline_marker_at, profile_for, Profile},
     Finding, Severity,
 };
-use std::{collections::HashSet, sync::OnceLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::OnceLock,
+};
 
 macro_rules! pattern {
     ($name:ident, $data:ident) => {
@@ -46,6 +49,7 @@ pattern!(promise_catch, PROMISE_EMPTY_CATCH_RE);
 pattern!(py_ext, PY_EXT_RE);
 pattern!(go_ext, GO_EXT_RE);
 patterns!(test_skip, TEST_SKIP_RES);
+patterns!(coverage_comment, COVERAGE_SUPPRESS_COMMENT_RES);
 patterns!(lint_comment, LINT_SUPPRESS_COMMENT_RES);
 patterns!(lint_code, LINT_SUPPRESS_CODE_RES);
 patterns!(stub_code, STUB_CODE_RES);
@@ -338,6 +342,154 @@ fn inline_comment<'a>(line: &'a str, profile: &Profile) -> &'a str {
     ""
 }
 
+const BLOCK_COMMENT_TOKEN_CAP: usize = 50;
+
+struct BlockScan {
+    start: usize,
+    line_count: usize,
+    over_cap: bool,
+    parts: Vec<String>,
+}
+
+fn push_block_piece(scan: &mut BlockScan, piece: &str) {
+    scan.line_count += 1;
+    if scan.line_count > BLOCK_COMMENT_TOKEN_CAP {
+        scan.over_cap = true;
+        scan.parts.clear();
+        return;
+    }
+    if !scan.over_cap {
+        scan.parts.push(piece.to_owned());
+    }
+}
+
+fn normalize_block_token(parts: &[String]) -> String {
+    parts
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            let marginless = if index == 0 {
+                part.as_str()
+            } else {
+                let trimmed = part.trim_start_matches(js_whitespace);
+                let starless = trimmed.trim_start_matches('*');
+                if starless.len() == trimmed.len() {
+                    part.as_str()
+                } else {
+                    starless.trim_start_matches(js_whitespace)
+                }
+            };
+            marginless
+                .split(js_whitespace)
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn line_coverage_hit(lines: &[&str], kinds: &[LineKind], profile: &Profile, index: usize) -> bool {
+    let comment = if kinds[index] == LineKind::Code {
+        inline_comment(lines[index], profile)
+    } else {
+        lines[index]
+    };
+    !comment.is_empty() && any(coverage_comment(), comment)
+}
+
+fn finish_block_token(
+    lines: &[&str],
+    kinds: &[LineKind],
+    profile: &Profile,
+    scan: &BlockScan,
+    end: usize,
+    hits: &mut HashMap<usize, String>,
+) {
+    if scan.over_cap || end == scan.start {
+        return;
+    }
+    let token = normalize_block_token(&scan.parts);
+    if !any(coverage_comment(), &token) {
+        return;
+    }
+    if (scan.start..=end).any(|index| line_coverage_hit(lines, kinds, profile, index)) {
+        return;
+    }
+    hits.insert(scan.start, token);
+}
+
+// unterminated block comments are syntax errors upstream, so only closed tokens are reconstructed
+fn collect_multiline_coverage_hits(
+    lines: &[&str],
+    kinds: &[LineKind],
+    profile: &Profile,
+) -> HashMap<usize, String> {
+    let mut hits = HashMap::new();
+    let mut scan: Option<BlockScan> = None;
+    let mut quote: Option<u8> = None;
+    let mut escaped = false;
+    for (i, raw) in lines.iter().enumerate() {
+        let bytes = raw.as_bytes();
+        let mut pos = 0usize;
+        if let Some(mut current) = scan.take() {
+            if let Some(close) = raw.find("*/") {
+                push_block_piece(&mut current, &raw[..close]);
+                finish_block_token(lines, kinds, profile, &current, i, &mut hits);
+                pos = close + 2;
+            } else {
+                push_block_piece(&mut current, raw);
+                scan = Some(current);
+                continue;
+            }
+        }
+        while pos < bytes.len() {
+            let byte = bytes[pos];
+            if escaped {
+                escaped = false;
+                pos += 1;
+                continue;
+            }
+            if let Some(active) = quote {
+                if byte == b'\\' {
+                    escaped = true;
+                } else if byte == active {
+                    quote = None;
+                }
+                pos += 1;
+                continue;
+            }
+            if matches!(byte, b'"' | b'\'' | b'`') {
+                quote = Some(byte);
+                pos += 1;
+                continue;
+            }
+            if byte == b'/' && bytes.get(pos + 1) == Some(&b'/') {
+                break;
+            }
+            if byte == b'/' && bytes.get(pos + 1) == Some(&b'*') {
+                let content_start = pos + 2;
+                if let Some(rel_close) = raw[content_start..].find("*/") {
+                    pos = content_start + rel_close + 2;
+                    continue;
+                }
+                let mut current = BlockScan {
+                    start: i,
+                    line_count: 0,
+                    over_cap: false,
+                    parts: Vec::new(),
+                };
+                push_block_piece(&mut current, &raw[content_start..]);
+                scan = Some(current);
+                break;
+            }
+            pos += 1;
+        }
+    }
+    hits
+}
+
 // a comment documenting the swallow is the correct pattern; a TODO is an admission, not a justification
 fn strip_comment_marks(text: &str) -> &str {
     let t = trim(text);
@@ -514,6 +666,11 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
     }
     let mut classifier = LineClassifier::new(profile);
     let kinds: Vec<_> = lines.iter().map(|line| classifier.classify(line)).collect();
+    let multiline_hits = if is_test {
+        HashMap::new()
+    } else {
+        collect_multiline_coverage_hits(lines, &kinds, profile)
+    };
     for (i, raw) in lines.iter().enumerate() {
         if options
             .only_lines
@@ -608,7 +765,9 @@ pub fn check_integrity_file(rel: &str, lines: &[&str], options: &FileOptions<'_>
             } else {
                 raw
             };
-            let hit = if !comment.is_empty() && any(lint_comment(), comment) {
+            let hit = if let Some(token) = multiline_hits.get(&i) {
+                Some(snippet(&format!("multiline-block: {token}")))
+            } else if !comment.is_empty() && any(lint_comment(), comment) {
                 Some(snippet(comment))
             } else if code_line && any(lint_code(), &code) {
                 Some(snippet(raw))
