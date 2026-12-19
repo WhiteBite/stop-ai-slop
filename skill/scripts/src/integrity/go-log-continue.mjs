@@ -97,6 +97,47 @@ function scanGoSignature(goLines, startLine) {
   return null
 }
 
+// multi-name result groups share their type: `(err, x error)` makes err an error even without adjacency
+function goResultsNamedErr(returns) {
+  const t = returns.trim()
+  if (!t.startsWith("(")) return /\berr\s+error\b/.test(t)
+  const close = matchParenText(t, 0)
+  if (close === -1) return false
+  const inner = t.slice(1, close)
+  const parts = []
+  let depth = 0
+  let cur = ""
+  for (const ch of inner) {
+    if (ch === "(" || ch === "[") depth++
+    else if (ch === ")" || ch === "]") depth--
+    if (ch === "," && depth === 0) {
+      parts.push(cur)
+      cur = ""
+      continue
+    }
+    cur += ch
+  }
+  parts.push(cur)
+  let pending = []
+  for (const part of parts) {
+    const p = part.trim()
+    if (p === "") continue
+    if (/^[A-Za-z_]\w*$/.test(p)) {
+      pending.push(p)
+      continue
+    }
+    const m = /^([A-Za-z_]\w*)\s+(.+)$/.exec(p)
+    if (m !== null) {
+      const names = [...pending, m[1]]
+      pending = []
+      if (names.includes("err") && /\berror\b/.test(m[2])) return true
+    } else {
+      pending = []
+    }
+  }
+  return false
+}
+
 function collectGoErrorFunctions(goLines) {
   const funcs = []
   const headRe = /^\s*func\s+(?:\([^()]*\)\s*)?[A-Za-z_]\w*(?:\[[^\]]*\])?\s*\(/
@@ -113,7 +154,7 @@ function collectGoErrorFunctions(goLines) {
     if (!/\berror\b/.test(returns)) continue
     const close = findMatchingBrace(goLines, scanned.openLine, scanned.openCol)
     if (close === null) continue
-    funcs.push({ startLine: i, endLine: close.line, namedErr: /\berr\s+error\b/.test(returns) })
+    funcs.push({ startLine: i, endLine: close.line, namedErr: goResultsNamedErr(returns) })
   }
   return funcs
 }
@@ -158,7 +199,7 @@ function collectGoClosures(goLines) {
         startLine: scanned.openLine,
         endLine: close.line,
         errorReturning: /\berror\b/.test(rest),
-        namedErr: /\berr\s+error\b/.test(rest),
+        namedErr: goResultsNamedErr(rest),
       })
     }
   }
@@ -178,25 +219,39 @@ function goLineDepths(goLines) {
   return depths
 }
 
-// dot-imported stdlib log is a documented residual: bare Println without qualifier is too generic to flag
+// dot-import is a documented residual; explicit non-stdlib binding of `log` drops the default-stdlib assumption
 function collectGoLogAliases(rawLines) {
   const aliases = new Set(["log"])
-  const specRe = /^\s*(?:import\s+)?(?:(\.|_|[A-Za-z_]\w*)\s+)?"(log|github\.com\/sirupsen\/logrus)"\s*(?:\/\/.*)?$/
+  const specRe = /^\s*(?:import\s+)?(?:(\.|_|[A-Za-z_]\w*)\s+)?"([^"]+)"\s*(?:\/\/.*)?$/
   for (const line of rawLines) {
     const m = specRe.exec(line)
     if (m === null) continue
     const [, name, path] = m
     if (name === "." || name === "_") continue
-    if (path === "log") aliases.add(name ?? "log")
-    else if (name != null) aliases.add(name)
+    if (path === "log") {
+      aliases.add(name ?? "log")
+      continue
+    }
+    if (name === "log") aliases.delete("log")
+    if (path === "github.com/sirupsen/logrus") aliases.add(name ?? "logrus")
   }
   return aliases
 }
 
 const GO_ERR_IF_RE = /\bif\s+(?:([^;{}]+);\s*)?err\s*!=\s*nil\s*\{/
 const GO_ERR_ASSIGN_RE = /(?:^|[,\s;{}])err\s*(?::=|=(?!=))/
-const GO_CLEANUP_CALL_RE = /\.(?:Close|Stop|Shutdown|Done)\s*\(/
+const GO_ERR_REASSIGN_RE = /(?:^|[,\s;{}])err\s*=(?!=)/
 const GO_TERMINATE_RE = /\bpanic\s*\(|\bos\.Exit\s*\(|\b\w+\.Fatal(?:f|ln)?\s*\(/
+
+// method-receiver use (`err.Error()`) loses the error value; only a standalone err token is propagation evidence
+function mentionsErrValue(text) {
+  return /\berr\b/.test(text.replace(/\berr\s*\./g, ""))
+}
+
+function assignWrapsErrThrough(stmt) {
+  const noLhs = stmt.replace(/\berr\b/, "")
+  return mentionsErrValue(noLhs)
+}
 
 function extractBraceBody(goLines, openLine, openCol, close) {
   if (openLine === close.line) return goLines[openLine].slice(openCol + 1, close.col)
@@ -228,7 +283,7 @@ function splitGoStmts(body) {
   return stmts
 }
 
-// a block is a pure swallow when every statement is either an err-logging call or a non-propagating return
+// pure swallow = every statement is err-logging, continue (item skip abandons the error), or a non-propagating return
 function goErrBodyIsSwallow(body, logRe, namedErr) {
   const stmts = splitGoStmts(body)
   let sawLog = false
@@ -243,9 +298,10 @@ function goErrBodyIsSwallow(body, logRe, namedErr) {
       sawLog = true
       continue
     }
+    if (/^continue\b/.test(t)) continue
     if (/^return\b/.test(t)) {
       const rest = t.replace(/^return\b/, "").trim()
-      if (rest === "" ? namedErr : /\berr\b/.test(rest)) return false
+      if (rest === "" ? namedErr : mentionsErrValue(rest)) return false
       continue
     }
     return false
@@ -272,27 +328,56 @@ function goErrProvenance(goLines, kinds, depths, scopeStart, index, init, before
   return source
 }
 
-// same-block forward scan: propagation before err-overwrite or block end exempts the tee pattern without adjacency
-function goAfterBlockErrPropagates(goLines, close, endLine, namedErr) {
+// scan spans all depths: shallow exits decisive, nested returns partial evidence, overwrite kills provenance
+function goAfterBlockErrPropagates(goLines, close, endLine, namedErr, closures, selfClosure) {
   let depth = 0
   let parens = 0
   let cur = ""
+  let startDepth = 0
+  let startLine = close.line
   let result = false
   let done = false
-  const examine = (stmt) => {
-    const t = stmt.trim()
-    if (t === "") return
-    if (GO_ERR_ASSIGN_RE.test(t) || GO_TERMINATE_RE.test(t)) {
-      result = GO_TERMINATE_RE.test(t)
-      done = true
+  let nestedSwallow = false
+  let nestedProp = false
+  const inClosure = (line) =>
+    closures.some(
+      (c) => c !== selfClosure && line >= c.startLine && line <= c.endLine,
+    )
+  const examine = () => {
+    const t = cur.trim()
+    cur = ""
+    if (t === "" || done) return
+    const shallow = startDepth <= 0
+    const closure = inClosure(startLine)
+    const assignRe = shallow && !closure ? GO_ERR_ASSIGN_RE : GO_ERR_REASSIGN_RE
+    if (assignRe.test(t)) {
+      if (!assignWrapsErrThrough(t)) {
+        result = false
+        done = true
+        return
+      }
+    }
+    if (closure) return
+    if (/^return\b/.test(t.replace(/^[};\s]+/, ""))) {
+      const rest = t.replace(/^[};\s]+/, "").replace(/^return\b/, "").trim()
+      const prop = rest === "" ? namedErr : mentionsErrValue(rest)
+      if (shallow) {
+        result = prop
+        done = true
+      } else if (prop) nestedProp = true
+      else nestedSwallow = true
       return
     }
-    if (/^return\b/.test(t)) {
-      const rest = t.replace(/^return\b/, "").trim()
-      result = rest === "" ? namedErr : /\berr\b/.test(rest)
+    if (shallow && GO_TERMINATE_RE.test(t)) {
+      result = true
       done = true
     }
   }
+  const resetStart = (lineNo) => {
+    startDepth = depth
+    startLine = lineNo
+  }
+  resetStart(close.line)
   outer: for (let lineNo = close.line; lineNo <= endLine; lineNo++) {
     const line = goLines[lineNo]
     const from = lineNo === close.line ? close.col + 1 : 0
@@ -300,29 +385,31 @@ function goAfterBlockErrPropagates(goLines, close, endLine, namedErr) {
       const ch = line[col]
       if (ch === "(" || ch === "[") parens++
       else if (ch === ")" || ch === "]") parens--
-      else if (parens === 0 && ch === "{") depth++
-      else if (parens === 0 && ch === "}") {
-        depth--
-        if (depth < 0) {
-          examine(cur)
-          break outer
-        }
-      }
-      if (depth === 0 && parens === 0 && ch === ";") {
-        examine(cur)
-        cur = ""
+      if (parens === 0 && (ch === "{" || ch === "}")) {
+        examine()
         if (done) break outer
+        if (ch === "{") depth++
+        else depth--
+        resetStart(lineNo)
         continue
       }
-      if (depth === 0) cur += ch
+      if (ch === ";" && parens === 0) {
+        examine()
+        if (done) break outer
+        resetStart(lineNo)
+        continue
+      }
+      if (cur.trim() === "" && ch !== " ") resetStart(lineNo)
+      cur += ch
     }
     if (done) break
-    if (depth === 0 && parens === 0) {
-      examine(cur)
-      cur = ""
+    if (parens === 0) {
+      examine()
+      resetStart(lineNo + 1)
     }
   }
-  return result
+  if (!done) result = nestedProp && !nestedSwallow
+  return result && !nestedSwallow
 }
 
 export function analyzeGoLogContinues(lines, kinds, isDocumented) {
@@ -331,11 +418,11 @@ export function analyzeGoLogContinues(lines, kinds, isDocumented) {
   const funcs = collectGoErrorFunctions(goLines)
   const closures = collectGoClosures(goLines)
   const aliases = collectGoLogAliases(lines)
-  const alt = [...aliases].join("|")
+  const alt = [...aliases].join("|") || "µnused"
   const logRe = new RegExp("^(?:(?:" + alt + ")\\.(?:Println|Printf|Print)|slog\\.(?:ErrorContext|Error))\\s*\\(")
-  const scopes = [...funcs]
+  const scopes = [...funcs.map((f) => ({ ...f, self: null }))]
   for (const c of closures) {
-    if (c.errorReturning) scopes.push({ startLine: c.startLine, endLine: c.endLine, namedErr: c.namedErr })
+    if (c.errorReturning) scopes.push({ startLine: c.startLine, endLine: c.endLine, namedErr: c.namedErr, self: c })
   }
   const nestedIn = (scope, lineNo) =>
     closures.some(
@@ -352,11 +439,11 @@ export function analyzeGoLogContinues(lines, kinds, isDocumented) {
       const close = findMatchingBrace(goLines, i, openCol)
       if (close === null || close.line > fn.endLine) continue
       const source = goErrProvenance(goLines, kinds, depths, fn.startLine, i, m[1] ?? null, goLines[i].slice(0, m.index))
-      if (source === null || GO_CLEANUP_CALL_RE.test(source)) continue
+      if (source === null) continue
       const body = extractBraceBody(goLines, i, openCol, close)
       if (!goErrBodyIsSwallow(body, logRe, fn.namedErr)) continue
       if (isDocumented(i, close.line)) continue
-      if (goAfterBlockErrPropagates(goLines, close, fn.endLine, fn.namedErr)) continue
+      if (goAfterBlockErrPropagates(goLines, close, fn.endLine, fn.namedErr, closures, fn.self)) continue
       hits.set(i, "log-only error handling without propagation in an error-returning function")
     }
   }

@@ -16,6 +16,13 @@ const POSITIVES = {
   logrusAsLog: ["package p", "import log \"github.com/sirupsen/logrus\"", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
   errgroupClosure: ["package p", "func f() error {", "  g.Go(func() error {", "    err := run()", "    if err != nil {", "      log.Println(err)", "    }", "    return nil", "  })", "  return nil", "}"],
   slogError: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    slog.Error(\"operation failed\", \"err\", err)", "  }", "  return nil", "}"],
+  nestedNilExit: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  if done {", "    return nil", "  }", "  return err", "}"],
+  nestedOverwrite: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  if retry {", "    err = other()", "  }", "  return err", "}"],
+  primaryClose: ["package p", "func f() error {", "  err := x.Close()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  errMethodExtraction: ["package p", "func f() (string, error) {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return err.Error(), nil", "}"],
+  unaliasedLogrus: ["package p", "import \"github.com/sirupsen/logrus\"", "func f() error {", "  err := run()", "  if err != nil {", "    logrus.Println(err)", "  }", "  return nil", "}"],
+  multiNamedReturnNil: ["package p", "func f() (err, x error) {", "  err = run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil, nil", "}"],
+  batchContinue: ["package p", "func f() error {", "  for _, id := range ids {", "    x, err := get(id)", "    if err != nil {", "      slog.Error(\"skip\", \"err\", err)", "      continue", "    }", "    use(x)", "  }", "  return nil", "}"],
 }
 
 const NEGATIVES = {
@@ -28,7 +35,11 @@ const NEGATIVES = {
   noErrorContract: ["package p", "func f() {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "}"],
   deferCleanup: ["package p", "func f() error {", "  defer func() {", "    err := close()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
   goroutineClosure: ["package p", "func f() error {", "  go func() {", "    err := serve()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
-  bestEffortClose: ["package p", "func f() error {", "  err := x.Close()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  wrapThroughAssign: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  err = fmt.Errorf(\"run: %w\", err)", "  return err", "}"],
+  nestedPropOnly: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  if fatal {", "    return err", "  }", "  return err", "}"],
+  multiNamedBareReturn: ["package p", "func f() (err, x error) {", "  err = run()", "  if err != nil {", "    log.Println(err)", "  }", "  cleanup()", "  return", "}"],
+  nonStdlibLog: ["package p", "import log \"example.com/mylog\"", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  retryLoop: ["package p", "func f() error {", "  err := error(nil)", "  for {", "    err = connect()", "    if err != nil {", "      log.Println(err)", "      continue", "    }", "    break", "  }", "  return err", "}"],
   justificationComment: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    log.Println(err) // flush is best effort because the transaction is already committed", "  }", "  return nil", "}"],
   fatalLog: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Fatal(err)", "  }", "  return nil", "}"],
   indirectProvenance: ["package p", "func f(err error) error {", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
