@@ -160,6 +160,8 @@ export default async function ({ check, runCli }) {
       "",
       "The retries are bounded by the contract. Not magic.",
       "",
+      "These bits are reserved. Not optional.",
+      "",
       "## Retry policy",
       "",
       "The cache goes stale under load, so we retry with backoff.",
@@ -172,7 +174,7 @@ export default async function ({ check, runCli }) {
   )
   check(
     "p5 prose-tells: предметный заголовок и прямое предложение не флагаются",
-    ruleHits(tells.out, "prose/").filter((l) => l.includes("doc.md:9") || l.includes("doc.md:11")).length === 0,
+    ruleHits(tells.out, "prose/").filter((l) => l.includes("doc.md:11") || l.includes("doc.md:13")).length === 0,
     tells.out.slice(0, 500),
   )
 
@@ -188,6 +190,12 @@ export default async function ({ check, runCli }) {
       "## What to expect from the migration guide",
       "",
       "It is not optional to validate the token.",
+      "",
+      "This is not optional.",
+      "",
+      "The IV is unpredictable but not random.",
+      "",
+      "The byte order is not arbitrary.",
     ].join("\n"),
   })
   check(

@@ -22,3 +22,48 @@ exemption for @given tests (spec §3 promise).
 
 Contract: adversarial fixtures both ways per fix; D2 maintained; one-line comments;
 no git ops. Validation: scan --self-test 0 FAIL, scan . clean.
+
+---
+
+# CV1 — coverage reporting fixes (binding, from TR3 review) — launch after FIX-5
+
+1. [HIGH] MCP surface blind: src/gate/mcp.mjs slop_scan calls collectFiles/scanFiles
+   without coverage object, prints findingsToText(..., coverage=null) → bare "clean"
+   even when everything excluded/binary. slop_harness same (createScanContext without
+   coverage). Wire coverage through both — MCP consumers are agents, worst blind spot.
+2. [MED] scanned===0 must degrade verdict: report.mjs coverageScopeIncomplete only checks
+   skipped>0/rules/test-fields. Scan of zero files (all non-code filtered, binary-only
+   input, empty diff) prints unqualified clean. Add scanned===0 (or scanned+skipped===0)
+   to degradation condition.
+3. [MED] taxonomy mismatch: diffgate.mjs:68 passes raw "nul" while full-scan maps to
+   "binary" — same file two different keys. Map nul→binary in diffgate.
+4. [MED] silent filters uncounted: isCodePath/profileFor null, CLI_SKIPPED_SEGMENTS,
+   deleted files dropped without counter → scanned+skipped != discovered. Add
+   non-code/unprofiled reason or document model boundary explicitly.
+5. [LOW] diff-scope labeling: coverage line for diff/staged should mark scope=diff so
+   files=3 isn't read as repo coverage. gitignored-dir blindness → document in TECH_DEBT.
+6. [LOW] SARIF: emit toolExecutionNotification level=warning when coverage incomplete,
+   not just properties.coverage.
+7. [LOW] report.mjs:671 hardcoded English PASS lines bypass i18n.
+8. [LOW] skipped-but-findings semantics in diffgate (inputSkipped yet diff lines scanned)
+   — document or tighten counter.
+Selftest additions: empty scan (non-code only), staged-diff with binary file,
+mcp coverage presence. Scope: mcp.mjs, diffgate.mjs, git.mjs, report.mjs, diskio.mjs,
+coverage-report.mjs selftest, messages.mjs, TECH_DEBT.md.
+
+---
+
+# TF4b — machine-coverage honesty wiring (queued behind CV2, report.mjs)
+
+From TR5: merged coverage (report.mjs:570-578) keeps only files/extractedBlocks/
+unextractedFiles/failedBlocks — drops pendingBlocks/unresolvedBlocks/desyncedFiles/
+unresolvedBlockFiles. coverageScopeIncomplete ignores unresolved+desync entirely →
+unqualified PASS even when extraction blindness is known. Fix:
+1. Merge all test-coverage fields into machine coverage (rdjson/sarif).
+2. coverageScopeIncomplete must degrade on unresolvedBlocks>0 or desyncedFiles>0 —
+   verdict becomes scoped/incomplete (NOT exit-code change; visibility-first).
+3. Warnings truncation: unresolvedBlockFiles caps at 5 with no total in machine shape —
+   carry full arrays in machine coverage.
+4. Annotations surface scan warnings as ::warning.
+Scope: report.mjs (merge+scope logic only, NOT redaction), messages.mjs,
+coverage-report/testlayer selftests, TECH_DEBT.

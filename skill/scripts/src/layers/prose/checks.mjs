@@ -129,12 +129,13 @@ export const WORD_TOKEN_RE = /[\p{L}\p{N}]+/gu
 
 export const HYPE_WORDS_RE = /\b(?:seamless|seamlessly|robust|comprehensive|streamlined|elevate|empower|leverage|effortless|cutting-edge|game-changer)\b|(?:обеспечивает\s+максимальную|позволяет\s+эффективно|комплексный\s+подход|повышает\s+эффективность)/gi
 
-// strict vale-ai-tells forms only (tbhb/vale-ai-tells): the broad families carry human FP, the strict shapes do not
+// strict vale-ai-tells forms: advisory style lints, not provenance signals (TECH_DEBT P5)
 export const ANNOUNCEMENT_HEADING_RE =
   /^#{1,6}\s+(?:what\s+(?:you'll|you\s+will|we'll|we\s+will)\s+(?:learn|cover|build)|what\s+to\s+expect|here's\s+what\s+you'll\s+get)\s*$/i
 export const SHELL_NOUN_COPULA_RE =
   /(?:^|[.!?]\s+)(?:the\s+(?:problem|difference|catch|issue|challenge|key|trick|point|idea|trouble|thing)\s+(?:is|was)\s+that|one\s+(?:catch|issue|problem|thing)\s+is\s+that)\b/i
-export const MIC_DROP_STRICT_RE = /(?:^|\s)not\s+(?:magic|optional|random|arbitrary|negotiable)\.\s*$/i
+// sentence boundary required: mid-sentence «is not optional.» is normative spec prose
+export const MIC_DROP_STRICT_RE = /(?:^|[.!?]\s+)not\s+(?:magic|optional|random|arbitrary|negotiable)\.\s*$/i
 
 export const CHAT_ARTIFACT_PATTERNS = [
   { tag: "en-hope-helps", re: /\bi\s+hope\s+this\s+helps\b/i },
