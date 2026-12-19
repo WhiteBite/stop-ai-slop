@@ -1,12 +1,12 @@
 import { matchPairText, matchParenText, sanitizeGoLines, splitGoStmts } from "./go-log-continue.mjs"
 
-// console.* (js/ts), slf4j-style log/logger/LOG/LOGGER, System.out/err.print*, Throwable.printStackTrace (java/kt)
+// console.*, process.std*.write, slf4j-style log/logger names, System.out/err.print*, bare println, printStackTrace
 const CF_LOG_CALL_RE =
-  /^(?:console\.(?:log|debug|info|warn|error|trace)|(?:log|logger|LOG|LOGGER)\.(?:trace|debug|info|warn|warning|error)|System\.(?:out|err)\.print(?:ln|f)?|[A-Za-z_$][\w$]*\.printStackTrace)\s*\(/
+  /^(?:console\.(?:log|debug|info|warn|error|trace)|process\.std(?:out|err)\.write|(?:log|logger|LOG|LOGGER)\.(?:trace|debug|info|warn|warning|error)|System\.(?:out|err)\.print(?:ln|f)?|println|[A-Za-z_$][\w$]*\.printStackTrace)\s*\(/
 
-// logging module, the conventional logger/log getLogger names, print, traceback.print_exc
+// logging module, the conventional logger/log getLogger names, print, sys.std*.write, traceback.print_exc
 const PY_LOG_CALL_RE =
-  /^(?:(?:logging|logger|log)\.(?:trace|debug|info|warn|warning|error|exception|critical|fatal)|print|traceback\.print_exc)\s*\(/
+  /^(?:(?:logging|logger|log)\.(?:trace|debug|info|warn|warning|error|exception|critical|fatal)|print|sys\.std(?:out|err)\.write|traceback\.print_exc)\s*\(/
 
 const matchBraceText = (text, open) => matchPairText(text, open, "{", "}")
 
@@ -40,7 +40,9 @@ function analyzePromiseCatch(text, catchPos) {
   const closeParen = matchParenText(text, pos)
   if (closeParen === -1) return null
   const inner = text.slice(pos + 1, closeParen)
-  const arrow = /^\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(inner)
+  // pointfree transparent ref: .catch(console.log) can only log; opaque refs like handleErr stay excluded
+  if (/^\s*console\.(?:log|debug|info|warn|error|trace)\s*$/.test(inner)) return { end: closeParen }
+  const arrow = /^\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(inner)
   if (arrow === null) return null
   const rest = inner.slice(arrow[0].length).trim()
   const swallow = (() => {
