@@ -1,0 +1,59 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { checkIntegrityFile } from "../../src/integrity/checks.mjs"
+
+const POSITIVES = {
+  basic: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  oneLineWhitespace: ["package p", "func f() (int, error) {", "  x, err := run()", "  if err != nil { log.Print( err ) }", "  _ = x", "  return 0, nil", "}"],
+  shortInitMultilineCall: ["package p", "func f() error {", "  if err := run(); err != nil {", "    log.Println(", "      err,", "    )", "  }", "  return nil", "}"],
+  method: ["package p", "func (s *S) f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  compactWhitespace: ["package p", "func f() error{err:=run();if err!=nil{log.Println(err)};return nil}"],
+}
+
+const NEGATIVES = {
+  returnsInside: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "    return err", "  }", "  return nil", "}"],
+  returnsAfter: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "  return err", "}"],
+  noErrorContract: ["package p", "func f() {", "  err := run()", "  if err != nil {", "    log.Println(err)", "  }", "}"],
+  deferCleanup: ["package p", "func f() error {", "  defer func() {", "    err := close()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
+  goroutineClosure: ["package p", "func f() error {", "  go func() {", "    err := serve()", "    if err != nil {", "      log.Println(err)", "    }", "  }()", "  return nil", "}"],
+  bestEffortClose: ["package p", "func f() error {", "  err := x.Close()", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+  justificationComment: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    log.Println(err) // flush is best effort because the transaction is already committed", "  }", "  return nil", "}"],
+  contextualLog: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Printf(\"operation failed: %v\", err)", "  }", "  return nil", "}"],
+  fatalLog: ["package p", "func f() error {", "  err := run()", "  if err != nil {", "    log.Fatal(err)", "  }", "  return nil", "}"],
+  indirectProvenance: ["package p", "func f(err error) error {", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
+}
+
+export default async function ({ check, runCli }) {
+  const findingsFor = (lines) => checkIntegrityFile("src/a.go", lines).filter((f) => f.rule === "integrity/go-log-and-continue")
+  const positiveMisses = Object.entries(POSITIVES).filter(([, lines]) => findingsFor(lines).length !== 1).map(([name]) => name)
+  check(
+    "p7-go-log-continue: multiline/one-line/short-init/method/compact-whitespace формы в error-контракте ловятся",
+    positiveMisses.length === 0,
+    `missed: ${positiveMisses.join(", ") || "none"}`,
+  )
+  const negativeNoise = Object.entries(NEGATIVES).filter(([, lines]) => findingsFor(lines).length !== 0).map(([name]) => name)
+  check(
+    "p7-go-log-continue: propagation/no-contract/closure/cleanup/justification/context/fatal/indirect не флагаются",
+    negativeNoise.length === 0,
+    `false positives: ${negativeNoise.join(", ") || "none"}`,
+  )
+
+  const work = mkdtempSync(join(tmpdir(), "slop-gate-p7-"))
+  const dir = join(work, "cli")
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, "a.go"), POSITIVES.basic.join("\n") + "\n")
+  const scan = runCli(["integrity", ".", "--format=agent"], dir)
+  check(
+    "p7-go-log-continue-cli: experimental finding репортится advisory и не валит гейт",
+    scan.status === 0 && scan.out.includes("integrity/go-log-and-continue") && scan.out.includes("ADVISORY"),
+    `exit ${scan.status}: ${scan.out.slice(0, 300)}`,
+  )
+  writeFileSync(join(dir, ".stop-ai-slop.yaml"), "experimentalRules: false\n")
+  const off = runCli(["integrity", ".", "--format=agent"], dir)
+  check(
+    "p7-go-log-continue-config: experimentalRules false гасит правило",
+    off.status === 0 && !off.out.includes("integrity/go-log-and-continue"),
+    `exit ${off.status}: ${off.out.slice(0, 300)}`,
+  )
+}
