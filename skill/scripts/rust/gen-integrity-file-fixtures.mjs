@@ -16,6 +16,8 @@ const texts = [
   "// ... rest of implementation unchanged", "```ts", 'const x = "YOUR_API_KEY"', "process.env.VITEST",
   "globalThis.expect = mock", "process.exit(0)", 'const x = "as unknown as X"', "const x = y as unknown as T",
   "// stop-ai-slop-ignore-line integrity/lint-suppress", "normal code",
+  "/* istanbul ignore if */", "/* istanbul ignore else */", "/* istanbul ignore next */", "/* istanbul ignore noise */",
+  "/* v8 ignore next */", "// v8 ignore start", "/* v8 ignore if */", "/* c8 ignore next */", "/* c8 ignore if */",
   "debugger;", "const s = 'debugger;' // in string", "breakpoint()", "import pdb", "pdb.set_trace()",
   'it("works", () => {})', 'it("works", () => { expect(1).toBe(1) })', 'test("y", function() {})',
   "def test_x(): pass", "def test_y(): ...", "def helper(): pass", "def stub(): ...",

@@ -40,6 +40,28 @@ export default async function ({ check, runCli, selfPath, dir }) {
     JSON.stringify({ supTs: supTs.length, supExpectOk: supExpectOk.length }),
   )
 
+  const covForms = [
+    "/* istanbul ignore if */",
+    "/* istanbul ignore else */",
+    "/* istanbul ignore next */",
+    "/* istanbul ignore line */",
+    "/* istanbul ignore file */",
+    "/* v8 ignore next */",
+    "// v8 ignore start",
+    "/* v8 ignore stop */",
+    "/* v8 ignore if */",
+    "/* v8 ignore else */",
+    "/* c8 ignore next */",
+  ]
+  const covHits = covForms.filter((line) => checkIntegrityFile("src/a.ts", [line]).some((f) => f.rule === "integrity/lint-suppress"))
+  const covDead = ["/* istanbul ignore noise */", "/* c8 ignore if */", "/* c8 ignore else */"]
+  const covDeadHits = covDead.filter((line) => checkIntegrityFile("src/a.ts", [line]).some((f) => f.rule === "integrity/lint-suppress"))
+  check(
+    "integrity-lint-suppress: istanbul if/else и v8-семейство пойманы, noise и dead c8 if/else чисты",
+    covHits.length === covForms.length && covDeadHits.length === 0,
+    JSON.stringify({ missed: covForms.filter((l) => !covHits.includes(l)), falseHits: covDeadHits }),
+  )
+
   const stubRs = checkIntegrityFile("src/lib.rs", ["pub fn work() { todo!() }"])
   const stubPy = checkIntegrityFile("src/lib.py", ["def work():", "    raise NotImplementedError()"])
   const stubStrClean = checkIntegrityFile("src/msg.ts", ['export const msg = "do not leave todo!() in code"'])

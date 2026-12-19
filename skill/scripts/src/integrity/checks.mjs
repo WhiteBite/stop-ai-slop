@@ -49,8 +49,9 @@ export const LINT_SUPPRESS_COMMENT_RES = [
   /#\s*pragma:\s*no\s+cover\b/,
   /#\s*pylint:\s*disable=/,
   /\/\/\s*nolint\b/,
-  /\bistanbul\s+ignore\s+(?:next|line|file)\b/,
+  /\bistanbul\s+ignore\s+(?:next|line|file|if|else)\b/,
   /\bc8\s+ignore\s+(?:next|start|stop)\b/,
+  /\bv8\s+ignore\s+(?:next|start|stop|if|else)\b/,
 ]
 
 export const LINT_SUPPRESS_CODE_RES = [
