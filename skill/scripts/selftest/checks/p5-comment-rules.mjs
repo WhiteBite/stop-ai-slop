@@ -338,4 +338,39 @@ export default async function ({ check, runCli }) {
     !ruleHits(wrapAttr.out, "snake.md").some((l) => l.includes("prose/announcement-headings")),
     wrapAttr.out.slice(0, 500),
   )
+
+  // round-4: zero-width html comments не разрывают rendered adjacency strict форм
+  const zw = proseScan("zw-comment", {
+    "attack.md": [
+      "Intro line here.",
+      "",
+      "The problem is <!-- -->that the cache goes stale under load.",
+      "",
+      "These bits are reserved. Not <!-- -->optional.",
+      "",
+      "Certain<!-- -->ly! Here is the answer.",
+      "",
+      "## What <!-- -->You'll Learn",
+      "",
+      "Body text follows.",
+    ].join("\n"),
+    "control.md": [
+      "The catch is `cache entries` that outlive their tokens are rare in this layer.",
+      "",
+      "The problem is `the cache` that goes stale under load.",
+    ].join("\n"),
+  })
+  check(
+    "p5 round-4 zero-width-comment: shell-noun-copula, mic-drop, certainly, announcement-heading ловятся через <!-- -->",
+    ruleHits(zw.out, "attack.md").some((l) => l.includes("prose/shell-noun-copula")) &&
+      ruleHits(zw.out, "attack.md").some((l) => l.includes("prose/mic-drop")) &&
+      ruleHits(zw.out, "attack.md").some((l) => l.includes("prose/chat-artifact")) &&
+      ruleHits(zw.out, "attack.md").some((l) => l.includes("prose/announcement-headings")),
+    zw.out.slice(0, 600),
+  )
+  check(
+    "p5 round-4 zero-width-comment: relative clause через inline-code маску по-прежнему НЕ флагается",
+    ruleHits(zw.out, "control.md").filter((l) => l.includes("prose/")).length === 0,
+    zw.out.slice(0, 600),
+  )
 }

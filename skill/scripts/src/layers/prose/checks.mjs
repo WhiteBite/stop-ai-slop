@@ -187,11 +187,12 @@ export function normalizeProseTypography(line) {
 // object-replacement char keeps masked spans non-word without bridging word adjacency across the mask
 export const MASKED_SPAN_CHAR = "\uFFFC"
 
+// html comments render zero-width: delete them; visible spans (code, urls, quotes) stay opaque placeholders
 function maskProseLine(line, protectTerms = []) {
   let out = normalizeProseTypography(line)
+    .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/`[^`]*`/g, MASKED_SPAN_CHAR)
     .replace(/https?:\/\/\S+/g, MASKED_SPAN_CHAR)
-    .replace(/<!--[\s\S]*?-->/g, MASKED_SPAN_CHAR)
     .replace(/«[^»]{1,120}»/g, MASKED_SPAN_CHAR)
     .replace(/"[^"\n]{1,120}"/g, MASKED_SPAN_CHAR)
   for (const term of protectTerms) {
