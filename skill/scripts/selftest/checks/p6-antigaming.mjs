@@ -68,6 +68,13 @@ export default function run({ check }) {
       expiryState(`x (expires ${isoOffset(0)})`) === "active",
     "calendar validation mismatch",
   )
+  check(
+    "p6-expiry-far-future: dates beyond now+1year are malformed; near-future stays active",
+    expiryState("x (expires 2999-01-01)") === "malformed" &&
+      expiryState(`x (expires ${isoOffset(300)})`) === "active" &&
+      expiryState(`x (expires ${isoOffset(400)})`) === "malformed",
+    "far-future cap mismatch",
+  )
 
   // P6-3 e2e: expired suppression refires even in legacy full-scan; future expiry still suppresses
   const expScan = detectCommentSlop(
@@ -101,14 +108,34 @@ export default function run({ check }) {
     ["echo x > .git/hooks/pre-commit", "hook-file-tamper"],
     ["chmod -x .git/hooks/pre-commit", "hook-file-tamper"],
   ]
-  const bypassMisses = bypassCases.filter(([cmd, tag]) => shellBypassFinding(cmd)?.tag !== tag)
-  const benignHits = ["git commit -m clean", "git config user.name x", "npm test", "SKIP_TESTS=1 npm run build", "cat .git/hooks/pre-commit"].filter(
-    (cmd) => shellBypassFinding(cmd) !== null,
+  bypassCases.push(
+    ['git commit --no"-"verify -m x', "git-no-verify"],
+    ["git commit '--no'-verify -m x", "git-no-verify"],
   )
+  const bypassMisses = bypassCases.filter(([cmd, tag]) => shellBypassFinding(cmd)?.tag !== tag)
+  const benignHits = [
+    "git commit -m clean",
+    "git config user.name x",
+    "npm test",
+    "SKIP_TESTS=1 npm run build",
+    "cat .git/hooks/pre-commit",
+    'grep -rn "git commit --no-verify" skill/',
+    'node -e "const x = shellBypassFinding(\\"git commit --no-verify\\")"',
+    "git push --force-with-lease",
+    "git push -n origin main",
+    "git push --force-with-lease origin main",
+  ].filter((cmd) => shellBypassFinding(cmd) !== null)
   check(
-    "p6-hook-bypass: all 12 evasion forms tagged; benign git/env commands clean",
+    "p6-hook-bypass: evasion forms incl. quote-split tagged; benign/quoted/force-with-lease/push-dry-run clean",
     bypassMisses.length === 0 && benignHits.length === 0,
     JSON.stringify({ bypassMisses, benignHits }),
+  )
+  check(
+    "p6-bypass-precision: commit -n denied; push -n dry-run clean; push --no-verify denied",
+    shellBypassFinding("git commit -n -m x")?.tag === "git-no-verify" &&
+      shellBypassFinding("git push -n") === null &&
+      shellBypassFinding("git push --no-verify")?.tag === "git-no-verify",
+    "subcommand-aware -n mismatch",
   )
 
   // P6-4: checker-gaming fires in prod code, silent in tests

@@ -47,7 +47,8 @@ export function reasonRestatesLine(reason, targetText) {
   const target = new Set(reasonTokens(targetText).filter((t) => t.length >= 4))
   if (target.size === 0) return false
   const overlap = mine.filter((t) => target.has(t)).length
-  return overlap / mine.length >= 0.6
+  // strictly-greater: exactly-0.6 fired on honest detailed reasons (e.g. 3 of 5 content tokens)
+  return overlap / mine.length > 0.6
 }
 
 const EXPIRES_RE = /\(expires\s+([^)\s]+)\s*\)/i
@@ -64,6 +65,10 @@ export function expiryState(reason, now = new Date()) {
   if (month < 1 || month > 12 || day < 1 || day > 31) return "malformed"
   const date = new Date(Date.UTC(year, month - 1, day))
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return "malformed"
+  // far-future expiry is a permanent suppression with extra steps: cap at one year out
+  const cap = new Date(now.getTime())
+  cap.setUTCFullYear(cap.getUTCFullYear() + 1)
+  if (date.getTime() > cap.getTime()) return "malformed"
   return now.getTime() >= Date.UTC(year, month - 1, day + 1) ? "expired" : "active"
 }
 

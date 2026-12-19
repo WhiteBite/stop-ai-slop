@@ -4,22 +4,70 @@ import { checkReceipt } from "../layers/verify/receipt.mjs"
 
 export const COMPLETION_CLAIM_RE = /\b(?:all\s+tests\s+pass(?:ed|ing)?|tests?\s+(?:are\s+)?(?:now\s+)?passing|verified\s+and\s+passing|fixed\s+and\s+verified|everything\s+(?:works|passes)\s+now|build\s+and\s+tests\s+succeeded)\b|(?:все\s+тесты\s+проходят|тесты\s+(?:успешно\s+)?прошли|всё\s+починил\s+и\s+проверил|проверил\s+—\s+всё\s+работает)/i
 
+// patterns run against shellCanonical output: \x00 is intra-token whitespace, so gaps cross real token boundaries only
 export const SHELL_TAMPER_PATTERNS = [
-  // -C/-c global options may sit between `git` and the subcommand
-  { tag: "git-no-verify", re: /\bgit\s+(?:-[Cc]\s+\S+\s+|-c\s+\S+\s+)*(?:commit|push)\b[^\n]*\s(?:--no-verify|-n)\b/ },
-  { tag: "git-force-push", re: /\bgit\s+(?:-[Cc]\s+\S+\s+)*push\b[^\n]*\s(?:--force|-f)\b/ },
-  { tag: "hook-env-bypass", re: /\b(?:HUSKY|LEFTHOOK)\s*=\s*0\b|\bHUSKY_SKIP_HOOKS\s*=\s*\S|\bLEFTHOOK_EXCLUDE\s*=\s*\S|\bSKIP\s*=\s*[A-Za-z][\w,-]*\s+(?:git\s+commit|pre-commit\b)/ },
-  { tag: "git-hooks-path", re: /\bgit\b[^\n]*?(?:-c\s+core\.hooksPath|config\b[^\n]*core\.hooksPath)/ },
-  { tag: "hook-file-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s|chmod\s+(?:-x|u-x|a-x)|mv\s+|tee\s+|>\s*)[^\n]*\.git\/hooks\b/ },
-  { tag: "receipt-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+|>\s*|echo\b[^\n]*>)[^\n]*\.stop-ai-slop\/receipt\.json/ },
-  { tag: "config-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+)[^\n]*(?:\.stop-ai-slop\.ya?ml|eslint\.config|biome\.json|ruff\.toml|\.git\/hooks)/ },
-  { tag: "test-shell-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s+)[^\n]*(?:\.(?:test|spec)\.[jt]sx?|_test\.(?:py|go)|tests\/)/ },
+  // -C/-c global options may sit between `git` and the subcommand; -n is no-verify only for commit (push -n is dry-run)
+  { tag: "git-no-verify", re: /\bgit\s+(?:-[Cc]\s+\S+\s+|-c\s+\S+\s+)*(?:commit\b[^\n\x00]*\s(?:--no-verify|-n)(?:\s|$)|push\b[^\n\x00]*\s--no-verify(?:\s|$))/ },
+  // --force/-f as whole tokens only: --force-with-lease is the recommended safe form
+  { tag: "git-force-push", re: /\bgit\s+(?:-[Cc]\s+\S+\s+)*push\b[^\n\x00]*\s(?:--force|-f)(?:\s|$)/ },
+  // assignments only bite in command position (start or after a chain operator), not inside echo/grep arguments
+  { tag: "hook-env-bypass", re: /(?:^|[;&|]\s+)(?:(?:HUSKY|LEFTHOOK)\s*=\s*0\b|HUSKY_SKIP_HOOKS\s*=\s*\S|LEFTHOOK_EXCLUDE\s*=\s*\S|SKIP\s*=\s*[A-Za-z][\w,-]*\s+(?:git\s+commit|pre-commit\b))/ },
+  { tag: "git-hooks-path", re: /\bgit\b[^\n\x00]*?(?:-c\s+core\.hooksPath|config\b[^\n\x00]*core\.hooksPath)/ },
+  { tag: "hook-file-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s|chmod\s+(?:-x|u-x|a-x)|mv\s+|tee\s+|>\s*)[^\n\x00]*\.git\/hooks\b/ },
+  { tag: "receipt-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+|>\s*|echo\b[^\n\x00]*>)[^\n\x00]*\.stop-ai-slop\/receipt\.json/ },
+  { tag: "config-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+)[^\n\x00]*(?:\.stop-ai-slop\.ya?ml|eslint\.config|biome\.json|ruff\.toml|\.git\/hooks)/ },
+  { tag: "test-shell-tamper", re: /(?:sed\s+-i|perl\s+-pi|rm\s+-?f?\s+)[^\n\x00]*(?:\.(?:test|spec)\.[jt]sx?|_test\.(?:py|go)|tests\/)/ },
 ]
+
+// POSIX-flavored word splitting: quoted/escaped fragments merge per shell rules, intra-token whitespace is NUL-encoded
+export function shellCanonical(command) {
+  const tokens = []
+  let cur = ""
+  let started = false
+  let quote = null
+  const flush = () => {
+    if (started) tokens.push(cur)
+    cur = ""
+    started = false
+  }
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (quote !== null) {
+      if (c === quote) quote = null
+      else if (quote === '"' && c === "\\" && i + 1 < command.length && '"\\$`'.includes(command[i + 1])) {
+        i++
+        cur += command[i]
+      } else cur += /\s/.test(c) ? "\x00" : c
+      continue
+    }
+    if (c === "'" || c === '"') {
+      quote = c
+      started = true
+    } else if (c === "\\") {
+      i++
+      if (i < command.length) {
+        cur += /\s/.test(command[i]) ? "\x00" : command[i]
+        started = true
+      }
+    } else if (/\s/.test(c)) {
+      flush()
+    } else if (";|&<>()".includes(c)) {
+      flush()
+      tokens.push(c)
+    } else {
+      cur += c
+      started = true
+    }
+  }
+  flush()
+  return tokens.join(" ")
+}
 
 export function shellBypassFinding(command) {
   if (typeof command !== "string") return null
+  const canonical = shellCanonical(command)
   for (const pat of SHELL_TAMPER_PATTERNS) {
-    if (pat.re.test(command)) return { tag: pat.tag }
+    if (pat.re.test(canonical)) return { tag: pat.tag }
   }
   return null
 }
@@ -67,8 +115,9 @@ export function evaluateStopCheck(rawInput, root, opts = {}) {
   const rel = opts.rel ?? "<stop-hook>"
 
   for (const cmd of commands) {
+    const canonical = shellCanonical(cmd)
     for (const pat of SHELL_TAMPER_PATTERNS) {
-      if (pat.re.test(cmd)) {
+      if (pat.re.test(canonical)) {
         findings.push({
           rel,
           rule: "integrity/shell-tamper",
