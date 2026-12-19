@@ -563,7 +563,7 @@ export function createScanCoverage(config = null, { harnessLayers = ["test"], in
       skipped: 0,
       skippedByReason: { excluded: 0, generatedExempt: 0, binary: 0, oversize: 0, renderNeeded: 0, scanLimit: 0, nonCode: 0, deleted: 0 },
     },
-    test: { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0 },
+    test: { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0, unextractedBlocks: 0, pendingBlocks: 0, unresolvedBlocks: 0, desyncedFiles: 0 },
   }
 }
 
@@ -580,11 +580,15 @@ export function noteFileSkipped(coverage, reason, count = 1) {
 export function mergeTestCoverage(coverage, testCoverage) {
   if (coverage === null || coverage === undefined || testCoverage === null || testCoverage === undefined) return
   if (coverage.test === null && testCoverage.testFiles === 0) return
-  if (coverage.test === null) coverage.test = { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0 }
+  if (coverage.test === null) coverage.test = { files: 0, extractedBlocks: 0, unextractedFiles: 0, failedBlocks: 0, unextractedBlocks: 0, pendingBlocks: 0, unresolvedBlocks: 0, desyncedFiles: 0 }
   coverage.test.files += testCoverage.testFiles
   coverage.test.extractedBlocks += testCoverage.extractedBlocks
   coverage.test.unextractedFiles += testCoverage.unextractedFiles.length
   coverage.test.failedBlocks += testCoverage.failedBlocks
+  coverage.test.unextractedBlocks += testCoverage.unextractedBlocks ?? 0
+  coverage.test.pendingBlocks += testCoverage.pendingBlocks ?? 0
+  coverage.test.unresolvedBlocks += testCoverage.unresolvedBlocks ?? 0
+  coverage.test.desyncedFiles += Array.isArray(testCoverage.desyncedFiles) ? testCoverage.desyncedFiles.length : 0
 }
 
 const coverageReasonName = (key) => key.replace(/[A-Z]/g, (ch) => "-" + ch.toLowerCase())
@@ -601,6 +605,8 @@ export function coverageLine(coverage) {
   line += ` test-blocks=${coverage.test.extractedBlocks} unextracted-test-files=${coverage.test.unextractedFiles}`
   line += ` test-files=${coverage.test.files} experimental=${r.experimentalActive}/${r.experimentalTotal}`
   if (coverage.test.failedBlocks > 0) line += ` failed-test-blocks=${coverage.test.failedBlocks}`
+  if ((coverage.test.unresolvedBlocks ?? 0) > 0) line += ` test-unresolved=${coverage.test.unresolvedBlocks}`
+  if ((coverage.test.desyncedFiles ?? 0) > 0) line += ` test-desync=${coverage.test.desyncedFiles}`
   if (typeof coverage.scope === "string") line += ` scope=${coverage.scope}`
   return line
 }
