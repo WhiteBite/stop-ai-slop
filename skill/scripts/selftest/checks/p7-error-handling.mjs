@@ -29,6 +29,9 @@ const POSITIVES = {
   commentIntentional: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // intentional", "    log.Println(err)", "  }", "  return nil", "}"],
   commentDeliberately: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // deliberately", "    log.Println(err)", "  }", "  return nil", "}"],
   commentPlaceholderOnly: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // best effort intentional design", "    log.Println(err)", "  }", "  return nil", "}"],
+  scopedShortInitBareReturn: ["package p", "func f() (err error) {", "  if err := run(); err != nil {", "    log.Println(err)", "  }", "  return", "}"],
+  scopedShortInitReturnErr: ["package p", "func f() error {", "  err := error(nil)", "  if err := run(); err != nil {", "    log.Println(err)", "  }", "  return err", "}"],
+  fakeRetryShadow: ["package p", "func f() error {", "  var err error", "  for {", "    err := connect()", "    if err != nil {", "      log.Println(err)", "      continue", "    }", "    break", "  }", "  return err", "}"],
 }
 
 const NEGATIVES = {
@@ -51,6 +54,8 @@ const NEGATIVES = {
   indirectProvenance: ["package p", "func f(err error) error {", "  if err != nil {", "    log.Println(err)", "  }", "  return nil", "}"],
   terseNonCritical: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // non-critical", "    log.Println(err)", "  }", "  return nil", "}"],
   bestEffortCacheWrite: ["package p", "func f() error {", "  err := flush()", "  if err != nil {", "    // best-effort cache write", "    log.Println(err)", "  }", "  return nil", "}"],
+  shortInitReturnsInside: ["package p", "func f() error {", "  if err := run(); err != nil {", "    log.Println(err)", "    return err", "  }", "  return nil", "}"],
+  retryLoopInnerPropagate: ["package p", "func f() error {", "  for {", "    err := connect()", "    if err != nil {", "      log.Println(err)", "      continue", "    }", "    return err", "  }", "}"],
 }
 
 export default async function ({ check, runCli }) {

@@ -312,6 +312,7 @@ function goErrBodyIsSwallow(body, logRe, namedErr) {
 // backward scan descends into enclosing scopes so intervening non-assigning statements cannot hide provenance
 function goErrProvenance(goLines, kinds, depths, scopeStart, index, init, beforeIf = "") {
   let source = init ?? null
+  let line = index
   if (source === null && GO_ERR_ASSIGN_RE.test(beforeIf)) source = beforeIf
   if (source === null) {
     let level = depths[index]
@@ -321,15 +322,33 @@ function goErrProvenance(goLines, kinds, depths, scopeStart, index, init, before
       if (kinds[j] === "blank" || kinds[j] === "comment" || kinds[j] === "doc") continue
       if (!GO_ERR_ASSIGN_RE.test(goLines[j])) continue
       source = goLines[j]
+      line = j
       break
     }
   }
   if (source === null || !GO_ERR_ASSIGN_RE.test(source)) return null
-  return source
+  return { source, line }
+}
+
+const GO_ERR_SHORT_DECL_RE = /(?:^|[,\s;{}])err\s*:=/
+
+// scope of a short-declared binding ends where its enclosing block closes; later returns reference a different binding
+function goBlockScopeEnd(goLines, startLine, endLine, baseDepth) {
+  let depth = baseDepth
+  for (let lineNo = startLine; lineNo <= endLine; lineNo++) {
+    for (const ch of goLines[lineNo]) {
+      if (ch === "{") depth++
+      else if (ch === "}") {
+        depth--
+        if (depth < baseDepth) return lineNo
+      }
+    }
+  }
+  return endLine
 }
 
 // scan spans all depths: shallow exits decisive, nested returns partial evidence, overwrite kills provenance
-function goAfterBlockErrPropagates(goLines, close, endLine, namedErr, closures, selfClosure) {
+function goAfterBlockErrPropagates(goLines, close, endLine, namedErr, closures, selfClosure, scopeEnd = Infinity) {
   let depth = 0
   let parens = 0
   let cur = ""
@@ -360,7 +379,7 @@ function goAfterBlockErrPropagates(goLines, close, endLine, namedErr, closures, 
     if (closure) return
     if (/^return\b/.test(t.replace(/^[};\s]+/, ""))) {
       const rest = t.replace(/^[};\s]+/, "").replace(/^return\b/, "").trim()
-      const prop = rest === "" ? namedErr : mentionsErrValue(rest)
+      const prop = (rest === "" ? namedErr : mentionsErrValue(rest)) && startLine <= scopeEnd
       if (shallow) {
         result = prop
         done = true
@@ -438,12 +457,18 @@ export function analyzeGoLogContinues(lines, kinds, isDocumented) {
       if (openCol === -1) continue
       const close = findMatchingBrace(goLines, i, openCol)
       if (close === null || close.line > fn.endLine) continue
-      const source = goErrProvenance(goLines, kinds, depths, fn.startLine, i, m[1] ?? null, goLines[i].slice(0, m.index))
-      if (source === null) continue
+      const prov = goErrProvenance(goLines, kinds, depths, fn.startLine, i, m[1] ?? null, goLines[i].slice(0, m.index))
+      if (prov === null) continue
+      let scopeEnd = Infinity
+      if (m[1] != null && GO_ERR_SHORT_DECL_RE.test(m[1])) {
+        scopeEnd = close.line
+      } else if (GO_ERR_SHORT_DECL_RE.test(prov.source) && !GO_ERR_SHORT_DECL_RE.test(goLines[i].slice(0, m.index))) {
+        scopeEnd = goBlockScopeEnd(goLines, prov.line, fn.endLine, depths[prov.line])
+      }
       const body = extractBraceBody(goLines, i, openCol, close)
       if (!goErrBodyIsSwallow(body, logRe, fn.namedErr)) continue
       if (isDocumented(i, close.line)) continue
-      if (goAfterBlockErrPropagates(goLines, close, fn.endLine, fn.namedErr, closures, fn.self)) continue
+      if (goAfterBlockErrPropagates(goLines, close, fn.endLine, fn.namedErr, closures, fn.self, scopeEnd)) continue
       hits.set(i, "log-only error handling without propagation in an error-returning function")
     }
   }
