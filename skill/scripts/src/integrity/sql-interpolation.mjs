@@ -6,11 +6,26 @@ const UPPER_VERB_RE = /(?:^|[\s(])(SELECT|INSERT|UPDATE|DELETE)\b/
 const STRUCT_ANY_RE = /\b(FROM|INTO|SET|VALUES|WHERE|JOIN|RETURNING)\b/i
 const STRUCT_UPPER_RE = /\b(FROM|INTO|SET|VALUES|WHERE|JOIN|RETURNING)\b/
 
-// placeholder coexistence means the author knows binding — the interpolation is fragment/identifier shaped
-const PLACEHOLDER_RE = /\?\?|\?|%s|\$\d|:\w+/
+// placeholders mean the author knows binding; `%s` is Python-style, no JS binding; `:` needs a separator; `@` = mssql
+const PLACEHOLDER_RES = [
+  /\?\?/,
+  /\?/,
+  /\$\d/,
+  /(?:^|[\s=(,]):[A-Za-z_]\w*/,
+  /(?:^|[^\w$])@[A-Za-z0-9_]/,
+]
 
-// escape/quote wrapping or .sql fragment references make every interpolation structurally necessary
-const WRAP_RE = /escape|quote|sanitize|identifier|encodeURI|Sql\.|sql\.|\.sql\b/
+// safe wrap = a call whose final callee segment starts with escape/quote/sanitize so unescape/desanitize/bare reads never count; encodeURI and sql./Sql. access removed (whitelisted sql.raw)
+const SAFE_CALL_RE = /(?:^|[^\w$.])(?:[A-Za-z_$][\w$]*\.)*(?:escape|quote|sanitize)[\w$]*\s*\(/
+
+// `.sql` property read references a pre-built fragment object
+const SQL_FRAGMENT_RE = /\.sql\b(?!\s*\()/
+
+// raw/unsafe callee segments inject unbound text even inside a parameterizing tagged template (Prisma.raw, sql.raw)
+const RAW_CALL_RE = /(?:^|[^\w$.])(?:[A-Za-z_$][\w$]*\.)*(?:raw|unsafe)\s*\(/
+
+// formatting tags do not parameterize — interpolation through them is plain string interpolation
+const NON_PARAMETERIZING_TAGS = new Set(["dedent", "outdent", "stripIndent", "stripIndents", "identity"])
 
 function skipLineComment(text, pos) {
   const nl = text.indexOf("\n", pos)
@@ -123,7 +138,30 @@ function scanTemplate(text, pos) {
   return { end: i, staticParts, interps }
 }
 
-// a template directly following an identifier/call expression is a tagged template by JS grammar — parameterized
+// final tag segment decides the parameterizing policy; TS type args `f<T>` end in `>` and are skipped to the `<` first
+function readTagSegment(text, j) {
+  let end = j
+  if (text[j] === ">") {
+    let depth = 0
+    while (j >= 0) {
+      if (text[j] === ">") depth++
+      else if (text[j] === "<") {
+        depth--
+        if (depth === 0) break
+      }
+      j--
+    }
+    j--
+    while (j >= 0 && /\s/.test(text[j])) j--
+  }
+  if (j < 0 || !/[A-Za-z0-9_$.)\]]/.test(text[j])) return null
+  end = j
+  while (j >= 0 && /[\w$.]/.test(text[j])) j--
+  const chain = text.slice(j + 1, end + 1)
+  const seg = chain.split(".").filter(Boolean).pop()
+  return seg || null
+}
+
 export function scanJsTemplates(text) {
   const templates = []
   let i = 0
@@ -150,9 +188,12 @@ export function scanJsTemplates(text) {
     if (ch === "`") {
       let j = i - 1
       while (j >= 0 && /\s/.test(text[j])) j--
-      const tagged = j >= 0 && /[A-Za-z0-9_$.)\]]/.test(text[j])
+      // `>` evidence is type-argument syntax only — an arrow body `=> \`...\`` is not a tagged template
+      const arrowClose = text[j] === ">" && text[j - 1] === "="
+      const tagged = j >= 0 && !arrowClose && /[A-Za-z0-9_$.)\]>]/.test(text[j])
+      const tagSegment = tagged ? readTagSegment(text, j) : null
       const tpl = scanTemplate(text, i)
-      templates.push({ start: i, end: tpl.end, tagged, staticParts: tpl.staticParts, interps: tpl.interps })
+      templates.push({ start: i, end: tpl.end, tagged, tagSegment, staticParts: tpl.staticParts, interps: tpl.interps })
       i = tpl.end
       prev = "`"
       continue
@@ -180,24 +221,51 @@ export function looksLikeSqlDml(staticText) {
   return UPPER_VERB_RE.test(staticText) && STRUCT_UPPER_RE.test(staticText)
 }
 
+// SQL comments stripped before placeholder tests; markers inside string literals misread — lexer approximation
+function stripSqlComments(s) {
+  return s.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ")
+}
+
+function isWrapped(expr) {
+  return SAFE_CALL_RE.test(expr) || SQL_FRAGMENT_RE.test(expr)
+}
+
+function nextNonSpace(text, pos) {
+  let k = pos
+  while (k < text.length && /\s/.test(text[k])) k++
+  return text[k]
+}
+
 export function analyzeSqlInterpolation(lines) {
   const text = lines.join("\n")
   const { lineOf } = makeLineIndex(text)
   const hits = new Map()
   for (const tpl of scanJsTemplates(text)) {
-    if (tpl.tagged || tpl.interps.length === 0) continue
-    const staticText = tpl.staticParts.join("")
+    if (tpl.interps.length === 0) continue
+    const staticText = stripSqlComments(tpl.staticParts.join(""))
     if (!looksLikeSqlDml(staticText)) continue
-    if (PLACEHOLDER_RE.test(staticText)) continue
-    if (tpl.interps.every((expr) => WRAP_RE.test(expr))) continue
-    // a trailing comma makes the literal one of several call arguments — the query+params shape (knex.raw)
+    const anchorEnd = lineOf(tpl.end)
+    if (tpl.tagged && !NON_PARAMETERIZING_TAGS.has(tpl.tagSegment)) {
+      // unknown tags trusted as parameterizing (documented recall hole); raw/unsafe interpolations bypass binding
+      if (tpl.interps.some((expr) => RAW_CALL_RE.test(expr))) {
+        hits.set(lineOf(tpl.start), {
+          endIdx: anchorEnd,
+          reason:
+            "raw/unsafe fragment inside a tagged SQL template bypasses parameter binding — bind the value or validate it against an allowlist",
+        })
+      }
+      continue
+    }
+    if (PLACEHOLDER_RES.some((re) => re.test(staticText))) continue
+    if (tpl.interps.every((expr) => isWrapped(expr) && !RAW_CALL_RE.test(expr))) continue
+    // comma+argument = query+params shape (knex.raw); comma before a close bracket = one-argument call artifact
     let tail = tpl.end
     while (tail < text.length && /\s/.test(text[tail])) tail++
-    if (text[tail] === ",") continue
-    hits.set(
-      lineOf(tpl.start),
-      "interpolated SQL literal has no parameter placeholders and no escaping — use bound parameters or a tagged sql`` template",
-    )
+    if (text[tail] === "," && nextNonSpace(text, tail + 1) !== ")" && nextNonSpace(text, tail + 1) !== "]" && nextNonSpace(text, tail + 1) !== "}") continue
+    hits.set(lineOf(tpl.start), {
+      endIdx: anchorEnd,
+      reason: "interpolated SQL literal has no parameter placeholders and no escaping — use bound parameters or a tagged sql`` template",
+    })
   }
   return hits
 }

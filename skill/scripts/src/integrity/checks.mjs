@@ -455,6 +455,18 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
 
   // test files excluded: fixture/seed builders interpolate test-controlled values by design
   const sqlInterpolationHits = jsTsFile && !testFile ? analyzeSqlInterpolation(lines) : new Map()
+  // diff mode re-anchors to the first added line inside the template span — mid-template edits miss the opener
+  if (allowedLines !== null) {
+    for (const [startIdx, hit] of [...sqlInterpolationHits]) {
+      sqlInterpolationHits.delete(startIdx)
+      for (let j = startIdx; j <= hit.endIdx; j++) {
+        if (allowedLines.has(j + 1)) {
+          sqlInterpolationHits.set(j, hit)
+          break
+        }
+      }
+    }
+  }
 
   // test files excluded: error-injection tests stub every failure path with uniform empty handlers by design (mongoose tracing.test.js census)
   const uniformInScope = !testFile && (cfamilyFile || (pyFile && !pyiFile))
@@ -583,7 +595,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         severity: "warning",
         lineNo,
         lines: [raw],
-        reason: sqlInterpolationHits.get(i),
+        reason: sqlInterpolationHits.get(i).reason,
       })
     }
 

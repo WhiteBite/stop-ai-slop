@@ -17,16 +17,38 @@ const POSITIVES = {
   partiallyEscaped: ["const q = `SELECT * FROM ${escapeIdent(t)} WHERE id = ${id}`"],
   singleArgCall: ["db.query(`SELECT * FROM users WHERE id = ${id}`)"],
   methodTaggedValue: ["const rows = await db.all(`SELECT * FROM t WHERE x = ${x}`)"],
+  inversionUnescape: ["const q = `SELECT * FROM users WHERE id = ${unescape(id)}`"],
+  inversionDesanitize: ["const q = `SELECT * FROM users WHERE x = ${desanitize(x)}`"],
+  inversionUnquote: ["const q = `SELECT * FROM users WHERE x = ${unquote(x)}`"],
+  bareIdentifierVar: ["const q = `SELECT * FROM users WHERE id = ${identifier}`"],
+  encodeUriNotEscape: ["const q = `SELECT * FROM users WHERE x = ${encodeURIComponent(x)}`"],
+  likePercentSearch: ["const q = `SELECT * FROM t WHERE name LIKE '%search%' AND x = ${x}`"],
+  percentSNotJsPlaceholder: ["const q = `SELECT * FROM t WHERE id = %s AND x = ${x}`"],
+  timeLiteralNotPlaceholder: ["const q = `SELECT * FROM t WHERE start > '12:30' AND x = ${x}`"],
+  postgresCastNotPlaceholder: ["const q = `SELECT * FROM t WHERE y::text = 'a' AND x = ${x}`"],
+  sqlCommentQuestionNotPlaceholder: ["const q = `SELECT * FROM t /* why? */ WHERE x = ${x}`"],
+  identityTagInterpolates: ["const q = identity`SELECT * FROM users WHERE id = ${id}`"],
+  dedentTagInterpolates: ["const q = dedent`SELECT * FROM users WHERE id = ${id}`"],
+  taggedRawInside: ["const r = prisma.$queryRaw`SELECT * FROM users WHERE email = ${Prisma.raw(email)}`"],
+  taggedNestedSqlRaw: ["const r = sql`SELECT * FROM t WHERE x = ${sql.raw(x)}`"],
+  taggedUnsafeInside: ["const r = sql`SELECT * FROM t WHERE x = ${conn.unsafe(x)}`"],
+  arrowBodyTemplate: ["const f = () => `SELECT * FROM users WHERE id = ${id}`"],
+  directusTrailingCommaOneArg: ["const results = await this.knex.raw(",
+    "  `SELECT COUNT(*) AS ct FROM pragma_table_xinfo('${table}') WHERE name = '${column}'`,",
+    ")"],
 }
 
 const NEGATIVES = {
   placeholderQmark: ["db.query(`SELECT * FROM users WHERE id = ? AND x = ${x}`)"],
   placeholderDouble: ["db.query(`SELECT * FROM users WHERE x = ?? AND y = ${y}`)"],
-  placeholderPercentS: ["db.query(`SELECT * FROM users WHERE id = %s AND x = ${x}`)"],
   placeholderDollar: ["db.query(`SELECT * FROM users WHERE id = $1 AND x = ${x}`)"],
   placeholderNamed: ["db.query(`SELECT * FROM users WHERE id = :id AND x = ${x}`)"],
+  placeholderMssqlAt: ["db.query(`SELECT * FROM users WHERE id = @0 AND x = ${x}`)"],
+  placeholderMssqlNamed: ["db.query(`SELECT * FROM users WHERE id = @id AND x = ${x}`)"],
   taggedSql: ["sql`SELECT * FROM users WHERE id = ${id}`"],
   taggedMember: ["db.sql`SELECT * FROM users WHERE id = ${id}`"],
+  taggedTypeArgs: ["const r = prisma.$queryRaw<User[]>`SELECT * FROM users WHERE id = ${id}`"],
+  taggedPrismaBound: ["const r = prisma.$queryRaw`SELECT * FROM users WHERE id = ${id}`"],
   allEscapeWrapped: ["const q = `SELECT * FROM ${this.escapePath(table,",
     ")} WHERE x = ${quote(x)}`"],
   sqlFragmentRef: ["const q = `SELECT ${select.sql} FROM t`"],
@@ -58,6 +80,14 @@ export default async function ({ check, runCli }) {
     negativeNoise.length === 0,
     `false positives: ${negativeNoise.join(", ") || "none"}`,
   )
+  const diffLines = POSITIVES.multiline
+  const diffHits = checkIntegrityFile(relFor(), diffLines, { onlyLines: new Set([3]) }).filter((f) => f.rule === "integrity/sql-interpolation")
+  check(
+    "p7-sql-interpolation: diff-режим re-anchors на первую добавленную строку внутри template span",
+    diffHits.length === 1 && diffHits[0].lineNo === 3,
+    `hits: ${diffHits.length} lineNo: ${diffHits[0]?.lineNo}`,
+  )
+
   const testFileHits = findingsFor("src/a.test.js", POSITIVES.basicUpper)
   check(
     "p7-sql-interpolation: тестовые файлы вне детекции",
