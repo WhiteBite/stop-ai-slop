@@ -98,7 +98,7 @@ pub(crate) fn scan(
         ..Default::default()
     };
     let mut findings = Vec::new();
-    for path in crate::collect_with_policy(root, &options.paths, false)? {
+    for path in crate::collect_with_policy(root, &options.paths, false, None)? {
         let rel = relative(root, &path);
         if config.excluded(&rel) {
             continue;

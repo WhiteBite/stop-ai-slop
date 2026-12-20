@@ -12,6 +12,7 @@ use slop_core::{
     suppression::{collect_suppressions, LineClass},
     Finding,
 };
+use slop_format::ScanCoverage;
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
@@ -91,7 +92,7 @@ fn file_suppressions(lines: &[AddedLine], profile: &Profile) -> Option<HashSet<S
             }
         })
         .collect();
-    let suppression = collect_suppressions(&refs, &classes, profile, false);
+    let suppression = collect_suppressions(&refs, &classes, profile, true);
     if suppression.file_all {
         None
     } else {
@@ -103,6 +104,7 @@ pub fn scan_diff_input(
     root: &Path,
     input: &crate::git_diff_input::Input,
     config: &Config,
+    mut coverage: Option<&mut ScanCoverage>,
 ) -> Result<Option<Vec<Finding>>, String> {
     let diff = &input.diff;
     let attributes = load_gitattributes(root).map_err(|e| e.to_string())?;
@@ -115,7 +117,16 @@ pub fn scan_diff_input(
     };
     let mut all = Vec::new();
     for (file, lines) in parse_diff(diff) {
-        if !is_code_path(&file, true) || config.excluded(&file) {
+        if !is_code_path(&file, true) {
+            if let Some(coverage) = coverage.as_deref_mut() {
+                coverage.note_skipped("nonCode");
+            }
+            continue;
+        }
+        if config.excluded(&file) {
+            if let Some(coverage) = coverage.as_deref_mut() {
+                coverage.note_skipped("excluded");
+            }
             continue;
         }
         #[cfg(unix)]
@@ -126,6 +137,9 @@ pub fn scan_diff_input(
             .ok()
             .map(|bytes| decode_text(&bytes));
         if disk.as_deref().is_some_and(|text| !is_scannable(text)) {
+            if let Some(coverage) = coverage.as_deref_mut() {
+                coverage.note_skipped("binary");
+            }
             continue;
         }
         let profile = profile_for(&file).unwrap();
@@ -160,7 +174,15 @@ pub fn scan_diff_input(
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        if is_generated_file(&file, &content, &gen)? {
+        let generated = is_generated_file(&file, &content, &gen)?;
+        if let Some(coverage) = coverage.as_deref_mut() {
+            if generated {
+                coverage.note_skipped("generatedExempt");
+            } else {
+                coverage.note_scanned();
+            }
+        }
+        if generated {
             findings.retain(|f| is_security_rule(&f.rule));
         }
         all.extend(findings);

@@ -930,6 +930,21 @@ impl Config {
         Ok(config)
     }
 
+    pub(crate) fn rule_configured_active(&self, id: &str, experimental: bool) -> bool {
+        let explicit = self.rules.get(id).or_else(|| self.harness_rules.get(id));
+        let positive_override = self
+            .overrides
+            .iter()
+            .any(|entry| matches!(entry.rules.get(id), Some(Some(_))));
+        if let Some(severity) = explicit {
+            return severity.is_some() || positive_override;
+        }
+        if experimental && self.experimental_rules == Some(false) {
+            return positive_override;
+        }
+        true
+    }
+
     pub fn excluded(&self, rel: &str) -> bool {
         self.exclude_paths.iter().any(|p| {
             rel == p

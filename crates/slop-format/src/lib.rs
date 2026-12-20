@@ -6,9 +6,167 @@ mod sarif;
 
 pub use crate::metadata::RULES_VERSION;
 use crate::metadata::{EXPERIMENTAL_RULE_IDS, RULE_TEXTS};
-pub use crate::sarif::to_sarif;
+pub use crate::sarif::{to_sarif, to_sarif_with_coverage};
 use slop_core::{cmp_js_strings, Finding, Severity};
 use std::cmp::Ordering;
+
+/// Machine scan-coverage counters shared by rdjson, SARIF, agent, and text output.
+#[derive(Debug, Clone, Default)]
+pub struct ScanCoverage {
+    pub rules_active: usize,
+    pub rules_total: usize,
+    pub experimental_active: usize,
+    pub experimental_total: usize,
+    pub scanned: usize,
+    pub excluded: usize,
+    pub generated_exempt: usize,
+    pub binary: usize,
+    pub oversize: usize,
+    pub render_needed: usize,
+    pub scan_limit: usize,
+    pub non_code: usize,
+    pub deleted: usize,
+    pub test_files: usize,
+    pub extracted_blocks: usize,
+    pub unextracted_files: usize,
+    pub failed_blocks: usize,
+    pub unextracted_blocks: usize,
+    pub pending_blocks: usize,
+    pub unresolved_blocks: usize,
+    pub desynced_files: usize,
+    pub diff_scope: bool,
+}
+
+impl ScanCoverage {
+    pub fn note_scanned(&mut self) {
+        self.scanned += 1;
+    }
+
+    pub fn note_skipped(&mut self, reason: &str) {
+        match reason {
+            "excluded" => self.excluded += 1,
+            "generatedExempt" => self.generated_exempt += 1,
+            "binary" => self.binary += 1,
+            "oversize" => self.oversize += 1,
+            "renderNeeded" => self.render_needed += 1,
+            "scanLimit" => self.scan_limit += 1,
+            "nonCode" => self.non_code += 1,
+            "deleted" => self.deleted += 1,
+            _ => (),
+        }
+    }
+
+    pub fn skipped(&self) -> usize {
+        self.excluded
+            + self.generated_exempt
+            + self.binary
+            + self.oversize
+            + self.render_needed
+            + self.scan_limit
+            + self.non_code
+            + self.deleted
+    }
+
+    pub fn experimental_inactive(&self) -> usize {
+        self.experimental_total - self.experimental_active
+    }
+
+    /// Non-code and deleted inputs are outside the scan contract rather than blind spots.
+    pub fn scope_incomplete(&self) -> bool {
+        self.scanned == 0
+            || self.skipped() - self.non_code - self.deleted > 0
+            || self.rules_active < self.rules_total
+            || self.unextracted_files > 0
+            || self.failed_blocks > 0
+            || self.unresolved_blocks > 0
+            || self.desynced_files > 0
+    }
+
+    pub fn json(&self) -> String {
+        let scope = if self.diff_scope {
+            ",\"scope\":\"diff\""
+        } else {
+            ""
+        };
+        format!(
+            "{{\"rules\":{{\"active\":{},\"total\":{},\"experimentalActive\":{},\"experimentalTotal\":{},\"experimentalInactive\":{}}},\"files\":{{\"scanned\":{},\"skipped\":{},\"skippedByReason\":{{\"excluded\":{},\"generatedExempt\":{},\"binary\":{},\"oversize\":{},\"renderNeeded\":{},\"scanLimit\":{},\"nonCode\":{},\"deleted\":{}}}}},\"test\":{{\"files\":{},\"extractedBlocks\":{},\"unextractedFiles\":{},\"failedBlocks\":{},\"unextractedBlocks\":{},\"pendingBlocks\":{},\"unresolvedBlocks\":{},\"unresolvedBlockFiles\":[],\"failedBlockFiles\":[],\"desyncedFiles\":[]}}{scope}}}",
+            self.rules_active,
+            self.rules_total,
+            self.experimental_active,
+            self.experimental_total,
+            self.experimental_inactive(),
+            self.scanned,
+            self.skipped(),
+            self.excluded,
+            self.generated_exempt,
+            self.binary,
+            self.oversize,
+            self.render_needed,
+            self.scan_limit,
+            self.non_code,
+            self.deleted,
+            self.test_files,
+            self.extracted_blocks,
+            self.unextracted_files,
+            self.failed_blocks,
+            self.unextracted_blocks,
+            self.pending_blocks,
+            self.unresolved_blocks
+        )
+    }
+
+    pub fn line(&self) -> String {
+        let mut reasons = Vec::new();
+        for (name, count) in [
+            ("excluded", self.excluded),
+            ("generated-exempt", self.generated_exempt),
+            ("binary", self.binary),
+            ("oversize", self.oversize),
+            ("render-needed", self.render_needed),
+            ("scan-limit", self.scan_limit),
+            ("non-code", self.non_code),
+            ("deleted", self.deleted),
+        ] {
+            if count > 0 {
+                reasons.push(format!("{name}={count}"));
+            }
+        }
+        if self.experimental_inactive() > 0 {
+            reasons.push(format!("experimental-off={}", self.experimental_inactive()));
+        }
+        let mut line = format!(
+            "coverage: rules={}/{} files={} skipped={}",
+            self.rules_active,
+            self.rules_total,
+            self.scanned,
+            self.skipped()
+        );
+        if !reasons.is_empty() {
+            line.push_str(&format!(" (reasons: {})", reasons.join(", ")));
+        }
+        line.push_str(&format!(
+            " test-blocks={} unextracted-test-files={} test-files={} experimental={}/{}",
+            self.extracted_blocks,
+            self.unextracted_files,
+            self.test_files,
+            self.experimental_active,
+            self.experimental_total
+        ));
+        if self.failed_blocks > 0 {
+            line.push_str(&format!(" failed-test-blocks={}", self.failed_blocks));
+        }
+        if self.unresolved_blocks > 0 {
+            line.push_str(&format!(" test-unresolved={}", self.unresolved_blocks));
+        }
+        if self.desynced_files > 0 {
+            line.push_str(&format!(" test-desync={}", self.desynced_files));
+        }
+        if self.diff_scope {
+            line.push_str(" scope=diff");
+        }
+        line
+    }
+}
 
 pub struct TransformRecipe {
     tags: &'static [&'static str],
@@ -159,11 +317,7 @@ pub fn policy(lang: Language) -> String {
 }
 
 pub fn known_rule_ids() -> String {
-    RULE_TEXTS
-        .iter()
-        .map(|r| r.id)
-        .collect::<Vec<_>>()
-        .join(", ")
+    metadata::KNOWN_RULE_IDS.join(", ")
 }
 
 fn raw_message(id: &str) -> &str {
@@ -360,7 +514,7 @@ fn math_hole_alias(cp: u32) -> Option<u16> {
     Some(match cp {
         0x2102 => 'C' as u16,
         0x210a => 'g' as u16,
-        0x210b | 0x210c | 0x210d => 'H' as u16,
+        0x210b..=0x210d => 'H' as u16,
         0x210e => 'h' as u16,
         0x2110 | 0x2111 => 'I' as u16,
         0x2112 => 'L' as u16,
@@ -368,7 +522,7 @@ fn math_hole_alias(cp: u32) -> Option<u16> {
         0x2115 => 'N' as u16,
         0x2119 => 'P' as u16,
         0x211a => 'Q' as u16,
-        0x211b | 0x211c | 0x211d => 'R' as u16,
+        0x211b..=0x211d => 'R' as u16,
         0x2124 | 0x2128 => 'Z' as u16,
         0x212c => 'B' as u16,
         0x212d => 'C' as u16,
@@ -519,11 +673,10 @@ fn parse_elems(units: &[u16]) -> Vec<(u32, usize, usize)> {
     elems
 }
 
+type FoldTriple = (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>);
+
 // Fillers are ambiguous lattice branches: intra-word they drop, inter-word they separate, so matching enumerates both.
-fn fold_elems(
-    elems: &[(u32, usize, usize)],
-    filler_drop_at: impl Fn(usize) -> bool,
-) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+fn fold_elems(elems: &[(u32, usize, usize)], filler_drop_at: impl Fn(usize) -> bool) -> FoldTriple {
     let mut folded = Vec::new();
     let mut owners = Vec::new();
     let mut dropped = Vec::new();
@@ -553,10 +706,7 @@ fn fold_elems(
     (folded, owners, dropped)
 }
 
-fn fold_units_mode(
-    units: &[u16],
-    filler_drop: bool,
-) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+fn fold_units_mode(units: &[u16], filler_drop: bool) -> FoldTriple {
     fold_elems(&parse_elems(units), |_| filler_drop)
 }
 
@@ -610,7 +760,7 @@ fn merge_original_spans(mut spans: Vec<(usize, usize, bool)>) -> Vec<(usize, usi
     merged
 }
 
-fn fold_units(units: &[u16]) -> (Vec<u16>, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+fn fold_units(units: &[u16]) -> FoldTriple {
     fold_units_mode(units, false)
 }
 
@@ -1072,6 +1222,10 @@ pub fn warnings_json() -> String {
 
 /// RDJSON, with Node's rule messages and ordering.
 pub fn to_rdjson(findings: &[Finding]) -> String {
+    to_rdjson_with_coverage(findings, None)
+}
+
+pub fn to_rdjson_with_coverage(findings: &[Finding], coverage: Option<&ScanCoverage>) -> String {
     let capped = cap_findings_volume(findings);
     let sorted = sorted(&capped);
     let diagnostics = sorted.iter().map(|f| format!(
@@ -1088,7 +1242,9 @@ pub fn to_rdjson(findings: &[Finding]) -> String {
         ",\"severity\":\"INFO\"".to_owned()
     };
     let warnings = warnings_json();
-    format!("{{\"source\":{{\"name\":\"stop-ai-slop\",\"url\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rulesVersion\":{}}},\"diagnostics\":[{diagnostics}]{severity}{warnings}}}", crate::metadata::RULES_VERSION)
+    let coverage_json =
+        coverage.map_or_else(String::new, |c| format!(",\"coverage\":{}", c.json()));
+    format!("{{\"source\":{{\"name\":\"stop-ai-slop\",\"url\":\"https://github.com/WhiteBite/stop-ai-slop\",\"rulesVersion\":{}}},\"diagnostics\":[{diagnostics}]{severity}{warnings}{coverage_json}}}", crate::metadata::RULES_VERSION)
 }
 
 fn agent_order(a: &&Finding, b: &&Finding) -> Ordering {
@@ -1207,15 +1363,37 @@ fn agent_pattern_tag(f: &Finding) -> String {
 }
 
 pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
+    to_agent_with_coverage(findings, opts, None)
+}
+
+fn append_coverage_line(text: String, coverage: Option<&ScanCoverage>) -> String {
+    match coverage {
+        Some(coverage) => format!("{text}\n{}", coverage.line()),
+        None => text,
+    }
+}
+
+pub fn to_agent_with_coverage(
+    findings: &[Finding],
+    opts: AgentOptions,
+    coverage: Option<&ScanCoverage>,
+) -> String {
     let findings = &cap_findings_volume(findings);
     if findings.is_empty() {
+        let scoped = coverage.is_some_and(ScanCoverage::scope_incomplete);
         let pass = if opts.terse {
-            "PASS 0"
+            if scoped {
+                "PASS 0 scoped"
+            } else {
+                "PASS 0"
+            }
+        } else if scoped {
+            "STOP-AI-SLOP HARNESS [PASS] — 0 findings in scanned scope."
         } else {
             "STOP-AI-SLOP HARNESS [PASS] — 0 findings."
         }
         .to_owned();
-        return format!("{}{pass}", warnings_block(opts.language));
+        return append_coverage_line(format!("{}{pass}", warnings_block(opts.language)), coverage);
     }
     let mut ordered: Vec<_> = findings.iter().collect();
     ordered.sort_by(agent_order);
@@ -1383,7 +1561,10 @@ pub fn to_agent(findings: &[Finding], opts: AgentOptions) -> String {
             });
         }
     }
-    format!("{}{}", warnings_block(opts.language), out.join("\n"))
+    append_coverage_line(
+        format!("{}{}", warnings_block(opts.language), out.join("\n")),
+        coverage,
+    )
 }
 
 fn escape_annotation_message(msg: &str) -> String {
@@ -1401,6 +1582,14 @@ fn escape_annotation_property(value: &str) -> String {
 /// GitHub workflow annotations, mirroring Node annotationsToText: localized rule message,
 /// volume-capped, sorted by rel and line.
 pub fn annotations_to_text(findings: &[Finding], lang: Language) -> String {
+    annotations_to_text_with_coverage(findings, lang, None)
+}
+
+pub fn annotations_to_text_with_coverage(
+    findings: &[Finding],
+    lang: Language,
+    coverage: Option<&ScanCoverage>,
+) -> String {
     let capped = cap_findings_volume(findings);
     let mut lines = Vec::new();
     for w in slop_core::warn::scan_warnings() {
@@ -1442,10 +1631,25 @@ pub fn annotations_to_text(findings: &[Finding], lang: Language) -> String {
             escape_annotation_message(&format!("{} {msg}", f.rule))
         ));
     }
+    if let Some(coverage) = coverage {
+        lines.push(format!(
+            "::notice::{}",
+            escape_annotation_message(&coverage.line())
+        ));
+    }
     lines.join("\n")
 }
 
 pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> String {
+    findings_to_text_with_coverage(findings, strict, lang, None)
+}
+
+pub fn findings_to_text_with_coverage(
+    findings: &[Finding],
+    strict: bool,
+    lang: Language,
+    coverage: Option<&ScanCoverage>,
+) -> String {
     let mut lines = warnings_text_lines(lang);
     let capped = cap_findings_volume(findings);
     for f in sorted(&capped) {
@@ -1478,6 +1682,12 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
     let n = capped.len();
     let has_warnings = capped.iter().any(|f| f.severity == Severity::Warning);
     lines.push(match (lang, n, strict && errors == 0 && has_warnings) {
+        (Language::En, 0, _) if coverage.is_some_and(ScanCoverage::scope_incomplete) => {
+            "slop-gate: clean within scanned scope (coverage is partial)".to_owned()
+        }
+        (Language::Ru, 0, _) if coverage.is_some_and(ScanCoverage::scope_incomplete) => {
+            "slop-gate: чисто в покрытой области (не полное покрытие)".to_owned()
+        }
         (Language::En, 0, _) => "slop-gate: clean".to_owned(),
         (Language::Ru, 0, _) => "slop-gate: чисто".to_owned(),
         (Language::En, _, true) => {
@@ -1489,6 +1699,9 @@ pub fn findings_to_text(findings: &[Finding], strict: bool, lang: Language) -> S
         (Language::En, _, false) => format!("slop-gate: {n} finding(s), {errors} error(s)"),
         (Language::Ru, _, false) => format!("slop-gate: {n} находок, ошибок: {errors}"),
     });
+    if let Some(coverage) = coverage {
+        lines.push(coverage.line());
+    }
     lines.join("\n")
 }
 

@@ -37,19 +37,77 @@ use slop_core::{
     marker_scan::{detect_selected_with_model, MarkerOptions},
     profiles::{is_code_path, profile_for},
     security_scan::{detect_security, SecurityOptions},
+    suppression::SuppressionModel,
     Finding,
 };
 use slop_format::{
-    explain_rule, fails_gate, findings_to_text, known_rule_ids, policy, to_agent, to_rdjson,
-    to_sarif, AgentOptions, Language,
+    annotations_to_text_with_coverage, explain_rule, fails_gate, findings_to_text_with_coverage,
+    known_rule_ids, policy, to_agent_with_coverage, to_rdjson_with_coverage,
+    to_sarif_with_coverage, AgentOptions, Language, ScanCoverage,
 };
 use std::{
+    cell::RefCell,
     collections::{BTreeSet, HashSet},
     env, fs,
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
     process::ExitCode,
 };
+
+thread_local! {
+    static CURRENT_COVERAGE: RefCell<Option<ScanCoverage>> = const { RefCell::new(None) };
+}
+
+fn set_current_coverage(coverage: ScanCoverage) {
+    CURRENT_COVERAGE.with(|slot| *slot.borrow_mut() = Some(coverage));
+}
+
+fn current_coverage() -> Option<ScanCoverage> {
+    CURRENT_COVERAGE.with(|slot| slot.borrow().clone())
+}
+
+const L1_TEST_RULES: &[&str] = &[
+    "test/bare-expect",
+    "test/fixed-sleep",
+    "test/focused-test",
+    "test/mocked-subject",
+    "test/no-assertion",
+    "test/snapshot-only",
+    "test/sole-weak-assertion",
+    "test/swallowed-assertion",
+    "test/tautology",
+    "test/unawaited-assertion",
+];
+
+fn l1_coverage(config: &config::Config, diff_scope: bool) -> ScanCoverage {
+    let mut coverage = ScanCoverage {
+        diff_scope,
+        ..Default::default()
+    };
+    for rule in slop_core::RULES {
+        if !diff_scope
+            && (rule.id == "vend/suppression-added"
+                || rule.id == "vend/suppression-used"
+                || (rule.id == "vend/self-suppression"
+                    && config.suppression_model != SuppressionModel::Strict))
+        {
+            continue;
+        }
+        coverage.rules_total += 1;
+        if config.rule_configured_active(rule.id, false) {
+            coverage.rules_active += 1;
+        }
+    }
+    for id in L1_TEST_RULES {
+        coverage.rules_total += 1;
+        coverage.experimental_total += 1;
+        if config.rule_configured_active(id, true) {
+            coverage.rules_active += 1;
+            coverage.experimental_active += 1;
+        }
+    }
+    coverage
+}
 
 struct Options {
     paths: Vec<String>,
@@ -568,6 +626,7 @@ fn walk(
     path: &Path,
     files: &mut BTreeSet<PathBuf>,
     count: &mut usize,
+    mut coverage: Option<&mut ScanCoverage>,
 ) -> Result<(), String> {
     let mut pending = vec![(path.to_path_buf(), 0usize)];
     while let Some((dir, depth)) = pending.pop() {
@@ -595,6 +654,8 @@ fn walk(
                 }
             } else if is_code_path(&rel, true) {
                 add_file(files, file)?;
+            } else if let Some(coverage) = coverage.as_deref_mut() {
+                coverage.note_skipped("nonCode");
             }
         }
     }
@@ -702,13 +763,14 @@ fn valid_git_path(path: &str) -> bool {
 }
 
 fn collect(root: &Path, paths: &[String]) -> Result<Vec<PathBuf>, String> {
-    collect_with_policy(root, paths, false)
+    collect_with_policy(root, paths, false, None)
 }
 
 fn collect_with_policy(
     root: &Path,
     paths: &[String],
     strict: bool,
+    mut coverage: Option<&mut ScanCoverage>,
 ) -> Result<Vec<PathBuf>, String> {
     if paths.len() > MAX_SCAN_FILES {
         return Err("selection exceeds 10000 paths".into());
@@ -727,6 +789,8 @@ fn collect_with_policy(
             dirs.push(abs);
         } else if profile_for(&relative(root, &abs)).is_some() {
             add_file(&mut files, abs)?;
+        } else if let Some(coverage) = coverage.as_deref_mut() {
+            coverage.note_skipped("nonCode");
         }
     }
     let git = git_process::run(
@@ -764,19 +828,29 @@ fn collect_with_policy(
                 return Err("git file listing contains unsafe path".into());
             }
             let file = root.join(rel);
-            if is_code_path(rel, true) && dirs.iter().any(|dir| file.starts_with(dir)) {
+            if dirs.iter().any(|dir| file.starts_with(dir)) {
+                if !is_code_path(rel, true) {
+                    if let Some(coverage) = coverage.as_deref_mut() {
+                        coverage.note_skipped("nonCode");
+                    }
+                    continue;
+                }
                 match fs::symlink_metadata(&file) {
                     Ok(_) => {
                         add_file(&mut files, file)?;
                     }
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                        if let Some(coverage) = coverage.as_deref_mut() {
+                            coverage.note_skipped("deleted");
+                        }
+                    }
                     Err(error) => return Err(format!("{}: {error}", file.display())),
                 }
             }
         }
         for dir in dirs.iter().filter(|dir| !dir.starts_with(root)) {
             if !collect_external_git(root, dir, &mut files) {
-                walk(root, dir, &mut files, &mut walked)?;
+                walk(root, dir, &mut files, &mut walked, coverage.as_deref_mut())?;
             }
         }
     } else {
@@ -794,13 +868,18 @@ fn collect_with_policy(
         }
         for dir in &dirs {
             if !collect_external_git(root, dir, &mut files) {
-                walk(root, dir, &mut files, &mut walked)?;
+                walk(root, dir, &mut files, &mut walked, coverage.as_deref_mut())?;
             }
         }
     }
     let mut files: Vec<_> = files.into_iter().collect();
     files.sort_by(|a, b| slop_core::cmp_js_strings(&a.to_string_lossy(), &b.to_string_lossy()));
     if files.len() > MAX_SCAN_FILES {
+        if let Some(coverage) = coverage {
+            for _ in MAX_SCAN_FILES..files.len() {
+                coverage.note_skipped("scanLimit");
+            }
+        }
         slop_core::warn::emit_warning(
             "scan-scope-truncated",
             &format!(
@@ -906,7 +985,12 @@ fn scan_l1(
         let Some(input) = input else {
             return Ok(None);
         };
-        return diff_scan::scan_diff_input(&root, input, config);
+        let mut coverage = l1_coverage(config, true);
+        let scanned = diff_scan::scan_diff_input(&root, input, config, Some(&mut coverage));
+        if scanned.is_ok() {
+            set_current_coverage(coverage);
+        }
+        return scanned;
     }
     let findings = scan_l1_unmasked(&root, options, config)?;
     let baseline = Baseline::load(&root)
@@ -915,6 +999,96 @@ fn scan_l1(
         Ok(Some(baseline.mask_file_scoped(findings)))
     } else {
         Ok(Some(baseline.mask(findings)))
+    }
+}
+
+fn is_test_coverage_file(rel: &str, text: &str) -> bool {
+    let lower = rel.to_ascii_lowercase();
+    if lower.ends_with("conftest.py") || lower.ends_with("__init__.py") {
+        return false;
+    }
+    if lower.ends_with(".py") {
+        if lower
+            .split('/')
+            .next_back()
+            .is_some_and(|name| name.starts_with("test_") || name.ends_with("_test.py"))
+        {
+            return true;
+        }
+        let in_test_dir = lower.starts_with("test/")
+            || lower.starts_with("tests/")
+            || lower.contains("/test/")
+            || lower.contains("/tests/")
+            || lower.contains("/__tests__/")
+            || lower.contains("/spec/");
+        return in_test_dir
+            && (text.contains("def test_")
+                || text.contains("class Test")
+                || text.contains("import pytest")
+                || text.contains("from pytest")
+                || text.contains("import unittest"));
+    }
+    if !lower.ends_with(".js")
+        && !lower.ends_with(".jsx")
+        && !lower.ends_with(".ts")
+        && !lower.ends_with(".tsx")
+        && !lower.ends_with(".mjs")
+        && !lower.ends_with(".cjs")
+        && !lower.ends_with(".mts")
+        && !lower.ends_with(".cts")
+    {
+        return false;
+    }
+    lower.starts_with("test/")
+        || lower.starts_with("tests/")
+        || lower.contains("/test/")
+        || lower.contains("/tests/")
+        || lower.contains("/__tests__/")
+        || lower.contains("/spec/")
+        || lower.contains(".test.")
+        || lower.contains(".spec.")
+        || lower.split('/').next_back().is_some_and(|name| {
+            name.starts_with("test-") || name.ends_with("-test.ts") || name.ends_with("_test.ts")
+        })
+}
+
+fn extracted_test_blocks(text: &str) -> usize {
+    let mut count = 0usize;
+    for needle in ["test(", "it("] {
+        count += text.match_indices(needle).count();
+    }
+    count
+}
+
+fn note_test_coverage(coverage: &mut ScanCoverage, inputs: &[(String, String, bool)]) {
+    let mut unextracted = Vec::new();
+    for (rel, text, generated) in inputs {
+        if *generated || !is_test_coverage_file(rel, text) {
+            continue;
+        }
+        coverage.test_files += 1;
+        let extracted = extracted_test_blocks(text);
+        coverage.extracted_blocks += extracted;
+        if extracted == 0 {
+            coverage.unextracted_files += 1;
+            unextracted.push(rel.clone());
+        }
+    }
+    if !unextracted.is_empty() {
+        let n = unextracted.len();
+        let sample = unextracted
+            .iter()
+            .take(5)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        slop_core::warn::emit_warning(
+            "test-unextracted",
+            &format!(
+                "slop-gate: test-layer extraction found 0 test blocks in {n} runner-collected test file(s) ({sample}) — coverage degrades by file naming, content censorship cannot hide it"
+            ),
+            Some(n.to_string()),
+        );
     }
 }
 
@@ -944,17 +1118,22 @@ fn scan_l1_unmasked(
     let mut total = 0usize;
     let mut oversize = 0usize;
     let mut nul_binary = 0usize;
-    for path in collect_with_policy(&root, &options.paths, strict)? {
+    let mut coverage = l1_coverage(config, false);
+    let mut test_inputs = Vec::new();
+    for path in collect_with_policy(&root, &options.paths, strict, Some(&mut coverage))? {
         let rel = relative(&root, &path);
         if config.excluded(&rel) {
+            coverage.note_skipped("excluded");
             continue;
         }
         let (text, size, skipped_oversize) =
             read_scannable_snapshot(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if skipped_oversize {
             oversize += 1;
+            coverage.note_skipped("oversize");
         } else if text.is_none() {
             nul_binary += 1;
+            coverage.note_skipped("binary");
         }
         total = total.checked_add(size).ok_or("scan size overflow")?;
         if total > MAX_SCAN_BYTES {
@@ -969,7 +1148,14 @@ fn scan_l1_unmasked(
         let profile = profile_for(&rel).expect("collected only supported files");
         let normalized = text.replace("\r\n", "\n");
         let lines: Vec<_> = normalized.split('\n').collect();
-        let found = if is_generated_file(&rel, &text, &gen)? {
+        let generated = is_generated_file(&rel, &text, &gen)?;
+        if generated {
+            coverage.note_skipped("generatedExempt");
+        } else {
+            coverage.note_scanned();
+        }
+        test_inputs.push((rel.clone(), text.clone(), generated));
+        let found = if generated {
             detect_security(&rel, &lines, profile, &SecurityOptions::default())
         } else {
             detect_selected_with_model(
@@ -1002,6 +1188,8 @@ fn scan_l1_unmasked(
             None,
         );
     }
+    note_test_coverage(&mut coverage, &test_inputs);
+    set_current_coverage(coverage);
     Ok(config.apply(findings))
 }
 
@@ -1966,19 +2154,23 @@ fn main() -> ExitCode {
             slop_format::sanitize_untrusted_fragment(&warning.message, 200)
         );
     }
+    let coverage = current_coverage();
+    let coverage_ref = coverage.as_ref();
     if opts.format == "text"
         && opts.annotations
-        && (!findings.is_empty() || !slop_core::warn::scan_warnings().is_empty())
+        && (!findings.is_empty()
+            || coverage_ref.is_some()
+            || !slop_core::warn::scan_warnings().is_empty())
     {
         println!(
             "{}",
-            slop_format::annotations_to_text(&findings, opts.language)
+            annotations_to_text_with_coverage(&findings, opts.language, coverage_ref)
         );
     }
     let output = match opts.format.as_str() {
-        "json" => to_rdjson(&findings),
-        "sarif" => pretty_json(&to_sarif(&findings)),
-        "agent" => to_agent(
+        "json" => to_rdjson_with_coverage(&findings, coverage_ref),
+        "sarif" => pretty_json(&to_sarif_with_coverage(&findings, coverage_ref)),
+        "agent" => to_agent_with_coverage(
             &findings,
             AgentOptions {
                 strict: opts.strict,
@@ -1986,8 +2178,9 @@ fn main() -> ExitCode {
                 language: opts.language,
                 ..Default::default()
             },
+            coverage_ref,
         ),
-        _ => findings_to_text(&findings, opts.strict, opts.language),
+        _ => findings_to_text_with_coverage(&findings, opts.strict, opts.language, coverage_ref),
     };
     println!("{output}");
     if opts.fix_suggestions {

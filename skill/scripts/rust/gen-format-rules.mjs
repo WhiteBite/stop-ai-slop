@@ -56,6 +56,10 @@ function generate() {
     out.push("    },")
   }
   out.push("];", "")
+  // --explain unknown-rule parity: Node lists every id in RULES-then-HARNESS_RULES order, experimental included (D3)
+  out.push("pub static KNOWN_RULE_IDS: &[&str] = &[")
+  for (const rule of [...RULES, ...HARNESS_RULES]) out.push(`    ${rustString(rule.id)},`)
+  out.push("];", "")
   // experimental ids are known-but-inert in Rust: config validation accepts them, scanning ignores them (D3)
   const experimental = [...new Set([...RULES, ...HARNESS_RULES].filter((r) => r.experimental === true).map((r) => r.id))].sort()
   out.push("pub static EXPERIMENTAL_RULE_IDS: &[&str] = &[")

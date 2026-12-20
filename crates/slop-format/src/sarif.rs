@@ -2,6 +2,7 @@ use crate::{
     cap_findings_volume,
     json::{quote, quote_utf16},
     lossy_units, message_json, raw_message, rule, sanitize_repo_path_units, sarif_level, sorted,
+    ScanCoverage,
 };
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;
@@ -49,6 +50,10 @@ fn result_fingerprint(f: &Finding) -> String {
 }
 
 pub fn to_sarif(findings: &[Finding]) -> String {
+    to_sarif_with_coverage(findings, None)
+}
+
+pub fn to_sarif_with_coverage(findings: &[Finding], coverage: Option<&ScanCoverage>) -> String {
     let capped = cap_findings_volume(findings);
     let sorted = sorted(&capped);
     let mut indices = HashMap::new();
@@ -93,17 +98,21 @@ pub fn to_sarif(findings: &[Finding]) -> String {
             quote(&f.rule), indices[&f.rule], quote(sarif_level(f.severity.as_str())), message_json(f, raw_message(&f.rule)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
         ));
     }
-    let invocations = sarif_invocations();
-    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"properties\":{{\"rulesVersion\":{}}},\"rules\":[{}]}}}},\"results\":[{}]{invocations}}}]}}", quote(env!("CARGO_PKG_VERSION")), crate::metadata::RULES_VERSION, entries.join(","), results.join(","))
+    let invocations = sarif_invocations(coverage);
+    let properties = coverage.map_or_else(String::new, |c| {
+        format!(",\"properties\":{{\"coverage\":{}}}", c.json())
+    });
+    format!("{{\"$schema\":\"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"stop-ai-slop\",\"version\":{},\"informationUri\":\"https://github.com/WhiteBite/stop-ai-slop\",\"properties\":{{\"rulesVersion\":{}}},\"rules\":[{}]}}}}{properties},\"results\":[{}]{invocations}}}]}}", quote(env!("CARGO_PKG_VERSION")), crate::metadata::RULES_VERSION, entries.join(","), results.join(","))
 }
 
 /// Scan-degradation warnings as SARIF tool execution notifications; same shape as the Node emitter.
-fn sarif_invocations() -> String {
+fn sarif_invocations(coverage: Option<&ScanCoverage>) -> String {
     let warnings = slop_core::warn::scan_warnings();
-    if warnings.is_empty() {
+    let incomplete = coverage.is_some_and(ScanCoverage::scope_incomplete);
+    if warnings.is_empty() && !incomplete {
         return String::new();
     }
-    let entries = warnings
+    let mut entries = warnings
         .iter()
         .map(|w| {
             let detail = match &w.detail {
@@ -117,7 +126,10 @@ fn sarif_invocations() -> String {
                 detail
             )
         })
-        .collect::<Vec<_>>()
-        .join(",");
+        .collect::<Vec<_>>();
+    if incomplete {
+        entries.push("{\"level\":\"warning\",\"message\":{\"text\":\"scan coverage is incomplete: the verdict applies to the scanned scope only\"},\"properties\":{\"code\":\"coverage-incomplete\"}}".to_owned());
+    }
+    let entries = entries.join(",");
     format!(",\"invocations\":[{{\"executionSuccessful\":true,\"toolExecutionNotifications\":[{entries}]}}]")
 }

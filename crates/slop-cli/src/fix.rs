@@ -485,7 +485,7 @@ fn detect(
 fn execute(options: &Options) -> Result<u8, String> {
     let root = safe_root()?;
     let config = Config::load(&root)?;
-    let files = collect_with_policy(&root, &options.paths, true)?;
+    let files = collect_with_policy(&root, &options.paths, true, None)?;
     let attributes = load_gitattributes(&root).map_err(|e| e.to_string())?;
     let generated = GeneratedOptions {
         git_attributes: &attributes,

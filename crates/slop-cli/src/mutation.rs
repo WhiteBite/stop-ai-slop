@@ -305,7 +305,7 @@ fn plan(
             let path = normalize(&root.join(path));
             no_symlinks(root, &path)?;
         }
-        collect_with_policy(root, &options.paths, true)?
+        collect_with_policy(root, &options.paths, true, None)?
     };
     let ops = operators()?;
     let max = options.max_mutants.unwrap_or(25);
