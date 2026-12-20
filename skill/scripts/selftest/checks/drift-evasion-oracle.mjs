@@ -29,7 +29,7 @@ export default async function ({ check, selfRoot, dir }) {
   })
   const found = checkDrift(["."], driftDir, {})
   check(
-    "drift-unresolved-imports: ловит галлюцинированный пакет и битый relative-путь, не ловит builtin/zod",
+    "drift-unresolved-imports: ловит нерезолвимый пакет и битый relative-путь, не ловит builtin/zod",
     found.filter((f) => f.rule === "drift/unresolved-import" && f.rel === "src/bad.mjs").length === 2 &&
       found.filter((f) => f.rel === "src/real.mjs").length === 0,
     JSON.stringify(found.map((f) => ({ rule: f.rule, rel: f.rel, reason: f.reason }))),

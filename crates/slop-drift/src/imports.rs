@@ -37,10 +37,20 @@ fn dir(rel: &str) -> &str {
         .map_or(".", |(p, _)| if p.is_empty() { "." } else { p })
 }
 fn finding(rel: &str, line: usize, token: &str, reason: String, hint: String) -> Finding {
+    finding_severity(rel, line, token, reason, hint, Severity::Error)
+}
+fn finding_severity(
+    rel: &str,
+    line: usize,
+    token: &str,
+    reason: String,
+    hint: String,
+    severity: Severity,
+) -> Finding {
     let mut result = Finding::new(
         rel,
         "drift/unresolved-import",
-        Severity::Error,
+        severity,
         line,
         vec![token.into()],
     );
@@ -121,15 +131,18 @@ pub fn check_imports(
                                 let names = manifests::declared_js_packages(&values);
                                 (pkgs, names)
                             });
-                        if pkgs.is_empty()
-                            || names.contains(name)
-                            || pkgs
-                                .iter()
-                                .any(|(p, _)| p.join("node_modules").join(name).exists())
-                        {
+                        if pkgs.is_empty() || names.contains(name) {
                             continue;
                         }
-                        out.push(finding(r.rel, imp.line_no, spec, format!("package \"{name}\" is not declared in package.json"), format!("replace \"{name}\" with an installed dependency or ask the user before adding it to package.json")));
+                        // Split invariant: manifest declaration and physical resolvability are independent facts with distinct severity classes.
+                        if pkgs
+                            .iter()
+                            .any(|(p, _)| p.join("node_modules").join(name).exists())
+                        {
+                            out.push(finding_severity(r.rel, imp.line_no, spec, format!("package \"{name}\" is not declared in package.json but is present in node_modules; resolution depends on the local install layout, so clean/CI builds are not guaranteed to provide it"), format!("declare \"{name}\" explicitly in package.json or replace it with a declared dependency"), Severity::Warning));
+                            continue;
+                        }
+                        out.push(finding(r.rel, imp.line_no, spec, format!("package \"{name}\" is not declared in package.json and cannot be resolved locally"), format!("replace \"{name}\" with an installed dependency or ask the user before adding it to package.json")));
                     }
                 }
                 "py" => {

@@ -236,11 +236,11 @@ export function loadGoRequires(root) {
   return { hasManifest: true, requires }
 }
 
-function pushUnresolved(findings, r, imp, spec, reason, fixHint, lines = [spec]) {
+function pushUnresolved(findings, r, imp, spec, reason, fixHint, lines = [spec], severity = "error") {
   findings.push({
     rel: r.rel,
     rule: "drift/unresolved-import",
-    severity: "error",
+    severity,
     lineNo: imp.lineNo,
     lines,
     reason,
@@ -288,11 +288,21 @@ function checkJsImport(findings, r, imp, spec, env) {
   const pkgInfo = getDeclaredJs(r.rel)
   if (!pkgInfo.hasPkg) return
   if (pkgInfo.names.has(pkgName)) return
+  // Split invariant: manifest declaration and physical resolvability are independent facts with distinct severity classes.
   const inNodeModules = pkgInfo.pkgs.some((p) => existsSync(join(p.dir, "node_modules", pkgName)))
-  if (inNodeModules) return
+  if (inNodeModules) {
+    pushUnresolved(
+      findings, r, imp, spec,
+      `package "${pkgName}" is not declared in package.json but is present in node_modules; resolution depends on the local install layout, so clean/CI builds are not guaranteed to provide it`,
+      `declare "${pkgName}" explicitly in package.json or replace it with a declared dependency`,
+      [spec],
+      "warning",
+    )
+    return
+  }
   pushUnresolved(
     findings, r, imp, spec,
-    `package "${pkgName}" is not declared in package.json`,
+    `package "${pkgName}" is not declared in package.json and cannot be resolved locally`,
     `replace "${pkgName}" with an installed dependency or ask the user before adding it to package.json`,
   )
 }
