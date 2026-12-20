@@ -121,6 +121,21 @@ const NEGATIVES = {
     "function parseB(s) { try { return JSON.parse(s) } catch { return null } }",
     "function parseC(s) { try { return JSON.parse(s) } catch { return null } }",
   ],
+  jsBooleanValidatorLoggedFalse: [
+    "function isA(x) { try { checkA(x); return true } catch (e) { log.debug(e); return false } }",
+    "function isB(x) { try { checkB(x); return true } catch (e) { log.debug(e); return false } }",
+    "function isC(x) { try { checkC(x); return true } catch (e) { log.debug(e); return false } }",
+  ],
+  javaBooleanValidatorLoggedFalse: [
+    "boolean isA(String t) { try { parseA(t); return true; } catch (MalformedJwtException e) { log.debug(e); return false; } }",
+    "boolean isB(String t) { try { parseB(t); return true; } catch (MalformedJwtException e) { log.debug(e); return false; } }",
+    "boolean isC(String t) { try { parseC(t); return true; } catch (MalformedJwtException e) { log.debug(e); return false; } }",
+  ],
+  jsLoggedTrueBreaksUniformity: [
+    "try { a() } catch (e) { console.log(e) }",
+    "try { b() } catch (e) { console.error(e); return true }",
+    "try { c() } catch (e) { console.warn(e) }",
+  ],
   jsJustifiedDropsBelowThreshold: [
     "try { a() } catch (e) {",
     "  // cache write is best effort because the value is refreshed on next read",

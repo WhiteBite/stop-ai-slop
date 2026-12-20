@@ -10,8 +10,8 @@ import {
   scanCfamilyCatches,
 } from "./catch-only-log.mjs"
 
-// bare return / return of a null-ish literal / loop control: abandons the error without a computed fallback
-const CF_TRIVIAL_EXIT_RE = /^(?:return(?:\s+(?:null|undefined|void\s+0|true|false))?|continue|break)\s*;?$/
+// bare return / null-ish literal / loop control abandons the error; boolean literals are non-trivial because `return false` in a catch is the boolean-validator contract (jjwt idiom), mirroring python where `return False` was never trivial
+const CF_TRIVIAL_EXIT_RE = /^(?:return(?:\s+(?:null|undefined|void\s+0))?|continue|break)\s*;?$/
 const CF_NOOP_RE = /^;*$/
 
 // pure trivial exits without a log stay out of hollow scope: `catch { return null }` is the fallback tryParse idiom
