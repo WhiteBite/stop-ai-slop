@@ -1,7 +1,7 @@
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
-import { justificationReasonIsWeak, layeredKnownRule, parseDirective } from "../shared/suppression.mjs"
+import { directiveSuppresses, justificationReasonIsWeak, layeredKnownRule, parseDirective } from "../shared/suppression.mjs"
 
 // Official spec filenames plus the conventional override/env variants; custom `-f` names are unknowable.
 const COMPOSE_FILE_RE = /^(?:docker-compose|compose)(?:[._-][^/.]+)*\.ya?ml$/i
@@ -11,8 +11,9 @@ export function isComposeFilePath(rel) {
   return COMPOSE_FILE_RE.test(base)
 }
 
-// top-level keys sit at column zero in YAML; an indented `version:` is nested data, not the compose key
-const VERSION_KEY_RE = /^["']?version["']?\s*:(?=\s|$)/
+// uniform root indentation is legal YAML: indented version is root only if a canonical root key shares its indent
+const VERSION_KEY_RE = /^([ \t]*)["']?version["']?\s*:(?=\s|$)/
+const ROOT_KEY_RE = /^([ \t]*)(?:services|name|networks|volumes|configs|secrets)\s*:(?=\s|$)/
 const COMMENT_LINE_RE = /^\s*#\s?(.*)$/
 
 const RULE_ID = "infra/compose-obsolete-version"
@@ -20,56 +21,65 @@ const RULE_ID = "infra/compose-obsolete-version"
 const directiveCoverage = (raw) => {
   const start = raw.indexOf("stop-ai-slop-ignore-")
   if (start === -1) return null
-  const d = parseDirective(raw.slice(start), layeredKnownRule)
-  if (d === null || !(d.valid || d.legacyOk)) return null
-  return d
+  return parseDirective(raw.slice(start), layeredKnownRule)
 }
 
-function suppressed(lines, idx, fileWide) {
+// diff mode is strict: only canonical directives (reason after `--`) suppress, legacy leniency is full-scan only
+function suppressed(lines, idx, fileWide, diffMode) {
   if (fileWide) return true
   const check = (raw, kinds) => {
     if (!raw) return false
     const d = directiveCoverage(raw)
-    return d !== null && kinds.includes(d.kind) && d.ids.has(RULE_ID)
+    return d !== null && kinds.includes(d.kind) && d.ids.has(RULE_ID) && directiveSuppresses(d, "legacy", diffMode)
   }
   if (check(lines[idx], ["line", "file"])) return true
   if (idx > 0 && check(lines[idx - 1], ["next", "file"])) return true
   return false
 }
 
-// friction model: an adjacent comment must carry a concrete topical reason; bare «legacy»/«needed» noise
-// and unrelated file headers do not exempt — without topicality any header comment above the key would
-const TOPICAL_REASON_RE = /\b(?:version|compose|swarm)\b/i
+// friction model: comment must name the constraint class; bare «stack» is adjacency luck («production stack»), and constraint tokens never count toward the content minimum
+const CONSTRAINT_RE = /\bswarm\b|\bstack\s+deploy\w*|\bdocker\s+stack\b|\bv1\b|\bcompatib\w*/i
+const CONSTRAINT_PLACEHOLDERS = new Set(["swarm", "stack", "v1", "compatibility", "compatible", "version", "compose", "docker"])
+const JUSTIFICATION_WINDOW = 3
 const justificationPresent = (lines, idx) => {
   const candidates = []
   const sameLine = lines[idx] ?? ""
   const hashAt = sameLine.indexOf("#")
   if (hashAt !== -1) candidates.push(sameLine.slice(hashAt + 1))
-  for (let j = idx - 1; j >= 0; j--) {
+  for (let j = idx - 1; j >= 0 && j >= idx - JUSTIFICATION_WINDOW; j--) {
     const m = COMMENT_LINE_RE.exec(lines[j] ?? "")
     if (m === null) break
     candidates.push(m[1])
   }
-  return candidates.some((c) => TOPICAL_REASON_RE.test(c) && !justificationReasonIsWeak(c))
+  return candidates.some((c) => CONSTRAINT_RE.test(c) && !justificationReasonIsWeak(c, CONSTRAINT_PLACEHOLDERS))
 }
 
 export function checkComposeObsoleteVersion(rel, text, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
-  const lines = text.replaceAll("\r\n", "\n").split("\n")
+  // U+FEFF survives input decoding (ignoreBOM decoding keeps it as a character); strip a leading one
+  const lines = text.replaceAll("\r\n", "\n").replace(/^\uFEFF/, "").split("\n")
   const onlyLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
+  const diffMode = onlyLines !== null
+  const rootIndents = new Set()
+  for (const raw of lines) {
+    const m = ROOT_KEY_RE.exec(raw ?? "")
+    if (m !== null) rootIndents.add(m[1])
+  }
   let fileWide = false
   const limit = Math.min(lines.length, 25)
   for (let i = 0; i < limit; i++) {
     const d = directiveCoverage(lines[i] ?? "")
-    if (d !== null && d.kind === "file" && d.ids.has(RULE_ID)) { fileWide = true; break }
+    if (d !== null && d.kind === "file" && d.ids.has(RULE_ID) && directiveSuppresses(d, "legacy", diffMode)) { fileWide = true; break }
   }
   const findings = []
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
-    if (!VERSION_KEY_RE.test(raw)) continue
+    const vm = VERSION_KEY_RE.exec(raw)
+    if (vm === null) continue
+    if (vm[1] !== "" && !rootIndents.has(vm[1])) continue
     const lineNo = i + 1
     if (onlyLines !== null && !onlyLines.has(lineNo)) continue
-    if (suppressed(lines, i, fileWide)) continue
+    if (suppressed(lines, i, fileWide, diffMode)) continue
     if (justificationPresent(lines, i)) continue
     findings.push({
       rel: normRel,
