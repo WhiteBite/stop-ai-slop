@@ -115,6 +115,20 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_parent_directory_reads_through() {
+        let base = std::env::temp_dir().join(format!("slop-symlink-parent-{}", std::process::id()));
+        let real = base.join("real");
+        fs::create_dir_all(&real).unwrap();
+        fs::write(real.join("file.ts"), b"// alpha\n").unwrap();
+        std::os::unix::fs::symlink(&real, base.join("link")).unwrap();
+        let through = base.join("link").join("file.ts");
+        let (text, _size, skipped) = read_scannable_snapshot(&through).unwrap();
+        assert!(text.is_some() && !skipped);
+        let _ = fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn binary_limit_uses_utf16_units() {
         assert!(!is_scannable(&format!("{}\0", "😀".repeat(4095))));

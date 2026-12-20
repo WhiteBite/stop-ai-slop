@@ -63,6 +63,23 @@ fn is_link(meta: &Metadata) -> bool {
     }
 }
 
+/// Resolve symlinked directory components via the parent while keeping the final component verbatim.
+/// macOS `/var` -> `/private/var` and user-symlinked project dirs are legitimate intermediate links;
+/// the final component stays unresolved so symlink-metadata and nofollow checks still apply to it.
+pub(crate) fn resolve_intermediate(path: &Path) -> PathBuf {
+    let Some(name) = path.file_name() else {
+        return path.to_path_buf();
+    };
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    match fs::canonicalize(parent) {
+        Ok(canonical) => canonical.join(name),
+        Err(_) => path.to_path_buf(),
+    }
+}
+
 fn check_components(path: &Path) -> Result<bool, String> {
     let mut current = PathBuf::new();
     let components: Vec<_> = path.components().collect();
@@ -86,7 +103,8 @@ fn check_components(path: &Path) -> Result<bool, String> {
 
 /// Reject discovered symlink components; like snapshot checks, this is not race-free.
 pub fn require_existing_path(path: &Path) -> Result<(), String> {
-    if check_components(path)? {
+    let resolved = resolve_intermediate(path);
+    if check_components(&resolved)? {
         Ok(())
     } else {
         Err("path disappeared".into())
@@ -202,6 +220,8 @@ fn read_with_limit(path: &Path, limit: u64, single_link: bool) -> Result<Option<
 
 #[cfg(not(windows))]
 fn read_portable(path: &Path, limit: u64, single_link: bool) -> Result<Option<Snapshot>, String> {
+    let resolved = resolve_intermediate(path);
+    let path = resolved.as_path();
     if !check_components(path)? {
         return Ok(None);
     }
@@ -249,6 +269,8 @@ pub fn replace(path: &Path, original: Option<Snapshot>, bytes: &[u8]) -> Result<
     if bytes.len() as u64 > MAX_BYTES {
         return Err("updated file exceeds 4 MiB".into());
     }
+    let resolved = resolve_intermediate(path);
+    let path = resolved.as_path();
     #[cfg(unix)]
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
@@ -528,7 +550,14 @@ mod windows_tests {
             .unwrap()
             .success());
         assert!(require_existing_path(&link).is_err());
-        assert!(read_optional(&link.join("missing")).is_err());
+        // Intermediate junction components resolve to their target; only final-component reparse points stay rejected.
+        assert!(read_optional(&link.join("missing")).unwrap().is_none());
+        let inner = target.join("inner");
+        fs::write(&inner, b"inner").unwrap();
+        assert_eq!(
+            read_optional(&link.join("inner")).unwrap().unwrap().bytes,
+            b"inner"
+        );
         fs::remove_dir(&link).unwrap();
         fs::remove_dir_all(dir).unwrap();
     }

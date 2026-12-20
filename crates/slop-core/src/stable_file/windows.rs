@@ -122,6 +122,8 @@ fn open(path: &Path) -> Result<File, String> {
 }
 
 pub(super) fn read(path: &Path, limit: u64, single_link: bool) -> Result<Option<Snapshot>, String> {
+    let resolved = super::resolve_intermediate(path);
+    let path = resolved.as_path();
     if !check_components(path)? {
         return Ok(None);
     }
