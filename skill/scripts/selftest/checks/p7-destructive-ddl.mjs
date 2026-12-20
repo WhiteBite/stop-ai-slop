@@ -33,7 +33,10 @@ const POSITIVES = {
   alembicDropIndex: { rel: "alembic/versions/abc123_x.py", lines: ["def upgrade():", "    op.drop_index('ix_users_token')"] },
   knexDropTableIfExists: { rel: TS, lines: ["export async function up(knex) {", "  await knex.schema.dropTableIfExists('users')", "}"] },
   typeormDropColumns: { rel: TS, lines: ["  public async up(queryRunner) {", "    await queryRunner.dropColumns('users', ['token'])", "  }"] },
-  typeormDropTables: { rel: TS, lines: ["  public async up(queryRunner) {", "    await queryRunner.dropTables(['users'])", "  }"] },
+  // dropTables is no TypeORM QueryRunner method — tested shape is the wild one: Ghost-style user helper call
+  ghostStyleDropTablesHelper: { rel: TS, lines: ["export default dropTables(['users']);"] },
+  railsReversibleDirUpDrop: { rel: RB, lines: ["  def change", "    reversible do |dir|", "      dir.up do", "        drop_table :users", "      end", "    end", "  end"] },
+  railsChangeDropOutsideDirDown: { rel: RB, lines: ["  def change", "    reversible do |dir|", "      dir.down do", "        create_table :users", "      end", "    end", "    drop_table :legacy", "  end"] },
   laravelSchemaDropCaseInsensitive: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  public function up() {", "    Schema::Drop('users');", "  }"] },
   laravelDropColumnCaseInsensitive: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  public function up() {", "    Schema::table('users', function (Blueprint $table) {", "      $table->DropColumn('token');", "    });", "  }"] },
   splitUpSql: { rel: "migrations/001_x.up.sql", lines: ["DROP TABLE users;"] },
@@ -73,6 +76,9 @@ const NEGATIVES = {
   requireMultilineOnly: { rel: TS, lines: ["const {", "  dropTableIfExists,", "} = require('./ddl-helpers')", "exports.up = function(knex) {", "  return knex.schema.createTable('users')", "}"] },
   phpHashJustification: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  # deprecated since v2.3, no production data remains after the rename backfill finished", "  Schema::drop('users');"] },
   railsTRemoveOutsideChangeTable: { rel: RB, lines: ["  def up", "    t = build_tracker", "    t.remove :legacy_token", "  end"] },
+  railsDirDownDrop: { rel: RB, lines: ["  def change", "    reversible do |dir|", "      dir.down do", "        drop_table :users", "      end", "    end", "  end"] },
+  railsDirectionParamDownDrop: { rel: RB, lines: ["  def change", "    reversible do |direction|", "      direction.down do", "        remove_column :users, :token", "      end", "    end", "  end"] },
+  railsChangeParamDownDrop: { rel: RB, lines: ["  def change", "    reversible(&method(:up_down))", "  end", "  def up_down(change)", "    change.down do", "      drop_table :legacy_mentions", "    end", "  end"] },
 }
 
 // diff-mode strictness: canonical directives suppress, reasonless ones never do

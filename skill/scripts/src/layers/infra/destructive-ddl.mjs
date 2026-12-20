@@ -26,6 +26,19 @@ const ORM_RES = [
 const PHP_CASELESS_ORM_RE = /\b(?:dropIfExists|dropColumn)\b/i
 const RAILS_CHANGE_TABLE_RE = /^\s*change_table\b.*\bdo\b/
 const RAILS_T_REMOVE_RE = /\bt\.remove\b/
+const RAILS_REVERSIBLE_RE = /^\s*reversible\s+do\s*\|\s*(\w+)\s*\|/
+
+// rails reversible idiom: <param>.down do … end inside `def change` is rollback-inverse like any down section
+const railsDirDownRanges = (lines) => {
+  // dir/direction documented; change is wild-observed (diaspora reversible(&method(:up_down)) shape)
+  const names = new Set(["dir", "direction", "change"])
+  for (const line of lines) {
+    const match = line.match(RAILS_REVERSIBLE_RE)
+    if (match !== null) names.add(match[1])
+  }
+  const downRe = new RegExp(`^\\s*(?:${[...names].join("|")})\\.down\\s+do\\b`)
+  return lines.flatMap((line, i) => downRe.test(line) ? [{ start: i, end: indentedSectionEnd(lines, i) }] : [])
+}
 
 const pair = (syntax, up, down) => [
   { direction: "up", syntax, re: up },
@@ -184,6 +197,7 @@ export function checkDestructiveDdl(rel, text, opts = {}) {
   const onlyLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
   const boundaries = sectionBoundaries(lines)
   const changeTableRanges = lines.flatMap((line, i) => RAILS_CHANGE_TABLE_RE.test(line) ? [{ start: i, end: indentedSectionEnd(lines, i) }] : [])
+  const dirDownRanges = railsDirDownRanges(lines)
   const imports = importOnlyLines(lines)
   const markers = commentMarkersFor(normRel)
   return collectLineFindings({
@@ -193,6 +207,7 @@ export function checkDestructiveDdl(rel, text, opts = {}) {
     onlyLines,
     hitAt: (raw, i) => {
       if (sectionDirectionAt(boundaries, i) === "down") return null
+      if (dirDownRanges.some((range) => i >= range.start && i <= range.end)) return null
       if (COMMENT_START_RE.test(raw)) return null
       if (imports.has(i) && !hasCodeAfterSemicolon(raw)) return null
       if (RAW_SQL_RE.test(raw)) return { sql: true }
