@@ -39,6 +39,19 @@ export const INFRA_RULES = [
     doNot: "Не заменяйте 777 на 775 ради молчания гейта, не поняв ownership-модель; не добавляйте фиктивный комментарий ради обхода.",
     ifBlocked: "Если world-write — осознанный контракт окружения, зафиксируйте класс ограничения в комментарии у строки или согласуйте suppression с пользователем.",
   },
+  {
+    id: "infra/destructive-ddl",
+    layer: "infra",
+    severity: "warning",
+    experimental: true,
+    message: "деструктивная DDL-операция (DROP TABLE/COLUMN, TRUNCATE, drop_table/RemoveField/dropTable и т.п.) в forward-секции миграции — необратимая потеря данных, если в production есть строки",
+    why: "DROP/TRUNCATE в миграции необратимы: после deploy откат кода не вернёт данные. Write-vector инциденты этого класса задокументированы у coding-агентов (claude-code#63763: агент сгенерировал миграцию, дропнувшую production-таблицу) — агент пишет destructive DDL как «чистое» решение задачи, не оценивая данные в существующих таблицах. Правило write-time-only по дизайну: корпусный ценз 2026-12 (11 зрелых репо) показал deliberate-carrier dominance — большинство носителей легитимны (rollback-inverse down-секции, осознанные переименования и data migrations), поэтому scan/CI поверхность сознательно не подключена, а перехват работает в момент записи, где стоимость обоснования минимальна. Down-секции (def down / exports.down / public function down / def downgrade / async down) подавлены структурно — rollback-inverse там легитимен.",
+    instead: "не-деструктивный путь: rename+deprecate цикл (новая колонка рядом, backfill, удаление отдельной поздней миграцией после подтверждения), или обоснование в комментарии у строки, называющее класс ограничения (backfill / data migration / deprecated since / no production data / irreversible / confirmed / rename)",
+    write: "# deprecated since v2.3, no production data remains: backfill finished in migration 20240110\nremove_column :users, :legacy_token, :string",
+    ignoreWhen: "деструктивная операция осознанна и задокументирована: backfill завершён, данных в production нет, таблица deprecated, переименование подтверждено — с комментарием-обоснованием, называющим сам класс ограничения; topical noise («drop table», «migration cleanup») не считается. Down/rollback-секции детектор не флагает вообще",
+    doNot: "Не удаляйте таблицу/колонку «для чистоты» в той же миграции, что создаёт замену; не добавляйте фиктивный комментарий ради обхода; не обходите гейт переносом DROP в raw SQL вне миграций.",
+    ifBlocked: "Если операция осознанна, зафиксируйте класс ограничения в комментарии у строки (например «deprecated since vX, no production data») или согласуйте suppression с пользователем.",
+  },
 ]
 
 export const INFRA_RULES_EN = {
@@ -68,5 +81,14 @@ export const INFRA_RULES_EN = {
     ignoreWhen: "the path deliberately serves arbitrary-uid containers (OpenShift/random uid), a volume-mount ownership workaround, or a rootless environment — with a justification comment naming the constraint class itself (openshift / arbitrary uid / volume / mount / ownership / rootless); topical noise («permissions fix», «chmod needed») and unrelated file headers do not count. Sticky forms (1777) are never flagged",
     doNot: "Do not swap 777 for 775 just to silence the gate without understanding the ownership model; do not add a dummy comment to evade the rule.",
     ifBlocked: "If world-write is a deliberate contract of the environment, record the constraint class in a comment at the line or agree on suppression with the user.",
+  },
+  "infra/destructive-ddl": {
+    message: "destructive DDL operation (DROP TABLE/COLUMN, TRUNCATE, drop_table/RemoveField/dropTable etc.) in the forward section of a migration — irreversible data loss if production rows exist",
+    why: "DROP/TRUNCATE in a migration is irreversible: rolling back the deploy does not bring the data back. Write-vector incidents of this class are documented for coding agents (claude-code#63763: an agent generated a migration that dropped a production table) — agents write destructive DDL as the «clean» solution without weighing the data in existing tables. The rule is write-time-only by design: the 2026-12 corpus census (11 mature repos) showed deliberate-carrier dominance — most carriers are legitimate (rollback-inverse down sections, deliberate renames and data migrations) — so the scan/CI surface is deliberately not wired, and interception works at write time where the cost of a justification is minimal. Down sections (def down / exports.down / public function down / def downgrade / async down) are suppressed structurally — rollback-inverse is legitimate there.",
+    instead: "a non-destructive path: the rename+deprecate cycle (new column alongside, backfill, removal in a separate later migration after confirmation), or a justification comment at the line naming the constraint class (backfill / data migration / deprecated since / no production data / irreversible / confirmed / rename)",
+    write: "# deprecated since v2.3, no production data remains: backfill finished in migration 20240110\nremove_column :users, :legacy_token, :string",
+    ignoreWhen: "the destructive operation is deliberate and documented: the backfill finished, no production data exists, the table is deprecated, the rename is confirmed — with a justification comment naming the constraint class itself; topical noise («drop table», «migration cleanup») does not count. Down/rollback sections are never flagged",
+    doNot: "Do not drop a table/column «for cleanliness» in the same migration that creates its replacement; do not add a dummy comment to evade the rule; do not route around the gate by moving the DROP into raw SQL outside migrations.",
+    ifBlocked: "If the operation is deliberate, record the constraint class in a comment at the line (e.g. «deprecated since vX, no production data») or agree on suppression with the user.",
   },
 }

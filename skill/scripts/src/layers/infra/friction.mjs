@@ -1,18 +1,27 @@
 import { directiveSuppresses, justificationReasonIsWeak, layeredDirectiveCoverage, lineDirectiveSuppresses } from "../shared/suppression.mjs"
 
-const COMMENT_LINE_RE = /^\s*#\s?(.*)$/
 const JUSTIFICATION_WINDOW = 3
 
+const earliestMarker = (text, markers) => {
+  let cut = null
+  for (const marker of markers) {
+    const at = text.indexOf(marker)
+    if (at !== -1 && (cut === null || at < cut.at)) cut = { at, len: marker.length }
+  }
+  return cut
+}
+
 // friction model shared by the infra config rules: the justification must sit at the key line or in a contiguous comment block directly above it
-export function justificationPresent(lines, idx, constraintRe, placeholders) {
+export function justificationPresent(lines, idx, constraintRe, placeholders, markers = ["#"]) {
   const candidates = []
   const sameLine = lines[idx] ?? ""
-  const hashAt = sameLine.indexOf("#")
-  if (hashAt !== -1) candidates.push(sameLine.slice(hashAt + 1))
+  const cut = earliestMarker(sameLine, markers)
+  if (cut !== null) candidates.push(sameLine.slice(cut.at + cut.len))
   for (let j = idx - 1; j >= 0 && j >= idx - JUSTIFICATION_WINDOW; j--) {
-    const m = COMMENT_LINE_RE.exec(lines[j] ?? "")
-    if (m === null) break
-    candidates.push(m[1])
+    const trimmed = (lines[j] ?? "").trimStart()
+    const marker = markers.find((m) => trimmed.startsWith(m))
+    if (marker === undefined) break
+    candidates.push(trimmed.slice(marker.length))
   }
   return candidates.some((c) => constraintRe.test(c) && !justificationReasonIsWeak(c, placeholders))
 }

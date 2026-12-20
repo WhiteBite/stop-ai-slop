@@ -13,6 +13,7 @@ import { dedupeFindings, sanitizeRepoPath, sanitizeLinesUntrusted, UNTRUSTED_BEG
 import { checkUiFile, isUiFile } from "../layers/ui/checks.mjs"
 import { loadProjectDesignContext } from "../layers/ui/tokens.mjs"
 import { UI_RULES } from "../layers/ui/rules.mjs"
+import { checkDestructiveDdl, isMigrationPath } from "../layers/infra/destructive-ddl.mjs"
 
 const ROOT_CACHE = new Map()
 const CACHE_MAX = 512
@@ -53,6 +54,16 @@ export function uiFloorGateFindings(root, filePath, text, config) {
   const projectCtx = root === null ? null : loadProjectDesignContext(root, cfg?.uiAllowTokens ?? [])
   const floor = checkUiFile(rel, text, { projectCtx }).filter((finding) => UI_FLOOR_RULES.has(finding.rule))
   return applyRuleConfig(floor, cfg).filter((finding) => finding.severity === "error")
+}
+
+// write-time-only friction surface: destructive DDL blocks the write unless justified in the same edit;
+// findings already carry post-edit line numbers, so callers must not re-map them through locateViolations
+export function destructiveDdlGateFindings(filePath, postText, lineNos, config) {
+  if (!isMigrationPath(filePath)) return []
+  if (typeof postText !== "string") return []
+  if (!Array.isArray(lineNos) || lineNos.length === 0) return []
+  if (config?.experimentalRules === false) return []
+  return checkDestructiveDdl(filePath, postText, { onlyLines: new Set(lineNos) }).map((f) => ({ ...f, severity: "error" }))
 }
 
 function replaceOnce(text, oldString, newString, replaceAll = false) {
@@ -235,7 +246,7 @@ export function evaluateEdit(tool, args, opts) {
       ? extractCompletePatchFiles(text, (filePath) => {
           const base = typeof opts?.root === "string" ? opts.root : resolveConfigRoot(filePath)
           return readDisk(base === null ? filePath : resolve(base, filePath))
-        }, isUiFile)
+        }, (filePath) => isUiFile(filePath) || isMigrationPath(filePath))
       : new Map()
     let addedCount = 0
     const unevaluatedFiles = []
@@ -250,7 +261,14 @@ export function evaluateEdit(tool, args, opts) {
       const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true).filter((v) => v.severity === "error") : []
       if (isUiFile(filePath) && !completeFiles.has(filePath)) unevaluatedFiles.push(filePath)
       const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath))
-      const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors]
+      // pre-existing migration updates stay unevaluated: V4A deltas lack line numbers
+      const ddlErrors = destructiveDdlGateFindings(
+        filePath,
+        typeof readDisk(root === null ? filePath : resolve(root, filePath)) === "string" ? null : completeFiles.get(filePath),
+        completeFiles.has(filePath) ? completeFiles.get(filePath).split("\n").map((_, i) => i + 1) : null,
+        root === null ? null : loadConfig(root),
+      )
+      const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors, ...ddlErrors]
       if (violations.length > 0) {
         const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root, disabled: opts?.disableBreaker })
         groups.push({ filePath, violations: violations.map((v) => uiErrors.includes(v) ? v : { ...v, lineNo: null }), banner: breaker.tripped ? breaker.banner : "" })
@@ -290,12 +308,20 @@ export function evaluateEdit(tool, args, opts) {
   const commentErrors = isCodePath(extracted.filePath)
     ? configFindings(root, extracted.filePath, extracted.added, true).filter((v) => v.severity === "error")
     : []
-  const postEdit = isUiFile(extracted.filePath) ? postEditContent(shaped, normalized, (filePath) => readDisk(root === null ? filePath : resolve(root, filePath))) : null
+  const needsPostEdit = isUiFile(extracted.filePath) || isMigrationPath(extracted.filePath)
+  const postEdit = needsPostEdit ? postEditContent(shaped, normalized, (filePath) => readDisk(root === null ? filePath : resolve(root, filePath))) : null
   const unevaluatedFiles = isUiFile(extracted.filePath) && postEdit?.filePath !== extracted.filePath ? [extracted.filePath] : []
   const uiErrors = uiFloorGateFindings(root, extracted.filePath, postEdit?.filePath === extracted.filePath ? postEdit.text : null)
+  const ddlErrors = destructiveDdlGateFindings(
+    extracted.filePath,
+    postEdit?.filePath === extracted.filePath ? postEdit.text : null,
+    extracted.lineNos,
+    root === null ? null : loadConfig(root),
+  )
   const violations = [
     ...locateViolations([...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)], extracted.lineNos),
     ...uiErrors,
+    ...ddlErrors,
   ]
   const result = {
     tool: shaped,

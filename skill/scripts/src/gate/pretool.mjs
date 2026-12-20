@@ -1,11 +1,12 @@
 import { lstatSync } from "node:fs"
 import { resolve } from "node:path"
 import { profileFor } from "../profiles.mjs"
-import { addedFromToolArgs, configFindings, extractCompletePatchFiles, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, postEditContent, preToolExtraErrors, protectedPathHit, shapeTool, uiFloorGateFindings } from "./gate.mjs"
+import { addedFromToolArgs, configFindings, destructiveDdlGateFindings, extractCompletePatchFiles, extractPatchDeltas, formatFindings, isReadOnlyToolName, locateViolations, normalizeToolArgs, patchParseFailed, postEditContent, preToolExtraErrors, protectedPathHit, shapeTool, uiFloorGateFindings } from "./gate.mjs"
 import { appendAudit } from "./audit.mjs"
 import { isCodePath } from "../detect.mjs"
 import { readDisk, readScannable } from "../runtime/diskio.mjs"
 import { isUiFile } from "../layers/ui/checks.mjs"
+import { isMigrationPath } from "../layers/infra/destructive-ddl.mjs"
 import { gitToplevel, scanRel } from "../runtime/git.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { failsGate, findingsToText, printFindings, sanitizeRepoPath, sanitizeQuotedSnippet } from "../runtime/report.mjs"
@@ -101,7 +102,7 @@ export function preToolPatch(ti, cwd, copilotNative = false) {
   if (loaded.error) return 2
   const config = loaded.config
   const denyMessages = []
-  const completeFiles = extractCompletePatchFiles(text, (filePath) => readDisk(resolve(root, filePath)), isUiFile)
+  const completeFiles = extractCompletePatchFiles(text, (filePath) => readDisk(resolve(root, filePath)), (filePath) => isUiFile(filePath) || isMigrationPath(filePath))
   const uiUnevaluated = new Set()
   for (const { filePath } of deltas) {
     if (isUiFile(filePath) && !completeFiles.has(filePath)) uiUnevaluated.add(filePath)
@@ -115,7 +116,14 @@ export function preToolPatch(ti, cwd, copilotNative = false) {
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
     const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath), config)
-    const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors]
+    // pre-existing migration updates stay unevaluated: V4A deltas lack line numbers
+    const ddlErrors = destructiveDdlGateFindings(
+      filePath,
+      typeof readDisk(resolve(root, filePath)) === "string" ? null : completeFiles.get(filePath),
+      completeFiles.has(filePath) ? completeFiles.get(filePath).split("\n").map((_, i) => i + 1) : null,
+      config,
+    )
+    const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors, ...ddlErrors]
     if (violations.length > 0) {
       // V4A deltas lack line numbers; reconstructed UI findings already carry post-edit lines.
       const msg = formatFindings(filePath, violations.map((v) => uiErrors.includes(v) ? v : { ...v, lineNo: null }), "slop-gate")
@@ -222,14 +230,16 @@ export async function cmdPreTool() {
   const commentErrors = isCodePath(extracted.filePath)
     ? configFindings(root, extracted.filePath, extracted.added, true, config, resolve(fileBase, extracted.filePath)).filter((v) => v.severity === "error")
     : []
-  const postEdit = isUiFile(extracted.filePath) ? postEditContent(shaped, normalized, (filePath) => readDisk(resolve(fileBase, filePath))) : null
+  const needsPostEdit = isUiFile(extracted.filePath) || isMigrationPath(extracted.filePath)
+  const postEdit = needsPostEdit ? postEditContent(shaped, normalized, (filePath) => readDisk(resolve(fileBase, filePath))) : null
   if (isUiFile(extracted.filePath) && postEdit?.filePath !== extracted.filePath) {
     const tool = String(envelope.toolName ?? shaped).slice(0, 80)
     auditUnevaluated(tool, extracted.filePath, T("hookUiUnevaluated", sanitizeRepoPath(extracted.filePath)))
   }
   const uiErrors = uiFloorGateFindings(root, extracted.filePath, postEdit?.filePath === extracted.filePath ? postEdit.text : null, config)
+  const ddlErrors = destructiveDdlGateFindings(extracted.filePath, postEdit?.filePath === extracted.filePath ? postEdit.text : null, extracted.lineNos, config)
   const rawViolations = [...commentErrors, ...preToolExtraErrors(extracted.filePath, extracted.added)]
-  const violations = [...locateViolations(rawViolations, extracted.lineNos), ...uiErrors]
+  const violations = [...locateViolations(rawViolations, extracted.lineNos), ...uiErrors, ...ddlErrors]
   if (violations.length === 0) {
     recordPass(extracted.filePath, { root })
     return 0
