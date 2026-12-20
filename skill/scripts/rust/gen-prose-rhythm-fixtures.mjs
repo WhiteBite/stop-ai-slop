@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { fileURLToPath } from "node:url"
 import { deflateRawSync } from "node:zlib"
-import { checkProseText } from "../src/layers/prose/checks.mjs"
+import { checkProseText, maskProseLine } from "../src/layers/prose/checks.mjs"
 import { runGenerator } from "../lib/run-generator.mjs"
 
 const target = fileURLToPath(new URL("../../../tests/oracle/v2-prose-rhythm.json", import.meta.url))
@@ -55,9 +55,7 @@ function proseBody(text, terms) {
     const mark = /^(`{3,}|~{3,})/.exec(trimmed)
     if (mark) { if (!fence) fence = mark[1][0]; else if (fence === mark[1][0]) fence = ""; continue }
     if (fence || trimmed.startsWith("#") || trimmed.startsWith("|")) continue
-    let masked = raw.replace(/`[^`]*`/g, " ").replace(/https?:\/\/\S+/g, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/«[^»]{1,120}»/g, " ").replace(/"[^"\n]{1,120}"/g, " ")
-    for (const term of terms) if (term) masked = masked.split(term).join(" ")
-    body.push(masked)
+    body.push(maskProseLine(raw, terms))
   }
   return body.join("\n").trim()
 }

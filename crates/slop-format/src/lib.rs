@@ -911,10 +911,71 @@ fn message(f: &Finding, raw: &str) -> String {
     }
 }
 
+fn collapse_js_whitespace(text: &str) -> String {
+    let mut out = String::new();
+    let mut pending_space = false;
+    for c in text.chars() {
+        if slop_core::baseline::js_whitespace(c) {
+            pending_space = !out.is_empty();
+        } else {
+            if pending_space {
+                out.push(' ');
+                pending_space = false;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+// Node report.mjs dedupe key: content falls back from lines to reason, picture, then related locations.
+fn finding_content_hash(f: &Finding) -> String {
+    let mut content = f
+        .lines
+        .iter()
+        .map(|line| collapse_js_whitespace(line))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if content.is_empty() {
+        content = collapse_js_whitespace(f.reason.as_deref().unwrap_or(""));
+    }
+    if content.is_empty() {
+        content = collapse_js_whitespace(f.picture.as_deref().unwrap_or(""));
+    }
+    if content.is_empty() && !f.related.is_empty() {
+        content = f
+            .related
+            .iter()
+            .map(|rel| format!("{}:{}", rel.rel, collapse_js_whitespace(&rel.message)))
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    let digest = slop_core::sha256::digest(content.as_bytes());
+    slop_core::sha256::hex(&digest[..8])
+}
+
+// Line position is deliberately outside the key: moving identical content must not respawn it.
+pub fn dedupe_findings(findings: &[Finding]) -> Vec<Finding> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for f in findings {
+        let key = (
+            f.rel.clone(),
+            f.rule.clone(),
+            finding_content_hash(f),
+        );
+        if seen.insert(key) {
+            out.push(f.clone());
+        }
+    }
+    out
+}
+
 // one file repeating a rule is one problem: keep the first PER_FILE_RULE_CAP, collapse the rest into a summary
 pub const PER_FILE_RULE_CAP: usize = 5;
 
 pub fn cap_findings_volume(findings: &[Finding]) -> Vec<Finding> {
+    let findings = &dedupe_findings(findings);
     let mut counts: std::collections::HashMap<(&str, &str), usize> =
         std::collections::HashMap::new();
     for f in findings {

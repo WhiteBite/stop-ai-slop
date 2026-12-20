@@ -1648,6 +1648,13 @@ fn prose_scan(
         commit_message: options.commit_message,
     };
     if options.pr_body || options.commit_message {
+        let meta_kind = if options.commit_message {
+            Some("commit")
+        } else if options.pr_body {
+            Some("pr")
+        } else {
+            None
+        };
         if let Some(path) = &options.input {
             let data = fs::read(root.join(path)).map_err(|e| e.to_string())?;
             let text = String::from_utf8_lossy(&data);
@@ -1657,12 +1664,8 @@ fn prose_scan(
                 &prose_options,
                 options.rhythm || config.prose_rhythm,
             )?;
-            if options.commit_message {
-                findings.extend(slop_drift::meta::check_meta_artifact_text(
-                    path,
-                    &text,
-                    Some("commit"),
-                ));
+            if let Some(kind) = meta_kind {
+                findings.extend(slop_drift::meta::check_meta_artifact_text(path, &text, Some(kind)));
             }
             return Ok(Some(config.apply(findings)));
         }
@@ -1683,12 +1686,8 @@ fn prose_scan(
                 &prose_options,
                 options.rhythm || config.prose_rhythm,
             )?;
-            if options.commit_message {
-                findings.extend(slop_drift::meta::check_meta_artifact_text(
-                    name,
-                    &text,
-                    Some("commit"),
-                ));
+            if let Some(kind) = meta_kind {
+                findings.extend(slop_drift::meta::check_meta_artifact_text(name, &text, Some(kind)));
             }
             return Ok(Some(config.apply(findings)));
         }
@@ -1919,7 +1918,21 @@ fn main() -> ExitCode {
     } {
         Ok(findings) => findings,
         Err(message) => {
-            errors::emit_error(&message, &opts.format);
+            // Node harness.mjs infra errors are stderr-only; cli.mjs scan/staged/diff own the stdout object.
+            let harness_family = opts.integrity
+                || opts.harness
+                || opts.arch
+                || opts.drift
+                || opts.prose
+                || opts.ui
+                || opts.clones
+                || opts.report_unused_ignores
+                || matches!(
+                    opts.mode,
+                    ScanMode::CheckReceipt | ScanMode::Verify | ScanMode::Mutate
+                );
+            let format = if harness_family { "text" } else { &opts.format };
+            errors::emit_error(&message, format);
             return ExitCode::from(2);
         }
     };

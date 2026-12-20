@@ -241,14 +241,15 @@ fn normalize_prose_typography(line: &str) -> String {
         .replace(['‒', '―'], "—")
 }
 
+// U+FFFC mask placeholder and zero-width html comment deletion follow the Node maskProseLine reference.
 fn mask(line: &str, protect_terms: &[String]) -> String {
-    let mut out = normalize_prose_typography(line);
-    for re in [inline_code(), url(), html_comment(), guillemet(), quotes()] {
-        out = replace_matches(re, &out);
+    let mut out = replace_matches_with(html_comment(), &normalize_prose_typography(line), "");
+    for re in [inline_code(), url(), guillemet(), quotes()] {
+        out = replace_matches_with(re, &out, "\u{FFFC}");
     }
     for term in protect_terms {
         if !term.is_empty() {
-            out = out.replace(&normalize_prose_typography(term), " ");
+            out = out.replace(&normalize_prose_typography(term), "\u{FFFC}");
         }
     }
     out

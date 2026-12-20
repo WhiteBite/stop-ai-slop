@@ -188,7 +188,7 @@ export function normalizeProseTypography(line) {
 export const MASKED_SPAN_CHAR = "\uFFFC"
 
 // html comments render zero-width: delete them; visible spans (code, urls, quotes) stay opaque placeholders
-function maskProseLine(line, protectTerms = []) {
+export function maskProseLine(line, protectTerms = []) {
   let out = normalizeProseTypography(line)
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/`[^`]*`/g, MASKED_SPAN_CHAR)
