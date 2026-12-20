@@ -1,7 +1,7 @@
 {
   "name": "stop-ai-slop",
   "version": "3.0.0",
-  "description": "Zero-dependency rule-based linter that blocks AI-generated comment slop. Enforces a one-line, why-only comment policy via pre-commit hook, IDE plugin and CI.",
+  "description": "Zero-dependency linter that blocks AI-generated comment slop. Enforces a one-line, why-only comment policy at write time in coding agents (Claude Code, OpenCode, Codex, Cursor), at commit time via pre-commit hook, and in CI.",
   "license": "MIT",
   "mcpName": "io.github.whitebite/stop-ai-slop",
   "types": "./skill/scripts/scan.d.mts",
@@ -25,7 +25,18 @@
     "mcp",
     "mcp-server",
     "code-review",
-    "agent-skill"
+    "agent-skill",
+    "cli",
+    "ai",
+    "slop",
+    "ai-agents",
+    "coding-agents",
+    "codex",
+    "gemini-cli",
+    "copilot",
+    "typescript",
+    "javascript",
+    "python"
   ],
   "homepage": "https://github.com/WhiteBite/stop-ai-slop#readme",
   "bugs": {
