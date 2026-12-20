@@ -46,6 +46,16 @@ const PY_STDLIB = new Set([
   "zipapp", "zipfile", "zipimport", "zlib", "zoneinfo", "__future__",
 ])
 
+// Import names that diverge from their PEP 503-normalized distribution names (PIL/pillow, yaml/pyyaml, …).
+const PY_IMPORT_DIST = {
+  pil: ["pillow"],
+  yaml: ["pyyaml"],
+  cv2: ["opencv_python", "opencv_contrib_python", "opencv_python_headless", "opencv_contrib_python_headless"],
+  sklearn: ["scikit_learn"],
+  bs4: ["beautifulsoup4"],
+  dateutil: ["python_dateutil"],
+}
+
 function readJsonSafe(path, problems) {
   const input = readAuxText(path, `drift metadata ${path}`)
   if (input === null) return null
@@ -304,7 +314,9 @@ function checkPyImport(findings, r, imp, spec, env) {
   if (resolveLocalImport(r.rel, "py", spec, ctx) !== null) return
   if (resolveLocalImport(r.rel, "py", top, ctx) !== null) return
   if (existsSync(join(root, top)) || existsSync(join(root, "src", top))) return
-  if (pyManifest.hasManifest && !pyManifest.deps.has(top.toLowerCase())) {
+  const distNames = PY_IMPORT_DIST[top.toLowerCase()] ?? []
+  const pyDeclared = pyManifest.deps.has(top.toLowerCase()) || distNames.some((d) => pyManifest.deps.has(d))
+  if (pyManifest.hasManifest && !pyDeclared) {
     pushUnresolved(
       findings, r, imp, spec,
       `Python package "${top}" is not in stdlib, local modules, or pyproject.toml/requirements.txt`,

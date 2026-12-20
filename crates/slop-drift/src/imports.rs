@@ -14,6 +14,24 @@ use std::{
 fn builtin(names: &str, name: &str) -> bool {
     names.split_whitespace().any(|item| item == name)
 }
+
+// Import names that diverge from their PEP 503-normalized distribution names (PIL/pillow, yaml/pyyaml, …).
+fn py_dist_names(import: &str) -> &'static [&'static str] {
+    match import {
+        "pil" => &["pillow"],
+        "yaml" => &["pyyaml"],
+        "cv2" => &[
+            "opencv_python",
+            "opencv_contrib_python",
+            "opencv_python_headless",
+            "opencv_contrib_python_headless",
+        ],
+        "sklearn" => &["scikit_learn"],
+        "bs4" => &["beautifulsoup4"],
+        "dateutil" => &["python_dateutil"],
+        _ => &[],
+    }
+}
 fn dir(rel: &str) -> &str {
     rel.rsplit_once('/')
         .map_or(".", |(p, _)| if p.is_empty() { "." } else { p })
@@ -137,7 +155,11 @@ pub fn check_imports(
                         {
                             continue;
                         }
-                        if python.has_manifest && !python.deps.contains(&top.to_lowercase()) {
+                        let declared = python.deps.contains(&top.to_lowercase())
+                            || py_dist_names(&top.to_lowercase())
+                                .iter()
+                                .any(|d| python.deps.contains(*d));
+                        if python.has_manifest && !declared {
                             out.push(finding(r.rel, imp.line_no, spec, format!("Python package \"{top}\" is not in stdlib, local modules, or pyproject.toml/requirements.txt"), format!("verify \"{top}\" is installed or ask the user before adding a new dependency")));
                         }
                     }

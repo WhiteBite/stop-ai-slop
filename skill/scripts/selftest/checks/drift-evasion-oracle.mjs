@@ -88,6 +88,19 @@ export default async function ({ check, selfRoot, dir }) {
   )
   rmSync(workspaceDir, { recursive: true, force: true })
 
+  const pyDir = join(dir, "drift-py-dist-case")
+  writeTree(pyDir, {
+    "pyproject.toml": '[project]\ndependencies = ["pillow", "pyyaml", "opencv-python", "scikit-learn", "beautifulsoup4", "python-dateutil"]\n',
+    "mod.py": "import PIL\nimport yaml\nimport cv2\nimport sklearn\nimport bs4\nimport dateutil\nimport nonexistentpkg123\n",
+  })
+  const pyFindings = checkDrift(["."], pyDir, {}).filter((f) => f.rule === "drift/unresolved-import")
+  check(
+    "drift-py-dist-divergence: declared distributions satisfy divergent import names (PIL/yaml/cv2/sklearn/bs4/dateutil), undeclared package still flagged",
+    pyFindings.length === 1 && String(pyFindings[0].reason).includes("nonexistentpkg123"),
+    JSON.stringify(pyFindings.map((f) => f.reason)),
+  )
+  rmSync(pyDir, { recursive: true, force: true })
+
   const evDir = join(dir, "evasion-case")
   const compactLines = Array.from({ length: 15 }, (_, i) => `export const x${i} = ${i}`).join("\n") + "\n"
   const spacedLines = Array.from({ length: 15 }, (_, i) => `export const x${i} = ${i}\n\n`).join("")

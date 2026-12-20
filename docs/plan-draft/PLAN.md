@@ -191,6 +191,14 @@ unsigned statement = театр). Audit-log hit-count — в P8.
 7. SQL: интерполяция в SQL-литерале (Copilot >50% sqli — сильнейшая сигнатура).
 8. SQL: destructive DDL в migration-путях.
 9. deps/unresolved-import: offline local-resolve WARN (не «hallucinated»!).
+   Разрешение расхождения с реализацией (2026-12): shipped `drift/unresolved-import`
+   уже живёт на severity error и это оставлено как есть — находки детерминированно
+   build-breaking (несуществующий файл / необъявленный пакет), а FP-класс расхождения
+   import↔distribution имён (PIL/pillow, yaml/pyyaml, cv2/opencv-python,
+   sklearn/scikit-learn, bs4/beautifulsoup4, dateutil/python-dateutil) закрыт curated
+   mapping в `src/drift/checks.mjs`, а не понижением severity. WARN-посев из D2
+   относится к будущим drip-feed кандидатам, не к уже промоутнутому правилу с
+   triple-port parity (Rust/schema/oracle).
 10. perf: heavy-barrel-import (lodash CJS, import * из icon-libs — байты, не мс).
 11. UI: button-без-type-в-форме, required-aria-props, aria-label-на-статике,
     dialog-без-name — 3-4 правила прошедших D1 (решить по bench).
