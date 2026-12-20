@@ -68,6 +68,37 @@ fn path_base_warning(cwd: &Path, lang: slop_format::Language) -> Option<String> 
     })
 }
 
+#[cfg(windows)]
+fn physical_path(path: &Path) -> PathBuf {
+    let mut missing = Vec::new();
+    let mut current = path.to_path_buf();
+    loop {
+        match fs::canonicalize(&current) {
+            Ok(mut canonical) => {
+                for part in missing.iter().rev() {
+                    canonical.push(part);
+                }
+                return canonical;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let Some(part) = current.file_name() else {
+                    return path.to_path_buf();
+                };
+                missing.push(part.to_os_string());
+                if !current.pop() {
+                    return path.to_path_buf();
+                }
+            }
+            Err(_) => return path.to_path_buf(),
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn physical_path(path: &Path) -> PathBuf {
+    path.to_path_buf()
+}
+
 fn hook_js_string(value: &serde_json::Value) -> String {
     match value {
         serde_json::Value::Null => String::new(),
@@ -583,6 +614,11 @@ pub fn run() -> Option<u8> {
     } else {
         file_base
     };
+    let relation_root = physical_path(&root);
+    let rel_for = |file: &str| {
+        let abs = normalize(&operation_base.join(file));
+        relative(&relation_root, &physical_path(&abs))
+    };
     // Invalid or unsupported configurations delegate before any state change.
     let config = hook_config(&root)?;
     let attrs = match stable_file::read_optional(&root.join(".gitattributes")).ok()? {
@@ -691,7 +727,7 @@ pub fn run() -> Option<u8> {
             if slop_ui::checks::is_ui_file(file) {
                 return None;
             }
-            let rel = relative(&root, &normalize(&operation_base.join(file)));
+            let rel = rel_for(file);
             let len = rel.encode_utf16().count().saturating_add(1);
             let cost = attrs.iter().fold(0usize, |sum, p| {
                 sum.saturating_add(
@@ -762,8 +798,7 @@ pub fn run() -> Option<u8> {
         payload,
         read,
         |file, lines| {
-            let abs = normalize(&operation_base.join(file));
-            let rel = relative(&root, &abs);
+            let rel = rel_for(file);
             let text = read(file);
             let fallback = lines.join("\n");
             match is_generated_file(&rel, text.as_deref().unwrap_or(&fallback), &generated) {
@@ -781,7 +816,7 @@ pub fn run() -> Option<u8> {
             ..Default::default()
         },
         |file, mut findings| {
-            let rel = relative(&root, &normalize(&operation_base.join(file)));
+            let rel = rel_for(file);
             for finding in &mut findings {
                 finding.rel = rel.clone();
             }

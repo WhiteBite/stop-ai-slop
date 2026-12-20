@@ -44,9 +44,9 @@ const unsupported = [
   "overrides:\n    - paths: nested/**\n      rules:\n        multi-line-comment: off\n",
   "overrides:\n  - paths: [nested/src, other]\n", "generatedPaths:\n  - 'nested/src'\n", "unknownKey: true\n",
 ]
-function run(executable, args, input, extra = {}) {
+function run(executable, args, input, extra = {}, spawnCwd = cwd) {
   const env = { ...process.env, STOP_AI_SLOP_NO_BREAKER: "1", STOP_AI_SLOP_LANG: "en", ...extra }
-  const result = spawnSync(executable, args, { cwd, input, env, encoding: "utf8", timeout: 15000 })
+  const result = spawnSync(executable, args, { cwd: spawnCwd, input, env, encoding: "utf8", timeout: 15000 })
   assert.equal(result.error, undefined, result.error?.message); assert.equal(result.signal, null)
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
@@ -63,6 +63,17 @@ try {
       else assert.equal(nativeResult.status, integrity === "1" ? 2 : 0, name)
       count++
     }
+  }
+  if (process.platform === "win32") {
+    writeFileSync(yaml, "overrides:\n  - paths: nested/src/*\n    rules:\n      multi-line-comment: off\n")
+    const aliasCwd = cwd.toLowerCase()
+    const env = { STOP_AI_SLOP_LANG: "en", STOP_AI_SLOP_INTEGRITY: "0" }
+    assert.deepEqual(
+      run(native, ["--pre-tool-native"], multiline, env, aliasCwd),
+      run(process.execPath, [scanner, "--pre-tool"], multiline, env, aliasCwd),
+      "override wildcard through a case-alias cwd",
+    )
+    count++
   }
   for (const config of unsupported) {
     writeFileSync(yaml, config); writeFileSync(state, "{state remains unchanged}")
