@@ -12,7 +12,7 @@ try {
   cpSync(join(root, "skill"), skill, { recursive: true })
   writeFileSync(join(dir, ".claude/skills/package.json"), JSON.stringify({ name: "unrelated", version: "99.0.0" }))
   const scanner = join(skill, "scripts/scan.mjs")
-  const run = (args) => spawnSync(process.execPath, [scanner, ...args], { cwd: dir, encoding: "utf8" })
+  const run = (args) => spawnSync(process.execPath, [scanner, ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, STOP_AI_SLOP_LANG: "en" } })
   const version = run(["--version"])
   if (version.status !== 0 || version.stdout.trim().replace(/\+rules\.\d+$/, "") !== expected) throw new Error(JSON.stringify(version))
   writeFileSync(join(dir, "app.ts"), "// Step 1: parse\nexport const x = 1\n")
@@ -28,7 +28,12 @@ try {
   const codexPath = join(codexDir, "hooks.json")
   const foreign = { matcher: "Write", hooks: [{ type: "command", command: "node foreign-check.mjs" }] }
   writeFileSync(codexPath, JSON.stringify({ hooks: { PreToolUse: [foreign] } }))
-  const install = run(["--install-hooks"])
+  const unmodified = readFileSync(codexPath, "utf8")
+  const refused = run(["--install-hooks"])
+  if (refused.status !== 2 || !refused.stderr.includes("portable scanner command unavailable") || readFileSync(codexPath, "utf8") !== unmodified) {
+    throw new Error(`untracked copied skill hook install did not fail closed: ${JSON.stringify(refused)}`)
+  }
+  const install = run(["--install-hooks", "--allow-local-paths"])
   if (install.status !== 0) throw new Error(`copied skill hook install failed: ${install.stderr}`)
   const installed = readFileSync(codexPath, "utf8")
   const entries = JSON.parse(installed).hooks.PreToolUse
@@ -36,7 +41,7 @@ try {
   if (!command.includes("node foreign-check.mjs") || !command.some((cmd) => cmd.includes(scanner.replaceAll("\\", "/")) && cmd.includes("--pre-tool"))) {
     throw new Error(`copied skill hook install lost foreign entry or did not reference the copy: ${installed}`)
   }
-  const repeat = run(["--install-hooks"])
+  const repeat = run(["--install-hooks", "--allow-local-paths"])
   if (repeat.status !== 0 || readFileSync(codexPath, "utf8") !== installed) throw new Error("copied skill hook install is not idempotent")
   console.log("skill copy: scan, bundled version and harness-kit hook install passed")
 } finally { rmSync(dir, { recursive: true, force: true }) }
