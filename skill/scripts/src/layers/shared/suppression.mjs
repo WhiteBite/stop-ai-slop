@@ -156,6 +156,26 @@ export function directiveSuppresses(d, model, diffMode) {
 // exact ids fail closed: a forward-compatible typo must not validate neighboring suppression ids
 export const layeredKnownRule = (id) => RULE_BY_ID.has(id) || DIRECTIVE_ONLY_RULE_IDS.has(id) || HARNESS_RULE_MAP.has(id)
 
+// shared per-line lookup for lexical layer checks: directive token may sit anywhere in the raw line
+export function layeredDirectiveCoverage(raw) {
+  const start = raw.indexOf("stop-ai-slop-ignore-")
+  if (start === -1) return null
+  return parseDirective(raw.slice(start), layeredKnownRule)
+}
+
+// same-line or previous-line directive suppresses; diff mode is strict, legacy leniency is full-scan only
+export function lineDirectiveSuppresses(lines, idx, fileWide, diffMode, ruleId) {
+  if (fileWide) return true
+  const check = (raw, kinds) => {
+    if (!raw) return false
+    const d = layeredDirectiveCoverage(raw)
+    return d !== null && kinds.includes(d.kind) && d.ids.has(ruleId) && directiveSuppresses(d, "legacy", diffMode)
+  }
+  if (check(lines[idx], ["line", "file"])) return true
+  if (idx > 0 && check(lines[idx - 1], ["next", "file"])) return true
+  return false
+}
+
 // alias directives (slop-allow / reflex-override) share the id validation so they cannot bypass with junk ids
 export function validateAliasIds(tokens, knownRule) {
   const ids = new Set()

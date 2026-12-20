@@ -1,7 +1,10 @@
 import { isExcludedPath, toRel } from "../../runtime/paths.mjs"
 import { readScannable } from "../../runtime/diskio.mjs"
 import { isGeneratedFile } from "../../generated.mjs"
-import { directiveSuppresses, justificationReasonIsWeak, layeredKnownRule, parseDirective } from "../shared/suppression.mjs"
+import { directiveSuppresses, justificationReasonIsWeak, layeredDirectiveCoverage, lineDirectiveSuppresses } from "../shared/suppression.mjs"
+import { checkGhaTemplateInjection, isGhaWorkflowPath } from "./gha-injection.mjs"
+
+export { checkGhaTemplateInjection, isGhaWorkflowPath }
 
 // Official spec filenames plus the conventional override/env variants; custom `-f` names are unknowable.
 const COMPOSE_FILE_RE = /^(?:docker-compose|compose)(?:[._-][^/.]+)*\.ya?ml$/i
@@ -17,25 +20,6 @@ const ROOT_KEY_RE = /^([ \t]*)(?:services|name|networks|volumes|configs|secrets)
 const COMMENT_LINE_RE = /^\s*#\s?(.*)$/
 
 const RULE_ID = "infra/compose-obsolete-version"
-
-const directiveCoverage = (raw) => {
-  const start = raw.indexOf("stop-ai-slop-ignore-")
-  if (start === -1) return null
-  return parseDirective(raw.slice(start), layeredKnownRule)
-}
-
-// diff mode is strict: only canonical directives (reason after `--`) suppress, legacy leniency is full-scan only
-function suppressed(lines, idx, fileWide, diffMode) {
-  if (fileWide) return true
-  const check = (raw, kinds) => {
-    if (!raw) return false
-    const d = directiveCoverage(raw)
-    return d !== null && kinds.includes(d.kind) && d.ids.has(RULE_ID) && directiveSuppresses(d, "legacy", diffMode)
-  }
-  if (check(lines[idx], ["line", "file"])) return true
-  if (idx > 0 && check(lines[idx - 1], ["next", "file"])) return true
-  return false
-}
 
 // friction model: comment must name the constraint class; bare «stack» is adjacency luck («production stack»), and constraint tokens never count toward the content minimum
 const CONSTRAINT_RE = /\bswarm\b|\bstack\s+deploy\w*|\bdocker\s+stack\b|\bv1\b|\bcompatib\w*/i
@@ -68,7 +52,7 @@ export function checkComposeObsoleteVersion(rel, text, opts = {}) {
   let fileWide = false
   const limit = Math.min(lines.length, 25)
   for (let i = 0; i < limit; i++) {
-    const d = directiveCoverage(lines[i] ?? "")
+    const d = layeredDirectiveCoverage(lines[i] ?? "")
     if (d !== null && d.kind === "file" && d.ids.has(RULE_ID) && directiveSuppresses(d, "legacy", diffMode)) { fileWide = true; break }
   }
   const findings = []
@@ -79,7 +63,7 @@ export function checkComposeObsoleteVersion(rel, text, opts = {}) {
     if (vm[1] !== "" && !rootIndents.has(vm[1])) continue
     const lineNo = i + 1
     if (onlyLines !== null && !onlyLines.has(lineNo)) continue
-    if (suppressed(lines, i, fileWide, diffMode)) continue
+    if (lineDirectiveSuppresses(lines, i, fileWide, diffMode, RULE_ID)) continue
     if (justificationPresent(lines, i)) continue
     findings.push({
       rel: normRel,
@@ -97,13 +81,16 @@ export function checkInfraFiles(files, root, { excludePaths = [], genCtx = null,
   const findings = []
   for (const file of files) {
     const rel = scanContext ? scanContext.scanRel(file) : toRel(root, file)
-    if (!isComposeFilePath(rel)) continue
+    const compose = isComposeFilePath(rel)
+    const workflow = !compose && isGhaWorkflowPath(rel)
+    if (!compose && !workflow) continue
     if (isExcludedPath(rel, excludePaths)) continue
     const text = scanContext ? scanContext.text(file) : readScannable(file)
     if (typeof text !== "string") continue
     const generated = scanContext ? scanContext.generated(file, "scan") : isGeneratedFile(rel, text, genCtx)
     if (generated) continue
-    findings.push(...checkComposeObsoleteVersion(rel, text))
+    if (compose) findings.push(...checkComposeObsoleteVersion(rel, text))
+    if (workflow) findings.push(...checkGhaTemplateInjection(rel, text))
   }
   return findings
 }
