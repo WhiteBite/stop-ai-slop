@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { checkIntegrityFile } from "../../src/integrity/checks.mjs"
+import { checkIntegrityDiff, checkIntegrityFile, isTestFile } from "../../src/integrity/checks.mjs"
 
 const POSITIVES = {
   jsThreeLogOnly: [
@@ -30,6 +30,21 @@ const POSITIVES = {
     "p.catch(err => {",
     "  console.error(err)",
     "})",
+  ],
+  jsFunctionCallbacks: [
+    "p.catch(function (e) { console.log(e) })",
+    "q.catch(function named(e) { console.error(e) })",
+    "r.catch(function (e) { console.warn(e) })",
+  ],
+  jsChainSharedJustificationDoesNotCoverBoth: [
+    "p.catch(e => console.log(e)).catch(e => console.error(e)) // cache write is best effort because the value is refreshed on next read",
+    "try { b() } catch (e) { console.error(e) }",
+    "try { c() } catch (e) { console.warn(e) }",
+  ],
+  jsChainPrecedingJustificationCoversEarliestOnly: [
+    "const x = 0; /* cache write is best effort because the value is refreshed on next read */ p.catch(e => console.log(e)).catch(e => console.error(e))",
+    "try { b() } catch (e) { console.error(e) }",
+    "try { c() } catch (e) { console.warn(e) }",
   ],
   jsOneJustifiedStillHits: [
     "try { a() } catch (e) { console.log(e) }",
@@ -114,6 +129,11 @@ const NEGATIVES = {
     "try { b() } catch (e) { console.error(e) }",
     "try { c() } catch (e) { console.warn(e) }",
   ],
+  jsChainSeparatelyJustified: [
+    "p.catch(function (e) { console.log(e) /* cache write is best effort because the value is refreshed on next read */ }).catch(function (e) { console.error(e) /* cache write is best effort because the value is refreshed on next read */ })",
+    "try { b() } catch (e) { console.error(e) }",
+    "try { c() } catch (e) { console.warn(e) }",
+  ],
   pyOneRaiseBreaks: [
     "try: a()",
     "except Exception as e:",
@@ -163,6 +183,64 @@ export default async function ({ check, runCli }) {
     "p7-uniform-hollow: тестовые файлы вне детекции (error-injection idiom — deliberate uniform stubs)",
     testFileHits === 0,
     `test file hits: ${testFileHits}`,
+  )
+  const overmatchedNames = ["latest.js", "contest.ts", "protest.py", "attest.java"].filter((rel) => isTestFile(rel))
+  const missedRealTestNames = ["foo.test.js", "foo_spec.ts", "foo-test.js", "FooTest.java", "tests/test_x.py", "test/helper.js"].filter((rel) => !isTestFile(rel))
+  check(
+    "p7-uniform-hollow-test-matcher: lowercase embedded suffixes не test-files, реальные runner-имена остаются test-files",
+    overmatchedNames.length === 0 && missedRealTestNames.length === 0,
+    `overmatched: ${overmatchedNames.join(",") || "none"}; missed: ${missedRealTestNames.join(",") || "none"}`,
+  )
+  const justifiedHit = findingsFor("src/a.js", POSITIVES.jsOneJustifiedStillHits)[0]
+  const precedingHit = findingsFor("src/a.js", POSITIVES.jsChainPrecedingJustificationCoversEarliestOnly)[0]
+  check(
+    "p7-uniform-hollow-message: счётчик честно сообщает N undocumented of M, preceding comment на shared line принадлежит только earliest opener",
+    justifiedHit?.reason.includes("3 undocumented of 4 error handlers") === true &&
+      precedingHit?.reason.includes("3 undocumented of 4 error handlers") === true,
+    JSON.stringify({ justified: justifiedHit?.reason ?? "missing finding", preceding: precedingHit?.reason ?? "missing finding" }),
+  )
+
+  const h1 = "try { a() } catch (e) { console.log(e) }"
+  const h2 = "try { b() } catch (e) { console.error(e) }"
+  const h3 = "try { c() } catch (e) { console.warn(e) }"
+  const proper = "try { d() } catch (e) { console.error(e); throw e }"
+  const diffFindings = (postLines, operations, header) => {
+    const diffWork = mkdtempSync(join(tmpdir(), "slop-gate-p7uhd-"))
+    mkdirSync(join(diffWork, "src"), { recursive: true })
+    writeFileSync(join(diffWork, "src", "a.js"), postLines.join("\n") + "\n")
+    const diffText = ["diff --git a/src/a.js b/src/a.js", "--- a/src/a.js", "+++ b/src/a.js", header, ...operations, ""].join("\n")
+    return checkIntegrityDiff(diffText, diffWork).filter((f) => f.rule === "integrity/uniformly-hollow-handlers")
+  }
+  const appendTransition = diffFindings([h1, h2, h3], [` ${h1}`, ` ${h2}`, `+${h3}`], "@@ -1,2 +1,3 @@")
+  const alreadyUniform = diffFindings(
+    [h1, h2, h3, "try { d() } catch (e) { console.trace(e) }"],
+    [` ${h1}`, ` ${h2}`, ` ${h3}`, "+try { d() } catch (e) { console.trace(e) }"],
+    "@@ -1,3 +1,4 @@",
+  )
+  const deletionTransition = diffFindings([h1, h2, h3], [` ${h1}`, ` ${h2}`, ` ${h3}`, `-${proper}`], "@@ -1,4 +1,3 @@")
+  const zeroWork = mkdtempSync(join(tmpdir(), "slop-gate-p7uhd0-"))
+  mkdirSync(join(zeroWork, "src"), { recursive: true })
+  writeFileSync(join(zeroWork, "src", "a.js"), [h1, h2, h3].join("\n") + "\n")
+  const zeroContextText = [
+    "diff --git a/src/a.js b/src/a.js",
+    "--- a/src/a.js",
+    "+++ b/src/a.js",
+    "@@ -1 +0,0 @@",
+    `-${proper}`,
+    "@@ -3,0 +3 @@",
+    `+${h3}`,
+    "",
+  ].join("\n")
+  const zeroContextTransition = checkIntegrityDiff(zeroContextText, zeroWork).filter((f) => f.rule === "integrity/uniformly-hollow-handlers")
+  check(
+    "p7-uniform-hollow-diff: false→true transition ловится и при добавлении третьего handler, и при удалении lone proper; уже-равномерный файл не шумит",
+    appendTransition.length === 1 &&
+      appendTransition[0].lineNo === 3 &&
+      deletionTransition.length === 1 &&
+      zeroContextTransition.length === 1 &&
+      zeroContextTransition[0].lineNo === 3 &&
+      alreadyUniform.length === 0,
+    JSON.stringify({ appendTransition, alreadyUniform, deletionTransition, zeroContextTransition }),
   )
 
   const work = mkdtempSync(join(tmpdir(), "slop-gate-p7uh-"))

@@ -34,9 +34,17 @@ export function bodyIsOnlyLogs(body, callRe) {
   return stmts.every((stmt) => logCallOnly(stmt, callRe))
 }
 
-// structural parse of a .catch() callback: pointfree console refs and arrow forms analyzable, opaque refs excluded
+// structural .catch() callback parse: pointfree console refs and transparent functions analyzable, opaque refs excluded
 export function parsePromiseCatchInner(inner) {
   if (/^\s*console\.(?:log|debug|info|warn|error|trace)\s*$/.test(inner)) return { type: "pointfree-log" }
+  const fn = /^\s*(?:async\s+)?function(?:\s+[A-Za-z_$][\w$]*)?\s*\([^()]*\)\s*/.exec(inner)
+  if (fn !== null) {
+    const rest = inner.slice(fn[0].length).trim()
+    if (!rest.startsWith("{")) return null
+    const bodyClose = matchBraceText(rest, 0)
+    if (bodyClose === -1 || rest.slice(bodyClose + 1).trim() !== "") return null
+    return { type: "function-block", body: rest.slice(1, bodyClose) }
+  }
   const arrow = /^\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(inner)
   if (arrow === null) return null
   const rest = inner.slice(arrow[0].length).trim()
@@ -52,7 +60,7 @@ export function parsePromiseCatchInner(inner) {
 function promiseStrictlyLogs(parsed) {
   if (parsed === null) return false
   if (parsed.type === "pointfree-log") return true
-  if (parsed.type === "arrow-block") return bodyIsOnlyLogs(parsed.body, CF_LOG_CALL_RE)
+  if (parsed.type === "arrow-block" || parsed.type === "function-block") return bodyIsOnlyLogs(parsed.body, CF_LOG_CALL_RE)
   return logCallOnly(parsed.expr, CF_LOG_CALL_RE)
 }
 
@@ -74,7 +82,20 @@ export function scanCfamilyCatches(lines, stringMark = null) {
     }
     return lo
   }
+  const colOf = (offset, line) => offset - lineStarts[line]
   const catches = []
+  const pushCatch = (openOffset, closeOffset, block, promiseInner) => {
+    const openIdx = lineOf(openOffset)
+    const closeIdx = lineOf(closeOffset)
+    catches.push({
+      openIdx,
+      closeIdx,
+      startCol: colOf(openOffset, openIdx),
+      endCol: colOf(closeOffset, closeIdx),
+      block,
+      promiseInner,
+    })
+  }
   const re = /\bcatch\b/g
   let m
   while ((m = re.exec(text)) !== null) {
@@ -83,12 +104,7 @@ export function scanCfamilyCatches(lines, stringMark = null) {
       if (text[pos] !== "(") continue
       const closeParen = matchParenText(text, pos)
       if (closeParen === -1) continue
-      catches.push({
-        openIdx: lineOf(m.index),
-        closeIdx: lineOf(closeParen),
-        block: null,
-        promiseInner: text.slice(pos + 1, closeParen),
-      })
+      pushCatch(m.index, closeParen, null, text.slice(pos + 1, closeParen))
       continue
     }
     let pos = skipWs(text, m.index + 5)
@@ -100,13 +116,24 @@ export function scanCfamilyCatches(lines, stringMark = null) {
     if (text[pos] !== "{") continue
     const close = matchBraceText(text, pos)
     if (close === -1) continue
-    catches.push({
-      openIdx: lineOf(m.index),
-      closeIdx: lineOf(close),
-      block: text.slice(pos + 1, close),
-      promiseInner: null,
-    })
+    pushCatch(m.index, close, text.slice(pos + 1, close), null)
   }
+  const rankOnLine = (items, key, colKey, rankKey, countKey) => {
+    const groups = new Map()
+    for (const item of items) {
+      const line = item[key]
+      if (!groups.has(line)) groups.set(line, [])
+      groups.get(line).push(item)
+    }
+    for (const group of groups.values()) {
+      group.sort((a, b) => a[colKey] - b[colKey]).forEach((item, index) => {
+        item[rankKey] = index
+        item[countKey] = group.length
+      })
+    }
+  }
+  rankOnLine(catches, "openIdx", "startCol", "startRankOnLine", "startCountOnLine")
+  rankOnLine(catches, "closeIdx", "endCol", "endRankOnLine", "endCountOnLine")
   return catches
 }
 
@@ -141,7 +168,7 @@ export function analyzeCfamilyCatchOnlyLogs(lines, isDocumented) {
     const strict =
       c.block !== null ? bodyIsOnlyLogs(c.block, CF_LOG_CALL_RE) : promiseStrictlyLogs(parsePromiseCatchInner(c.promiseInner))
     if (!strict) continue
-    if (isDocumented(c.openIdx, c.closeIdx)) continue
+    if (isDocumented(c.openIdx, c.closeIdx, c)) continue
     if (hits.has(c.openIdx)) continue
     hits.set(
       c.openIdx,

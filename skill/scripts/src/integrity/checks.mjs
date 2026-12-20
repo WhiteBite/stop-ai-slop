@@ -14,7 +14,7 @@ import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 import { analyzeGoLogContinues } from "./go-log-continue.mjs"
 import { analyzeCfamilyCatchOnlyLogs, analyzePyCatchOnlyLogs } from "./catch-only-log.mjs"
-import { enumerateCfamilyHandlers, enumeratePyHandlers, uniformHollowHit } from "./uniform-hollow.mjs"
+import { uniformHollowDiffState, uniformHollowState, uniformHunkImageLines, uniformPreimageLines } from "./uniform-hollow.mjs"
 import { extractInlineComment, goLogBlockDocumented } from "./justification.mjs"
 import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
 import { RULE_BY_ID, DIRECTIVE_ONLY_RULE_IDS } from "../rules.mjs"
@@ -23,7 +23,9 @@ import { DIFF_ONLY_RULE_IDS } from "../runtime/harness-rules.mjs"
 
 
 export const TEST_FILE_RE =
-  /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|Test|Spec)\.[^./]+$|(?:^|\/)tests?_[^/]+\.py$/i
+  /(?:^|\/)(?:tests?|__tests__|spec|specs|selftest)\/|(?:\.test|\.spec|_test|_spec|-test|-spec)\.[^./]+$|(?:^|\/)tests?_[^/]+\.py$/i
+
+const TEST_FILE_CAMEL_RE = /(?:^|\/)(?:(?:test|spec)|[^/]*(?:Test|Spec))\.[^./]+$/
 
 
 export const GUARDRAIL_LINE_RE = /\b(?:stop-ai-slop|never|do\s+not|must\s+not|forbidden|required|prohibited|always\s+run|не\s+удаля|запрещ)\b/i
@@ -168,7 +170,8 @@ export const PY_EXT_RE = /\.pyi?$/i
 export const GO_EXT_RE = /\.go$/i
 
 export function isTestFile(rel) {
-  return TEST_FILE_RE.test(String(rel).replaceAll("\\", "/"))
+  const norm = String(rel).replaceAll("\\", "/")
+  return TEST_FILE_RE.test(norm) || TEST_FILE_CAMEL_RE.test(norm)
 }
 
 
@@ -437,7 +440,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     }
   }
   const bareAt = (j) => bareCode(lines, kinds, j, profile)
-  const justificationAt = (openIdx, closeIdx) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile)
+  const justificationAt = (openIdx, closeIdx, span = null) => goLogBlockDocumented(lines, kinds, openIdx, closeIdx, profile, span)
   const goLogContinueHits = goFile
     ? analyzeGoLogContinues(lines, kinds, justificationAt)
     : new Map()
@@ -450,12 +453,32 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
   }
 
   // test files excluded: error-injection tests stub every failure path with uniform empty handlers by design (mongoose tracing.test.js census)
-  const uniformHollow =
-    !testFile && cfamilyFile
-      ? uniformHollowHit(enumerateCfamilyHandlers(lines), justificationAt)
-      : !testFile && pyFile && !pyiFile
-        ? uniformHollowHit(enumeratePyHandlers(lines, kinds, bareAt), justificationAt)
-        : null
+  const uniformInScope = !testFile && (cfamilyFile || (pyFile && !pyiFile))
+  const uniformLines = Array.isArray(opts.uniformLines) ? opts.uniformLines : lines
+  const uniformHollow = uniformInScope ? uniformHollowState(uniformLines, cfamilyFile, classify, profile) : null
+  const uniformAllowedLines = opts.uniformAllowedLines instanceof Set ? opts.uniformAllowedLines : allowedLines
+  const preImageLines = Array.isArray(opts.preLines) ? opts.preLines : null
+  const preImageKnown = uniformInScope && preImageLines !== null
+  const preUniformHollow = preImageKnown ? uniformHollowState(preImageLines, cfamilyFile, classify, profile) : null
+  const { transition: uniformTransition, mayEmit: uniformMayEmit, anchorIdx: uniformAnchorIdx } = uniformHollowDiffState(
+    uniformHollow,
+    preUniformHollow,
+    preImageKnown,
+    uniformAllowedLines,
+  )
+
+  const pushUniformHollow = (i) => {
+    if (isSuppressed(i, "integrity/uniformly-hollow-handlers")) return
+    findings.push({
+      rel: normRel,
+      rule: "integrity/uniformly-hollow-handlers",
+      severity: "warning",
+      lineNo: i + 1,
+      lines: [uniformLines[i] ?? lines[i] ?? ""],
+      reason: `${uniformHollow.undocumented} undocumented of ${uniformHollow.total} error handlers in this file are uniformly hollow (empty or log-only)`,
+    })
+  }
+  if (uniformTransition && uniformAnchorIdx !== null) pushUniformHollow(uniformAnchorIdx)
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1
@@ -549,16 +572,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       })
     }
 
-    if (uniformHollow !== null && uniformHollow.line === i && !isSuppressed(i, "integrity/uniformly-hollow-handlers")) {
-      findings.push({
-        rel: normRel,
-        rule: "integrity/uniformly-hollow-handlers",
-        severity: "warning",
-        lineNo,
-        lines: [raw],
-        reason: `all ${uniformHollow.total} error handlers in this file are uniformly hollow (empty or log-only)`,
-      })
-    }
+    if (!uniformTransition && uniformMayEmit && uniformAnchorIdx === i) pushUniformHollow(i)
 
     if (
       isCode &&
@@ -725,11 +739,13 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
 export function parseDiffChanges(diffText) {
   const files = new Map()
   let cur = null
+  let curHunk = null
   let inHunk = false
   let newLine = 0
   for (const raw of String(diffText).split("\n")) {
     if (raw.startsWith("diff --git ")) {
-      cur = { rel: null, oldRel: null, isNew: false, isDeleted: false, added: [], removed: [] }
+      cur = { rel: null, oldRel: null, isNew: false, isDeleted: false, added: [], removed: [], hunks: [] }
+      curHunk = null
       inHunk = false
       continue
     }
@@ -747,19 +763,29 @@ export function parseDiffChanges(diffText) {
       continue
     }
     if (raw.startsWith("@@ ")) {
-      const m = /\+(\d+)/.exec(raw)
-      newLine = m === null ? 1 : Number(m[1])
+      const m = /-(\d+)(?:,\d+)?\s+\+(\d+)/.exec(raw)
+      newLine = m === null ? 1 : Number(m[2])
+      curHunk = m === null ? null : { oldStart: Number(m[1]), newStart: Number(m[2]), oldLines: [], newLines: [] }
+      if (curHunk !== null) cur.hunks.push(curHunk)
       inHunk = true
       continue
     }
     if (!inHunk || cur.rel === null) continue
     if (raw.startsWith("+")) {
-      cur.added.push({ lineNo: newLine, text: raw.slice(1).replace(/\r$/, "") })
+      const text = raw.slice(1).replace(/\r$/, "")
+      cur.added.push({ lineNo: newLine, text })
+      curHunk?.newLines.push(text)
       newLine++
     } else if (raw.startsWith("-")) {
       cur.removed.push({ text: raw.slice(1).replace(/\r$/, "") })
+      curHunk?.oldLines.push(raw.slice(1).replace(/\r$/, ""))
     } else if (!raw.startsWith("\\")) {
-      newLine++
+      if (raw !== "") {
+        const text = raw.startsWith(" ") ? raw.slice(1).replace(/\r$/, "") : raw.replace(/\r$/, "")
+        curHunk?.oldLines.push(text)
+        curHunk?.newLines.push(text)
+        newLine++
+      }
     }
   }
   return files
@@ -918,7 +944,16 @@ export function checkIntegrityDiff(diffText, root, opts = {}) {
     if (!supplyTarget && isGeneratedFile(rel, text, genCtx)) continue
     const lines = disk !== null ? disk.replaceAll("\r\n", "\n").split("\n") : entry.added.map((a) => a.text)
     const onlyLines = disk !== null ? new Set(entry.added.map((a) => a.lineNo)) : null
-    findings.push(...checkIntegrityFile(rel, lines, { onlyLines }))
+    const uniformLines = disk !== null ? lines : uniformHunkImageLines(entry, "new")
+    const uniformPreLines = disk !== null ? uniformPreimageLines(entry, lines) : uniformHunkImageLines(entry, "old")
+    findings.push(
+      ...checkIntegrityFile(rel, lines, {
+        onlyLines,
+        preLines: uniformPreLines,
+        uniformLines,
+        uniformAllowedLines: new Set(entry.added.map((a) => a.lineNo)),
+      }),
+    )
   }
 
   if (touchedHarness.length > 0 && touchedProd.length > 0) {
