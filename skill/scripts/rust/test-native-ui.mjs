@@ -48,14 +48,14 @@ materialize({
   }
   writeFileSync(join(dir, "tokens.json"), '{"colors":{"text":"#222","bg":{"$value":"white"}},"2":"#111","1":"#222"}')
   for (const format of formats) compare(dir, ["--ui", ".", "--format", format], `JSON tokens/${format}`)
-  writeFileSync(join(dir, "tokens.json"), "invalid JSON")
-  const invalid = run(candidate, ["--ui"], dir)
-  if (invalid.status !== 2 || !invalid.stderr.includes("tokens.json")) throw new Error("malformed JSON tokens must fail closed")
-  checks++
-  writeFileSync(join(dir, "tokens.json"), String.raw`{"color":"\ud800"}`)
-  const unsupported = run(candidate, ["--ui"], dir)
-  if (unsupported.status !== 2 || !unsupported.stderr.includes("tokens.json")) throw new Error("unsupported JSON surrogate must fail closed")
-  checks++
+  // unparseable tokens degrade to the ui/token-file-unparseable advisory by design; only the embedded parser error text differs between JS and Rust
+  for (const [content, label] of [["invalid JSON", "malformed"], [String.raw`{"color":"\ud800"}`, "surrogate"]]) {
+    writeFileSync(join(dir, "tokens.json"), content)
+    const actual = run(candidate, ["--ui"], dir)
+    const reference = run(process.execPath, [nodeCli, "--ui"], dir)
+    if (actual.status !== reference.status || !actual.stdout.includes("ui/token-file-unparseable") || !reference.stdout.includes("ui/token-file-unparseable")) throw new Error(`${label} JSON tokens must degrade to the advisory in both implementations`)
+    checks++
+  }
 })
 materialize({ "app.css": ".x { color: #999; background: #fff; }\n", "untouched.html": "<html><img></html>\n" }, (dir) => {
   for (const args of [["init", "-q"], ["config", "user.email", "test@example.org"], ["config", "user.name", "Test"], ["add", "."], ["commit", "-qm", "initial"]]) {
