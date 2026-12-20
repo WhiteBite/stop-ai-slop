@@ -324,9 +324,7 @@ fn allowed_tokens(line: &str) -> Option<HashSet<String>> {
         .split(|c| js_whitespace(c) || c == ',')
         .filter(|s| !s.is_empty())
     {
-        if token == "*" {
-            ids.insert(token.to_owned());
-        } else if valid_rule_id(token) && known_rule(token) {
+        if token == "*" || (valid_rule_id(token) && known_rule(token)) {
             ids.insert(token.to_owned());
         } else {
             return None;
@@ -925,8 +923,8 @@ fn is_eyebrow(attrs: &str) -> bool {
 
 fn starts_like_icon_content(following: &str) -> bool {
     let trimmed = following.trim_start();
-    if trimmed.starts_with("<svg") {
-        return trimmed[4..]
+    if let Some(rest) = trimmed.strip_prefix("<svg") {
+        return rest
             .chars()
             .next()
             .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));

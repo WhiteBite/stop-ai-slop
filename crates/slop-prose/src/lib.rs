@@ -126,9 +126,7 @@ local!(shape_issue_ref, r"#\d+\b");
 local!(shape_bold_label, r"^\s*[-*+]\s+\*\*[^*\n]{1,70}:\*\*");
 local!(shape_checkbox, r"^\s*[-*+]\s+\[[ xX]\]\s+");
 local!(shape_bullet_body, r"^\s*(?:(?:[-*+])|(?:\d+[.)]))\s+(.*)$");
-local!(shape_numbered, r"^\s*\d+[.)]");
 local!(shape_terminal, r#"[.!?]["'`)\]]*\s*$"#);
-local!(shape_contraction, r"\b\w+(?:n't|'(?:re|ve|ll|d|m|s|t))\b");
 
 macro_rules! local_flags {
     ($name:ident, $source:literal, $flags:literal) => {
@@ -685,7 +683,6 @@ struct ShapeRow<'a> {
 }
 
 struct ShapeBullet {
-    numbered: bool,
     checkbox: bool,
     bold_label: bool,
     words: usize,
@@ -714,7 +711,7 @@ fn strip_shape_attribution_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
 }
 
 fn blank_shape_frontmatter_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
-    if lines.first().map_or(true, |line| js_trim(line) != "---") {
+    if lines.first().is_none_or(|line| js_trim(line) != "---") {
         return lines.to_vec();
     }
     let end = lines
@@ -727,7 +724,7 @@ fn blank_shape_frontmatter_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
         .iter()
         .enumerate()
         .map(|(idx, line)| {
-            if end.map_or(true, |cut| idx <= cut) {
+            if end.is_none_or(|cut| idx <= cut) {
                 ""
             } else {
                 *line
@@ -823,24 +820,17 @@ fn shape_density(count: usize, words: usize) -> f64 {
 
 struct ShapeFeatures {
     words: usize,
-    heading_count: usize,
     canonical_pr_heading_count: usize,
     bullet_count: usize,
-    bullet_line_ratio: f64,
-    heading_line_ratio: f64,
-    table_line_ratio: f64,
     scaffold_ratio: f64,
     bold_label_bullet_ratio: f64,
     bullet_terminal_period_ratio: f64,
     bullet_mean_words: f64,
     bullet_parallel_start_ratio: f64,
-    numbered_bullet_ratio: f64,
     colon_density: f64,
     semicolon_density: f64,
     specificity_density: f64,
-    evidence_noun_density: f64,
     pronoun_density: f64,
-    contraction_density: f64,
     first_shape_line: usize,
     canonical_heading_line: usize,
 }
@@ -871,7 +861,6 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
         let text = shape_markdown_text(&body);
         let tokens = shape_words(&text);
         bullets.push(ShapeBullet {
-            numbered: matches(shape_numbered(), raw),
             checkbox: matches(shape_checkbox(), raw),
             bold_label: matches(shape_bold_label(), raw),
             words: tokens.len(),
@@ -902,7 +891,7 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
             !first.is_empty()
                 && first.chars().all(|ch| ch.is_ascii_digit())
                 && parts.next().is_none()
-                && second.map_or(true, |part| {
+                && second.is_none_or(|part| {
                     !part.is_empty() && part.chars().all(|ch| ch.is_ascii_digit())
                 })
         })
@@ -920,20 +909,6 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
     };
     let first_person = count_token(&["i", "we", "me", "my", "mine", "our", "ours", "us"]);
     let second_person = count_token(&["you", "your", "yours", "yourself"]);
-    let contractions = count_matches(shape_contraction(), &natural_text.to_lowercase());
-    let evidence_nouns = count_token(&[
-        "evidence",
-        "measured",
-        "measurement",
-        "exact",
-        "exactly",
-        "locally",
-        "reproducible",
-        "inventory",
-        "ratchet",
-        "boundary",
-        "boundaries",
-    ]);
     let canonical_names = [
         "summary",
         "what",
@@ -985,12 +960,8 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
     let first_canonical = headings.iter().find(|(_, text)| canonical_match(text));
     ShapeFeatures {
         words,
-        heading_count,
         canonical_pr_heading_count,
         bullet_count,
-        bullet_line_ratio,
-        heading_line_ratio,
-        table_line_ratio,
         scaffold_ratio: heading_line_ratio + bullet_line_ratio + table_line_ratio,
         bold_label_bullet_ratio: if non_checkbox.is_empty() {
             0.0
@@ -1013,17 +984,10 @@ fn compute_shape_features(input_lines: &[&str]) -> ShapeFeatures {
         } else {
             max_bullet_start as f64 / non_checkbox.len() as f64
         },
-        numbered_bullet_ratio: if bullet_count == 0 {
-            0.0
-        } else {
-            bullets.iter().filter(|bullet| bullet.numbered).count() as f64 / bullet_count as f64
-        },
         colon_density: shape_density(natural_text.matches(':').count(), words),
         semicolon_density: shape_density(natural_text.matches(';').count(), words),
         specificity_density: shape_density(specificity_count, words),
-        evidence_noun_density: shape_density(evidence_nouns, words),
         pronoun_density: shape_density(first_person + second_person, words),
-        contraction_density: shape_density(contractions, words),
         first_shape_line: first_structural.map_or(0, |row| row.idx),
         canonical_heading_line: first_canonical.map_or_else(
             || first_structural.map_or(0, |row| row.idx),
@@ -1433,7 +1397,7 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
     };
     let commit_artifact_line = |i: usize, line: &str| {
         !opts.commit_message
-            || (scissors.map_or(true, |cut| i < cut) && !js_trim(line).starts_with('#'))
+            || (scissors.is_none_or(|cut| i < cut) && !js_trim(line).starts_with('#'))
     };
     for (i, raw) in lines.iter().enumerate() {
         let trimmed = js_trim(raw);
@@ -1696,7 +1660,8 @@ pub fn check_prose_text(rel: &str, text: &str, opts: &Options<'_>) -> Vec<Findin
             );
         }
     }
-    if !(opts.pr_body || opts.commit_message)
+    if !opts.pr_body
+        && !opts.commit_message
         && matches(doc_shape_file(), &rel)
         && !is_changelog
         && !matches(doc_shape_template(), &rel)

@@ -346,10 +346,8 @@ fn prose_line_fix(line: &str, finding: &Finding) -> Option<String> {
         }
     }
     // citation tokens and copy wrappers carry attribution, so their removal stays agent-tier
-    if finding.rule == "prose/ai-fingerprint" {
-        if tag == "ai-referrer-url" {
-            return strip_ai_referrers(line);
-        }
+    if finding.rule == "prose/ai-fingerprint" && tag == "ai-referrer-url" {
+        return strip_ai_referrers(line);
     }
     None
 }

@@ -1544,7 +1544,7 @@ fn valid_selector(value: Option<&Value>) -> bool {
     value.is_none_or(|value| value.as_str().is_some_and(|text| utf16_len(text) <= 256))
 }
 
-fn bounded_str<'a>(value: Option<&'a Value>, max: usize) -> Option<&'a str> {
+fn bounded_str(value: Option<&Value>, max: usize) -> Option<&str> {
     value
         .and_then(Value::as_str)
         .filter(|text| utf16_len(text) <= max)
@@ -2134,7 +2134,7 @@ fn valid_scroll_result(value: &Value) -> bool {
     let scroll_valid = object
         .get("maxScroll")
         .and_then(Value::as_f64)
-        .is_some_and(|scroll| scroll.is_finite() && scroll >= 0.0 && scroll <= 10000000.0);
+        .is_some_and(|scroll| scroll.is_finite() && (0.0..=10000000.0).contains(&scroll));
     steps_valid && scroll_valid
 }
 
