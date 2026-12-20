@@ -74,9 +74,27 @@ pub(crate) fn resolve_intermediate(path: &Path) -> PathBuf {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    match fs::canonicalize(parent) {
-        Ok(canonical) => canonical.join(name),
-        Err(_) => path.to_path_buf(),
+    let mut missing = vec![name.to_os_string()];
+    let mut current = parent.to_path_buf();
+    loop {
+        match fs::canonicalize(&current) {
+            Ok(mut canonical) => {
+                for part in missing.iter().rev() {
+                    canonical.push(part);
+                }
+                return canonical;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let Some(part) = current.file_name() else {
+                    return path.to_path_buf();
+                };
+                missing.push(part.to_os_string());
+                if !current.pop() {
+                    return path.to_path_buf();
+                }
+            }
+            Err(_) => return path.to_path_buf(),
+        }
     }
 }
 
@@ -552,6 +570,9 @@ mod windows_tests {
         assert!(require_existing_path(&link).is_err());
         // Intermediate junction components resolve to their target; only final-component reparse points stay rejected.
         assert!(read_optional(&link.join("missing")).unwrap().is_none());
+        assert!(read_optional(&link.join("missing-dir").join("missing"))
+            .unwrap()
+            .is_none());
         let inner = target.join("inner");
         fs::write(&inner, b"inner").unwrap();
         assert_eq!(
