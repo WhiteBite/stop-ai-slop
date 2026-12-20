@@ -36,6 +36,28 @@ const POSITIVES = {
   directusTrailingCommaOneArg: ["const results = await this.knex.raw(",
     "  `SELECT COUNT(*) AS ct FROM pragma_table_xinfo('${table}') WHERE name = '${column}'`,",
     ")"],
+  returnKeywordNotTag: ["function f(id) {", "  return `SELECT * FROM users WHERE id = ${id}`", "}"],
+  throwKeywordNotTag: ["function f(id) {", "  throw `SELECT * FROM users WHERE id = ${id}`", "}"],
+  typeofKeywordNotTag: ["const q = typeof `SELECT * FROM t WHERE x = ${x}`"],
+  caseKeywordNotTag: ["switch (x) {", "  case `SELECT * FROM t WHERE x = ${x}`:", "    break", "}"],
+  awaitKeywordNotTag: ["async function f(x) {", "  const r = await `SELECT * FROM t WHERE x = ${x}`", "}"],
+  commentEscapeNotWrapped: ["const q = `SELECT * FROM users WHERE id = ${id /* escape(x) */}`"],
+  plusEscapeNotWrapped: ["const q = `SELECT * FROM users WHERE id = ${id + escape(dummy)}`"],
+  ternaryEscapeNotWrapped: ["const q = `SELECT * FROM t WHERE x = ${cond ? escape(a) : b}`"],
+  commaSeqEscapeNotWrapped: ["const q = `SELECT * FROM t WHERE x = ${(a, escape(b))}`"],
+  escapeTrailingCallChain: ["const q = `SELECT * FROM t WHERE x = ${escape(x).trim()}`"],
+  rawCommentInterleaved: ["const r = sql`SELECT * FROM t WHERE x = ${sql.raw/*c*/(x)}`"],
+  rawNewlineBeforeDot: ["const r = sql`SELECT * FROM t WHERE x = ${sql", "  .raw(x)}`"],
+  trailingCommaCommentBeforeCloser: ["this.knex.raw(", "  `SELECT * FROM t WHERE x = ${x}`, // trailing", ")"],
+  trailingCommaBlockCommentCloser: ["this.knex.raw(", "  `SELECT * FROM t WHERE x = ${x}`, /* args */", ")"],
+  dashDashInsideSqlString: ["const q = `SELECT * FROM t WHERE note = 'a--b' AND x = ${x}`"],
+  nestedBlockCommentQmark: ["const q = `SELECT * FROM t /* x /* y */ ? z */ WHERE x = ${x}`"],
+  namedPlaceholderInsideString: ["const q = `SELECT * FROM t WHERE note = 'error :name' AND x = ${x}`"],
+  dollarPlaceholderInsideString: ["const q = `SELECT * FROM t WHERE note = '$1 coupon' AND x = ${x}`"],
+  stringRawTagNeverBinds: ["const q = String.raw`SELECT * FROM users WHERE id = ${id}`"],
+  sqlRawTagNeverBinds: ["const q = sql.raw`SELECT * FROM users WHERE id = ${id}`"],
+  oneLineTagNeverBinds: ["const q = oneLine`SELECT * FROM users WHERE id = ${id}`"],
+  stripMarginTagNeverBinds: ["const q = stripMargin`SELECT * FROM users WHERE id = ${id}`"],
 }
 
 const NEGATIVES = {
@@ -62,6 +84,14 @@ const NEGATIVES = {
   inQuotedString: ['const s = "`SELECT * FROM t WHERE x = ${y}`"'],
   suppressNextLine: ["// stop-ai-slop-ignore-next-line integrity/sql-interpolation -- table name validated against the migration allowlist",
     "const q = `SELECT * FROM users WHERE id = ${id}`"],
+  optChainEscapeWrapped: ["const q = `SELECT * FROM t WHERE x = ${db.escape?.(x)}`"],
+  computedMemberEscapeWrapped: ["const q = `SELECT * FROM t WHERE x = ${db[\"escape\"](x)}`"],
+  commentInterleavedEscapeCallee: ["const q = `SELECT * FROM t WHERE x = ${db./*c*/escape(x)}`"],
+  escapeCommentTailWrapped: ["const q = `SELECT * FROM t WHERE x = ${escape(x) /* driver-level escape */}`"],
+  returnTaggedSqlStaysSafe: ["function f(id) {", "  return sql`SELECT * FROM users WHERE id = ${id}`", "}"],
+  placeholderAfterStringLiteral: ["db.query(`SELECT * FROM t WHERE n = 'a' AND id = ? AND x = ${x}`)"],
+  namedPlaceholderReal: ["db.query(`SELECT * FROM t WHERE note = 'x' AND id = :id AND x = ${x}`)"],
+  sqlFragmentWrappedMemberChain: ["const q = `SELECT ${this.fragments.select.sql} FROM t`"],
 }
 
 const relFor = () => "src/a.js"
@@ -86,6 +116,19 @@ export default async function ({ check, runCli }) {
     "p7-sql-interpolation: diff-режим re-anchors на первую добавленную строку внутри template span",
     diffHits.length === 1 && diffHits[0].lineNo === 3,
     `hits: ${diffHits.length} lineNo: ${diffHits[0]?.lineNo}`,
+  )
+
+  const suppressedSpan = [
+    "// stop-ai-slop-ignore-next-line integrity/sql-interpolation -- table name validated against the migration allowlist",
+    "const q = `SELECT *",
+    "  FROM users",
+    "  WHERE id = ${id}`",
+  ]
+  const suppressedDiffHits = checkIntegrityFile(relFor(), suppressedSpan, { onlyLines: new Set([3]) }).filter((f) => f.rule === "integrity/sql-interpolation")
+  check(
+    "p7-sql-interpolation: suppression на opener-line действует при diff re-anchor на interior line",
+    suppressedDiffHits.length === 0,
+    `hits: ${suppressedDiffHits.length}`,
   )
 
   const testFileHits = findingsFor("src/a.test.js", POSITIVES.basicUpper)

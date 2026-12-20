@@ -24,6 +24,13 @@ const POSITIVES = {
   prDefaultBranch: ["jobs:", "  x:", "    steps:", "      - run: echo ${{ github.event.pull_request.head.repo.default_branch }}"],
   reviewComment: ["jobs:", "  x:", "    steps:", "      - run: echo ${{ github.event.review_comment.body }}"],
   labelName: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.label.name }}\""],
+  commitsAuthorEmail: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.commits[0].author.email }}\""],
+  committerVariant: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.head_commit.committer.name }}\""],
+  workflowRunHeadCommit: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.workflow_run.head_commit.message }}\""],
+  objectFilterBracketStar: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.commits[*].message }}\""],
+  objectFilterEventStar: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.*.body }}\""],
+  whitespaceEvasion: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github . event . issue . title }}\""],
+  comparisonConservative: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ github.event.issue.title == 'x' }}\""],
   hackerbotClawShape: [
     "on: pull_request_target",
     "jobs:",
@@ -57,6 +64,20 @@ const NEGATIVES = {
   suppressFile: ["# stop-ai-slop-ignore-file infra/gha-template-injection -- audited sink writes inert data only", "jobs:", "  x:", "    steps:", "      - run: echo ${{ github.head_ref }}"],
   matrixValue: ["jobs:", "  x:", "    steps:", "      - run: echo ${{ matrix.os }}"],
   otherJobsKeys: ["jobs:", "  x:", "    outputs:", "      out: ${{ github.head_ref }}", "    steps:", "      - run: echo hi"],
+  containsWrappedBoolean: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ contains(github.event.issue.title, 'bug') }}\""],
+  startsWithWrappedBoolean: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ startsWith(github.event.pull_request.head.ref, 'release/') }}\""],
+  endsWithWrappedBoolean: ["jobs:", "  x:", "    steps:", "      - run: echo \"${{ endsWith(github.head_ref, '-hotfix') }}\""],
+  inlineCommentOnlyExpression: ["jobs:", "  x:", "    steps:", "      - run: echo hi # example: ${{ github.event.issue.title }}"],
+  embeddedYamlInNonSinkScalar: [
+    "jobs:",
+    "  x:",
+    "    steps:",
+    "      - uses: some/action@v1",
+    "        with:",
+    "          message: |",
+    "            example workflow:",
+    "            - run: echo ${{ github.event.issue.title }}",
+  ],
 }
 
 const DIFF_SUPPRESSION = {

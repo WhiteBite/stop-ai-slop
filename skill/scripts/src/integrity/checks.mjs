@@ -455,13 +455,13 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
 
   // test files excluded: fixture/seed builders interpolate test-controlled values by design
   const sqlInterpolationHits = jsTsFile && !testFile ? analyzeSqlInterpolation(lines) : new Map()
-  // diff mode re-anchors to the first added line inside the template span — mid-template edits miss the opener
+  // diff mode re-anchors to the first added line inside the template span — mid-template edits miss the opener; origIdx is kept because suppression directives belong to the opener line, not the anchor
   if (allowedLines !== null) {
     for (const [startIdx, hit] of [...sqlInterpolationHits]) {
       sqlInterpolationHits.delete(startIdx)
       for (let j = startIdx; j <= hit.endIdx; j++) {
         if (allowedLines.has(j + 1)) {
-          sqlInterpolationHits.set(j, hit)
+          sqlInterpolationHits.set(j, { ...hit, origIdx: startIdx })
           break
         }
       }
@@ -588,7 +588,7 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
       })
     }
 
-    if (sqlInterpolationHits.has(i) && !isSuppressed(i, "integrity/sql-interpolation")) {
+    if (sqlInterpolationHits.has(i) && !isSuppressed(sqlInterpolationHits.get(i).origIdx ?? i, "integrity/sql-interpolation")) {
       findings.push({
         rel: normRel,
         rule: "integrity/sql-interpolation",

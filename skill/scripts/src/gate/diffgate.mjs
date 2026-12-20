@@ -13,7 +13,7 @@ import { loadMergedImportFindings } from "../ops/import.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { analyzeTestFiles, checkTestFile, emitTestCoverageWarning, isTestFilePath } from "../layers/test/checks.mjs"
-import { checkComposeObsoleteVersion, checkGhaTemplateInjection, isComposeFilePath, isGhaWorkflowPath } from "../layers/infra/checks.mjs"
+import { checkChmodWorldWritable, checkComposeObsoleteVersion, checkGhaTemplateInjection, isComposeFilePath, isDockerfilePath, isGhaWorkflowPath, isShellScriptPath, workflowShellLines } from "../layers/infra/checks.mjs"
 import { appendScanAudit, scanAuditEnabled } from "./audit.mjs"
 
 const DIRECTIVE_TOKEN = "stop-ai-slop-ignore-"
@@ -135,6 +135,11 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     }
     if (!generated && typeof disk === "string" && isGhaWorkflowPath(file)) {
       findings.push(...checkGhaTemplateInjection(file, disk, { onlyLines: addedLineNos }))
+      const shellLines = workflowShellLines(disk.replaceAll("\r\n", "\n").split("\n"))
+      findings.push(...checkChmodWorldWritable(file, disk, { onlyLines: addedLineNos, shellLines }))
+    }
+    if (!generated && typeof disk === "string" && !isGhaWorkflowPath(file) && !isComposeFilePath(file) && (isDockerfilePath(file) || isShellScriptPath(file))) {
+      findings.push(...checkChmodWorldWritable(file, disk, { onlyLines: addedLineNos }))
     }
     if (!generated) {
       for (const x of suppressed) {
