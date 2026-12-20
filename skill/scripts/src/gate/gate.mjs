@@ -261,17 +261,18 @@ export function evaluateEdit(tool, args, opts) {
       const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true).filter((v) => v.severity === "error") : []
       if (isUiFile(filePath) && !completeFiles.has(filePath)) unevaluatedFiles.push(filePath)
       const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath))
-      // pre-existing migration updates stay unevaluated: V4A deltas lack line numbers
+      // V4A updates cannot scope added lines, so reconstructed migration files scan in degraded whole-file mode.
+      const ddlText = completeFiles.get(filePath)
       const ddlErrors = destructiveDdlGateFindings(
         filePath,
-        typeof readDisk(root === null ? filePath : resolve(root, filePath)) === "string" ? null : completeFiles.get(filePath),
-        completeFiles.has(filePath) ? completeFiles.get(filePath).split("\n").map((_, i) => i + 1) : null,
+        ddlText,
+        typeof ddlText === "string" ? ddlText.split("\n").map((_, i) => i + 1) : null,
         root === null ? null : loadConfig(root),
       )
       const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors, ...ddlErrors]
       if (violations.length > 0) {
         const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root, disabled: opts?.disableBreaker })
-        groups.push({ filePath, violations: violations.map((v) => uiErrors.includes(v) ? v : { ...v, lineNo: null }), banner: breaker.tripped ? breaker.banner : "" })
+        groups.push({ filePath, violations: violations.map((v) => uiErrors.includes(v) || ddlErrors.includes(v) ? v : { ...v, lineNo: null }), banner: breaker.tripped ? breaker.banner : "" })
       } else {
         recordPass(filePath, { root, disabled: opts?.disableBreaker })
       }

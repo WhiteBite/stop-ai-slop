@@ -116,17 +116,18 @@ export function preToolPatch(ti, cwd, copilotNative = false) {
   for (const { filePath, added } of deltas) {
     const commentErrors = isCodePath(filePath) ? configFindings(root, filePath, added, true, config).filter((v) => v.severity === "error") : []
     const uiErrors = uiFloorGateFindings(root, filePath, completeFiles.get(filePath), config)
-    // pre-existing migration updates stay unevaluated: V4A deltas lack line numbers
+    // V4A updates cannot scope added lines, so reconstructed migration files scan in degraded whole-file mode.
+    const ddlText = completeFiles.get(filePath)
     const ddlErrors = destructiveDdlGateFindings(
       filePath,
-      typeof readDisk(resolve(root, filePath)) === "string" ? null : completeFiles.get(filePath),
-      completeFiles.has(filePath) ? completeFiles.get(filePath).split("\n").map((_, i) => i + 1) : null,
+      ddlText,
+      typeof ddlText === "string" ? ddlText.split("\n").map((_, i) => i + 1) : null,
       config,
     )
     const violations = [...commentErrors, ...preToolExtraErrors(filePath, added), ...uiErrors, ...ddlErrors]
     if (violations.length > 0) {
-      // V4A deltas lack line numbers; reconstructed UI findings already carry post-edit lines.
-      const msg = formatFindings(filePath, violations.map((v) => uiErrors.includes(v) ? v : { ...v, lineNo: null }), "slop-gate")
+      // V4A deltas lack line numbers; reconstructed UI and migration findings already carry post-edit lines.
+      const msg = formatFindings(filePath, violations.map((v) => uiErrors.includes(v) || ddlErrors.includes(v) ? v : { ...v, lineNo: null }), "slop-gate")
       const breaker = recordBlock(filePath, violations.map((v) => v.rule), { root })
       denyMessages.push(msg + (breaker.tripped ? "\n" + breaker.banner : ""))
     } else {

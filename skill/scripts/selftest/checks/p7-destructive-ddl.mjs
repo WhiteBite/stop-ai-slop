@@ -28,6 +28,20 @@ const POSITIVES = {
   weakJustification: { rel: RB, lines: ["# cleanup", "  def up", "    drop_table :users", "  end"] },
   topicalNoise: { rel: RB, lines: ["# drop table migration", "  def up", "    drop_table :users", "  end"] },
   blankBreaksJustification: { rel: RB, lines: ["# deprecated since v2.0 and the backfill finished so no production data remains", "", "  def up", "    drop_table :users", "  end"] },
+  railsChangeTableRemove: { rel: RB, lines: ["  def up", "    change_table :users do |t|", "      t.remove :legacy_token", "    end", "  end"] },
+  alembicDropConstraint: { rel: "alembic/versions/abc123_x.py", lines: ["def upgrade():", "    op.drop_constraint('uq_users_token', 'users')"] },
+  alembicDropIndex: { rel: "alembic/versions/abc123_x.py", lines: ["def upgrade():", "    op.drop_index('ix_users_token')"] },
+  knexDropTableIfExists: { rel: TS, lines: ["export async function up(knex) {", "  await knex.schema.dropTableIfExists('users')", "}"] },
+  typeormDropColumns: { rel: TS, lines: ["  public async up(queryRunner) {", "    await queryRunner.dropColumns('users', ['token'])", "  }"] },
+  typeormDropTables: { rel: TS, lines: ["  public async up(queryRunner) {", "    await queryRunner.dropTables(['users'])", "  }"] },
+  laravelSchemaDropCaseInsensitive: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  public function up() {", "    Schema::Drop('users');", "  }"] },
+  laravelDropColumnCaseInsensitive: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  public function up() {", "    Schema::table('users', function (Blueprint $table) {", "      $table->DropColumn('token');", "    });", "  }"] },
+  splitUpSql: { rel: "migrations/001_x.up.sql", lines: ["DROP TABLE users;"] },
+  typeormDownBeforeUp: { rel: TS, lines: ["export class X {", "  async down(queryRunner) {", "    await queryRunner.dropTable('x')", "  }", "  async up(queryRunner) {", "    await queryRunner.dropTable('y')", "  }", "}"] },
+  sequelizeDownBeforeUp: { rel: TS, lines: ["module.exports = {", "  down: async queryInterface => {", "    await queryInterface.dropTable('x')", "  },", "  up: async queryInterface => {", "    await queryInterface.dropTable('y')", "  }", "}"] },
+  gooseDownBeforeUp: { rel: "migrations/001_x.sql", lines: ["-- +goose Down", "DROP TABLE users;", "-- +goose Up", "DROP TABLE legacy_users;"] },
+  railsDownThenOutside: { rel: RB, lines: ["  def down", "    drop_table :a", "  end", "  drop_table :b"] },
+  multilineImportTrailingCall: { rel: TS, lines: ["import {", "  dropTable,", "} from './ddl-helpers'; dropTable('users')"] },
 }
 
 const NEGATIVES = {
@@ -44,6 +58,21 @@ const NEGATIVES = {
   justifiedRename: { rel: TS, lines: ["  // rename completed in the previous release, confirmed no production data reads the old table", "  await knex.schema.dropTable('legacy_users')"] },
   suppressLine: { rel: RB, lines: ["    drop_table :users # stop-ai-slop-ignore-line infra/destructive-ddl -- deprecated since v2, no production data, confirmed with ops"] },
   suppressFile: { rel: SQL, lines: ["-- stop-ai-slop-ignore-file infra/destructive-ddl -- data migration rebuild of the reporting schema, confirmed irreversible", 'DROP TABLE "Report";'] },
+  splitDownSql: { rel: "migrations/001_x.down.sql", lines: ["DROP TABLE users;"] },
+  gooseDownSection: { rel: "migrations/001_x.sql", lines: ["-- +goose Up", "CREATE TABLE users (id int);", "-- +goose Down", "DROP TABLE users;"] },
+  dbmateDownSection: { rel: "migrations/001_x.sql", lines: ["-- migrate:up", "CREATE TABLE users (id int);", "-- migrate:down", "DROP TABLE users;"] },
+  typeormNonAsyncDown: { rel: TS, lines: ["  public up(queryRunner) {", "    return queryRunner.createTable('x')", "  }", "  public down(queryRunner) {", "    return queryRunner.dropTable('x')", "  }"] },
+  laravelPlainDown: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  function up() {", "    Schema::create('users');", "  }", "  function down() {", "    Schema::dropIfExists('users');", "  }"] },
+  knexEsmConstDown: { rel: TS, lines: ["export const up = async (knex) => {", "  await knex.schema.createTable('users')", "}", "export const down = async (knex) => {", "  await knex.schema.dropTable('users')", "}"] },
+  knexEsmFunctionDown: { rel: TS, lines: ["export async function up(knex) {", "  await knex.schema.createTable('users')", "}", "export async function down(knex) {", "  await knex.schema.dropTable('users')", "}"] },
+  jsImportOnly: { rel: TS, lines: ["import { dropTable, dropColumn } from './ddl-helpers'", "export async function up(knex) {", "  await knex.schema.createTable('users')", "}"] },
+  requireOnly: { rel: TS, lines: ["const { dropTableIfExists } = require('./ddl-helpers')", "exports.up = function(knex) {", "  return knex.schema.createTable('users')", "}"] },
+  pythonImportOnly: { rel: "alembic/versions/abc123_x.py", lines: ["from alembic.op import drop_table", "def upgrade():", "    pass"] },
+  jsMultilineImportOnly: { rel: TS, lines: ["import {", "  dropTable,", "  dropColumn,", "} from './ddl-helpers'", "export async function up(knex) {", "  await knex.schema.createTable('users')", "}"] },
+  pythonMultilineImportOnly: { rel: "alembic/versions/abc123_x.py", lines: ["from alembic.op import (", "    drop_table,", ")", "def upgrade():", "    pass"] },
+  requireMultilineOnly: { rel: TS, lines: ["const {", "  dropTableIfExists,", "} = require('./ddl-helpers')", "exports.up = function(knex) {", "  return knex.schema.createTable('users')", "}"] },
+  phpHashJustification: { rel: "database/migrations/2024_01_01_000000_x.php", lines: ["  # deprecated since v2.3, no production data remains after the rename backfill finished", "  Schema::drop('users');"] },
+  railsTRemoveOutsideChangeTable: { rel: RB, lines: ["  def up", "    t = build_tracker", "    t.remove :legacy_token", "  end"] },
 }
 
 // diff-mode strictness: canonical directives suppress, reasonless ones never do
@@ -106,6 +135,21 @@ export default async function ({ check, selfPath }) {
     "p7-destructive-ddl-gate: justification в том же write освобождает (friction, не блок)",
     passed.blocked === false,
     `blocked=${passed.blocked}`,
+  )
+  writeFileSync(mig, ["class X < ActiveRecord::Migration[7.0]", "  def up", "    create_table :users", "  end", "end", ""].join("\n"))
+  const patchUpdate = "*** Begin Patch\n*** Update File: db/migrate/20240101_x.rb\n@@\n   def up\n+    drop_table :users\n*** End Patch\n"
+  const patchBlocked = evaluateEdit("apply_patch", { command: patchUpdate }, { root: dir })
+  check(
+    "p7-destructive-ddl-gate: apply_patch update существующей миграции сканируется degraded whole-file",
+    patchBlocked.blocked === true && patchBlocked.violations.some((v) => v.rule === "infra/destructive-ddl"),
+    `blocked=${patchBlocked.blocked} rules=${patchBlocked.violations.map((v) => v.rule).join(",")}`,
+  )
+  const patchJustifiedUpdate = "*** Begin Patch\n*** Update File: db/migrate/20240101_x.rb\n@@\n   def up\n+    # deprecated since v2.3, no production data remains after the rename backfill finished\n+    drop_table :users\n*** End Patch\n"
+  const patchPassed = evaluateEdit("apply_patch", { command: patchJustifiedUpdate }, { root: dir })
+  check(
+    "p7-destructive-ddl-gate: degraded apply_patch scan сохраняет friction escape в том же edit",
+    patchPassed.blocked === false,
+    `blocked=${patchPassed.blocked}`,
   )
   writeFileSync(mig, unjustified)
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "experimentalRules: false\n")
