@@ -599,7 +599,7 @@ The repository is a ready Claude Code plugin marketplace:
 /plugin install stop-ai-slop
 ```
 
-The plugin carries the skill and a PostToolUse hook (`Write|Edit` → `scan.mjs --stdin-path`) that scans the just-written file and, when the gate fails, prints the findings to stderr and exits 2 — Claude Code delivers them back to the model. For Codex CLI, run `npx stop-ai-slop --install-hooks` to write `.codex/hooks.json` (see "Agent hook integrations") instead of copying the Claude hook by hand. Cursor does ship a write-time hook surface (`.cursor/hooks.json` with `preToolUse` — the vendored harness-kit registry marks it stable), but `--install-hooks` has no Cursor adapter yet; use `npx stop-ai-slop --install-rules` to drop the policy into `.cursor/rules/`.
+The plugin carries the skill and a PostToolUse hook (`Write|Edit` → `scan.mjs --stdin-path`) that scans the just-written file and, when the gate fails, prints the findings to stderr and exits 2 — Claude Code delivers them back to the model. For Codex CLI, run `npx stop-ai-slop --install-hooks` to write `.codex/hooks.json` (see "Agent hook integrations") instead of copying the Claude hook by hand. Cursor ships a write-time hook surface (`.cursor/hooks.json` with `preToolUse`/`postToolUse` — the vendored harness-kit registry marks it stable), and `--install-hooks` has a Cursor adapter that merges a `preToolUse` entry into `.cursor/hooks.json`; `npx stop-ai-slop --install-rules` additionally drops the policy into `.cursor/rules/`.
 
 ## IntelliJ IDEA
 
