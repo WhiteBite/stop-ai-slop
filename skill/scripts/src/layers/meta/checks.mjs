@@ -51,34 +51,81 @@ const AI_SIG_MIN_HITS = 3
 const AI_SIG_MIN_LINES = 2
 const AI_SIG_SINGLE_LINE_HITS = 5
 
-// CoT-leak forms stay narrow on purpose: first-person reasoning narration a human effectively never writes here.
+// Narrow first-person reasoning narration; RU verbs carry a right boundary so reflexive «проверюсь» stays out.
 const COT_LEAK_RE =
-  /(?:\blet\s+me\s+(?:think|analyze|analyse|break\s+(?:this|it)\s+down|figure\s+(?:this|it)\s+out|work\s+through|walk\s+through|reason\s+through)\b|\blet'?s\s+(?:think\s+through|break\s+(?:this|it)\s+down|reason\s+through|analyze)\b|^wait,\s|\b(?:thinking|reasoning)\s+through\s+(?:this|the)\b|^(?:first|now|next|then),?\s+i(?:'ll|'m\s+going\s+to|\s+will)\s+(?:analyze|analyse|examine|inspect|look\s+at|investigate|check|verify)\b|давайте\s+(?:подумаем|разбер[её]мся|проанализируем)|^(?:сначала|теперь)\s+я\s+(?:проанализирую|разберу|изучу|посмотрю|проверю))/imu
+  /(?:\blet\s+me\s+(?:think|analyze|analyse|break\s+(?:this|it)\s+down|figure\s+(?:this|it)\s+out|work\s+through|walk\s+through|reason\s+through)\b|\blet'?s\s+(?:think\s+through|break\s+(?:this|it)\s+down|reason\s+through|analyze)\b|^wait,\s|\b(?:thinking|reasoning)\s+through\s+(?:this|the)\b|^(?:first|now|next|then),?\s+i(?:'ll|'m\s+going\s+to|\s+will)\s+(?:analyze|analyse|examine|inspect|look\s+at|investigate|check|verify)\b|давайте\s+(?:подумаем|разбер[её]мся|проанализируем)(?![\p{L}\p{N}])|^(?:сначала|теперь)\s+я\s+(?:проанализирую|разберу|изучу|посмотрю|проверю)(?![\p{L}\p{N}]))/imu
 
 // Test-claims: template status lines retelling CI's job; checked boxes need 2+ (a single one is a filled template).
-const TEST_CLAIM_LINE_RE =
-  /^\s*(?:[-*+•]\s*)?(?:(?:✅|✔️|☑️|✓)\s*(?:all\s+)?(?:the\s+)?tests?\s+(?:pass|passes|passing|are\s+passing|green)|(?:all\s+)?tests?\s*:\s*(?:all\s+)?(?:passing|pass|green|✓|✅)|(?:✅|✔️|☑️)\s*(?:все\s+)?тесты\s+(?:проходят|пройдены|зел[её]ные)|тесты\s*:\s*(?:все\s+)?(?:проходят|пройдены|зел[её]ные))/iu
-// Wild-corpus shapes: emoji checkbox anywhere on a test-pass line; a bullet whose entire payload is a test-pass claim.
-const TEST_CLAIM_EMOJI_RE = /^(?=.*(?:✅|✔️|☑️|✓))(?=.*\btests?\b)(?=.*\bpass(?:ed|es|ing)?\b).{1,160}$/iu
-const TEST_CLAIM_BULLET_RE =
-  /^\s*[-*+•]\s*(?:all\s+)?(?:the\s+)?\d*(?:\s*\/\s*\d+)?\s*tests?\s+(?:now\s+)?(?:all\s+)?pass(?:ed|es|ing)?\b[^\n]{0,60}$/iu
+// Plural «tests» only (singular «test:» is a commit-type prefix); the status word must close the payload.
+const TEST_CLAIM_TAIL = "(?:\\s*[.!,]|\\s*[✓✅🎉]|\\s*[([]\\d[\\d\\s/,]*(?:(?:passed|failed|skipped)[\\d\\s/,]*)*[)\\]])*\\s*$"
+const TEST_CLAIM_LINE_RE = new RegExp(
+  "^\\s*[-*+•]?\\s*(?:(?:✅|✔️|☑️|✓)\\s*(?:all\\s+)?(?:the\\s+)?tests\\s+(?:are\\s+)?(?:now\\s+)?(?:pass|passes|passing|green)|(?:all\\s+)?tests\\s*:\\s*(?:all\\s+)?(?:passing|pass|green|✓|✅)|(?:✅|✔️|☑️)\\s*(?:все\\s+)?тесты\\s+(?:проходят|пройдены|зел[её]ные)|тесты\\s*:\\s*(?:все\\s+)?(?:проходят|пройдены|зел[её]ные))" +
+    TEST_CLAIM_TAIL,
+  "iu",
+)
+// Ordered «tests … pass» shape — unordered lookaheads fired on gitmoji «✅ test(): pass options» (✅ = test-related).
+const TEST_CLAIM_EMOJI_RE = new RegExp(
+  "^(?=.*(?:✅|✔️|☑️|✓))(?=.*\\btests\\b\\s*[:—–-]?\\s*(?:[✅✔️☑️✓]\\s*)?(?:all\\s+|now\\s+|still\\s+)*\\d*(?:\\s*\\/\\s*\\d+)?\\s*(?:are\\s+)?pass(?:ed|es|ing)?" +
+    TEST_CLAIM_TAIL +
+    ").{1,200}$",
+  "iu",
+)
+const TEST_CLAIM_BULLET_RE = new RegExp(
+  "^\\s*[-*+•]\\s*(?:all\\s+)?(?:the\\s+)?\\d*(?:\\s*\\/\\s*\\d+)?\\s*tests\\s+(?:now\\s+)?(?:all\\s+)?pass(?:ed|es|ing)?" + TEST_CLAIM_TAIL,
+  "iu",
+)
+// A runner/command mention anywhere in the line is evidence — the exemption is order-independent.
+const TEST_EVIDENCE_RE =
+  /(?:\bpytest\b|\bjest\b|\bvitest\b|\bmocha\b|\bava\b|\bnosetests?\b|\btox\b|\bphpunit\b|\brspec\b|\bminitest\b|\bctest\b|\bcargo\s+test\b|\bgo\s+test\b|\bnpm\s+test\b|\byarn\s+test\b|\bpnpm\s+test\b|\bmake\s+test\b|\bgradle\w*\s+test\b|\bmvn\s+test\b|\bunittest\b|\bctest\b|--[\w-]+|\.\/[\w./-]+|\bbin\/[\w./-]+)/i
 const CHECKED_GENERIC_BOX_RE =
-  /^\s*[-*+•]\s*\[[xх✓✔]\]\s*(?:(?:all\s+)?(?:unit\s+|integration\s+|e2e\s+)?tests?\s+(?:pass|passes|passing|added|written|updated|green)|lint(?:ing)?\s+(?:passes?|passing|clean|green)|(?:все\s+)?тесты\s+(?:проходят|пройдены|добавлены|зел[её]ные)|линт\s+(?:проходит|чист))\s*[.。]?\s*$/iu
+  /^\s*[-*+•]\s*\[[xх✓✔]\]\s*(?:(?:all\s+)?(?:unit\s+|integration\s+|e2e\s+)?tests\s+(?:pass|passes|passing|green)|lint(?:ing)?\s+(?:passes?|passing|clean|green)|(?:все\s+)?тесты\s+(?:проходят|пройдены|зел[её]ные)|линт\s+(?:проходит|чист))\s*[.。]?\s*$/iu
 const CHECKED_BOX_MIN = 2
 
 // Files-changed retelling: bullets opening with a file path, a separator and a description.
+// Asterisk bullets exempt: «* x.c: New file.» is the GNU ChangeLog genre since the 1980s — indistinguishable by shape.
 const FILE_RETELL_LINE_RE =
-  /^\s*[-*+•]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}`?\s*(?:\s[([][^)\n]{0,60}[)\]])?\s*[:—–-]\s*\S/i
+  /^\s*[-+•]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}`?\s*(?:\s[([][^)\n]{0,60}[)\]])?\s*[:—–-]\s*\S/i
+// Compiler diagnostics keyed by file and line number are evidence, not a diff retelling.
+const FILE_DIAGNOSTIC_RE = /^\s*[-+•*]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}:\d/i
+// Migration/upgrade sections carry per-file user instructions; the section lasts until the next opener-shaped line.
+const MIGRATION_HEADING_RE = /^\s*(?:#{1,6}\s+[^\n]*(?:migrat|upgrad|breaking|porting)[^\n]*|(?:migration|upgrade|breaking\s+changes?|porting)[^\n:]{0,40}:)\s*$/i
+const SECTION_OPENER_RE = /^\s*(?:#{1,6}\s+\S[^\n]*|[A-ZА-Я][^\n:]{0,60}:)\s*$/
 const FILE_RETELL_MIN = 3
 
 function maskMetaLine(line) {
-  return line
+  const masked = line
     .replace(/`[^`]*`/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/«[^»]{1,120}»/g, " ")
     .replace(/"[^"\n]{1,120}"/g, " ")
+    .replace(/“[^”\n]{1,120}”/g, " ")
     .replace(/\[[^\]\n]{0,120}\]/g, " ")
+  // An unpaired straight quote opens a multi-line quotation: everything after it is quoted content, not voice.
+  const quoteAt = masked.indexOf('"')
+  if (quoteAt !== -1) return masked.slice(0, quoteAt)
+  return masked
+}
+
+// Blockquotes and multi-line straight quotations are quoted content (the revert/cherry-pick form), not author voice.
+export function quotationMask(lines) {
+  const quoted = new Array(lines.length).fill(false)
+  let inQuote = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    if (/^\s*>/.test(line)) {
+      quoted[i] = true
+      continue
+    }
+    const startInQuote = inQuote
+    let toggles = 0
+    for (const ch of line) {
+      if (ch === '"') toggles += 1
+    }
+    if (toggles % 2 === 1) inQuote = !inQuote
+    if (startInQuote) quoted[i] = true
+  }
+  return quoted
 }
 
 function wordCountOf(masked) {
@@ -107,6 +154,7 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
 
   const bodyState = createMarkdownBodyState(lines)
   const scissorsIndex = kind === "commit" ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
+  const quoted = quotationMask(lines)
   let aiHits = 0
   let aiHitLines = 0
   let firstAiLine = -1
@@ -114,16 +162,22 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
   let firstCheckedBox = -1
   let emojiClaims = 0
   let firstEmojiClaim = -1
-  let fileRetellLines = 0
-  let firstFileRetell = -1
+  let retellRunStart = -1
+  let retellRunLen = 0
+  let inMigrationSection = false
+  const retellRuns = []
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? ""
     const trimmed = raw.trim()
     const step = markdownBodyStep(bodyState, i, trimmed)
     if (step !== "body") continue
+    if (SECTION_OPENER_RE.test(trimmed)) {
+      inMigrationSection = MIGRATION_HEADING_RE.test(trimmed)
+    }
     if (kind === "commit" && ((scissorsIndex !== -1 && i >= scissorsIndex) || trimmed.startsWith("#"))) continue
     const masked = maskMetaLine(raw)
+    const isQuoted = quoted[i] === true
 
     if (COMMIT_OPENER_RE.test(masked)) {
       const m = COMMIT_OPENER_RE.exec(masked)
@@ -161,26 +215,34 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
       if (firstAiLine === -1) firstAiLine = i
     }
 
-    if ((kind === "commit" || kind === "pr") && COT_LEAK_RE.test(masked)) {
+    if ((kind === "commit" || kind === "pr") && !isQuoted && COT_LEAK_RE.test(masked)) {
       const m = COT_LEAK_RE.exec(masked)
       push("meta/cot-leak", i, `chain-of-thought residue: ${m[0].trim().slice(0, 60)}`)
     }
 
-    if ((kind === "commit" || kind === "pr") && (TEST_CLAIM_LINE_RE.test(raw) || TEST_CLAIM_BULLET_RE.test(raw))) {
+    const claimSurface = kind === "commit" || kind === "pr"
+    const hasEvidence = TEST_EVIDENCE_RE.test(raw)
+    if (claimSurface && !isQuoted && !hasEvidence && (TEST_CLAIM_LINE_RE.test(raw) || TEST_CLAIM_BULLET_RE.test(raw))) {
       push("meta/test-claims", i, `template test-status claim: ${trimmed.slice(0, 60)}`)
-    } else if ((kind === "commit" || kind === "pr") && CHECKED_GENERIC_BOX_RE.test(raw)) {
+    } else if (claimSurface && !isQuoted && !hasEvidence && CHECKED_GENERIC_BOX_RE.test(raw)) {
       checkedBoxes += 1
       if (firstCheckedBox === -1) firstCheckedBox = i
-    } else if ((kind === "commit" || kind === "pr") && TEST_CLAIM_EMOJI_RE.test(raw)) {
+    } else if (claimSurface && !isQuoted && !hasEvidence && TEST_CLAIM_EMOJI_RE.test(raw)) {
       emojiClaims += 1
       if (firstEmojiClaim === -1) firstEmojiClaim = i
     }
 
-    if ((kind === "commit" || kind === "pr") && FILE_RETELL_LINE_RE.test(raw)) {
-      fileRetellLines += 1
-      if (firstFileRetell === -1) firstFileRetell = i
+    const retellHit = claimSurface && !isQuoted && !inMigrationSection && !FILE_DIAGNOSTIC_RE.test(raw) && FILE_RETELL_LINE_RE.test(raw)
+    if (retellHit) {
+      if (retellRunLen === 0) retellRunStart = i
+      retellRunLen += 1
+    } else if (trimmed !== "") {
+      // blank lines are neutral (loose-list tolerance); any other content breaks the contiguous run.
+      if (retellRunLen >= FILE_RETELL_MIN) retellRuns.push([retellRunStart, retellRunLen])
+      retellRunLen = 0
     }
   }
+  if (retellRunLen >= FILE_RETELL_MIN) retellRuns.push([retellRunStart, retellRunLen])
 
   if (checkedBoxes >= CHECKED_BOX_MIN) {
     push("meta/test-claims", firstCheckedBox, `${checkedBoxes} checked generic verification checkboxes`)
@@ -188,8 +250,8 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
   if (emojiClaims > 0) {
     push("meta/test-claims", firstEmojiClaim, `${emojiClaims} emoji-checkbox test-status line(s) retelling CI output`)
   }
-  if (fileRetellLines >= FILE_RETELL_MIN) {
-    push("meta/files-changed-retelling", firstFileRetell, `${fileRetellLines} bullet lines retelling the diff file-by-file`)
+  for (const [runStart, runLen] of retellRuns) {
+    push("meta/files-changed-retelling", runStart, `${runLen} contiguous bullet lines retelling the diff file-by-file`)
   }
 
   if ((aiHits >= AI_SIG_MIN_HITS && aiHitLines >= AI_SIG_MIN_LINES) || aiHits >= AI_SIG_SINGLE_LINE_HITS) {

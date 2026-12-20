@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { checkDrift } from "../../src/drift/checks.mjs"
-import { checkMetaArtifacts, metaArtifactKind } from "../../src/layers/meta/checks.mjs"
+import { checkMetaArtifacts, checkMetaArtifactText, metaArtifactKind } from "../../src/layers/meta/checks.mjs"
 
-export default async function ({ check, selfRoot }) {
+export default async function ({ check, runCli, selfRoot }) {
   const work = mkdtempSync(join(tmpdir(), "slop-gate-meta-"))
   const scenario = (name, files, opts = {}) => {
     const dir = join(work, name)
@@ -219,6 +219,141 @@ export default async function ({ check, selfRoot }) {
       "meta p8.4: changelog-kind не проверяется новыми правилами (commit/pr-only поверхность)",
       !changelogClean.some((f) => f.rule === "meta/cot-leak" || f.rule === "meta/test-claims" || f.rule === "meta/files-changed-retelling"),
       rulesOf(changelogClean).join(" | "),
+    )
+
+    const grammarFp = scenario("claims-grammar-fp", {
+      ".gitmessage":
+        "test: pass args to test-ci\n\ntest: pass options to the harness\n✅ test(): pass options\n✅ test: pass fixture paths\nTests: passport integration\n",
+    })
+    check(
+      "meta/test-claims neg: imperative «test: pass X», gitmoji ✅ test()-forms и «Tests: passport» не флагаются",
+      !grammarFp.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(grammarFp).join(" | "),
+    )
+    const evidenceOrder = scenario("claims-evidence-order", {
+      ".gitmessage":
+        "feat: widget\n\nTests: passing — pytest (42 passed)\npytest -k framer: tests pass\nTests: all passing ✓ — npm test\n",
+    })
+    check(
+      "meta/test-claims neg: runner/команда в любой позиции строки — evidence, не флагается",
+      !evidenceOrder.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(evidenceOrder).join(" | "),
+    )
+    const workBoxes = scenario("claims-work-boxes", {
+      ".github/pull_request_template.md": "## Test plan\n- [x] tests added\n- [x] tests written\n- [x] tests updated\n",
+    })
+    check(
+      "meta/test-claims neg: work-performed чекбоксы (added/written/updated) вне scope",
+      !workBoxes.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(workBoxes).join(" | "),
+    )
+    const claimsTrailing = scenario("claims-trailing", {
+      ".gitmessage": "feat: widget\n\n- tests pass fixtures to the runner\nTests: passing is the goal here\n",
+    })
+    check(
+      "meta/test-claims neg: статусное слово не закрывает payload — не флагается",
+      !claimsTrailing.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(claimsTrailing).join(" | "),
+    )
+
+    const cotReflNeg = scenario("cot-ru-reflexive", {
+      ".gitmessage": "fix parser\n\nСначала я проверюсь.\nДавайте подумаемся над этим.\n",
+    })
+    check(
+      "meta/cot-leak neg: RU возвратные формы «проверюсь»/«подумаемся» не флагаются",
+      !cotReflNeg.some((f) => f.rule === "meta/cot-leak"),
+      rulesOf(cotReflNeg).join(" | "),
+    )
+    const cotQuoteForms = scenario("cot-quote-forms", {
+      ".gitmessage":
+        "fix parser\n\n> Let me think through this.\nThe agent wrote “Let me think through this” verbatim.\nTranscript:\n\"Let me think through this.\nWait, that breaks.\nEnd.\"\n",
+    })
+    check(
+      "meta/cot-leak neg: blockquote, curly quotes и многострочная прямая цитата маскируются",
+      !cotQuoteForms.some((f) => f.rule === "meta/cot-leak"),
+      rulesOf(cotQuoteForms).join(" | "),
+    )
+
+    const gnuChangelog = scenario("retell-gnu", {
+      ".gitmessage":
+        "gcc: fix PR target/87600\n\n* gcc.dg/pr87600.h: New file.\n* gcc.dg/pr87601.h: New file.\n* gcc.dg/pr87602.h: New file.\n",
+    })
+    check(
+      "meta/files-changed-retelling neg: GNU ChangeLog asterisk-буллеты вне детекции",
+      !gnuChangelog.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(gnuChangelog).join(" | "),
+    )
+    const diagnostic = scenario("retell-diagnostic", {
+      ".gitmessage":
+        "fix warnings\n\n- src/foo/bar.c:12: warning: unused variable\n- src/foo/baz.c:30: warning: shadowed decl\n- src/foo/qux.c:44: error: missing semicolon\n",
+    })
+    check(
+      "meta/files-changed-retelling neg: диагностика компилятора «file.c:12:» — evidence",
+      !diagnostic.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(diagnostic).join(" | "),
+    )
+    const scattered = scenario("retell-scattered", {
+      ".gitmessage":
+        "feat: x\n\n- src/a/b.ts: added validation\nProse paragraph breaking the run.\n- src/c/d.ts: updated caller\n- src/e/f.ts: wired flag\n",
+    })
+    check(
+      "meta/files-changed-retelling neg: проза разрывает связную серию — глобальный счётчик убран",
+      !scattered.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(scattered).join(" | "),
+    )
+    const looseList = scenario("retell-loose-list", {
+      ".gitmessage": "feat: x\n\n- src/a/b.ts: added validation\n\n- src/c/d.ts: updated caller\n\n- src/e/f.ts: wired flag\n",
+    })
+    check(
+      "meta/files-changed-retelling: пустые строки не разрывают серию (loose-list tolerance)",
+      looseList.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(looseList).join(" | "),
+    )
+    const migration = scenario("retell-migration", {
+      ".gitmessage":
+        "feat: config v2\n\nMigration notes:\n- config/a/b.yaml: rename key x to y\n- config/c/d.yaml: drop key z\n- config/e/f.yaml: move key w\n",
+    })
+    check(
+      "meta/files-changed-retelling neg: migration-секция с пофайловыми инструкциями не флагается",
+      !migration.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(migration).join(" | "),
+    )
+    const twoRuns = scenario("retell-two-runs", {
+      ".gitmessage":
+        "feat: x\n\n- src/a/b.ts: added validation\n- src/c/d.ts: updated caller\n- src/e/f.ts: wired flag\nProse break.\n- src/g/h.ts: added more\n- src/i/j.ts: updated more\n- src/k/l.ts: wired more\n",
+    })
+    check(
+      "meta/files-changed-retelling: две связные серии дают две находки на стартах серий",
+      twoRuns.filter((f) => f.rule === "meta/files-changed-retelling").length === 2 &&
+        twoRuns.some((f) => f.rule === "meta/files-changed-retelling" && f.lineNo === 3) &&
+        twoRuns.some((f) => f.rule === "meta/files-changed-retelling" && f.lineNo === 7),
+      rulesOf(twoRuns).join(" | "),
+    )
+
+    const prDir = join(work, "pr-body-wiring")
+    mkdirSync(prDir, { recursive: true })
+    writeFileSync(join(prDir, "body.txt"), "Let me think through this change first.\nTests: all passing ✓\n")
+    const prBodyRun = runCli(["--prose", "--pr-body", "--input", "body.txt"], prDir)
+    check(
+      "meta pr-body wiring: --pr-body вызывает meta-проверки с kind=pr (cot-leak + test-claims)",
+      prBodyRun.out.includes("meta/cot-leak") && prBodyRun.out.includes("meta/test-claims"),
+      `exit ${prBodyRun.status}: ${prBodyRun.out.slice(0, 400)}`,
+    )
+
+    const cohortPath = join(selfRoot, "skill/scripts/selftest/fixtures/meta-recall-cohort.json")
+    const cohort = JSON.parse(readFileSync(cohortPath, "utf8"))
+    const cohortMisses = []
+    for (const entry of cohort.entries) {
+      const findings = checkMetaArtifactText("<commit-msg>", entry.message, { kind: "commit" })
+      for (const [rule, expected] of Object.entries(entry.expect)) {
+        const got = findings.some((f) => f.rule === rule)
+        if (got !== expected) cohortMisses.push(`${entry.cohort} ${entry.repo}@${entry.sha.slice(0, 8)} ${rule} expected=${expected}`)
+      }
+    }
+    check(
+      `meta recall cohort: ${cohort.entries.length} frozen wild entries (hash+label pinned) reproduce expected verdicts`,
+      cohortMisses.length === 0,
+      cohortMisses.join(" | "),
     )
 
     const driftFindings = checkDrift(["."], selfRoot, {})

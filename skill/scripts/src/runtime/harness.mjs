@@ -347,6 +347,7 @@ export async function cmdProse(paths, opts = {}) {
     const checkRawArtifact = (rel, text) => {
       const findings = checkProseText(rel, text, proseOpts)
       if (opts.commitMsg) findings.push(...checkMetaArtifactText(rel, text, { kind: "commit" }))
+      if (opts.prBody) findings.push(...checkMetaArtifactText(rel, text, { kind: "pr" }))
       return findings
     }
     let findings

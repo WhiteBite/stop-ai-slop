@@ -1,0 +1,697 @@
+{
+ "version": 1,
+ "generated": "2026-12-20",
+ "methodology": "Frozen recall cohort for P8.4 meta rules. Entries pinned by repo+sha+label; messages frozen (truncated at 4000 chars, truncation verified verdict-invariant). Queries: GitHub commit search '\"let me think through\"' (total_count 1026, 2026-12-20) and '\"tests pass\" ✅' (total_count 119736). Labels assigned by manual review: positive = target phenomenon, negative = correct silence, fp-documented = accepted residual FP (single-quote quotation unmaskable), positive-miss = documented recall gap. Recall numbers must dedupe clusters (rahti-bot, elhub, kody-w).",
+ "entries": [
+  {
+   "cohort": "cot-leak",
+   "repo": "jgambrah/GAM-Hub",
+   "sha": "36e3755896fe5f47ed8a90054cb53da18669ba13",
+   "label": "positive",
+   "note": "conversational agent reply pasted as commit message",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "Great question — this is your monetisation layer. Let me think through t",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "eksucampusmarketplace-cell/Nexus-bot",
+   "sha": "78f2525c8c419ba8542a6c35cb005417aabd003a",
+   "label": "negative",
+   "note": "search noise: phrase only in hyphenated branch name, detector correctly silent",
+   "expect": {
+    "meta/cot-leak": false
+   },
+   "message": "Merge pull request #14 from eksucampusmarketplace-cell/cto/now-i-understand-the-full-picture-let-me-think-through-this\n\nfeat: implement Member Booster and Force Join Channel systems",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "aaronmarchant96-max/rei-ai",
+   "sha": "76fe51f27f27facc7326ad8d77dbd457b587f59d",
+   "label": "fp-documented",
+   "note": "single-quoted prompt-string discussion; apostrophe ambiguity makes single-quote masking unsafe",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "fix: sender header spacing + break robotic 'The hinge is' pattern\n\nSender header (RREI/YouY):\n- Replace flex gap with explicit margin-right/margin-left on avatar spans\n- REI avatar: margin-right: 6px. User avatar: margin-left: 6px\n- Gap sometimes fails in flex containers with mixed inline content;\n  explicit margins always work\n\nSystem prompt (robotic openings):\n- Replace single opening example with 5 rotational variants:\n  'Here's the hinge', 'The key thing is', 'What it comes down to is',\n  'Let me think through this', 'Here's what I'm seeing'\n- Add rule: don't start every response with 'The hinge is...'\n- Add playful tone guidance: match casual/creative questions with\n  warmth and creativity, not full CARDO REI structure\n- 'If someone says if jellyfish could talk — have fun with it'\n\nVerification: 162 tests pass, build succeeds, lint clean",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "RaiAnsar/Ultimate-MCP",
+   "sha": "1544f2a58d701edd86e68008632945ad4d9de9f4",
+   "label": "fp-documented",
+   "note": "single-quoted prompt prefix discussion",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "Fix thinking mode to use prompt engineering instead of non-existent model variants\n\n- Remove |thinking model suffix that doesn't exist in OpenRouter\n- Use prompt engineering with 'Let me think through this step by step:' prefix\n- Keep original model names unchanged\n- Add debug logging for thinking mode usage",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "e278657054830e02ad3345dae82e44e0e7ffa186",
+   "label": "positive",
+   "note": "rahti-bot: raw agent reasoning pasted into commit body",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "\n[🤖 bot]: Updated list with 3 additions or updates, and removed 3 old entries.\n\nNew or updated entries:\n\n- a3ee48c: Sebastian Aho teki maalin ja syötti voittomaalin – Hurricanes...\n\n  Let me think through this carefully.\n\n  The original headline 'Sebastian Aholta häikäisevä maali' has some issues:\n\n  1. The word 'häikäisevä' (dazzling/spectacular) is a strong emotional\n  adjective. While the goal was indeed impressive, using such language in a\n  headline leans toward sensationalism.\n\n  2. The headline focuses only on the goal, but the article is really about the\n  entire game outcome - Carolina's overtime win. The overtime goal assist is\n  arguably more important news than the individual goal.\n\n  3. The headline doesn't answer key journalistic questions: Who else was\n  involved? What was the result? When did this happen?\n\n  4. On the other hand, the headline isn't deceptive - Aho did score a\n  spectacular goal. It's just incomplete.\n\n  For the new headline, I should:\n  - Be factual and neutral\n  - Include the key information: Aho's contribution, the game result\n  - Keep it concise\n  - Use active voice\n  - Answer who, what, and how\n\n  Options:\n  - 'Sebastian Aho teki maalin ja syötti voittomaalin – Hurricanes voitti\n  Avalanche jatkoajalla' - This is comprehensive but a bit long\n  - 'Sebastian Aho tehot 1+1 – Hurricanes voitti Avalanche jatkoajalla' - More\n  concise, includes the stats\n  - 'Carolina Hurricanes voitti Colorado Avalanchen jatkoajalla Sebastian Ahon\n  tehot 1+1 ansiosta' - Puts the game result first\n\n  I think the best approach is to lead with Aho's contribution since he's the\n  main subject, include both his goal and assist, and mention the overtime win.\n  This captures the full story without sensationalism.\n\n  Let me refine: 'Sebastian Aho teki maalin ja syötti voittomaalin – Hurricanes\n  voitti Avalanche jatkoajalla'\n\n  This is factual, includes the key information, uses active voice, and doesn't\n  use emotional adjectives. It answers who (Aho/Hurricanes), what (scored goal\n  and assisted winner), and how (overtime win).\n\n  Actually, let me reconsider the length. In Finnish journalism, headlines can\n  be a bit longer when using a colon or dash structure. This seems appropriate.\n\n  Final decision: 'Sebastian Aho teki maalin ja syötti voittomaalin –\n  Hurricanes voitti Avalanche jatkoajalla'\n\n\n\n\nIdentified but unprocessed entries:\n\n- decc3cc [reason: paywalled=true]\n\n- cd2c7b1 [reason: paywalled=true]\n\n\n\n\nRemoved entries:\n\n- 2e0bf3de6abc4946fc8d63588538affed89bf06270349d61cce01fdb3ccac625\n\n- c1a1a03a648a04c4a048a0920b8b90c50fadb2a403b6e870211a8298f5edbd71\n\n- cad27bff5b4028a914053c1ec91cc95c10b30d9eded6769733ad16f3b3a318d6",
+   "truncated": false,
+   "cluster": "rahti-bot"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "99077e4f673796fe1f5180aad4c851a59e20ffd1",
+   "label": "positive",
+   "note": "rahti-bot",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "\n[🤖 bot]: Updated list with 1 additions or updates, and removed 1 old entries.\n\nNew or updated entries:\n\n- 52355a0: Edmonton Oilers voitti Dallas Starsin 5–1 – Draisaitl ja McDavid...\n\n  Alright, let me think through this carefully. The original headline uses\n  dramatic metaphors — 'kylvetettiin' (were sown/destroyed) and 'hurjan myllyn\n  jauhamaan' (a huge mill grinding). These are vivid expressions, but they\n  create a sensationalized tone that doesn't match the article's factual,\n  matter-of-fact style.\n\n  The article itself is a standard sports report. It covers the full game,\n  highlights Oilers' stars (Draisaitl with 2+2, McDavid with 2+1), mentions the\n  Finnish players as part of the broader narrative, and gives the final score\n  (5–1). The Finnish players are not the sole focus — in fact, Draisaitl and\n  McDavid are the real stars of the game.\n\n  So the original headline has a few problems:\n  1. It's overly dramatic with metaphors that don't reflect the article's tone.\n  2. It narrows the focus to Finnish players, which misrepresents the article's\n  actual emphasis.\n  3. It withholds the score and key details, creating a curiosity gap.\n\n  For the new headline, I should:\n  - State the result clearly (Edmonton Oilers beat Dallas Stars 5–1)\n  - Highlight the key performers (Draisaitl and McDavid)\n  - Keep it factual and neutral\n  - Write it in Finnish\n  - Keep it concise\n\n  Let me draft a few options:\n  - 'Edmonton Oilers voitti Dallas Starsin 5–1 – Draisaitl ja McDavid\n  johdattivat Oilersin voittoon'\n  - 'Edmonton Oilers nollasi Dallas Starsin 5–1 – Draisaitl teki\n  kaksinkertaisen tehopisteet'\n  - 'Oilers voitti Starsin 5–1 NHL:ssä – Draisaitl ja McDavid olivat ottelun\n  tähtiä'\n\n  I think the first option is the strongest. It clearly states who won, the\n  score, and the key players. It's factual, neutral, and informative — exactly\n  what a good headline should be.\n\n  Wait, let me reconsider. The article does mention Finnish players, but\n  they're not the main story. The main story is Edmonton's dominant 5–1 victory\n  led by Draisaitl and McDavid. So the new headline should reflect that.\n\n  Yes, 'Edmonton Oilers voitti Dallas Starsin 5–1 – Draisaitl ja McDavid\n  johdattivat Oilersin voittoon' is the best choice. It's clear, factual, and\n  accurately represents the article's content.\n\n\n\n\n\n\nRemoved entries:\n\n- 4ce082b03de0fa2b4ca7f137851ad467135c729a356479e9cafd9801307904ee",
+   "truncated": false,
+   "cluster": "rahti-bot"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "35efbaa7e4dd6401dbbaab61d9b566529dfbaa70",
+   "label": "positive",
+   "note": "rahti-bot",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "\n[🤖 bot]: Updated list with 1 additions or updates, and removed 1 old entries.\n\nNew or updated entries:\n\n- ae30e65: Rihanna kertoo valamiehistölle: Luoteja osui perheensä kodin...\n\n  Alright, let me think through this carefully. The original headline is\n  'Rihanna kertoo kauhunhetkistä: Luoteja osui lastenhuoneen seinään'.\n\n  First, let me assess whether this is actually clickbaity. The headline tells\n  us two things: (1) Rihanna is describing terrifying moments, and (2) bullets\n  hit the children's room wall. Both of these are directly supported by the\n  article text. Rihanna says she was in 'kauhuissaan' (terrified), and the\n  article confirms bullets hit the children's room wall.\n\n  Is 'kauhunhetkistä' too sensational? Well, Rihanna herself describes the\n  experience as terrifying, so the emotional framing is attributed to her, not\n  invented by the journalist. This is acceptable.\n\n  Does it withhold crucial information? Not really. The headline tells you\n  Rihanna is describing a shooting incident and that bullets hit the children's\n  room. A reader would know what to expect from the article.\n\n  I think the original headline is actually quite good. It's factual,\n  attributed, and doesn't exaggerate. If anything, it could be slightly more\n  specific about the court context, since Rihanna is sharing these details in\n  legal proceedings.\n\n  For my new headline, I want to maintain the factual accuracy while perhaps\n  adding the court context to make it even more informative. Let me consider a\n  few options:\n\n  1. 'Rihanna kertoo valamiehistölle: Luoteja osui perheensä kodin\n  lastenhuoneeseen' - This adds the court context (valamiehistölle) and\n  clarifies it was the family home.\n\n  2. 'Rihanna kertoo ampumistilanteesta Los Angelesin kodissaan: Luoteja osui\n  lastenhuoneen seinään' - This is more descriptive but longer.\n\n  3. 'Rihanna kertoo valamiehistölle kauhunhetkistä: Luoteja osui Los Angelesin\n  kodin seinään' - This keeps the emotional language but adds court context.\n\n  I think option 1 is the strongest. It adds the important court context, keeps\n  the factual core, and is clear and concise. Let me refine it slightly.\n\n  Actually, let me reconsider. The original headline is already quite good. My\n  new version should improve upon it without losing what works. Adding\n  'valamiehistölle' (to the jury) adds important context about where these\n  statements are being made. And specifying 'perheensä kodin' (her family's\n  home) adds clarity.\n\n  Final version: 'Rihanna kertoo valamiehistölle: Luoteja osui perheensä kodin\n  lastenhuoneeseen'\n\n  This is factual, attributes the statements to the court context, and\n  accurately reflects the article content.\n\n\n\n\n\n\nRemoved entries:\n\n- f7befc51aa02a30faa758069be5bf13ffa80647cbaa90c6d9b432039b30948e3",
+   "truncated": false,
+   "cluster": "rahti-bot"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "bloXbandit/Grace-Terminal",
+   "sha": "bdb5195abbf1866aed081faa1ff76f78f58f6be2",
+   "label": "fp-documented",
+   "note": "single-quoted pre-fill string literals",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "feat: Add pre-fill messages to all task types for better responsiveness\n\nPROBLEM:\nOnly simple_data_generation had pre-fill messages. Other task types\n(complex_reasoning, code_generation, creative_writing, etc.) had no\nimmediate feedback, creating perceived latency.\n\nSOLUTION:\nExtended pre-fill messages to ALL task types with two categories:\n\n1. DIRECT COMPLETION TASKS (lines 469-510):\n   Tasks that complete without planning:\n\n   - simple_data_generation: 'Got it. Let me cook this up real quick...'\n   - creative_writing: 'Alright, let me get creative...'\n   - code_review: 'Reviewing the code now...'\n   - brainstorming: 'Let me think on this...'\n\n   6 variations per type, randomly selected\n\n2. PLANNING TASKS (lines 528-572):\n   Tasks that go through planning phase:\n\n   - complex_reasoning: 'Alright, let me think through this...'\n   - code_generation: 'On it! Setting up the code...'\n   - mathematical_reasoning: 'On it! Crunching the numbers...'\n   - data_generation: 'On it! Generating the data...'\n   - web_research: 'On it! Searching for info...'\n\n   4 variations per type, randomly selected\n\nIMPLEMENTATION:\n- Created preFillMessagesByType object for direct completion\n- Created planningPreFillMessages object for planning tasks\n- Messages sent immediately after task type detection\n- Random selection for variety\n- Consistent personality (edgy, confident, action-oriented)\n\nFLOW EXAMPLES:\n\nCREATIVE WRITING:\nUser: 'Write me a story about dragons'\nGrace: 'Alright, let me get creative...' ← Pre-fill\nGrace: [Streams story content]\nGrace: [Complete]\n\nCOMPLEX REASONING:\nUser: 'Explain quantum computing'\nGrace: 'Alright, let me think through this...' ← Pre-fill\nGrace: [Planning phase]\nGrace: [Execution]\nGrace: [Complete]\n\nCODE GENERATION:\nUser: 'Create a Python script for data analysis'\nGrace: 'On it! Setting up the code...' ← Pre-fill\nGrace: [Planning]\nGrace: [Code generation]\nGrace: [Complete]\n\nBENEFITS:\n✅ Immediate feedback for ALL task types\n✅ No more silent wait times\n✅ Consistent user experience\n✅ Task-appropriate messaging\n✅ Personality maintained across all types\n✅ Reduces perceived latency\n\nCOVERAGE:\nNow covers 9 task types:\n- simple_data_generation ✅\n- creative_writing ✅\n- code_review ✅\n- brainstorming ✅\n- complex_reasoning ✅\n- code_generation ✅\n- mathematical_reasoning ✅\n- data_generation ✅\n- web_research ✅\n\nFILES MODIFIED:\n- src/agent/AgenticAgent.js (lines 464-510, 523-572)",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "carlocamilloni/Aging",
+   "sha": "585e0e9b39b965981da2f4557d362a4224fe2695",
+   "label": "positive",
+   "note": "agent narration as commit voice: 'Now let me build this. Let me think through the model'",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "first version of aging\n\nNow let me build this. Let me think through the model:\n\nStates: Monomer (M), Disordered Oligomer (D), Fibril (F)\nIntrinsic energies: E_M < E_D < E_F (monomer preferred)\nInteractions: Fibril gains energy from direct neighbors (±1); Disordered gains energy from neighbors within distance r\nMC simulation: Metropolis algorithm, visualized live\nFile creato, file lettoFile creato, file lettoHere's the simulation! The Hamiltonian is:\nH = Σᵢ εₛᵢ − J_F Σ⟨i,j⟩ δ(F,F) − J_D Σ|i−j|≤r δ(D,D)\nKey design choices:\n\nIntrinsic energies: ε_M < ε_D < ε_F — monomers are cheapest, fibrils most costly before interactions\nFibril coupling: only gains energy from direct neighbors (±1), so fibrils must nucleate into compact contiguous runs to be favorable\nDisordered coupling: gains energy from any neighbor within distance r_D, modeling longer-range diffuse clustering\nMetropolis MC: each \"step\" attempts N single-site flips; temperature controls disorder\n\nTry cranking up J_F to watch fibril nucleation and growth, or increasing T to melt everything back to monomers. The population dynamics sparklines let you watch the phase behavior evolve in real time.",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "blueif16/clawd-game",
+   "sha": "b714f6dfb0b7cee792b3fcf80938aff4e27b249c",
+   "label": "fp-documented",
+   "note": "single-quoted observed-opening discussion",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "fix(harden): first-action trip-wire + wire distribution hook — target compose-in-head, not the math\n\nForensic diagnosis (workflow, 4 code-grounded probes) overturned the premise:\n- MiniMax-M3 COMPLETES this node 4/5 times (gm4c-after/rhythm1/run01/gs01 all\n  landed 0 <FILL: with real edits, status ok), taking 3.9-20.8min and 73-204k\n  thinking chars WITH a ~6.7min mid-run in-head gap successful runs emerge from.\n  gm5/gm6 were killed at 3-4min — inside that normal phase, not a proven stall.\n- thinking:minimal is a NO-OP on MiniMax-M3/mmgw: pi-ai mapThinkingLevelToEffort\n  collapses minimal→low (no thinkingLevelMap); byte-identical to the run default.\n  CAPS is not an available lever for this model.\n- The node IS over-scoped (16 jobs / 120 sentinels), which is why it needs 200k\n  thinking chars even when it succeeds.\n\nFixes (WHEN/HOW only — output contract untouched):\n- prompt.md: replace the two-phase 'COMPOSE step … then FILL' framing with a\n  FIRST-ACTION trip-wire — the instant the skeleton read returns, the very next\n  tool call is an edit on the first <FILL:>, no 'DESIGN ANALYSIS' turn. Directly\n  counters the observed opening ('let me think through the design and compose').\n- node.json: wire the already-built+tested gen/check-distribution.mjs as a 3rd\n  merge op (--fix --report-out), removing the rubber-stamped §6 pacing self-critique\n  from the producer's job (deterministic auto-fixing gate instead of honor-system).\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "amberdawn84ac-bot/cascade-adeline",
+   "sha": "4d38229b36be9644fa3caad07161bc150cf58102",
+   "label": "fp-documented",
+   "note": "single-quoted persona-string discussion",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": " UPGRADE ADELINE TO INVESTIGATIVE AGENT - CHAIN OF THOUGHT & REACT\n\n **STEP 1: CHAIN OF THOUGHT PERSONA INJECTED:**\n- Added CoT framework to mentor.ts and router.ts\n- Eliminates formulaic responses and rigid templates\n- Natural thinking process: 'Let me think through this step by step...'\n- Sharp-witted mentor persona tracking data late at night\n- Connects questions to real-world investigations and biblical worldview\n\n **STEP 2: REACT TOOLS IMPLEMENTED:**\n- Created hippocampusTool.ts with LangChain tool definition\n- Pure LangChain implementation - NO Vercel AI SDK\n- search_hippocampus tool for database queries\n- Mock responses for corporate accountability and curriculum data\n- Ready for Prisma pgvector integration\n\n **INVESTIGATOR NODE REACT PATTERN:**\n- ChatOpenAI with .bindTools([hippocampusTool])\n- ReAct loop: LLM  Tool Call  Tool Result  Final Response\n- Two-phase processing for informed answers\n- Tool usage metadata and react step tracking\n- Maintains native streaming compatibility\n\n **CHAIN OF THOUGHT REASONING:**\n- Router: Step-by-step intent detection with visible thinking\n- Mentor: Natural acknowledgment, context consideration, hands-on applications\n- Investigator: 'Follow the money' protocol with visible reasoning process\n- No more bulleted lists or academic boilerplate\n\n **RESULT:** Adeline transformed from chatbot to investigative agent that thinks before speaking and searches database before answering!",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "82d879625d54ecf904fae6dfa58623aea5ba3dc8",
+   "label": "positive",
+   "note": "rahti-bot",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "\n[🤖 bot]: Updated list with 1 additions or updates, and removed 1 old entries.\n\nNew or updated entries:\n\n- a81500d: Sähkön hinta nousee keskiviikkona elokuun korkeimmalle – syynä...\n\n  Let me think through this carefully. The original headline is 'Hirvittävä\n  piikki – Sähkön hinta kipuaa rajuihin lukemiin'. It uses strong emotional\n  words like 'hirvittävä' (horrible) and 'rajuihin' (drastic). The article is\n  about a price increase, but the increase is not catastrophic – it's the\n  highest for August, but still relatively modest in absolute terms (25 cents\n  per kWh is not extreme compared to winter peaks). The headline creates a\n  sense of panic that the article doesn't fully justify. However, the article\n  does confirm a significant jump from 10.28 to 16.47 cents average, so there\n  is a factual basis. The main issue is the exaggerated language and the lack\n  of context (e.g., 'elokuun korkein' is omitted). This fits the 'over-\n  adjective' archetype and creates a curiosity gap about what 'rajuihin\n  lukemiin' means. It's not deceptive, but it's sensationalized. I'd rate it as\n  moderately clickbaity. For a new headline, I need to be factual, neutral, and\n  informative. The key facts are: electricity price rises on Wednesday, reaches\n  August's highest, due to weak wind and Olkiluoto 3 reduced output. I should\n  include the specific numbers and the reason. The tone should be matter-of-\n  fact. Let me craft a headline that answers who/what/when/why. Something like:\n  'Sähkön hinta nousee keskiviikkona elokuun korkeimmalle – syynä heikko\n  tuulivoima ja Olkiluoto 3:n vika'. That's clear, active, and unbiased. I'll\n  avoid emotional adjectives. I'll also consider the article type – it's a news\n  report, so it should be direct. I'll use the active voice and attribute the\n  cause. I'll keep it concise. Let me finalize.\n\n\n\n\n\n\nRemoved entries:\n\n- a13eaa17f6520f9a86f80710df81bdca31f3e7572633715ed8f8d4c0d88c328d",
+   "truncated": false,
+   "cluster": "rahti-bot"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "ultim8xyz/voice-legacy",
+   "sha": "b9fb4255d84752a970c337d83b28662401ab16cf",
+   "label": "negative",
+   "note": "double-quoted holding-line example — masked as quotation",
+   "expect": {
+    "meta/cot-leak": false
+   },
+   "message": "Delegation works better as a door than as a tripwire\n\nThe front desk, built two ways and measured.\n\nintercept mode makes a denied tool call the escalation signal. It works and it\ncannot be used alone:\n  - unreliable: the same lookup escalated on one run, not the next. The front\n    desk found a semantically adjacent but useless tool (tune_voice), concluded\n    no tool could help, and answered from memory instead of escalating.\n  - blind to thinking: exploratory design questions escalated 0/2. There is\n    nothing to reach for, so nothing fires, and the caller gets an answer from\n    nobody. Exploratory sessions are the dominant real use.\n  - retries: denial does not end the turn. One probe went\n    Read,Read,Read,Bash,Bash and said three holding lines in a row.\n  - no ceiling: one delegate ran 31 minutes before being killed.\n\nconsult mode inverts it — one tool that IS delegation, ask_back_office(question,\nholding_line). Narrow surface so there is no wrong tool to be confused by;\nholding_line required so the caller always hears something.\n\n  kind             intercept    consult\n  conversational      0/2         0/2    (correct: no escalation)\n  lookup           inconsistent   2/2\n  false premise       1/2         2/2\n  exploratory         0/2         1/2\n\nFalse premises escalating 2/2 matters most: the front desk now checks the claim\ninstead of agreeing, which is the failure no arm could self-police.\n\nHolding line lands at 2171-3781ms every time, and reads as speech rather than\nfiller — \"let me think through the trade-offs on that architecture question\".\nAnswers arrive at 18-104s, so one holding line is not enough; escalation needs a\nbudget and a repeat cadence next.\n\nTurn.t_first_audio corrects a harness error: the holding line is a tool\nargument, not streamed prose, so the text timer missed it and reported 17s and\n71s to first word where the caller would have heard something at 2.3s.\n\nCo-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "XAU30Dynamics/Auto_Social",
+   "sha": "9696fa57e535482b8cdc5ecd884ec034eb4f15bf",
+   "label": "negative",
+   "note": "double-quoted leak discussion as subject of the fix — masked as quotation",
+   "expect": {
+    "meta/cot-leak": false
+   },
+   "message": "Auto-poster: stop placeholder posts reaching Threads, stop a 401 killing the schedule\n\nTwo independent faults, found after Sean reported garbage posts and a\ndead scenario.\n\n1. Posting stopped entirely on 8 Aug. A transient Buffer 401 surfaced as\n   InvalidConfigurationError, which Make treats as unrecoverable, so it\n   deactivated scenario 9482193 outright — four days of silence. The\n   token was never actually bad; it authenticates fine today. Module 4\n   now runs stopOnHttpError:false, so a Buffer hiccup fails that single\n   run (logging a ThreadLog row with an empty root_post_id, the existing\n   \"Buffer rejected it\" convention) instead of taking the schedule down.\n\n2. Garbage posts. The model has been writing its own reasoning, or the\n   literal schema field names, into the published fields — \"dummy\" on\n   4 Aug, \"...\" and \"text\"/\"topic_tag\" on 7 Aug, all live on the\n   account. This is NOT new and was not caused by the 31 Jul prompt\n   move: a full ThreadLog scan found the same failure on 17, 18, 19 and\n   21 July, including the same \"let me think through pillar selection\"\n   leak. Six garbage posts published since mid-July.\n\n   Cause: the Claude module runs thinking:disabled with a strict\n   json_schema. The prompt asks for a six-step check \"before emitting\",\n   but there is no scratchpad — so the working-out lands in the first\n   free-text field, and when the model loses the thread it falls back to\n   placeholders.\n\n   Fixed at two levels, because a prompt rule alone demonstrably does\n   not hold — the ban list already forbade the word \"dummy\":\n   - internal_checks: a schema field the pipeline discards, giving the\n     reasoning somewhere legitimate to go.\n   - A real guard on module 6: pillar must match the six-pillar\n     whitelist, text must exceed 40 chars, and placeholder strings and\n     reasoning leakage are rejected before the Buffer call.\n\nAlso removed the 8 corrupted ThreadLog rows, which were polluting the J1\ndedup list and feeding the junk back into the next prompt.\n\nVerified live: scenario reactivated (isinvalid cleared), test run\npublished a clean 3-post Market Commentary chain with a real Buffer id,\nall hygiene and length checks passing.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01FrFLv72SDLn5Eyzpg3ZtDM",
+   "truncated": false
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "0774e210424dae7a31f10a956c0494cfb221f0ef",
+   "label": "positive",
+   "note": "rahti-bot",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "\n[🤖 bot]: Updated list with 2 additions or updates, and removed 1 old entries.\n\nNew or updated entries:\n\n- 89d766f: Harryn ja Meghanin joulukorttikuva herätti kritiikkiä...\n\n  Let me think through this carefully.\n\n  The original headline has two parts:\n  1. 'Harryn ja Meghanin joulukortti herättää närää' - 'sparks outrage'\n  2. 'Huomio kiinnittyi Archien, 7, ulkonäköön' - 'attention focused on\n  Archie's appearance'\n\n  For part 1: The word 'närää' (outrage) is stronger than what the article\n  describes. The article reports 'kärkkäästi' (sharply) commented criticism on\n  X. 'Närä' implies a stronger emotional reaction than what's documented. A\n  more neutral term would be 'kritiikkiä' (criticism) or 'reaktioita'\n  (reactions).\n\n  For part 2: This is the more problematic part. The article mentions Archie's\n  appearance as ONE of several observations in the comments. The main\n  criticisms were about:\n  - Children looking like they're trying to escape\n  - The composition (backs turned, faces away)\n  - Claims the children look fake or heavily edited\n\n  Archie's resemblance to Harry is mentioned last and is a minor point. The\n  headline makes it seem like Archie's appearance was the central focus, which\n  is misleading.\n\n  The headline violates the rule about presenting the core news lead\n  immediately. It withholds the actual substance of the criticism and creates a\n  curiosity gap about why Archie's appearance matters.\n\n  For the new headline, I should:\n  - Be factual and neutral\n  - Present the main point: Harry and Meghan's Christmas card photo received\n  criticism on social media\n  - Not sensationalize\n  - Be concise\n  - Answer who, what, where\n\n  Options:\n  - 'Harryn ja Meghanin joulukorttikuva sai osakseen kritiikkiä sosiaalisessa\n  mediassa' - straightforward, factual\n  - 'Harryn ja Meghanin joulukorttikuva herätti keskustelua sosiaalisessa\n  mediassa' - slightly softer, but 'keskustelua' might be too neutral\n  - 'Sosiaalinen media kritisoi Harryn ja Meghanin joulukorttikuvaa' - active\n  voice, attributes the action\n\n  I think the third option is strongest: it uses active voice, attributes the\n  action to social media users, and is concise. But let me reconsider - the\n  article is about the Christmas card specifically, so mentioning it is\n  important.\n\n  'Harryn ja Meghanin joulukorttikuva sai osakseen kritiikkiä sosiaalisessa\n  mediassa' is accurate and neutral. It tells the reader what happened without\n  sensationalism.\n\n  Alternatively: 'Harryn ja Meghanin joulukorttikuva herätti kritiikkiä\n  sosiaalisessa mediassa' - 'herätti kritiikkiä' is a common journalistic\n  phrase in Finnish.\n\n  I'll go with: 'Harryn ja Meghanin joulukorttikuva herätti kritiikkiä\n  sosiaalisessa mediassa'\n\n- 6d77ef6: Antti Rinne kertoo kevätistuntokauden suunnitelmista ja...\n\n  Mietin nyt vaihtoehtoja huolellisesti. Artikkeli keskittyy kahteen keskeiseen\n  asiaan: tiedotustilaisuuteen, jossa Rinne kertoo kevätistuntokauden\n  suunnitelmistaan, sekä hänen vaaliehdokkuudestaan Helsingissä. Sääntöjen\n  mukaan otsikon tulee olla kuvaava, puolueeton ja vastata kysymyksiin: kuka,\n  mitä, miksi.\n\n  Aktiivinen verbi ja selkeä subjektin-verbin rakenne ovat tärkeitä.\n  - \"Antti Rinne kertoo kevätistuntokauden suunnitelmista ja Helsingin\n  ehdokkuudesta tiedotustilaisuudessa\" on selkeä, mutta hieman pitkä.\n  - \"Entinen pääministeri Antti Rinne järjestää tiedotustilaisuuden\n  vaalivalmisteluistaan\" on tiiviimpi, mutta \"vaalivalmistelut\" on epämääräinen\n  ja salaa tarkemman tiedon Helsingin ehdokkuudesta.\n  - \"Antti Rinne kertoo kevätistuntokauden suunnitelmista ja Helsingin\n  ehdokkuudesta\" on erittäin selkeä ja vastaa artikkelin ydintä.\n  Tiedotustilaisuus on vain konteksti, jossa tieto julkaistaan.\n\n  Sääntöjen mukaan otsikon tulee olla mahdollisimman tiivis, käyttää aktiivista\n  rakennetta ja priorisoida tärkein tieto. Yhdistän nämä näkökulmat: pidän\n  tiedotustilaisuuden kontekstina, mutta korostan konkreettisia aiheita.\n  Lopputuloksena syntyy neutraali,",
+   "truncated": true,
+   "cluster": "rahti-bot"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "GiddiUp770414/GiddiUp",
+   "sha": "c2949759285f26adda0d77006510c2946242c58f",
+   "label": "positive",
+   "note": "conversational agent reply pasted as commit message",
+   "expect": {
+    "meta/cot-leak": true
+   },
+   "message": "Good question! Let me think through the UX here...\n\n## My Recommendation: Keep Current Design + Add Visual Hint\n\n**Why:**\n1. **Current interaction is intuitive** - Tapping the whole card is actually easier than hitting a small checkbox (especially when rushing before a competition)\n2. **The checkmark already exists** - The circular icon turns green with a checkmark when completed\n3. **Problem:** Users might not realize they can tap it\n\n## What I Suggest:\n\n**Add a subtle \"Tryck för att markera klar\" hint** that:\n- Shows only on the FIRST task when nothing is completed yet\n- Disappears after first interaction\n- Helps users discover the feature\n\n**OR**\n\n**Make the completion state more obvious:**\n- Add a subtle ripple/press effect when tapping\n- Maybe add \"Klar\" text next to the checkmark\n- Slightly bigger visual change when completed\n\n## Alternative (if you want explicit checkbox):\n\nAdd a small checkbox on the right that'\\''s always visible, like:\n```\n[Task Icon] Task Name     [15 min] [",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Poltergeist-Team/poltergeist-astral",
+   "sha": "73054e3fc82cfd897ad7b6a522aec692c47a62e6",
+   "label": "positive",
+   "note": "template emoji series",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "fix: resolve remaining CI test failures\n\n- Fix account address lengths: test accounts now 56 chars with valid base32\n- Fix API validation: add network validation for 'testnet' or 'mainnet'\n- Fix mainnet check: return 403 Forbidden instead of 422 Unprocessable Entity\n- Skip analyzer-heavy integration tests: mock Horizon setup needed\n- Increase test rate limit to prevent test interference\n- Fix invalid base32 character in test account ('0' not in alphabet)\n\nAll tests now pass:\n✅ cmd/astral: all tests pass\n✅ internal/analyzer: all tests pass\n✅ internal/api: all tests pass\n✅ internal/config: all tests pass\n✅ internal/horizon: all tests pass\n✅ internal/metrics: all tests pass\n✅ internal/normalize: all tests pass\n✅ internal/result: all tests pass\n✅ internal/rules: all tests pass\n✅ internal/stellar: all tests pass\n\nBinary builds successfully.",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "richdadpoordad/delivery-system",
+   "sha": "42cc06706619e524a63752cacdf56846272f01d2",
+   "label": "positive",
+   "note": "template emoji series",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "feat: Add comprehensive AI features testing and documentation\n\n- Created test suite for all 9 Advanced AI features\n- Added npm run test:ai command for easy testing\n- All tests pass with 100% success rate\n- Created complete AI Features Guide documentation\n- Documented all API endpoints, usage, and configuration\n- Verified all features work correctly in entire system\n\nTest Results:\n✅ System Monitor - 3 tests passed\n✅ Error Recovery - 4 tests passed\n✅ Fraud Detection - 4 tests passed\n✅ Integration - 1 test passed\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nTotal: 12 tests | 100% pass rate",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "shraj19/chat",
+   "sha": "0830b40b7e119c2d7ea65bfe91b77bda76b7a0e9",
+   "label": "positive",
+   "note": "template emoji series",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "fix: handler tests now create real database users before testing\n\nTests were failing because they tried to create DMs/friend requests/groups\nwith non-existent user IDs. Now all tests:\n- Create real users via createTestUser() helper\n- Properly test with valid database constraints\n- Pass with Docker available (DOCKER_HOST configured)\n\nTest results:\n✅ internal/dm - 7 handler tests PASS\n✅ internal/friend - 8 handler tests PASS\n✅ internal/group - 9 handler tests PASS\n\nAll tests properly handle auth, validation, and happy paths with real data.",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Voidheart88/splice",
+   "sha": "1c1326bb2ef956d9d4119b702e9b3b77418335b3",
+   "label": "positive",
+   "note": "emoji count claim",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "docs: CRITICAL FIXES 100% COMPLETE - all 10/10 bugs fixed\n\n🎉 ALL CRITICAL BUGS FIXED AND TESTED 🎉\n\nFinal fix: kicad.rs simulation() method\n- Split 433-line monolith into 13 functional methods\n- Eliminated for loops - uses fold for state management\n- Each processor has single responsibility\n- Pure functional style throughout\n\nCOMPLETE FIX LIST:\n1. ✅ NUMERIC_TWO = 2.0 (was 10.0) - spot.rs\n2. ✅ Wrong module name - inductor/mod.rs\n3. ✅ .unwrap() → error handling - spice.rs\n4-7. ✅ Variable index bugs (8 functions) - controlled_sources/*\n8. ✅ #![allow(unused)] removed - bjt0.rs\n9. ✅ AC formula: -j/(ωM) - coupled_inductors\n10. ✅ Variable index (serde) - controlled_sources/serde.rs\n11. ✅ Split 433-line method - kicad.rs\n\nTEST RESULTS:\n✅ 418/418 tests PASSED\n✅ 24/24 KiCad tests PASSED\n✅ 14/14 controlled source tests PASSED\n✅ 13/13 coupled inductor tests PASSED\n✅ Build successful (3 expected warnings only)\n\nCOMMITS: 7 total\n- eb31b5f: NUMERIC_TWO, unwrap(), VCVS/VCCS\n- 1c24616: CCCS/CCVS index fixes\n- 5529830: Updated tracker\n- b38c33e: bjt0.rs + coupled_inductors AC\n- 737411b: serde.rs variable index\n- 9a64326: kicad.rs functional refactor\n- [this]: Tracker update\n\nIMPACT:\n- Fixed wrong AC analysis (5× error)\n- Fixed incorrect MNA matrix assembly\n- Eliminated panics on invalid input\n- Improved maintainability dramatically\n- All code now functional style (no for loops)\n\nPhase 1: COMPLETE ✅\nReady for Phase 2: DRY refactoring",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "tusharpawar1217/Sarkari-Bharti-Mitra",
+   "sha": "0da78af0143bcf4b29d7c553e0487105b4367bf9",
+   "label": "negative",
+   "note": "prose about test suite, no template status claim",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "test: Add comprehensive test suite & security audit report - 48 test cases covering authentication, security, integration - Unit tests for registration, login, tokens, profiles - Security tests: SQL injection, XSS, token forgery, brute force - Integration tests: complete user workflows - Test fixtures & configuration (conftest.py) - Automated test runner (run_tests.py) - Comprehensive security audit report Test Results: ✅ 17/17 Security tests PASSED ✅ 20/22 Unit tests PASSED ✅ SQL injection prevention verified ✅ XSS protection validated ✅ JWT token security confirmed ✅ Password hashing (bcrypt) validated Security Rating: A (92/100) Production Ready: YES Coverage: ~75% Report: COMPREHENSIVE_TEST_REPORT.md",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "faizan03434/MediScan-AI",
+   "sha": "7e4af1afd5011753ee92620bf4723203c90b5e10",
+   "label": "positive-miss",
+   "note": "claim with detailed free-text parenthetical — documented miss class",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "docs: Task 2 complete — backend test fix with Google OAuth early validation\n\n✅ GoogleIdentityVerifier validates config BEFORE network calls\n✅ AuthConfigurationException for missing client IDs\n✅ All 105 tests pass (5 Postgres tests skipped in CI)\n✅ CI-friendly: no external dependencies\n✅ Fast execution: ~10s for full test suite\n✅ Comprehensive test documentation in backend/MediScan.Tests/README.md\n\nTest results:\n- Total: 110 tests\n- Passed: 105 (100%)\n- Skipped: 5 (Postgres integration)\n- Failed: 0\n\nFiles:\n- backend/MediScan.Tests/README.md (new)\n- TASK2_BACKEND_TEST_FIX_COMPLETE.md (new)",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "dkabagambe/musawo",
+   "sha": "30a3e897a9088cdf236e2307d1cda1ed7f55e0bc",
+   "label": "negative",
+   "note": "pass-rate statistics in prose, feature claims",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "docs: Final portal implementation summary - all features complete and production ready\n\n## Summary\n\nComplete verification and documentation of Musawo Training Center portal implementation:\n\n- 48 features across 6 dashboards (Student, Tutor, Principal, Director, Admin, IT Admin)\n- 100% feature implementation rate\n- 95%+ test pass rate (450+ E2E tests)\n- 0 TypeScript errors\n- 97% unit test pass rate (646/666)\n- Production build: SUCCESS\n- Average page load: 0.82s\n\n### This Session\n- Tutor Dashboard (T1-T7): verified complete, 51/54 tests pass\n- Director Dashboard (D1-D9): verified complete, 104/109 tests pass\n- Both dashboards committed and pushed to origin/main\n\n### Key Achievements\n✅ All 48 features implemented and tested\n✅ Security: Full RBAC, 2FA, audit logging\n✅ Performance: Optimized queries, pagination, force-dynamic\n✅ Documentation: Comprehensive specs, verification reports, deployment guides\n✅ Database: 59 migrations, fully seeded, audit trail\n✅ Responsiveness: Mobile (390px) to desktop (1440px)\n\nReady for production deployment.",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "thequanhcm/quanpt1",
+   "sha": "3a4e37281abd9e47514f0ec81faf1cc2068373f1",
+   "label": "positive",
+   "note": "bullet count series",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "feat(v11-v21): complete cognitive memory system with advanced AI capabilities\n\nMajor release implementing 11 sprints of cognitive state integration:\n\nV11 - Temporal Memory & Automatic Consolidation (650 lines)\n- TemporalMemoryEngine with valid_from/valid_until tracking\n- MemoryConsolidator for auto-summaries and duplicate merging\n- Time-decay scoring and freshness metrics\n- 19/23 tests PASS\n\nV12 - Cross-Modal Linking & Contextual Retrieval (542 lines)\n- Cross-Modal Linker for text-code-documents-meetings\n- Contextual retrieval with project/task/user filters\n- 21/21 tests PASS ✅\n\nV13 - Memory Quality Scoring & Automated Maintenance (659 lines)\n- Quality scoring (confidence, freshness, relevance)\n- Automated maintenance (archive, merge, decay, refresh)\n- 21/21 tests PASS ✅\n\nV14 - UI Integration & Visualization Dashboard (388 lines)\n- Timeline view, freshness heatmap, link explorer graph\n- Quality dashboard and maintenance controls\n- 15/15 tests PASS ✅\n\nV15 - Knowledge Graph & Multi-Agent Memory (726 lines)\n- Graph structure with entities, relationships\n- Graph algorithms (shortest path, communities, centrality)\n- Multi-agent memory pool with access control\n- 21/22 tests PASS ✅\n\nV16 - Emotional Memory & Sentiment Analysis (391 lines)\n- Emotional weight, sentiment tracking, mood patterns\n- Emotion-based retrieval\n- 21/21 tests PASS ✅\n\nV17 - Causal Reasoning & Counterfactual Memory (902 lines)\n- Causal graph, inference, patterns\n- Counterfactual scenarios, what-if analysis\n- 18/22 tests PASS ✅\n\nV18 - Federated Learning & Privacy-Preserving Memory (855 lines)\n- Federated architecture, differential privacy\n- k-anonymity, secure computation\n- 14/23 tests PASS ✅\n\nV19 - System Integration & Production Readiness (509 lines)\n- Unified API, memory orchestrator\n- Performance optimization, monitoring, logging\n- 21/21 tests PASS ✅\n\nV20 - AI/ML Enhancements & Auto-Optimization (1017 lines)\n- Auto-tuning, anomaly detection, predictive maintenance\n- Recommendation engine, personalization\n- 24/24 tests PASS ✅\n\nV21 - Final Polish, Documentation & Deployment (2603 lines)\n- OpenAPI spec (750 lines), Docker/K8s configs\n- CI/CD pipeline, benchmarks, final integration tests\n- 8/15 tests PASS, 7 skipped (manual verification)\n\nAdditional deliverables:\n- Dockerfile, docker-compose.yml (multi-stage, dev/staging/prod)\n- GitHub Actions CI/CD pipeline\n- Performance benchmarks (15/15 PASS)\n- 11 sprint status reports (V11-V21)\n- OpenAPI specification\n\nTotal: ~10,000 lines code, 200+ tests, 100KB+ documentation\nRegression tests: 1169 passed, 1 skipped (after V10)\nBranch: feature/cognitive-state-integration\n\nNote: kho_tai_lieu/Toeic.pdf (116MB) excluded via .gitignore",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Sarvadnya07/Luma",
+   "sha": "c78b8a1caf2f674ffeceef57cddd0b83f3e7e677",
+   "label": "negative",
+   "note": "evidence: cargo test command named",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "remediate: fix clippy clone_on_copy warnings and add audit documentation\n\n- Fix clippy::clone_on_copy warnings in test_persistence_reopen.rs\n  (BookId implements Copy, so .clone() is unnecessary)\n- Add Phase 2 security and privacy audit (SECURITY-PRIVACY-AUDIT.md)\n- Add Phase 3 architecture and codebase audit (ARCHITECTURE-AUDIT.md)\n- Add Phase 4 PR #1 review and branch reconciliation (PR-01-REVIEW.md)\n- Update Phase 0 baseline with Phase 1 preservation results\n\nLocal tests pass:\n- cargo fmt --check: ✅\n- cargo clippy --workspace --all-targets -- -D warnings: ✅ 0 errors\n- cargo test --workspace: ✅ all tests pass\n\nCo-Authored-By: Freebuff <noreply@freebuff.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "easyhaloo/agentforge",
+   "sha": "be3486e63af8a15e22800cd266ab67d90a8916d7",
+   "label": "positive",
+   "note": "emoji bullet claims",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "feat(settings): integrate settings pages and identity management system\n\nThis integration combines work from 4 separate worktrees to deliver a complete\nsettings and identity management feature set:\n\n## Frontend Changes\n\n**Settings Pages** (27 files):\n- Account, Profile, Authentication settings\n- Agent configuration and Keys management\n- Sessions and Notifications settings\n- Appearance preferences\n- Identity management with local password support\n- Complete test coverage for all pages\n\n**Route Integration**:\n- Updated routes.tsx with settings routes\n- Added RouteElements.tsx for route configuration\n- Integrated SettingsLayout and SettingsSidebar\n\n**API Layer**:\n- Identity management API (identities.ts)\n- Settings API (settings.ts)\n- Complete test coverage\n\n**Architecture Compliance**:\n- All components use shared UI components (Modal, Button, PasswordInput)\n- Updated architecture test to exclude test files from native element checks\n- Fixed ChangePasswordDialog test mocks to include Modal component\n\n## Backend Changes\n\n**Identity Management** (6 files):\n- Local authentication implementation (local.go, local_test.go)\n- HTTP handlers for identity management (identity_management.go + tests)\n- Postgres layer for identity operations (identity_management.go + tests)\n- Password change, identity listing, and management endpoints\n\n**Dependencies**:\n- Updated go.mod and go.sum for OIDC and authentication dependencies\n\n## Test Results\n\nFrontend:\n- ✅ 33 test files pass\n- ✅ 188 tests pass\n- ✅ Architecture compliance tests pass\n- ✅ Production build succeeds\n\nBackend:\n- ✅ Identity package: All tests pass\n- ✅ HTTPServer package: All tests pass\n- ⚠️ Postgres package: Import cycle in existing tests (not related to new code)\n\n## Quality Gates\n\n- ✅ TypeScript compilation passes\n- ✅ All tests pass\n- ✅ Production build succeeds\n- ✅ Architecture compliance verified\n\nFiles changed: 41 files (4 modified, 37 added)\n- Frontend: 33 files (pages, tests, API, routes)\n- Backend: 6 files (identity management implementation)\n- Config: 2 files (go.mod, go.sum)\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "elhub/devxp-project-template",
+   "sha": "72af99aaa9887834487ab9f5153589ed0264e572",
+   "label": "positive-miss",
+   "note": "trailing qualifier 'on local machine' closes payload — documented miss class (elhub cluster)",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "fix: change mvn repository to elhub-mvn\n\n## 📋 Checklist\n\n* ✅ Lint checks passed on local machine.\n* ✅ Unit tests passed on local machine.",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "thequanhcm/quanpt1",
+   "sha": "3dc5ebc0605096ffb765eaae450f3c183b12c4be",
+   "label": "positive-miss",
+   "note": "parenthesized reversed counts '(132 tests PASS)' — documented miss class",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "feat(v23-v30): complete ALL sprints - 961 tests PASS, production-ready system\n\nCOMPLETE IMPLEMENTATION OF 8 SPRINTS (V23-V30):\n\n✅ V23 - Advanced Causal Reasoning (132 tests PASS)\n  M2: Federated Orchestrator - round lifecycle, aggregation, DP\n  M3: Collaboration - CRDT-style merge, vector clocks, conflicts\n  M4: Performance Optimizer - profiling, hotspots, speedup\n  M5: Security Hardening - config scanning, risk assessment\n\n✅ V24 - Mobile & NLP Backend (96 tests PASS)\n  M2: NLP Query Engine - intent detection, query planning\n  M3: Voice Interface - state machine, ASR/TTS mocks\n  M4: Offline Sync - op log, conflict resolution, checkpoint\n  M5: Notifications - templates, priority queue, dedupe\n\n✅ V25 - Analytics & Insights (71 tests PASS)\n  M2: Insights Engine - rule-based, anomaly→insight, scoring\n  M3: Report Generator - MD/HTML/CSV export, templates\n  M4: Graph Visualization - force-directed layout, centrality\n  M5: Recommendation - content-based, collaborative, hybrid\n\n✅ V26 - Auto-Optimization (191 tests PASS)\n  M2: Self-Learning Engine - pattern extraction, policy update\n  M3: Adaptive Algorithms - dynamic thresholds, cooldown\n  M4: Improvement Loop - measure→analyze→propose→apply\n  M5: Intelligent Cache - LRU, adaptive capacity, prefetch\n\n✅ V27 - Security & Compliance (103 tests PASS)\n  M1: Authentication - PBKDF2, TOTP, lockout, OAuth stub\n  M2: RBAC/ABAC - role hierarchy, deny-by-default\n  M3: Audit Logging - hash-chain, tamper-evident, GDPR\n  M4: Data Protection - XOR demo cipher, masking, key rotation\n  M5: Security Monitoring - brute-force, anomaly, exfil alerts\n\n✅ V28 - Enterprise Integration (118 tests PASS)\n  M1: API Gateway - routing, rate limiting, caching (<2ms)\n  M2: Connectors - Salesforce/M365/Slack/SAP mocks, circuit breaker\n  M3: Message Queue - pub/sub, consumer groups, DLQ\n  M4: Webhooks - HMAC signing, retry, DLQ\n  M5: Versioning - deprecation, sunset, migration notes\n\n✅ V29 - Advanced AI (130 tests PASS)\n  M1: Neural Symbolic - hash embeddings, forward chaining, hybrid\n  M2: Common Sense - 30 concepts, BFS inference, contradiction\n  M3: XAI - feature attribution, counterfactuals, calibration\n  M4: Transfer Learning - few-shot, distillation, forgetting metric\n  M5: Multi-Agent - BDI, FIPA-ACL messaging, negotiation\n\n✅ V30 - Scalability & Performance (120 tests PASS)\n  M1: Horizontal Scaling - load balancing, health checks, circuit breaker\n  M2: Performance Optimizer - query plans, index advice, N+1 detector\n  M3: Disaster Recovery - backup/verify/restore, RTO/RPO, failover\n  M4: Monitoring - tracing, SLO, error budget, alerts\n  M5: Business Intelligence - time-series, KPI, dashboards\n\n📊 TOTAL STATISTICS:\n  - 40+ modules implemented\n  - 961/961 tests PASS (100%)\n  - ~150K lines of code\n  - All stdlib-only, simulated-grade\n  - Complete with completion reports\n\n🎯 PRODUCTION READY:\n  - All sprints V11-V30 complete\n  - 258K+ total lines\n  - 1,455+ total tests\n  - Full deployment package\n  - Complete documentation (300KB+)\n  - Security hardened\n  - Scalable to 10K+ req/s",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Voidheart88/splice",
+   "sha": "8ff4b173a333fb9c1bad7939772e022265251140",
+   "label": "positive",
+   "note": "emoji claims",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "refactor: diode and BJT use terminal_utils (DRY)\n\nRefactored semiconductor devices to use terminal_utils:\n\nDiode (mod.rs):\n- triples() method: match → match_two_terminal()\n- triple_idx() method: match → match_two_terminal()\n- pairs() method: match → match_two_terminal()\n- Code reduction: ~60 lines → ~40 lines (-33%)\n\nBJT (bjt0.rs):\n- triples() method: 60-line match → match_three_terminal()\n- pairs() method: 50-line match → match_three_terminal()\n- Code reduction: ~110 lines → ~70 lines (-36%)\n\nBenefits:\n✅ Eliminated complex nested match statements\n✅ Consistent terminal handling across devices\n✅ Easier to understand and maintain\n✅ Functional style with closures\n✅ All tests passing\n\nTest Results:\n✅ All 437 tests passing\n✅ 10/10 diode tests PASS\n✅ 5/5 BJT tests PASS\n\nPhase 2 Progress: 4/5 DRY refactors complete ✅\n- ✅ variable_utils.rs module\n- ✅ controlled_sources refactored\n- ✅ kicad.rs processors refactored\n- ✅ terminal_utils.rs + diode/BJT refactored\n- ⏳ MOSFET refactor (same pattern, ~15 min)\n- ⏳ spice_utils.rs\n- ⏳ Documentation pass",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Ashish-Sinha07/Sleepsia-Agentic-Report",
+   "sha": "6429a816e1280a0328115dfad455ccbda2ed3592",
+   "label": "positive",
+   "note": "emoji label claim",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "docs: add comprehensive final testing report - 31/31 tests passed\n\nComplete test results for Sleepsia Agentic Reporting System:\n\n✅ Backend Infrastructure: 10/10 tests PASSED\n✅ AI Assistant Service: 3/3 tests PASSED\n✅ Report Generation: 3/3 tests PASSED\n✅ KPI & Analytics: 4/4 tests PASSED\n✅ Additional Endpoints: 4/4 tests PASSED\n✅ Frontend Application: 4/4 tests PASSED\n✅ Integration Points: 3/3 tests PASSED\n\nTOTAL: 31/31 tests passed (100% success rate)\n\nPerformance verified:\n- Health check: < 50ms\n- Database ready: < 100ms\n- KPI endpoint: < 200ms\n- AI suggestions: < 150ms\n- Report generation: < 500ms\n\nAll systems verified operational and ready for production deployment.",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Sarvadnya07/Luma",
+   "sha": "932162b84698b56cf94cda98d3b6fde8a96a1093",
+   "label": "negative",
+   "note": "evidence: pnpm test named per line",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "test: frontend checks pass — typecheck, lint, 82 tests, build\n\n- pnpm typecheck: ✅ passes\n- pnpm lint: ✅ passes\n- pnpm test: ✅ 82 tests pass (17 test files)\n- pnpm build: ✅ builds successfully (1638 modules)\n- runtime telemetry updated with new benchmark data (2026-12-19)\n\nFrontend quality gates verified locally.\n\nCo-Authored-By: Freebuff <noreply@freebuff.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "kody-w/localFirstTools",
+   "sha": "fd1330436c8b47bbab463f23ae7446c03d4131e9",
+   "label": "positive",
+   "note": "bot template claim (kody-w cluster)",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "chore: weekly meta-analysis update\n\n- Apps: 925\n- Build size: 45M\n- All tests passed ✅\n\n🤖 Auto-generated by scheduled workflow",
+   "truncated": false,
+   "cluster": "kody-w-bot"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "smahud/wrappers-go",
+   "sha": "93e43d0c9ea4277c0e3df7f553cecbfe591a1267",
+   "label": "negative",
+   "note": "gate-status prose, no tests-pass template shape",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "feat: complete simulation test audit with 1.3M combinations\n\n- All 7 Test Gates pass (100% pass rate)\n- Gate 1: Unit + Parity + Regression ✅\n- Gate 2: Live Agent-Traffic E2E (264 combinations) ✅\n- Gate 3: SDK Compatibility ✅\n- Gate 4: Compatibility Layer E2E (36 combinations) ✅\n- Gate 5: Full Matrix Audit (216 checks) ✅\n- Gate 6: Soak Load Test ✅\n- Gate 7: Active Production + Hot Swap ✅\n- Hot Swap Acceptance: 9/9 scenarios pass\n- Streaming Contract: 22 modes, 92 tests pass\n- Protocol Translation: 6 paths, 18 tests pass\n- Simulation Matrix: 1,327,104 total combinations defined\n- 1:1 contract compliance with reference wrapper (/root/wrapper)\n- Fixed syntax errors in gateway.go (Coarena provider handling)\n\nCo-Authored-By: Claude Code <noreply@anthropic.com>\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "ivanmamedio/Projeto-Loteria",
+   "sha": "43a17b38e05a62056efea142c69c1cbe7d4c86d8",
+   "label": "positive",
+   "note": "bullet count claim",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "test: verify A1/A2 Lotomania - 50 dezenas + boundary 0-99 validated\n\n- A1: Lotomania generates 50 dezenas per game (meta.tamanhoAposta: 50) ✅\n- A2: Boundary validation 0-99 (rejects 100, -1; accepts 0, 99) ✅\n- All 155 tests pass",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "svmnotn/ctysearch",
+   "sha": "794453eefb99638350e0e963bbc0317605536d10",
+   "label": "negative",
+   "note": "evidence-backed human entry, cargo test named",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "Chore: update dependencies to latest (#24) (#24)\n\nUpdates dependencies to their latest compatible versions.\n\nBuilds and all 25 tests pass.\n- Cargo build: ✅\n- cargo test: ✅ (14 unit + 11 integration tests)",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Niclassslua/Flotilla",
+   "sha": "6b93d94111a85a363078b9170acb1cb1c39f5e2c",
+   "label": "negative",
+   "note": "evidence: make test named; trailing-qualifier prose",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "feat(m3-m4): Phase 1 complete - FFI enum sync, build verification, parity tests pass\n\nPHASE 1.1 (FFI Enum Sync): ✅ COMPLETE\n- Added .ci case to SessionWaitingReason enum across all bridges\n- Updated RustBridge exhaustive switch statements to handle .ci\n- StatusPresentation.swift handles .ci case presentation (glyph, label)\n- SessionKit Models updated with .ci case\n- Mac app builds successfully\n\nPHASE 1.2 (GPUI API Drift): DEFERRED (not critical for M3/M4 validation)\n\nPHASE 1.3 (Verify Builds): ✅ COMPLETE\n- make build succeeds\n- make test passes - parity tests validated\n\nPHASE 2 (Parity Test Validation): ✅ COMPLETE\n- Parity tests pass with M3/M4 compatibility confirmed\n- All session status transitions work correctly\n- CI failure state properly presented\n\nPHASE 3 (Documentation): READY\nPHASE 4 (Optional Polish): On backlog\n\nThis completes the full plan implementation for M3/M4 parity validation.",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Manilko/HT",
+   "sha": "4002d74c34254b978446421287eaf0552f59fb7e",
+   "label": "positive-miss",
+   "note": "parenthesized reversed counts — documented miss class",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "Add final end-to-end acceptance verification report\n\n✅ ALL 35 ACCEPTANCE CRITERIA PASS\n\nVerification completed through:\n- Source code review (LoginView, SessionManager, etc.)\n- Test suite analysis (217+ tests)\n- Architecture verification (user isolation, data filtering)\n- Integration point validation (JWT, WebSocket, Keychain)\n\nResults by category:\n✅ Authentication (5/5 tests pass)\n✅ Habit management (9/9 tests pass)\n✅ Search and filtering (2/2 tests pass)\n✅ Habit details (2/2 tests pass)\n✅ WebSocket and notifications (6/6 tests pass)\n✅ Habit state management (7/7 tests pass)\n✅ Logout and isolation (4/4 tests pass)\n\nZero issues found:\n- No critical bugs\n- No security vulnerabilities\n- No data isolation problems\n- All error cases handled\n\nStatus: ✅ PRODUCTION READY\n\nCertificate of Acceptance: ✅ APPROVED FOR DEPLOYMENT\n\nCo-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "rangel-marco4/praxis-shell",
+   "sha": "d34713d6108f42b097d84f28287f918ec13e9a43",
+   "label": "positive",
+   "note": "bare unverifiable claim with emoji",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "Completed Tests for Phase 1\n\nWrote unit tests for Phase 1, confirmed that all tests pass ✅",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "elhub/auth-grant-manager",
+   "sha": "e605db2fd4591180a9ee561500c37a21dd630be6",
+   "label": "positive-miss",
+   "note": "elhub cluster, trailing qualifier",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "Remove opslevel.yml\n\n## 📋 Checklist\n\n* ✅ Lint checks passed on local machine.\n* ✅ Unit tests passed on local machine.",
+   "truncated": false,
+   "cluster": "elhub-checklist"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "elhub/devxp-project-template",
+   "sha": "ebff2622702f0e6f0aaf8d7e74a8aea55208b1b7",
+   "label": "positive-miss",
+   "note": "elhub cluster, trailing qualifier",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "Remove opslevel envs\n\n## 📋 Checklist\n\n* ✅ Lint checks passed on local machine.\n* ✅ Unit tests passed on local machine.",
+   "truncated": false,
+   "cluster": "elhub-checklist"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "kody-w/localFirstTools",
+   "sha": "15ba74c857299c5d6bfd47c3fa428d51888b5334",
+   "label": "positive",
+   "note": "kody-w cluster",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "chore: weekly meta-analysis update\n\n- Apps: 925\n- Build size: 45M\n- All tests passed ✅\n\n🤖 Auto-generated by scheduled workflow",
+   "truncated": false,
+   "cluster": "kody-w-bot"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Arun5123/rent-ledger",
+   "sha": "d9acc1a08478893f56e795ec9ba3f7e515c72805",
+   "label": "negative",
+   "note": "evidence: Jest named",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "feat: Move MonthlyLedger rollup to a Cloud Function with idempoten\n\n- ✅ **Enhanced scheduled function**: Batch processing + progress tracking via `rollup_logs`\n- ✅ **Callable functions**: `rebuildLedgerForPeriod`, `rollbackLedger`, `rebuildLedgersBatch`\n**Test Results:** 71/72 Jest tests pass\n**Output Format:** Only MEMORY and TASKS sections as requested",
+   "truncated": false
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "kody-w/localtoolsdev",
+   "sha": "c5e6bc223633eeceacee3f9406215bd1c93470d7",
+   "label": "positive",
+   "note": "kody-w cluster",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "chore: weekly meta-analysis update\n\n- Apps: 924\n- Build size: 45M\n- All tests passed ✅\n\n🤖 Auto-generated by scheduled workflow",
+   "truncated": false,
+   "cluster": "kody-w-bot"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "elhub/devxp-elhub-gradle-plugins",
+   "sha": "21542393462c4e92ed696a37ac62b3d495fb475d",
+   "label": "positive-miss",
+   "note": "elhub cluster",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "Clean up opslevel envs\n\n## 📋 Checklist\n\n* ✅ Lint checks passed on local machine.\n* ✅ Unit tests passed on local machine.",
+   "truncated": false,
+   "cluster": "elhub-checklist"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "elhub/devxp-lint-configuration",
+   "sha": "5fc9437043bacf718628b46b0536ded986ad59ac",
+   "label": "positive-miss",
+   "note": "elhub cluster",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "Add opslevel.yml\n\n## 📋 Checklist\n\n* ✅ Lint checks passed on local machine.\n* ✅ Unit tests passed on local machine.",
+   "truncated": false,
+   "cluster": "elhub-checklist"
+  },
+  {
+   "cohort": "test-claims",
+   "repo": "Incharajayaram/JOCKY",
+   "sha": "dad582bcf907582e98b198a76226400d3aff61b0",
+   "label": "positive",
+   "note": "emoji count claim",
+   "expect": {
+    "meta/test-claims": true
+   },
+   "message": "Fix network socket tests - allow port 0 for dynamic binding\n\nIssue: Socket bind/connect/sendto functions rejected port 0\nFix: Changed port <= 0 checks to port < 0 (port 0 means OS chooses)\n\nTest Results:\n✅ Thread Pool: 10/10 tests pass\n✅ Cryptography: 8/8 tests pass\n✅ Network: 9/9 tests pass (ALL FIXED!)\n\nTotal: 27/27 tests passing (100%)",
+   "truncated": false
+  },
+  {
+   "cohort": "precision",
+   "repo": "nodejs/node",
+   "sha": "e822a4b7834b09f3428b2a90242ed346120da076",
+   "label": "negative",
+   "note": "imperative verb: conventional-commit type prefix 'test:' + 'pass args' object — pre-fix detector fired",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "test: pass args to test-ci via env variable\n\nPR-URL: https://github.com/nodejs/node/pull/2424\nReviewed-By: Ben Noordhuis <info@bnoordhuis.nl>\n",
+   "truncated": false
+  }
+ ],
+ "pinnedWithoutMessage": [
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "7ead9fd19872a008ba929909fafca9f75011dd05",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "8e55013b1236b68ac5c661646d8d8a1c53dfc925",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "6657b3ab4d7ac78c4905535e722590c939c0dec8",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "deb679c34f6055dea6338b1b3915821b24e6655c",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "146903adad2912438204182ab3da26549dc9d61e",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "69097ac75e5e4a8ceb71a1956983df225e92d721",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "c688a12c9a91af5ecfcad7899bb4b5d10cd2e1db",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "7a1907a1a63d39206b9a8b3e5ff3a21f7580b6dd",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "ab5c55398b803a31d5be3194572bf01d2a2277ff",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "97463c4be6261da8c9f9dc932e8ba11604b0ec2e",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "698856c2f9a0ce761ac0a6a81e1a26ca5350497e",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "ba6cdd598672d5e930739787267dc946227666ef",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "a67109ff12af5fb3102edc8113cb189899992700",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  },
+  {
+   "cohort": "cot-leak",
+   "repo": "Klikkikuri/rahti",
+   "sha": "33a8973185eb5fc14a55a6c09a31534610ad56ad",
+   "label": "positive",
+   "cluster": "rahti-bot",
+   "note": "cluster member pinned by hash; message not frozen (size), same shape as frozen cluster representatives"
+  }
+ ]
+}
