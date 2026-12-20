@@ -82,16 +82,16 @@ function skipRegex(text, pos) {
 }
 
 // brace-balanced scan: interpolations like ${this.escapePath(table,\n)} span lines with nested parens — regex [^}]+ cannot do this
-function skipBalanced(text, open) {
+function scanBalanced(text, open, openCh, closeCh, stripComments) {
   let i = open + 1
   let depth = 1
   while (i < text.length) {
     const ch = text[i]
-    if (ch === "/" && text[i + 1] === "/") {
+    if (stripComments && ch === "/" && text[i + 1] === "/") {
       i = skipLineComment(text, i)
       continue
     }
-    if (ch === "/" && text[i + 1] === "*") {
+    if (stripComments && ch === "/" && text[i + 1] === "*") {
       i = skipBlockComment(text, i)
       continue
     }
@@ -103,14 +103,18 @@ function skipBalanced(text, open) {
       i = scanTemplate(text, i).end
       continue
     }
-    if (ch === "{") depth++
-    else if (ch === "}") {
+    if (ch === openCh) depth++
+    else if (ch === closeCh) {
       depth--
       if (depth === 0) return i + 1
     }
     i++
   }
   return i
+}
+
+function skipBalanced(text, open) {
+  return scanBalanced(text, open, "{", "}", true)
 }
 
 function scanTemplate(text, pos) {
@@ -324,26 +328,7 @@ function stripJsComments(expr) {
 
 // paren-balanced scan over a comment-stripped expression; quotes and nested templates skipped so a `)` inside them never closes early
 function matchParen(text, open) {
-  let i = open + 1
-  let depth = 1
-  while (i < text.length) {
-    const ch = text[i]
-    if (ch === "'" || ch === '"') {
-      i = skipQuoted(text, i)
-      continue
-    }
-    if (ch === "`") {
-      i = scanTemplate(text, i).end
-      continue
-    }
-    if (ch === "(") depth++
-    else if (ch === ")") {
-      depth--
-      if (depth === 0) return i + 1
-    }
-    i++
-  }
-  return i
+  return scanBalanced(text, open, "(", ")", false)
 }
 
 function isEscapeCall(expr) {
