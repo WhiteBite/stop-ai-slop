@@ -39,6 +39,8 @@ const NEGATIVES = {
   suppressNextLine: ["# stop-ai-slop-ignore-next-line infra/compose-obsolete-version -- pinned to docker-compose v1 fleet", "version: \"3.8\"", "services: {}"],
   suppressFile: ["# stop-ai-slop-ignore-file infra/compose-obsolete-version -- legacy v1 fleet pinned", "version: \"3.8\"", "services: {}"],
   versionInStringValue: ["services:", "  web:", "    image: x", "    labels:", "      - \"version: 3.8\""],
+  serviceLevelNetworksNestedVersion: ["services:", "  web:", "    image: x", "    version: 2", "    networks:", "      - front", "networks:", "  front: {}"],
+  serviceLevelVolumesNestedVersion: ["services:", "  web:", "    image: x", "    volumes:", "      - data:/data", "    version: \"2\"", "volumes:", "  data: {}"],
 }
 
 // diff-mode strictness: canonical directives suppress, reasonless/invalid ones never do

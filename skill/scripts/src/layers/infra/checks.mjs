@@ -44,11 +44,14 @@ export function checkComposeObsoleteVersion(rel, text, opts = {}) {
   const lines = text.replaceAll("\r\n", "\n").replace(/^\uFEFF/, "").split("\n")
   const onlyLines = opts.onlyLines instanceof Set ? opts.onlyLines : null
   const diffMode = onlyLines !== null
-  const rootIndents = new Set()
+  // nested canonical keys sit deeper than any true root key, so only the shallowest indent corroborates
+  const candidates = []
   for (const raw of lines) {
     const m = ROOT_KEY_RE.exec(raw ?? "")
-    if (m !== null) rootIndents.add(m[1])
+    if (m !== null) candidates.push(m[1])
   }
+  const shallowest = candidates.reduce((min, ind) => Math.min(min, ind.length), Infinity)
+  const rootIndents = new Set(candidates.filter((ind) => ind.length === shallowest))
   let fileWide = false
   const limit = Math.min(lines.length, 25)
   for (let i = 0; i < limit; i++) {
