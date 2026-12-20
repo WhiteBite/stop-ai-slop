@@ -1665,7 +1665,11 @@ fn prose_scan(
                 options.rhythm || config.prose_rhythm,
             )?;
             if let Some(kind) = meta_kind {
-                findings.extend(slop_drift::meta::check_meta_artifact_text(path, &text, Some(kind)));
+                findings.extend(slop_drift::meta::check_meta_artifact_text(
+                    path,
+                    &text,
+                    Some(kind),
+                ));
             }
             return Ok(Some(config.apply(findings)));
         }
@@ -1687,7 +1691,11 @@ fn prose_scan(
                 options.rhythm || config.prose_rhythm,
             )?;
             if let Some(kind) = meta_kind {
-                findings.extend(slop_drift::meta::check_meta_artifact_text(name, &text, Some(kind)));
+                findings.extend(slop_drift::meta::check_meta_artifact_text(
+                    name,
+                    &text,
+                    Some(kind),
+                ));
             }
             return Ok(Some(config.apply(findings)));
         }

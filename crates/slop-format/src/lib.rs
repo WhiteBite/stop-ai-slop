@@ -959,11 +959,7 @@ pub fn dedupe_findings(findings: &[Finding]) -> Vec<Finding> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for f in findings {
-        let key = (
-            f.rel.clone(),
-            f.rule.clone(),
-            finding_content_hash(f),
-        );
+        let key = (f.rel.clone(), f.rule.clone(), finding_content_hash(f));
         if seen.insert(key) {
             out.push(f.clone());
         }
