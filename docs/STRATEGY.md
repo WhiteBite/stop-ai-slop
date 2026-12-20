@@ -157,8 +157,14 @@ no tombstones, no migration theater.
 - Integrity rules promote to error/default-blocking one at a time, per-rule precision
   evidence required (V3_SPEC 95% bar). The dogfood config must not downgrade a rule
   that public copy calls blocking.
-- External adoption is an optional side effect, not the organizing goal. The maintainer
-  is the proven user; disposition of frozen surfaces follows measured personal use.
+- External adoption is an organizing goal as of the 2026-12-20 amendment: the
+  expansion recon evidence (stop-ai-slop ~449 dl/month vs aislop ~47k, slop-scan ~35k;
+  sticky agent-recommendation priors closing the first-mover window) shows distribution,
+  not detection inventory, is the binding constraint. Invoking market-marginalization
+  risk to justify expansion while declaring adoption optional was internally incoherent;
+  this amendment resolves it in favor of the market posture. The maintainer remains a
+  proven user; distribution work (skills.sh, plugin directories, llms.txt, smoke matrix)
+  is a first-class wave, not an afterthought.
 
 ## What this rejects
 
