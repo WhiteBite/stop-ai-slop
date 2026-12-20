@@ -69,6 +69,26 @@ function findMatchingBrace(goLines, startLine, startCol) {
   return null
 }
 
+
+// binary-search line index over joined text: shared by the cfamily scanners that report findings by line
+export function makeLineIndex(text) {
+  const starts = [0]
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\n") starts.push(i + 1)
+  }
+  const lineOf = (offset) => {
+    let lo = 0
+    let hi = starts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (starts[mid] <= offset) lo = mid
+      else hi = mid - 1
+    }
+    return lo
+  }
+  return { starts, lineOf }
+}
+
 export function matchPairText(text, open, openCh, closeCh) {
   let depth = 0
   for (let i = open; i < text.length; i++) {

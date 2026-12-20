@@ -1,4 +1,4 @@
-import { matchPairText, matchParenText, sanitizeGoLines, splitGoStmts } from "./go-log-continue.mjs"
+import { makeLineIndex, matchPairText, matchParenText, sanitizeGoLines, splitGoStmts } from "./go-log-continue.mjs"
 
 // console.*, process.std*.write, slf4j-style log/logger names, System.out/err.print*, bare println, printStackTrace
 export const CF_LOG_CALL_RE =
@@ -68,20 +68,7 @@ function promiseStrictlyLogs(parsed) {
 export function scanCfamilyCatches(lines, stringMark = null) {
   const san = sanitizeGoLines(lines, stringMark)
   const text = san.join("\n")
-  const lineStarts = [0]
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\n") lineStarts.push(i + 1)
-  }
-  const lineOf = (offset) => {
-    let lo = 0
-    let hi = lineStarts.length - 1
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1
-      if (lineStarts[mid] <= offset) lo = mid
-      else hi = mid - 1
-    }
-    return lo
-  }
+  const { starts: lineStarts, lineOf } = makeLineIndex(text)
   const colOf = (offset, line) => offset - lineStarts[line]
   const catches = []
   const pushCatch = (openOffset, closeOffset, block, promiseInner) => {

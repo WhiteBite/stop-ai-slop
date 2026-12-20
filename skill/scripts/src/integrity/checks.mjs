@@ -14,6 +14,7 @@ import { checkTrustFile, collectTrustFiles, isTrustTarget } from "./trust.mjs"
 import { checkTypeDisciplineLines } from "./type-discipline.mjs"
 import { analyzeGoLogContinues } from "./go-log-continue.mjs"
 import { analyzeCfamilyCatchOnlyLogs, analyzePyCatchOnlyLogs } from "./catch-only-log.mjs"
+import { analyzeSqlInterpolation } from "./sql-interpolation.mjs"
 import { uniformHollowDiffState, uniformHollowState, uniformHunkImageLines, uniformPreimageLines } from "./uniform-hollow.mjs"
 import { extractInlineComment, goLogBlockDocumented } from "./justification.mjs"
 import { layeredKnownRule, parseDirective } from "../layers/shared/suppression.mjs"
@@ -452,6 +453,9 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
     for (const [idx, reason] of analyzePyCatchOnlyLogs(lines, kinds, bareAt, justificationAt)) catchOnlyLogHits.set(idx, reason)
   }
 
+  // test files excluded: fixture/seed builders interpolate test-controlled values by design
+  const sqlInterpolationHits = jsTsFile && !testFile ? analyzeSqlInterpolation(lines) : new Map()
+
   // test files excluded: error-injection tests stub every failure path with uniform empty handlers by design (mongoose tracing.test.js census)
   const uniformInScope = !testFile && (cfamilyFile || (pyFile && !pyiFile))
   const uniformLines = Array.isArray(opts.uniformLines) ? opts.uniformLines : lines
@@ -569,6 +573,17 @@ export function checkIntegrityFile(rel, lines, opts = {}) {
         lineNo,
         lines: [raw],
         reason: catchOnlyLogHits.get(i),
+      })
+    }
+
+    if (sqlInterpolationHits.has(i) && !isSuppressed(i, "integrity/sql-interpolation")) {
+      findings.push({
+        rel: normRel,
+        rule: "integrity/sql-interpolation",
+        severity: "warning",
+        lineNo,
+        lines: [raw],
+        reason: sqlInterpolationHits.get(i),
       })
     }
 
