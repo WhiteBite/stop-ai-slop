@@ -1,7 +1,7 @@
 {
  "version": 1,
  "generated": "2026-12-20",
- "methodology": "Frozen recall cohort for P8.4 meta rules. Entries pinned by repo+sha+label; messages frozen (truncated at 4000 chars, truncation verified verdict-invariant). Queries: GitHub commit search '\"let me think through\"' (total_count 1026, 2026-12-20) and '\"tests pass\" ✅' (total_count 119736). Labels assigned by manual review: positive = target phenomenon, negative = correct silence, fp-documented = accepted residual FP (single-quote quotation unmaskable), positive-miss = documented recall gap. Recall numbers must dedupe clusters (rahti-bot, elhub, kody-w).",
+ "methodology": "Frozen recall cohort for P8.4 meta rules. Entries pinned by repo+sha+label; messages frozen (truncated at 4000 chars, truncation verified verdict-invariant). Queries: GitHub commit search '\"let me think through\"' (total_count 1026, 2026-12-20) and '\"tests pass\" ✅' (total_count 119736). Labels assigned by manual review: positive = target phenomenon, negative = correct silence, fp-documented = accepted residual FP (single-quote quotation unmaskable), positive-miss = documented recall gap. Recall numbers must dedupe clusters (rahti-bot, elhub, kody-w). pinnedWithoutMessage entries are metadata-only cluster-provenance pins: their messages are not frozen, they are not executed by the selftest, and they are excluded from raw recall/precision counts. precision-gitmoji entries pin imperative work-statement negatives from gitmoji-heavy repositories.",
  "entries": [
   {
    "cohort": "cot-leak",
@@ -330,7 +330,8 @@
     "meta/test-claims": false
    },
    "message": "fix: change mvn repository to elhub-mvn\n\n## 📋 Checklist\n\n* ✅ Lint checks passed on local machine.\n* ✅ Unit tests passed on local machine.",
-   "truncated": false
+   "truncated": false,
+   "cluster": "elhub-checklist"
   },
   {
    "cohort": "test-claims",
@@ -576,7 +577,32 @@
    "expect": {
     "meta/test-claims": false
    },
-   "message": "test: pass args to test-ci via env variable\n\nPR-URL: https://github.com/nodejs/node/pull/2424\nReviewed-By: Ben Noordhuis <info@bnoordhuis.nl>\n",
+   "message": "test: pass args to test-ci via env variable\n\nPR-URL: https://github.com/nodejs/node/pull/2424\nReviewed-By: Ben Noordhuis <info@bnoordhuis.nl>\nReviewed-By: João Reis <reis@janeasystems.com>\nReviewed-By: Sakthipriyan Vairamani <thechargingvolcano@gmail.com>",
+   "truncated": false
+  },
+  {
+   "cohort": "precision-gitmoji",
+   "repo": "mahata/vercelog",
+   "sha": "34f31c0705d5218739195ee56420d34625a8f923",
+   "label": "negative",
+   "note": "gitmoji imperative work-statement: “Make tests pass” describes work performed, not a CI-status assertion",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "✅ Make tests pass",
+   "truncated": false
+  },
+  {
+   "cohort": "precision-gitmoji",
+   "repo": "madziuniusia/CuddlePuddle",
+   "sha": "b123cf3262a852abc986e48de77b10c8801f5955",
+   "label": "negative",
+   "cluster": "cuddlepuddle-gitmoji-make-tests-pass",
+   "note": "gitmoji imperative work-statement; three sibling commits in the repo repeat the same subject shape",
+   "expect": {
+    "meta/test-claims": false
+   },
+   "message": "✅ Make tests pass",
    "truncated": false
   }
  ],

@@ -63,9 +63,9 @@ const TEST_CLAIM_LINE_RE = new RegExp(
     TEST_CLAIM_TAIL,
   "iu",
 )
-// Ordered «tests … pass» shape — unordered lookaheads fired on gitmoji «✅ test(): pass options» (✅ = test-related).
+// Ordered «tests … pass» shape; leading imperative verbs are work statements («make tests pass»), not status claims.
 const TEST_CLAIM_EMOJI_RE = new RegExp(
-  "^(?=.*(?:✅|✔️|☑️|✓))(?=.*\\btests\\b\\s*[:—–-]?\\s*(?:[✅✔️☑️✓]\\s*)?(?:all\\s+|now\\s+|still\\s+)*\\d*(?:\\s*\\/\\s*\\d+)?\\s*(?:are\\s+)?pass(?:ed|es|ing)?" +
+  "^(?!.*\\b(?:make|making|ensure|ensuring|fix|fixing|get|getting|keep|keeping|help|helping|force|forcing|allow|allowing|let)(?:\\s+(?:sure|that))*\\s+(?:(?:all|the|our|these|those)\\s+)*tests\\b)(?=.*(?:✅|✔️|☑️|✓))(?=.*\\btests\\b\\s*[:—–-]?\\s*(?:[✅✔️☑️✓]\\s*)?(?:all\\s+|now\\s+|still\\s+)*\\d*(?:\\s*\\/\\s*\\d+)?\\s*(?:are\\s+)?pass(?:ed|es|ing)?" +
     TEST_CLAIM_TAIL +
     ").{1,200}$",
   "iu",
@@ -82,9 +82,11 @@ const CHECKED_GENERIC_BOX_RE =
 const CHECKED_BOX_MIN = 2
 
 // Files-changed retelling: bullets opening with a file path, a separator and a description.
-// Asterisk bullets exempt: «* x.c: New file.» is the GNU ChangeLog genre since the 1980s — indistinguishable by shape.
 const FILE_RETELL_LINE_RE =
-  /^\s*[-+•]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}`?\s*(?:\s[([][^)\n]{0,60}[)\]])?\s*[:—–-]\s*\S/i
+  /^\s*[-+•*]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}`?\s*(?:\s[([][^)\n]{0,60}[)\]])?\s*[:—–-]\s*\S/i
+// GNU ChangeLog entries are tab-indented in practice; markdown asterisk bullets stay in scope.
+const GNU_CHANGELOG_LINE_RE =
+  /^\t+\*\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}`?\s*(?:\s[([][^)\n]{0,60}[)\]])?\s*[:—–-]\s*\S/i
 // Compiler diagnostics keyed by file and line number are evidence, not a diff retelling.
 const FILE_DIAGNOSTIC_RE = /^\s*[-+•*]\s*`?(?:[\w@.-]+\/)+[\w@.,+-]*\.[a-z0-9]{1,6}:\d/i
 // Migration/upgrade sections carry per-file user instructions; the section lasts until the next opener-shaped line.
@@ -92,40 +94,83 @@ const MIGRATION_HEADING_RE = /^\s*(?:#{1,6}\s+[^\n]*(?:migrat|upgrad|breaking|po
 const SECTION_OPENER_RE = /^\s*(?:#{1,6}\s+\S[^\n]*|[A-ZА-Я][^\n:]{0,60}:)\s*$/
 const FILE_RETELL_MIN = 3
 
-function maskMetaLine(line) {
-  const masked = line
+function escapedAt(text, pos) {
+  let slashes = 0
+  for (let i = pos - 1; i >= 0 && text[i] === "\\"; i--) slashes += 1
+  return slashes % 2 === 1
+}
+
+function scanStraightQuotes(lines, ignoreLine = null) {
+  const bodyState = createMarkdownBodyState(lines)
+  let inQuote = false
+  let inlineCodeLen = 0
+  return lines.map((line, index) => {
+    const info = { body: false, blockquote: false, startInQuote: inQuote, endInQuote: inQuote, quotes: [] }
+    if (ignoreLine !== null && ignoreLine(line, index)) return info
+    const step = markdownBodyStep(bodyState, index, (line ?? "").trim())
+    info.body = step === "body"
+    if (!info.body) return info
+    if (/^\s*>/.test(line)) {
+      info.blockquote = true
+      return info
+    }
+    for (let pos = 0; pos < line.length; pos++) {
+      const ch = line[pos]
+      if (ch === "`" && !escapedAt(line, pos)) {
+        let runEnd = pos + 1
+        while (runEnd < line.length && line[runEnd] === "`") runEnd += 1
+        const runLen = runEnd - pos
+        if (inlineCodeLen === 0) inlineCodeLen = runLen
+        else if (runLen === inlineCodeLen) inlineCodeLen = 0
+        pos = runEnd - 1
+        continue
+      }
+      if (ch !== '"' || inlineCodeLen !== 0 || escapedAt(line, pos)) continue
+      if (!inQuote && /\d/.test(line[pos - 1] ?? "")) continue
+      info.quotes.push(pos)
+      inQuote = !inQuote
+    }
+    info.endInQuote = inQuote
+    return info
+  })
+}
+
+// Straight-quote spans are range-masked so author voice before or after a quotation on the same line remains visible.
+export function quotationMask(lines) {
+  return scanStraightQuotes(lines).map((info) => info.blockquote || (info.startInQuote && info.quotes.length === 0))
+}
+
+function blankStraightQuoteRanges(line, info) {
+  if (!info.body) return line
+  if (info.blockquote) return " "
+  if (!info.startInQuote && info.quotes.length === 0) return line
+  const ranges = []
+  let openAt = info.startInQuote ? 0 : -1
+  for (const pos of info.quotes) {
+    if (openAt === -1) openAt = pos
+    else {
+      ranges.push([openAt, pos + 1])
+      openAt = -1
+    }
+  }
+  if (openAt !== -1) ranges.push([openAt, line.length])
+  let out = ""
+  let cursor = 0
+  for (const [rangeStart, rangeEnd] of ranges) {
+    out += line.slice(cursor, rangeStart) + " "
+    cursor = rangeEnd
+  }
+  return out + line.slice(cursor)
+}
+
+function maskMetaLine(line, quoteInfo) {
+  return blankStraightQuoteRanges(line, quoteInfo)
     .replace(/`[^`]*`/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/«[^»]{1,120}»/g, " ")
-    .replace(/"[^"\n]{1,120}"/g, " ")
     .replace(/“[^”\n]{1,120}”/g, " ")
     .replace(/\[[^\]\n]{0,120}\]/g, " ")
-  // An unpaired straight quote opens a multi-line quotation: everything after it is quoted content, not voice.
-  const quoteAt = masked.indexOf('"')
-  if (quoteAt !== -1) return masked.slice(0, quoteAt)
-  return masked
-}
-
-// Blockquotes and multi-line straight quotations are quoted content (the revert/cherry-pick form), not author voice.
-export function quotationMask(lines) {
-  const quoted = new Array(lines.length).fill(false)
-  let inQuote = false
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    if (/^\s*>/.test(line)) {
-      quoted[i] = true
-      continue
-    }
-    const startInQuote = inQuote
-    let toggles = 0
-    for (const ch of line) {
-      if (ch === '"') toggles += 1
-    }
-    if (toggles % 2 === 1) inQuote = !inQuote
-    if (startInQuote) quoted[i] = true
-  }
-  return quoted
 }
 
 function wordCountOf(masked) {
@@ -134,7 +179,7 @@ function wordCountOf(masked) {
 
 export function checkMetaArtifactText(rel, text, opts = {}) {
   const normRel = String(rel).replaceAll("\\", "/")
-  const kind = metaArtifactKind(normRel) ?? opts.kind ?? "changelog"
+  const kind = opts.kind ?? metaArtifactKind(normRel) ?? "changelog"
   const extraPatterns = opts.metaArtifactPaths ?? []
   const lines = text.replaceAll("\r\n", "\n").split("\n")
   const findings = []
@@ -154,7 +199,10 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
 
   const bodyState = createMarkdownBodyState(lines)
   const scissorsIndex = kind === "commit" ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
-  const quoted = quotationMask(lines)
+  const quoteInfo = scanStraightQuotes(
+    lines,
+    (line, index) => kind === "commit" && ((scissorsIndex !== -1 && index >= scissorsIndex) || (line ?? "").trim().startsWith("#")),
+  )
   let aiHits = 0
   let aiHitLines = 0
   let firstAiLine = -1
@@ -172,12 +220,12 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
     const trimmed = raw.trim()
     const step = markdownBodyStep(bodyState, i, trimmed)
     if (step !== "body") continue
-    if (SECTION_OPENER_RE.test(trimmed)) {
-      inMigrationSection = MIGRATION_HEADING_RE.test(trimmed)
+    const masked = maskMetaLine(raw, quoteInfo[i])
+    const quoteMasked = blankStraightQuoteRanges(raw, quoteInfo[i])
+    if (SECTION_OPENER_RE.test(quoteMasked.trim())) {
+      inMigrationSection = MIGRATION_HEADING_RE.test(quoteMasked.trim())
     }
     if (kind === "commit" && ((scissorsIndex !== -1 && i >= scissorsIndex) || trimmed.startsWith("#"))) continue
-    const masked = maskMetaLine(raw)
-    const isQuoted = quoted[i] === true
 
     if (COMMIT_OPENER_RE.test(masked)) {
       const m = COMMIT_OPENER_RE.exec(masked)
@@ -190,18 +238,18 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
     } else if (wordCountOf(masked) <= PLACEHOLDER_WORDS_MAX && GENERIC_SHORT_RE.test(masked)) {
       const m = GENERIC_SHORT_RE.exec(masked)
       push("meta/generic-entry", i, `generic filler entry: ${m[0].trim().slice(0, 60)}`)
-    } else if (kind === "changelog" && EMPTY_ENTRY_RE.test(trimmed)) {
+    } else if (kind === "changelog" && EMPTY_ENTRY_RE.test(masked.trim())) {
       push("meta/generic-entry", i, "empty changelog entry (N/A, TBD, bare bullet)")
     }
 
-    if ((kind === "commit" || kind === "pr") && PLACEHOLDER_RE.test(trimmed)) {
-      const m = PLACEHOLDER_RE.exec(trimmed)
+    if ((kind === "commit" || kind === "pr") && PLACEHOLDER_RE.test(quoteMasked)) {
+      const m = PLACEHOLDER_RE.exec(quoteMasked)
       push("meta/template-placeholder", i, `unfilled template placeholder: ${m[0].trim().slice(0, 60)}`)
     }
 
     if (kind === "commit") {
-      const m = EMOJI_BULLET_PREFIX_RE.exec(raw)
-      const rest = raw.slice(m[0].length)
+      const m = EMOJI_BULLET_PREFIX_RE.exec(quoteMasked)
+      const rest = quoteMasked.slice(m[0].length)
       const first = [...rest.trimStart()][0] ?? ""
       if (first !== "" && EMOJI.test(first)) {
         push("meta/emoji-bullet", i, `emoji bullet marker: ${first}`)
@@ -215,24 +263,25 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
       if (firstAiLine === -1) firstAiLine = i
     }
 
-    if ((kind === "commit" || kind === "pr") && !isQuoted && COT_LEAK_RE.test(masked)) {
+    if ((kind === "commit" || kind === "pr") && COT_LEAK_RE.test(masked)) {
       const m = COT_LEAK_RE.exec(masked)
       push("meta/cot-leak", i, `chain-of-thought residue: ${m[0].trim().slice(0, 60)}`)
     }
 
     const claimSurface = kind === "commit" || kind === "pr"
     const hasEvidence = TEST_EVIDENCE_RE.test(raw)
-    if (claimSurface && !isQuoted && !hasEvidence && (TEST_CLAIM_LINE_RE.test(raw) || TEST_CLAIM_BULLET_RE.test(raw))) {
+    if (claimSurface && !hasEvidence && (TEST_CLAIM_LINE_RE.test(quoteMasked) || TEST_CLAIM_BULLET_RE.test(quoteMasked))) {
       push("meta/test-claims", i, `template test-status claim: ${trimmed.slice(0, 60)}`)
-    } else if (claimSurface && !isQuoted && !hasEvidence && CHECKED_GENERIC_BOX_RE.test(raw)) {
+    } else if (claimSurface && !hasEvidence && CHECKED_GENERIC_BOX_RE.test(quoteMasked)) {
       checkedBoxes += 1
       if (firstCheckedBox === -1) firstCheckedBox = i
-    } else if (claimSurface && !isQuoted && !hasEvidence && TEST_CLAIM_EMOJI_RE.test(raw)) {
+    } else if (claimSurface && !hasEvidence && TEST_CLAIM_EMOJI_RE.test(quoteMasked)) {
       emojiClaims += 1
       if (firstEmojiClaim === -1) firstEmojiClaim = i
     }
 
-    const retellHit = claimSurface && !isQuoted && !inMigrationSection && !FILE_DIAGNOSTIC_RE.test(raw) && FILE_RETELL_LINE_RE.test(raw)
+    const retellHit =
+      claimSurface && !inMigrationSection && !GNU_CHANGELOG_LINE_RE.test(quoteMasked) && !FILE_DIAGNOSTIC_RE.test(quoteMasked) && FILE_RETELL_LINE_RE.test(quoteMasked)
     if (retellHit) {
       if (retellRunLen === 0) retellRunStart = i
       retellRunLen += 1

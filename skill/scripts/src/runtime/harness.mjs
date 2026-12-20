@@ -332,6 +332,10 @@ export async function cmdMutate(paths, opts = {}) {
 }
 
 export async function cmdProse(paths, opts = {}) {
+  if (opts.prBody === true && opts.commitMsg === true) {
+    console.error(T("conflictingModes", "--pr-body", "--commit-msg"))
+    return 2
+  }
   const ctx = prepareContext(opts, false)
   if (ctx.exit !== null) return ctx.exit
   const proseOpts = {
@@ -346,8 +350,8 @@ export async function cmdProse(paths, opts = {}) {
   try {
     const checkRawArtifact = (rel, text) => {
       const findings = checkProseText(rel, text, proseOpts)
-      if (opts.commitMsg) findings.push(...checkMetaArtifactText(rel, text, { kind: "commit" }))
-      if (opts.prBody) findings.push(...checkMetaArtifactText(rel, text, { kind: "pr" }))
+      const metaKind = opts.commitMsg === true ? "commit" : opts.prBody === true ? "pr" : null
+      if (metaKind !== null) findings.push(...checkMetaArtifactText(rel, text, { kind: metaKind }))
       return findings
     }
     let findings

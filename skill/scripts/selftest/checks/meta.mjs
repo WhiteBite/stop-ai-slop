@@ -276,7 +276,7 @@ export default async function ({ check, runCli, selfRoot }) {
 
     const gnuChangelog = scenario("retell-gnu", {
       ".gitmessage":
-        "gcc: fix PR target/87600\n\n* gcc.dg/pr87600.h: New file.\n* gcc.dg/pr87601.h: New file.\n* gcc.dg/pr87602.h: New file.\n",
+        "gcc: fix PR target/87600\n\n\t* gcc.dg/pr87600.h: New file.\n\t* gcc.dg/pr87601.h: New file.\n\t* gcc.dg/pr87602.h: New file.\n",
     })
     check(
       "meta/files-changed-retelling neg: GNU ChangeLog asterisk-буллеты вне детекции",
@@ -330,6 +330,62 @@ export default async function ({ check, runCli, selfRoot }) {
       rulesOf(twoRuns).join(" | "),
     )
 
+    const gitmojiImperative = scenario("claims-gitmoji-imperative", {
+      ".gitmessage": "fix: widget\n\n✅ Make tests pass\n✅ make tests pass\n✅ fix: make tests pass\n✅ Make sure tests pass\n✅ ensure that tests pass\n",
+    })
+    check(
+      "meta/test-claims neg: gitmoji imperative work-statements («make tests pass») не флагаются",
+      !gitmojiImperative.some((f) => f.rule === "meta/test-claims"),
+      rulesOf(gitmojiImperative).join(" | "),
+    )
+
+    const quoteAttackText = [
+      "fix parser",
+      "",
+      "Run grep '\\\"' file",
+      "The board is 2\" wide and 3\" deep",
+      "Run `grep '\\\"' file` here",
+      "```",
+      "\"",
+      "```",
+      "Let me think through this",
+    ].join("\n")
+    const quoteAttack = scenario("quote-attack", { ".gitmessage": quoteAttackText })
+    check(
+      "meta quote-state: escaped/inch/inline-code/fenced quotes не открывают phantom quotation",
+      quoteAttack.filter((f) => f.rule === "meta/cot-leak").length === 1 && quoteAttack.some((f) => f.rule === "meta/cot-leak" && f.lineNo === 9),
+      rulesOf(quoteAttack).join(" | "),
+    )
+
+    const quoteClosingTail = scenario("quote-closing-tail", {
+      ".gitmessage":
+        "fix parser\n\nTranscript:\n\"Let me think through this.\nWait, that breaks.\nEnd.\" After the quote, let me think through this.\n",
+    })
+    check(
+      "meta quote-state: author-voice tail после закрывающей кавычки на той же строке не маскируется",
+      quoteClosingTail.filter((f) => f.rule === "meta/cot-leak").length === 1 &&
+        quoteClosingTail.some((f) => f.rule === "meta/cot-leak" && f.lineNo === 6),
+      rulesOf(quoteClosingTail).join(" | "),
+    )
+
+    const quoteUniform = scenario("quote-uniform", {
+      ".gitmessage": "fix parser\n\n\"various improvements\nand assorted fixes\"\n> various improvements\n",
+    })
+    check(
+      "meta quote-state: старые meta rules используют тот же multi-line quotation mask",
+      !quoteUniform.some((f) => f.rule === "meta/generic-entry"),
+      rulesOf(quoteUniform).join(" | "),
+    )
+
+    const asteriskMarkdown = scenario("retell-asterisk-markdown", {
+      ".gitmessage": "feat: x\n\n* src/a/b.ts: added validation\n* src/c/d.ts: updated caller\n* src/e/f.ts: wired flag\n",
+    })
+    check(
+      "meta/files-changed-retelling: неиндентированные markdown asterisk-буллеты снова в scope",
+      asteriskMarkdown.some((f) => f.rule === "meta/files-changed-retelling"),
+      rulesOf(asteriskMarkdown).join(" | "),
+    )
+
     const prDir = join(work, "pr-body-wiring")
     mkdirSync(prDir, { recursive: true })
     writeFileSync(join(prDir, "body.txt"), "Let me think through this change first.\nTests: all passing ✓\n")
@@ -338,6 +394,26 @@ export default async function ({ check, runCli, selfRoot }) {
       "meta pr-body wiring: --pr-body вызывает meta-проверки с kind=pr (cot-leak + test-claims)",
       prBodyRun.out.includes("meta/cot-leak") && prBodyRun.out.includes("meta/test-claims"),
       `exit ${prBodyRun.status}: ${prBodyRun.out.slice(0, 400)}`,
+    )
+
+    writeFileSync(join(prDir, ".gitmessage"), "✨ feat: widget\n\nLet me think through this change first.\n# ------------------------ >8 ------------------------\nTests: all passing ✓\n")
+    const prOverrideRun = runCli(["--prose", "--pr-body", "--input", ".gitmessage"], prDir)
+    check(
+      "meta kind precedence: explicit --pr-body beats .gitmessage filename inference",
+      prOverrideRun.out.includes("meta/cot-leak") && prOverrideRun.out.includes("meta/test-claims") && !prOverrideRun.out.includes("meta/emoji-bullet"),
+      `exit ${prOverrideRun.status}: ${prOverrideRun.out.slice(0, 400)}`,
+    )
+    const commitOverrideRun = runCli(["--prose", "--commit-msg", "--input", ".gitmessage"], prDir)
+    check(
+      "meta kind precedence: explicit --commit-msg on the same bytes keeps commit-only rules",
+      commitOverrideRun.out.includes("meta/emoji-bullet") && !commitOverrideRun.out.includes("meta/test-claims"),
+      `exit ${commitOverrideRun.status}: ${commitOverrideRun.out.slice(0, 400)}`,
+    )
+    const bothModesRun = runCli(["--prose", "--pr-body", "--commit-msg", "--input", ".gitmessage"], prDir)
+    check(
+      "meta kind modes: --pr-body and --commit-msg mutually exclusive",
+      bothModesRun.status === 2 && bothModesRun.out.includes("conflicting modes"),
+      `exit ${bothModesRun.status}: ${bothModesRun.out.slice(0, 300)}`,
     )
 
     const cohortPath = join(selfRoot, "skill/scripts/selftest/fixtures/meta-recall-cohort.json")
