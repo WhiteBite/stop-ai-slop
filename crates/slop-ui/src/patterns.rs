@@ -211,6 +211,7 @@ pub const HANDLER_RE: (&str, &str) = ("\\b(onClick|onSubmit|onChange|@click|@sub
 pub const HEADING_RE: (&str, &str) = ("<h([1-3])\\b[^>]*>([^<]{2,120})<\\/h\\1>", "gi");
 #[rustfmt::skip]
 pub const BUTTON_RE: (&str, &str) = ("<button\\b[^>]*>([^<]{1,80})<\\/button>", "gi");
+#[rustfmt::skip]
 pub const NAMED_COLORS: &[&str] = &[
     "aliceblue",
     "antiquewhite",
@@ -363,6 +364,7 @@ pub const NAMED_COLORS: &[&str] = &[
     "yellowgreen",
     "currentcolor",
 ];
+#[rustfmt::skip]
 pub const WAIVER_TOKENS: &[&str] = &[
     "purple",
     "indigo",
@@ -379,6 +381,7 @@ pub const WAIVER_TOKENS: &[&str] = &[
     "negative-tracking",
     "numbered-section",
 ];
+#[rustfmt::skip]
 pub const TAILWIND_SECTIONS: &[&str] = &[
     "colors",
     "fontSize",
@@ -399,7 +402,15 @@ pub const TAILWIND_SECTIONS: &[&str] = &[
     "transitionDuration",
     "transitionTimingFunction",
 ];
-pub const NONINTERACTIVE_TAGS: &[&str] = &["div", "span", "p", "li", "img"];
+#[rustfmt::skip]
+pub const NONINTERACTIVE_TAGS: &[&str] = &[
+    "div",
+    "span",
+    "p",
+    "li",
+    "img",
+];
+#[rustfmt::skip]
 pub const INTERACTIVE_ROLES: &[&str] = &[
     "button",
     "link",
@@ -419,10 +430,24 @@ pub const INTERACTIVE_ROLES: &[&str] = &[
     "scrollbar",
     "gridcell",
 ];
+#[rustfmt::skip]
 pub const VOID_TAGS: &[&str] = &[
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source",
-    "track", "wbr",
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "param",
+    "source",
+    "track",
+    "wbr",
 ];
+#[rustfmt::skip]
 pub const TAILWIND_SECTION_TYPES: &[(&str, &str)] = &[
     ("colors", "color"),
     ("fontSize", "fontSize"),

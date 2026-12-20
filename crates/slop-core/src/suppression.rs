@@ -79,9 +79,7 @@ pub fn strip_marker(line: &str) -> &str {
             .map_or(0, |c| body.chars().take_while(|v| *v == c).count())
     };
     body = &body[prefix..];
-    if body.chars().next().is_some_and(js_whitespace) {
-        body = &body[body.chars().next().unwrap().len_utf8()..];
-    }
+    body = body.trim_start_matches(js_whitespace);
     for suffix in ["*/", "-->", "--}}"] {
         let trimmed = body.trim_end_matches(js_whitespace);
         if let Some(rest) = trimmed.strip_suffix(suffix) {
