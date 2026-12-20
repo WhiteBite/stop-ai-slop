@@ -13,18 +13,20 @@ const target = `${process.platform}-${process.arch}`
 if (!["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64", "win32-arm64"].includes(target)) throw new Error(`unsupported test target ${target}`)
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-native-package-"))), artifact = join(dir, "artifact")
 function run(...args) { return spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" }) }
+// --version prints <semver>+rules.<N> by design; packaging identity compares the bare semver
+const bareVersion = (v) => v.trim().replace(/\+rules\.\d+$/, "")
 try {
   const staged = run("stage", binary, target, artifact); assert.equal(staged.status, 0, staged.stderr)
   const verified = run("verify", artifact); assert.equal(verified.status, 0, verified.stderr)
   const m = JSON.parse(readFileSync(join(artifact, "manifest.json"), "utf8")), stagedBinary = join(artifact, m.file)
   assert.equal(m.target, target); assert.equal(m.version, JSON.parse(readFileSync(join(root, "skill/version.json"), "utf8")).version)
   const executed = spawnSync(stagedBinary, ["--version"], { encoding: "utf8" })
-  assert.equal(executed.status, 0, executed.stderr); assert.equal(executed.stdout.trim(), m.version)
+  assert.equal(executed.status, 0, executed.stderr); assert.equal(bareVersion(executed.stdout), m.version)
   const installed = join(dir, "installed")
   let result = run("install", artifact, m.sha256, installed)
   assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /installed binary:/)
   assert.equal(run("verify", installed).status, 0)
-  assert.equal(spawnSync(join(installed, m.file), ["--version"], { encoding: "utf8" }).stdout.trim(), m.version)
+  assert.equal(bareVersion(spawnSync(join(installed, m.file), ["--version"], { encoding: "utf8" }).stdout), m.version)
   assert.notEqual(run("install", artifact, m.sha256, installed).status, 0, "must not overwrite installation")
   assert.notEqual(run("install", artifact, "0".repeat(64), join(dir, "wrong-digest")).status, 0)
   assert.notEqual(run("install", artifact, "NOT-A-DIGEST", join(dir, "invalid-digest")).status, 0)

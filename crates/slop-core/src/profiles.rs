@@ -108,10 +108,12 @@ pub fn is_comment_line(line: &str, profile: &Profile) -> bool {
         t.starts_with(p)
             && (*p != "*"
                 || t.len() == 1
-                || t[1..].chars().next().is_some_and(|c| c.is_whitespace() || c == '/'))
-    })
-        || (profile.suffixes.iter().any(|s| t.ends_with(s))
-            && profile.blocks.iter().any(|(open, _)| t.contains(open)))
+                || t[1..]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_whitespace() || c == '/'))
+    }) || (profile.suffixes.iter().any(|s| t.ends_with(s))
+        && profile.blocks.iter().any(|(open, _)| t.contains(open)))
         || (profile.rem_prefix
             && t.get(..3)
                 .is_some_and(|head| head.eq_ignore_ascii_case("rem"))

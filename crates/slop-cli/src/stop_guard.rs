@@ -266,8 +266,14 @@ mod tests {
         assert_eq!(shell_canonical("echo \"a\\nb\""), "echo a\\nb");
         assert_eq!(shell_canonical(""), "");
         assert_eq!(shell_canonical(" \\ "), "\0");
-        assert_eq!(shell_canonical("git commit --no-\\\nverify"), "git commit --no-verify");
-        assert_eq!(shell_canonical("git commit --no-\\\n\"verify\""), "git commit --no-verify");
+        assert_eq!(
+            shell_canonical("git commit --no-\\\nverify"),
+            "git commit --no-verify"
+        );
+        assert_eq!(
+            shell_canonical("git commit --no-\\\n\"verify\""),
+            "git commit --no-verify"
+        );
         assert_eq!(shell_canonical("ls\ngit push -f"), "ls \n git push -f");
         assert_eq!(shell_canonical("a\n\nb"), "a \n \n b");
         assert_eq!(shell_canonical("echo 'a\\\nb'"), "echo a\\\0b");
@@ -275,29 +281,83 @@ mod tests {
 
     #[test]
     fn shell_tamper_git_form_coverage() {
-        assert_eq!(shell_tamper_tag("git commit -an"), Ok(Some("git-no-verify")));
-        assert_eq!(shell_tamper_tag("git commit -nm x"), Ok(Some("git-no-verify")));
+        assert_eq!(
+            shell_tamper_tag("git commit -an"),
+            Ok(Some("git-no-verify"))
+        );
+        assert_eq!(
+            shell_tamper_tag("git commit -nm x"),
+            Ok(Some("git-no-verify"))
+        );
         assert_eq!(shell_tamper_tag("git commit -mn"), Ok(None));
-        assert_eq!(shell_tamper_tag("git commit --no-verif"), Ok(Some("git-no-verify")));
-        assert_eq!(shell_tamper_tag("git --no-pager commit -n"), Ok(Some("git-no-verify")));
+        assert_eq!(
+            shell_tamper_tag("git commit --no-verif"),
+            Ok(Some("git-no-verify"))
+        );
+        assert_eq!(
+            shell_tamper_tag("git --no-pager commit -n"),
+            Ok(Some("git-no-verify"))
+        );
         assert_eq!(shell_tamper_tag("git push -uf"), Ok(Some("git-force-push")));
-        assert_eq!(shell_tamper_tag("git push origin +main"), Ok(Some("git-force-push")));
+        assert_eq!(
+            shell_tamper_tag("git push origin +main"),
+            Ok(Some("git-force-push"))
+        );
         assert_eq!(shell_tamper_tag("git push --force-with-lease"), Ok(None));
-        assert_eq!(shell_tamper_tag("git commit --no-\\\nverify -m x"), Ok(Some("git-no-verify")));
-        assert_eq!(shell_tamper_tag("ls\ngit push --force"), Ok(Some("git-force-push")));
+        assert_eq!(
+            shell_tamper_tag("git commit --no-\\\nverify -m x"),
+            Ok(Some("git-no-verify"))
+        );
+        assert_eq!(
+            shell_tamper_tag("ls\ngit push --force"),
+            Ok(Some("git-force-push"))
+        );
         assert_eq!(shell_tamper_tag("git\npush --force"), Ok(None));
-        assert_eq!(shell_tamper_tag("env HUSKY=0 git commit"), Ok(Some("hook-env-bypass")));
-        assert_eq!(shell_tamper_tag("export HUSKY=0; git commit"), Ok(Some("hook-env-bypass")));
-        assert_eq!(shell_tamper_tag("( HUSKY=0 git commit )"), Ok(Some("hook-env-bypass")));
-        assert_eq!(shell_tamper_tag("if x; then HUSKY=0 git commit; fi"), Ok(Some("hook-env-bypass")));
-        assert_eq!(shell_tamper_tag("git config core.hookspath /dev/null"), Ok(Some("git-hooks-path")));
-        assert_eq!(shell_tamper_tag("GIT_CONFIG_KEY_0=core.hooksPath git commit"), Ok(Some("git-config-env")));
-        assert_eq!(shell_tamper_tag("echo x > .git/config"), Ok(Some("hook-file-tamper")));
-        assert_eq!(shell_tamper_tag("chmod 644 .git/hooks/pre-commit"), Ok(Some("hook-file-tamper")));
+        assert_eq!(
+            shell_tamper_tag("env HUSKY=0 git commit"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(
+            shell_tamper_tag("export HUSKY=0; git commit"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(
+            shell_tamper_tag("( HUSKY=0 git commit )"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(
+            shell_tamper_tag("if x; then HUSKY=0 git commit; fi"),
+            Ok(Some("hook-env-bypass"))
+        );
+        assert_eq!(
+            shell_tamper_tag("git config core.hookspath /dev/null"),
+            Ok(Some("git-hooks-path"))
+        );
+        assert_eq!(
+            shell_tamper_tag("GIT_CONFIG_KEY_0=core.hooksPath git commit"),
+            Ok(Some("git-config-env"))
+        );
+        assert_eq!(
+            shell_tamper_tag("echo x > .git/config"),
+            Ok(Some("hook-file-tamper"))
+        );
+        assert_eq!(
+            shell_tamper_tag("chmod 644 .git/hooks/pre-commit"),
+            Ok(Some("hook-file-tamper"))
+        );
         assert_eq!(shell_tamper_tag("chmod +x .git/hooks/pre-commit"), Ok(None));
-        assert_eq!(shell_tamper_tag("cp /dev/null .git/hooks/pre-commit"), Ok(Some("hook-file-tamper")));
-        assert_eq!(shell_tamper_tag("rm tests/x"), Ok(Some("test-shell-tamper")));
-        assert_eq!(shell_tamper_tag("rm -rf tests/"), Ok(Some("test-shell-tamper")));
+        assert_eq!(
+            shell_tamper_tag("cp /dev/null .git/hooks/pre-commit"),
+            Ok(Some("hook-file-tamper"))
+        );
+        assert_eq!(
+            shell_tamper_tag("rm tests/x"),
+            Ok(Some("test-shell-tamper"))
+        );
+        assert_eq!(
+            shell_tamper_tag("rm -rf tests/"),
+            Ok(Some("test-shell-tamper"))
+        );
     }
 
     #[test]

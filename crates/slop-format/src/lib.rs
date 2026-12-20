@@ -643,7 +643,10 @@ fn filler_run_spans(elems: &[(u32, usize, usize)]) -> Vec<(usize, usize, bool)> 
     let mut start: Option<usize> = None;
     let mut end = 0usize;
     let mut dirty = false;
-    let flush = |start: &mut Option<usize>, end: usize, dirty: &mut bool, spans: &mut Vec<(usize, usize, bool)>| {
+    let flush = |start: &mut Option<usize>,
+                 end: usize,
+                 dirty: &mut bool,
+                 spans: &mut Vec<(usize, usize, bool)>| {
         if *dirty {
             if let Some(s) = *start {
                 spans.push((s, end, false));
@@ -678,7 +681,12 @@ fn original_injection_spans(units: &[u16]) -> Vec<(usize, usize, bool)> {
         collect_fold_spans(units, &elems, |_| false, &mut mapped);
     } else if filler_count <= FILLER_LATTICE_LIMIT {
         for mask in 0u32..(1u32 << filler_count) {
-            collect_fold_spans(units, &elems, |ordinal| (mask & (1u32 << ordinal)) != 0, &mut mapped);
+            collect_fold_spans(
+                units,
+                &elems,
+                |ordinal| (mask & (1u32 << ordinal)) != 0,
+                &mut mapped,
+            );
         }
     } else {
         collect_fold_spans(units, &elems, |_| false, &mut mapped);
@@ -987,7 +995,10 @@ pub fn warnings_json() -> String {
         .iter()
         .map(|w| {
             let detail = match &w.detail {
-                Some(detail) => format!(",\"detail\":{}", json::quote_utf16(&sanitize_untrusted_fragment_units(detail, 200))),
+                Some(detail) => format!(
+                    ",\"detail\":{}",
+                    json::quote_utf16(&sanitize_untrusted_fragment_units(detail, 200))
+                ),
                 None => String::new(),
             };
             format!(
@@ -1066,10 +1077,9 @@ fn warnings_block(lang: Language) -> String {
     };
     let mut lines = vec![header];
     for w in &warnings {
-        let detail = w
-            .detail
-            .as_ref()
-            .map_or_else(String::new, |d| format!(" — {}", sanitize_untrusted_fragment(d, 200)));
+        let detail = w.detail.as_ref().map_or_else(String::new, |d| {
+            format!(" — {}", sanitize_untrusted_fragment(d, 200))
+        });
         lines.push(format!(
             "! [{}] {}{detail}",
             w.code,
@@ -1092,10 +1102,9 @@ fn warnings_text_lines(lang: Language) -> Vec<String> {
     };
     let mut lines = vec![header];
     for w in &warnings {
-        let detail = w
-            .detail
-            .as_ref()
-            .map_or_else(String::new, |d| format!(" — {}", sanitize_untrusted_fragment(d, 200)));
+        let detail = w.detail.as_ref().map_or_else(String::new, |d| {
+            format!(" — {}", sanitize_untrusted_fragment(d, 200))
+        });
         lines.push(format!(
             "  [{}] {}{detail}",
             w.code,
@@ -1111,9 +1120,9 @@ fn is_machine_shaped_reason(raw: &str) -> bool {
     !bytes.is_empty()
         && bytes.len() <= 80
         && bytes[0].is_ascii_alphanumeric()
-        && bytes[1..]
-            .iter()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b':' | b'+' | b'.' | b'/' | b'-'))
+        && bytes[1..].iter().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'_' | b':' | b'+' | b'.' | b'/' | b'-')
+        })
 }
 
 fn agent_pattern_fragment(f: &Finding) -> String {
@@ -1338,10 +1347,9 @@ pub fn annotations_to_text(findings: &[Finding], lang: Language) -> String {
     let capped = cap_findings_volume(findings);
     let mut lines = Vec::new();
     for w in slop_core::warn::scan_warnings() {
-        let detail = w
-            .detail
-            .as_ref()
-            .map_or_else(String::new, |d| format!(" — {}", sanitize_untrusted_fragment(d, 200)));
+        let detail = w.detail.as_ref().map_or_else(String::new, |d| {
+            format!(" — {}", sanitize_untrusted_fragment(d, 200))
+        });
         lines.push(format!(
             "::warning::{}",
             escape_annotation_message(&format!(

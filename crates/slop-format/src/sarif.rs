@@ -1,8 +1,7 @@
 use crate::{
     cap_findings_volume,
     json::{quote, quote_utf16},
-    lossy_units, message_json, raw_message, rule, sanitize_repo_path_units,
-    sarif_level, sorted,
+    lossy_units, message_json, raw_message, rule, sanitize_repo_path_units, sarif_level, sorted,
 };
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;

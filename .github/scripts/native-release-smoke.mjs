@@ -23,7 +23,7 @@ const git = (cwd, ...args) => {
 
 const version = run(binary, ["--version"], root)
 assertRun(version, 0, "--version")
-assert.equal(version.stdout.trim(), expectedVersion, `--version: expected ${expectedVersion}, got ${version.stdout.trim()}`)
+assert.equal(version.stdout.trim().replace(/\+rules\.\d+$/, ""), expectedVersion, `--version: expected ${expectedVersion}, got ${version.stdout.trim()}`)
 
 const scratch = mkdtempSync(join(tmpdir(), "slop-native-release-"))
 try {

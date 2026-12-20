@@ -98,9 +98,13 @@ fn protected_path_hit(file_path: &str) -> bool {
     {
         return true;
     }
-    ["/.stop-ai-slop/receipt.json", "/.stop-ai-slop.yaml", "/.stop-ai-slop.yml"]
-        .iter()
-        .any(|suffix| unified.ends_with(suffix))
+    [
+        "/.stop-ai-slop/receipt.json",
+        "/.stop-ai-slop.yaml",
+        "/.stop-ai-slop.yml",
+    ]
+    .iter()
+    .any(|suffix| unified.ends_with(suffix))
 }
 
 fn read_only_tool_name(name: &str) -> bool {

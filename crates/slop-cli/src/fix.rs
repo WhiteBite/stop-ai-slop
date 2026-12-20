@@ -400,16 +400,25 @@ fn render_fix_diff(rel: &str, lines: &[String], plan: &FixPlan) -> String {
             let line = &lines[i];
             match kinds[i] {
                 Kind::Keep => {
-                    body.push(format!(" {}", slop_format::sanitize_diff_preview_line(line)));
+                    body.push(format!(
+                        " {}",
+                        slop_format::sanitize_diff_preview_line(line)
+                    ));
                     old_count += 1;
                     new_count += 1;
                 }
                 Kind::Del => {
-                    body.push(format!("-{}", slop_format::sanitize_diff_preview_line(line)));
+                    body.push(format!(
+                        "-{}",
+                        slop_format::sanitize_diff_preview_line(line)
+                    ));
                     old_count += 1;
                 }
                 Kind::Rep => {
-                    body.push(format!("-{}", slop_format::sanitize_diff_preview_line(line)));
+                    body.push(format!(
+                        "-{}",
+                        slop_format::sanitize_diff_preview_line(line)
+                    ));
                     body.push(format!(
                         "+{}",
                         slop_format::sanitize_diff_preview_line(&plan.replaced[&(i + 1)])

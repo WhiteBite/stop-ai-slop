@@ -29,7 +29,7 @@ try {
   if (problems.length) throw new Error(`installed kit is invalid: ${problems.join("; ")}`)
   if (JSON.parse(readFileSync(join(kit, "harness-kit.lock"), "utf8")).kitVersion !== "2.0.0") throw new Error("unexpected packaged kit version")
   const version = run(process.execPath, [scanner, "--version"], project).trim()
-  if (version !== meta.version) throw new Error(`installed version ${version} != ${meta.version}`)
+  if (version.replace(/\+rules\.\d+$/, "") !== meta.version) throw new Error(`installed version ${version} != ${meta.version}`)
   mkdirSync(join(project, ".codex"))
   const configPath = join(project, ".codex/hooks.json")
   const foreign = "other-tool --pre-tool"

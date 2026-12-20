@@ -1863,7 +1863,11 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ScanMode::Version => {
-            println!("{}+rules.{}", env!("CARGO_PKG_VERSION"), slop_format::RULES_VERSION);
+            println!(
+                "{}+rules.{}",
+                env!("CARGO_PKG_VERSION"),
+                slop_format::RULES_VERSION
+            );
             return ExitCode::SUCCESS;
         }
         ScanMode::Help => {
@@ -1941,7 +1945,10 @@ fn main() -> ExitCode {
             slop_format::sanitize_untrusted_fragment(&warning.message, 200)
         );
     }
-    if opts.format == "text" && opts.annotations && (!findings.is_empty() || !slop_core::warn::scan_warnings().is_empty()) {
+    if opts.format == "text"
+        && opts.annotations
+        && (!findings.is_empty() || !slop_core::warn::scan_warnings().is_empty())
+    {
         println!(
             "{}",
             slop_format::annotations_to_text(&findings, opts.language)

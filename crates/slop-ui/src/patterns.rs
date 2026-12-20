@@ -399,13 +399,7 @@ pub const TAILWIND_SECTIONS: &[&str] = &[
     "transitionDuration",
     "transitionTimingFunction",
 ];
-pub const NONINTERACTIVE_TAGS: &[&str] = &[
-    "div",
-    "span",
-    "p",
-    "li",
-    "img",
-];
+pub const NONINTERACTIVE_TAGS: &[&str] = &["div", "span", "p", "li", "img"];
 pub const INTERACTIVE_ROLES: &[&str] = &[
     "button",
     "link",
@@ -426,20 +420,8 @@ pub const INTERACTIVE_ROLES: &[&str] = &[
     "gridcell",
 ];
 pub const VOID_TAGS: &[&str] = &[
-    "area",
-    "base",
-    "br",
-    "col",
-    "embed",
-    "hr",
-    "img",
-    "input",
-    "link",
-    "meta",
-    "param",
-    "source",
-    "track",
-    "wbr",
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source",
+    "track", "wbr",
 ];
 pub const TAILWIND_SECTION_TYPES: &[(&str, &str)] = &[
     ("colors", "color"),

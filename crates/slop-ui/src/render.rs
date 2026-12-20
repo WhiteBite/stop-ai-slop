@@ -1568,8 +1568,8 @@ fn validate_snapshot(value: &Value, width: u32) -> Result<RenderSnapshot, String
     let client_width = metric(value.get("clientWidth").unwrap_or(&Value::Null))
         .filter(|width| *width != 0.0)
         .ok_or("invalid CDP snapshot")?;
-    let emulated_width = metric(value.get("emulatedWidth").unwrap_or(&Value::Null))
-        .ok_or("invalid CDP snapshot")?;
+    let emulated_width =
+        metric(value.get("emulatedWidth").unwrap_or(&Value::Null)).ok_or("invalid CDP snapshot")?;
     // visualViewport excludes the classic scrollbar (~15px); mobile overlay scrollbars do not shrink it.
     if emulated_width - width as f64 > 2.0 || width as f64 - emulated_width > 20.0 {
         return Err("invalid CDP snapshot".into());
@@ -2226,16 +2226,36 @@ pub fn run_cdp_render_audit(
             connection.session_id = Some(session);
         }
         let session = connection.session_id.clone().unwrap_or_default();
-        connection.command("Page.enable", json!({}), Some(&session), remaining_timeout(audit_deadline, timeout))?;
+        connection.command(
+            "Page.enable",
+            json!({}),
+            Some(&session),
+            remaining_timeout(audit_deadline, timeout),
+        )?;
         connection.command(
             "Page.setLifecycleEventsEnabled",
             json!({ "enabled": true }),
             Some(&session),
             remaining_timeout(audit_deadline, timeout),
         )?;
-        connection.command("Runtime.enable", json!({}), Some(&session), remaining_timeout(audit_deadline, timeout))?;
-        connection.command("Log.enable", json!({}), Some(&session), remaining_timeout(audit_deadline, timeout))?;
-        connection.command("Network.enable", json!({}), Some(&session), remaining_timeout(audit_deadline, timeout))?;
+        connection.command(
+            "Runtime.enable",
+            json!({}),
+            Some(&session),
+            remaining_timeout(audit_deadline, timeout),
+        )?;
+        connection.command(
+            "Log.enable",
+            json!({}),
+            Some(&session),
+            remaining_timeout(audit_deadline, timeout),
+        )?;
+        connection.command(
+            "Network.enable",
+            json!({}),
+            Some(&session),
+            remaining_timeout(audit_deadline, timeout),
+        )?;
         let passes = [
             EmulationPass {
                 color_scheme: "light",
@@ -2286,7 +2306,11 @@ pub fn run_cdp_render_audit(
                 .and_then(Value::as_str)
                 .filter(|loader| !loader.is_empty() && loader.len() <= 256)
                 .ok_or("CDP navigation failed")?;
-            connection.wait_for_load(frame_id, loader_id, remaining_timeout(audit_deadline, timeout))?;
+            connection.wait_for_load(
+                frame_id,
+                loader_id,
+                remaining_timeout(audit_deadline, timeout),
+            )?;
             let mut raw_snapshots = Vec::new();
             for (pass_index, pass) in passes.iter().copied().enumerate() {
                 if pass_index > 0 {
