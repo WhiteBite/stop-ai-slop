@@ -55,16 +55,14 @@ materialize({
   compare(dir, ["scan", ".", "--format", "json"], "generated and ignored directory")
   compare(dir, ["scan", "nested", "--format", "json"], "explicit directory")
   compare(dir, ["scan", "src/a.ts", "--format", "json"], "explicit file")
-  const baseline = run(process.execPath, [nodeCli, "scan", ".", "--baseline-write"], dir)
+  const baseline = run(process.execPath, [nodeCli, "scan", ".", "--baseline-write", "--merge"], dir)
   if (baseline.status !== 0) throw new Error("failed to create baseline")
   compare(dir, ["scan", ".", "--format", "json"], "baseline")
   const init = run("git", ["init", "-q"], dir)
   if (init.status !== 0) throw new Error("git init failed")
   writeFileSync(join(dir, ".gitignore"), "nested/\n")
   compare(dir, ["scan", ".", "--format", "json"], "gitignore")
-  const unsupported = run(candidate, ["--report-unused-ignores", "--format", "json"], dir)
-  if (unsupported.status !== 2) throw new Error("unported report-unused-ignores mode must fail closed")
-  checks++
+  compare(dir, ["--report-unused-ignores", "--format", "json"], "report-unused-ignores")
   rmSync(join(dir, "stop-ai-slop.baseline.txt"))
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "scanGenerated: true\nrules:\n  changelog-marker: warning\n")
   compare(dir, ["scan", ".", "--format", "json"], "configured severity and generated files")
@@ -72,7 +70,7 @@ materialize({
   compare(dir, ["scan", ".", "--format", "json"], "configured exclusions")
   writeFileSync(join(dir, ".stop-ai-slop.yaml"), "proseRhythm: true\n")
   const result = run(candidate, ["scan", ".", "--format", "json"], dir)
-  if (result.status !== 2 || !result.stderr.includes("unsupported")) throw new Error("unsupported config must fail closed")
+  if (result.status !== 2 || !result.stderr.includes("proseRhythm requires")) throw new Error("unsupported config must fail closed")
   checks++
 })
 
@@ -107,7 +105,7 @@ materialize({
   "src/a.ts": "export const x = 1\nexport const y = 2\nexport const z = 3\n",
   "sp ace.ts": "export const initial = 1\n",
   "Имя файл.ts": "export const value = 0\n",
-  'a"b.ts': "export const value = 0\n",
+  ...(process.platform === "win32" ? {} : { 'a"b.ts': "export const value = 0\n" }),
 }, (dir) => {
   for (const args of [["init", "-q"], ["config", "user.email", "test@example.org"], ["config", "user.name", "Test"], ["add", "."], ["commit", "-qm", "initial"]]) {
     const result = run("git", args, dir)
@@ -116,7 +114,7 @@ materialize({
   writeFileSync(join(dir, "src/a.ts"), "// stop-ai-slop-ignore-file vend/step-numbered\n// Step 1: init\nexport const x = 1\nexport const y = 2\n// TODO later\nexport const z = 3\n")
   writeFileSync(join(dir, "sp ace.ts"), "// first\n// second\nexport const initial = 1\n")
   writeFileSync(join(dir, "Имя файл.ts"), "// TODO late\nexport const value = 0\n")
-  writeFileSync(join(dir, 'a"b.ts'), "// Step 1\nexport const value = 0")
+  if (process.platform !== "win32") writeFileSync(join(dir, 'a"b.ts'), "// Step 1\nexport const value = 0")
   for (const format of ["json", "sarif", "agent", "text"]) {
     compare(dir, ["--diff", "HEAD", "--format", format], `diff/${format}`)
     compare(dir, ["--integrity", "--diff", "HEAD", "--format", format], `integrity diff/${format}`)
