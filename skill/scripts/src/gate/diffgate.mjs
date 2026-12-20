@@ -13,6 +13,7 @@ import { loadMergedImportFindings } from "../ops/import.mjs"
 import { isGeneratedFile } from "../generated.mjs"
 import { T } from "../runtime/i18n.mjs"
 import { analyzeTestFiles, checkTestFile, emitTestCoverageWarning, isTestFilePath } from "../layers/test/checks.mjs"
+import { checkComposeObsoleteVersion, isComposeFilePath } from "../layers/infra/checks.mjs"
 import { appendScanAudit, scanAuditEnabled } from "./audit.mjs"
 
 const DIRECTIVE_TOKEN = "stop-ai-slop-ignore-"
@@ -128,6 +129,9 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
       for (const tf of checkTestFile(file, disk, { onlyLines: addedLineNos, analysis: testInput.analyses[0]?.analysis })) {
         findings.push(tf)
       }
+    }
+    if (!generated && typeof disk === "string" && isComposeFilePath(file)) {
+      findings.push(...checkComposeObsoleteVersion(file, disk, { onlyLines: addedLineNos }))
     }
     if (!generated) {
       for (const x of suppressed) {

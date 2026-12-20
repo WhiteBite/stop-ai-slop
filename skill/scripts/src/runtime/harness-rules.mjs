@@ -8,6 +8,7 @@ import { META_RULES, META_RULES_EN } from "../layers/meta/rules.mjs"
 import { V34_RULES, V34_RULES_EN } from "../arch/v34-rules.mjs"
 import { TEST_RULES, TEST_RULES_EN } from "../layers/test/rules.mjs"
 import { VEND_RULES, VEND_RULES_EN } from "../layers/vend/rules.mjs"
+import { INFRA_RULES, INFRA_RULES_EN } from "../layers/infra/rules.mjs"
 
 const CORE_HARNESS_RULES = [
   {
@@ -322,6 +323,7 @@ export const HARNESS_RULES = [
   ...V34_RULES,
   ...TEST_RULES,
   ...VEND_RULES,
+  ...INFRA_RULES,
 ]
 
 export const HARNESS_RULE_EN = {
@@ -335,6 +337,7 @@ export const HARNESS_RULE_EN = {
   ...V34_RULES_EN,
   ...TEST_RULES_EN,
   ...VEND_RULES_EN,
+  ...INFRA_RULES_EN,
 }
 
 export const HARNESS_RULE_MAP = new Map(HARNESS_RULES.map((r) => [r.id, r]))
