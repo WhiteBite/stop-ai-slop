@@ -377,6 +377,54 @@ export default async function ({ check, runCli, selfRoot }) {
       rulesOf(quoteUniform).join(" | "),
     )
 
+    const quoteUnmatchedEof = scenario("quote-unmatched-eof", {
+      ".gitmessage": "fix parser\n\nlog tail: \"truncated paste\n\nLet me think through this\n",
+    })
+    check(
+      "meta quote-state: незакрытая кавычка деградирует — EOF/break suppression не маскирует остаток артефакта",
+      quoteUnmatchedEof.some((f) => f.rule === "meta/cot-leak" && f.lineNo === 5),
+      rulesOf(quoteUnmatchedEof).join(" | "),
+    )
+    const quoteMultipara = scenario("quote-multipara", {
+      ".gitmessage":
+        "fix parser\n\nTranscript:\n\"Let me think through this.\n\n\"Wait, that breaks framing.\n\n\"Final paragraph.\"\n\nLet me think through this\n",
+    })
+    check(
+      "meta quote-state: continuation-opening convention — абзацы цитаты с повторным открытием маскируются, author voice после финального закрытия виден",
+      quoteMultipara.filter((f) => f.rule === "meta/cot-leak").length === 1 &&
+        quoteMultipara.some((f) => f.rule === "meta/cot-leak" && f.lineNo === 10),
+      rulesOf(quoteMultipara).join(" | "),
+    )
+    const mixedAmplifier = scenario("quote-mixed-amplifier", {
+      ".gitmessage": "fix parser\n\n\"Let me think through this”\n",
+    })
+    check(
+      "meta quote-state: mixed straight-open/curly-close не подавляет строку",
+      mixedAmplifier.some((f) => f.rule === "meta/cot-leak"),
+      rulesOf(mixedAmplifier).join(" | "),
+    )
+
+    const htmlHint = scenario("placeholder-html-hint", {
+      ".github/pull_request_template.md":
+        "## Summary\n<!-- [Describe your changes here] -->\n## Detail\n<!--\n[Describe your changes here]\n-->\n[Describe your changes here]\n",
+    })
+    check(
+      "meta/template-placeholder: HTML-comment hints (single+multi-line) — инструкции автору, не плейсхолдеры; голый плейсхолдер флагается",
+      htmlHint.filter((f) => f.rule === "meta/template-placeholder").length === 1 &&
+        htmlHint.some((f) => f.rule === "meta/template-placeholder" && f.lineNo === 7),
+      rulesOf(htmlHint).join(" | "),
+    )
+
+    const bracketForms = scenario("bracket-forms", {
+      ".gitmessage": "fix parser\n\n[Let me think through this]\n[Let me think through this](https://example.com)\n",
+    })
+    check(
+      "meta/cot-leak: голый bracket-span виден детектору, markdown-link форма маскируется",
+      bracketForms.filter((f) => f.rule === "meta/cot-leak").length === 1 &&
+        bracketForms.some((f) => f.rule === "meta/cot-leak" && f.lineNo === 3),
+      rulesOf(bracketForms).join(" | "),
+    )
+
     const asteriskMarkdown = scenario("retell-asterisk-markdown", {
       ".gitmessage": "feat: x\n\n* src/a/b.ts: added validation\n* src/c/d.ts: updated caller\n* src/e/f.ts: wired flag\n",
     })

@@ -100,19 +100,40 @@ function escapedAt(text, pos) {
   return slashes % 2 === 1
 }
 
-function scanStraightQuotes(lines, ignoreLine = null) {
+// Quote spans cross blank lines only via continuation-opening; unclosed openers degrade to inert, masking nothing.
+function scanStraightQuotes(lines, ignoreLine = null, inertQuotes = new Set()) {
   const bodyState = createMarkdownBodyState(lines)
   let inQuote = false
   let inlineCodeLen = 0
-  return lines.map((line, index) => {
+  let openerKey = null
+  let blankSeen = false
+  const unclosed = []
+  const infos = lines.map((line, index) => {
     const info = { body: false, blockquote: false, startInQuote: inQuote, endInQuote: inQuote, quotes: [] }
     if (ignoreLine !== null && ignoreLine(line, index)) return info
     const step = markdownBodyStep(bodyState, index, (line ?? "").trim())
     info.body = step === "body"
     if (!info.body) return info
+    if ((line ?? "").trim() === "") {
+      if (inQuote) blankSeen = true
+      return info
+    }
     if (/^\s*>/.test(line)) {
       info.blockquote = true
       return info
+    }
+    let continuationPos = -1
+    if (inQuote && blankSeen) {
+      const firstIdx = line.search(/\S/)
+      if (line[firstIdx] === '"' && inlineCodeLen === 0 && !escapedAt(line, firstIdx) && !inertQuotes.has(`${index}:${firstIdx}`)) {
+        continuationPos = firstIdx
+      } else {
+        if (openerKey !== null) unclosed.push(openerKey)
+        openerKey = null
+        inQuote = false
+        info.startInQuote = false
+      }
+      blankSeen = false
     }
     for (let pos = 0; pos < line.length; pos++) {
       const ch = line[pos]
@@ -125,19 +146,71 @@ function scanStraightQuotes(lines, ignoreLine = null) {
         pos = runEnd - 1
         continue
       }
-      if (ch !== '"' || inlineCodeLen !== 0 || escapedAt(line, pos)) continue
+      if (ch !== '"' || inlineCodeLen !== 0 || escapedAt(line, pos) || pos === continuationPos || inertQuotes.has(`${index}:${pos}`)) continue
       if (!inQuote && /\d/.test(line[pos - 1] ?? "")) continue
       info.quotes.push(pos)
       inQuote = !inQuote
+      openerKey = inQuote ? `${index}:${pos}` : null
     }
     info.endInQuote = inQuote
     return info
   })
+  if (inQuote && openerKey !== null) unclosed.push(openerKey)
+  return { infos, unclosed }
+}
+
+// Iterating to a fixpoint: neutralizing one opener shifts parity and can expose the next unclosed one.
+function scanQuotesDegraded(lines, ignoreLine = null) {
+  const inert = new Set()
+  let result = scanStraightQuotes(lines, ignoreLine, inert)
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const fresh = result.unclosed.filter((key) => !inert.has(key))
+    if (fresh.length === 0) break
+    for (const key of fresh) inert.add(key)
+    result = scanStraightQuotes(lines, ignoreLine, inert)
+  }
+  return result.infos
 }
 
 // Straight-quote spans are range-masked so author voice before or after a quotation on the same line remains visible.
 export function quotationMask(lines) {
-  return scanStraightQuotes(lines).map((info) => info.blockquote || (info.startInQuote && info.quotes.length === 0))
+  return scanQuotesDegraded(lines).map((info) => info.blockquote || (info.startInQuote && info.quotes.length === 0))
+}
+
+// HTML comments (incl. multi-line) blanked length-preservingly: positions stay aligned with the raw line.
+function blankHtmlComments(lines) {
+  let inComment = false
+  return lines.map((line) => {
+    let out = ""
+    let i = 0
+    while (i < line.length) {
+      if (inComment) {
+        const end = line.indexOf("-->", i)
+        if (end === -1) {
+          out += " ".repeat(line.length - i)
+          i = line.length
+        } else {
+          out += " ".repeat(end + 3 - i)
+          inComment = false
+          i = end + 3
+        }
+      } else if (line.startsWith("<!--", i)) {
+        const end = line.indexOf("-->", i + 4)
+        if (end === -1) {
+          out += " ".repeat(line.length - i)
+          inComment = true
+          i = line.length
+        } else {
+          out += " ".repeat(end + 3 - i)
+          i = end + 3
+        }
+      } else {
+        out += line[i]
+        i += 1
+      }
+    }
+    return out
+  })
 }
 
 function blankStraightQuoteRanges(line, info) {
@@ -166,11 +239,12 @@ function blankStraightQuoteRanges(line, info) {
 function maskMetaLine(line, quoteInfo) {
   return blankStraightQuoteRanges(line, quoteInfo)
     .replace(/`[^`]*`/g, " ")
+    .replace(/\[[^\]\n]{0,120}\]\([^)\n]*\)|\[[^\]\n]{0,120}\]\[[^\]\n]*\]/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/«[^»]{1,120}»/g, " ")
     .replace(/“[^”\n]{1,120}”/g, " ")
-    .replace(/\[[^\]\n]{0,120}\]/g, " ")
+    .replace(/\[\^[^\]\n]{1,40}\]/g, " ")
 }
 
 function wordCountOf(masked) {
@@ -199,7 +273,8 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
 
   const bodyState = createMarkdownBodyState(lines)
   const scissorsIndex = kind === "commit" ? lines.findIndex((line) => /^\s*#\s*-{8,}\s*>8\s*-{8,}/.test(line)) : -1
-  const quoteInfo = scanStraightQuotes(
+  const htmlBlanked = blankHtmlComments(lines)
+  const quoteInfo = scanQuotesDegraded(
     lines,
     (line, index) => kind === "commit" && ((scissorsIndex !== -1 && index >= scissorsIndex) || (line ?? "").trim().startsWith("#")),
   )
@@ -220,8 +295,9 @@ export function checkMetaArtifactText(rel, text, opts = {}) {
     const trimmed = raw.trim()
     const step = markdownBodyStep(bodyState, i, trimmed)
     if (step !== "body") continue
-    const masked = maskMetaLine(raw, quoteInfo[i])
-    const quoteMasked = blankStraightQuoteRanges(raw, quoteInfo[i])
+    const htmlLine = htmlBlanked[i] ?? raw
+    const masked = maskMetaLine(htmlLine, quoteInfo[i])
+    const quoteMasked = blankStraightQuoteRanges(htmlLine, quoteInfo[i])
     if (SECTION_OPENER_RE.test(quoteMasked.trim())) {
       inMigrationSection = MIGRATION_HEADING_RE.test(quoteMasked.trim())
     }
