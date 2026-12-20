@@ -348,14 +348,13 @@ fn brace_function_end(
                         brace += 1;
                     }
                 }
-                0x7d => {
-                    if paren == 0 && opened {
-                        brace -= 1;
-                        if brace == 0 {
-                            return Some(i);
-                        }
+                0x7d if paren == 0 && opened => {
+                    brace -= 1;
+                    if brace == 0 {
+                        return Some(i);
                     }
                 }
+                0x7d => {}
                 _ => {}
             }
         }
