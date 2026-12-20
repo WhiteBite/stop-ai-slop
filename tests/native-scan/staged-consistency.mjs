@@ -28,7 +28,8 @@ try {
     if (format === "sha256" && init.status !== 0) { console.log("sha256 Git unsupported: skipped"); continue }
     assert.equal(init.status, 0, init.stderr)
     git(dir, "config", "user.email", "test@example.org"); git(dir, "config", "user.name", "Test")
-    const name = 'space " имя.ts', path = join(dir, name)
+    // win32 forbids the double quote in filenames; spaces+Cyrillic still exercise path encoding there
+    const name = process.platform === "win32" ? "space имя.ts" : 'space " имя.ts', path = join(dir, name)
     writeFileSync(path, "export const a = 1\n"); git(dir, "add", "."); git(dir, "commit", "-qm", "initial")
     writeFileSync(path, "export const a = 2\n"); git(dir, "add", ".")
     check(dir, true); check(dir, true, ["--integrity", "--staged", "--format", "json"])
