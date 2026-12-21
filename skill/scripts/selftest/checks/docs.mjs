@@ -26,13 +26,13 @@ const countOf = (raw, needle) => raw.split(needle).length - 1
 const PINNED_TABLES = {
   "readme-en": { header: "| Rule | Severity | What it catches |", sep: "| --- | --- | --- |" },
   "readme-ru": { header: "| Правило | Severity | Суть |", sep: "| --- | --- | --- |" },
-  "skill-ru": { header: "| Правило | Severity | Why | Write | Ignore-when |", sep: "| --- | --- | --- | --- | --- |" },
+  "skill-en": { header: "| Rule | Severity | Why | Write | Ignore-when |", sep: "| --- | --- | --- | --- | --- |" },
 }
 
 const CONTENT_FIELDS = {
   "readme-en": (rule) => [rule.en.message],
   "readme-ru": (rule) => [rule.message],
-  "skill-ru": (rule) => [rule.why, rule.write, rule.ignoreWhen],
+  "skill-en": (rule) => [rule.en.why, rule.en.write, rule.en.ignoreWhen],
 }
 
 const uncell = (text) => text.replaceAll("\\|", "|")
@@ -63,8 +63,8 @@ export default async function ({ check, runCli, selfRoot }) {
     const missing = RULES.filter((r) => !(block ?? "").includes(`\`${r.id}\``)).map((r) => r.id)
     check(`docs-coverage[${rel}]: every rule id present with its vend/ prefix`, missing.length === 0, missing.join(", "))
     const sample = RULES.find((r) => r.id === "long-comment")
-    const expected = kind === "readme-en" ? sample.en.message : kind === "readme-ru" ? sample.message : sample.why
-    const foreign = kind === "readme-en" ? sample.message : kind === "readme-ru" ? sample.en.message : sample.en.why
+    const expected = kind === "readme-en" ? sample.en.message : kind === "readme-ru" ? sample.message : sample.en.why
+    const foreign = kind === "readme-en" ? sample.message : kind === "readme-ru" ? sample.en.message : sample.why
     check(
       `docs-lang[${rel}]: the block carries the expected language and not the other one`,
       (block ?? "").includes(expected) && !(block ?? "").includes(foreign),

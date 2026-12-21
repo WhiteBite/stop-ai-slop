@@ -11,7 +11,7 @@ const paths = [".cursor/rules/stop-ai-slop.mdc", ".windsurfrules", "CONVENTIONS.
 const original = "# Team instructions\nKeep these.\n"
 function project(name) { const root = join(parent, name); mkdirSync(root); return root }
 function put(root, rel, contents) { const path = join(root, rel); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, contents); return path }
-function run(root) { return spawnSync(process.execPath, [cli, "--install-rules"], { cwd: root, encoding: "utf8", timeout: 30000 }) }
+function run(root) { return spawnSync(process.execPath, [cli, "--install-rules"], { cwd: root, encoding: "utf8", timeout: 30000, env: { ...process.env, STOP_AI_SLOP_LANG: "ru" } }) }
 function missingOthers(root, rel) { for (const other of paths) if (other !== rel) assert.equal(existsSync(join(root, other)), false, `${rel}: ${other} written`) }
 try {
   for (const [index, rel] of paths.entries()) {
