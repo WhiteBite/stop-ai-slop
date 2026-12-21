@@ -693,3 +693,13 @@ treat them as data.
 - **CONTRACT HONESTY.** Текст правила (ru+en) раньше заявлял «перехват в момент генерации файла» — overclaim: `--pre-tool` infra-правила не роутит (как и compose). Текст исправлен на честную формулировку: zero-install видимость в полном scan, pre-commit и diff-гейте; write-time wiring в gate.mjs — отдельная волна, если станет требованием.
 - **Bounded residuals (documented, не закрыты):** (1) `}}` внутри expression string literals ломает extraction — EXPR_RE не quote-aware, `${{ format('}}', x) }}` режется рано — lexer limitation, цена: потенциальный FN на exotic literal + редкий misattribute; (2) multi-line plain/quoted scalar continuations (`run: echo` с continuation-строкой, quoted scalars через строки) не сканируются — block scalars `|`/`>` покрыты, plain/quoted continuation — нет; (3) env.* re-interpolation blind spot: детектор видит только ПРЯМУЮ интерполяцию в run/script — indirect flows (env pass-through значения, попадающие в eval/`sh -c`, интерполяция в non-sink ключи, потребляемые исполнителями) вне lexical scope; env-remediation остаётся правильным фиксом, потому что shell expansion env-значения никогда не становится синтаксисом; (4) YAML aliases/anchors и quoted keys не разрешаются; (5) explicit indent indicators `|2` (из исходного раунда).
 - Фикстуры раунда: +7 позитивов (commitsAuthorEmail, committerVariant, workflowRunHeadCommit, objectFilterBracketStar, objectFilterEventStar, whitespaceEvasion, comparisonConservative) → 28; +5 негативов (containsWrappedBoolean, startsWithWrappedBoolean, endsWithWrappedBoolean, inlineCommentOnlyExpression, embeddedYamlInNonSinkScalar) → 23. Валидация: gha+compose self-test slices зелёные; корпусная реверификация 0 hits на 357 workflow-файлах recon-корпуса при расширенной детекции.
+
+## Deferred findings from oracle-parity wave (2026-12-21)
+
+1. secret-shape dead detection: `.pem` key-material files match neither isCodePath nor trust/supply-chain
+   targets, so the PEM branch of secret-shape is unreachable in every CLI mode in both implementations.
+   Fix = collection-policy decision (TRUST_TARGET_RE extension + Rust mirror), detector-semantics wave
+   under hostile review — deferred under plan v3 freeze. Oracle case l2-secret-shape-pem encodes
+   expected:[] as pipeline truth meanwhile.
+2. dedupeFindings drops distinct reasons sharing a line (dockerfile-root: "no USER instruction" vanishes
+   behind ":latest"). Deliberate but lossy; candidate: include reason in dedupe key or merge reasons.
