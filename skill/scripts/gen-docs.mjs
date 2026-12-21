@@ -10,7 +10,7 @@ export const END = "<!-- stop-ai-slop:rules:end -->"
 export const TARGETS = [
   { rel: "README.md", kind: "readme-en" },
   { rel: "README.ru.md", kind: "readme-ru" },
-  { rel: "skill/SKILL.md", kind: "skill-ru" },
+  { rel: "skill/SKILL.md", kind: "skill-en" },
 ]
 
 const cell = (text) => String(text).replaceAll("|", "\\|").replaceAll("\n", " ")
@@ -21,6 +21,13 @@ export function tableFor(kind) {
   }
   if (kind === "readme-ru") {
     return ["| Правило | Severity | Суть |", "| --- | --- | --- |", ...RULES.map((r) => `| \`${r.id}\` | ${r.severity} | ${cell(r.message)} |`)].join("\n")
+  }
+  if (kind === "skill-en") {
+    return [
+      "| Rule | Severity | Why | Write | Ignore-when |",
+      "| --- | --- | --- | --- | --- |",
+      ...RULES.map((r) => `| \`${r.id}\` | ${r.severity} | ${cell(r.en.why)} | ${cell(r.en.write)} | ${cell(r.en.ignoreWhen)} |`),
+    ].join("\n")
   }
   return [
     "| Правило | Severity | Why | Write | Ignore-when |",
