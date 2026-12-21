@@ -10,13 +10,13 @@
   "tools": [
     {
       "name": "slop_scan",
-      "description": "Полное сканирование каталога на slop-комментарии",
+      "description": "Full scan of a directory for slop comments",
       "inputSchema": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "Каталог или файл (по умолчанию текущий)"
+            "description": "Directory or file (defaults to current)"
           }
         },
         "required": [],
@@ -25,7 +25,7 @@
     },
     {
       "name": "slop_explain",
-      "description": "Обоснование правила (Why/Instead/Write/Ignore)",
+      "description": "Rule rationale (Why/Instead/Write/Ignore)",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -42,7 +42,7 @@
     },
     {
       "name": "slop_baseline",
-      "description": "Записи baseline текущего git-корня",
+      "description": "Baseline entries of the current git root",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -52,13 +52,13 @@
     },
     {
       "name": "slop_harness",
-      "description": "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all; ui — opt-in и не входит в all) в компактном формате для агента",
+      "description": "Run v3 verification layers (integrity / arch / drift / clones / all; ui is opt-in and not part of all) in a compact agent format",
       "inputSchema": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "Каталог или файл (по умолчанию текущий)"
+            "description": "Directory or file (defaults to current)"
           },
           "layer": {
             "type": "string",
@@ -70,7 +70,7 @@
               "clones",
               "ui"
             ],
-            "description": "Слой проверки (по умолчанию all; ui не входит в all)"
+            "description": "Verification layer (defaults to all; ui is not part of all)"
           },
           "format": {
             "type": "string",
@@ -79,7 +79,7 @@
               "text",
               "json"
             ],
-            "description": "Формат вывода (по умолчанию agent)"
+            "description": "Output format (defaults to agent)"
           }
         },
         "required": [],

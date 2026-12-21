@@ -22,6 +22,10 @@ inputs:
     description: "true to emit ::error/::warning workflow commands (text format only)"
     required: false
     default: "true"
+  lang:
+    description: "Output language — en or ru; empty resolves from the environment"
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -117,12 +121,18 @@ runs:
         if [ "$STRICT" = "true" ]; then args+=(--strict); fi
         args+=(--format "$FORMAT")
         if [ "$ANNOTATIONS" = "true" ] && [ "$FORMAT" = "text" ]; then args+=(--annotations); fi
+        case "$LANG_INPUT" in
+          "") ;;
+          en|ru) args+=(--lang "$LANG_INPUT") ;;
+          *) echo "::warning::invalid lang input: $LANG_INPUT (expected en or ru); falling back to environment resolution" ;;
+        esac
         node "$SCANNER_HOME/skill/scripts/scan.mjs" "${args[@]}"
       env:
         MODE: "${{ inputs.mode }}"
         STRICT: "${{ inputs.strict }}"
         FORMAT: "${{ inputs.format }}"
         ANNOTATIONS: "${{ inputs.annotations }}"
+        LANG_INPUT: "${{ inputs.lang }}"
 
 branding:
   icon: alert-octagon

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, lstatSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
-import { T } from "../runtime/i18n.mjs"
+import { T, rt, currentLang } from "../runtime/i18n.mjs"
 import { GIT_OPTIONS, gitToplevel } from "../runtime/git.mjs"
 import { parseUnambiguousJson } from "../gate/json.mjs"
 import { RULES } from "../rules.mjs"
@@ -501,28 +501,56 @@ export function cmdInstallHooks(epistemic = false, { allowLocalPaths = false } =
   return 0
 }
 
-// Rules-doc policy wording; messages.mjs gatePolicy and skill/SKILL.md carry paraphrased copies — keep in sync.
+// Rules-doc wording (sync: messages.mjs gatePolicy, skill/SKILL.md); local bilingual table because messages.mjs owns only compact gatePolicy.
+const RULES_DOC_TEXT = {
+  en: {
+    title: "# stop-ai-slop — comment policy",
+    intro: "A comment is at most one line and only a non-obvious external constraint, invariant, or workaround. The retelling of the diff lives in the commit, a test's WHY lives in its name.",
+    rulesHeading: "## Rules",
+    insteadLabel: "Instead:",
+    antiBypassHeading: "## Anti-bypass",
+    antiBypass: "Do not bypass the gate via cosmetic rephrasing, skipped tests (.skip/#[ignore]), empty catch {} blocks, or weakening the config; if blocked, pause and ask the user.",
+    verificationHeading: "## Verification",
+    verification: "npx stop-ai-slop scan . — full scan; npx stop-ai-slop --staged — staged lines; npx stop-ai-slop --harness --format agent — all layers (comments + integrity + arch + drift).",
+    cursorDescription: "stop-ai-slop — comment policy: one line, only WHY",
+  },
+  ru: {
+    title: "# stop-ai-slop — политика комментариев",
+    intro: "Комментарий — максимум одна строка и только неочевидное внешнее ограничение, инвариант или воркэраунд. Пересказ диффа живёт в коммите, WHY теста — в его имени.",
+    rulesHeading: "## Правила",
+    insteadLabel: "Вместо:",
+    antiBypassHeading: "## Анти-обход",
+    antiBypass: "Не обходите гейт косметическим перефразированием, пропусками тестов (.skip/#[ignore]), пустыми catch {} или ослаблением конфига; при конфликте остановитесь и спросите пользователя.",
+    verificationHeading: "## Проверка",
+    verification: "npx stop-ai-slop scan . — полный скан; npx stop-ai-slop --staged — staged-строки; npx stop-ai-slop --harness --format agent — все слои (comments + integrity + arch + drift).",
+    cursorDescription: "stop-ai-slop — политика комментариев: одна строка, только WHY",
+  },
+}
+const rd = (key) => (currentLang() === "ru" ? RULES_DOC_TEXT.ru : RULES_DOC_TEXT.en)[key]
+
 export function generateRulesContent() {
   const lines = [
-    "# stop-ai-slop — политика комментариев",
+    rd("title"),
     "",
-    "Комментарий — максимум одна строка и только неочевидное внешнее ограничение, инвариант или воркэраунд. Пересказ диффа живёт в коммите, WHY теста — в его имени.",
+    rd("intro"),
     "",
-    "## Правила",
+    rd("rulesHeading"),
     "",
   ]
   for (const rule of RULES) {
-    lines.push(`- \`${rule.id}\` (${rule.severity}): ${rule.message}${rule.instead ? ` Вместо: ${rule.instead}` : ""}`)
+    const message = rt(rule.id, "message") ?? rule.message
+    const instead = rt(rule.id, "instead") ?? rule.instead
+    lines.push(`- \`${rule.id}\` (${rule.severity}): ${message}${instead ? ` ${rd("insteadLabel")} ${instead}` : ""}`)
   }
   lines.push(
     "",
-    "## Анти-обход",
+    rd("antiBypassHeading"),
     "",
-    "Не обходите гейт косметическим перефразированием, пропусками тестов (.skip/#[ignore]), пустыми catch {} или ослаблением конфига; при конфликте остановитесь и спросите пользователя.",
+    rd("antiBypass"),
     "",
-    "## Проверка",
+    rd("verificationHeading"),
     "",
-    "npx stop-ai-slop scan . — полный скан; npx stop-ai-slop --staged — staged-строки; npx stop-ai-slop --harness --format agent — все слои (comments + integrity + arch + drift).",
+    rd("verification"),
   )
   return lines.join("\n") + "\n"
 }
@@ -534,11 +562,12 @@ export const RULES_BLOCK_CLOSE = "<!-- <<< stop-ai-slop <<< -->"
 export function ruleInstallContent(spec, body) {
   if (spec.kind === "cursor") {
     const fields = [
-      ["description", "stop-ai-slop — политика комментариев: одна строка, только WHY"],
+      ["description", rd("cursorDescription")],
       ["globs", '"**/*"'],
       ["alwaysApply", "true"],
     ]
-    return { shape: "file", needle: "stop-ai-slop — политика комментариев", content: `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}` }
+    // Lang-neutral needle prefix: matches both ru and en titles so uninstall recognizes files written in either lang.
+    return { shape: "file", needle: "stop-ai-slop —", content: `---\n${fields.map(([key, value]) => `${key}: ${value}\n`).join("")}---\n\n${body}` }
   }
   if (spec.kind === "hash" || spec.kind === "generated") {
     const needle = spec.kind === "hash" ? "# stop-ai-slop generated rules" : "Generated by stop-ai-slop"
@@ -639,7 +668,7 @@ export function cmdInstallRules() {
   return runRuleSurface(root, T("actionInstallRulesRu"), (spec, { rel, content, snapshot, raw }, plans) => {
     if (content.shape === "file") {
       if (snapshot) {
-        const message = raw === null ? "пропущен (не UTF-8)" : raw === content.content ? T("planAlreadyInPlaceRu") : T("planForeignContentRu")
+        const message = raw === null ? T("planSkippedNotUtf8Ru") : raw === content.content ? T("planAlreadyInPlaceRu") : T("planForeignContentRu")
         plans.push({ rel, message })
       } else plans.push(planInstallWrite(rel, null, content.content, T("planCreatedRu")))
       return

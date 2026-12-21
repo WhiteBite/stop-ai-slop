@@ -14,7 +14,7 @@ import { checkArch, DEFAULT_MAX_DIR_ENTRIES, DEFAULT_MAX_FILE_SLOC, DEFAULT_MAX_
 import { checkDrift } from "../drift/checks.mjs"
 import { checkClones, DEFAULT_CLONE_MIN_LINES } from "../clone/checks.mjs"
 import { checkUi } from "../layers/ui/checks.mjs"
-import { T } from "../runtime/i18n.mjs"
+import { T, currentLang } from "../runtime/i18n.mjs"
 import { createScanContext } from "../runtime/scan-context.mjs"
 
 export const MCP_PROTOCOLS = ["2024-11-05", "2025-11-25", "2026-07-28"]
@@ -27,37 +27,65 @@ const META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
 const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo"
 const MCP_CACHE_HINTS = { ttlMs: 3600000, cacheScope: "public" }
 
-export const MCP_TOOLS = [
-  {
-    name: "slop_scan",
-    description: "Полное сканирование каталога на slop-комментарии",
-    inputSchema: { type: "object", properties: { path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" } }, required: [], additionalProperties: false },
+// Local bilingual table: messages.mjs has no MCP-metadata keys, so tools/list strings resolve here off currentLang().
+const MCP_TOOL_TEXT = {
+  en: {
+    scanDesc: "Full scan of a directory for slop comments",
+    pathDesc: "Directory or file (defaults to current)",
+    explainDesc: "Rule rationale (Why/Instead/Write/Ignore)",
+    baselineDesc: "Baseline entries of the current git root",
+    harnessDesc: "Run v3 verification layers (integrity / arch / drift / clones / all; ui is opt-in and not part of all) in a compact agent format",
+    layerDesc: "Verification layer (defaults to all; ui is not part of all)",
+    formatDesc: "Output format (defaults to agent)",
   },
-  {
-    name: "slop_explain",
-    description: "Обоснование правила (Why/Instead/Write/Ignore)",
-    inputSchema: { type: "object", properties: { ruleId: { type: "string", minLength: 1 } }, required: ["ruleId"], additionalProperties: false },
+  ru: {
+    scanDesc: "Полное сканирование каталога на slop-комментарии",
+    pathDesc: "Каталог или файл (по умолчанию текущий)",
+    explainDesc: "Обоснование правила (Why/Instead/Write/Ignore)",
+    baselineDesc: "Записи baseline текущего git-корня",
+    harnessDesc: "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all; ui — opt-in и не входит в all) в компактном формате для агента",
+    layerDesc: "Слой проверки (по умолчанию all; ui не входит в all)",
+    formatDesc: "Формат вывода (по умолчанию agent)",
   },
-  {
-    name: "slop_baseline",
-    description: "Записи baseline текущего git-корня",
-    inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
-  },
-  {
-    name: "slop_harness",
-    description: "Запуск v3-слоёв верификации (integrity / arch / drift / clones / all; ui — opt-in и не входит в all) в компактном формате для агента",
-    inputSchema: {
-      type: "object",
-      properties: {
-        path: { type: "string", description: "Каталог или файл (по умолчанию текущий)" },
-        layer: { type: "string", enum: ["all", "integrity", "arch", "drift", "clones", "ui"], description: "Слой проверки (по умолчанию all; ui не входит в all)" },
-        format: { type: "string", enum: ["agent", "text", "json"], description: "Формат вывода (по умолчанию agent)" },
-      },
-      required: [],
-      additionalProperties: false,
+}
+const mt = (key) => (currentLang() === "ru" ? MCP_TOOL_TEXT.ru : MCP_TOOL_TEXT.en)[key]
+
+// Built per call because tool metadata must reflect the lang resolved after module load.
+export function mcpTools() {
+  return [
+    {
+      name: "slop_scan",
+      description: mt("scanDesc"),
+      inputSchema: { type: "object", properties: { path: { type: "string", description: mt("pathDesc") } }, required: [], additionalProperties: false },
     },
-  },
-]
+    {
+      name: "slop_explain",
+      description: mt("explainDesc"),
+      inputSchema: { type: "object", properties: { ruleId: { type: "string", minLength: 1 } }, required: ["ruleId"], additionalProperties: false },
+    },
+    {
+      name: "slop_baseline",
+      description: mt("baselineDesc"),
+      inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+    },
+    {
+      name: "slop_harness",
+      description: mt("harnessDesc"),
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: mt("pathDesc") },
+          layer: { type: "string", enum: ["all", "integrity", "arch", "drift", "clones", "ui"], description: mt("layerDesc") },
+          format: { type: "string", enum: ["agent", "text", "json"], description: mt("formatDesc") },
+        },
+        required: [],
+        additionalProperties: false,
+      },
+    },
+  ]
+}
+// Import-time snapshot in the default lang; consumed by rust/gen-mcp-protocol-data.mjs codegen.
+export const MCP_TOOLS = mcpTools()
 export function mcpToolResult(text, isError = false, protocolVersion) {
   return {
     ...(RESULT_TYPE_PROTOCOLS.has(protocolVersion) ? { resultType: "complete" } : {}),
@@ -245,7 +273,7 @@ export function createMcpHandler({ version = toolVersion(), callTool = mcpCallTo
     }
     if (meta.version !== MCP_MODERN_PROTOCOL && !ready) return stateError("MCP session is not ready")
     if (method === "tools/list") {
-      const result = completeResult({ tools: MCP_TOOLS }, effectiveVersion)
+      const result = completeResult({ tools: mcpTools() }, effectiveVersion)
       if (RESULT_TYPE_PROTOCOLS.has(effectiveVersion)) Object.assign(result, MCP_CACHE_HINTS)
       return { jsonrpc: "2.0", id, result }
     }

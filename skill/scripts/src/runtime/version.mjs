@@ -44,7 +44,7 @@ function pluginSurface(root, version) {
 }
 
 function schemaSurface(root, version) {
-  const name = "version-sync-schema: schema $id содержит /v<version>/ из package.json"
+  const name = "version-sync-schema: schema $id contains /v<version>/ from package.json"
   const relPath = "schema/stop-ai-slop.schema.json"
   const expected = `v${version}`
   const raw = readText(root, relPath)
@@ -62,7 +62,7 @@ function schemaSurface(root, version) {
 }
 
 function changelogSurface(root, version) {
-  const name = "version-sync-changelog: CHANGELOG.md содержит секцию ## <version> из package.json"
+  const name = "version-sync-changelog: CHANGELOG.md contains a ## <version> section matching package.json"
   const relPath = "CHANGELOG.md"
   const expected = `## ${version}`
   const raw = readText(root, relPath)
