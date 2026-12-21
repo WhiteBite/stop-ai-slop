@@ -153,10 +153,12 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
       }
     }
   }
-  // Validate metadata even though new diff lines cannot consume old baseline entries.
-  // Under --policy-ref the base version is the one that will govern after merge, so it is the one validated.
+  // Validate baseline metadata; base provenance and post-image merge residue must both parse under --policy-ref.
   if (baselinePolicy === null) loadBaseline(root)
-  else if (baselinePolicy.baselineText !== null) parseBaselineText(baselinePolicy.baselineText, baselinePolicy.baselineLabel)
+  else {
+    if (baselinePolicy.baselineText !== null) parseBaselineText(baselinePolicy.baselineText, baselinePolicy.baselineLabel)
+    loadBaseline(root)
+  }
   return dedupeFindings(applyRuleConfig(findings, config))
 }
 

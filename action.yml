@@ -3,7 +3,7 @@ description: Comment-slop gate for pull requests — fails on slop comments in l
 
 inputs:
   base:
-    description: Base ref to diff added lines against
+    description: Base ref to diff against; on pull_request it must match github.base_ref
     required: false
     default: ""
   strict:
@@ -30,6 +30,12 @@ runs:
       if: github.event_name == 'merge_group' && inputs.base == ''
       shell: bash
       run: echo "::notice::merge_group has no per-PR base ref and per-PR attribution is impossible on a merge-queue diff; enforcement happens on the pull_request trigger — skipping"
+    - name: Reject a conflicting pull_request base override
+      if: github.event_name == 'pull_request' && inputs.base != '' && inputs.base != github.base_ref
+      shell: bash
+      run: |
+        echo "::error::inputs.base does not match github.base_ref on a pull_request event; refusing a caller-selected policy base"
+        exit 1
     - name: Require a resolvable base ref
       if: github.event_name != 'merge_group' || inputs.base != ''
       shell: bash
@@ -43,26 +49,28 @@ runs:
     - name: Fetch base ref
       if: github.event_name != 'merge_group' || inputs.base != ''
       shell: bash
-      run: git fetch --no-tags --depth=1 origin "$BASE_REF"
+      run: |
+        set -euo pipefail
+        git fetch --no-tags --depth=1 "$CANONICAL_REPO" "$BASE_REF"
+        git rev-parse --verify --end-of-options "FETCH_HEAD^{commit}" >/dev/null
       env:
         BASE_REF: "${{ inputs.base != '' && inputs.base || github.base_ref }}"
-    # Gate semantics must not be PR-controlled: in-tree mounts (uses: ./) execute the base-ref scanner and policy comes from --policy-ref
+        CANONICAL_REPO: "${{ github.server_url }}/${{ github.repository }}.git"
+    # uses: ./ is not a hostile-PR boundary because the PR controls action.yml; extraction only limits drift
     - name: Resolve scanner provenance
       if: github.event_name != 'merge_group' || inputs.base != ''
       shell: bash
       run: |
-        set -e
+        set -euo pipefail
         SCANNER_HOME="$GITHUB_ACTION_PATH"
         ACTION_REAL=$(cd "$GITHUB_ACTION_PATH" && pwd -P)
         WORKSPACE_REAL=$(cd "$GITHUB_WORKSPACE" && pwd -P)
         case "$ACTION_REAL" in
           "$WORKSPACE_REAL"|"$WORKSPACE_REAL"/*)
-            BASE_TREE="$RUNNER_TEMP/slop-base-scanner"
-            rm -rf "$BASE_TREE"
-            mkdir -p "$BASE_TREE"
+            BASE_TREE=$(mktemp -d "$RUNNER_TEMP/slop-base-scanner.XXXXXX")
             if git archive FETCH_HEAD skill/scripts | tar -x -C "$BASE_TREE" && [ -f "$BASE_TREE/skill/scripts/scan.mjs" ]; then
               SCANNER_HOME="$BASE_TREE"
-              echo "::notice::action runs in-tree (uses: ./); executing the base-ref scanner instead of the PR-head copy"
+              echo "::notice::action runs in-tree (uses: ./); executing the base-ref scanner as defense-in-depth, not as a hostile-PR boundary"
             else
               echo "::error::action runs in-tree but the base ref has no skill/scripts/scan.mjs to execute; refusing PR-head scanner code"
               exit 1

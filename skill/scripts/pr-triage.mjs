@@ -28,7 +28,7 @@ const runs = [
   { name: "code harness", args: ["--harness", "--diff", base, "--policy-ref", base, ...shared], input: "" },
   { name: "changed UI", args: ["--ui", "--diff", base, "--policy-ref", base, ...shared], input: "" },
   { name: "changed prose", args: ["--prose", "--diff", base, "--policy-ref", base, ...shared], input: "" },
-  { name: "PR description", args: ["--prose", "--pr-body", ...shared], input: body },
+  { name: "PR description", args: ["--prose", "--pr-body", "--diff", base, "--policy-ref", base, ...shared], input: body },
 ]
 let status = 0
 for (const { name, args, input } of runs) {

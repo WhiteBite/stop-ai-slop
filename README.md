@@ -529,7 +529,7 @@ on: pull_request:
       runs-on: ubuntu-latest
       steps:
         - uses: actions/checkout@v4
-        - uses: WhiteBite/stop-ai-slop@main
+        - uses: WhiteBite/stop-ai-slop@<full-commit-sha>
           with:
             base: ${{ github.base_ref }}
 ```
@@ -544,42 +544,63 @@ fail only with `strict: "true"`. The four reports are printed separately (for
 `json` and `sarif`, this means four individual JSON documents, not one combined
 report):
 
+```yaml
+- uses: WhiteBite/stop-ai-slop@<full-commit-sha>
+  with:
+    mode: pr-triage
+    strict: "true"
 ```
 
 ### Gate trust model (what the PR author cannot control)
 
 A gate is meaningless if the change it scans can weaken it, so the action separates what it scans
-from what decides the scan:
+from what decides the scan. The base-scanner extraction and `--policy-ref` form a hostile-PR
+boundary only when both preconditions hold:
 
-- **Scanner code.** Consumers pin the action (`WhiteBite/stop-ai-slop@<ref>`), so the scanner
-  cannot be modified by the PR. When the action is mounted from the scanned repository itself
-  (`uses: ./`, as this repo dogfoods), the action tree *is* the PR head — in that case the action
-  extracts `skill/scripts` from the base ref and executes that copy, failing closed if the base
-  has none.
-- **Gate policy** (`.stop-ai-slop.yaml` severities/overrides, `stop-ai-slop.baseline.txt`,
-  `.gitattributes` generated exemptions). These are read from the base ref via `--policy-ref`,
-  not from the PR checkout. A PR that disables a rule, widens an exclusion, or marks its own
-  files `linguist-generated` is still scanned under the base policy.
-- **The scanned content** is of course the PR head: the diff plus the post-image files.
+1. The action reference is external and immutable: `uses: WhiteBite/stop-ai-slop@<full-commit-sha>`.
+   In-tree dogfooding (`uses: ./`) is convenience and consistency checking, not a hostile-PR
+   boundary: the PR can rewrite `action.yml` itself, for example to `exit 0`. The base-scanner
+   extraction still runs there as defense-in-depth against accidental scanner/policy drift.
+2. The workflow file is trusted. On a `pull_request` trigger it comes from the PR head, so use a
+   required status check plus CODEOWNERS review of `.github/workflows/`, or a `pull_request_target`
+   workflow that never executes PR-controlled code.
 
-Consequences, honestly:
+Inside that boundary:
 
-- A legitimate policy change only takes effect after it merges: open the policy PR first (it is
-  scanned under the *old* policy), merge it, then rely on it. This is the correct order, not a bug.
-- On a `pull_request` trigger the *workflow file itself* comes from the PR head, so a PR can in
-  principle rewrite the workflow or re-point the action pin. The action cannot fix this from the
-  inside; the mitigations are branch protection with a required status check plus CODEOWNERS review
-  on `.github/workflows/`, or a `pull_request_target` workflow that never executes PR-controlled
-  code (the scanner extraction above is safe in that model because base scanner + base policy are
-  the only things executed; PR content is only ever read as data). Self-suppression directives
-  added inside the diff remain legitimate self-service and are already flagged by
+- **Scanner code** comes from the pinned external action. The in-tree extraction is only the
+  defense-in-depth fallback described above.
+- **Gate policy** (`.stop-ai-slop.yaml` severities/overrides, `stop-ai-slop.baseline.txt` shape,
+  `.gitattributes` generated exemptions) comes from the base ref via `--policy-ref`, not from the
+  PR checkout. The post-image baseline is also validated because that is the file a merge leaves
+  for later full scans.
+- **The scanned content** is the PR head: the diff plus the post-image files.
+
+Operational details and residuals:
+
+- The action fetches the base ref from the canonical repository URL derived from
+  `github.server_url` and `github.repository`, never from the ambient `origin` remote; a fork
+  checkout cannot redirect the base through its own `origin`. A same-repo user with branch-write
+  permission can still move a mutable base branch. That is a maintainer-permissions question, not
+  something this action can distinguish; protect the base branch and use branch protection rules.
+- On `pull_request`, an explicit `base` input must equal `github.base_ref`; a mismatch fails closed
+  because a caller-selected policy base would defeat the boundary. `merge_group` has no
+  `github.base_ref`, so an explicit base remains the documented flow there.
+- A legitimate policy change takes effect only after it merges: open the policy PR first (it is
+  scanned under the *old* policy), merge it, then rely on it.
+- `.gitattributes` handling under `--policy-ref` is base-tree provenance, not a simulation of the
+  post-merge tree. Root patterns come from the base. A nested `.gitattributes` present in the base
+  conservatively blocks a root-generated exemption below it because nested contents are not parsed;
+  nested files therefore never create exemptions in this implementation. Nested files added,
+  deleted, or moved by the PR do not change the result. This can differ from
+  `git check-attr` in the PR worktree when the PR changes nested metadata. That divergence is
+  intentional: those metadata edits are policy changes and apply only after merge.
+- The boundary covers scanner code, rule configuration, baseline integrity (base provenance plus
+  post-image well-formedness), and `.gitattributes` policy provenance. It does not cover inline self-exemption. Suppression
+  directives added in the diff are head-controlled self-service by design, but are visible through
   `vend/self-suppression` and the `vend/suppression-added`/`vend/suppression-used` advisories.
-yaml
-- uses: WhiteBite/stop-ai-slop@main
-  with:
-    mode: pr-triage
-    strict: "true"
-```
+  Intrinsic generated markers in file contents are likewise forgeable by the PR author. If either
+  tradeoff is unacceptable, the base config can raise the suppression findings to `error` or set
+  `scanGenerated: true`; the PR cannot weaken that escalation in the same diff.
 
 
 ## Publishing to npm
