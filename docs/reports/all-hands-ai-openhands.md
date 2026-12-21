@@ -1,3 +1,4 @@
+<!-- stop-ai-slop-ignore-file prose/doc-shape -- evidence reports: colon-scaffold bullet structure is deliberate scan-data presentation, not authored prose -->
 # `All-Hands-AI/OpenHands` scan evidence
 
 ## Snapshot and execution
