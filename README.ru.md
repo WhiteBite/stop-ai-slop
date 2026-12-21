@@ -9,9 +9,34 @@
 
 <p align="center"><img src="./assets/stop-ai-slop-hero.png" width="100%" alt="превью stop-ai-slop: гейт комментариев с 21 правилом и без runtime-зависимостей"></p>
 
-> **stop-ai-slop — детерминированный локальный гейт AI-слопа с нулевыми зависимостями.** Стабильное ядро — линтер комментариев, блокирующий слоп в комментариях до попадания в кодовую базу; экспериментальные слои расширяют тот же стиль гейта на целостность кода, архитектуру, прозу, конфиги и UI (см. [Стабильное vs экспериментальное](#стабильное-vs-экспериментальное)). Один сканер (`skill/scripts/scan.mjs`, таблица `RULES`) — единый источник правды для политики «комментарий — одна строка и только why». Гейт применяется в момент записи (плагин OpenCode, PreToolUse-хук Claude Code), на коммите (git hooks, ставятся через `--install`) и в CI (GitHub Action, шаблон GitLab CI), а также работает как MCP-сервер. Node >= 18, нулевые npm-зависимости, лицензия MIT, работает на Windows, Linux и macOS.
+**stop-ai-slop ловит AI-слоп в комментариях в момент, когда агент его пишет** — блокируя `write`/`edit` внутри Claude Code, OpenCode, Codex, Cursor и других агентов до того, как слоп попадёт в код, а не сканируя постфактум.
+
+![демо stop-ai-slop: 12 строк слоп-комментариев сокращены до одной](assets/stop-ai-slop.png)
+
+*Что вы видите: двенадцать строк типичного агентского комментарного слопа — нарративные шапки, нумерация шагов, changelog-заметки — сжаты в одну честную строку. Write-time гейт отклоняет правку; `--fix` удаляет шум.*
+
+## Запустите на своём репо прямо сейчас
+
+```
+npx stop-ai-slop@latest scan .
+```
+
+Без установки, без конфига, без сети, нулевые зависимости — сканирует ваше дерево за секунды, ничего не пишет и показывает, что ваши агенты оставляли в комментариях.
+
+**Сравнение с аналогами:** мы руками прогнали 6 детекторов слопа на одном и том же корпусе реального агентского вывода — detbench recall **181/181** у stop-ai-slop против **8 файлов** у лучшего конкурента; ближайший hook-конкурент тянет **199 транзитивных npm-пакетов**, мы — **ноль**. Методология, оговорки и полные таблицы: [docs/COMPETITIVE.md](docs/COMPETITIVE.md).
+
+**Честно сразу:** стабильное ядро — это описанный выше гейт комментариев. Слои верификации архитектуры/дрифта/целостности/прозы — экспериментальная лабораторная поверхность, ещё не продуктовое обязательство; точное разделение — в [Стабильное vs экспериментальное](#стабильное-vs-экспериментальное).
+
+## Что он ловит
 
 AI-агенты перекомментируют: многострочные нарративы, `// было X, стало Y`, «Step 1 / Step 2», баннеры-разделители, markdown внутри комментариев, `TODO` без тикета, комментарии-пересказы строки под ними, гниющие указатели `file.py:123`, невидимые zero-width и BiDi-символы. stop-ai-slop ловит всё это детерминированно — без LLM, без скоринга, без сети — и блокирует правку или коммит.
+
+<details>
+<summary>Полная спецификация (один абзац)</summary>
+
+**stop-ai-slop — детерминированный локальный гейт AI-слопа с нулевыми зависимостями.** Стабильное ядро — линтер комментариев, блокирующий слоп в комментариях до попадания в кодовую базу; экспериментальные слои расширяют тот же стиль гейта на целостность кода, архитектуру, прозу, конфиги и UI (см. [Стабильное vs экспериментальное](#стабильное-vs-экспериментальное)). Один сканер (`skill/scripts/scan.mjs`, таблица `RULES`) — единый источник правды для политики «комментарий — одна строка и только why». Гейт применяется в момент записи (плагин OpenCode, PreToolUse-хук Claude Code), на коммите (git hooks, ставятся через `--install`) и в CI (GitHub Action, шаблон GitLab CI), а также работает как MCP-сервер. Node >= 18, нулевые npm-зависимости, лицензия MIT, работает на Windows, Linux и macOS.
+
+</details>
 
 ## Установка в две команды
 
@@ -51,6 +76,9 @@ brew install WhiteBite/stop-ai-slop/stop-ai-slop
 
 Один сканер (`skill/scripts/scan.mjs`, таблица `RULES`) представлен одиннадцатью точками приложения. Они независимы: включайте нужные, они не конфликтуют и применяют одни и те же правила.
 
+<details>
+<summary>Полная матрица одиннадцати точек приложения</summary>
+
 | Точка | Что делает | Как попадает к вам |
 | --- | --- | --- |
 | CLI (bin `stop-ai-slop`) | сканирует файлы, staged-изменения или дифф; `--explain`, `--audit`, baseline | автоматически с `npm i -D stop-ai-slop` |
@@ -64,6 +92,8 @@ brew install WhiteBite/stop-ai-slop/stop-ai-slop
 | `--install-hooks` | пишет конфиги хуков агентов (`.codex/hooks.json`, `.github/hooks/stop-ai-slop.json`, `.devin/hooks.v1.json`) + печатает сниппеты настроек для Gemini CLI / Qwen Code; shape-gating для неизвестных имён инструментов | вручную: `npx stop-ai-slop --install-hooks` |
 | `--install-rules` | генерирует файлы инструкций агентов из таблицы RULES (`.cursor/rules/stop-ai-slop.mdc`, `.windsurfrules`, `CONVENTIONS.md`, `.clinerules`, `.devin/rules/stop-ai-slop.md`, отмеченный блок в `.github/copilot-instructions.md`) | вручную: `npx stop-ai-slop --install-rules` |
 | Конфиг JSON Schema (`schema/stop-ai-slop.schema.json`) | draft-07 схема для `.stop-ai-slop.yaml` с автоподстановкой в IDE и проверкой паритета | поставляется в npm-тарболе; modeline в начале конфига |
+
+</details>
 
 ### Ничего не происходит тихо
 
@@ -88,37 +118,50 @@ Error-правила блокируют (exit 1, write-time gate бросает 
 
 ## Точки приложения
 
-1. **OpenCode write-time плагин** — `plugin/comment-gate.ts` перехватывает `write`/`edit`/`multiedit` и отклоняет правку с error-находками в момент записи; незнакомые или капитализированные имена инструментов с write-формой payload (`file_path`+`content`, `file_path`+`old_string`+`new_string`, `file_path`+`edits[]` или патч-текст с `*** Begin Patch`) тоже оцениваются по форме, а мутирующий вызов по форме к линтуемому файлу, который не удалось оценить, пишется в аудит-лог с вердиктом `unevaluated` (цель без синтаксиса комментариев — `.json`, `.txt` — не логируется). Применяет `.stop-ai-slop.yaml` git-корня редактируемого файла (корень берётся из файла, не из `process.cwd()` — cwd хоста OpenCode часто другой репозиторий). Монтируется в `~/.config/opencode/plugins/` стабом-реэкспортом. Default-экспорт `{ id: "stop-ai-slop", server: CommentGate, setup }` обслуживает оба API: OpenCode 1.18.29+ вызывает `server()` (v1-хук `tool.execute.before`), OpenCode 2.x вызывает `setup()` (регистрирует `ctx.tool.hook("execute.before")`, единственный хук V2, которому разрешено падать); legacy-экспорт `CommentGate` сохраняет работоспособность старых стабов на более старых 1.x; OpenCode показывает локальные плагины по имени файла стаба — назовите стаб `stop-ai-slop.ts` вместо `comment-gate.ts`, если хотите такую метку.
+1. **OpenCode write-time плагин** — `plugin/comment-gate.ts` перехватывает `write`/`edit`/`multiedit` и отклоняет правку с error-находками в момент записи; незнакомые или капитализированные имена инструментов с write-формой payload (`file_path`+`content`, `file_path`+`old_string`+`new_string`, `file_path`+`edits[]` или патч-текст с `*** Begin Patch`) тоже оцениваются по форме, а мутирующий вызов по форме к линтуемому файлу, который не удалось оценить, пишется в аудит-лог с вердиктом `unevaluated` (цель без синтаксиса комментариев — `.json`, `.txt` — не логируется). Применяет `.stop-ai-slop.yaml` git-корня редактируемого файла (корень берётся из файла, не из `process.cwd()` — cwd хоста OpenCode часто другой репозиторий). Монтируется в `~/.config/opencode/plugins/` стабом-реэкспортом.
+
+   <details>
+   <summary>Совместимость версий OpenCode и история экспортов</summary>
+
+   Default-экспорт `{ id: "stop-ai-slop", server: CommentGate, setup }` обслуживает оба API: OpenCode 1.18.29+ вызывает `server()` (v1-хук `tool.execute.before`), OpenCode 2.x вызывает `setup()` (регистрирует `ctx.tool.hook("execute.before")`, единственный хук V2, которому разрешено падать); legacy-экспорт `CommentGate` сохраняет работоспособность старых стабов на более старых 1.x; OpenCode показывает локальные плагины по имени файла стаба — назовите стаб `stop-ai-slop.ts` вместо `comment-gate.ts`, если хотите такую метку.
+
+   </details>
+
 2. **Git hooks через `--install`** — одна команда устанавливает гейт в корень git-репозитория (даже при запуске из подкаталога), вшивает портативный вызов сканера в `.git/hooks/pre-commit` (`--staged`) и `.git/hooks/commit-msg` (`--prose --commit-msg --input "$1"`) и добавляет bare npm scripts `stop-ai-slop --staged` / `stop-ai-slop scan` в package.json. Команда — repo-tracked scanner, если он есть, иначе форма пакетного менеджера (`npx --no-install stop-ai-slop`, `pnpm exec` или `yarn`); если доступной команды нет, установка падает с exit 2, пока `--allow-local-paths` явно не разрешит legacy-абсолютный путь. Hooks по умолчанию fail-closed: любой ненулевой статус сканера блокирует. `--hook-failure open` включает деградацию локальной среды: exit 1 блокирует только при наличии `slop-gate:` в выводе, exit 2 всё равно пробрасывается, а прочие сбои выполнения разрешают коммит. Legacy-блоки с абсолютным путём распознаются при upgrade/uninstall, `--doctor` предупреждает о них.
 3. **Agent skill** — `skill/SKILL.md` (name: `stop-ai-slop`): политика, таблица правил, режимы запуска. Монтируется в OpenCode и Claude Code.
 4. **Baseline для легаси** — 1) `--install`, 2) `--baseline-write` (записывает текущие находки), 3) закоммитить baseline, 4) дальше гейт видит только новое. Baseline v2 хранит каждую находку парой строк — `relpath:line` плюс `fp:<hash>` — и матчится по fingerprint, а не по позиции. В `--staged` и `--diff` baseline не скрывает находки на добавленных строках. Старые v1-baseline продолжают маскировать полное сканирование по позиции до перезаписи. Битая строка baseline — жёсткая ошибка exit 2 с файлом и номером строки. Повторный `--baseline-write` по существующему файлу требует `--force`; `--baseline-write --dry-run` только показывает число записей, запись по явным путям требует `--merge`, а `--force --reset` — escape hatch, который отбрасывает битый baseline перед перезаписью. `--baseline-prune` удаляет записи без живых находок.
 
 ## Быстрый старт
 
+Это `npx`-формы — запускайте их в **своём** репозитории, на своём коде. Для read-only сканов установка не нужна:
+
 ```
-git clone https://github.com/WhiteBite/stop-ai-slop && cd stop-ai-slop
-node skill/scripts/scan.mjs self-test         # саботаж-тест детектора
-node skill/scripts/scan.mjs scan .            # полное сканирование всех поддерживаемых языков (см. «Языковые профили»)
-node skill/scripts/scan.mjs staged            # только добавленные строки из git diff --cached
-node skill/scripts/scan.mjs diff <ref>        # добавленные строки файлов, отслеживаемых в репо, относительно ref; неотслеживаемые файлы не видны
-node skill/scripts/scan.mjs fix --dry-run     # превью механических правок unified-диффом, ничего не меняя
-node skill/scripts/scan.mjs fix               # применить механические правки, затем рескан и отчёт об остатке
-node skill/scripts/scan.mjs scan --strict     # warning тоже блокируют гейт (exit 1)
-node skill/scripts/scan.mjs install           # npm scripts + pre-commit/commit-msg hooks в текущем репо
-node skill/scripts/scan.mjs install --strict  # то же самое, но hooks запускают --strict
-node skill/scripts/scan.mjs install hooks     # написать конфиги хуков агентов (Codex CLI, VS Code Copilot local hooks, Devin CLI) + напечатать сниппеты настроек для Gemini CLI / Qwen Code
-node skill/scripts/scan.mjs install rules     # сгенерировать файлы инструкций агентов из таблицы RULES (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, отмеченный блок в .github/copilot-instructions.md)
-node skill/scripts/scan.mjs baseline write    # записать текущие находки в baseline
-node skill/scripts/scan.mjs baseline prune    # удалить из baseline записи без живых находок
-node skill/scripts/scan.mjs doctor            # диагностика окружения: node, git, путь сканера в pre-commit hook, конфиг, baseline
-node skill/scripts/scan.mjs help              # справка по всем подкомандам и флагам
+npx stop-ai-slop scan .            # полное сканирование всех поддерживаемых языков (см. «Языковые профили»)
+npx stop-ai-slop staged            # только добавленные строки из git diff --cached
+npx stop-ai-slop diff <ref>        # добавленные строки файлов, отслеживаемых в репо, относительно ref; неотслеживаемые файлы не видны
+npx stop-ai-slop fix --dry-run     # превью механических правок unified-диффом, ничего не меняя
+npx stop-ai-slop fix               # применить механические правки, затем рескан и отчёт об остатке
+npx stop-ai-slop scan --strict     # warning тоже блокируют гейт (exit 1)
+npx stop-ai-slop install           # npm scripts + pre-commit/commit-msg hooks в текущем репо
+npx stop-ai-slop install --strict  # то же самое, но hooks запускают --strict
+npx stop-ai-slop install hooks     # написать конфиги хуков агентов (Codex CLI, VS Code Copilot local hooks, Devin CLI) + напечатать сниппеты настроек для Gemini CLI / Qwen Code
+npx stop-ai-slop install rules     # сгенерировать файлы инструкций агентов из таблицы RULES (.cursor/rules/, .windsurfrules, CONVENTIONS.md, .clinerules, .devin/rules/, отмеченный блок в .github/copilot-instructions.md)
+npx stop-ai-slop baseline write    # записать текущие находки в baseline
+npx stop-ai-slop baseline prune    # удалить из baseline записи без живых находок
+npx stop-ai-slop doctor            # диагностика окружения: node, git, путь сканера в pre-commit hook, конфиг, baseline
+npx stop-ai-slop help              # справка по всем подкомандам и флагам
 ```
+
+Хотите похачить сам stop-ai-slop? Клонируйте этот репозиторий и запускайте те же команды как `node skill/scripts/scan.mjs …` (плюс `node skill/scripts/scan.mjs self-test` — саботаж-тест детектора).
 
 Первое слово каждой команды выше — каноническая подкоманда. Подкоманды — синтаксический сахар над постоянными флаговыми формами: `fix` = `--fix`, `staged` = `--staged`, `baseline write` = `--baseline-write`, `baseline merge`/`reset` добавляют `--merge`/`--reset`, `install hooks`/`rules` = `--install-hooks`/`--install-rules`, `hook pre-tool`/`pre-commit`/`commit-msg` = `--pre-tool`/`--staged`/`--prose --commit-msg`, `bench write` = `--bench-write`, остальные режимы — просто флаг без дефисов (`arch`, `integrity`, `drift`, `clones`, `ui`, `prose`, `verify`, `mutate`, `audit`, `explain`, `doctor`, `ecosystem`, `mcp`, `detbench`, `policy`, `harness`, `check-receipt`, `stop-check`, `report-unused-ignores`). Обе формы раскрываются в один путь исполнения — скрипты и хуки на флаговых формах работают всегда: это постоянные алиасы, а не deprecated. Неизвестное первое слово, похожее на подкоманду, падает с подсказкой did-you-mean; существующий файл или каталог с именем подкоманды перекрывает её и сканируется как позиционный путь — `stop-ai-slop ui` в репо с каталогом `ui/` по-прежнему сканирует этот каталог (используйте `./ui` для ясности или `--ui` для флаговой формы).
 
-После `npm i -D stop-ai-slop` каждая команда `node skill/scripts/scan.mjs …` выше доступна и как `npx stop-ai-slop …`.
+<details>
+<summary>Грамматика директив подавления — строгая форма, полностью</summary>
 
 Директивы подавления следуют strict grammar: `// stop-ai-slop-ignore-next-line <rule-id>[,<rule-id>...] -- <причина>` (также `-line` для текущей строки, `-file` для всего файла). Список правил обязателен (1–3 id через запятую; blanket suppress-all инертен), неизвестный id делает всю директиву невалидной, а после `--` нужна причина минимум из 12 символов и двух слов. `ignore-file` действует только в первых 25 строках файла и максимум один раз. В diff-scan (`--staged`/`--diff`) подавляют только полностью валидные директивы; невалидные флагуются как `vend/self-suppression`, новые валидные поднимают advisory `vend/suppression-added`, а скрытая ими находка на добавленной строке — `vend/suppression-used`. В полном scan действует legacy migration model: старые директивы с правильным списком правил, но без причины пока подавляют (`suppressionModel: legacy`, default совместимости); `suppressionModel: strict` чтит только валидные директивы и флагает невалидные. Директивы чтятся только в реальных сегментах комментария — тот же текст внутри строкового литерала ничего не подавляет.
+
+</details>
 
 Exit 1 — есть error-находки вне baseline; иначе 0. Exit 2 — ошибка использования, git или safety/read (неверный флаг, несуществующий ref, небезопасный baseline).
 
