@@ -155,10 +155,7 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
   }
   // Validate baseline metadata; base provenance and post-image merge residue must both parse under --policy-ref.
   if (baselinePolicy === null) loadBaseline(root)
-  else {
-    if (baselinePolicy.baselineText !== null) parseBaselineText(baselinePolicy.baselineText, baselinePolicy.baselineLabel)
-    loadBaseline(root)
-  }
+  else if (baselinePolicy.baselineText !== null) parseBaselineText(baselinePolicy.baselineText, baselinePolicy.baselineLabel)
   return dedupeFindings(applyRuleConfig(findings, config))
 }
 

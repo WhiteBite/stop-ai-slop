@@ -595,7 +595,10 @@ Operational details and residuals:
   `git check-attr` in the PR worktree when the PR changes nested metadata. That divergence is
   intentional: those metadata edits are policy changes and apply only after merge.
 - The boundary covers scanner code, rule configuration, baseline integrity (base provenance plus
-  post-image well-formedness), and `.gitattributes` policy provenance. It does not cover inline self-exemption. Suppression
+  post-image well-formedness), and `.gitattributes` policy provenance. Baseline *contents* remain
+  PR-controlled self-service: a well-formed baseline addition expands what future full scans mask,
+  so treat baseline diffs as policy changes in review (`integrity/baseline-growth` flags them when
+  production files move in the same change). It does not cover inline self-exemption. Suppression
   directives added in the diff are head-controlled self-service by design, but are visible through
   `vend/self-suppression` and the `vend/suppression-added`/`vend/suppression-used` advisories.
   Intrinsic generated markers in file contents are likewise forgeable by the PR author. If either

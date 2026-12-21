@@ -1,6 +1,7 @@
 import { gitPolicyFileAtRef, gitTreePathsAtRef, resolveCommitRef } from "../runtime/git.mjs"
 import { parseConfigText } from "../runtime/config.mjs"
 import { gitattrMatcherFromText } from "../generated.mjs"
+import { loadBaseline } from "../baseline.mjs"
 
 // CI gate policy must come from the merge base: the PR head controls its own working tree, so config,
 // baseline and .gitattributes loaded from disk would let a change weaken the gate that scans it.
@@ -20,6 +21,8 @@ export function loadPolicyFromRef(root, policyRef) {
     gitattr = gitattrMatcherFromText(gitattrText, (dir) => nestedDirs.has(dir))
   }
   const baselineText = gitPolicyFileAtRef(sha, "stop-ai-slop.baseline.txt", root)
+  // The merged artifact is validated here so every --policy-ref mode fails closed on a malformed post-image baseline
+  loadBaseline(root)
   return { sha, config, gitattr, baselineText, baselineLabel: `${policyRef}:stop-ai-slop.baseline.txt` }
 }
 
