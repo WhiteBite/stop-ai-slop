@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.2
+
+### Fixes
+
+- machine formats (JSON/rdjson/SARIF) now follow the resolved language instead of always emitting Russian rule messages; SARIF driver metadata localizes as well
+- MCP tool metadata and the rules files installed into agent configs (Cursor/Copilot/Devin) are English-first with `--lang ru` support; the GitHub Action accepts a `lang` input
+- ~88 CLI/install/harness validation messages in the en catalog were translated (they previously fell through to Russian)
+- the Rust native binary threads language into rdjson/SARIF output, byte-for-byte at parity with the JS engine
+- scan-evidence reports for 7 public repositories under `docs/reports/` with verified permalinks
+
 ## 3.0.1
 
 ### Fixes
