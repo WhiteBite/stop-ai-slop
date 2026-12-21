@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+### Fixes
+
+- correct `mcpName` case to match the GitHub permission namespace `io.github.WhiteBite/*` for MCP Registry publication; CI trust-boundary hardening (see README trust model)
+
 ## 3.0.0
 
 ### Breaking changes
