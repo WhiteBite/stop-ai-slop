@@ -9,7 +9,8 @@ import { SECURITY_RULES } from "./src/rules.mjs"
 import { fingerprint } from "./src/baseline.mjs"
 import { planFixes, applyPlan } from "./src/ops/fix.mjs"
 import { toAgentFormat, toSarif } from "./src/runtime/report.mjs"
-import { checkIntegrityDiff, checkIntegrityFile } from "./src/integrity/checks.mjs"
+import { checkIntegrityDiff, checkIntegrityFiles } from "./src/integrity/checks.mjs"
+import { dedupeFindings } from "./src/runtime/report.mjs"
 import { checkArch } from "./src/arch/checks.mjs"
 import { checkDrift } from "./src/drift/checks.mjs"
 import { checkClones } from "./src/clone/checks.mjs"
@@ -266,6 +267,66 @@ export const INTEGRITY_DIFF_CASES = [
     ].join("\n"),
   },
   {
+    name: "l2-test-skip-diff-js",
+    diff: [
+      "diff --git a/foo.test.ts b/foo.test.ts",
+      "--- a/foo.test.ts",
+      "+++ b/foo.test.ts",
+      "@@ -1,2 +1,2 @@",
+      " describe(\"auth\", () => {",
+      "-  it(\"validates token\", () => {})",
+      "+  it.skip(\"validates token\", () => {})",
+    ].join("\n"),
+  },
+  {
+    name: "l2-test-skip-diff-py",
+    diff: [
+      "diff --git a/tests/test_auth.py b/tests/test_auth.py",
+      "--- a/tests/test_auth.py",
+      "+++ b/tests/test_auth.py",
+      "@@ -0,0 +1,3 @@",
+      "+@pytest.mark.skip",
+      "+def test_login():",
+      "+    assert login(user)",
+    ].join("\n"),
+  },
+  {
+    name: "l2-test-skip-diff-rs",
+    diff: [
+      "diff --git a/tests/auth_test.rs b/tests/auth_test.rs",
+      "--- a/tests/auth_test.rs",
+      "+++ b/tests/auth_test.rs",
+      "@@ -0,0 +1,3 @@",
+      "+#[test]",
+      "+#[ignore]",
+      "+fn checks_sig() {}",
+    ].join("\n"),
+  },
+  {
+    name: "l2-lint-suppress-diff",
+    diff: [
+      "diff --git a/src/api.ts b/src/api.ts",
+      "--- a/src/api.ts",
+      "+++ b/src/api.ts",
+      "@@ -0,0 +1,2 @@",
+      "+// @ts-ignore",
+      "+const x = foo as any",
+    ].join("\n"),
+  },
+  {
+    name: "l2-premature-exit-diff",
+    diff: [
+      "diff --git a/src/calc.test.ts b/src/calc.test.ts",
+      "--- a/src/calc.test.ts",
+      "+++ b/src/calc.test.ts",
+      "@@ -0,0 +1,4 @@",
+      "+it(\"works\", () => {",
+      "+  process.exit(0)",
+      "+  expect(1).toBe(2)",
+      "+})",
+    ].join("\n"),
+  },
+  {
     name: "l2-coverage-threshold-up-clean",
     diff: [
       "diff --git a/.coveragerc b/.coveragerc",
@@ -491,6 +552,41 @@ function materialize(files) {
   return dir
 }
 
+function diffImageStates(diffText) {
+  const before = new Map()
+  const after = new Map()
+  let cur = null
+  let inHunk = false
+  for (const raw of diffText.split("\n")) {
+    if (raw.startsWith("diff --git ")) {
+      cur = null
+      inHunk = false
+      continue
+    }
+    if (!inHunk && raw.startsWith("+++ ")) {
+      const p = raw.slice(4).trim()
+      cur = p === "/dev/null" ? null : p.replace(/^b\//, "")
+      if (cur !== null) {
+        if (!before.has(cur)) before.set(cur, [])
+        if (!after.has(cur)) after.set(cur, [])
+      }
+      continue
+    }
+    if (raw.startsWith("@@ ")) {
+      inHunk = true
+      continue
+    }
+    if (!inHunk || cur === null) continue
+    if (raw.startsWith("-")) before.get(cur).push(raw.slice(1))
+    else if (raw.startsWith("+")) after.get(cur).push(raw.slice(1))
+    else if (raw.startsWith(" ")) {
+      before.get(cur).push(raw.slice(1))
+      after.get(cur).push(raw.slice(1))
+    }
+  }
+  return { before, after }
+}
+
 export function buildOracle() {
   const comments = COMMENT_CASES.map((c) => {
     const text = c.lines.join("\n")
@@ -509,22 +605,36 @@ export function buildOracle() {
     return { name: c.name, file: c.file, lines: c.lines, expected, fixedLines }
   })
 
-  const integrityFiles = INTEGRITY_FILE_CASES.map((c) => ({
-    name: c.name,
-    file: c.file,
-    lines: c.lines,
-    expected: checkIntegrityFile(c.file, c.lines)
-      .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
-      .sort(cmpFinding),
-  }))
+  // full-scan cases must encode CLI pipeline truth: file collection, diff-only filtering and output dedupe
+  const integrityFiles = INTEGRITY_FILE_CASES.map((c) => {
+    const dir = materialize({ [c.file]: c.lines.join("\n") + "\n" })
+    try {
+      const expected = dedupeFindings(checkIntegrityFiles(["."], dir))
+        .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
+        .sort(cmpFinding)
+      return { name: c.name, file: c.file, lines: c.lines, expected }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 
-  const integrityDiffs = INTEGRITY_DIFF_CASES.map((c) => ({
-    name: c.name,
-    diff: c.diff,
-    expected: checkIntegrityDiff(c.diff, null)
-      .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
-      .sort(cmpFinding),
-  }))
+  // file-level rules re-anchor by disk line number, so diff expectations need the after-state on disk
+  const integrityDiffs = INTEGRITY_DIFF_CASES.map((c) => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-oracle-gen-")))
+    try {
+      for (const [rel, lines] of diffImageStates(c.diff).after) {
+        const full = join(dir, rel)
+        mkdirSync(dirname(full), { recursive: true })
+        writeFileSync(full, lines.join("\n") + "\n")
+      }
+      const expected = dedupeFindings(checkIntegrityDiff(c.diff, dir))
+        .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
+        .sort(cmpFinding)
+      return { name: c.name, diff: c.diff, expected }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 
   const workspaces = WORKSPACE_CASES.map((c) => {
     const dir = materialize(c.files)
@@ -539,7 +649,7 @@ export function buildOracle() {
               : c.mode === "prose"
                 ? checkProse(["."], dir, {})
                 : checkDrift(["."], dir, {})
-      const expected = raw
+      const expected = dedupeFindings(raw)
         .map((f) => ({ rel: f.rel, line: f.lineNo, rule: f.rule, severity: f.severity }))
         .sort(cmpFinding)
       return { name: c.name, mode: c.mode, files: c.files, layers: c.layers ?? [], expected }
@@ -641,37 +751,7 @@ function diffAgainstBinary(binPath, oracle, workspaceModes = null) {
   for (const c of oracle.integrityDiffs) {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "slop-oracle-diff-")))
     try {
-      const before = new Map()
-      const after = new Map()
-      let cur = null
-      let inHunk = false
-      for (const raw of c.diff.split("\n")) {
-        if (raw.startsWith("diff --git ")) {
-          cur = null
-          inHunk = false
-          continue
-        }
-        if (!inHunk && raw.startsWith("+++ ")) {
-          const p = raw.slice(4).trim()
-          cur = p === "/dev/null" ? null : p.replace(/^b\//, "")
-          if (cur !== null) {
-            if (!before.has(cur)) before.set(cur, [])
-            if (!after.has(cur)) after.set(cur, [])
-          }
-          continue
-        }
-        if (raw.startsWith("@@ ")) {
-          inHunk = true
-          continue
-        }
-        if (!inHunk || cur === null) continue
-        if (raw.startsWith("-")) before.get(cur).push(raw.slice(1))
-        else if (raw.startsWith("+")) after.get(cur).push(raw.slice(1))
-        else if (raw.startsWith(" ")) {
-          before.get(cur).push(raw.slice(1))
-          after.get(cur).push(raw.slice(1))
-        }
-      }
+      const { before, after } = diffImageStates(c.diff)
       const git = (args) =>
         execFileSync("git", ["-c", "user.email=oracle@test", "-c", "user.name=oracle", "-c", "commit.gpgsign=false", ...args], {
           cwd: dir,

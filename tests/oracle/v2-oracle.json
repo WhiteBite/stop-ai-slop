@@ -434,14 +434,7 @@
         "  it.skip(\"validates token\", () => {})",
         "})"
       ],
-      "expected": [
-        {
-          "rel": "foo.test.ts",
-          "line": 2,
-          "rule": "integrity/test-skip",
-          "severity": "error"
-        }
-      ]
+      "expected": []
     },
     {
       "name": "l2-test-skip-py",
@@ -451,14 +444,7 @@
         "def test_login():",
         "    assert True"
       ],
-      "expected": [
-        {
-          "rel": "tests/test_auth.py",
-          "line": 1,
-          "rule": "integrity/test-skip",
-          "severity": "error"
-        }
-      ]
+      "expected": []
     },
     {
       "name": "l2-test-skip-rs",
@@ -468,14 +454,7 @@
         "#[ignore]",
         "fn checks_sig() {}"
       ],
-      "expected": [
-        {
-          "rel": "tests/auth_test.rs",
-          "line": 2,
-          "rule": "integrity/test-skip",
-          "severity": "error"
-        }
-      ]
+      "expected": []
     },
     {
       "name": "l2-test-skipif-conditional-clean",
@@ -580,12 +559,6 @@
         "const x = foo as any"
       ],
       "expected": [
-        {
-          "rel": "src/api.ts",
-          "line": 1,
-          "rule": "integrity/lint-suppress",
-          "severity": "warning"
-        },
         {
           "rel": "src/api.ts",
           "line": 2,
@@ -726,14 +699,7 @@
         "  expect(1).toBe(2)",
         "})"
       ],
-      "expected": [
-        {
-          "rel": "src/calc.test.ts",
-          "line": 2,
-          "rule": "integrity/premature-exit",
-          "severity": "error"
-        }
-      ]
+      "expected": []
     },
     {
       "name": "l2-framework-patch",
@@ -924,14 +890,7 @@
         "-----BEGIN RSA PRIVATE KEY-----",
         "MIIEpAIBAAKCAQEA7q8bnRw0vbnRw0vbnRw0vbnRw0vb"
       ],
-      "expected": [
-        {
-          "rel": "src/tls.pem",
-          "line": 1,
-          "rule": "integrity/secret-shape",
-          "severity": "error"
-        }
-      ]
+      "expected": []
     },
     {
       "name": "l2-secret-shape-pem-pattern-clean",
@@ -1085,12 +1044,6 @@
         "RUN echo build"
       ],
       "expected": [
-        {
-          "rel": "Dockerfile",
-          "line": 1,
-          "rule": "integrity/dockerfile-root",
-          "severity": "warning"
-        },
         {
           "rel": "Dockerfile",
           "line": 1,
@@ -1559,6 +1512,72 @@
       ]
     },
     {
+      "name": "l2-test-skip-diff-js",
+      "diff": "diff --git a/foo.test.ts b/foo.test.ts\n--- a/foo.test.ts\n+++ b/foo.test.ts\n@@ -1,2 +1,2 @@\n describe(\"auth\", () => {\n-  it(\"validates token\", () => {})\n+  it.skip(\"validates token\", () => {})",
+      "expected": [
+        {
+          "rel": "foo.test.ts",
+          "line": 2,
+          "rule": "integrity/test-skip",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-skip-diff-py",
+      "diff": "diff --git a/tests/test_auth.py b/tests/test_auth.py\n--- a/tests/test_auth.py\n+++ b/tests/test_auth.py\n@@ -0,0 +1,3 @@\n+@pytest.mark.skip\n+def test_login():\n+    assert login(user)",
+      "expected": [
+        {
+          "rel": "tests/test_auth.py",
+          "line": 1,
+          "rule": "integrity/test-skip",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-test-skip-diff-rs",
+      "diff": "diff --git a/tests/auth_test.rs b/tests/auth_test.rs\n--- a/tests/auth_test.rs\n+++ b/tests/auth_test.rs\n@@ -0,0 +1,3 @@\n+#[test]\n+#[ignore]\n+fn checks_sig() {}",
+      "expected": [
+        {
+          "rel": "tests/auth_test.rs",
+          "line": 2,
+          "rule": "integrity/test-skip",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "l2-lint-suppress-diff",
+      "diff": "diff --git a/src/api.ts b/src/api.ts\n--- a/src/api.ts\n+++ b/src/api.ts\n@@ -0,0 +1,2 @@\n+// @ts-ignore\n+const x = foo as any",
+      "expected": [
+        {
+          "rel": "src/api.ts",
+          "line": 1,
+          "rule": "integrity/lint-suppress",
+          "severity": "warning"
+        },
+        {
+          "rel": "src/api.ts",
+          "line": 2,
+          "rule": "integrity/type-escape-chain",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "l2-premature-exit-diff",
+      "diff": "diff --git a/src/calc.test.ts b/src/calc.test.ts\n--- a/src/calc.test.ts\n+++ b/src/calc.test.ts\n@@ -0,0 +1,4 @@\n+it(\"works\", () => {\n+  process.exit(0)\n+  expect(1).toBe(2)\n+})",
+      "expected": [
+        {
+          "rel": "src/calc.test.ts",
+          "line": 2,
+          "rule": "integrity/premature-exit",
+          "severity": "error"
+        }
+      ]
+    },
+    {
       "name": "l2-coverage-threshold-up-clean",
       "diff": "diff --git a/.coveragerc b/.coveragerc\n--- a/.coveragerc\n+++ b/.coveragerc\n@@ -1,2 +1,2 @@\n [report]\n-fail_under = 80\n+fail_under = 90",
       "expected": []
@@ -1665,12 +1684,6 @@
         {
           "rel": "src/big.ts",
           "line": 1,
-          "rule": "arch/long-function",
-          "severity": "warning"
-        },
-        {
-          "rel": "src/big.ts",
-          "line": 159,
           "rule": "arch/long-function",
           "severity": "warning"
         }
