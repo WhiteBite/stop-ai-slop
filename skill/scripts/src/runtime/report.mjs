@@ -154,9 +154,7 @@ function ruleField(ruleId, key) {
 }
 
 function ruleMessageRaw(ruleId) {
-  if (RULE_BY_ID.has(ruleId)) return RULE_BY_ID.get(ruleId).message
-  const hr = findHarnessRule(ruleId)
-  return hr !== null ? hr.message : ruleId
+  return ruleField(ruleId, "message") || ruleId
 }
 
 function agentRuleTemplate(ruleId) {
