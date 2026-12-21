@@ -703,7 +703,8 @@ export const INTEGRITY_EXTRA_EN = {
     ignoreWhen: "a snapshot test of a serializer/renderer where the format itself is the contract",
     doNot: "Do not replace snapshots with expect(true).toBe(true) to silence the warning.",
     ifBlocked: "If a snapshot is the only reasonable oracle, discuss the value-assertion threshold with the user.",
-  },  "integrity/unverified-claim": {
+  },
+  "integrity/unverified-claim": {
     message: "completion or passing-tests claim without a fresh SHA-256 `--verify` receipt",
     why: "The response claims tests pass or work is verified, but no valid receipt covers the current workspace state.",
     instead: 'run `stop-ai-slop --verify --cmd "<test command>"` after your last edit',

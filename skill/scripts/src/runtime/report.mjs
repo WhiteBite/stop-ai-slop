@@ -380,7 +380,7 @@ export function toSarif(findings, warnings = [], coverage = null) {
   const sorted = sortedFindings(capFindingsVolume(findings))
   const driverRules = RULES.map((r) => ({
     id: r.id,
-    shortDescription: { text: r.message },
+    shortDescription: { text: rt(r.id, "message") },
     defaultConfiguration: { level: sarifLevel(r.severity) },
   }))
   const indexById = new Map(driverRules.map((r, i) => [r.id, i]))
@@ -390,7 +390,7 @@ export function toSarif(findings, warnings = [], coverage = null) {
     indexById.set(f.rule, driverRules.length)
     driverRules.push({
       id: f.rule,
-      shortDescription: { text: hr ? hr.message : f.rule },
+      shortDescription: { text: hr ? harnessRuleField(hr, "message") : f.rule },
       defaultConfiguration: { level: sarifLevel(hr ? hr.severity : f.severity) },
     })
   }
