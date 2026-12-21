@@ -23,10 +23,11 @@ try {
 const shared = ["--format", format]
 if (strict === "true") shared.push("--strict")
 if (annotations === "true" && format === "text") shared.push("--annotations")
+// triage and scanner always ship from the same tree, so --policy-ref support is version-consistent
 const runs = [
-  { name: "code harness", args: ["--harness", "--diff", base, ...shared], input: "" },
-  { name: "changed UI", args: ["--ui", "--diff", base, ...shared], input: "" },
-  { name: "changed prose", args: ["--prose", "--diff", base, ...shared], input: "" },
+  { name: "code harness", args: ["--harness", "--diff", base, "--policy-ref", base, ...shared], input: "" },
+  { name: "changed UI", args: ["--ui", "--diff", base, "--policy-ref", base, ...shared], input: "" },
+  { name: "changed prose", args: ["--prose", "--diff", base, "--policy-ref", base, ...shared], input: "" },
   { name: "PR description", args: ["--prose", "--pr-body", ...shared], input: body },
 ]
 let status = 0

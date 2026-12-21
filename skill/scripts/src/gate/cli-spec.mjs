@@ -178,6 +178,7 @@ const VALUE_FLAGS = new Set([
   "--import",
   "--path-base",
   "--hook-failure",
+  "--policy-ref",
 ])
 
 const REPEATABLE_VALUE_FLAGS = new Set(["--import"])
@@ -384,7 +385,7 @@ export const FORMATS = new Set(["text", "json", "sarif", "agent"])
 const OUTPUT_FLAGS = ["--strict", "--annotations", "--terse", "--format"]
 const SCOPE_FLAGS = ["--staged", "--diff"]
 const ARCH_FLAGS = ["--max-file-lines", "--max-dir-entries", "--max-function-lines", "--arch-engine", "--layers"]
-const SCAN_FLAGS = [...OUTPUT_FLAGS, "--fix-suggestions", "--import", "--baseline-write", "--dry-run", "--force", "--merge", "--reset"]
+const SCAN_FLAGS = [...OUTPUT_FLAGS, "--fix-suggestions", "--import", "--baseline-write", "--dry-run", "--force", "--merge", "--reset", "--policy-ref"]
 const SCOPABLE_MODES = new Set(["--harness", "--arch", "--integrity", "--drift", "--clones", "--ui", "--prose", "--mutate"])
 
 export const CLI_MODE_SPECS = [
@@ -395,17 +396,17 @@ export const CLI_MODE_SPECS = [
   { flag: "--uninstall-hooks", paths: "none", flags: ["--epistemic"] },
   { flag: "--uninstall-rules", paths: "none", flags: [] },
   { flag: "--fix", paths: "many", flags: ["--strict", "--dry-run"] },
-  { flag: "--harness", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, ...ARCH_FLAGS, "--clone-min-lines", "--hotspots"] },
-  { flag: "--arch", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, ...ARCH_FLAGS, "--clone-min-lines", "--hotspots"] },
-  { flag: "--integrity", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS] },
-  { flag: "--drift", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS] },
-  { flag: "--clones", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--clone-min-lines", "--near-clones"] },
+  { flag: "--harness", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref", ...ARCH_FLAGS, "--clone-min-lines", "--hotspots"] },
+  { flag: "--arch", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref", ...ARCH_FLAGS, "--clone-min-lines", "--hotspots"] },
+  { flag: "--integrity", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref"] },
+  { flag: "--drift", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref"] },
+  { flag: "--clones", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref", "--clone-min-lines", "--near-clones"] },
   { flag: "--report-unused-ignores", paths: "many", flags: OUTPUT_FLAGS },
-  { flag: "--ui", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--before", "--kept", "--render", "--cdp"] },
+  { flag: "--ui", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref", "--before", "--kept", "--render", "--cdp"] },
   { flag: "--verify", paths: "none", flags: ["--format", "--cmd", "--receipt", "--verify-timeout-ms"] },
   { flag: "--check-receipt", paths: "none", flags: [...OUTPUT_FLAGS, "--receipt", "--max-age"] },
-  { flag: "--mutate", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--test-cmd", "--max-mutants", "--mutation-timeout-ms"] },
-  { flag: "--prose", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--rhythm", "--pr-body", "--commit-msg", "--input"] },
+  { flag: "--mutate", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref", "--test-cmd", "--max-mutants", "--mutation-timeout-ms"] },
+  { flag: "--prose", paths: "many", flags: [...OUTPUT_FLAGS, ...SCOPE_FLAGS, "--policy-ref", "--rhythm", "--pr-body", "--commit-msg", "--input"] },
   { flag: "--stop-check", paths: "none", flags: [...OUTPUT_FLAGS, "--input", "--receipt", "--max-age", "--no-receipt-required"] },
   { flag: "--policy", paths: "none", flags: [] },
   { flag: "--doctor", paths: "none", flags: [] },
@@ -455,7 +456,7 @@ export function validateCommandSemantics(tokens) {
     return { error: conflictingError(ordered[0], ordered[1]) }
   }
   const mode = primary[0] ?? (scanModeFlags.length > 0 ? "scan-diff" : "scan")
-  const spec = mode === "scan" ? { flag: "scan", paths: "many", flags: SCAN_FLAGS } : mode === "scan-diff" ? { flag: "scan-diff", paths: "none", flags: [...OUTPUT_FLAGS, "--fix-suggestions", "--import", ...scope] } : MODE_SPEC_BY_FLAG.get(mode)
+  const spec = mode === "scan" ? { flag: "scan", paths: "many", flags: SCAN_FLAGS } : mode === "scan-diff" ? { flag: "scan-diff", paths: "none", flags: [...OUTPUT_FLAGS, "--fix-suggestions", "--import", "--policy-ref", ...scope] } : MODE_SPEC_BY_FLAG.get(mode)
   const allowed = new Set(spec.flags)
   if (mode === "scan") allowed.add("--staged").add("--diff")
   if (scopeCapable.includes(mode)) for (const flag of scope) allowed.add(flag)
@@ -463,6 +464,7 @@ export function validateCommandSemantics(tokens) {
     if (META_FLAGS.has(flag) || flag === mode) continue
     if (!allowed.has(flag)) return { error: T("flagOnlyValidWith", flag, validModeLabels(flag)) }
   }
+  if (present.has("--policy-ref") && !present.has("--diff")) return { error: T("policyRefNeedsDiff") }
   if (present.has("--dry-run") && mode !== "--fix" && !(mode === "scan" && present.has("--baseline-write"))) return { error: T("dryRunMode") }
   for (const flag of ["--force", "--merge", "--reset"]) {
     if (present.has(flag) && !(mode === "scan" && present.has("--baseline-write"))) return { error: T("baselineFlagMode", flag) }

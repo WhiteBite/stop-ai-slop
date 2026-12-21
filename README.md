@@ -544,7 +544,37 @@ fail only with `strict: "true"`. The four reports are printed separately (for
 `json` and `sarif`, this means four individual JSON documents, not one combined
 report):
 
-```yaml
+```
+
+### Gate trust model (what the PR author cannot control)
+
+A gate is meaningless if the change it scans can weaken it, so the action separates what it scans
+from what decides the scan:
+
+- **Scanner code.** Consumers pin the action (`WhiteBite/stop-ai-slop@<ref>`), so the scanner
+  cannot be modified by the PR. When the action is mounted from the scanned repository itself
+  (`uses: ./`, as this repo dogfoods), the action tree *is* the PR head — in that case the action
+  extracts `skill/scripts` from the base ref and executes that copy, failing closed if the base
+  has none.
+- **Gate policy** (`.stop-ai-slop.yaml` severities/overrides, `stop-ai-slop.baseline.txt`,
+  `.gitattributes` generated exemptions). These are read from the base ref via `--policy-ref`,
+  not from the PR checkout. A PR that disables a rule, widens an exclusion, or marks its own
+  files `linguist-generated` is still scanned under the base policy.
+- **The scanned content** is of course the PR head: the diff plus the post-image files.
+
+Consequences, honestly:
+
+- A legitimate policy change only takes effect after it merges: open the policy PR first (it is
+  scanned under the *old* policy), merge it, then rely on it. This is the correct order, not a bug.
+- On a `pull_request` trigger the *workflow file itself* comes from the PR head, so a PR can in
+  principle rewrite the workflow or re-point the action pin. The action cannot fix this from the
+  inside; the mitigations are branch protection with a required status check plus CODEOWNERS review
+  on `.github/workflows/`, or a `pull_request_target` workflow that never executes PR-controlled
+  code (the scanner extraction above is safe in that model because base scanner + base policy are
+  the only things executed; PR content is only ever read as data). Self-suppression directives
+  added inside the diff remain legitimate self-service and are already flagged by
+  `vend/self-suppression` and the `vend/suppression-added`/`vend/suppression-used` advisories.
+yaml
 - uses: WhiteBite/stop-ai-slop@main
   with:
     mode: pr-triage

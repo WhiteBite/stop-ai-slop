@@ -4,6 +4,7 @@ import { gitDiffRef, gitStagedDiff, gitToplevel, scanFiles } from "./git.mjs"
 import { collectDiffFindings } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
+import { loadPolicyFromRef, policyGenContext } from "../gate/policy.mjs"
 import { loadBaseline, maskBaselined } from "../baseline.mjs"
 import { createScanCoverage, failsGate, mergeTestCoverage, printFindings } from "./report.mjs"
 import { supportsColor } from "./picture.mjs"
@@ -57,9 +58,18 @@ function loadLayersArg(root, layersArg) {
 
 function prepareContext(opts, needLayers = false) {
   const root = gitToplevel(process.cwd())
+  let policy = null
+  if (opts.policyRef) {
+    try {
+      policy = loadPolicyFromRef(root, opts.policyRef)
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      return { exit: 2 }
+    }
+  }
   let config
   try {
-    config = loadConfig(root)
+    config = policy !== null ? policy.config : loadConfig(root)
   } catch (error) {
     console.error(error.message)
     return { exit: 2 }
@@ -84,7 +94,7 @@ function prepareContext(opts, needLayers = false) {
     console.log(opts.staged ? T("notGitStaged") : T("notGitDiff"))
     return { exit: 0 }
   }
-  return { exit: null, root, config, layers, diffInfo, excludePaths: config?.excludePaths ?? [], genCtx: genContext(root, config) }
+  return { exit: null, root, config, layers, diffInfo, excludePaths: config?.excludePaths ?? [], genCtx: policy !== null ? policyGenContext(policy, config) : genContext(root, config), policy }
 }
 
 function finishHarness(findings, config, opts, coverage = null) {
@@ -400,7 +410,7 @@ export function cmdHarness(paths, opts = {}) {
   const scanContext = createScanContext({ paths, root: ctx.root, excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, options: configOptions(ctx.config), coverage })
   try {
     if (ctx.diffInfo.diff !== null) {
-      findings.push(...collectDiffFindings(ctx.diffInfo.diff, ctx.root, ctx.config, ctx.genCtx, scanContext, coverage))
+      findings.push(...collectDiffFindings(ctx.diffInfo.diff, ctx.root, ctx.config, ctx.genCtx, scanContext, coverage, ctx.policy === null || ctx.policy === undefined ? null : { baselineText: ctx.policy.baselineText, baselineLabel: ctx.policy.baselineLabel }))
       findings.push(...checkIntegrityDiff(ctx.diffInfo.diff, ctx.root, { excludePaths: ctx.excludePaths, genCtx: ctx.genCtx, scanContext }))
     } else {
       const files = scanContext.codeFiles()

@@ -5,4 +5,6 @@ stop-ai-slop:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - npm i -g stop-ai-slop --ignore-scripts
-    - stop-ai-slop --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --strict
+    # the scanner binary is the pinned npm package, but config/baseline/.gitattributes must also
+    # come from the merge base — otherwise the MR can weaken the policy that gates it
+    - stop-ai-slop --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --policy-ref "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --strict

@@ -5,6 +5,7 @@ import { gitDiffRef, gitStagedDiff, gitToplevel, collectFiles, scanFiles } from 
 import { runDiffGate } from "../gate/diffgate.mjs"
 import { applyRuleConfig, configOptions, loadConfig } from "./config.mjs"
 import { genContext } from "../generated.mjs"
+import { loadPolicyFromRef, policyGenContext } from "../gate/policy.mjs"
 import { baselineKey, fingerprint, loadBaseline, maskBaselined, renderBaselineFile, renderMergedBaselineFile } from "../baseline.mjs"
 import { cmdExplain, cmdPolicy, createScanCoverage, failsGate, mergeTestCoverage, printFindings, toolVersionLine } from "./report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
@@ -159,11 +160,24 @@ export async function cmdStaged(strict = false, format = "text", annotations = f
   return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse, importPaths)
 }
 
-export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
+export function cmdDiff(ref, strict = false, format = "text", annotations = false, fixSuggestions = false, terse = false, importPaths = [], policyRef = null) {
   const root = gitToplevel(process.cwd())
+  let policy = null
+  if (policyRef !== null) {
+    try {
+      policy = loadPolicyFromRef(root, policyRef)
+    } catch (error) {
+      emitInfraError(error, format, T("gitError", error.message))
+      return 2
+    }
+    if (policy === null) {
+      console.log(T("notGitDiff"))
+      return 0
+    }
+  }
   let config
   try {
-    config = loadConfig(root)
+    config = policy !== null ? policy.config : loadConfig(root)
   } catch (error) {
     emitInfraError(error, format)
     return 2
@@ -179,7 +193,9 @@ export function cmdDiff(ref, strict = false, format = "text", annotations = fals
     console.log(T("notGitDiff"))
     return 0
   }
-  return runDiffGate(diff, root, strict, format, config, genContext(root, config), annotations, fixSuggestions, terse, importPaths)
+  const genCtx = policy !== null ? policyGenContext(policy, config) : genContext(root, config)
+  const baselinePolicy = policy === null ? null : { baselineText: policy.baselineText, baselineLabel: policy.baselineLabel }
+  return runDiffGate(diff, root, strict, format, config, genCtx, annotations, fixSuggestions, terse, importPaths, baselinePolicy)
 }
 
 export const KNOWN_FLAGS = new Set([
@@ -259,10 +275,12 @@ export const KNOWN_FLAGS = new Set([
   "--import",
   "--path-base",
   "--hook-failure",
+  "--policy-ref",
 ])
 
 const HARNESS_FLAG_SPECS = [
   { flag: "--diff", key: "diffRef", fallback: null, msg: () => T("diffNeedsRef") },
+  { flag: "--policy-ref", key: "policyRef", fallback: null, msg: () => T("diffNeedsRef") },
   {
     flag: "--max-file-lines",
     key: "maxFileLines",
@@ -475,7 +493,17 @@ export const MODES = [
         console.error(T("diffRequiresRefRu"))
         return 2
       }
-      return cmdDiff(ref, strict, format, annotations, fixSuggestions, terse, importPaths)
+      let policyRef = null
+      const policyIdx = argv.indexOf("--policy-ref")
+      if (policyIdx !== -1) {
+        const value = argv[policyIdx + 1]
+        if (value === undefined || value.startsWith("--")) {
+          console.error(T("diffRequiresRefRu"))
+          return 2
+        }
+        policyRef = value
+      }
+      return cmdDiff(ref, strict, format, annotations, fixSuggestions, terse, importPaths, policyRef)
     },
   ],
   ["--help", () => cmdUsage()],

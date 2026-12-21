@@ -46,12 +46,44 @@ runs:
       run: git fetch --no-tags --depth=1 origin "$BASE_REF"
       env:
         BASE_REF: "${{ inputs.base != '' && inputs.base || github.base_ref }}"
+    # Gate semantics must not be PR-controlled: in-tree mounts (uses: ./) execute the base-ref scanner and policy comes from --policy-ref
+    - name: Resolve scanner provenance
+      if: github.event_name != 'merge_group' || inputs.base != ''
+      shell: bash
+      run: |
+        set -e
+        SCANNER_HOME="$GITHUB_ACTION_PATH"
+        ACTION_REAL=$(cd "$GITHUB_ACTION_PATH" && pwd -P)
+        WORKSPACE_REAL=$(cd "$GITHUB_WORKSPACE" && pwd -P)
+        case "$ACTION_REAL" in
+          "$WORKSPACE_REAL"|"$WORKSPACE_REAL"/*)
+            BASE_TREE="$RUNNER_TEMP/slop-base-scanner"
+            rm -rf "$BASE_TREE"
+            mkdir -p "$BASE_TREE"
+            if git archive FETCH_HEAD skill/scripts | tar -x -C "$BASE_TREE" && [ -f "$BASE_TREE/skill/scripts/scan.mjs" ]; then
+              SCANNER_HOME="$BASE_TREE"
+              echo "::notice::action runs in-tree (uses: ./); executing the base-ref scanner instead of the PR-head copy"
+            else
+              echo "::error::action runs in-tree but the base ref has no skill/scripts/scan.mjs to execute; refusing PR-head scanner code"
+              exit 1
+            fi
+            ;;
+        esac
+        echo "scanner-home=$SCANNER_HOME" >> "$GITHUB_OUTPUT"
+        if grep -rq -- "--policy-ref" "$SCANNER_HOME/skill/scripts/src" 2>/dev/null; then
+          echo "policy-ref-supported=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "policy-ref-supported=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::base-ref scanner predates --policy-ref; config and baseline load from the PR head until this hardening merges"
+        fi
+      id: provenance
     - name: Scan added lines
       if: github.event_name != 'merge_group' || inputs.base != ''
       shell: bash
       run: |
+        SCANNER_HOME="${{ steps.provenance.outputs.scanner-home }}"
         if [ "$MODE" = "pr-triage" ]; then
-          node "$GITHUB_ACTION_PATH/skill/scripts/pr-triage.mjs" FETCH_HEAD "$FORMAT" "$STRICT" "$ANNOTATIONS" "$GITHUB_EVENT_PATH"
+          node "$SCANNER_HOME/skill/scripts/pr-triage.mjs" FETCH_HEAD "$FORMAT" "$STRICT" "$ANNOTATIONS" "$GITHUB_EVENT_PATH"
           exit $?
         fi
         args=()
@@ -60,10 +92,11 @@ runs:
           harness|integrity|arch|drift|clones) args=("--$MODE" --diff FETCH_HEAD) ;;
           *) echo "::error::invalid mode: $MODE (expected diff, harness, integrity, arch, drift, clones, or pr-triage)"; exit 2 ;;
         esac
+        if [ "${{ steps.provenance.outputs.policy-ref-supported }}" = "true" ]; then args+=(--policy-ref FETCH_HEAD); fi
         if [ "$STRICT" = "true" ]; then args+=(--strict); fi
         args+=(--format "$FORMAT")
         if [ "$ANNOTATIONS" = "true" ] && [ "$FORMAT" = "text" ]; then args+=(--annotations); fi
-        node "$GITHUB_ACTION_PATH/skill/scripts/scan.mjs" "${args[@]}"
+        node "$SCANNER_HOME/skill/scripts/scan.mjs" "${args[@]}"
       env:
         MODE: "${{ inputs.mode }}"
         STRICT: "${{ inputs.strict }}"

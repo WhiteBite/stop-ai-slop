@@ -5,7 +5,7 @@ import { detectCommentSlop, detectSecuritySlop, fileSuppressIds, isCodePath, pos
 import { parseDirective } from "../layers/shared/suppression.mjs"
 import { readDisk } from "../runtime/diskio.mjs"
 import { applyRuleConfig, configOptions } from "../runtime/config.mjs"
-import { loadBaseline } from "../baseline.mjs"
+import { loadBaseline, parseBaselineText } from "../baseline.mjs"
 import { createScanCoverage, dedupeFindings, failsGate, findingDedupKey, mergeTestCoverage, noteFileScanned, noteFileSkipped, printFindings } from "../runtime/report.mjs"
 import { printFixSuggestions } from "../ops/fixsuggest.mjs"
 import { consecutiveRuns, generatedVisible, parseUnifiedDiff, scanProfile } from "../runtime/git.mjs"
@@ -38,7 +38,7 @@ const directiveOnLine = (line, profile) => {
   return body === null ? null : parseDirective(body)
 }
 
-export function collectDiffFindings(diffText, root, config = null, genCtx = null, scan = null, coverage = null) {
+export function collectDiffFindings(diffText, root, config = null, genCtx = null, scan = null, coverage = null, baselinePolicy = null) {
   const findings = []
   const excludePaths = config?.excludePaths ?? []
   const options = configOptions(config)
@@ -154,15 +154,17 @@ export function collectDiffFindings(diffText, root, config = null, genCtx = null
     }
   }
   // Validate metadata even though new diff lines cannot consume old baseline entries.
-  loadBaseline(root)
+  // Under --policy-ref the base version is the one that will govern after merge, so it is the one validated.
+  if (baselinePolicy === null) loadBaseline(root)
+  else if (baselinePolicy.baselineText !== null) parseBaselineText(baselinePolicy.baselineText, baselinePolicy.baselineLabel)
   return dedupeFindings(applyRuleConfig(findings, config))
 }
 
-export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false, importPaths = []) {
+export function runDiffGate(diffText, root, strict, format = "text", config = null, genCtx = null, annotations = false, fixSuggestions = false, terse = false, importPaths = [], baselinePolicy = null) {
   const coverage = createScanCoverage(config, { includeDiffOnly: true })
   coverage.scope = "diff"
   let diffFindings
-  try { diffFindings = collectDiffFindings(diffText, root, config, genCtx, null, coverage) } catch (error) {
+  try { diffFindings = collectDiffFindings(diffText, root, config, genCtx, null, coverage, baselinePolicy) } catch (error) {
     console.error(T("diffScanFailed", error instanceof Error ? error.message : String(error)))
     return 2
   }

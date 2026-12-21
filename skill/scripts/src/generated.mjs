@@ -61,13 +61,10 @@ export function gitattrGlobMatch(pattern, rel) {
   const p = pattern.replace(/^\//, "")
   return gitattrGlobMatchTokens(p, gitattrGlobTokens(p), rel)
 }
-export function loadGitattributesGenerated(root) {
-  const path = join(root, ".gitattributes")
-  const input = readOptionalUtf8File(path, ".gitattributes")
-  if (input === null) return null
-  if (input.text.includes("\0")) throw new Error(".gitattributes contains NUL")
+function parseGitattrGeneratedEntries(text) {
+  if (text.includes("\0")) throw new Error(".gitattributes contains NUL")
   const res = []
-  for (const raw of input.text.replace(/^\ufeff/, "").split(/\r?\n/)) {
+  for (const raw of text.replace(/^\ufeff/, "").split(/\r?\n/)) {
     const line = raw.trim()
     if (line === "" || line.startsWith("#")) continue
     const parts = line.split(/\s+/)
@@ -79,9 +76,14 @@ export function loadGitattributesGenerated(root) {
     const pattern = parts[0].replace(/^\//, "")
     res.push({ pattern, tokens: gitattrGlobTokens(pattern), generated: last === "linguist-generated" || last === "linguist-generated=true" || last === "linguist-vendored" || last === "linguist-vendored=true" })
   }
+  return res
+}
+// nestedExists(dir) reports a nested .gitattributes in a parent directory; presence alone
+// disables the root-pattern exemption, so the matcher never parses nested content
+export function gitattrMatcherFromText(text, nestedExists) {
+  const res = parseGitattrGeneratedEntries(text)
   if (res.length === 0) return null
   const nested = new Map()
-  let nestedBytes = 0
   return (rel) => {
     let budget = 4 * 1024 * 1024, generated = false
     for (const { pattern, tokens, generated: value } of res) {
@@ -96,17 +98,25 @@ export function loadGitattributesGenerated(root) {
       const dir = parts.slice(0, i).join("/")
       if (!nested.has(dir)) {
         if (nested.size >= 10000) throw new Error("nested .gitattributes exceeds directory limit")
-        const input = readOptionalUtf8File(join(root, dir, ".gitattributes"), `nested .gitattributes ${dir}`)
-        if (input !== null) {
-          nestedBytes += input.snapshot.bytes.length
-          if (nestedBytes > 16 * 1024 * 1024 || input.text.includes("\0")) throw new Error("nested .gitattributes exceeds limits or contains NUL")
-        }
-        nested.set(dir, input !== null)
+        nested.set(dir, nestedExists(dir))
       }
       if (nested.get(dir)) return false
     }
     return true
   }
+}
+export function loadGitattributesGenerated(root) {
+  const path = join(root, ".gitattributes")
+  const input = readOptionalUtf8File(path, ".gitattributes")
+  if (input === null) return null
+  let nestedBytes = 0
+  return gitattrMatcherFromText(input.text, (dir) => {
+    const nestedInput = readOptionalUtf8File(join(root, dir, ".gitattributes"), `nested .gitattributes ${dir}`)
+    if (nestedInput === null) return false
+    nestedBytes += nestedInput.snapshot.bytes.length
+    if (nestedBytes > 16 * 1024 * 1024 || nestedInput.text.includes("\0")) throw new Error("nested .gitattributes exceeds limits or contains NUL")
+    return true
+  })
 }
 export function genContext(root, config) {
   return { gitattr: loadGitattributesGenerated(root), cfgPaths: config?.generatedPaths ?? [], scanGenerated: config?.scanGenerated === true }

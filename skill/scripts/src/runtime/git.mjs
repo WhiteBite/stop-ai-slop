@@ -426,7 +426,7 @@ export function consecutiveRuns(lines) {
   if (current.length > 0) runs.push(current)
   return runs
 }
-export function gitDiffRef(ref, root) {
+export function resolveCommitRef(ref, root) {
   if (typeof ref !== "string" || ref === "" || ref.length > 1024 || ref.startsWith("-") || ref.includes("..") || ref.includes("\0")) throw new Error("--diff requires a single commit reference")
   let resolved
   try {
@@ -438,5 +438,46 @@ export function gitDiffRef(ref, root) {
     throw gitFail(`git revision lookup failed for ${JSON.stringify(ref)}`, error)
   }
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(resolved)) throw new Error("git returned an invalid commit id")
+  return resolved
+}
+export function gitDiffRef(ref, root) {
+  const resolved = resolveCommitRef(ref, root)
+  if (resolved === null) return null
   return runGitDiff(root, [resolved])
+}
+function gitShowBytes(sha, rel, root) {
+  // ls-tree probes existence first: cat-file conflates a missing path with real object-store failures
+  let probe
+  try {
+    probe = execFileSync("git", ["ls-tree", "--end-of-options", sha, "--", rel], { ...GIT_OPTIONS, cwd: root, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+  } catch (error) {
+    throw gitFail(`git ls-tree failed for ${rel}`, error)
+  }
+  if (probe.trim() === "") return null
+  let out
+  try {
+    out = execFileSync("git", ["cat-file", "blob", `${sha}:${rel}`], { ...GIT_OPTIONS, cwd: root, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+  } catch (error) {
+    throw gitFail(`git cat-file failed for ${rel}`, error)
+  }
+  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error(`${rel} at ${sha.slice(0, 12)} contains invalid UTF-8`) }
+}
+// Policy inputs under --policy-ref must fail closed: a malformed base config errors rather than falling back to head policy.
+export function gitPolicyFileAtRef(sha, rel, root) {
+  if (!/^[0-9a-f]{40,64}$/.test(sha) || rel.includes("\0") || rel.startsWith("-")) throw new Error("policy lookup requires a resolved commit and a safe path")
+  return gitShowBytes(sha, rel, root)
+}
+export function gitTreePathsAtRef(sha, root) {
+  let out
+  try {
+    out = execFileSync("git", ["ls-tree", "-r", "--name-only", "-z", "--end-of-options", sha], { ...GIT_OPTIONS, cwd: root, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
+  } catch (error) {
+    throw gitFail("git ls-tree failed", error)
+  }
+  let text
+  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(out) } catch { throw new Error("git ls-tree emitted non-UTF-8 paths") }
+  if (text !== "" && !text.endsWith("\0")) throw new Error("git ls-tree emitted incomplete paths")
+  const names = text.split("\0").filter((s) => s !== "")
+  if (names.length > 100000) throw new Error("git ls-tree exceeds 100000 entries")
+  return names
 }

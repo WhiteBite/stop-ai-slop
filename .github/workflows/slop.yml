@@ -94,6 +94,7 @@ jobs:
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/staged-consistency.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/renames.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/revisions.mjs
+      - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/policy-ref.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/git-diff/path-parity.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/diagnostics/security.mjs
       - run: node skill/scripts/ci-annotate.mjs node tests/mcp/protocol-validation.mjs
