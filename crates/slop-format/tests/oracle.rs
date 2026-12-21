@@ -121,15 +121,15 @@ fn formatting_matches_node() {
             ],
             _ => panic!("unknown case"),
         };
-        let lang = if f[2] == "en" {
-            Language::En
-        } else {
+        let lang = if f[2] == "ru" {
             Language::Ru
+        } else {
+            Language::En
         };
         let strict = f[3].starts_with("strict");
         let actual = match f[1] {
-            "json" => to_rdjson(&findings),
-            "sarif" => to_sarif(&findings),
+            "json" => to_rdjson(&findings, lang),
+            "sarif" => to_sarif(&findings, lang),
             "text" => findings_to_text(&findings, strict, lang),
             "agent" => to_agent(
                 &findings,
@@ -171,15 +171,15 @@ fn every_rule_matches_node_in_each_report_format() {
         };
         let finding = Finding::new("src/ёж a.ts", f[0], severity, 4, vec!["line".into()])
             .with_reason("context");
-        let lang = if f[3] == "en" {
-            Language::En
-        } else {
+        let lang = if f[3] == "ru" {
             Language::Ru
+        } else {
+            Language::En
         };
         let findings = [finding];
         let actual = match f[2] {
-            "json" => to_rdjson(&findings),
-            "sarif" => to_sarif(&findings),
+            "json" => to_rdjson(&findings, lang),
+            "sarif" => to_sarif(&findings, lang),
             "text" => findings_to_text(&findings, false, lang),
             "agent" | "terse" => to_agent(
                 &findings,

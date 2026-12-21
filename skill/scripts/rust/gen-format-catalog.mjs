@@ -14,6 +14,7 @@ function generate() {
   for (const rule of [...RULES, ...HARNESS_RULES]) {
     if (rule.experimental === true) continue
     const findings = [{ rel: "src/ёж a.ts", lineNo: 4, rule: rule.id, severity: rule.severity, lines: ["line"], reason: "context" }]
+    setLang("en")
     for (const [format, text] of [["json", toRdjson(findings)], ["sarif", JSON.stringify(JSON.parse(toSarif(findings)))]]) rows.push([rule.id, rule.severity, format, "-", sha(text)].join("\t"))
     for (const lang of ["en", "ru"]) {
       setLang(lang)

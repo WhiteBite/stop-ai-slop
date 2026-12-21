@@ -87,7 +87,7 @@ fn scanned(args: Option<&Value>, harness: bool, lang: Language) -> Result<String
     let findings =
         harness::scan(&root, &options, &config, layer, false)?.ok_or("harness unavailable")?;
     Ok(match format {
-        "json" => to_rdjson(&findings),
+        "json" => to_rdjson(&findings, lang),
         "text" => findings_to_text(&findings, false, lang),
         _ => to_agent(
             &findings,

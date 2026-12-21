@@ -26,6 +26,7 @@ const cases = [["empty", []], ["sample", sample], ["warnings", [sample[2], sampl
 function generate() {
   const rows = ["# name\tformat\tlanguage\toptions\thex(Node output)"]
   for (const [name, findings] of cases) {
+    setLang("en")
     rows.push([name, "json", "-", "-", hex(toRdjson(findings))].join("\t"))
     rows.push([name, "sarif", "-", "-", hex(JSON.stringify(JSON.parse(toSarif(findings))))].join("\t"))
     for (const lang of ["en", "ru"]) for (const strict of [false, true]) {

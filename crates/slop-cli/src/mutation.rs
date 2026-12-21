@@ -419,8 +419,8 @@ fn plan_output(items: &[Mutant], options: &Options) {
 #[cfg(any(unix, windows))]
 fn findings_output(findings: &[Finding], options: &Options) {
     let out = match options.format.as_str() {
-        "json" => to_rdjson(findings),
-        "sarif" => crate::pretty_json(&to_sarif(findings)),
+        "json" => to_rdjson(findings, options.language),
+        "sarif" => crate::pretty_json(&to_sarif(findings, options.language)),
         "agent" => to_agent(
             findings,
             AgentOptions {

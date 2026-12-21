@@ -2168,8 +2168,8 @@ fn main() -> ExitCode {
         );
     }
     let output = match opts.format.as_str() {
-        "json" => to_rdjson_with_coverage(&findings, coverage_ref),
-        "sarif" => pretty_json(&to_sarif_with_coverage(&findings, coverage_ref)),
+        "json" => to_rdjson_with_coverage(&findings, coverage_ref, opts.language),
+        "sarif" => pretty_json(&to_sarif_with_coverage(&findings, coverage_ref, opts.language)),
         "agent" => to_agent_with_coverage(
             &findings,
             AgentOptions {

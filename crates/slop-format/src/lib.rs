@@ -320,8 +320,18 @@ pub fn known_rule_ids() -> String {
     metadata::KNOWN_RULE_IDS.join(", ")
 }
 
-fn raw_message(id: &str) -> &str {
-    rule(id).map_or(id, |r| r.ru.message)
+fn raw_message(id: &str, lang: Language) -> &str {
+    rule(id).map_or(id, |r| {
+        let text = match lang {
+            Language::En => &r.en,
+            Language::Ru => &r.ru,
+        };
+        if text.message.is_empty() {
+            r.ru.message
+        } else {
+            text.message
+        }
+    })
 }
 
 fn js_space(c: char) -> bool {
@@ -1221,16 +1231,20 @@ pub fn warnings_json() -> String {
 }
 
 /// RDJSON, with Node's rule messages and ordering.
-pub fn to_rdjson(findings: &[Finding]) -> String {
-    to_rdjson_with_coverage(findings, None)
+pub fn to_rdjson(findings: &[Finding], lang: Language) -> String {
+    to_rdjson_with_coverage(findings, None, lang)
 }
 
-pub fn to_rdjson_with_coverage(findings: &[Finding], coverage: Option<&ScanCoverage>) -> String {
+pub fn to_rdjson_with_coverage(
+    findings: &[Finding],
+    coverage: Option<&ScanCoverage>,
+    lang: Language,
+) -> String {
     let capped = cap_findings_volume(findings);
     let sorted = sorted(&capped);
     let diagnostics = sorted.iter().map(|f| format!(
         "{{\"message\":{},\"location\":{{\"path\":{},\"range\":{{\"start\":{{\"line\":{}}}}}}},\"code\":{{\"value\":{}}},\"ruleId\":{},\"severity\":{}}}",
-        message_json(f, raw_message(&f.rule)), json::quote_utf16(&sanitize_repo_path_units(&f.rel, 140)), f.line_no, json::quote(&f.rule), json::quote(&f.rule), json::quote(rdjson_level(f.severity))
+        message_json(f, raw_message(&f.rule, lang)), json::quote_utf16(&sanitize_repo_path_units(&f.rel, 140)), f.line_no, json::quote(&f.rule), json::quote(&f.rule), json::quote(rdjson_level(f.severity))
     )).collect::<Vec<_>>().join(",");
     let severity = if sorted.is_empty() {
         String::new()

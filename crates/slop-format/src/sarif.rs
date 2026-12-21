@@ -2,7 +2,7 @@ use crate::{
     cap_findings_volume,
     json::{quote, quote_utf16},
     lossy_units, message_json, raw_message, rule, sanitize_repo_path_units, sarif_level, sorted,
-    ScanCoverage,
+    Language, ScanCoverage,
 };
 use slop_core::{baseline::fingerprint, sha256, Finding, RULES};
 use std::collections::HashMap;
@@ -49,22 +49,27 @@ fn result_fingerprint(f: &Finding) -> String {
     }
 }
 
-pub fn to_sarif(findings: &[Finding]) -> String {
-    to_sarif_with_coverage(findings, None)
+pub fn to_sarif(findings: &[Finding], lang: Language) -> String {
+    to_sarif_with_coverage(findings, None, lang)
 }
 
-pub fn to_sarif_with_coverage(findings: &[Finding], coverage: Option<&ScanCoverage>) -> String {
+pub fn to_sarif_with_coverage(
+    findings: &[Finding],
+    coverage: Option<&ScanCoverage>,
+    lang: Language,
+) -> String {
     let capped = cap_findings_volume(findings);
     let sorted = sorted(&capped);
     let mut indices = HashMap::new();
     let mut entries = Vec::new();
     for r in RULES {
         indices.insert(r.id.to_owned(), entries.len());
-        entries.push(rule_entry(
-            r.id,
-            r.message,
-            sarif_level(r.severity.as_str()),
-        ));
+        // Node rt() falls back to the Russian string whenever the English one is absent.
+        let message = match lang {
+            Language::En if !r.message_en.is_empty() => r.message_en,
+            _ => r.message,
+        };
+        entries.push(rule_entry(r.id, message, sarif_level(r.severity.as_str())));
     }
     for f in &sorted {
         if !indices.contains_key(&f.rule) {
@@ -72,7 +77,7 @@ pub fn to_sarif_with_coverage(findings: &[Finding], coverage: Option<&ScanCovera
             let r = rule(&f.rule);
             entries.push(rule_entry(
                 &f.rule,
-                r.map_or(&f.rule, |r| r.ru.message),
+                raw_message(&f.rule, lang),
                 sarif_level(r.map_or(f.severity.as_str(), |r| r.severity)),
             ));
         }
@@ -95,10 +100,10 @@ pub fn to_sarif_with_coverage(findings: &[Finding], coverage: Option<&ScanCovera
         };
         results.push(format!(
             "{{\"ruleId\":{},\"ruleIndex\":{},\"level\":{},\"message\":{{\"text\":{}}},\"partialFingerprints\":{{\"stop-ai-slop/v2\":{}}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{},\"uriBaseId\":\"SRCROOT\"}},\"region\":{{\"startLine\":{},\"startColumn\":1{end}}}}}}}]{related}}}",
-            quote(&f.rule), indices[&f.rule], quote(sarif_level(f.severity.as_str())), message_json(f, raw_message(&f.rule)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
+            quote(&f.rule), indices[&f.rule], quote(sarif_level(f.severity.as_str())), message_json(f, raw_message(&f.rule, lang)), quote(&result_fingerprint(f)), quote(&artifact_uri(&f.rel)), f.line_no.max(1)
         ));
     }
-    let invocations = sarif_invocations(coverage);
+    let invocations = sarif_invocations(coverage, lang);
     let properties = coverage.map_or_else(String::new, |c| {
         format!(",\"properties\":{{\"coverage\":{}}}", c.json())
     });
@@ -106,7 +111,7 @@ pub fn to_sarif_with_coverage(findings: &[Finding], coverage: Option<&ScanCovera
 }
 
 /// Scan-degradation warnings as SARIF tool execution notifications; same shape as the Node emitter.
-fn sarif_invocations(coverage: Option<&ScanCoverage>) -> String {
+fn sarif_invocations(coverage: Option<&ScanCoverage>, lang: Language) -> String {
     let warnings = slop_core::warn::scan_warnings();
     let incomplete = coverage.is_some_and(ScanCoverage::scope_incomplete);
     if warnings.is_empty() && !incomplete {
@@ -128,7 +133,14 @@ fn sarif_invocations(coverage: Option<&ScanCoverage>) -> String {
         })
         .collect::<Vec<_>>();
     if incomplete {
-        entries.push("{\"level\":\"warning\",\"message\":{\"text\":\"scan coverage is incomplete: the verdict applies to the scanned scope only\"},\"properties\":{\"code\":\"coverage-incomplete\"}}".to_owned());
+        let text = match lang {
+            Language::En => "scan coverage is incomplete: the verdict applies to the scanned scope only",
+            Language::Ru => "покрытие сканирования неполное: вердикт относится только к покрытой области",
+        };
+        entries.push(format!(
+            "{{\"level\":\"warning\",\"message\":{{\"text\":{}}},\"properties\":{{\"code\":\"coverage-incomplete\"}}}}",
+            quote(text)
+        ));
     }
     let entries = entries.join(",");
     format!(",\"invocations\":[{{\"executionSuccessful\":true,\"toolExecutionNotifications\":[{entries}]}}]")
